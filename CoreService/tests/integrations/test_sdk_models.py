@@ -20,6 +20,7 @@ from tests.runtime.test_file_tools import tool_stream
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
 from zeekagent.integrations.models import ModelFactory
+from zeekagent.integrations.provider_failures import provider_failure_diagnostic
 from zeekagent.integrations.sdk_environments import SDKEnvironments, SDKRuntimePlan
 
 
@@ -225,6 +226,33 @@ async def test_unclassified_http_rejection_keeps_safe_status_without_provider_te
     assert failure.value.details["http_status"] == 413
     assert "sk-private" not in str(failure.value.details)
     assert "Private prompt" not in str(failure.value.details)
+
+
+async def test_payment_required_has_actionable_diagnostic_without_retry(credentials, sdk_runtime):
+    root, reference = sdk_runtime
+    sent = []
+
+    async def authorize(model):
+        pass
+
+    def reject(request):
+        sent.append(request)
+        return httpx2.Response(
+            402, json={"error": {"message": "Insufficient balance. Private key sk-private"}}
+        )
+
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(reject)
+    )
+    async with factory.open(selected_runtime(reference), timeout_seconds=30) as model:
+        with pytest.raises(Exception) as failure:
+            await model.ainvoke("Hello")
+    diagnostic = provider_failure_diagnostic(failure.value)
+    assert diagnostic.code == "model_payment_required"
+    assert "balance or billing" in diagnostic.message
+    assert diagnostic.details == {"http_status": 402}
+    assert len(sent) == 1
+    assert "sk-private" not in str(diagnostic)
 
 
 @pytest.mark.parametrize(

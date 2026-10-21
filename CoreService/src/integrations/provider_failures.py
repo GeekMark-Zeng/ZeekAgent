@@ -44,6 +44,12 @@ def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
                 "model_authentication_failed",
                 "The provider rejected the API key. Update authentication in provider settings.",
             )
+        elif status == 402:
+            code, message = (
+                "model_payment_required",
+                "The provider requires payment. Check the account balance or billing "
+                "before continuing from the checkpoint.",
+            )
         elif isinstance(item, ModelPermissionDeniedError) or status == 403:
             code, message = (
                 "model_permission_denied",

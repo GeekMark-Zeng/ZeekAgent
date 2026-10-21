@@ -271,6 +271,7 @@ class SDKSession:
                             mapped = {
                                 400: "ModelInvalidRequestError",
                                 401: "ModelAuthenticationError",
+                                402: "ModelAPIError",
                                 403: "ModelPermissionDeniedError",
                                 404: "ModelNotFoundError",
                                 422: "ModelInvalidRequestError",

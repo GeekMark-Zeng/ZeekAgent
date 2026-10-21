@@ -1,4 +1,5 @@
 {
+  "The provider requires payment. Check the account balance or billing before continuing from the checkpoint.": "\u670d\u52a1\u5546\u8d26\u6237\u4f59\u989d\u4e0d\u8db3\u6216\u9700\u8981\u5904\u7406\u8ba1\u8d39\u3002\u8bf7\u68c0\u67e5\u8d26\u6237\u4f59\u989d\u53ca\u8ba1\u8d39\u72b6\u6001\uff0c\u518d\u4ece\u68c0\u67e5\u70b9\u7ee7\u7eed\u3002",
   "Approvals": "\u5ba1\u6279",
   "Execution limits": "\u6267\u884c\u9650\u5236",
   "Conversation pipeline": "\u5bf9\u8bdd\u6d41\u7a0b",
