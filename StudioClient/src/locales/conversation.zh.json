@@ -142,5 +142,7 @@
   "Open settings": "\u6253\u5f00\u8bbe\u7f6e",
   "passed": "\u901a\u8fc7",
   "blocked": "\u53d7\u963b",
-  "skipped": "\u5df2\u8df3\u8fc7"
+  "skipped": "\u5df2\u8df3\u8fc7",
+  "Run cancelled": "\u8fd0\u884c\u5df2\u53d6\u6d88",
+  "The run is stopped. Saved progress is retained. Continue explicitly from its checkpoint when you are ready.": "\u8fd0\u884c\u5df2\u505c\u6b62\uff0c\u8fdb\u5ea6\u5df2\u4fdd\u7559\u3002\u9700\u8981\u7ee7\u7eed\u65f6\uff0c\u53ef\u624b\u52a8\u4ece\u539f\u68c0\u67e5\u70b9\u6062\u590d\u3002"
 }

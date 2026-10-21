@@ -46,6 +46,21 @@ def test_declared_writes_must_fit_the_explicit_read_view():
         )
 
 
+def test_empty_read_view_reports_exact_missing_owned_files():
+    with pytest.raises(ValidationError) as failure:
+        AgentTaskContract(
+            title="New storage module",
+            purpose="implementation",
+            task="Create the module and its test.",
+            acceptance_criteria=["The module works."],
+            read_paths=[],
+            writable_paths=["game/storage.js", "game/tests/storage.test.js"],
+        )
+    message = str(failure.value)
+    assert "game/storage.js" in message and "game/tests/storage.test.js" in message
+    assert "read_paths" in message and "new files" in message
+
+
 def test_private_read_scope_excludes_content_and_search_discovery(tmp_path):
     root = tmp_path / "workspace"
     root.mkdir()

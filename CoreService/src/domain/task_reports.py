@@ -20,7 +20,15 @@ class DeliveryReport(StrictModel):
     status: Literal["ready", "failed", "blocked"]
     summary: ReportText
     criteria: Annotated[list[CriterionOutcome], Field(min_length=1, max_length=64)]
-    process_ids: Annotated[list[ReportText], Field(max_length=128)]
+    process_ids: Annotated[
+        list[ReportText],
+        Field(
+            max_length=128,
+            description="Owned validation receipts. A completed failure may be retained as "
+            "history only when a later matching successful rerun proves the repaired inputs. "
+            "Unresolved, unrelated or unknown results cannot support ready delivery.",
+        ),
+    ]
     findings: Annotated[list[ReportText], Field(max_length=64)]
     risks: Annotated[list[ReportText], Field(max_length=64)]
 

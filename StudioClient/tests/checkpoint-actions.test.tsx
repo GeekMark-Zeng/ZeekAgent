@@ -20,6 +20,55 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("offers explicit checkpoint continuation after cancellation without restarting the task", async () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const context = clientContext();
+  const run = {
+    id: "cancelled-run",
+    status: "cancelled",
+    version: 4,
+    generation: 1,
+    checkpoint_sync: "confirmed",
+    checkpoint_ref: { checkpoint_id: "saved" },
+  };
+  bridge.request.mockImplementation(async (operation) => ({
+    status: 200,
+    headers: {},
+    data: operation === "getRun" ? { ...run, version: 5 } : { run_id: run.id },
+  }));
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <RunFailureNotice run={run} />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  expect(screen.getByText("Run cancelled")).toBeTruthy();
+  expect(screen.queryByText("Run failed")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Restart task" })).toBeNull();
+  expect(bridge.request).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Continue from checkpoint" }),
+  );
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith(
+      "resumeRun",
+      expect.objectContaining({
+        path: { run_id: run.id },
+        body: {
+          expected_version: 5,
+          expected_generation: 1,
+          action: "continue",
+          checkpoint_ref: run.checkpoint_ref,
+        },
+      }),
+    ),
+  );
+});
+
 it("shows a model timeout pause after reload and retains checkpoint recovery", () => {
   localStorage.setItem(
     "zeek-studio-appearance",

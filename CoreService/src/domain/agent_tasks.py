@@ -41,7 +41,9 @@ class AgentTaskContract(StrictModel):
         default=None,
         max_length=256,
         exclude_if=lambda value: value is None,
-        description="Restrict the fixed input view. Omit to inherit it; [] grants no file reads.",
+        description="Restrict the fixed input view with file/subtree selectors. Include every "
+        "writable file, including new files; [] grants no file reads and cannot accompany writes. "
+        "Omit to inherit the admitted view.",
     )
     template_ref: Annotated[str, Field(min_length=1, max_length=512)] | None = None
     requested_capabilities: list[TaskCapability] | None = Field(default=None, max_length=6)
@@ -69,11 +71,17 @@ class AgentTaskContract(StrictModel):
         if self.read_paths is not None:
             if len({(item.kind, item.path) for item in self.read_paths}) != len(self.read_paths):
                 raise ValueError("Read scope targets must be unique.")
-            if any(
-                not any(item.matches(path) for item in self.read_paths)
+            missing = [
+                path
                 for path in self.writable_paths
-            ):
-                raise ValueError("Writable files must be included in the explicit read scope.")
+                if not any(item.matches(path) for item in self.read_paths)
+            ]
+            if missing:
+                raise ValueError(
+                    "Writable files must be included in the explicit read scope. Missing: "
+                    + ", ".join(missing)
+                    + ". Include these exact new files in read_paths; [] grants no file reads."
+                )
         if self.requested_capabilities is not None:
             if len(set(self.requested_capabilities)) != len(self.requested_capabilities):
                 raise ValueError("Requested capabilities must be unique.")

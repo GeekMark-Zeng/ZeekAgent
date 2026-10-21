@@ -39,11 +39,6 @@ async def inspect_terminal_boundary(transaction: Transaction, run: Run) -> dict[
         from zeekagent.runtime.user_decisions import saved_completion
 
         completion = await saved_completion(connection, run)
-        if completion is None:
-            raise blocked(
-                "A cancelled run may only resume to close an already saved user completion.",
-                "cancelled_completion_required",
-            )
     session = (
         (
             await connection.execute(

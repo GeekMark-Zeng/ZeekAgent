@@ -1,7 +1,7 @@
 """Resolve delivery claims against task-owned, current execution records."""
 
 import asyncio
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import select
 
@@ -13,6 +13,7 @@ from zeekagent.domain.task_reports import DeliveryReport, validate_criteria
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.transactions import Database
+from zeekagent.runtime.delivery_validation_history import successful, superseding_success
 
 if TYPE_CHECKING:
     from zeekagent.runtime.file_tools import FileToolMiddleware
@@ -109,13 +110,22 @@ async def validate_delivery(
         if len(rows) != len(report.process_ids):
             raise ValueError("Delivery referenced unavailable process evidence.")
         evidence = []
+        checked_records = []
         snapshot = None
         for process_value, operation_value in rows:
             process = Process.model_validate(process_value)
             operation = Operation.model_validate(operation_value)
             action = operation.normalized_action
             reuse = None
-            if action.get("delegation_epoch") != task.execution_epoch and parent is not None:
+            epoch = action.get("delegation_epoch")
+            historical_failure = (
+                report.status == "ready"
+                and not successful(process)
+                and isinstance(epoch, int)
+                and not isinstance(epoch, bool)
+                and 0 < epoch < task.execution_epoch
+            )
+            if epoch != task.execution_epoch and parent is not None and not historical_failure:
                 from zeekagent.runtime.task_publication import freeze_delivery
 
                 if snapshot is None:
@@ -127,7 +137,7 @@ async def validate_delivery(
                 or action.get("delegation_task_id") != task.id
                 or (operation.run_id, operation.generation, operation.invocation_id)
                 != (task.run_id, task.generation, invocation_id)
-                or (action.get("delegation_epoch") != task.execution_epoch and reuse is None)
+                or (epoch != task.execution_epoch and reuse is None and not historical_failure)
                 or action.get("tool") != "run_validation"
                 or operation.status != "succeeded"
             ):
@@ -143,13 +153,7 @@ async def validate_delivery(
                 )
             ):
                 raise ValueError("Delivery process receipt disagrees with its recorded result.")
-            if report.status == "ready" and (
-                process.status != "exited"
-                or process.exit_code != 0
-                or process.termination_reason != "completed"
-                or process.finished_at is None
-            ):
-                raise ValueError("Ready delivery cannot rely on an unsuccessful test process.")
+            checked_records.append((process, operation))
             evidence.append(
                 {
                     "process_id": process.id,
@@ -160,6 +164,39 @@ async def validate_delivery(
                     **({"reuse": reuse} if reuse is not None else {}),
                 }
             )
+        history = []
+        if report.status == "ready":
+            for process, operation in checked_records:
+                if successful(process):
+                    continue
+                replacement = superseding_success(process, operation, checked_records)
+                if replacement is None:
+                    raise ValueError("Ready delivery cannot rely on an unsuccessful test process.")
+                successor, source = replacement
+                if parent is not None:
+                    from zeekagent.runtime.receipt_inputs import matching_inputs
+                    from zeekagent.runtime.task_publication import freeze_delivery
+                    from zeekagent.runtime.validation_failures import environment_digest
+
+                    if snapshot is None:
+                        snapshot = await freeze_delivery(parent, task)
+                    action = source.normalized_action
+                    if (
+                        action["environment_digest"]
+                        != await asyncio.to_thread(
+                            environment_digest, cast(list[str], action["argv"])
+                        )
+                        or action["verification_capture_config_digest"]
+                        != snapshot["capture_config_digest"]
+                        or not await matching_inputs(parent, source, snapshot)
+                    ):
+                        raise ValueError(
+                            "The successful rerun no longer matches the candidate inputs."
+                        )
+                item = next(item for item in evidence if item["process_id"] == process.id)
+                history.append({**item, "superseded_by": successor.id})
+            historical = {item["process_id"] for item in history}
+            evidence = [item for item in evidence if item["process_id"] not in historical]
         return {
             **result,
             "status": "succeeded" if report.status == "ready" else report.status,
@@ -168,6 +205,7 @@ async def validate_delivery(
                 "execution_epoch": task.execution_epoch,
                 "criteria": [item.model_dump(mode="json") for item in report.criteria],
                 "process_evidence": evidence,
+                **({"process_history": history} if history else {}),
                 "findings": report.findings,
                 "risks": report.risks,
                 **(snapshot if snapshot is not None else {}),

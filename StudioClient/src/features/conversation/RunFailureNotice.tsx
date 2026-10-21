@@ -19,9 +19,11 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
     record(record(failedPhase?.details).diagnostic).code ===
       "graph_step_budget_exhausted";
   const paused = run.status === "paused";
-  if (run.status !== "failed" && !paused) return null;
+  const cancelled = run.status === "cancelled";
+  if (run.status !== "failed" && !paused && !cancelled) return null;
   // Prefer the current persisted status reason over an earlier failed phase.
-  const reason = text(run.reason) || text(failedPhase?.reason);
+  const reason =
+    text(run.reason) || (cancelled ? "" : text(failedPhase?.reason));
   const capabilityFailure = reason.includes(
     "structured output or tool calling",
   );
@@ -29,11 +31,13 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
     <Localized>
       <section
         className={`run-failure-notice${budgetPaused ? " run-budget-notice" : ""}`}
-        role="alert"
+        role={cancelled ? "status" : "alert"}
       >
         <div className="run-failure-heading">
-          <Glyph name={paused ? "pause" : "warning"} size={18} />
-          <strong>{paused ? "Run paused" : "Run failed"}</strong>
+          <Glyph name={paused || cancelled ? "pause" : "warning"} size={18} />
+          <strong>
+            {cancelled ? "Run cancelled" : paused ? "Run paused" : "Run failed"}
+          </strong>
         </div>
         {budgetPaused && !reason ? (
           <p>
@@ -43,6 +47,11 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
           </p>
         ) : reason ? (
           <p data-no-i18n>{t(reason)}</p>
+        ) : cancelled ? (
+          <p>
+            The run is stopped. Saved progress is retained. Continue explicitly
+            from its checkpoint when you are ready.
+          </p>
         ) : paused ? (
           <p>
             The run is paused. Progress is saved. Open the execution details to
@@ -71,7 +80,9 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
             })
           }
         >
-          {paused ? "View execution details" : "View failure details"}
+          {paused || cancelled
+            ? "View execution details"
+            : "View failure details"}
         </Button>
       </section>
     </Localized>

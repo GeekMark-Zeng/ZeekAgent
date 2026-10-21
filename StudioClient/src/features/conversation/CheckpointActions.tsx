@@ -31,7 +31,7 @@ export function CheckpointActions({ run }: { run: RecordValue }) {
         latest.id !== run.id ||
         latest.generation !== run.generation ||
         latest.status !== run.status ||
-        !["failed", "paused"].includes(text(latest.status)) ||
+        !["failed", "paused", "cancelled"].includes(text(latest.status)) ||
         latest.checkpoint_sync !== "confirmed" ||
         !latest.checkpoint_ref
       ) {

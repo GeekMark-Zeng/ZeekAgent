@@ -140,17 +140,50 @@ async def test_cancelled_closing_resumes_latest_checkpoint_without_repeating_wor
     )
 
 
-async def test_cancelled_run_without_saved_completion_is_not_reopened(
+async def test_cancelled_run_requires_explicit_resume_and_keeps_completed_effects(
     execution, monkeypatch, tmp_path
 ):
     runs, driver, *_ = execution
-    cancelled, _, requests = await cancelled_answer(
+    cancelled, root, requests = await cancelled_answer(
         execution, monkeypatch, tmp_path, "Continue improving the game."
     )
-    with pytest.raises(ServiceError) as error:
+    service = RunContinuationService(runs, driver.connections.saver)
+    assert not await service.queue_answered(cancelled.id)
+    assert await runs.claim("no-automatic-restart") is None
+    assert len(requests) == 3
+    prior = await effect_rows(runs, cancelled.id)
+    request = continuation(cancelled)
+    accepted = await service.resume(cancelled.id, request, cancelled.version, "explicit-continue")
+    assert (
+        await service.resume(cancelled.id, request, cancelled.version, "explicit-continue")
+        == accepted
+    )
+    await driver.execute(await runs.claim("explicitly-resumed"))
+    final = await runs.get(cancelled.id)
+    assert final.status == "succeeded"
+    assert (final.id, final.thread_id, final.generation) == (
+        cancelled.id,
+        cancelled.thread_id,
+        cancelled.generation,
+    )
+    assert (root / "saved.txt").read_text() == "saved work"
+    assert await effect_rows(runs, final.id) == prior
+    assert len(requests) == 4
+
+
+async def test_cancelled_checkpoint_cannot_overwrite_edits_after_stop(
+    execution, monkeypatch, tmp_path
+):
+    runs, driver, *_ = execution
+    cancelled, root, requests = await cancelled_answer(
+        execution, monkeypatch, tmp_path, "Continue improving the game."
+    )
+    (root / "saved.txt").write_text("new user work")
+    with pytest.raises(ServiceError) as failure:
         await RunContinuationService(runs, driver.connections.saver).resume(
-            cancelled.id, continuation(cancelled), cancelled.version, "not-a-closing"
+            cancelled.id, continuation(cancelled), cancelled.version, "changed-after-stop"
         )
-    assert error.value.details["reason"] == "cancelled_completion_required"
+    assert failure.value.details["reason"] == "continuation_files_changed"
     assert (await runs.get(cancelled.id)).status == "cancelled"
+    assert (root / "saved.txt").read_text() == "new user work"
     assert len(requests) == 3
