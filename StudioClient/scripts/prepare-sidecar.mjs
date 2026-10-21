@@ -79,6 +79,7 @@ function fingerprint() {
 }
 const binary = join(studio, `src-tauri/binaries/zeekagent-core-${target}.exe`);
 const marker = join(destination, "studio-runtime.json");
+const sourceHash = fingerprint();
 if (
   !process.argv.includes("--force") &&
   existsSync(marker) &&
@@ -86,7 +87,7 @@ if (
 ) {
   const previous = JSON.parse(readFileSync(marker, "utf8"));
   if (
-    previous.sourceHash === fingerprint() &&
+    previous.sourceHash === sourceHash &&
     existsSync(join(destination, "python.exe")) &&
     existsSync(join(destination, "Lib/site-packages/zeekagent/__init__.py"))
   ) {
@@ -177,6 +178,11 @@ run("cargo", [
   "--manifest-path",
   join(studio, "sidecar/launcher/Cargo.toml"),
 ]);
+if (fingerprint() !== sourceHash) {
+  throw new Error(
+    "CoreService sources changed during preparation. Rebuild before launching.",
+  );
+}
 mkdirSync(dirname(binary), { recursive: true });
 cpSync(
   join(studio, "sidecar/launcher/target/release/zeekagent-core-sidecar.exe"),
@@ -188,7 +194,7 @@ writeFileSync(
     {
       python: pythonVersion,
       target,
-      sourceHash: fingerprint(),
+      sourceHash,
       coreWheel: wheel,
     },
     null,
