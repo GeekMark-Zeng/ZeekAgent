@@ -12,34 +12,6 @@
   overflow-x: auto;
 }
 
-.agent-output-channels {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.agent-output-channels [role="tab"] {
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 8px 0;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.agent-output-channels [aria-selected="true"] {
-  color: var(--blue);
-  border-bottom-color: var(--blue);
-}
-.recorded-task-answer .link-button {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  color: var(--blue);
-  cursor: pointer;
-  text-align: start;
-}
 .agent-tabs [role="tab"],
 .delegation-chip {
   display: inline-flex;

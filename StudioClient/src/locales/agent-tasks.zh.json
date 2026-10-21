@@ -2,7 +2,6 @@
   "Accepted": "\u5df2\u63a5\u53d7",
   "This task returned a report without a verification verdict.": "\u672c\u6b21\u5b50\u4efb\u52a1\u5df2\u8fd4\u56de\u62a5\u544a\uff0c\u5176\u4e2d\u672a\u5305\u542b\u9a8c\u8bc1\u7ed3\u8bba\u3002",
   "Result based on the recorded report": "\u6839\u636e\u5df2\u4fdd\u5b58\u62a5\u544a\u6574\u7406\u7684\u4efb\u52a1\u7ed3\u679c",
-  "Reason and evidence": "\u539f\u56e0\u4e0e\u8bc1\u636e",
   "The assigned work was delivered for review. Overall acceptance is still separate.": "\u672c\u9879\u5de5\u4f5c\u5df2\u63d0\u4ea4\u5ba1\u6838\uff0c\u6574\u9879\u4efb\u52a1\u662f\u5426\u901a\u8fc7\u9a8c\u6536\u4ecd\u7531\u4e3b Agent \u548c\u9a8c\u8bc1\u6d41\u7a0b\u786e\u8ba4\u3002",
   "This check reported a pass. Overall acceptance is decided by the verification process.": "\u672c\u6b21\u68c0\u67e5\u62a5\u544a\u901a\u8fc7\uff1b\u6574\u9879\u4efb\u52a1\u662f\u5426\u5b8c\u6210\uff0c\u4ecd\u4ee5\u6700\u7ec8\u9a8c\u6536\u7ed3\u8bba\u4e3a\u51c6\u3002",
   "This task reported issues that still need attention.": "\u672c\u6b21\u5b50\u4efb\u52a1\u53d1\u73b0\u4e86\u4ecd\u9700\u5904\u7406\u7684\u95ee\u9898\u3002",
@@ -45,9 +44,6 @@
   "Send task message": "\u53d1\u9001\u4efb\u52a1\u6d88\u606f",
   "Execution finished": "\u6267\u884c\u5df2\u7ed3\u675f",
   "Delivery not accepted": "\u4ea4\u4ed8\u672a\u88ab\u63a5\u53d7",
-  "Agent output channels": "Agent \u8f93\u51fa\u5206\u7c7b",
   "Answer": "\u56de\u7b54",
-  "Agent information": "Agent \u4fe1\u606f",
-  "Technical reports and execution history used for coordination. Check outcomes are separate from execution status.": "\u7528\u4e8e Agent \u534f\u4f5c\u7684\u6280\u672f\u62a5\u544a\u548c\u6267\u884c\u8bb0\u5f55\u3002\u9a8c\u8bc1\u7ed3\u8bba\u4e0e\u6267\u884c\u72b6\u6001\u5206\u5f00\u663e\u793a\u3002",
-  "The agent execution failed. Open Agent information for the recorded details.": "Agent \u6267\u884c\u5931\u8d25\u3002\u53ef\u5728\u201cAgent \u4fe1\u606f\u201d\u4e2d\u67e5\u770b\u9519\u8bef\u8be6\u60c5\u3002"
+  "The agent execution failed.": "Agent \u6267\u884c\u5931\u8d25\u3002"
 }

@@ -78,16 +78,17 @@ function setup(
   return view;
 }
 
-it("shows a human answer and a separate check outcome, with machine evidence on demand", () => {
+it("shows the human answer and check outcome without exposing a machine information view", () => {
   const { container } = setup();
   expect(screen.getByText(answer)).toBeTruthy();
   expect(screen.getByText("Execution finished")).toBeTruthy();
   expect(screen.getByText("Check blocked")).toBeTruthy();
   expect(screen.queryByText(/process-123/)).toBeNull();
   expect(container.querySelector(".agent-error, .agent-spinner")).toBeNull();
-  fireEvent.click(screen.getByRole("tab", { name: "Agent information" }));
-  expect(screen.queryByText(answer)).toBeNull();
-  expect(screen.getAllByText(/process-123/).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("tab", { name: "Agent information" })).toBeNull();
+  expect(
+    screen.queryByRole("tablist", { name: "Agent output channels" }),
+  ).toBeNull();
 });
 
 it("explains historical task results from recorded facts without inventing a model answer", () => {
@@ -103,8 +104,10 @@ it("explains historical task results from recorded facts without inventing a mod
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/process-123/)).toBeNull();
-  fireEvent.click(screen.getByText("Reason and evidence"));
-  expect(screen.getByText("Missing browser receipt process-123.")).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Reason and evidence" }),
+  ).toBeNull();
+  expect(screen.queryByText("Missing browser receipt process-123.")).toBeNull();
 });
 
 it("does not show the previous final answer when an invocation has resumed", () => {

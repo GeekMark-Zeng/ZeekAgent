@@ -318,25 +318,6 @@ it("preserves independent reading positions when switching between main and chil
   expect(area.scrollTop).toBe(60);
 });
 
-it("opens agent information at the top and preserves its reading position without changing context owner", () => {
-  const { area } = setup();
-  openChild();
-  expect(area.scrollTop).toBe(400);
-  fireEvent.click(screen.getByRole("tab", { name: "Agent information" }));
-  resize();
-  expect(area.scrollTop).toBe(0);
-  expect(screen.getByText("child-context-model")).toBeTruthy();
-  area.scrollTop = 80;
-  fireEvent.scroll(area);
-  fireEvent.click(screen.getByRole("tab", { name: "Answer" }));
-  resize();
-  expect(area.scrollTop).toBe(0);
-  fireEvent.click(screen.getByRole("tab", { name: "Agent information" }));
-  resize();
-  expect(area.scrollTop).toBe(80);
-  expect(screen.getByText("child-context-model")).toBeTruthy();
-});
-
 it("offers an immediate jump whenever the reader leaves the bottom", () => {
   const { area } = setup();
   area.scrollTop = 2560;

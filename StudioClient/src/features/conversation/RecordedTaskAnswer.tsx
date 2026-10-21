@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { MarkdownMessage } from "../../MarkdownMessage";
 import { useTranslation } from "../../i18n";
 import { text, type RecordValue } from "../../state/records";
 
@@ -16,8 +14,6 @@ const resultText: Record<string, string> = {
 
 export function RecordedTaskAnswer({ report }: { report: RecordValue }) {
   const t = useTranslation();
-  const [expanded, setExpanded] = useState(false);
-  const summary = text(report.summary).trim();
   return (
     <div className="recorded-task-answer">
       <p className="muted small">{t("Result based on the recorded report")}</p>
@@ -27,18 +23,6 @@ export function RecordedTaskAnswer({ report }: { report: RecordValue }) {
             "This task returned a report without a verification verdict.",
         )}
       </p>
-      {summary && (
-        <>
-          <button
-            className="link-button"
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
-          >
-            {t("Reason and evidence")}
-          </button>
-          {expanded && <MarkdownMessage text={summary} />}
-        </>
-      )}
     </div>
   );
 }

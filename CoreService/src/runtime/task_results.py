@@ -59,7 +59,7 @@ def task_result(invocation: Invocation, session_id: str) -> dict[str, Any]:
                     "source": "model"
                     if isinstance(answer, str) and answer.strip()
                     else "recorded_result",
-                    "note": "Shown separately in this child task's Answer tab; its text is "
+                    "note": "Shown in this child task's conversation; its text is "
                     "omitted here intentionally, not missing. This is presentation, "
                     "not acceptance evidence.",
                 }

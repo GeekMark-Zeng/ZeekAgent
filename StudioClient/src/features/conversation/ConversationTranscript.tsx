@@ -47,10 +47,7 @@ export function ConversationTranscript({
   invocations: RecordValue[];
   activeTools?: ServiceEvent[];
   run: RecordValue;
-  onViewChange?: (
-    invocationId: string,
-    channel?: "answer" | "information",
-  ) => void;
+  onViewChange?: (invocationId: string) => void;
   session?: RecordValue;
   onRun?: (id: string) => void;
   tabsTarget?: HTMLElement | null;
@@ -201,7 +198,6 @@ export function ConversationTranscript({
             invocation={selectedInvocation}
             messages={visible}
             activeTools={activeTools}
-            onChannelChange={(channel) => onViewChange?.(selected, channel)}
           />
         ) : !selected && session && onRun ? (
           <ConversationTimeline

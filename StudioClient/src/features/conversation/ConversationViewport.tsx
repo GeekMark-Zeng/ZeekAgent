@@ -17,13 +17,13 @@ export function ConversationViewport({
   revision: number;
   data: unknown;
   onViewChange: (id: string) => void;
-  children: (changeView: (id: string, channel?: string) => void) => ReactNode;
+  children: (changeView: (id: string) => void) => ReactNode;
 }) {
   const t = useTranslation();
   const scroll = useConversationScroll(revision, data);
   const changeView = useCallback(
-    (id: string, channel?: string) => {
-      scroll.switchView(channel ? `${id}:${channel}` : id, !channel);
+    (id: string) => {
+      scroll.switchView(id);
       onViewChange(id);
     },
     [scroll.switchView, onViewChange],
