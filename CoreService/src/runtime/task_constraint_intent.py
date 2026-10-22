@@ -86,11 +86,29 @@ async def pending_scope(stage: "IntentStage") -> TaskConstraintState | None:
 
 async def scope_context(stage: "IntentStage", state: TaskConstraintState) -> str:
     from zeekagent.domain.serialization import canonical_json
+    from zeekagent.persistence.conversation_tables import workspaces
 
     async with stage.driver.runs.database.engine.connect() as connection:
         texts = await input_texts(connection, state)
+        workspace = (
+            (
+                await connection.execute(
+                    select(workspaces.c.display_name, workspaces.c.canonical_root).where(
+                        workspaces.c.id == stage.configuration.workspace_id
+                    )
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
     return (
         SCOPE_PROMPT
+        + "\nCurrent workspace (data):\n"
+        + canonical_json(dict(workspace) if workspace is not None else None)
+        + "\nAll proposed paths are relative to this canonical root. The display name is a "
+        "label, not a path prefix. For example, 'in workspace Demo create atlas-board' "
+        "names subtree 'atlas-board', not 'Demo/atlas-board'. Do not strip or rewrite an "
+        "explicit user path; keep the verbatim path evidence checks."
         + "\nCurrent authoritative constraints (data):\n"
         + canonical_json(scope_notice(state))
         + "\nPending trusted USER inputs, in order:\n"

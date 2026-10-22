@@ -32,6 +32,56 @@ def is_scope_request(payload):
     return "task_constraint" in json.dumps(payload.get("response_format", payload.get("tools")))
 
 
+async def test_scope_analysis_distinguishes_workspace_label_from_relative_target(
+    execution, tmp_path
+):
+    runs, driver, *_ = execution
+    root = tmp_path / "project"
+    session = await workspace_session(execution, root)
+    instruction = "In project, create atlas-board as an offline task board."
+    calls = 0
+
+    async def respond(payload):
+        nonlocal calls
+        if is_scope_request(payload):
+            context = "\n".join(str(item.get("content", "")) for item in payload["messages"])
+            # Model fixtures must receive the same authoritative root information as a provider.
+            has_workspace = '"display_name":"project"' in context
+            return json_stream(
+                scope_decision(
+                    evidence=instruction,
+                    allow=[
+                        {
+                            "kind": "subtree",
+                            "path": "atlas-board" if has_workspace else "project/atlas-board",
+                            "operations": ["create", "write"],
+                        }
+                    ],
+                )
+            )
+        calls += 1
+        if calls == 1:
+            return tool_stream(
+                [
+                    ("write_file", {"path": "atlas-board/index.html", "content": "board"}),
+                    ("write_file", {"path": "outside.txt", "content": "forbidden"}),
+                ]
+            )
+        return chat_stream()
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": instruction}]}),
+        "workspace-relative-scope",
+    )
+    await driver.execute(await runs.claim("scope-test"))
+
+    assert (await runs.get(accepted.body["run_id"])).status == "succeeded"
+    assert (root / "atlas-board/index.html").read_text() == "board"
+    assert not (root / "outside.txt").exists()
+
+
 async def test_readonly_scope_allows_skill_activation_without_granting_writes(execution, tmp_path):
     from tests.runtime.test_file_tools import messages
     from tests.runtime.test_skills import create_skill, system_text
