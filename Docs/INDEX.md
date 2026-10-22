@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-22
+reviewed: 2026-10-23
 ---
 
 # Complete Documentation Catalog
@@ -248,7 +248,7 @@ Source documents: 238. SHA-256 values use LF-normalized content.
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-18 | ec6d9c07bcaf |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-13 | acf132410228 |
 | [首条消息创建会话](implementation/core-service/session-start.md) | current | 2026-10-13 | a91e153f4426 |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-22 | 1c5b7840a1ec |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-23 | 06aa8af75af5 |
 | [流式消息存储与搜索去重](implementation/core-service/stream-storage.md) | current | 2026-10-13 | a78f89a5fb4b |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-18 | 561aba949b47 |
 | [Build 与 UltraBuild 自动任务约束](implementation/core-service/task-constraints.md) | expired | 2026-10-17 | 5ea7dcd1a2f3 |

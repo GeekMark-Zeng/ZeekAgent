@@ -24,7 +24,8 @@ from zeekagent.runtime.tool_validation import tool_validation_message
 @pytest.mark.parametrize(
     "arguments,reason",
     [
-        ({"argv": ["node", "--version"]}, "Provide either command or program"),
+        ({"argv": ["node", "--version"]}, "Missing execution target"),
+        ({"argv": ["-e", "console.log(1)"]}, "Missing execution target"),
         ({"command": "node --version", "program": "node"}, "never both"),
         ({"program": "node", "shell": "powershell"}, "does not select a shell"),
     ],

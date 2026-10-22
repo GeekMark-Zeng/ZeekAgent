@@ -74,7 +74,13 @@ class CommandInput(StrictModel):
 
     @model_validator(mode="after")
     def one_command_form(self) -> Self:
-        if (self.command is None) == (self.program is None):
+        if self.command is None and self.program is None:
+            raise ValueError(
+                "Missing execution target: provide program for direct execution or command "
+                "for a shell command. argv cannot execute by itself; it contains arguments "
+                'only. For example, use program="node", argv=["--version"].'
+            )
+        if self.command is not None and self.program is not None:
             raise ValueError(
                 "Provide either command or program, never both. For direct execution use "
                 'program="node", argv=["--version"]; argv contains arguments only, not the '
