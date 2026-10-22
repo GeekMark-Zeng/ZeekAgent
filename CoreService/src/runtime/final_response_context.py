@@ -11,6 +11,9 @@ from zeekagent.runtime.context_partition import runtime_context
 
 
 class FinalResponseContext(AgentMiddleware[Any, Any]):
+    def __init__(self, outcome_context: Callable[[], Awaitable[str]] | None = None) -> None:
+        self.outcome_context = outcome_context
+
     async def awrap_model_call(
         self,
         request: ModelRequest[Any],
@@ -19,7 +22,7 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
         # The implementation handoff and service verification summary are the last two
         # conclusions. Keep every user instruction and compressed memory verbatim.
         # Raw tool output remains in its original journal and checkpoint for recovery.
-        conclusions = [
+        candidates = [
             message
             for message in request.messages
             if isinstance(message, AIMessage)
@@ -27,7 +30,31 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
             and not message.invalid_tool_calls
             and not runtime_context(message)
             and message.text.strip()
-        ][-2:]
+        ]
+        current_run = next(
+            (
+                message.additional_kwargs["zeek_workflow_output"].get("run_id")
+                for message in reversed(candidates)
+                if isinstance(message.additional_kwargs.get("zeek_workflow_output"), dict)
+                and message.additional_kwargs["zeek_workflow_output"].get("run_id")
+            ),
+            None,
+        )
+        integrated = next(
+            (
+                message
+                for message in candidates
+                if current_run
+                and message.additional_kwargs.get("zeek_workflow_output", {}).get("run_id")
+                == current_run
+                and message.additional_kwargs["zeek_workflow_output"].get("stage")
+                == "implementation"
+            ),
+            None,
+        )
+        conclusions = [
+            message for message in candidates if message in candidates[-2:] or message is integrated
+        ]
         retained = {id(message) for message in conclusions}
         messages = [
             message
@@ -47,6 +74,15 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
             and message.additional_kwargs.get("zeek_runtime_context") == "final_response"
         ]
         system = request.system_message
+        if self.outcome_context is not None:
+            outcome = await self.outcome_context()
+            if outcome:
+                outcome_blocks: list[Any] = list(system.content_blocks) if system else []
+                outcome_blocks.append({"type": "text", "text": outcome})
+                system = SystemMessage(
+                    content=outcome_blocks,
+                    additional_kwargs=dict(system.additional_kwargs) if system else {},
+                )
         if finalization:
             # Keep service instructions and recorded conclusions out of the user role.
             # The actual user remains the conversational source and final user turn.

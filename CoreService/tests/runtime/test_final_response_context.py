@@ -8,6 +8,40 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from zeekagent.runtime.final_response_context import FinalResponseContext
 
 
+async def test_late_refinement_does_not_erase_the_current_runs_original_delivery():
+    def handoff(content, run_id):
+        return AIMessage(
+            content=content,
+            additional_kwargs={
+                "zeek_workflow_output": {"run_id": run_id, "stage": "implementation"}
+            },
+        )
+
+    original = handoff("Created the three-level game with saved progress and controls.", "current")
+    repair = handoff("Corrected the victory message.", "current")
+    stale = handoff("An unrelated older project.", "older")
+    messages = [
+        stale,
+        HumanMessage(content="Build a game."),
+        original,
+        HumanMessage(content="Also fix the victory label."),
+        repair,
+        AIMessage(content="The latest check passed with browser limitations."),
+    ]
+
+    async def handler(request):
+        texts = [message.text for message in request.messages]
+        assert original.text in texts
+        assert repair.text in texts
+        assert stale.text not in texts
+        assert request.tools == []
+        return ModelResponse(result=[AIMessage(content="The game is delivered, with limits.")])
+
+    await FinalResponseContext().awrap_model_call(
+        ModelRequest(model=FakeListChatModel(responses=[]), messages=messages), handler
+    )
+
+
 async def test_final_response_preserves_user_constraints_and_conclusions_without_raw_tools():
     original = [
         SystemMessage(content="Retained project constraints."),

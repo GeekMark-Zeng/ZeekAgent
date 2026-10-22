@@ -34,6 +34,7 @@ from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.final_response_context import FinalResponseContext
 from zeekagent.runtime.implementation_progress import ImplementationProgressMiddleware
 from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.runtime.run_delivery_context import RunDeliveryContext
 
 if TYPE_CHECKING:
     from zeekagent.runtime.agent_task_tools import AgentTaskTools
@@ -513,7 +514,7 @@ def prepare_agent_execution(
         state_schema=ExecutionAgentState,
         tools=[],
         middleware=[
-            FinalResponseContext(),
+            FinalResponseContext(RunDeliveryContext(journal.database, run, scope_id=scope).read),
             *user_reply_middleware(
                 [item for item in middleware if not isinstance(item, FileToolMiddleware)],
                 stage=WorkflowStageMiddleware(

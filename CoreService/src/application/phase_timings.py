@@ -13,6 +13,18 @@ from zeekagent.persistence.run_repository import run_event, save_run
 from zeekagent.persistence.tables import events
 from zeekagent.persistence.transactions import Transaction
 
+METRICS = (
+    "wall_ms",
+    "span_ms",
+    "suspended_ms",
+    "model_ms",
+    "tool_ms",
+    "overlap_ms",
+    "unattributed_ms",
+    "model_calls",
+    "tool_calls",
+)
+
 
 def without_timing(phase: PhaseSummary) -> PhaseSummary:
     return phase.model_copy(
@@ -75,10 +87,19 @@ async def phase_timing(
 ) -> PhaseSummary:
     prior = previous.details.get("timing") if previous else None
     old: dict[str, Any] = prior if isinstance(prior, dict) else {}
+    closed = previous is not None and previous.status != "started" and bool(old)
+    if closed and phase.status != "started":
+        # Updating a settled verdict is not a newly observed execution interval.
+        return phase.model_copy(update={"details": {**phase.details, "timing": old}})
+    accumulated = (
+        {key: old.get(key, 0) for key in METRICS} if closed else old.get("accumulated", {})
+    )
+    accumulated = accumulated if isinstance(accumulated, dict) else {}
     start = now
-    if isinstance(old.get("started_at"), str):
+    saved_start = None if closed else old.get("cycle_started_at", old.get("started_at"))
+    if isinstance(saved_start, str):
         try:
-            parsed = datetime.fromisoformat(old["started_at"])
+            parsed = datetime.fromisoformat(saved_start)
             if parsed.tzinfo is not None and parsed <= now:
                 start = parsed
         except ValueError:
@@ -86,7 +107,11 @@ async def phase_timing(
     observed = old.get("start_observed") is True or phase.status == "started"
     timing: dict[str, JsonValue] = {
         "format": "zeek.phase-timing/1",
-        "started_at": start.isoformat(),
+        "started_at": old.get("started_at", start.isoformat()),
+        "cycle_started_at": start.isoformat(),
+        "cycle_count": int(old.get("cycle_count", 1 if old else 0))
+        + int(closed or not old and phase.status == "started"),
+        "accumulated": accumulated,
         "start_observed": observed,
     }
     if phase.status != "started":
@@ -161,6 +186,15 @@ async def phase_timing(
             model_calls=counts["model"],
             tool_calls=counts["tool"],
         )
+        for key in METRICS:
+            value = accumulated.get(key, 0)
+            current = timing.get(key)
+            if (
+                isinstance(current, int)
+                and isinstance(value, (int, float))
+                and not isinstance(value, bool)
+            ):
+                timing[key] = current + int(value)
     return phase.model_copy(update={"details": {**phase.details, "timing": timing}})
 
 

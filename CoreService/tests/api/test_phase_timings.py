@@ -87,6 +87,34 @@ async def observed_attempt(journal, invocation, key, kind, start, end):
         )
 
 
+async def test_reentered_phase_excludes_work_between_its_completed_cycles(app, execution):
+    run, original, invocation, _ = execution
+    start = utc_now()
+    now = start
+    journal = ExecutionJournal(original.database, phase_clock=lambda: now)
+    await journal.phase(run.id, 1, PhaseSummary(phase="context", status="started"))
+    now += timedelta(seconds=1)
+    await journal.phase(run.id, 1, PhaseSummary(phase="context", status="completed"))
+    await observed_attempt(
+        journal,
+        invocation,
+        "implementation-between-contexts",
+        "model",
+        start + timedelta(seconds=10),
+        start + timedelta(seconds=90),
+    )
+    now = start + timedelta(seconds=100)
+    await journal.phase(run.id, 1, PhaseSummary(phase="context", status="started"))
+    now += timedelta(seconds=2)
+    result = await journal.phase(run.id, 1, PhaseSummary(phase="context", status="completed"))
+    timing = result.phases[-1].details["timing"]
+    assert timing["wall_ms"] == 3000
+    assert timing["model_calls"] == 0
+    assert timing["model_ms"] == 0
+    assert timing["started_at"] == start.isoformat()
+    assert timing["cycle_count"] == 2
+
+
 async def test_parallel_model_and_tool_intervals_are_not_added_as_sequential_work(app, execution):
     run, journal, invocation, _ = execution
     start = utc_now()

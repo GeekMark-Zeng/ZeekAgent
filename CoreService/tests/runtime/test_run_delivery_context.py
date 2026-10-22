@@ -1,0 +1,63 @@
+"""Durable outcome recovery is scoped to this run's main execution, not child history."""
+
+from langchain_core.messages import AIMessage
+
+from tests.runtime.test_driver import accept
+from tests.runtime.test_driver import execution as execution
+from zeekagent.application.contexts import ContextService
+from zeekagent.application.execution import ExecutionJournal
+from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.serialization import content_digest
+from zeekagent.runtime.run_delivery_context import RunDeliveryContext
+
+
+async def test_outcome_context_recovers_main_handoff_without_private_reasoning_or_child_data(
+    execution,
+):
+    runs, _, session, *_ = execution
+    run = await accept(runs, session)
+    await runs.claim("outcome-context")
+    journal = ExecutionJournal(runs.database)
+    main = await journal.begin_invocation(run.id, 1, "main-outcome")
+    child = await journal.begin_invocation(
+        run.id, 1, "child-outcome", kind="subagent", parent_id=main.id
+    )
+    for owner, text in ((main, "Created the complete requested game."), (child, "PRIVATE_CHILD")):
+        attempt = await journal.begin_attempt(owner.id, "handoff-" + owner.id, kind="model")
+        message = AIMessage(
+            content=[
+                {"type": "reasoning", "reasoning": "PRIVATE_REASONING"},
+                {"type": "text", "text": text},
+            ]
+        )
+        await ContextService(runs.database).capture(
+            attempt.id,
+            model_ref=None,
+            message_sources=[],
+            memory_sources=[],
+            input_digest=content_digest(text),
+            estimated_tokens=10,
+            diagnostics=[
+                Diagnostic(
+                    code="workflow_handoff",
+                    message="Saved handoff",
+                    severity="info",
+                    details={
+                        "stage": "implementation",
+                        "native_message": message.model_dump(mode="json"),
+                    },
+                )
+            ],
+        )
+        await journal.finish_attempt(attempt.id, "succeeded")
+    context = await RunDeliveryContext(runs.database, run).read()
+    assert '"admitted_run_objective":"Hello"' in context
+    assert "Created the complete requested game." in context
+    assert "PRIVATE_CHILD" not in context
+    assert "PRIVATE_REASONING" not in context
+    assert await RunDeliveryContext(runs.database, run, scope_id="workflow-node").read() == ""
+    other = await accept(runs, session, "different-run")
+    assert (
+        "Created the complete requested game."
+        not in await RunDeliveryContext(runs.database, other).read()
+    )

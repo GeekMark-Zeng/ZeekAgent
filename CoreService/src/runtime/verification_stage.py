@@ -253,6 +253,16 @@ class VerificationStage:
                 prefix + "Read retained_verification_reports in the fixed context." + suffix
             )
         failure: dict[str, Any] | None = None
+        if saved is not None:
+            instructions = saved.contract.task
+        else:
+            from zeekagent.runtime.run_delivery_context import RunDeliveryContext
+
+            instructions += await RunDeliveryContext(
+                self.parent.journal.database,
+                run,
+                scope_id=self.parent.configuration.execution_scope_id,
+            ).read(check_name=check.name)
         try:
             result = await self.delegation.execute_report(
                 call,

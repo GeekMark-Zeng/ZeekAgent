@@ -105,6 +105,7 @@ async def test_verification_after_steering_compares_against_the_original_run_tre
         assert phase.status == "completed"
         assert phase.details["original_paths"] == ["app.py"]
         assert any('Changed paths: [\\"app.py\\"]' in prompt for prompt in review_prompts)
+        assert any("admitted_run_objective" in prompt for prompt in review_prompts)
 
     review_prompts.clear()
     next_run = await accept(runs, session, "fresh-run")

@@ -343,6 +343,7 @@ class ModelObserver(AsyncCallbackHandler):
             call.output = generation.message
             if call.workflow_stage is not None:
                 call.output.additional_kwargs["zeek_workflow_output"] = {
+                    "run_id": call.workflow_stage.run_id,
                     "attempt_id": call.attempt_id,
                     "message_id": call.message_id,
                     "stage": call.workflow_stage.stage,
