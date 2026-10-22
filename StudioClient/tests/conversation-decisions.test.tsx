@@ -11,6 +11,7 @@ import { MessageView } from "../src/features/conversation/MessageView";
 import { QuestionCard } from "../src/features/conversation/PendingDecisions";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
+import { withQuestionAnswers } from "../src/features/conversation/question-answers";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
@@ -20,11 +21,8 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function show(content: React.ReactNode) {
-  localStorage.setItem(
-    "zeek-studio-appearance",
-    JSON.stringify({ language: "en" }),
-  );
+function show(content: React.ReactNode, language = "en") {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language }));
   const context = clientContext();
   bridge.request.mockResolvedValue({ status: 200, headers: {}, data: {} });
   return render(
@@ -33,6 +31,76 @@ function show(content: React.ReactNode) {
     </PreferencesProvider>,
   );
 }
+
+it("keeps verification decisions readable while retaining the original diagnostic details", () => {
+  const [message] = withQuestionAnswers(
+    [
+      {
+        id: "saved",
+        role: "user",
+        source_ids: ["answer"],
+        content_blocks: [
+          { type: "text", text: "Finish with the recorded limitations" },
+        ],
+      },
+    ],
+    [
+      {
+        id: "question",
+        prompt:
+          "Verification remains unchanged. Browser checks are unavailable.",
+        input_schema: { "x-zeek-decision": "verification_incomplete" },
+      },
+    ],
+    [{ id: "answer", kind: "answer", question_id: "question" }],
+  );
+  const { container } = show(<MessageView message={message} />, "zh");
+  expect(screen.getByText("\u9a8c\u8bc1\u5c1a\u672a\u5b8c\u6210")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "\u7ed3\u675f\u8fd0\u884c\u5e76\u8bb0\u5f55\u672a\u5b8c\u6210\u7684\u9a8c\u8bc1",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("Finish with the recorded limitations")).toBeNull();
+  const details = container.querySelector(".answered-question details");
+  expect(details).toBeTruthy();
+  expect(details?.hasAttribute("open")).toBe(false);
+  expect(
+    screen
+      .getByText(
+        "Verification remains unchanged. Browser checks are unavailable.",
+      )
+      .closest("details"),
+  ).toBe(details);
+});
+
+it("localizes a saved verification answer when its original question page is not loaded", () => {
+  show(
+    <MessageView
+      message={{
+        id: "saved",
+        role: "user",
+        content_blocks: [
+          {
+            type: "text",
+            text: "Finish with the recorded limitations",
+            data: {
+              kind: "question_answer",
+              decision_kind: "verification_incomplete",
+              prompt: "Original browser diagnostic.",
+            },
+          },
+        ],
+      }}
+    />,
+    "zh",
+  );
+  expect(
+    screen.getByText(
+      "\u7ed3\u675f\u8fd0\u884c\u5e76\u8bb0\u5f55\u672a\u5b8c\u6210\u7684\u9a8c\u8bc1",
+    ),
+  ).toBeTruthy();
+});
 
 it("shows the original question together with the saved user answer", () => {
   const { container } = show(

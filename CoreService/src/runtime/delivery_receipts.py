@@ -92,6 +92,14 @@ def coalesce_files(effects: list[Operation], copy_id: str | None) -> list[dict[s
     result = []
     for value in files.values():
         before, after = value.pop("before_state"), value.pop("after_state")
+        before = before if isinstance(before, dict) and before.get("kind") == "file" else None
+        after = after if isinstance(after, dict) and after.get("kind") == "file" else None
+        if before is None:
+            value["before_artifact_id"] = None
+        if after is None:
+            value["after_artifact_id"] = None
+        if before is None and after is None:
+            continue
         if value["continuous"] and before == after:
             continue
         value["kind"] = "add" if before is None else "delete" if after is None else "modify"

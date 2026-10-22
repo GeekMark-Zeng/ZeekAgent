@@ -8,7 +8,16 @@ import "./execution-delivery.css";
 export function DeliveredFiles({ delivery }: { delivery: RecordValue }) {
   const t = useTranslation();
   const [selected, setSelected] = useState<RecordValue>();
-  const files = records(delivery.files);
+  // File states always retain a digest, even when their preview artifact is unavailable.
+  // Implicit directories in older receipts have neither digests nor file artifact references.
+  const files = records(delivery.files).filter((file) =>
+    [
+      "before_hash",
+      "after_hash",
+      "before_artifact_id",
+      "after_artifact_id",
+    ].some((key) => !!text(file[key])),
+  );
   if (!files.length) return null;
   return (
     <section className="delivered-files" aria-label={t("Changed artifacts")}>

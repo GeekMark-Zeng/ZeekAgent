@@ -10,6 +10,7 @@ import { messageToolIsRunning } from "./tool-presentation";
 import { CompactToolDetails } from "./CompactToolDetails";
 import { MessageFooter } from "./MessageFooter";
 import { conversationBlocks } from "./conversation-activity";
+import { QuestionAnswer } from "./QuestionAnswer";
 const noTools: ServiceEvent[] = [];
 export const MessageView = memo(function MessageView({
   message,
@@ -33,15 +34,13 @@ export const MessageView = memo(function MessageView({
     <>
       {blocks.map((block, index) => (
         <div key={text(block.block_id) || index}>
-          {message.role === "user" &&
-            record(block.data).kind === "question_answer" && (
-              <blockquote className="answered-question">
-                <MarkdownMessage text={text(record(block.data).prompt)} />
-              </blockquote>
-            )}
           {block.type === "text" &&
-          record(block.data).kind === "agent_task_answer" &&
-          record(block.data).source === "recorded_result" ? (
+          message.role === "user" &&
+          record(block.data).kind === "question_answer" ? (
+            <QuestionAnswer block={block} />
+          ) : block.type === "text" &&
+            record(block.data).kind === "agent_task_answer" &&
+            record(block.data).source === "recorded_result" ? (
             <>
               <p className="muted small">
                 {t("Result based on the recorded report")}

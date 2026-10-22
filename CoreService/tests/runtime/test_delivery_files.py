@@ -112,3 +112,37 @@ def test_a_rename_is_not_lost_when_the_file_content_is_unchanged():
         ("game.js", "delete"),
         ("renamed.js", "add"),
     ]
+
+
+def test_implicit_parent_directories_are_not_reported_as_file_artifacts():
+    write = effect(
+        1,
+        None,
+        "a",
+        changes=[
+            {"path": "game", "before_state": None, "after_state": {"kind": "directory"}},
+            {"path": "game.js", "before_state": None, "after_state": state("a")},
+        ],
+    )
+    assert [item["path"] for item in coalesce_files([write], "workspace")] == ["game.js"]
+
+
+@pytest.mark.parametrize("before_file", [False, True])
+def test_file_directory_replacements_only_preview_the_file_side(before_file):
+    directory = {"kind": "directory"}
+    write = effect(
+        1,
+        "a",
+        "b",
+        changes=[
+            {
+                "path": "game.js",
+                "before_state": state("a") if before_file else directory,
+                "after_state": directory if before_file else state("b"),
+            }
+        ],
+    )
+    (file,) = coalesce_files([write], "workspace")
+    assert file["kind"] == ("delete" if before_file else "add")
+    assert file["before_artifact_id"] == ("a" if before_file else None)
+    assert file["after_artifact_id"] == (None if before_file else "b")

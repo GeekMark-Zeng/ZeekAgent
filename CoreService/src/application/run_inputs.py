@@ -367,18 +367,28 @@ class RunInputService:
                 if valid:
                     blocks = self.history.input_blocks(item.input)
                     if item.question_id is not None:
-                        prompt = await transaction.connection.scalar(
-                            select(tables.run_questions.c.prompt).where(
-                                tables.run_questions.c.id == item.question_id
+                        question = (
+                            await transaction.connection.execute(
+                                select(
+                                    tables.run_questions.c.prompt,
+                                    tables.run_questions.c.input_schema,
+                                ).where(tables.run_questions.c.id == item.question_id)
                             )
-                        )
+                        ).mappings().first()
                         for block in blocks:
                             if block.type == "text":
                                 block.data = {
                                     **(block.data if isinstance(block.data, dict) else {}),
                                     "kind": "question_answer",
                                     "question_id": item.question_id,
-                                    "prompt": str(prompt or ""),
+                                    "prompt": str(question["prompt"] if question else ""),
+                                    **(
+                                        {"decision_kind": "verification_incomplete"}
+                                        if question
+                                        and question["input_schema"].get("x-zeek-decision")
+                                        == "verification_incomplete"
+                                        else {}
+                                    ),
                                 }
                                 break
                     message = await self.history.record_message(

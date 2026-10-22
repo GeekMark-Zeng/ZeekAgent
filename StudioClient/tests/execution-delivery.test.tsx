@@ -124,6 +124,41 @@ it("folds progress only after authoritative delivery and keeps the final answer 
   ).toBeTruthy();
 });
 
+it("omits directory-only legacy receipts while retaining files with unavailable previews", () => {
+  setup({
+    ...run,
+    phases: [
+      {
+        phase: "response",
+        status: "completed",
+        generation: 1,
+        details: {
+          delivery: {
+            final_message_id: "final",
+            files: [
+              {
+                path: "board",
+                kind: "add",
+                before_hash: null,
+                after_hash: null,
+              },
+              {
+                path: "board/index.html",
+                kind: "add",
+                after_hash: "sha256:" + "a".repeat(64),
+              },
+            ],
+          },
+        },
+      },
+    ],
+  });
+  expect(screen.queryByText("board")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: /board\/index.html/ }),
+  ).toBeTruthy();
+});
+
 it("keeps progress visible throughout verification even when a response says it is ready", () => {
   setup({ ...run, status: "running" });
   expect(

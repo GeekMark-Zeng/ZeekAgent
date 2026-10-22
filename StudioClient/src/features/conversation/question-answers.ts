@@ -10,8 +10,8 @@ export function withQuestionAnswers(
       .filter((input) => input.kind === "answer")
       .map((input) => [text(input.id), input]),
   );
-  const prompts = new Map(
-    questions.map((question) => [text(question.id), text(question.prompt)]),
+  const questionsById = new Map(
+    questions.map((question) => [text(question.id), question]),
   );
   const annotate = (blocks: unknown, answer: RecordValue) =>
     records(blocks).map((block, index) =>
@@ -23,8 +23,13 @@ export function withQuestionAnswers(
               kind: "question_answer",
               question_id: answer.question_id,
               prompt:
-                prompts.get(text(answer.question_id)) ||
+                text(questionsById.get(text(answer.question_id))?.prompt) ||
                 text(record(block.data).prompt),
+              ...(record(
+                questionsById.get(text(answer.question_id))?.input_schema,
+              )["x-zeek-decision"] === "verification_incomplete"
+                ? { decision_kind: "verification_incomplete" }
+                : {}),
             },
           }
         : block,

@@ -43,7 +43,10 @@ async def test_stop_never_crosses_a_generation_boundary(execution):
     assert (await runs.get(accepted.id)).status == "running"
 
 
-async def test_answer_emits_a_visible_user_message_with_its_original_question(execution):
+@pytest.mark.parametrize("decision_kind", [None, "verification_incomplete"])
+async def test_answer_emits_a_visible_user_message_with_its_original_question(
+    execution, decision_kind
+):
     runs, _, session, *_ = execution
     accepted = await accept(runs, session)
     running = await runs.claim("question-test")
@@ -52,7 +55,10 @@ async def test_answer_emits_a_visible_user_message_with_its_original_question(ex
         running.id,
         running.generation,
         "Finish this version?",
-        UserInput.model_json_schema(),
+        {
+            **UserInput.model_json_schema(),
+            **({"x-zeek-decision": decision_kind} if decision_kind else {}),
+        },
         "test",
     )
     current = await runs.get(running.id)
@@ -81,6 +87,7 @@ async def test_answer_emits_a_visible_user_message_with_its_original_question(ex
         "kind": "question_answer",
         "question_id": question,
         "prompt": "Finish this version?",
+        **({"decision_kind": decision_kind} if decision_kind else {}),
     }
     events = (await log.read(scope, cursor)).events
     for event in events:

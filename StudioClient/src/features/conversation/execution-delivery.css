@@ -110,10 +110,10 @@
 .delivered-file-kind.modify {
   color: var(--blue);
 }
-.delivered-file-preview {
+.modal.delivered-file-preview {
   width: min(1100px, 94vw);
 }
-.delivered-file-preview > header {
+.modal.delivered-file-preview > header {
   align-items: flex-start;
 }
 .delivered-preview-path {
