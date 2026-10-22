@@ -123,5 +123,6 @@
   "History is measured locally. Instruction and tool overhead uses the latest execution envelope; retrieval and model changes may alter the next input.": "\u5386\u53f2\u5185\u5bb9\u5728\u672c\u5730\u4f30\u7b97\uff1b\u6307\u4ee4\u4e0e\u5de5\u5177\u5360\u7528\u6cbf\u7528\u6700\u8fd1\u7684\u6267\u884c\u914d\u7f6e\u3002\u5185\u5bb9\u68c0\u7d22\u6216\u6a21\u578b\u53d8\u66f4\u53ef\u80fd\u5f71\u54cd\u4e0b\u6b21\u8f93\u5165\u3002",
   "Instruction and tool overhead will be available after an execution request.": "\u9996\u6b21\u6267\u884c\u8bf7\u6c42\u540e\u624d\u80fd\u4f30\u7b97\u6307\u4ee4\u4e0e\u5de5\u5177\u5360\u7528\u3002",
   "Loading conversation window...": "\u6b63\u5728\u52a0\u8f7d\u4f1a\u8bdd\u4e0a\u4e0b\u6587\u7a97\u53e3\u2026",
-  "Get Session Context Window": "\u4f1a\u8bdd\u4e0a\u4e0b\u6587\u7a97\u53e3"
+  "Get Session Context Window": "\u4f1a\u8bdd\u4e0a\u4e0b\u6587\u7a97\u53e3",
+  "Start a conversation to view its context window.": "\u5f00\u59cb\u4f1a\u8bdd\u540e\u53ef\u67e5\u770b\u4e0a\u4e0b\u6587\u7a97\u53e3\u3002"
 }

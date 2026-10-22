@@ -58,6 +58,9 @@
 }
 .context-panel {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 .context-owner-content > section {
   margin-bottom: 18px;

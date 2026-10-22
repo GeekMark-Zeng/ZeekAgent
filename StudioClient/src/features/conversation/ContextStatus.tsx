@@ -46,7 +46,7 @@ export function ContextStatus({ view }: { view?: ContextStatusView }) {
       ? value
       : null;
   const remaining = context.row.remaining_tokens;
-  const description = `${t("Conversation context window")}: ${tokens === null ? "�" : tokens} ${t("tokens")}${typeof remaining === "number" ? ` � ${t("Remaining input space")}: ${remaining}` : ""}`;
+  const description = `${t("Conversation context window")}: ${tokens === null ? "\u2014" : tokens} ${t("tokens")}${typeof remaining === "number" ? ` \u00b7 ${t("Remaining input space")}: ${remaining}` : ""}`;
   return (
     <button
       aria-label={description}

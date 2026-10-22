@@ -84,18 +84,22 @@ export function ContextPanel({ sessionId }: ContextPanelProps) {
               role={context.error ? "alert" : "status"}
             >
               <p>
-                {context.error
-                  ? "Unable to load the conversation window."
-                  : context.loaded
-                    ? "The conversation window is not available yet."
-                    : "Loading conversation window..."}
+                {!sessionId
+                  ? "Start a conversation to view its context window."
+                  : context.error
+                    ? "Unable to load the conversation window."
+                    : context.loaded
+                      ? "The conversation window is not available yet."
+                      : "Loading conversation window..."}
               </p>
-              <Button
-                icon="refresh"
-                onClick={() => void context.reload().catch(() => {})}
-              >
-                Retry
-              </Button>
+              {!!sessionId && (
+                <Button
+                  icon="refresh"
+                  onClick={() => void context.reload().catch(() => {})}
+                >
+                  Retry
+                </Button>
+              )}
             </div>
           ) : (
             <>

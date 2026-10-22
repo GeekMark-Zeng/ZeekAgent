@@ -11,6 +11,29 @@ afterEach(() => {
   localStorage.clear();
 });
 
+it("shows an empty session state without a perpetual loading indicator", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const client = clientContext({ connected: true, selectedSessionId: "" });
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={client}>
+        <ContextPanel sessionId="" />
+        <ContextStatus />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  expect(
+    screen.getByText("Start a conversation to view its context window."),
+  ).toBeTruthy();
+  const button = screen.getByRole("button", {
+    name: /Conversation context window/,
+  });
+  expect(button.getAttribute("aria-label")).not.toContain("\uFFFD");
+});
+
 function setup(automatic = true) {
   localStorage.setItem(
     "zeek-studio-appearance",
