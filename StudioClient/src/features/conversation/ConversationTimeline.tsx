@@ -54,6 +54,7 @@ export function ConversationTimeline({
             id={entry.key}
             messages={entry.messages}
             run={entry.run}
+            last={entry.last}
             activeTools={activeTools}
           >
             {entry.last && renderAgents?.(text(entry.run.id))}

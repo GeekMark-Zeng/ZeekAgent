@@ -11,12 +11,14 @@ export function ExecutionProcess({
   id,
   messages,
   run,
+  last = true,
   activeTools,
   children,
 }: {
   id: string;
   messages: RecordValue[];
   run: RecordValue;
+  last?: boolean;
   activeTools: ServiceEvent[];
   children?: ReactNode;
 }) {
@@ -53,24 +55,26 @@ export function ExecutionProcess({
         <Glyph name={expanded ? "caret" : "chevron"} size={13} />
         <Glyph name="history" size={15} />
         <span>{t("Execution process")}</span>
-        {typeof run.elapsed_ms === "number" && (
+        {last && typeof run.elapsed_ms === "number" && (
           <span className="execution-process-duration" data-no-i18n>
             {formatRuntime(
               number(run.elapsed_ms) + number(run.prior_elapsed_ms),
             )}
           </span>
         )}
-        <span className="execution-process-state">
-          {t(
-            run.status === "succeeded"
-              ? "Completed"
-              : run.status === "cancelled"
-                ? "Cancelled"
-                : run.status === "paused"
-                  ? "Run paused"
-                  : "Run failed",
-          )}
-        </span>
+        {last && (
+          <span className="execution-process-state">
+            {t(
+              run.status === "succeeded"
+                ? "Completed"
+                : run.status === "cancelled"
+                  ? "Cancelled"
+                  : run.status === "paused"
+                    ? "Run paused"
+                    : "Run failed",
+            )}
+          </span>
+        )}
       </button>
       {expanded && (
         <div id={contentId} className="execution-process-content">

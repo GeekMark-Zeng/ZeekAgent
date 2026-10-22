@@ -209,7 +209,7 @@ it("preserves manual expansion across event refreshes and starts a resumed gener
   ).toBeTruthy();
 });
 
-it("retains user answers and their order outside the folded execution segments", () => {
+it("keeps answered questions inside their completed task and shows its final directly after the process", () => {
   const answer = {
     ...user,
     id: "answer",
@@ -222,6 +222,13 @@ it("retains user answers and their order outside the folded execution segments",
     ],
   };
   setup(run, [user, progress, answer, { ...progress, id: "repair" }, final]);
+  expect(
+    screen.getAllByRole("button", { name: "Execution process" }),
+  ).toHaveLength(1);
+  expect(screen.queryByText("Use keyboard controls too.")).toBeNull();
+  expect(screen.getByText("Build the board.")).toBeTruthy();
+  expect(screen.getByText("The verified board is ready.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Execution process" }));
   expect(screen.getByText("Which input methods?")).toBeTruthy();
   const answerNode = screen.getByText("Use keyboard controls too.");
   expect(
@@ -230,8 +237,95 @@ it("retains user answers and their order outside the folded execution segments",
     ) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(
-    screen.queryByText("The implementation is ready for verification."),
-  ).toBeNull();
+    screen.getAllByText("The implementation is ready for verification."),
+  ).toHaveLength(2);
+});
+
+it("keeps user task instructions outside the process and labels completion only on the last segment", () => {
+  setup(run, [
+    user,
+    progress,
+    {
+      ...user,
+      id: "steering",
+      content_blocks: [{ type: "text", text: "Make the board accessible." }],
+    },
+    { ...progress, id: "repair" },
+    final,
+  ]);
+  expect(screen.getByText("Make the board accessible.")).toBeTruthy();
+  const processes = screen.getAllByRole("button", {
+    name: "Execution process",
+  });
+  expect(processes).toHaveLength(2);
+  expect(within(processes[0]).queryByText("Completed")).toBeNull();
+  expect(within(processes[0]).queryByText("1m 05s")).toBeNull();
+  expect(within(processes[1]).getByText("Completed")).toBeTruthy();
+  expect(within(processes[1]).getByText("1m 05s")).toBeTruthy();
+});
+
+it.each(["running", "waiting_input", "failed"])(
+  "keeps answered questions visible for a %s run without final delivery",
+  (status) => {
+    setup({ ...run, status, phases: [] }, [
+      user,
+      progress,
+      {
+        ...user,
+        id: "answer",
+        content_blocks: [
+          {
+            type: "text",
+            text: "Use keyboard controls too.",
+            data: { kind: "question_answer", prompt: "Which input methods?" },
+          },
+        ],
+      },
+    ]);
+    expect(screen.getByText("Which input methods?")).toBeTruthy();
+    expect(screen.getByText("Use keyboard controls too.")).toBeTruthy();
+  },
+);
+
+it("does not fold an answered question whose run ownership is unknown", () => {
+  setup(run, [
+    user,
+    progress,
+    {
+      ...user,
+      id: "unowned-answer",
+      turn_id: "other-turn",
+      content_blocks: [
+        {
+          type: "text",
+          text: "Keep my answer visible.",
+          data: { kind: "question_answer", prompt: "Another task question?" },
+        },
+      ],
+    },
+    final,
+  ]);
+  expect(screen.getByText("Keep my answer visible.")).toBeTruthy();
+});
+
+it("does not use an earlier final answer to fold a later question answer", () => {
+  setup(run, [
+    user,
+    progress,
+    final,
+    {
+      ...user,
+      id: "later-answer",
+      content_blocks: [
+        {
+          type: "text",
+          text: "An answer after delivery.",
+          data: { kind: "question_answer", prompt: "A later question?" },
+        },
+      ],
+    },
+  ]);
+  expect(screen.getByText("An answer after delivery.")).toBeTruthy();
 });
 
 it("does not use a prior generation's delivery receipt to fold a resumed task", () => {

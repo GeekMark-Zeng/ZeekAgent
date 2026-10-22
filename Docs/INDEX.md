@@ -228,7 +228,7 @@ Source documents: 238. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 80efc7106c32 |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 9b3f92ee6d67 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -263,7 +263,7 @@ Source documents: 238. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-22 | 1edba046653d |
+| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-22 | ed0a8bba5d1e |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | 4183693ba38e |
 
 ## overview
@@ -383,7 +383,7 @@ Source documents: 238. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [任务交付展示验收记录](verification/studio-client/execution-delivery-2026-10-22.md) | historical | 2026-10-22 | ab5c97ca35df |
+| [任务交付展示验收记录](verification/studio-client/execution-delivery-2026-10-22.md) | historical | 2026-10-22 | 7f2bc9f0e669 |
 | [main 分支整体构建与运行验证](verification/studio-client/main-build-verification.md) | historical | 2026-10-13 | 15702c58debe |
 | [原生崩溃与运行日志（S77）](verification/studio-client/native-crash-diagnostics.md) | historical | 2026-10-13 | 73091ab39597 |
 | [Windows 交付产物](verification/studio-client/release-artifacts.md) | expired | 2026-10-13 | bbaf95f9aba7 |

@@ -68,7 +68,7 @@ export type TimelineSection =
     }
   | { kind: "outcome"; key: string; run: RecordValue; delivery?: RecordValue };
 
-/** Preserve user boundaries and use invocation ownership before any turn fallback. */
+/** Preserve task boundaries and use invocation ownership before any turn fallback. */
 export function executionSections(
   messages: RecordValue[],
   runs: RecordValue[],
@@ -110,13 +110,16 @@ export function executionSections(
       confirmedDeliveries(run, owned.get(text(run.id)) || []),
     ]),
   );
+  const positions = new Map(
+    messages.map((message, index) => [message.id, index]),
+  );
   const sections: TimelineSection[] = [];
   const latestProcess = new Map<
     string,
     Extract<TimelineSection, { kind: "process" }>
   >();
   let process: Extract<TimelineSection, { kind: "process" }> | undefined;
-  for (const message of messages) {
+  for (const [index, message] of messages.entries()) {
     const run = owner(message);
     const id = text(run?.id);
     const delivery = deliveries.get(id);
@@ -130,7 +133,16 @@ export function executionSections(
         ["failed", "cancelled", "paused", "recovery_required"].includes(
           text(run.status),
         ));
-    const foldable = finished && message.role !== "user" && !answer;
+    // A saved question answer continues this execution; it is not a new task.
+    // Keep it visible until its own run has a confirmed, later final answer.
+    const answeredWithinTask =
+      !!delivery &&
+      (positions.get(delivery.final_message_id) ?? -1) > index &&
+      records(message.content_blocks).some(
+        (block) => record(block.data).kind === "question_answer",
+      );
+    const foldable =
+      finished && (message.role !== "user" || answeredWithinTask) && !answer;
     if (foldable && run) {
       if (!process || process.run.id !== id) {
         process = {
