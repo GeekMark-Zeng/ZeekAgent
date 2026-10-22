@@ -236,6 +236,23 @@ async def test_checkpoint_resume_does_not_regenerate_or_duplicate_the_saved_repl
     assert calls == 1
     replies = await text_history(execution, session)
     assert replies.count("The requested explanation is ready.") == 1
+    receipt = next(
+        phase.details["delivery"]
+        for phase in resumed.phases
+        if phase.phase == "response" and phase.status == "completed"
+    )
+    history = await HistoryService(runs.database).list_messages(
+        session, role="assistant", limit=100, cursor=None, snapshot_cursor=None
+    )
+    assert any(
+        message["id"] == receipt["final_message_id"]
+        and any(
+            block["text"] == "The requested explanation is ready."
+            for block in message["content_blocks"]
+            if block["type"] == "text"
+        )
+        for message in history.items
+    )
 
 
 async def test_explicit_replay_at_delivery_rechecks_without_repeating_the_source_write(

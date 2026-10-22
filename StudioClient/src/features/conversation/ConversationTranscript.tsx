@@ -178,6 +178,25 @@ export function ConversationTranscript({
       ))}
     </div>
   );
+  const agentChips = (items: RecordValue[]) =>
+    items.length > 0 && (
+      <div className="delegation-chips">
+        {items.map((item) => (
+          <button
+            className="delegation-chip"
+            key={text(item.id)}
+            onClick={() => open(text(item.id))}
+            aria-label={`${t("Open agent output")}: ${name(item)}`}
+            data-tooltip={`${name(item)} · ${t(state(item).label)}`}
+          >
+            <span className={state(item).indicator} aria-hidden="true" />
+            <span className="delegation-name" data-no-i18n>
+              {name(item)}
+            </span>
+          </button>
+        ))}
+      </div>
+    );
   return (
     <div className="conversation-transcript">
       {tabsTarget ? createPortal(tabBar, tabsTarget) : tabBar}
@@ -206,6 +225,14 @@ export function ConversationTranscript({
             run={run}
             session={session}
             activeTools={activeTools}
+            renderAgents={(runId) =>
+              agentChips(children.filter((item) => item.run_id === runId))
+            }
+            renderUnassignedAgents={(knownRuns) =>
+              agentChips(
+                children.filter((item) => !knownRuns.has(text(item.run_id))),
+              )
+            }
           />
         ) : (
           <CompactConversationMessages
@@ -219,24 +246,7 @@ export function ConversationTranscript({
           selectedInvocation?.status !== "failed" && (
             <p className="muted small">{t("Waiting for agent output…")}</p>
           )}
-        {!selected && children.length > 0 && (
-          <div className="delegation-chips">
-            {children.map((item) => (
-              <button
-                className="delegation-chip"
-                key={text(item.id)}
-                onClick={() => open(text(item.id))}
-                aria-label={`${t("Open agent output")}: ${name(item)}`}
-                data-tooltip={`${name(item)} · ${t(state(item).label)}`}
-              >
-                <span className={state(item).indicator} aria-hidden="true" />
-                <span className="delegation-name" data-no-i18n>
-                  {name(item)}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
+        {!selected && (!session || !onRun) && agentChips(children)}
         {failed && (
           <button
             className="link-button"

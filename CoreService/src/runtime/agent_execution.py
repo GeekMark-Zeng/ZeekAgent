@@ -153,15 +153,19 @@ def prepare_agent_execution(
             # through its existing generation/checkpoint boundary before verification.
             raise SteeringBoundary()
 
-    async def phase(name: PhaseName, status: str, reason: str | None = None) -> None:
-        details: dict[str, Any] = {}
+    async def phase(
+        name: PhaseName,
+        status: str,
+        reason: str | None = None,
+        details: dict[str, Any] | None = None,
+    ) -> None:
         summary = PhaseSummary.model_validate(
             {
                 "phase": name,
                 "iteration": iteration,
                 "status": status,
                 "reason": reason,
-                "details": details,
+                "details": details or {},
             }
         )
         if nested:
@@ -244,7 +248,16 @@ def prepare_agent_execution(
             await phase("fix", "skipped", "No verification failure was produced.")
         if not state.get("verification_performed"):
             await phase("response", "started")
-        await phase("response", "completed")
+        from zeekagent.runtime.delivery_receipts import delivery_receipt
+
+        receipt = (
+            await delivery_receipt(
+                journal.database, run, dict(state), authority["verification_status"]
+            )
+            if not nested
+            else {}
+        )
+        await phase("response", "completed", details={"delivery": receipt} if receipt else {})
         from zeekagent.runtime.task_results import artifact_references
 
         incomplete = authority["verification_status"] == "incomplete"

@@ -168,6 +168,8 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 ## 客户端与契约
 
+交付门禁通过后，`response/completed` 阶段保存 `details.delivery`，绑定实际最终答复和已经成功落盘的历史文件回执，供客户端在结束后折叠过程、展示产物。它不增加模型调用，不改变验证结论、检查点或执行权，不需要数据库升级；具体规则见[任务交付展示](../../implementation/studio-client/execution-delivery.md)。
+
 `Composer`、`ComposerSettings`、`SessionFields` 和 `SettingsPage` 不再读取或提交模式，也不再轮询交接状态。工作流新节点的默认引用改为 `builtin:zeekagent`，上下文主 Agent 显示为 ZeekAgent。
 
 维护后的 OpenAPI 为 `1.0.0-rc.88`。JSON/YAML、TypeScript 模型、验证器、Rust 操作表和字段目录统一从当前契约更新。具体删除的操作与请求字段见[接口说明](../../reference/api/single-execution.md)。

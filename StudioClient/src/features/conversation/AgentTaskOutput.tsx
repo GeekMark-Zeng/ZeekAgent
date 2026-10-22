@@ -4,6 +4,7 @@ import { useTranslation } from "../../i18n";
 import { record, records, text, type RecordValue } from "../../state/records";
 import { CompactConversationMessages } from "./CompactConversationMessages";
 import { RecordedTaskAnswer } from "./RecordedTaskAnswer";
+import { ExecutionProcess } from "./ExecutionProcess";
 
 function reportMessage(message: RecordValue) {
   if (message.role !== "assistant") return false;
@@ -39,8 +40,24 @@ export function AgentTaskOutput({
   const hasReport = Object.keys(report).length > 0;
   const answer = text(report.user_answer).trim();
   const prose = messages.filter((message) => !reportMessage(message));
+  const settled =
+    (succeeded && hasReport) || failed || invocation.status === "cancelled";
+  const process = prose.filter(
+    (message) =>
+      !records(message.content_blocks).some(
+        (block) => record(block.data).kind === "agent_task_answer",
+      ),
+  );
   return (
     <section className="agent-task-output">
+      {settled && process.length > 0 && (
+        <ExecutionProcess
+          id={`agent:${invocation.id}:${invocation.generation}`}
+          messages={process}
+          run={invocation}
+          activeTools={activeTools}
+        />
+      )}
       {succeeded && hasReport && (
         <p className="muted small">{t("Execution finished")}</p>
       )}
@@ -50,7 +67,7 @@ export function AgentTaskOutput({
         ) : (
           <RecordedTaskAnswer report={report} />
         )
-      ) : failed ? (
+      ) : failed || invocation.status === "cancelled" ? (
         <p role="alert">
           {text(invocation.summary) || t("The agent execution failed.")}
         </p>

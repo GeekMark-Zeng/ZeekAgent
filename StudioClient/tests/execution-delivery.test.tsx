@@ -1,0 +1,325 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { ConversationTranscript } from "../src/features/conversation/ConversationTranscript";
+import { PreferencesProvider } from "../src/preferences";
+import type { RecordValue } from "../src/state/records";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+const bridge = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("../src/bridge/channel-client", () => bridge);
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.resetAllMocks();
+});
+
+const user = {
+  id: "question",
+  role: "user",
+  turn_id: "turn",
+  content_blocks: [{ type: "text", text: "Build the board." }],
+};
+const progress = {
+  id: "progress",
+  role: "assistant",
+  turn_id: "turn",
+  invocation_id: "main",
+  status: "completed",
+  content_blocks: [
+    { type: "text", text: "The implementation is ready for verification." },
+  ],
+};
+const final = {
+  ...progress,
+  id: "final",
+  content_blocks: [{ type: "text", text: "The verified board is ready." }],
+};
+const run: RecordValue = {
+  id: "run",
+  turn_id: "turn",
+  status: "succeeded",
+  generation: 1,
+  elapsed_ms: 65000,
+  phases: [
+    {
+      phase: "response",
+      status: "completed",
+      generation: 1,
+      details: {
+        delivery: {
+          final_message_id: "final",
+          verification_status: "completed",
+          files: [
+            {
+              path: "board/index.html",
+              kind: "add",
+              before_artifact_id: null,
+              after_artifact_id: "after",
+            },
+          ],
+        },
+      },
+    },
+  ],
+};
+
+function setup(
+  current = run,
+  messages: RecordValue[] = [user, progress, final],
+  extraInvocations: RecordValue[] = [],
+) {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  bridge.request.mockResolvedValue({
+    status: 200,
+    headers: {},
+    data: { items: [] },
+  });
+  const context = clientContext();
+  const view = (next: RecordValue, rows = messages) => (
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <ConversationTranscript
+          messages={rows}
+          invocations={[
+            { id: "main", run_id: "run", kind: "main_agent" },
+            ...extraInvocations,
+          ]}
+          run={next}
+          session={{ id: "session" }}
+          onRun={vi.fn()}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>
+  );
+  const mounted = render(view(current));
+  return {
+    ...mounted,
+    update: (next: RecordValue, rows?: RecordValue[]) =>
+      mounted.rerender(view(next, rows)),
+  };
+}
+
+it("folds progress only after authoritative delivery and keeps the final answer and files visible", () => {
+  setup();
+  expect(
+    screen.queryByText("The implementation is ready for verification."),
+  ).toBeNull();
+  expect(screen.getByText("Build the board.")).toBeTruthy();
+  expect(screen.getByText("The verified board is ready.")).toBeTruthy();
+  expect(
+    screen
+      .getByRole("button", { name: "Execution process" })
+      .getAttribute("aria-expanded"),
+  ).toBe("false");
+  expect(screen.getByText("board/index.html")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Execution process" }));
+  expect(
+    screen.getByText("The implementation is ready for verification."),
+  ).toBeTruthy();
+});
+
+it("keeps progress visible throughout verification even when a response says it is ready", () => {
+  setup({ ...run, status: "running" });
+  expect(
+    screen.getByText("The implementation is ready for verification."),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Execution process" }),
+  ).toBeNull();
+});
+
+it("does not guess a final answer for a succeeded legacy run without a delivery receipt", () => {
+  setup({ ...run, phases: [] });
+  expect(
+    screen.getByText("The implementation is ready for verification."),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Execution process" }),
+  ).toBeNull();
+});
+
+it("does not hide progress when the final answer has not arrived or is incomplete", () => {
+  setup(run, [user, progress, { ...final, status: "streaming" }]);
+  expect(
+    screen.getByText("The implementation is ready for verification."),
+  ).toBeTruthy();
+});
+
+it("preserves manual expansion across event refreshes and starts a resumed generation visibly", () => {
+  const view = setup();
+  fireEvent.click(screen.getByRole("button", { name: "Execution process" }));
+  view.update({ ...run, version: 2 });
+  expect(
+    screen.getByText("The implementation is ready for verification."),
+  ).toBeTruthy();
+  view.update({ ...run, status: "running", generation: 2 });
+  expect(
+    screen.getByText("The implementation is ready for verification."),
+  ).toBeTruthy();
+});
+
+it("retains user answers and their order outside the folded execution segments", () => {
+  const answer = {
+    ...user,
+    id: "answer",
+    content_blocks: [
+      {
+        type: "text",
+        text: "Use keyboard controls too.",
+        data: { kind: "question_answer", prompt: "Which input methods?" },
+      },
+    ],
+  };
+  setup(run, [user, progress, answer, { ...progress, id: "repair" }, final]);
+  expect(screen.getByText("Which input methods?")).toBeTruthy();
+  const answerNode = screen.getByText("Use keyboard controls too.");
+  expect(
+    answerNode.compareDocumentPosition(
+      screen.getByText("The verified board is ready."),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    screen.queryByText("The implementation is ready for verification."),
+  ).toBeNull();
+});
+
+it("does not use a prior generation's delivery receipt to fold a resumed task", () => {
+  setup({ ...run, generation: 2 });
+  expect(
+    screen.getByText("The implementation is ready for verification."),
+  ).toBeTruthy();
+});
+
+it("keeps technical child-agent activity inside the completed process with a readable result", () => {
+  setup(
+    run,
+    [user, progress, final],
+    [
+      {
+        id: "child",
+        run_id: "run",
+        parent_id: "main",
+        kind: "subagent",
+        title: "Keyboard review",
+        status: "succeeded",
+        structured_result: { user_answer: "Keyboard navigation passed." },
+      },
+    ],
+  );
+  expect(
+    screen.queryByRole("button", {
+      name: "Open agent output: Keyboard review",
+    }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Execution process" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open agent output: Keyboard review" }),
+  );
+  expect(screen.getByText("Keyboard navigation passed.")).toBeTruthy();
+  expect(
+    bridge.request.mock.calls.some(
+      ([operation]) => operation === "listRunOperations",
+    ),
+  ).toBe(false);
+});
+
+it("opens immutable file snapshots on demand instead of reading the current workspace", async () => {
+  setup();
+  bridge.request.mockImplementation(async (operation) => ({
+    status: 200,
+    headers: {},
+    data: operation === "getArtifact" ? { byte_length: 30 } : { items: [] },
+    ...(operation === "getArtifactContent"
+      ? { body_base64: btoa("<main>Recorded board</main>") }
+      : {}),
+  }));
+  expect(
+    bridge.request.mock.calls.some(
+      ([operation]) => operation === "getArtifactContent",
+    ),
+  ).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: /board\/index.html/ }));
+  expect(await screen.findByText("<main>Recorded board</main>")).toBeTruthy();
+  expect(
+    screen.getByRole("dialog", { name: "Recorded file change" }),
+  ).toBeTruthy();
+  expect(
+    bridge.request.mock.calls.filter(
+      ([operation]) => operation === "getArtifactContent",
+    ),
+  ).toHaveLength(1);
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("keeps a failed run's saved work recoverable without presenting a final delivery", () => {
+  setup({
+    ...run,
+    status: "failed",
+    reason: "The model request timed out.",
+    phases: [],
+  });
+  expect(screen.queryByText("Changed artifacts")).toBeNull();
+  expect(
+    screen.queryByText("The implementation is ready for verification."),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Execution process" }));
+  expect(
+    screen.getByText("The implementation is ready for verification."),
+  ).toBeTruthy();
+});
+
+it("does not fold another invocation merely because it shares the user turn", () => {
+  const unrelated = {
+    ...progress,
+    id: "unrelated",
+    invocation_id: "other",
+    content_blocks: [
+      { type: "text", text: "Another execution is still running." },
+    ],
+  };
+  setup(
+    run,
+    [user, progress, unrelated, final],
+    [
+      {
+        id: "other",
+        run_id: "different-run",
+        kind: "main_agent",
+        status: "running",
+      },
+    ],
+  );
+  expect(screen.getByText("Another execution is still running.")).toBeTruthy();
+  expect(
+    screen.queryByText("The implementation is ready for verification."),
+  ).toBeNull();
+});
+
+it("automatically folds at completion and leaves waiting-for-input progress visible", () => {
+  const view = setup({ ...run, status: "waiting_input", phases: [] });
+  expect(
+    screen.getByText("The implementation is ready for verification."),
+  ).toBeTruthy();
+  view.update(run);
+  expect(
+    screen.queryByText("The implementation is ready for verification."),
+  ).toBeNull();
+  expect(screen.getByText("The verified board is ready.")).toBeTruthy();
+});
+
+it("keeps progress visible while a paused graph is still awaiting its child agents", () => {
+  setup({ ...run, status: "paused", awaiting_children: true });
+  expect(
+    screen.getByText("The implementation is ready for verification."),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Execution process" }),
+  ).toBeNull();
+});

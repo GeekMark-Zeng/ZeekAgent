@@ -1,0 +1,76 @@
+"""A completed delivery identifies its answer and immutable, coalesced workspace files."""
+
+from tests.runtime.test_driver import execution as execution
+from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_verification_graph import report
+from tests.runtime.test_verification_pipeline import configure, schema_name, start
+from tests.runtime.test_workflow_delivery import reply, text_history, transport
+from zeekagent.application.history import HistoryService
+from zeekagent.persistence.blobs import content_digest
+
+
+async def test_delivery_receipt_identifies_the_saved_answer_and_net_file_changes(
+    execution, tmp_path
+):
+    session = await configure(
+        execution,
+        tmp_path,
+        checks=[{"name": "review", "stage": "review", "instructions": "Review the guide."}],
+    )
+    calls = 0
+
+    async def respond(payload):
+        nonlocal calls
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
+        calls += 1
+        if schema_name(payload) == "VerificationReport":
+            if not any(message["role"] == "tool" for message in payload["messages"]):
+                return tool_stream([("read_file", {"path": "guide.md"})])
+            return json_stream(report(dependencies=["guide.md"]))
+        if calls == 1:
+            return tool_stream([("write_file", {"path": "guide.md", "content": "First draft."})])
+        if calls == 2:
+            return tool_stream(
+                [
+                    (
+                        "edit_file",
+                        {
+                            "path": "guide.md",
+                            "expected_digest": content_digest(b"First draft."),
+                            "edits": [{"old_text": "First draft.", "new_text": "Final draft."}],
+                        },
+                    )
+                ]
+            )
+        return reply("The scoped guide is ready.")
+
+    transport(execution, respond)
+    run = await start(execution, session)
+    assert run.status == "succeeded", run.reason
+    response = next(
+        phase
+        for phase in reversed(run.phases)
+        if phase.phase == "response" and phase.status == "completed"
+    )
+    delivery = response.details.get("delivery")
+    assert delivery is not None
+    page = await HistoryService(execution[0].database).list_messages(
+        session, role="assistant", limit=100, cursor=None, snapshot_cursor=None
+    )
+    answer = next(
+        message for message in page.items if message["id"] == delivery["final_message_id"]
+    )
+    assert answer["status"] == "completed"
+    assert [block["text"] for block in answer["content_blocks"] if block["type"] == "text"] == [
+        "The scoped guide is ready."
+    ]
+    assert len(delivery["files"]) == 1
+    changed = delivery["files"][0]
+    assert changed["path"] == "guide.md"
+    assert changed["kind"] == "add"
+    assert changed["before_artifact_id"] is None
+    assert changed["after_artifact_id"]
+    assert calls == 6
+    assert (await text_history(execution, session)).count("The scoped guide is ready.") == 1
