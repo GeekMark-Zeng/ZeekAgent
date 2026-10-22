@@ -1,0 +1,102 @@
+"""Shared tool-result projection for dispatch and read-only window measurement."""
+
+from collections.abc import Awaitable, Callable
+
+from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
+
+from zeekagent.application.artifacts import ArtifactService
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.serialization import content_digest
+from zeekagent.runtime.tool_previews import ToolPreview, project_tool_previews
+
+MAX_INLINE_FILE_PAGE_CHARS = 8192
+
+
+async def project_tool_messages(
+    messages: list[AnyMessage],
+    *,
+    artifacts: ArtifactService,
+    session_id: str,
+    max_chars: int,
+    publish: Callable[[ToolMessage], Awaitable[str]],
+    file_page_fits: Callable[[list[AnyMessage]], bool],
+) -> tuple[list[AnyMessage], list[ToolPreview]]:
+    async def restore(message: ToolMessage) -> ToolMessage:
+        saved = message.additional_kwargs.get("zeek_tool_preview")
+        if not (
+            isinstance(saved, dict)
+            and isinstance(saved.get("artifact_id"), str)
+            and isinstance(message.content, str)
+        ):
+            return message
+        artifact, data = await artifacts.content(saved["artifact_id"])
+        content = data.decode("utf-8")
+        if (
+            artifact.origin.get("kind") != "context"
+            or artifact.origin.get("purpose") != "tool_output"
+            or artifact.origin.get("session_id") != session_id
+            or saved.get("projection_digest") != content_digest(message.content)
+            or saved.get("original_chars") != len(content)
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "The saved tool preview cannot be restored in this scope.",
+                409,
+            )
+        return message.model_copy(
+            update={
+                "content": content,
+                "additional_kwargs": {
+                    key: value
+                    for key, value in message.additional_kwargs.items()
+                    if key != "zeek_tool_preview"
+                },
+            }
+        )
+
+    projected: list[AnyMessage] = []
+    capacity_view = list(messages)
+    previews = []
+    calls: dict[str, str] = {}
+    for index, message in enumerate(messages):
+        if isinstance(message, AIMessage):
+            calls = {
+                identifier: item["name"]
+                for item in message.tool_calls
+                if isinstance(identifier := item.get("id"), str)
+            }
+        file_page = (
+            isinstance(message, ToolMessage)
+            and calls.get(message.tool_call_id) == "read_file"
+            and isinstance(message.content, str)
+        )
+        if file_page and isinstance(message, ToolMessage):
+            complete = await restore(message)
+            assert isinstance(complete.content, str)
+            candidate = [*capacity_view[:index], complete, *capacity_view[index + 1 :]]
+            # Native reads already page by lines and bytes. Preserve that page when
+            # the frozen model can accept it; small/unknown models retain previews.
+            if len(complete.content) <= MAX_INLINE_FILE_PAGE_CHARS or file_page_fits(candidate):
+                capacity_view = candidate
+                projected.append(complete)
+                continue
+        if isinstance(message, ToolMessage) and (
+            calls.get(message.tool_call_id)
+            in {
+                "web_fetch",
+                "web_search",
+                "read_artifact",
+                "run_shell",
+                "run_validation",
+                "get_process",
+            }
+        ):
+            # These tools already own bounded previews or explicit paging semantics.
+            projected.append(await restore(message))
+            continue
+        values, details = await project_tool_previews(
+            [message], max_chars=max_chars, publish=publish
+        )
+        projected.extend(values)
+        previews.extend(details)
+    return projected, previews

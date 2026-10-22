@@ -61,9 +61,11 @@ class ContextAssembler:
         self.artifacts = artifacts
         self.compress_history = compress_history
 
-    async def for_run(self, run_id: str, profile: ModelProfile) -> PreparedContext:
+    async def for_run(
+        self, run_id: str, profile: ModelProfile, *, configuration: RunConfiguration | None = None
+    ) -> PreparedContext:
         try:
-            return await self._for_run(run_id, profile)
+            return await self._for_run(run_id, profile, configuration)
         except ServiceError as error:
             if (
                 error.code != ErrorCode.PAYLOAD_TOO_LARGE
@@ -72,14 +74,16 @@ class ContextAssembler:
             ):
                 raise
         # Reload source versions and pins after the model calls, and retry only once.
-        return await self._for_run(run_id, profile)
+        return await self._for_run(run_id, profile, configuration)
 
-    async def _for_run(self, run_id: str, profile: ModelProfile) -> PreparedContext:
+    async def _for_run(
+        self, run_id: str, profile: ModelProfile, configuration: RunConfiguration | None
+    ) -> PreparedContext:
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             row = await run_row(connection, run_id)
             run = run_record(row)
-            config = RunConfiguration.model_validate(
+            config = configuration or RunConfiguration.model_validate(
                 await connection.scalar(
                     select(run_tables.config_snapshots.c.snapshot_json).where(
                         run_tables.config_snapshots.c.id == row["config_snapshot_id"]

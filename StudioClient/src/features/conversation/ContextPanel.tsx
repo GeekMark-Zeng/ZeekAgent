@@ -1,93 +1,57 @@
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import {
-  record,
   records,
   text,
   versionHeaders,
   type RecordValue,
 } from "../../state/records";
 import { Badge, Button } from "../../ui";
-import { DataView } from "../shared/DataView";
 import { Localized } from "../../i18n";
-import { ContextDiagnostics } from "./ContextDiagnostics";
-import { SessionTitleUsage } from "./SessionTitleUsage";
-import { ContextSources } from "./ContextSources";
-import {
-  ContextOwnerListError,
-  ContextOwnerLabel,
-  useContextOwner,
-  type ContextOwnerState,
-} from "./ContextOwner";
-import { resourceUnavailable } from "../../state/resource-errors";
+import type { ContextOwnerState } from "./ContextOwner";
 
-const emptyRows: RecordValue[] = [];
 interface ContextPanelProps {
   sessionId: string;
   invocationId?: string;
   invocations?: RecordValue[];
   messages?: RecordValue[];
+  owner?: ContextOwnerState;
 }
 
-export function ContextPanel(
-  props: ContextPanelProps | { sessionId: string; owner: ContextOwnerState },
-) {
-  if ("owner" in props) return <AgentContextPanel {...props} />;
-  return (
-    <StandaloneContextPanel
-      key={`${props.sessionId}:${props.invocationId || ""}`}
-      {...props}
-    />
+function amount(value: unknown) {
+  return typeof value === "number" ? value.toLocaleString() : "—";
+}
+
+export function ContextPanel({ sessionId }: ContextPanelProps) {
+  const { openAction } = useClient();
+  const context = useQuery(
+    "getSessionContextWindow",
+    { path: { session_id: sessionId } },
+    !!sessionId,
   );
-}
-
-function StandaloneContextPanel({
-  sessionId,
-  invocationId,
-  invocations = emptyRows,
-  messages = emptyRows,
-}: ContextPanelProps) {
-  const owner = useContextOwner(invocations, messages, invocationId);
-  return <AgentContextPanel sessionId={sessionId} owner={owner} />;
-}
-
-function AgentContextPanel({
-  sessionId,
-  owner: owners,
-}: {
-  sessionId: string;
-  owner: ContextOwnerState;
-}) {
-  const { openAction, connected } = useClient();
-  const { known, mainId, selected, displayId } = owners;
-  // Session-level mutations use the session revision, never an invocation snapshot's revision.
-  const sessionContext = useQuery(
+  // Mutation preconditions still use the observed session revision.
+  const observed = useQuery(
     "getSessionContext",
     { path: { session_id: sessionId } },
     !!sessionId,
   );
-  const context = useQuery(
-    "getInvocationContext",
-    { path: { invocation_id: displayId } },
-    !!sessionId && !!displayId,
-  );
   const row = context.row;
-  const captured =
-    !!displayId &&
-    context.loaded &&
-    !context.error &&
-    Object.keys(row).length > 0 &&
-    row.kind !== "projection";
-  const sessionReady =
-    sessionContext.loaded &&
-    !sessionContext.error &&
-    typeof sessionContext.row.version === "number";
-  const estimated = row.estimated_input_tokens;
-  const sharedWindow = typeof row.context_window_tokens === "number";
-  const maximum = row.context_window_tokens;
-  const reserved =
-    sharedWindow && typeof row.max_output_tokens === "number"
-      ? row.max_output_tokens
+  const ready = context.loaded && !context.error && row.status === "ready";
+  const canChange =
+    observed.loaded &&
+    !observed.error &&
+    typeof observed.row.version === "number";
+  const used =
+    typeof row.estimated_input_tokens === "number"
+      ? row.estimated_input_tokens
+      : 0;
+  const total =
+    typeof row.context_window_tokens === "number"
+      ? row.context_window_tokens
+      : 0;
+  const reserve =
+    typeof row.output_reserve_tokens === "number"
+      ? row.output_reserve_tokens
       : 0;
   const action = (
     operation: "compressContext" | "clearContext",
@@ -97,199 +61,159 @@ function AgentContextPanel({
       operation,
       options: {
         path: { session_id: sessionId },
-        headers: versionHeaders(
-          sessionContext.row,
-          sessionContext.response?.headers.etag,
-        ),
+        headers: versionHeaders(observed.row, observed.response?.headers.etag),
       },
-      initial: {
-        expected_context_version: sessionContext.row.version,
-        ...body,
-      },
+      initial: { expected_context_version: observed.row.version, ...body },
     });
   return (
     <Localized>
       <div className="context-panel">
-        <ContextOwnerLabel
-          invocations={known}
-          selected={selected}
-          mainId={mainId}
-        />
-        <div className="context-owner-content">
-          {owners.failed && <ContextOwnerListError retry={owners.retry} />}
-          {!captured && (
-            <section
+        <section className="context-overview">
+          <div className="context-heading">
+            <h3>Conversation context window</h3>
+            <Badge>Estimated</Badge>
+          </div>
+          {!!row.model_ref && (
+            <p className="context-model-name" data-no-i18n>
+              {text(row.model_ref)}
+            </p>
+          )}
+          {!ready ? (
+            <div
               className="context-state"
-              role={
-                context.error && !resourceUnavailable(context.error)
-                  ? "alert"
-                  : "status"
-              }
+              role={context.error ? "alert" : "status"}
             >
               <p>
                 {context.error
-                  ? resourceUnavailable(context.error)
-                    ? "No recorded context is available for this Agent."
-                    : "Unable to load this Agent's context."
-                  : !displayId
-                    ? "Main Agent context is not available yet."
-                    : row.kind === "projection" || context.loaded
-                      ? "This Agent has not sent a model request yet."
-                      : connected
-                        ? "Loading Agent context…"
-                        : "Connect to load this Agent's context."}
+                  ? "Unable to load the conversation window."
+                  : context.loaded
+                    ? "The conversation window is not available yet."
+                    : "Loading conversation window..."}
               </p>
-              {!!displayId && context.error && (
-                <Button
-                  icon="refresh"
-                  onClick={() => void context.reload().catch(() => {})}
-                >
-                  Retry
-                </Button>
-              )}
-            </section>
-          )}
-          {captured && (
+              <Button
+                icon="refresh"
+                onClick={() => void context.reload().catch(() => {})}
+              >
+                Retry
+              </Button>
+            </div>
+          ) : (
             <>
-              <section className="context-overview">
-                <div className="context-heading">
-                  <h3>Effective context</h3>
-                  <Badge>Estimated</Badge>
+              <div className="context-total">
+                {amount(row.estimated_input_tokens)}
+                <span> / {amount(row.context_window_tokens)} tokens</span>
+              </div>
+              <p className="muted small">
+                Retained conversation, instructions and tools
+              </p>
+              <div
+                className="context-meter"
+                role="meter"
+                aria-label="Conversation context window"
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={Math.min(used, total)}
+              >
+                <div className="blue" style={{ flex: Math.min(used, total) }} />
+                <div
+                  className="context-available"
+                  style={{ flex: Math.max(0, total - used - reserve) }}
+                />
+                <div
+                  className="context-output-reserved"
+                  style={{ flex: Math.min(reserve, Math.max(0, total - used)) }}
+                />
+              </div>
+              <div className="context-meter-legend">
+                <span className="input">Input used</span>
+                <span className="available">Available</span>
+                <span className="reserved">Output reservation</span>
+              </div>
+              <div className="context-model-settings">
+                <div>
+                  <span>Remaining input space</span>
+                  <strong>{amount(row.remaining_tokens)} tokens</strong>
                 </div>
-                {!!row.model_ref && (
-                  <p className="context-model-name" data-no-i18n>
-                    {text(row.model_ref)}
-                  </p>
-                )}
-                <div className="context-total">
-                  {typeof estimated === "number"
-                    ? estimated.toLocaleString()
-                    : "—"}
+                <div>
                   <span>
-                    {" "}
-                    /{" "}
-                    {typeof maximum === "number"
-                      ? maximum.toLocaleString()
-                      : "—"}{" "}
-                    tokens
+                    {row.automatic_compression
+                      ? "Automatic compression threshold"
+                      : "Input capacity"}
                   </span>
+                  <strong>
+                    {amount(row.compression_threshold_tokens)} tokens
+                  </strong>
                 </div>
-                <p className="muted small">Shared context window</p>
-                {typeof estimated === "number" &&
-                  typeof maximum === "number" && (
-                    <div className="context-meter">
-                      <div
-                        className="blue"
-                        style={{ flex: Math.min(estimated, maximum) }}
-                      />
-                      {reserved > 0 && (
-                        <div
-                          className="context-output-reserved"
-                          style={{
-                            flex: Math.min(
-                              reserved,
-                              Math.max(0, maximum - estimated),
-                            ),
-                          }}
-                        />
-                      )}
-                      <div
-                        className="context-available"
-                        style={{
-                          flex: Math.max(0, maximum - estimated - reserved),
-                        }}
-                      />
-                    </div>
-                  )}
-                <div className="context-meter-legend">
-                  <span className="input">Input used</span>
-                  {sharedWindow && (
-                    <span className="reserved">Output reservation</span>
-                  )}
-                  <span className="available">Available</span>
+                <div>
+                  <span>Output reservation</span>
+                  <strong>{amount(row.output_reserve_tokens)} tokens</strong>
                 </div>
-                <div className="context-model-settings">
-                  {sharedWindow && (
-                    <div>
-                      <span>Request output limit</span>
-                      <strong>
-                        {typeof row.max_output_tokens === "number"
-                          ? row.max_output_tokens.toLocaleString()
-                          : "—"}
-                      </strong>
-                    </div>
-                  )}
-                  <div>
-                    <span>Requested reasoning effort</span>
-                    <strong data-no-i18n={!!row.reasoning_effort}>
-                      {text(row.reasoning_effort) || "Not specified"}
-                    </strong>
-                  </div>
-                </div>
-                <p className="muted small">
-                  {row.kind === "projection"
-                    ? "Context prepared for a future request. It has not been sent to a model yet."
-                    : "Sources included in the last model request. Actual billing may differ."}
-                </p>
-              </section>
-              <ContextDiagnostics diagnostics={records(row.diagnostics)} />
-              <ContextSources context={row} />
-              <section className="context-diagnostic-card context-billing">
-                <h4>Provider usage</h4>
-                <p className="muted small">
-                  Reported by the provider for this request; separate from the
-                  input estimate above.
-                </p>
-                <dl className="context-facts">
-                  {[
-                    ["input_tokens", "Input tokens"],
-                    ["output_tokens", "Output tokens"],
-                    ["total_tokens", "Total tokens"],
-                  ].map(([key, label]) => (
-                    <div key={key}>
-                      <dt>{label}</dt>
-                      <dd>
-                        {typeof record(row.usage)[key] === "number"
-                          ? record(row.usage)[key]!.toLocaleString()
-                          : "—"}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <details>
-                  <summary>Usage details</summary>
-                  <DataView value={row.usage} />
-                </details>
-                {!selected && <SessionTitleUsage sessionId={sessionId} />}
-              </section>
-              {!selected && (
-                <div className="actions">
-                  <Button
-                    icon="sparkle"
-                    disabled={!sessionReady}
-                    onClick={() =>
-                      action("compressContext", { action: "preview" })
-                    }
-                  >
-                    Preview compression
-                  </Button>
-                  <Button
-                    icon="trash"
-                    disabled={!sessionReady}
-                    onClick={() => action("clearContext", {})}
-                  >
-                    Clear context
-                  </Button>
-                </div>
-              )}
-              {records(row.diagnostics).length > 0 && (
-                <details className="context-raw-diagnostics">
-                  <summary>All diagnostics</summary>
-                  <DataView value={row.diagnostics} />
-                </details>
-              )}
+              </div>
+              <p className="muted small">
+                {row.automatic_compression
+                  ? "Compression is checked before the next model call when retained input exceeds the threshold."
+                  : "Automatic compression is disabled."}
+              </p>
+              <p className="muted small">
+                The current task's retained context, including reusable
+                summaries. This is not one request's input or cumulative Token
+                usage.
+              </p>
             </>
           )}
+        </section>
+        {ready && (
+          <section className="context-diagnostic-card">
+            <h4>Window composition</h4>
+            <dl className="context-facts">
+              {[
+                ["conversation_tokens", "Conversation and summaries"],
+                ["system_tokens", "System instructions"],
+                ["tool_tokens", "Tool definitions"],
+              ].map(([key, label]) => (
+                <div key={key}>
+                  <dt>{label}</dt>
+                  <dd>{amount(row[key])}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="muted small">
+              History is measured locally. Instruction and tool overhead uses
+              the latest execution envelope; retrieval and model changes may
+              alter the next input.
+            </p>
+            {row.overhead_observed === false && (
+              <p className="muted small">
+                Instruction and tool overhead will be available after an
+                execution request.
+              </p>
+            )}
+          </section>
+        )}
+        {records(row.diagnostics)
+          .filter(
+            (item) => item.severity === "warning" || item.severity === "error",
+          )
+          .map((item, index) => (
+            <p key={index} className="muted small">
+              {text(item.message)}
+            </p>
+          ))}
+        <div className="actions">
+          <Button
+            icon="sparkle"
+            disabled={!canChange}
+            onClick={() => action("compressContext", { action: "preview" })}
+          >
+            Preview compression
+          </Button>
+          <Button
+            icon="trash"
+            disabled={!canChange}
+            onClick={() => action("clearContext", {})}
+          >
+            Clear context
+          </Button>
         </div>
       </div>
     </Localized>

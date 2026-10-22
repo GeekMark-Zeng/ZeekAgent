@@ -1,0 +1,3 @@
+// Generated from CoreService OpenAPI. Do not edit.
+import type { Schemas } from "../models";
+export type SessionContextWindow = { "session_id": string; "context_epoch": number; "context_version": number; "status": "ready" | "unavailable"; "model_ref"?: (string | null); "estimated_input_tokens"?: (number | null); "conversation_tokens"?: (number | null); "system_tokens"?: (number | null); "tool_tokens"?: (number | null); "context_window_tokens"?: (number | null); "output_reserve_tokens"?: (number | null); "compression_threshold_tokens"?: (number | null); "remaining_tokens"?: (number | null); "automatic_compression": boolean; "overhead_observed"?: boolean; "diagnostics"?: Array<Schemas["Diagnostic"]> };

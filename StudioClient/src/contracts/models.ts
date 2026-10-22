@@ -329,6 +329,7 @@ export interface Schemas {
   AgentTaskMessagePage: import("./models/AgentTaskMessagePage").AgentTaskMessagePage;
   AgentTaskPage: import("./models/AgentTaskPage").AgentTaskPage;
   AgentTaskSummary: import("./models/AgentTaskSummary").AgentTaskSummary;
+  SessionContextWindow: import("./models/SessionContextWindow").SessionContextWindow;
   ContextHistoryPage: import("./models/ContextHistoryPage").ContextHistoryPage;
   ModulePlan: import("./models/ModulePlan").ModulePlan;
   ModuleRelationship: import("./models/ModuleRelationship").ModuleRelationship;

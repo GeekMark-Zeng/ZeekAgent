@@ -31,6 +31,25 @@ async def test_builtin_guidance_and_input_breakdown_reach_the_observed_model_cal
     assert context.agent_sources
 
 
+def test_product_quality_is_shared_by_implementation_and_acceptance_without_extra_stages():
+    from zeekagent.domain.verification import VerificationSettings
+    from zeekagent.runtime.verification_evidence import select_checks
+
+    for prompt in (
+        coding_prompts.main_prompt(),
+        coding_prompts.task_prompt(),
+        coding_prompts.task_prompt(verification=True),
+    ):
+        assert "Visible product quality is part of a UI delivery" in prompt
+        assert "rendered" in prompt and "keyboard" in prompt
+        assert "subjective restyling" in prompt
+    checks = select_checks(VerificationSettings(), ["index.html", "styles.css"], requested=False)
+    assert len(checks) == 1
+    assert checks[0].required and checks[0].requires_process
+    assert "visual" in checks[0].instructions
+    assert "test counts" in checks[0].instructions
+
+
 async def test_new_builtin_guidance_does_not_rewrite_an_already_accepted_run(
     execution, monkeypatch
 ):

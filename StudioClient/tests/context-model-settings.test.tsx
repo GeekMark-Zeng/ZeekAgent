@@ -15,8 +15,8 @@ function show(data: unknown) {
   );
   const context = clientContext({ connected: false });
   context.api.set(
-    "getInvocationContext",
-    { path: { invocation_id: "main" } },
+    "getSessionContextWindow",
+    { path: { session_id: "s1" } },
     data,
   );
   render(
@@ -30,32 +30,26 @@ function show(data: unknown) {
     </PreferencesProvider>,
   );
 }
-it("shows the observed shared window, output reservation and requested effort", () => {
+it("shows actual compression capacity rather than the full model window as usable input", () => {
   show({
+    status: "ready",
     estimated_input_tokens: 1000,
-    max_input_tokens: 120000,
+    compression_threshold_tokens: 120000,
     context_window_tokens: 128000,
-    max_output_tokens: 8000,
-    reasoning_effort: "high",
+    output_reserve_tokens: 8000,
+    remaining_tokens: 119000,
+    automatic_compression: true,
   });
-  expect(screen.getByText("Shared context window")).toBeTruthy();
   expect(screen.getByText(/128,000/)).toBeTruthy();
-  expect(screen.getByText("8,000")).toBeTruthy();
-  expect(screen.getByText("Request output limit")).toBeTruthy();
-  expect(screen.queryByText("Model output capacity")).toBeNull();
-  expect(screen.getByText("high")).toBeTruthy();
-  expect(screen.queryByText(/120,000/)).toBeNull();
+  expect(screen.getByText("8,000 tokens")).toBeTruthy();
+  expect(screen.getByText("120,000 tokens")).toBeTruthy();
+  expect(screen.getByText("119,000 tokens")).toBeTruthy();
+  expect(screen.queryByText("Requested reasoning effort")).toBeNull();
 });
-it("does not invent capacity or effort before the model is resolved", () => {
-  show({
-    estimated_input_tokens: 1000,
-    max_input_tokens: null,
-    context_window_tokens: null,
-    max_output_tokens: null,
-    reasoning_effort: null,
-  });
-  expect(screen.getByText("Shared context window")).toBeTruthy();
-  expect(screen.queryByText(/8,000/)).toBeNull();
-  expect(screen.getByText("Not specified")).toBeTruthy();
-  expect(screen.queryByText("Output reservation")).toBeNull();
+it("does not invent capacity before a model is resolved", () => {
+  show({ status: "unavailable" });
+  expect(
+    screen.getByText("The conversation window is not available yet."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("meter")).toBeNull();
 });

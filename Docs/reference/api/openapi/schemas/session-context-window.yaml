@@ -1,0 +1,102 @@
+SessionContextWindow:
+  additionalProperties: false
+  properties:
+    session_id:
+      title: Session Id
+      type: string
+    context_epoch:
+      minimum: 0
+      title: Context Epoch
+      type: integer
+    context_version:
+      minimum: 0
+      title: Context Version
+      type: integer
+    status:
+      enum:
+      - ready
+      - unavailable
+      title: Status
+      type: string
+    model_ref:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Model Ref
+    estimated_input_tokens:
+      anyOf:
+      - minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      title: Estimated Input Tokens
+    conversation_tokens:
+      anyOf:
+      - minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      title: Conversation Tokens
+    system_tokens:
+      anyOf:
+      - minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      title: System Tokens
+    tool_tokens:
+      anyOf:
+      - minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      title: Tool Tokens
+    context_window_tokens:
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      default: null
+      title: Context Window Tokens
+    output_reserve_tokens:
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      default: null
+      title: Output Reserve Tokens
+    compression_threshold_tokens:
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      default: null
+      title: Compression Threshold Tokens
+    remaining_tokens:
+      anyOf:
+      - minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      title: Remaining Tokens
+    automatic_compression:
+      title: Automatic Compression
+      type: boolean
+    overhead_observed:
+      default: false
+      title: Overhead Observed
+      type: boolean
+    diagnostics:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+      title: Diagnostics
+      type: array
+  required:
+  - session_id
+  - context_epoch
+  - context_version
+  - status
+  - automatic_compression
+  title: SessionContextWindow
+  type: object

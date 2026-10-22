@@ -87,6 +87,10 @@ async def test_preview_apply_preserves_observation_and_history_and_reuses_exact_
     assert applied.json()["effective_at"] == "next_turn"
     assert (await client.get(history_url)).json()["items"] == before
     assert (await client.get(f"/api/v1/sessions/{session}/context")).json() == observed
+    window = await client.get(f"/api/v1/sessions/{session}/context/window")
+    assert window.status_code == 200, window.text
+    assert any(item["code"] == "context_summary_reused" for item in window.json()["diagnostics"])
+    assert len(calls) == 1
     created = await create_turn(client, session, "later")
     await wait_status(client, created.json()["run_id"], {"succeeded"})
     actual = json.dumps(probe.requests[-1])

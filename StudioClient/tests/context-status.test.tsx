@@ -6,7 +6,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "../src/App";
@@ -96,12 +95,12 @@ function setup(tokens: number | null = 55555, kind?: string) {
       { id: id === "r1" ? "s1" : "s2", active_run_id: id },
     );
     client.api.set(
-      "getInvocationContext",
-      { path: { invocation_id: `${id}-main` } },
+      "getSessionContextWindow",
+      { path: { session_id: id === "r1" ? "s1" : "s2" } },
       {
         invocation_id: `${id}-main`,
         estimated_input_tokens: id === "r1" ? tokens : 777,
-        kind,
+        status: kind === "projection" ? "unavailable" : "ready",
         model_ref: `${id}-main-model`,
       },
     );
@@ -135,79 +134,50 @@ function setup(tokens: number | null = 55555, kind?: string) {
   return { client, refresh: () => view.rerender(ui()) };
 }
 const mainCounter = () =>
-  screen.getByRole("button", { name: /^Main Agent context/ });
+  screen.getByRole("button", { name: /^Conversation context window/ });
 const childCounter = () =>
-  screen.getByRole("button", { name: /^Subagent context/ });
+  screen.getByRole("button", { name: /^Conversation context window/ });
 const openChild = (name = "tester") =>
   fireEvent.click(
     screen.getByRole("button", { name: `Open agent output: ${name}` }),
   );
 
-it("keeps the footer and inspector on the visible Agent and opens the same Agent's details", async () => {
+it("keeps the conversation window stable across main and child output tabs", () => {
   const { client, refresh } = setup();
   expect(mainCounter().textContent).toBe("55.56K tokens");
   openChild();
-  expect(screen.getByText("r1-child-model")).toBeTruthy();
-  expect(childCounter().textContent).toBe("10.76K tokens");
-  expect(childCounter().getAttribute("data-tooltip")).toContain("10764");
-  fireEvent.click(childCounter());
+  expect(screen.getByText("r1-main-model")).toBeTruthy();
+  expect(mainCounter().textContent).toBe("55.56K tokens");
+  fireEvent.click(mainCounter());
   expect(client.openAction).toHaveBeenCalledWith({
-    operation: "getInvocationContext",
-    options: { path: { invocation_id: "r1-child" } },
+    operation: "getSessionContextWindow",
+    options: { path: { session_id: "s1" } },
   });
   layout.contextVisible = false;
   refresh();
-  expect(screen.queryByText("r1-child-model")).toBeNull();
   act(() =>
     client.api.set(
-      "getInvocationContext",
-      { path: { invocation_id: "r1-child" } },
-      { estimated_input_tokens: 1234567 },
+      "getSessionContextWindow",
+      { path: { session_id: "s1" } },
+      {
+        status: "ready",
+        estimated_input_tokens: 76543,
+      },
     ),
   );
-  expect(childCounter().textContent).toBe("1.23M tokens");
-  act(() =>
-    client.api.set(
-      "getInvocationContext",
-      { path: { invocation_id: "r1-main" } },
-      { estimated_input_tokens: 76543, model_ref: "updated-main" },
-    ),
-  );
-  expect(childCounter().textContent).toBe("1.23M tokens");
-  fireEvent.click(screen.getByRole("tab", { name: "Conversation" }));
   expect(mainCounter().textContent).toBe("76.54K tokens");
-  fireEvent.click(screen.getByRole("tab", { name: "tester" }));
-  fireEvent.click(screen.getByRole("button", { name: "Close panel: tester" }));
-  expect(mainCounter().textContent).toBe("76.54K tokens");
-  await waitFor(() =>
-    expect(
-      screen.queryByRole("button", { name: /^Subagent context/ }),
-    ).toBeNull(),
-  );
 });
 
-it("clears the previous Agent count on session and blank-conversation changes", () => {
+it("clears previous counts when switching sessions or creating a blank conversation", () => {
   const { client, refresh } = setup();
   openChild();
   client.selectedSessionId = "s2";
   refresh();
   expect(mainCounter().textContent).toBe("777 tokens");
-  expect(screen.queryByText("10.76K tokens")).toBeNull();
   client.selectedSessionId = "";
   refresh();
-  expect(
-    screen.getByRole("button", { name: /^Main Agent context/ }).textContent,
-  ).toBe("— tokens");
+  expect(mainCounter().textContent).toBe("— tokens");
   expect((mainCounter() as HTMLButtonElement).disabled).toBe(true);
-});
-
-it("shows an unavailable count for an uncaptured child instead of retaining another Agent's count", () => {
-  setup();
-  openChild("reviewer");
-  expect(
-    screen.getByText("This Agent has not sent a model request yet."),
-  ).toBeTruthy();
-  expect(childCounter().textContent).toBe("— tokens");
 });
 
 it("places task output speed beside context and follows the open Agent", () => {

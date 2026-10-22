@@ -1,27 +1,24 @@
-"""Bound tool text before provider dispatch and persist the native projected state."""
+"""Bound tool text before provider dispatch while retaining reversible source artifacts."""
 
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
-from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
+from langchain_core.messages import AnyMessage, ToolMessage
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.context_artifacts import publish_context_artifact
-from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.model_budgets import requested_output_tokens
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.runtime.context_limits import estimate_input
 from zeekagent.runtime.model_observer import ModelObserver
-from zeekagent.runtime.tool_previews import project_tool_previews
+from zeekagent.runtime.tool_context_projection import project_tool_messages
 from zeekagent.runtime.write_history import (
     EXPANDED_INLINE_SNAPSHOT_BYTES,
     project_write_history,
 )
-
-MAX_INLINE_FILE_PAGE_CHARS = 8192
 
 
 class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
@@ -73,86 +70,14 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
             return artifact.id
 
-        async def restore(message: ToolMessage) -> ToolMessage:
-            saved = message.additional_kwargs.get("zeek_tool_preview")
-            if not (
-                isinstance(saved, dict)
-                and isinstance(saved.get("artifact_id"), str)
-                and isinstance(message.content, str)
-            ):
-                return message
-            artifact, data = await self.artifacts.content(saved["artifact_id"])
-            content = data.decode("utf-8")
-            if (
-                artifact.origin.get("kind") != "context"
-                or artifact.origin.get("purpose") != "tool_output"
-                or artifact.origin.get("session_id") != self.run.session_id
-                or saved.get("projection_digest") != content_digest(message.content)
-                or saved.get("original_chars") != len(content)
-            ):
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "The saved tool preview cannot be restored in this scope.",
-                    409,
-                )
-            return message.model_copy(
-                update={
-                    "content": content,
-                    "additional_kwargs": {
-                        key: value
-                        for key, value in message.additional_kwargs.items()
-                        if key != "zeek_tool_preview"
-                    },
-                }
-            )
-
-        projected: list[AnyMessage] = []
-        capacity_view = list(request.messages)
-        previews = []
-        calls: dict[str, str] = {}
-        for index, message in enumerate(request.messages):
-            if isinstance(message, AIMessage):
-                calls = {
-                    identifier: item["name"]
-                    for item in message.tool_calls
-                    if isinstance(identifier := item.get("id"), str)
-                }
-            file_page = (
-                isinstance(message, ToolMessage)
-                and calls.get(message.tool_call_id) == "read_file"
-                and isinstance(message.content, str)
-            )
-            if file_page and isinstance(message, ToolMessage):
-                complete = await restore(message)
-                assert isinstance(complete.content, str)
-                candidate = [*capacity_view[:index], complete, *capacity_view[index + 1 :]]
-                # Native reads already page by lines and bytes. Preserve that page when
-                # the frozen model can accept it; small/unknown models retain previews.
-                if len(complete.content) <= MAX_INLINE_FILE_PAGE_CHARS or self.file_page_fits(
-                    request, candidate
-                ):
-                    capacity_view = candidate
-                    projected.append(complete)
-                    continue
-            if isinstance(message, ToolMessage) and (
-                calls.get(message.tool_call_id)
-                in {
-                    "web_fetch",
-                    "web_search",
-                    "read_artifact",
-                    "run_shell",
-                    "run_validation",
-                    "get_process",
-                }
-            ):
-                # These tools already own bounded previews or explicit paging semantics.
-                projected.append(await restore(message))
-                continue
-            values, details = await project_tool_previews(
-                [message], max_chars=self.max_chars, publish=publish
-            )
-            projected.extend(values)
-            previews.extend(details)
+        projected, previews = await project_tool_messages(
+            list(request.messages),
+            artifacts=self.artifacts,
+            session_id=self.run.session_id,
+            max_chars=self.max_chars,
+            publish=publish,
+            file_page_fits=lambda messages: self.file_page_fits(request, messages),
+        )
         self.observer.context_diagnostics = [
             item for item in self.observer.context_diagnostics if item.code != "tool_output_preview"
         ]

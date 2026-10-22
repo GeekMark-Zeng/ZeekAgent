@@ -1,0 +1,250 @@
+"""Measure retained conversation input without model calls or context mutations."""
+
+from typing import Any, cast
+
+from langchain_core.messages import AnyMessage
+from sqlalchemy import exists, func, select
+
+from zeekagent.application.artifacts import ArtifactService
+from zeekagent.config import AppSettings
+from zeekagent.configuration.model_selection import ModelResolver
+from zeekagent.configuration.runtime import overlay
+from zeekagent.domain.context_compression import ContextSettings
+from zeekagent.domain.contexts import Context, SessionContextWindow
+from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.runs import RunConfiguration
+from zeekagent.persistence.context_tables import contexts
+from zeekagent.persistence.conversation_tables import turns
+from zeekagent.persistence.execution_repository import nested_invocation_ids
+from zeekagent.persistence.resource_scope import require_session
+from zeekagent.persistence.run_tables import config_snapshots, runs
+from zeekagent.persistence.summary_tables import context_summaries
+from zeekagent.persistence.transactions import Database
+from zeekagent.runtime.context import ContextAssembler
+from zeekagent.runtime.context_limits import estimate_input
+from zeekagent.runtime.mcp_content import McpResultLoader
+from zeekagent.runtime.tool_context_projection import project_tool_messages
+from zeekagent.runtime.write_history import EXPANDED_INLINE_SNAPSHOT_BYTES, project_write_history
+
+
+class SessionContextWindowService:
+    def __init__(self, database: Database, settings: AppSettings) -> None:
+        self.database, self.settings = database, settings
+        self.artifacts = ArtifactService(database, settings)
+        self.models = ModelResolver(database, settings)
+
+    async def get(self, session_id: str) -> SessionContextWindow:
+        async with self.database.engine.connect() as connection:
+            session = await require_session(connection, session_id)
+            query = (
+                select(runs)
+                .join(turns, turns.c.id == runs.c.turn_id)
+                .where(runs.c.session_id == session_id)
+            )
+            if session["active_run_id"]:
+                query = query.where(runs.c.id == session["active_run_id"])
+            else:
+                query = query.where(turns.c.effective_run_id == runs.c.id)
+            row = (
+                (
+                    await connection.execute(
+                        query.order_by(turns.c.ordinal.desc(), runs.c.created_at.desc()).limit(1)
+                    )
+                )
+                .mappings()
+                .first()
+            )
+            configuration = (
+                RunConfiguration.model_validate(
+                    await connection.scalar(
+                        select(config_snapshots.c.snapshot_json).where(
+                            config_snapshots.c.id == row["config_snapshot_id"]
+                        )
+                    )
+                )
+                if row
+                else None
+            )
+            manual_ids = list(
+                await connection.scalars(
+                    select(context_summaries.c.artifact_id).where(
+                        context_summaries.c.session_id == session_id,
+                        context_summaries.c.context_epoch == session["context_epoch"],
+                        context_summaries.c.kind == "manual",
+                        context_summaries.c.active.is_(True),
+                    )
+                )
+            )
+        active = bool(session["active_run_id"] and configuration)
+        epoch = (
+            configuration.context_epoch if active and configuration else session["context_epoch"]
+        )
+        policy = (
+            ContextSettings.model_validate(configuration.context)
+            if configuration
+            else self.settings.context
+        )
+        binding = configuration.model_binding if configuration else None
+        diagnostics: list[Diagnostic] = []
+        if not active:
+            try:
+                user, workspace = await self.models.documents(session["workspace_id"])
+                policy = ContextSettings.model_validate(
+                    overlay(
+                        self.settings.context,
+                        user.settings.get("context", {}),
+                        workspace.settings.get("context", {}),
+                    )
+                )
+                binding = self.models.resolve_documents(
+                    user,
+                    workspace,
+                    workspace_id=session["workspace_id"],
+                    turn_model=None,
+                    turn_model_present=False,
+                    session_model=session["model_ref"],
+                    agent_model=configuration.agent_binding.definition.model_ref
+                    if configuration and configuration.agent_binding
+                    else None,
+                )
+            except ServiceError as error:
+                binding = None
+                diagnostics.append(
+                    Diagnostic(
+                        code="context_model_unavailable", severity="warning", message=error.message
+                    )
+                )
+        result = SessionContextWindow(
+            session_id=session_id,
+            context_epoch=epoch,
+            context_version=session["context_revision"],
+            status="unavailable",
+            automatic_compression=policy.automatic_compression,
+            diagnostics=diagnostics,
+        )
+        if binding is None:
+            return result
+        profile = binding.profile
+        result.model_ref = binding.model_ref
+        result.context_window_tokens = profile.context_window_tokens
+        result.output_reserve_tokens = profile.max_output_tokens
+        result.compression_threshold_tokens = profile.input_token_limit
+        overhead = await self._overhead(session_id, epoch)
+        system = overhead.get("system_tokens", 0)
+        tools = overhead.get("tool_tokens", 0) + overhead.get("response_format_tokens", 0)
+        result.overhead_observed = bool(overhead)
+        messages: list[AnyMessage] = []
+        if row is not None and configuration is not None:
+            projection_configuration = configuration.model_copy(
+                update={
+                    "context_epoch": epoch,
+                    "context": policy.model_dump(mode="json"),
+                    "manual_summary_ids": configuration.manual_summary_ids
+                    if active
+                    else manual_ids,
+                }
+            )
+            assembler = ContextAssembler(
+                self.database,
+                artifacts=self.artifacts,
+                image_loader=self.artifacts.image_input,
+                tool_loader=McpResultLoader(self.artifacts),
+                max_projection_bytes=self.settings.max_request_bytes,
+            )
+            try:
+                prepared = await assembler.for_run(
+                    row["id"], profile, configuration=projection_configuration
+                )
+                messages = cast(list[AnyMessage], list(prepared.messages))
+                result.diagnostics.extend(prepared.diagnostics)
+                messages = await self._project(
+                    messages, session_id, policy, profile.input_token_limit, system + tools
+                )
+            except ServiceError as error:
+                result.diagnostics.append(
+                    Diagnostic(
+                        code="context_projection_unavailable",
+                        severity="warning",
+                        message=error.message,
+                    )
+                )
+                return result
+        result.status = "ready"
+        result.conversation_tokens = estimate_input([list(messages)], {}).total
+        result.system_tokens, result.tool_tokens = system, tools
+        result.estimated_input_tokens = result.conversation_tokens + system + tools
+        result.remaining_tokens = max(0, profile.input_token_limit - result.estimated_input_tokens)
+        return result
+
+    async def _overhead(self, session_id: str, epoch: int) -> dict[str, int]:
+        # Delivery-only requests intentionally remove tools and execution instructions.
+        # Use the latest full execution envelope, never the small delivery envelope.
+        details = func.json_each(contexts.c.snapshot_json["diagnostics"]).table_valued("value")
+        execution = exists(
+            select(1)
+            .select_from(details)
+            .where(
+                func.json_extract(details.c.value, "$.code") == "context_token_estimate",
+                func.json_extract(details.c.value, "$.details.tool_tokens") > 0,
+            )
+        )
+        async with self.database.engine.connect() as connection:
+            query = (
+                select(contexts.c.snapshot_json)
+                .where(
+                    contexts.c.session_id == session_id,
+                    contexts.c.context_epoch == epoch,
+                    contexts.c.invocation_id.not_in(nested_invocation_ids()),
+                )
+                .order_by(contexts.c.ordinal.desc())
+                .limit(1)
+            )
+            value = await connection.scalar(query.where(execution))
+            if value is None:
+                value = await connection.scalar(query)
+        if value is None:
+            return {}
+        observed = Context.model_validate(value)
+        item = next(
+            (item for item in observed.diagnostics if item.code == "context_token_estimate"), None
+        )
+        return {
+            key: int(value)
+            for key, value in (item.details.items() if item else [])
+            if key in {"system_tokens", "tool_tokens", "response_format_tokens"}
+            and isinstance(value, int)
+            and value >= 0
+        }
+
+    async def _project(
+        self,
+        messages: list[AnyMessage],
+        session_id: str,
+        policy: ContextSettings,
+        limit: int,
+        overhead: int,
+    ) -> list[AnyMessage]:
+        async def count_reference(_: Any) -> str:
+            # This fixed-width stand-in exists only inside the counting view. Neither
+            # messages nor references escape this method, reach a model, or become evidence.
+            return "artifact_00000000000000000000000000000000"
+
+        projected, _ = await project_tool_messages(
+            messages,
+            artifacts=self.artifacts,
+            session_id=session_id,
+            max_chars=policy.tool_preview_chars,
+            publish=count_reference,
+            file_page_fits=lambda candidate: (
+                estimate_input([list(candidate)], {}).total + overhead <= limit
+            ),
+        )
+        projected, _ = await project_write_history(
+            projected,
+            artifacts=self.artifacts,
+            session_id=session_id,
+            publish=count_reference,
+            max_snapshot_bytes=EXPANDED_INLINE_SNAPSHOT_BYTES,
+        )
+        return projected

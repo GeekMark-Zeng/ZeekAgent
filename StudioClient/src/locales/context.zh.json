@@ -107,5 +107,21 @@
   "Task output tokens divided by model call time; tool and user waiting time is excluded.": "\u672c\u6b21\u4efb\u52a1\u7684\u603b\u8f93\u51fa Token \u9664\u4ee5\u6a21\u578b\u8c03\u7528\u603b\u8017\u65f6\uff0c\u4e0d\u8ba1\u5165\u5de5\u5177\u6267\u884c\u548c\u7b49\u5f85\u7528\u6237\u7684\u65f6\u95f4\u3002",
   "Estimated received output over the last 3 seconds, including streamed reasoning and tool arguments. Refreshed every second.": "\u6700\u8fd1 3 \u79d2\u5df2\u63a5\u6536\u8f93\u51fa\u7684\u4f30\u7b97\u901f\u7387\uff0c\u5305\u542b\u6d41\u5f0f\u601d\u8003\u548c\u5de5\u5177\u53c2\u6570\uff0c\u6bcf\u79d2\u5237\u65b0\u3002",
   "tok/s": "tok/s",
-  "Get Run Output Rate": "\u83b7\u53d6\u4efb\u52a1\u8f93\u51fa\u901f\u7387"
+  "Get Run Output Rate": "\u83b7\u53d6\u4efb\u52a1\u8f93\u51fa\u901f\u7387",
+  "Conversation context window": "\u4f1a\u8bdd\u4e0a\u4e0b\u6587\u7a97\u53e3",
+  "Unable to load the conversation window.": "\u65e0\u6cd5\u52a0\u8f7d\u4f1a\u8bdd\u4e0a\u4e0b\u6587\u7a97\u53e3\u3002",
+  "The conversation window is not available yet.": "\u4f1a\u8bdd\u4e0a\u4e0b\u6587\u7a97\u53e3\u6682\u4e0d\u53ef\u7528\u3002",
+  "Retained conversation, instructions and tools": "\u5f53\u524d\u4fdd\u7559\u7684\u5bf9\u8bdd\u3001\u6307\u4ee4\u548c\u5de5\u5177",
+  "Remaining input space": "\u5269\u4f59\u8f93\u5165\u7a7a\u95f4",
+  "Automatic compression threshold": "\u81ea\u52a8\u538b\u7f29\u9608\u503c",
+  "Input capacity": "\u8f93\u5165\u5bb9\u91cf",
+  "Compression is checked before the next model call when retained input exceeds the threshold.": "\u4fdd\u7559\u7684\u8f93\u5165\u8d85\u8fc7\u9608\u503c\u65f6\uff0c\u4f1a\u5728\u4e0b\u6b21\u6a21\u578b\u8c03\u7528\u524d\u68c0\u67e5\u5e76\u5c1d\u8bd5\u538b\u7f29\u3002",
+  "Automatic compression is disabled.": "\u81ea\u52a8\u538b\u7f29\u5df2\u5173\u95ed\u3002",
+  "The current task's retained context, including reusable summaries. This is not one request's input or cumulative Token usage.": "\u663e\u793a\u5f53\u524d\u4efb\u52a1\u4fdd\u7559\u7684\u4e0a\u4e0b\u6587\u53ca\u53ef\u590d\u7528\u6458\u8981\uff0c\u4e0d\u662f\u5355\u6b21\u8bf7\u6c42\u8f93\u5165\u6216\u7d2f\u8ba1 Token \u6d88\u8017\u3002",
+  "Window composition": "\u7a97\u53e3\u7ec4\u6210",
+  "Conversation and summaries": "\u5bf9\u8bdd\u4e0e\u6458\u8981",
+  "History is measured locally. Instruction and tool overhead uses the latest execution envelope; retrieval and model changes may alter the next input.": "\u5386\u53f2\u5185\u5bb9\u5728\u672c\u5730\u4f30\u7b97\uff1b\u6307\u4ee4\u4e0e\u5de5\u5177\u5360\u7528\u6cbf\u7528\u6700\u8fd1\u7684\u6267\u884c\u914d\u7f6e\u3002\u5185\u5bb9\u68c0\u7d22\u6216\u6a21\u578b\u53d8\u66f4\u53ef\u80fd\u5f71\u54cd\u4e0b\u6b21\u8f93\u5165\u3002",
+  "Instruction and tool overhead will be available after an execution request.": "\u9996\u6b21\u6267\u884c\u8bf7\u6c42\u540e\u624d\u80fd\u4f30\u7b97\u6307\u4ee4\u4e0e\u5de5\u5177\u5360\u7528\u3002",
+  "Loading conversation window...": "\u6b63\u5728\u52a0\u8f7d\u4f1a\u8bdd\u4e0a\u4e0b\u6587\u7a97\u53e3\u2026",
+  "Get Session Context Window": "\u4f1a\u8bdd\u4e0a\u4e0b\u6587\u7a97\u53e3"
 }

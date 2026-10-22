@@ -147,7 +147,12 @@ def select_checks(
                 "unchanged code. A faithful executed probe is evidence even without a duplicate "
                 "persistent test; explicit user or project regression requirements still apply. "
                 "Missing coverage or environment is blocked, never passed. Report locations and "
-                "dependency paths. Keep this one check bounded to the requested acceptance unit.",
+                "dependency paths. For user-facing changes, assess the intended visual and "
+                "interaction outcome as well as code correctness: coherent presentation, readable "
+                "layout, responsive behavior and essential state feedback. Use actual rendered "
+                "evidence when available; test counts or DOM stubs do not prove appearance. "
+                "Report material defects or missing visual evidence without requiring subjective "
+                "restyling. Keep this one check bounded to the requested acceptance unit.",
             )
         )
     return [

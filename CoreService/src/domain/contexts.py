@@ -56,3 +56,22 @@ class ContextClearResult(StrictModel):
     context: Context
     effective_at: Literal["now", "next_turn"]
     source_context_id: str
+
+
+class SessionContextWindow(StrictModel):
+    session_id: str
+    context_epoch: NonnegativeInt
+    context_version: NonnegativeInt
+    status: Literal["ready", "unavailable"]
+    model_ref: str | None = None
+    estimated_input_tokens: NonnegativeInt | None = None
+    conversation_tokens: NonnegativeInt | None = None
+    system_tokens: NonnegativeInt | None = None
+    tool_tokens: NonnegativeInt | None = None
+    context_window_tokens: PositiveInt | None = None
+    output_reserve_tokens: PositiveInt | None = None
+    compression_threshold_tokens: PositiveInt | None = None
+    remaining_tokens: NonnegativeInt | None = None
+    automatic_compression: bool
+    overhead_observed: bool = False
+    diagnostics: list[Diagnostic] = Field(default_factory=list)

@@ -144,6 +144,7 @@ export interface Operations {
   setBreakpoints: { path: { "run_id": Schemas["Id"] }; query: {  }; body: Schemas["BreakpointsUpdate"]; response: Schemas["BreakpointSet"] };
   stepWorkflow: { path: { "run_id": Schemas["Id"] }; query: {  }; body: Schemas["DebugStep"]; response: Schemas["RunAccepted"] };
   updateDebugState: { path: { "run_id": Schemas["Id"] }; query: {  }; body: Schemas["DebugUpdate"]; response: Schemas["DebugState"] };
+  getSessionContextWindow: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["SessionContextWindow"] };
   getSessionContext: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Context"] };
   getInvocationContext: { path: { "invocation_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Context"] };
   compressContext: { path: { "session_id": Schemas["Id"] }; query: {  }; body: Schemas["ContextCompression"]; response: Schemas["CompressionResult"] };

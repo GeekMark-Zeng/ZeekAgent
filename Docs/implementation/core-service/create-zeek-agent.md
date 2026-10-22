@@ -9,6 +9,8 @@ ZeekAgent 直接使用 LangChain/LangGraph，实现自己的 `create_zeek_agent`
 
 子任务的用户回答与技术交接分开保存：同一次完成请求提供 `user_answer`，客户端只展示用户回答，协调与恢复继续使用内部事实报告；成功返回受阻报告与执行崩溃明确区分。参见[子 Agent 输出通道](agent-output-channels.md)。
 
+Coding 交付同时考虑功能、视觉和交互完成度。主实现与既有综合验收共享标准，不新增固定角色或阶段；会话窗口计数也已从单次请求观测中分离。参见[会话窗口与 Coding 产品交付质量](conversation-window-and-product-quality.md)。
+
 ## 实际代码边界
 
 | 位置 | 职责 |

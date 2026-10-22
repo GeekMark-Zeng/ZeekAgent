@@ -12,8 +12,15 @@ from zeekagent.api.dependencies import (
     mutation_response,
 )
 from zeekagent.application.context_clear import ContextClearService
+from zeekagent.application.context_window import SessionContextWindowService
 from zeekagent.application.contexts import ContextService
-from zeekagent.domain.contexts import Context, ContextClear, ContextClearResult, ContextHistoryPage
+from zeekagent.domain.contexts import (
+    Context,
+    ContextClear,
+    ContextClearResult,
+    ContextHistoryPage,
+    SessionContextWindow,
+)
 from zeekagent.domain.manual_compression import (
     CompressionApplyResult,
     CompressionPreviewResult,
@@ -21,6 +28,13 @@ from zeekagent.domain.manual_compression import (
 )
 
 router = APIRouter(prefix="/api/v1", tags=["Context"])
+
+
+@router.get("/sessions/{session_id}/context/window", operation_id="getSessionContextWindow")
+async def get_session_context_window(session_id: str, request: Request) -> SessionContextWindow:
+    return await SessionContextWindowService(
+        request.app.state.connections.business, request.app.state.settings
+    ).get(session_id)
 
 
 @router.get("/sessions/{session_id}/contexts", operation_id="listSessionContexts")

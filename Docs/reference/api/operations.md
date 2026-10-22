@@ -5,7 +5,7 @@ reviewed: 2026-10-19
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.89; 161 operations, 121 paths, 343 models.
+Generated from OpenAPI 1.0.0-rc.90; 162 operations, 122 paths, 344 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](single-execution.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -154,6 +154,7 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="setbreakpoints"></a>setBreakpoints | PUT | `/api/v1/runs/{run_id}/debug/breakpoints` | Debug |
 | <a id="stepworkflow"></a>stepWorkflow | POST | `/api/v1/runs/{run_id}/debug/step` | Debug |
 | <a id="updatedebugstate"></a>updateDebugState | POST | `/api/v1/runs/{run_id}/debug/updates` | Debug |
+| <a id="getsessioncontextwindow"></a>getSessionContextWindow | GET | `/api/v1/sessions/{session_id}/context/window` | Context |
 | <a id="getsessioncontext"></a>getSessionContext | GET | `/api/v1/sessions/{session_id}/context` | Context |
 | <a id="getinvocationcontext"></a>getInvocationContext | GET | `/api/v1/invocations/{invocation_id}/context` | Context |
 | <a id="compresscontext"></a>compressContext | POST | `/api/v1/sessions/{session_id}/context/compressions` | Context |

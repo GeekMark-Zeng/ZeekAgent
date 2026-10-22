@@ -5,7 +5,7 @@ reviewed: 2026-10-19
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.89; 343 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.90; 344 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -4212,6 +4212,29 @@ Additional properties: false. Conditional definitions: none.
 | module_inputs | no | `{ [key: string]: unknown }` |  |
 | pending_message_count | no | `number` | default: 0 |
 | message_cursor | no | `number` | default: 0 |
+
+## SessionContextWindow
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| session_id | yes | `string` |  |
+| context_epoch | yes | `number` | minimum: 0 |
+| context_version | yes | `number` | minimum: 0 |
+| status | yes | `"ready" \| "unavailable"` |  |
+| model_ref | no | `(string \| null)` | default: null |
+| estimated_input_tokens | no | `(number \| null)` | default: null |
+| conversation_tokens | no | `(number \| null)` | default: null |
+| system_tokens | no | `(number \| null)` | default: null |
+| tool_tokens | no | `(number \| null)` | default: null |
+| context_window_tokens | no | `(number \| null)` | default: null |
+| output_reserve_tokens | no | `(number \| null)` | default: null |
+| compression_threshold_tokens | no | `(number \| null)` | default: null |
+| remaining_tokens | no | `(number \| null)` | default: null |
+| automatic_compression | yes | `boolean` |  |
+| overhead_observed | no | `boolean` | default: false |
+| diagnostics | no | `Array<Schemas["Diagnostic"]>` |  |
 
 ## ContextHistoryPage
 

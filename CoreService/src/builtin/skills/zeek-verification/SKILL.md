@@ -3,7 +3,7 @@ name: zeek-verification
 description: Choose proportionate tests and completion checks for code changes or release preparation.
 when_to_use: Choose proportionate tests and completion checks for code changes or release preparation.
 metadata:
-  revision: "zeek.skills/4"
+  revision: "zeek.skills/5"
 ---
 # Verification and completion evidence
 
@@ -24,6 +24,13 @@ create an observation. An omitted body, incomplete artifact or binary input rema
 Map each material change to an observable requirement. Prefer an existing relevant test and
 add coverage for new branches, public interfaces, serialization, or a reproduced bug. Avoid
 self-confirming assertions, empty tests, and redundant layers covering the same behavior.
+For a user-facing product, include the intended visual and interaction result in those same
+requirements. Inspect actual rendered composition, legibility, spacing, responsive layout and
+important interaction states when authorized tools support it. A high test count or static DOM
+structure does not prove a polished interface. Distinguish concrete usability and composition
+defects from subjective restyling; reuse unchanged supported visual evidence during repairs.
+If rendering is unavailable, preserve that coverage limit instead of presenting source review
+as visual acceptance. Do not add a separate design/review stage or bypass environment controls.
 Use deterministic fixtures and observable state boundaries instead of arbitrary sleeps.
 When page/controller wiring changes, focused tests should load the actual entry point and
 exercise its required transitions. Core-only tests, syntax checks and element-name assertions
