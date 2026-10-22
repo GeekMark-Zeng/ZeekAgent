@@ -228,7 +228,7 @@ Source documents: 240. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | e738bdd730ca |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 8280eaa17410 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
