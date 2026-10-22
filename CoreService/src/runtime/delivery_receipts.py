@@ -38,9 +38,26 @@ def coalesce_files(effects: list[Operation], copy_id: str | None) -> list[dict[s
         changes = effect.normalized_action.get("changes", [])
         if not isinstance(changes, list):
             continue
+        expanded: list[dict[str, Any]] = []
         for change in changes:
             if not isinstance(change, dict):
                 continue
+            old_path = change.get("old_path")
+            if change.get("kind") == "rename" and isinstance(old_path, str):
+                expanded.extend(
+                    [
+                        {
+                            **change,
+                            "path": old_path,
+                            "after_state": None,
+                            "after_artifact_id": None,
+                        },
+                        {**change, "before_state": None, "before_artifact_id": None},
+                    ]
+                )
+            else:
+                expanded.append(change)
+        for change in expanded:
             path = change.get("path")
             if not isinstance(path, str):
                 continue
@@ -58,10 +75,14 @@ def coalesce_files(effects: list[Operation], copy_id: str | None) -> list[dict[s
                 "after_snapshot_id": effect.normalized_action.get("after_snapshot_id"),
                 "before_artifact_id": previous["before_artifact_id"]
                 if previous
+                else None
+                if before is None
                 else receipt.get("before_file_artifact_id")
                 if target
                 else change.get("before_artifact_id"),
-                "after_artifact_id": receipt.get("after_file_artifact_id")
+                "after_artifact_id": None
+                if after is None
+                else receipt.get("after_file_artifact_id")
                 if target
                 else change.get("after_artifact_id"),
                 "continuous": previous["continuous"] and previous["after_state"] == before

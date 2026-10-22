@@ -90,3 +90,25 @@ def test_publication_parent_and_its_applied_item_are_counted_once():
     assert len(files) == 1
     assert files[0]["kind"] == "add"
     assert files[0]["continuous"] is True
+
+
+def test_a_rename_is_not_lost_when_the_file_content_is_unchanged():
+    move = effect(
+        1,
+        "a",
+        "a",
+        changes=[
+            {
+                "path": "renamed.js",
+                "old_path": "game.js",
+                "kind": "rename",
+                "before_state": state("a"),
+                "after_state": state("a"),
+            }
+        ],
+    )
+    files = coalesce_files([move], "workspace")
+    assert [(item["path"], item["kind"]) for item in files] == [
+        ("game.js", "delete"),
+        ("renamed.js", "add"),
+    ]
