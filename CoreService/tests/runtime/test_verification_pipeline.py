@@ -320,9 +320,14 @@ async def test_verifier_validation_uses_the_real_process_receipt(execution, tmp_
     ]
     assert evidence["report"]["status"] == "passed"
     assert len(evidence["receipts"]) == 1 and evidence["receipts"][0]["exit_code"] == 0
+    assert evidence["receipts"][0]["execution_origin"] == "verification"
     processes = await driver.processes.list_run(
         final.id, limit=50, cursor=None, snapshot_cursor=None
     )
     assert len(processes.items) == 1
     assert processes.items[0]["invocation_id"] == evidence["invocation_id"]
+    final_request = json.dumps(execution[3][-1], ensure_ascii=True)
+    assert "Service-observed validation evidence" in final_request
+    assert processes.items[0]["id"] in final_request
+    assert "execution_origin" in final_request and "verification" in final_request
     assert calls == 5

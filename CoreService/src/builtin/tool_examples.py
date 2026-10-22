@@ -16,7 +16,10 @@ BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
     ],
     "list_directory": [{"path": ".", "limit": 100}],
     "search_files": [{"path": ".", "pattern": "**/*.py", "limit": 50}],
-    "search_content": [{"path": ".", "pattern": "TODO", "limit": 50}],
+    "search_content": [
+        {"path": ".", "pattern": "TODO", "limit": 50},
+        {"path": "src", "pattern": "TODO|FIXME", "regex": True, "limit": 50},
+    ],
     "write_file": [
         {"path": "src/example.py", "content": "print('hello')\n"},
         {

@@ -423,7 +423,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             (
                 "search_content",
                 "Search text inside the copy and local gitignore scope. Defaults to literal "
-                "matching; regex and case-insensitive modes require ripgrep. "
+                "matching: set regex=true for alternation (a|b), anchors or other regular "
+                "expressions; without it, | and other metacharacters are literal text. "
+                "Regex and case-insensitive modes require ripgrep. "
                 "Results are bounded line previews.",
                 ContentSearchInput,
             )

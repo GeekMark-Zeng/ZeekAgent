@@ -447,6 +447,10 @@ async def validate_receipts(
             "exit_code": record.exit_code,
             "status": record.status,
             "termination_reason": record.termination_reason,
+            "execution_origin": "verification"
+            if (record.run_id, record.generation, record.invocation_id)
+            == (run_id, generation, invocation_id)
+            else "reused",
             "stdout_artifact_id": record.stdout_artifact_id,
             "stderr_artifact_id": record.stderr_artifact_id,
         }

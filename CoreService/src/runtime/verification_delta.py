@@ -106,6 +106,10 @@ def evidence_instructions(
         "not a reason to block this static check. "
         "Do not take over the required process verification obligations. "
         "Use process_ids=[] when your conclusion uses source evidence only. "
+        "For prose-only edits, verify the changed claim against its immediate authoritative "
+        "source. Unchanged application tests do not validate wording, so rerun them only for "
+        "a concrete affected behavior or an explicit execution requirement. A supplied exact "
+        "delta does not require rediscovering the workspace tree. "
         if check.stage in {"review", "lint"} and not check.requires_process
         else "Execute only missing affected checks, after inspecting valid offered receipts. "
         "Exercise the actual entry point and required behavior; duplicated implementation in "

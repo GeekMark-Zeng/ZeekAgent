@@ -138,4 +138,5 @@ async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_i
     assert len(processes.items) == 1
     if change_at == "never":
         assert evidence["receipts"][0]["process_id"] == parent_process_id
+        assert evidence["receipts"][0]["execution_origin"] == "reused"
         assert processes.items[0]["invocation_id"] != evidence["invocation_id"]

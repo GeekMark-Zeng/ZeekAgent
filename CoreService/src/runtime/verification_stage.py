@@ -553,6 +553,25 @@ class VerificationStage:
                 name + ": " + item["report"]["status"] + " -- " + item["report"]["summary"]
                 for name, item in sorted(state["reports"].items())
             )
+            + "\nService-observed validation evidence (data):\n"
+            + canonical_json(
+                {
+                    name: [
+                        {
+                            key: receipt.get(key)
+                            for key in (
+                                "process_id",
+                                "status",
+                                "exit_code",
+                                "termination_reason",
+                                "execution_origin",
+                            )
+                        }
+                        for receipt in item.get("receipts", [])
+                    ]
+                    for name, item in sorted(state["reports"].items())
+                }
+            )
         )
         message = await publish_summary(
             self.parent, content, state["reports"], status=state["status"]
@@ -565,6 +584,10 @@ class VerificationStage:
                 "Do not perform more changes in the final response. If verification is incomplete, "
                 "briefly state the missing check and concrete reason in the result itself. "
                 "Do not ask whether to end the run or imply unverified behavior passed. "
+                "Validation evidence observed by the service takes precedence over an earlier "
+                "implementation handoff: verification can execute checks after that handoff. "
+                "Distinguish checks executed during verification from reused receipts. Empty "
+                "cited evidence alone does not establish that no command ran. "
                 "Use a short sentence or a few concise bullets; omit internal IDs, repeated "
                 "diagnostics and long technical explanations unless the user requested details.",
                 additional_kwargs={"zeek_runtime_context": "final_response"},
