@@ -74,6 +74,13 @@ export function executionSections(
   runs: RecordValue[],
   invocations: Record<string, RecordValue>,
 ): TimelineSection[] {
+  const visible = messages.filter((message) =>
+    conversationBlocks(message).some(
+      (block) =>
+        block.type !== "reasoning" &&
+        (block.type !== "text" || text(block.text).trim()),
+    ),
+  );
   const byId = new Map(runs.map((run) => [text(run.id), run]));
   const byTurn = new Map<string, RecordValue[]>();
   for (const run of runs) {
@@ -88,7 +95,7 @@ export function executionSections(
   };
   const last = new Map<string, string>();
   const owned = new Map<string, RecordValue[]>();
-  for (const message of messages) {
+  for (const message of visible) {
     const run = owner(message);
     if (run) {
       const id = text(run.id);
@@ -111,7 +118,7 @@ export function executionSections(
     ]),
   );
   const positions = new Map(
-    messages.map((message, index) => [message.id, index]),
+    visible.map((message, index) => [message.id, index]),
   );
   const sections: TimelineSection[] = [];
   const latestProcess = new Map<
@@ -119,7 +126,7 @@ export function executionSections(
     Extract<TimelineSection, { kind: "process" }>
   >();
   let process: Extract<TimelineSection, { kind: "process" }> | undefined;
-  for (const [index, message] of messages.entries()) {
+  for (const [index, message] of visible.entries()) {
     const run = owner(message);
     const id = text(run?.id);
     const delivery = deliveries.get(id);
@@ -178,6 +185,7 @@ export function executionSections(
       });
       process = undefined;
     } else if (
+      !delivery &&
       run &&
       message.id === last.get(id) &&
       [

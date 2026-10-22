@@ -131,6 +131,62 @@ it("folds progress only after authoritative delivery and keeps the final answer 
   ).toBeTruthy();
 });
 
+it("shows one delivery without an empty process when an internal report arrives after the final answer", () => {
+  setup(run, [
+    user,
+    progress,
+    final,
+    {
+      ...progress,
+      id: "internal-report",
+      content_blocks: [
+        {
+          type: "text",
+          text: "Internal receipt evidence.",
+          data: { kind: "verification_summary" },
+        },
+      ],
+    },
+  ]);
+  expect(
+    screen.getAllByRole("region", { name: "Changed artifacts" }),
+  ).toHaveLength(1);
+  expect(
+    screen.getAllByRole("button", { name: "Execution process" }),
+  ).toHaveLength(1);
+  expect(screen.getByText("The verified board is ready.")).toBeTruthy();
+  expect(screen.queryByText("Internal receipt evidence.")).toBeNull();
+});
+
+it("retains late readable diagnostics without repeating an already confirmed delivery", () => {
+  setup(run, [
+    user,
+    progress,
+    final,
+    {
+      ...progress,
+      id: "late-evidence",
+      content_blocks: [
+        {
+          type: "text",
+          text: "Internal receipt evidence.",
+          data: { kind: "verification_summary" },
+        },
+        { type: "text", text: "The saved trace remains available." },
+      ],
+    },
+  ]);
+  expect(
+    screen.getAllByRole("region", { name: "Changed artifacts" }),
+  ).toHaveLength(1);
+  const processes = screen.getAllByRole("button", {
+    name: "Execution process",
+  });
+  fireEvent.click(processes[processes.length - 1]);
+  expect(screen.getByText("The saved trace remains available.")).toBeTruthy();
+  expect(screen.queryByText("Internal receipt evidence.")).toBeNull();
+});
+
 it("omits directory-only legacy receipts while retaining files with unavailable previews", () => {
   setup({
     ...run,
