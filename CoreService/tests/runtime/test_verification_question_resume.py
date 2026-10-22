@@ -75,6 +75,19 @@ async def test_saved_finish_answer_survives_updated_diagnostics_without_replayin
     assert waiting.status == "waiting_input", waiting.reason
     (question,) = (await questions(runs, waiting)).items
     assert question["prompt"].startswith(display["reason"])
+    saved_messages = await HistoryService(runs.database).list_messages(
+        session, role="assistant", limit=100, cursor=None, snapshot_cursor=None
+    )
+    round_results = [
+        item
+        for item in saved_messages.items
+        if any(
+            (block.get("data") or {}).get("kind") == "verification_round_result"
+            for block in item["content_blocks"]
+        )
+    ]
+    assert len(round_results) == 1
+    assert round_results[0]["content_blocks"][0]["data"]["question_id"] == question["id"]
     assert len(calls) == 4
     answer = "Finish with the recorded limitations"
     await RunInputService(runs.database).submit(
@@ -112,28 +125,44 @@ async def test_saved_finish_answer_survives_updated_diagnostics_without_replayin
         completed = await runs.get(waiting.id)
     assert completed.status == "succeeded", completed.reason
     assert completed.generation == waiting.generation
+    saved_messages = await HistoryService(runs.database).list_messages(
+        session, role="assistant", limit=100, cursor=None, snapshot_cursor=None
+    )
+    assert (
+        sum(
+            any(
+                (block.get("data") or {}).get("kind") == "verification_round_result"
+                for block in item["content_blocks"]
+            )
+            for item in saved_messages.items
+        )
+        == 1
+    )
     assert next(phase for phase in completed.phases if phase.phase == "verify").status == "failed"
     assert len(calls) == 5
     (saved,) = (await questions(runs, completed)).items
     assert (saved["id"], saved["status"], saved["prompt"]) == (
-        question["id"], "answered", question["prompt"]
+        question["id"],
+        "answered",
+        question["prompt"],
     )
     assert (tmp_path / "project" / "guide.md").read_text() == "Saved guide."
     tools = await HistoryService(runs.database).list_messages(
         session, role="tool", limit=100, cursor=None, snapshot_cursor=None
     )
-    assert sum(
-        block.get("tool_name") == "write_file"
-        for item in tools.items
-        for block in item["content_blocks"]
-    ) == 1
+    assert (
+        sum(
+            block.get("tool_name") == "write_file"
+            for item in tools.items
+            for block in item["content_blocks"]
+        )
+        == 1
+    )
     assert (await text_history(execution, session)).count(
         "The guide is saved; browser verification remains incomplete."
     ) == 1
     assert any(
-        answer in str(item["content"])
-        for item in calls[-1]["messages"]
-        if item["role"] == "user"
+        answer in str(item["content"]) for item in calls[-1]["messages"] if item["role"] == "user"
     )
 
 
@@ -146,11 +175,15 @@ async def test_question_reuse_still_rejects_changed_choices_and_authorization_pr
     run = await runs.claim("question-identity")
     inputs = RunInputService(runs.database)
     original_kind = (
-        None if change == "model_prompt" else "task_constraint"
-        if change == "ordinary_prompt" else "verification_incomplete"
+        None
+        if change == "model_prompt"
+        else "task_constraint"
+        if change == "ordinary_prompt"
+        else "verification_incomplete"
     )
     arguments = {
-        "prompt": "Original question.", "options": ["Finish with the recorded limitations"]
+        "prompt": "Original question.",
+        "options": ["Finish with the recorded limitations"],
     }
     identifier = await prepare_question(
         inputs, run.id, run.generation, "stable-question", arguments, decision_kind=original_kind

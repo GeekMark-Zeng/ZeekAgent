@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ConversationTranscript } from "../src/features/conversation/ConversationTranscript";
 import { PreferencesProvider } from "../src/preferences";
@@ -70,6 +76,7 @@ function setup(
   current = run,
   messages: RecordValue[] = [user, progress, final],
   extraInvocations: RecordValue[] = [],
+  history: RecordValue[] = [],
 ) {
   localStorage.setItem(
     "zeek-studio-appearance",
@@ -78,7 +85,7 @@ function setup(
   bridge.request.mockResolvedValue({
     status: 200,
     headers: {},
-    data: { items: [] },
+    data: { items: history },
   });
   const context = clientContext();
   const view = (next: RecordValue, rows = messages) => (
@@ -161,6 +168,9 @@ it("omits directory-only legacy receipts while retaining files with unavailable 
 
 it("keeps progress visible throughout verification even when a response says it is ready", () => {
   setup({ ...run, status: "running" });
+  expect(
+    screen.queryByRole("region", { name: "Changed artifacts" }),
+  ).toBeNull();
   expect(
     screen.getByText("The implementation is ready for verification."),
   ).toBeTruthy();
@@ -357,4 +367,227 @@ it("keeps progress visible while a paused graph is still awaiting its child agen
   expect(
     screen.queryByRole("button", { name: "Execution process" }),
   ).toBeNull();
+});
+
+it("keeps each confirmed delivery visible when a later generation finishes", () => {
+  const earlier = {
+    ...final,
+    id: "earlier",
+    content_blocks: [{ type: "text", text: "First task result." }],
+  };
+  setup(
+    {
+      ...run,
+      generation: 2,
+      phases: [
+        {
+          phase: "response",
+          status: "completed",
+          generation: 1,
+          details: { delivery: { final_message_id: "earlier", files: [] } },
+        },
+        {
+          phase: "response",
+          status: "completed",
+          generation: 2,
+          details: { delivery: { final_message_id: "final", files: [] } },
+        },
+      ],
+    },
+    [
+      user,
+      progress,
+      earlier,
+      {
+        ...user,
+        id: "next",
+        content_blocks: [{ type: "text", text: "Improve the board." }],
+      },
+      { ...progress, id: "progress2" },
+      final,
+    ],
+  );
+  expect(screen.getByText("First task result.")).toBeTruthy();
+  expect(screen.getByText("The verified board is ready.")).toBeTruthy();
+  expect(
+    screen.queryByText("The implementation is ready for verification."),
+  ).toBeNull();
+});
+
+it("shows both task finals and file lists after loading a previous run", async () => {
+  const next = {
+    ...run,
+    id: "run-2",
+    turn_id: "turn-2",
+    phases: [
+      {
+        phase: "response",
+        status: "completed",
+        generation: 1,
+        details: {
+          delivery: {
+            final_message_id: "second-final",
+            files: [
+              {
+                path: "second.js",
+                kind: "add",
+                after_artifact_id: "second-file",
+                added_lines: 2,
+                deleted_lines: 0,
+              },
+            ],
+          },
+        },
+      },
+    ],
+  };
+  setup(
+    next,
+    [
+      user,
+      progress,
+      final,
+      { ...user, id: "second-user", turn_id: "turn-2" },
+      {
+        ...final,
+        id: "second-final",
+        turn_id: "turn-2",
+        invocation_id: "main-2",
+        content_blocks: [{ type: "text", text: "Second task delivered." }],
+      },
+    ],
+    [{ id: "main-2", run_id: "run-2", kind: "main_agent" }],
+    [run],
+  );
+  expect(await screen.findByText("board/index.html")).toBeTruthy();
+  expect(screen.getByText("second.js")).toBeTruthy();
+  expect(screen.getByText("The verified board is ready.")).toBeTruthy();
+  expect(screen.getByText("Second task delivered.")).toBeTruthy();
+});
+
+it("keeps a recorded verification result visible without duplicating its historical projection", () => {
+  const result = {
+    id: "round-result",
+    role: "assistant",
+    turn_id: "turn",
+    status: "completed",
+    content_blocks: [
+      {
+        type: "text",
+        text: "Saved progress.",
+        data: {
+          kind: "verification_round_result",
+          run_id: "run",
+          question_id: "decision",
+          checks: [
+            {
+              name: "browser",
+              status: "blocked",
+              answer: "A real browser check remains unavailable.",
+            },
+          ],
+        },
+      },
+    ],
+  };
+  const answer = {
+    ...user,
+    id: "finish",
+    content_blocks: [
+      {
+        type: "text",
+        text: "Finish with the recorded limitations",
+        data: {
+          kind: "question_answer",
+          decision_kind: "verification_incomplete",
+          question_id: "decision",
+          prompt: "Finish?",
+        },
+      },
+    ],
+  };
+  setup(run, [user, progress, result, answer, final]);
+  expect(
+    screen.getAllByRole("region", {
+      name: "Round result: verification incomplete",
+    }),
+  ).toHaveLength(1);
+  expect(
+    screen.getByText("A real browser check remains unavailable."),
+  ).toBeTruthy();
+  expect(
+    screen.queryByText("The implementation is ready for verification."),
+  ).toBeNull();
+});
+
+it("retains the verification stop result before a historical finish answer", () => {
+  const answer = {
+    ...user,
+    id: "finish",
+    content_blocks: [
+      {
+        type: "text",
+        text: "Finish with the recorded limitations",
+        data: {
+          kind: "question_answer",
+          question_id: "blocked-question",
+          decision_kind: "verification_incomplete",
+          prompt: "A browser check remains unavailable.",
+        },
+      },
+    ],
+  };
+  setup(run, [user, progress, answer, final]);
+  const result = screen.getByRole("region", {
+    name: "Round result: verification incomplete",
+  });
+  expect(
+    within(result).getByText(
+      "Changes are saved, but required verification is incomplete.",
+    ),
+  ).toBeTruthy();
+  expect(
+    result.compareDocumentPosition(
+      screen.getByText("Finish with the recorded limitations"),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.getByText("The verified board is ready.")).toBeTruthy();
+});
+
+it("shows three file deltas initially and expands and collapses the complete file list", () => {
+  setup({
+    ...run,
+    phases: [
+      {
+        phase: "response",
+        status: "completed",
+        generation: 1,
+        details: {
+          delivery: {
+            final_message_id: "final",
+            files: Array.from({ length: 5 }, (_, index) => ({
+              path: `board/file-${index}.js`,
+              kind: index ? "modify" : "add",
+              after_artifact_id: `after-${index}`,
+              added_lines: index + 10,
+              deleted_lines: index,
+            })),
+          },
+        },
+      },
+    ],
+  });
+  const files = screen.getByRole("region", { name: "Changed artifacts" });
+  expect(within(files).getAllByRole("listitem")).toHaveLength(3);
+  expect(within(files).getByText("+10")).toBeTruthy();
+  expect(within(files).getByText("-0")).toBeTruthy();
+  expect(within(files).queryByText("board/file-4.js")).toBeNull();
+  fireEvent.click(
+    within(files).getByRole("button", { name: "Show 2 more files" }),
+  );
+  expect(within(files).getAllByRole("listitem")).toHaveLength(5);
+  fireEvent.click(
+    within(files).getByRole("button", { name: "Show fewer files" }),
+  );
+  expect(within(files).getAllByRole("listitem")).toHaveLength(3);
 });

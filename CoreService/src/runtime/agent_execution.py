@@ -252,7 +252,11 @@ def prepare_agent_execution(
 
         receipt = (
             await delivery_receipt(
-                journal.database, run, dict(state), authority["verification_status"]
+                journal.database,
+                run,
+                dict(state),
+                authority["verification_status"],
+                assembler.artifacts if assembler else None,
             )
             if not nested
             else {}

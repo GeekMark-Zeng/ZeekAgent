@@ -5,6 +5,8 @@ from typing import Any
 from langchain_core.messages import AIMessage
 from sqlalchemy import select
 
+from zeekagent.application.artifacts import ArtifactService
+from zeekagent.application.delivery_line_stats import enrich_files
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import Run
@@ -110,7 +112,11 @@ def coalesce_files(effects: list[Operation], copy_id: str | None) -> list[dict[s
 
 
 async def delivery_receipt(
-    database: Database, run: Run, state: dict[str, Any], verification_status: str
+    database: Database,
+    run: Run,
+    state: dict[str, Any],
+    verification_status: str,
+    artifact_service: ArtifactService | None = None,
 ) -> dict[str, Any]:
     candidate = next(
         (
@@ -170,6 +176,8 @@ async def delivery_receipt(
                 item[f"{side}_artifact_id"] = item[f"{side}_artifact_id"] or available.get(
                     (item[f"{side}_snapshot_id"], item[f"{side}_hash"])
                 )
+    if artifact_service is not None:
+        files = await enrich_files(artifact_service, files)
     return {
         "final_message_id": answer.id,
         "verification_status": verification_status,

@@ -13,7 +13,9 @@ from zeekagent.api.dependencies import (
     ResourceVersion,
     mutation_response,
 )
+from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.checkpoints import CheckpointService
+from zeekagent.application.delivery_line_stats import enrich_run
 from zeekagent.application.output_rates import OutputRateService
 from zeekagent.application.replays import ReplayService
 from zeekagent.application.run_collections import RunCollectionService
@@ -230,7 +232,7 @@ async def submit_run_input(
 async def get_run(run_id: str, service: Runs, response: Response) -> Run:
     run = await service.get(run_id)
     response.headers["ETag"] = f'"{run.version}"'
-    return run
+    return await enrich_run(ArtifactService(service.database, service.settings), run)
 
 
 @router.get("/turns/{turn_id}/runs", operation_id="listTurnRuns")
@@ -238,12 +240,19 @@ async def list_turn_runs(turn_id: str, service: Runs, page: Paging) -> RunPage:
     result = await service.list_turn_runs(
         turn_id, limit=page.limit, cursor=page.cursor, snapshot_cursor=page.snapshot_cursor
     )
-    return RunPage.model_validate(result.model_dump())
+    output = RunPage.model_validate(result.model_dump())
+    artifacts = ArtifactService(service.database, service.settings)
+    output.items = [await enrich_run(artifacts, run) for run in output.items]
+    return output
 
 
 @router.get("/runs/{run_id}/snapshot", operation_id="getRunSnapshot")
 async def get_run_snapshot(run_id: str, service: Runs) -> RunSnapshot:
-    return await RunSnapshotService(service.database).capture(run_id)
+    snapshot = await RunSnapshotService(service.database).capture(run_id)
+    snapshot.run = await enrich_run(
+        ArtifactService(service.database, service.settings), snapshot.run
+    )
+    return snapshot
 
 
 @router.get("/runs/{run_id}/inputs", operation_id="listRunInputs")

@@ -287,6 +287,14 @@ class RunInputService:
                 )
             )
             updated = await save_run(transaction, run)
+            if input_schema.get("x-zeek-decision") == "verification_incomplete":
+                from zeekagent.application.verification_round_results import (
+                    record_verification_round_result,
+                )
+
+                await record_verification_round_result(
+                    self.history, transaction, updated, question_id, prompt
+                )
             await run_event(
                 transaction,
                 updated,
@@ -368,13 +376,17 @@ class RunInputService:
                     blocks = self.history.input_blocks(item.input)
                     if item.question_id is not None:
                         question = (
-                            await transaction.connection.execute(
-                                select(
-                                    tables.run_questions.c.prompt,
-                                    tables.run_questions.c.input_schema,
-                                ).where(tables.run_questions.c.id == item.question_id)
+                            (
+                                await transaction.connection.execute(
+                                    select(
+                                        tables.run_questions.c.prompt,
+                                        tables.run_questions.c.input_schema,
+                                    ).where(tables.run_questions.c.id == item.question_id)
+                                )
                             )
-                        ).mappings().first()
+                            .mappings()
+                            .first()
+                        )
                         for block in blocks:
                             if block.type == "text":
                                 block.data = {

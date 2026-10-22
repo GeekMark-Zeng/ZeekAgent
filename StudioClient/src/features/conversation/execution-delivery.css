@@ -24,7 +24,8 @@
   color: var(--text);
 }
 .execution-process-toggle:focus-visible,
-.delivered-file:focus-visible {
+.delivered-file:focus-visible,
+.delivered-files-toggle:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
@@ -48,8 +49,10 @@
 }
 .delivered-files {
   margin: 12px 0 20px;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--line);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
   min-width: 0;
 }
 .delivered-files > header {
@@ -58,7 +61,8 @@
   gap: 8px;
   color: var(--muted);
   font-size: 12px;
-  margin: 0 4px 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
 }
 .delivered-files > header > span {
   color: var(--faint);
@@ -74,8 +78,8 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 34px;
-  padding: 7px 8px;
+  min-height: 36px;
+  padding: 8px 12px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -109,6 +113,71 @@
 }
 .delivered-file-kind.modify {
   color: var(--blue);
+}
+.delivered-file-stats {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.delivered-file-stats .added {
+  color: var(--green);
+}
+.delivered-file-stats .deleted {
+  color: var(--red);
+}
+.delivered-file-stats.unavailable {
+  color: var(--faint);
+}
+.delivered-files-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.delivered-files-toggle:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.files-chevron {
+  transform: rotate(90deg);
+}
+.files-chevron.expanded {
+  transform: rotate(-90deg);
+}
+.verification-round-result {
+  margin: 12px 0 20px;
+  min-width: 0;
+}
+.verification-round-result > strong {
+  font-size: 14px;
+}
+.verification-round-result > ul {
+  padding-left: 20px;
+}
+.verification-round-result li {
+  margin: 8px 0;
+}
+.verification-round-check {
+  display: flex;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.verification-round-result details {
+  color: var(--muted);
+  font-size: 12px;
+}
+.verification-round-result summary {
+  cursor: pointer;
 }
 .modal.delivered-file-preview {
   width: min(1100px, 94vw);

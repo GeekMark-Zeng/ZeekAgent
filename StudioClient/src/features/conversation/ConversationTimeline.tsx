@@ -61,9 +61,7 @@ export function ConversationTimeline({
         ) : (
           <Fragment key={entry.key}>
             {entry.delivery && <DeliveredFiles delivery={entry.delivery} />}
-            {(!entry.delivery || !folded.has(text(entry.run.id))) && (
-              <RunCompletion run={entry.run} />
-            )}
+            {!entry.delivery && <RunCompletion run={entry.run} />}
             {entry.run.id !== run.id && <RunFailureNotice run={entry.run} />}
           </Fragment>
         ),

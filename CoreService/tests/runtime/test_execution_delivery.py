@@ -6,6 +6,8 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from tests.runtime.test_workflow_delivery import reply, text_history, transport
+from zeekagent.application.artifacts import ArtifactService
+from zeekagent.application.delivery_line_stats import enrich_run
 from zeekagent.application.history import HistoryService
 from zeekagent.persistence.blobs import content_digest
 
@@ -72,5 +74,26 @@ async def test_delivery_receipt_identifies_the_saved_answer_and_net_file_changes
     assert changed["kind"] == "add"
     assert changed["before_artifact_id"] is None
     assert changed["after_artifact_id"]
+    assert (changed["added_lines"], changed["deleted_lines"]) == (1, 0)
     assert calls == 6
     assert (await text_history(execution, session)).count("The scoped guide is ready.") == 1
+    legacy = run.model_copy(deep=True)
+    old_files = next(
+        phase.details["delivery"]["files"]
+        for phase in legacy.phases
+        if phase.phase == "response" and phase.status == "completed"
+    )
+    del old_files[0]["added_lines"]
+    del old_files[0]["deleted_lines"]
+    (tmp_path / "project" / "guide.md").write_text("Later\nindependent\nwork\n")
+    enriched = await enrich_run(
+        ArtifactService(execution[0].database, execution[0].settings), legacy
+    )
+    historical = next(
+        phase.details["delivery"]["files"][0]
+        for phase in enriched.phases
+        if phase.phase == "response" and phase.status == "completed"
+    )
+    assert (historical["added_lines"], historical["deleted_lines"]) == (1, 0)
+    assert "added_lines" not in old_files[0]
+    assert enriched.version == legacy.version
