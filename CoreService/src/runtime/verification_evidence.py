@@ -142,8 +142,10 @@ def select_checks(
                 instructions="Independently assess the changed acceptance unit and its actual "
                 "dependencies for actionable defects. Inspect existing focused test and validation "
                 "receipts; reuse unchanged, sufficient evidence. Execute only missing relevant "
-                "checks and cite real process IDs. Identify missing assertions as actionable "
-                "findings; do not edit source files or repeat broad review of unchanged code. "
+                "checks and cite real process IDs. Report concrete defects and missing evidence "
+                "for required behavior; do not edit source files or repeat broad review of "
+                "unchanged code. A faithful executed probe is evidence even without a duplicate "
+                "persistent test; explicit user or project regression requirements still apply. "
                 "Missing coverage or environment is blocked, never passed. Report locations and "
                 "dependency paths. Keep this one check bounded to the requested acceptance unit.",
             )

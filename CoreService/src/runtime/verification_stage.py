@@ -181,7 +181,10 @@ class VerificationStage:
             "This presentation hint cannot change the check outcome or any authority."
         )
         instructions += (
-            "\nFindings contain concrete defects or missing assertions and affected paths. "
+            "\nFindings contain concrete defects or missing required behavior evidence and "
+            "affected paths. Do not report absent persistent assertions as a defect when a "
+            "faithful executed check already proves that behavior, unless regression tests "
+            "are explicitly required by the user or project. "
             "Keep environment limits and optional improvements in a concise summary; an "
             "environment-only blocker needs coordination, not source repair. Do not build "
             "custom browser/DevTools machinery around unavailable or denied capabilities."
@@ -212,7 +215,8 @@ class VerificationStage:
             instructions += (
                 "\nThis is a read-only verification assignment. Use run_validation against the "
                 "fixed snapshot; no write_file or run_shell. The main agent or original owner "
-                "repairs missing assertions. Reuse sufficient offered receipts."
+                "repairs concrete defects and required coverage gaps. Reuse sufficient offered "
+                "receipts; a valid executed probe need not be duplicated as a persistent test."
             )
         if reusable:
             instructions += (

@@ -193,6 +193,38 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
         assert "VerificationReport" not in names
 
 
+async def test_automatic_acceptance_does_not_require_duplicate_persistent_assertions(
+    execution, tmp_path
+):
+    session = await configure(execution, tmp_path, checks=[])
+    calls = 0
+    verification_prompts = []
+
+    async def respond(payload):
+        nonlocal calls
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
+        calls += 1
+        if calls == 1:
+            return tool_stream([("write_file", {"path": "guide.md", "content": "Updated guide."})])
+        if schema_name(payload) == "VerificationReport":
+            verification_prompts.append(json.dumps(payload["messages"]))
+            if not any(message["role"] == "tool" for message in payload["messages"]):
+                return tool_stream([("read_file", {"path": "guide.md"})])
+            return json_stream(report(dependencies=["guide.md"]))
+        return chat_stream()
+
+    transport(execution, respond)
+    run = await start(execution, session)
+    assert run.status == "succeeded"
+    assert verification_prompts
+    for prompt in verification_prompts:
+        assert "A faithful executed check establishes its supported current behavior" in prompt
+        assert "explicit" in prompt and "regression-test requirements remain binding" in prompt
+        assert "Identify missing assertions as actionable" not in prompt
+        assert "Findings contain concrete defects or missing assertions" not in prompt
+
+
 async def test_model_claim_of_passing_tests_without_a_process_receipt_waits_for_a_decision(
     execution, tmp_path
 ):
