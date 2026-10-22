@@ -153,6 +153,8 @@ async def reusable_processes(
                 or operation.normalized_action.get(
                     "verification_capture_config_digest"
                     if child_identity
+                    or operation.normalized_action.get("tool") == "run_validation"
+                    and "verification_capture_config_digest" in operation.normalized_action
                     else "capture_config_digest"
                 )
                 != snapshot["capture_config_digest"]

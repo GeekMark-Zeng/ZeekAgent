@@ -47,7 +47,8 @@ VALIDATION_DESCRIPTION = (
     "program or argv; shell scripts undergo startup preflight. "
     "On Windows the default command shell is PowerShell, never Bash. Declare input_paths "
     "for scoped checks, including every imported source, fixture and configuration dependency. "
-    "When all entries are exact files, only those files are present in the command snapshot. "
+    "Only declared files and complete directory subtrees are present in a scoped snapshot; "
+    "include dependencies outside those subtrees explicitly. "
     "Use ['.'] only after all required developer outputs are accepted. "
     "Successful scoped run_shell receipts can also be evaluated by the verification pipeline; "
     "do not rerun a covered check solely to convert its receipt to run_validation. Receipt "
@@ -178,20 +179,22 @@ class ValidationTools:
             from zeekagent.runtime.command_inputs import check_command_inputs
 
             check_command_inputs(snapshot, request)
-            # Exact file declarations become the actual closed input tree. A missing
+            # File and directory declarations become the actual closed input tree. A missing
             # dependency then fails visibly instead of borrowing ambient project files.
             from zeekagent.runtime.receipt_inputs import closed_manifest
 
             scoped = closed_manifest(snapshot["manifest"], request.input_paths)
+            if request.input_paths and scoped is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Use exact snapshot path spelling for every declared input. "
+                    "The requested scope could not be closed; no process was started.",
+                    409,
+                )
             if scoped is not None:
-                from zeekagent.runtime.module_snapshots import project_snapshot
+                from zeekagent.runtime.validation_snapshots import project_validation_snapshot
 
-                projected = await project_snapshot(tools, snapshot, request.input_paths)
-                snapshot = {
-                    **snapshot,
-                    **{key: projected[key] for key in ("snapshot_id", "digest")},
-                    "manifest": scoped,
-                }
+                snapshot = await project_validation_snapshot(tools, snapshot, scoped)
         environment = await asyncio.to_thread(environment_digest, argv)
         for blocker in await blocked_commands(tools, None):
             if (
@@ -248,11 +251,9 @@ class ValidationTools:
                 ) from error
             if previous is None:
                 environment = await asyncio.to_thread(environment_digest, argv)
-                verification_capture_digest = snapshot["capture_config_digest"]
-                if tools.configuration.delegation_task_id is not None:
-                    _, verification_capture_digest = await PipelineSnapshots(
-                        tools
-                    ).capture_configuration(copy.workspace_id)
+                _, verification_capture_digest = await PipelineSnapshots(
+                    tools
+                ).capture_configuration(copy.workspace_id)
                 previous = await self.service.operations.register(
                     call.logical_key,
                     {
@@ -267,7 +268,7 @@ class ValidationTools:
                         "snapshot_digest": snapshot["digest"],
                         "capture_config_digest": snapshot["capture_config_digest"],
                         "verification_capture_config_digest": verification_capture_digest,
-                        "closed_input_paths": [str(path) for path in request.input_paths]
+                        "closed_input_paths": [entry.path for entry in scoped.files]
                         if scoped is not None
                         else None,
                         **(

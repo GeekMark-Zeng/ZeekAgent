@@ -18,17 +18,39 @@ if TYPE_CHECKING:
 
 
 def closed_manifest(manifest: FileManifest, paths: list[str]) -> FileManifest | None:
-    """Only exact, present files define a closed scope; directories stay conservative."""
+    """Select exact files and complete directory trees from immutable input metadata."""
     indexed = {entry.path: entry for entry in manifest.files}
-    if not paths or len(set(paths)) != len(paths) or any(path not in indexed for path in paths):
+    known_directories = set(manifest.directories)
+    for path in indexed:
+        parts = path.split("/")
+        known_directories.update("/".join(parts[:index]) for index in range(1, len(parts)))
+    if (
+        not paths
+        or len(set(paths)) != len(paths)
+        or any(
+            path != "." and path not in indexed and path not in known_directories for path in paths
+        )
+    ):
         return None
+    roots = [path for path in paths if path in known_directories]
+    selected = {
+        path
+        for path in indexed
+        if "." in paths or path in paths or any(path.startswith(root + "/") for root in roots)
+    }
     directories = {
         "/".join(path.split("/")[:index])
-        for path in paths
+        for path in selected | set(roots)
         for index in range(1, len(path.split("/")))
     }
+    directories.update(
+        path
+        for path in known_directories
+        if "." in paths or any(path == root or path.startswith(root + "/") for root in roots)
+    )
     return FileManifest(
-        files=tuple(indexed[path] for path in sorted(paths)), directories=tuple(sorted(directories))
+        files=tuple(indexed[path] for path in sorted(selected)),
+        directories=tuple(sorted(directories)),
     )
 
 
