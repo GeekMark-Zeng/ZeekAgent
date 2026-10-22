@@ -336,7 +336,7 @@ Source documents: 236. SHA-256 values use LF-normalized content.
 | [开发子任务恢复与明确结束指令：2026-10-17](verification/core-service/developer-recovery-stop-2026-10-17.md) | historical | 2026-10-17 | 28a7f38079cd |
 | [通用工作 Agent 改造与 current-7 启动验收](verification/core-service/generic-work-agents-2026-10-18.md) | expired | 2026-10-18 | f2cb77f3f770 |
 | [验证调度与 Agent 步数预算修复](verification/core-service/graph-step-budgets-2026-10-17.md) | historical | 2026-10-17 | e204e6f77744 |
-| [一句话复杂开发任务：综合性能验收](verification/core-service/integrated-performance-2026-10-22.md) | current | 2026-10-22 | 683ea7dd060f |
+| [一句话复杂开发任务：综合性能验收](verification/core-service/integrated-performance-2026-10-22.md) | current | 2026-10-22 | cff903f78717 |
 | [按实际模型窗口计算压缩：实现与验证](verification/core-service/model-window-compression-2026-10-13.md) | expired | 2026-10-13 | 4f4881f5282a |
 | [协作模块配置参数与反馈修复验收](verification/core-service/module-configuration-2026-10-17.md) | expired | 2026-10-17 | 870324f223a9 |
 | [UltraBuild 模块验证流水线实施与验收](verification/core-service/module-verification-2026-10-16.md) | expired | 2026-10-16 | efd49615570c |
