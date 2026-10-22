@@ -185,10 +185,6 @@ export function QuestionCard({
         (value): value is string => typeof value === "string",
       )
     : [];
-  const verification =
-    schema["x-zeek-decision"] === "verification_incomplete" ||
-    (text(question.prompt).startsWith("Verification ") &&
-      choices.includes("Finish with the recorded limitations"));
   const panel = useRef<HTMLDivElement>(null);
   const structured =
     schema["x-zeek-mcp-resume-schema"] ||
@@ -247,38 +243,14 @@ export function QuestionCard({
       <div className="question-card" ref={panel}>
         <div className="decision-heading">
           <Glyph name="warning" size={18} />
-          <strong>
-            {verification ? "Verification needs attention" : "Input required"}
-          </strong>
+          <strong>Input required</strong>
         </div>
-        {verification ? (
-          <>
-            <p>
-              The work is saved, but some checks could not be completed.
-              Finishing keeps the results and records the unverified checks.
-            </p>
-            <p className="muted small">
-              To run the checks again, finish this run, adjust session
-              permissions or the required environment, then ask the agent to
-              verify again.
-            </p>
-            <details>
-              <summary>Why verification stopped</summary>
-              <MarkdownMessage text={text(question.prompt)} />
-            </details>
-          </>
-        ) : (
-          <MarkdownMessage text={text(question.prompt)} />
-        )}
+        <MarkdownMessage text={text(question.prompt)} />
         {!structured && choices.length > 0 && (
           <div className="decision-actions">
             {choices.map((choice) => (
               <Button
                 key={choice}
-                primary={
-                  verification &&
-                  choice === "Finish with the recorded limitations"
-                }
                 disabled={busy}
                 onClick={() => void submit(choice)}
               >
@@ -294,24 +266,22 @@ export function QuestionCard({
             onChange={setAnswer}
             label="Your answer"
           />
-        ) : !verification ? (
+        ) : (
           <textarea
             aria-label="Your answer"
             value={String(answer)}
             onChange={(e) => setAnswer(e.target.value)}
           />
-        ) : null}
-        {!verification && (
-          <div className="decision-actions">
-            <Button
-              primary
-              disabled={busy || (!structured && !String(answer).trim())}
-              onClick={() => void submit()}
-            >
-              Submit answer
-            </Button>
-          </div>
         )}
+        <div className="decision-actions">
+          <Button
+            primary
+            disabled={busy || (!structured && !String(answer).trim())}
+            onClick={() => void submit()}
+          >
+            Submit answer
+          </Button>
+        </div>
       </div>
     </Localized>
   );

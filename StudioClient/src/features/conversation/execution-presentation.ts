@@ -1,6 +1,5 @@
 import { record, records, text, type RecordValue } from "../../state/records";
 import { conversationBlocks } from "./conversation-activity";
-import { roundResult } from "./VerificationRoundResult";
 
 function confirmedDeliveries(run: RecordValue, messages: RecordValue[]) {
   return records(run.phases)
@@ -82,8 +81,6 @@ export function executionSections(
     byTurn.set(turn, [...(byTurn.get(turn) || []), run]);
   }
   const owner = (message: RecordValue) => {
-    const result = roundResult(message);
-    if (result?.run_id) return byId.get(text(result.run_id));
     const invocation = text(message.invocation_id);
     if (invocation) return byId.get(text(invocations[invocation]?.run_id));
     const candidates = byTurn.get(text(message.turn_id)) || [];
@@ -113,11 +110,6 @@ export function executionSections(
       confirmedDeliveries(run, owned.get(text(run.id)) || []),
     ]),
   );
-  const stopQuestions = new Set(
-    messages
-      .map((message) => text(roundResult(message)?.question_id))
-      .filter(Boolean),
-  );
   const sections: TimelineSection[] = [];
   const latestProcess = new Map<
     string,
@@ -131,39 +123,6 @@ export function executionSections(
     const answer = confirmed
       .get(id)
       ?.find((item) => item.final_message_id === message.id);
-    // Older finish decisions did not publish a separate result. Project their saved facts
-    // before the user's answer, without fabricating a model reply or rewriting history.
-    const decision =
-      message.role === "user"
-        ? records(message.content_blocks)
-            .map((block) => record(block.data))
-            .find((data) => data.decision_kind === "verification_incomplete")
-        : undefined;
-    if (decision && !stopQuestions.has(text(decision.question_id))) {
-      sections.push({
-        kind: "messages",
-        key: `round:${message.id}`,
-        messages: [
-          {
-            id: `round:${message.id}`,
-            role: "assistant",
-            status: "completed",
-            content_blocks: [
-              {
-                type: "text",
-                text: "Changes are saved, but required verification is incomplete.",
-                data: {
-                  kind: "verification_round_result",
-                  question_id: decision.question_id,
-                  reason: decision.prompt,
-                },
-              },
-            ],
-          },
-        ],
-      });
-      process = undefined;
-    }
     const finished =
       !!run &&
       !run.awaiting_children &&
@@ -171,8 +130,7 @@ export function executionSections(
         ["failed", "cancelled", "paused", "recovery_required"].includes(
           text(run.status),
         ));
-    const foldable =
-      finished && message.role !== "user" && !answer && !roundResult(message);
+    const foldable = finished && message.role !== "user" && !answer;
     if (foldable && run) {
       if (!process || process.run.id !== id) {
         process = {

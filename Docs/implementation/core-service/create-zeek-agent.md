@@ -65,7 +65,7 @@ finally:
 
 同一个编译图可以被不同准入上下文并发调用。定义摘要、准入实例、Run 代次和当前状态必须匹配；任意输入字典、metadata 或模型输出都不能代替准入。宿主负责在结束后释放准入；workflow 只保留活动节点的运行适配器，完成的模型投影已经结算后立即释放。
 
-公共结果包括 `status`、`data`、`summary`、`artifacts`、`verification`、`limitations` 和 `execution_ref`，不会默认返回全部消息历史或内部连接。正常交付返回完成状态；用户结束或接受验证限制时明确区分未完成与带限制完成。审批、提问和后台任务等待继续使用原生 interrupt；运行失败与取消沿原异常和宿主状态通道传播，不能伪装成普通成功结果。
+公共结果包括 `status`、`data`、`summary`、`artifacts`、`verification`、`limitations` 和 `execution_ref`，不会默认返回全部消息历史或内部连接。正常交付返回完成状态；有界补验后仍缺少必需证据时直接返回 `completed_with_limits` 和 `verification.status=incomplete`，简短说明限制，不再询问是否结束。该结果不等于质量门禁通过，workflow 不能将其当成完整验收成功。用户主动结束仍明确保留未完成状态。审批、提问和后台任务等待继续使用原生 interrupt；运行失败与取消沿原异常和宿主状态通道传播，不能伪装成普通成功结果。
 
 ## 同一个完整流程
 

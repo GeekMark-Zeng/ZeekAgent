@@ -23,7 +23,6 @@ from zeekagent.runtime.graph_budgets import (
     budget_boundary,
     verification_step_limit,
 )
-from zeekagent.runtime.human_tools import ask_user
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.task_executor import TaskExecutor
 from zeekagent.runtime.task_failures import TaskModelFailure
@@ -46,9 +45,9 @@ from zeekagent.runtime.verification_handoff import (
     verification_handoff,
 )
 from zeekagent.runtime.verification_output import VerificationReportFailure
-from zeekagent.runtime.verification_recovery import failure_keys
+from zeekagent.runtime.verification_recovery import recovery_keys
 from zeekagent.runtime.verification_reuse import reusable_processes
-from zeekagent.runtime.verification_summary import decision_message, publish_summary
+from zeekagent.runtime.verification_summary import publish_summary
 
 
 class VerificationStage:
@@ -63,7 +62,6 @@ class VerificationStage:
         self.parent = delegation.parent
         self.settings = settings
         self.max_repairs = settings.max_repairs
-        self.repair_blocked = self.parent.configuration.task_scope_required
         # Coordinated task helpers have private read snapshots and private validation
         # scratch, without live source writes or network. Uncoordinated writers stay ordered.
         self.parallel_checks = self.parent.configuration.task_scope_required
@@ -118,6 +116,7 @@ class VerificationStage:
                     "coordinated_requests": state.get("coordinated_requests", []),
                     "recovery_round": state.get("recovery_round", 0),
                     "recovered_failures": state.get("recovered_failures", []),
+                    "completion_reason": state.get("completion_reason"),
                 },
             }
         )
@@ -415,7 +414,7 @@ class VerificationStage:
                 "recovery_round": state.get("recovery_round", 0) + 1,
                 "recovered_failures": [
                     *state.get("recovered_failures", []),
-                    *failure_keys(dict(state)),
+                    *recovery_keys(dict(state)),
                 ],
             }
         )
@@ -460,27 +459,6 @@ class VerificationStage:
             result = await self.repair_callback(state)
         await self.phase(state, "fix", "completed")
         return result
-
-    async def pause(self, state: VerificationState, reason: str) -> list[Any]:
-        result = await ask_user(
-            self.delegation.driver.inputs,
-            self.parent.run.id,
-            self.parent.run.generation,
-            f"verification:{self.parent.configuration.execution_scope_id or self.parent.run.id}"
-            f":{self.parent.run.generation}:{state['repairs']}",
-            {
-                "prompt": reason + " Your files are saved, but these checks are unverified. "
-                "Finish to receive a summary that lists the missing checks. "
-                "To retry, finish this run, change the session permissions or fix the "
-                "required environment, then ask the agent to run verification again.",
-                "options": ["Finish with the recorded limitations"],
-            },
-            decision_kind="verification_incomplete",
-        )
-        return [
-            *state["messages"],
-            await decision_message(self.parent, result["question_id"], str(result["answer"])),
-        ]
 
     async def publish(self, state: VerificationState) -> None:
         await self.phase(
@@ -568,7 +546,9 @@ class VerificationStage:
         content = (
             "Verification "
             + state["status"]
-            + ":\n"
+            + ": "
+            + state.get("completion_reason", "")
+            + "\n"
             + "\n".join(
                 name + ": " + item["report"]["status"] + " -- " + item["report"]["summary"]
                 for name, item in sorted(state["reports"].items())
@@ -582,7 +562,11 @@ class VerificationStage:
             AIMessage(content=content, id=message.id),
             HumanMessage(
                 content="Summarize the completed work and the recorded verification honestly. "
-                "Do not perform more changes in the final response.",
+                "Do not perform more changes in the final response. If verification is incomplete, "
+                "briefly state the missing check and concrete reason in the result itself. "
+                "Do not ask whether to end the run or imply unverified behavior passed. "
+                "Use a short sentence or a few concise bullets; omit internal IDs, repeated "
+                "diagnostics and long technical explanations unless the user requested details.",
                 additional_kwargs={"zeek_runtime_context": "final_response"},
             ),
         ]

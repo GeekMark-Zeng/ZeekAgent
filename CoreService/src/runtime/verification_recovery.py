@@ -24,7 +24,7 @@ RECOVERY_INSTRUCTIONS = (
     "Keep superseded harness failures explained separately from evidence supporting a pass. "
     "Finish with a concise handoff explaining what changed in the approach, evidence to reuse, "
     "and the remaining checks. The service will reassess only failed or invalidated checks. "
-    "An unchanged failure requires a user decision instead of another identical cycle. "
+    "Return an unchanged blocker for a final result with limitations instead of another cycle. "
     "Tasks marked managed_by=verification belong to the pipeline and retain their captured "
     "input files. Do not accept, resume or take over them through reply_agent_task. Inspect "
     "their reports and return your strategy or repaired evidence so the pipeline schedules "
@@ -34,6 +34,40 @@ RECOVERY_INSTRUCTIONS = (
     "unresolved design or dependency questions. Return the resulting evidence and blockers "
     "to the pipeline without adding unrelated acceptance requirements. "
 )
+
+ENVIRONMENT_INSTRUCTIONS = (
+    "Resolve missing verification evidence as the MAIN agent before final delivery. "
+    "First inspect available tools, existing runtimes, configuration and reusable evidence. "
+    "Use a supported safe check in the existing environment when it proves the actual requirement. "
+    "If a necessary operation needs elevated access, request sandbox_permissions=require_escalated "
+    "with its exact command and reason through normal approval; never self-grant permissions. "
+    "Do not bypass isolation or a hard denial, install unrelated infrastructure, or substitute "
+    "a mock for required real-environment behavior. Respect rejected approvals and do not repeat "
+    "completed or unknown operations. If no safe supported path remains, return the specific "
+    "missing check and blocker. The service will deliver a concise incomplete result directly; "
+    "do not ask the user whether to end the run. Preserve quality requirements and file ownership. "
+)
+
+
+def recovery_keys(state: dict[str, Any]) -> list[str]:
+    """Try each unchanged evidence gap once, independently of source repair limits."""
+    return failure_keys(state) + [
+        content_digest(
+            {
+                "check": name,
+                "definition": item.get("check_digest"),
+                "snapshot": item["snapshot"].get("digest"),
+                "environment": item["snapshot"].get("capture_config_digest"),
+                # Model wording and rediscovered dependencies are not new evidence.
+                "receipts": [value.get("process_id") for value in item.get("receipts", [])],
+            }
+        )
+        for name, item in sorted(state["reports"].items())
+        if item["report"]["status"] == "blocked"
+        and not item.get("failure")
+        and not item.get("execution_requests")
+        and not item.get("stale")
+    ]
 
 
 def failure_keys(state: dict[str, Any]) -> list[str]:

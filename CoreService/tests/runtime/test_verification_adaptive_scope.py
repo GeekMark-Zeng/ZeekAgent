@@ -62,9 +62,11 @@ async def test_redesign_adds_new_checks_and_reuses_unaffected_reports():
     assert backend.calls == ["tests", "review", "tests", "javascript"]
     assert set(result["reports"]) == {"tests", "review", "javascript"}
     assert result["changed_paths"] == ["app.py", "engine.js"]
-    assert not backend.pauses
+    assert not backend.limitations
     assert selections[-1]["checks"] == {
-        "tests": "previous_failed", "review": "unchanged_evidence", "javascript": "no_report"
+        "tests": "previous_failed",
+        "review": "unchanged_evidence",
+        "javascript": "no_report",
     }
 
 
@@ -79,7 +81,7 @@ async def test_new_check_failure_cannot_be_hidden_by_a_redesign():
     assert result["status"] == "incomplete"
     assert result["reports"]["javascript"]["report"]["status"] == "failed"
     assert backend.repairs == 1
-    assert len(backend.pauses) == 1
+    assert len(backend.limitations) == 1
 
 
 def test_automatic_documentation_check_upgrades_after_source_is_added():
@@ -167,7 +169,7 @@ async def test_new_dependency_before_assessment_is_checked_before_completion():
     assert backend.calls == ["tests", "review", "javascript"]
     assert result["changed_paths"] == ["app.py", "engine.js"]
     assert backend.repairs == 0
-    assert not backend.pauses
+    assert not backend.limitations
 
 
 async def test_reselecting_checks_cannot_waive_an_existing_required_obligation():
@@ -175,9 +177,16 @@ async def test_reselecting_checks_cannot_waive_an_existing_required_obligation()
         assert selected.required
         return report("skipped")
 
-    backend = AdaptiveBackend(check, VerificationSettings(checks=[
-        VerificationCheck(name="tests", stage="test", instructions="Check Python.", required=False)
-    ]))
+    backend = AdaptiveBackend(
+        check,
+        VerificationSettings(
+            checks=[
+                VerificationCheck(
+                    name="tests", stage="test", instructions="Check Python.", required=False
+                )
+            ]
+        ),
+    )
     result = await execute(backend, [("tests", "test")])
     assert result["status"] == "incomplete"
     assert result["reports"]["tests"]["report"]["status"] == "blocked"
@@ -189,10 +198,14 @@ async def test_stronger_execution_requirement_invalidates_the_previous_source_on
 
     class Strengthened(Backend):
         def checks_for(self, changed):
-            return [VerificationCheck(
-                name="review", stage="review", instructions="Verify the assignment.",
-                requires_process="engine.js" in changed,
-            )]
+            return [
+                VerificationCheck(
+                    name="review",
+                    stage="review",
+                    instructions="Verify the assignment.",
+                    requires_process="engine.js" in changed,
+                )
+            ]
 
     async def check(backend, selected, state):
         verified_requirements.append(selected.requires_process)
@@ -221,6 +234,6 @@ async def test_pause_explains_the_remaining_gap_before_long_receipt_proofs():
     backend = Backend(check)
     result = await execute(backend, [("review", "review")])
     assert result["status"] == "incomplete"
-    assert len(backend.pauses) == 1
-    assert blocker in backend.pauses[0]
-    assert "input digests were validated" not in backend.pauses[0]
+    assert len(backend.limitations) == 1
+    assert blocker in backend.limitations[0]
+    assert "input digests were validated" not in backend.limitations[0]

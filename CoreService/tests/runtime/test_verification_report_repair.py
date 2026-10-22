@@ -47,6 +47,13 @@ async def test_prose_report_is_formatted_without_repeating_tools_or_creating_a_s
             return tool_stream([("write_file", {"path": "guide.md", "content": "Reviewed guide."})])
         if schema_name(payload) == "VerificationReport":
             report_calls += 1
+            if report_calls > 3:
+                return json_stream(
+                    {
+                        **report("blocked", dependencies=["guide.md"]),
+                        "summary": "Report formatting did not establish evidence.",
+                    }
+                )
             if report_calls == 1:
                 return tool_stream([("read_file", {"path": "guide.md"})])
             if report_calls == 2:
@@ -66,8 +73,8 @@ async def test_prose_report_is_formatted_without_repeating_tools_or_creating_a_s
 
     transport(execution, respond)
     run = await start(execution, session)
-    assert run.status == "waiting_input"
-    assert report_calls == 3
+    assert run.status == "succeeded"
+    assert report_calls == 4
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     result = verify.details["reports"]["review"]["report"]
     assert result["status"] == "blocked"
@@ -100,7 +107,7 @@ async def test_repeated_invalid_reports_block_verification_after_two_formatting_
     transport(execution, respond)
     run = await start(execution, session)
     assert report_calls == 6
-    assert run.status == "waiting_input"
+    assert run.status == "succeeded"
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     result = verify.details["reports"]["review"]
     assert result["report"]["status"] == "blocked"
@@ -142,7 +149,7 @@ async def test_formatting_cannot_turn_a_recorded_failure_into_a_pass(execution, 
 
     transport(execution, respond)
     run = await start(execution, session)
-    assert run.status == "waiting_input"
+    assert run.status == "succeeded"
     assert report_calls == 4
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     result = verify.details["reports"]["review"]["report"]
@@ -162,6 +169,13 @@ async def test_hallucinated_execution_tool_during_formatting_is_never_dispatched
             return tool_stream([("write_file", {"path": "guide.md", "content": "Saved guide."})])
         if schema_name(payload) == "VerificationReport":
             report_calls += 1
+            if report_calls > 4:
+                return json_stream(
+                    {
+                        **report("blocked", dependencies=["guide.md"]),
+                        "summary": "The required outcome remains unverified.",
+                    }
+                )
             if report_calls == 1:
                 return tool_stream([("read_file", {"path": "guide.md"})])
             if report_calls == 2:
@@ -175,8 +189,8 @@ async def test_hallucinated_execution_tool_during_formatting_is_never_dispatched
 
     transport(execution, respond)
     run = await start(execution, session)
-    assert run.status == "waiting_input"
-    assert report_calls == 4
+    assert run.status == "succeeded"
+    assert report_calls == 5
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     assert verify.details["reports"]["review"]["report"]["status"] == "blocked"
     assert not (tmp_path / "project" / "unexpected.txt").exists()
@@ -213,8 +227,8 @@ async def test_reformatted_pass_still_requires_real_command_evidence(execution, 
 
     transport(execution, respond)
     run = await start(execution, session)
-    assert run.status == "waiting_input"
-    assert report_calls == 2
+    assert run.status == "succeeded"
+    assert report_calls == 3
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     result = verify.details["reports"]["tests"]["report"]
     assert result["status"] == "blocked"

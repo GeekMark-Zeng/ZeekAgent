@@ -66,4 +66,4 @@ async def test_changed_failures_cannot_start_unbounded_parent_strategy_adjustmen
     assert backend.recoveries == 3
     assert len(backend.calls) == 4
     assert backend.repairs == 0
-    assert len(backend.pauses) == 1
+    assert len(backend.limitations) == 1

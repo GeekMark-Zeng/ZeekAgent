@@ -29,7 +29,7 @@ class Backend:
         self.check_callback = check
         self.calls = []
         self.repairs = 0
-        self.pauses = []
+        self.limitations = []
         self.publications = []
 
     def write(self, path, value):
@@ -58,12 +58,10 @@ class Backend:
         self.write("app.py", str(self.repairs))
         return []
 
-    async def pause(self, state, reason):
-        self.pauses.append(reason)
-        return state["messages"]
-
     async def publish(self, state):
         self.publications.append(state["status"])
+        if state.get("completion_reason"):
+            self.limitations.append(state["completion_reason"])
 
 
 async def execute(backend, checks, *, original_paths=None):
@@ -115,7 +113,7 @@ async def test_test_writes_precede_parallel_review_and_invalidate_the_old_test_r
     assert backend.calls.count("tests") == 2
     assert backend.calls.count("review") == backend.calls.count("lint") == 1
     assert result["status"] == "completed"
-    assert not backend.pauses and not backend.repairs
+    assert not backend.limitations and not backend.repairs
 
 
 async def test_isolated_read_only_checks_overlap_and_keep_every_required_result():
@@ -139,7 +137,7 @@ async def test_isolated_read_only_checks_overlap_and_keep_every_required_result(
     assert set(result["reports"]) == started
     assert result["reports"]["tests"]["report"]["status"] == "blocked"
     assert result["status"] == "incomplete"
-    assert len(backend.pauses) == 1
+    assert len(backend.limitations) == 1
 
 
 async def test_repair_reruns_only_failed_or_affected_checks():
@@ -155,7 +153,7 @@ async def test_repair_reruns_only_failed_or_affected_checks():
     assert backend.calls == ["tests", "review", "tests"]
 
 
-async def test_fourth_failed_verification_pauses_without_a_fourth_automatic_repair():
+async def test_fourth_failed_verification_returns_limits_without_a_fourth_automatic_repair():
     async def check(backend, selected, state):
         return report("failed")
 
@@ -164,7 +162,7 @@ async def test_fourth_failed_verification_pauses_without_a_fourth_automatic_repa
     assert result["status"] == "incomplete"
     assert backend.repairs == 3
     assert backend.calls == ["tests"] * 4
-    assert len(backend.pauses) == 1
+    assert len(backend.limitations) == 1
 
 
 async def test_unchanged_failure_after_a_noop_repair_returns_the_blocker_once():
@@ -182,8 +180,8 @@ async def test_unchanged_failure_after_a_noop_repair_returns_the_blocker_once():
     assert result["status"] == "incomplete"
     assert backend.repairs == 1
     assert backend.calls == ["tests", "tests"]
-    assert len(backend.pauses) == 1
-    assert "unchanged" in backend.pauses[0]
+    assert len(backend.limitations) == 1
+    assert "unchanged" in backend.limitations[0]
     assert result["reports"]["tests"]["report"]["status"] == "failed"
 
 
@@ -198,17 +196,17 @@ async def test_missing_evidence_or_continuous_file_changes_cannot_start_an_unbou
     result = await execute(backend, [("tests", "test")])
     assert result["status"] == "incomplete"
     assert len(backend.calls) <= 3
-    assert not backend.repairs and len(backend.pauses) == 1
+    assert not backend.repairs and len(backend.limitations) == 1
 
 
-async def test_failure_without_an_original_write_set_requires_a_new_user_decision():
+async def test_failure_without_an_original_write_set_returns_a_limited_result():
     async def check(backend, selected, state):
         return report("failed")
 
     backend = Backend(check)
     result = await execute(backend, [("review", "review")], original_paths=[])
     assert result["status"] == "incomplete"
-    assert backend.repairs == 0 and len(backend.pauses) == 1
+    assert backend.repairs == 0 and len(backend.limitations) == 1
 
 
 def repairable_evidence_gap(status):
@@ -230,12 +228,12 @@ async def test_modern_missing_evidence_gets_one_primary_recovery_before_completi
         return repairable_evidence_gap("blocked" if not backend.repairs else "passed")
 
     backend = Backend(check)
-    backend.repair_blocked = True
+    backend.recover = backend.repair
     result = await execute(backend, [("tests", "test")], original_paths=[])
     assert result["status"] == "completed"
     assert backend.repairs == 1
     assert backend.calls == ["tests", "tests"]
-    assert not backend.pauses
+    assert not backend.limitations
 
 
 async def test_modern_persistent_evidence_gap_does_not_repeat_primary_recovery():
@@ -243,18 +241,19 @@ async def test_modern_persistent_evidence_gap_does_not_repeat_primary_recovery()
         return repairable_evidence_gap("blocked")
 
     backend = Backend(check)
-    backend.repair_blocked = True
+    backend.recover = backend.repair
 
     async def no_progress(state):
         backend.repairs += 1
         return []
 
     backend.repair = no_progress
+    backend.recover = no_progress
     result = await execute(backend, [("tests", "test")])
     assert result["status"] == "incomplete"
     assert backend.repairs == 1
     assert backend.calls == ["tests", "tests"]
-    assert len(backend.pauses) == 1
+    assert len(backend.limitations) == 1
 
 
 async def test_changed_evidence_can_use_the_configured_repair_budget():
@@ -262,11 +261,33 @@ async def test_changed_evidence_can_use_the_configured_repair_budget():
         return repairable_evidence_gap("blocked" if backend.repairs < 2 else "passed")
 
     backend = Backend(check)
-    backend.repair_blocked = True
+    backend.recover = backend.repair
     result = await execute(backend, [("tests", "test")])
     assert result["status"] == "completed"
     assert backend.repairs == 2
-    assert not backend.pauses
+    assert not backend.limitations
+
+
+async def test_rewording_a_blocker_does_not_reset_environment_recovery():
+    async def check(backend, selected, state):
+        return {
+            **report("blocked"),
+            "findings": [f"Browser unavailable, attempt {len(backend.calls)}."],
+        }
+
+    backend = Backend(check)
+    recoveries = []
+
+    async def recover(state):
+        recoveries.append(state["snapshot"])
+        return state["messages"]
+
+    backend.recover = recover
+    result = await execute(backend, [("browser", "review")])
+    assert result["status"] == "incomplete"
+    assert len(recoveries) == 1
+    assert backend.calls == ["browser", "browser"]
+    assert backend.repairs == 0
 
 
 def test_explicit_project_selectors_are_respected_even_when_intent_requests_verification():

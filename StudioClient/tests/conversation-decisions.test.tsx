@@ -32,50 +32,8 @@ function show(content: React.ReactNode, language = "en") {
   );
 }
 
-it("keeps verification decisions readable while retaining the original diagnostic details", () => {
-  const [message] = withQuestionAnswers(
-    [
-      {
-        id: "saved",
-        role: "user",
-        source_ids: ["answer"],
-        content_blocks: [
-          { type: "text", text: "Finish with the recorded limitations" },
-        ],
-      },
-    ],
-    [
-      {
-        id: "question",
-        prompt:
-          "Verification remains unchanged. Browser checks are unavailable.",
-        input_schema: { "x-zeek-decision": "verification_incomplete" },
-      },
-    ],
-    [{ id: "answer", kind: "answer", question_id: "question" }],
-  );
-  const { container } = show(<MessageView message={message} />, "zh");
-  expect(screen.getByText("\u9a8c\u8bc1\u5c1a\u672a\u5b8c\u6210")).toBeTruthy();
-  expect(
-    screen.getByText(
-      "\u7ed3\u675f\u8fd0\u884c\u5e76\u8bb0\u5f55\u672a\u5b8c\u6210\u7684\u9a8c\u8bc1",
-    ),
-  ).toBeTruthy();
-  expect(screen.queryByText("Finish with the recorded limitations")).toBeNull();
-  const details = container.querySelector(".answered-question details");
-  expect(details).toBeTruthy();
-  expect(details?.hasAttribute("open")).toBe(false);
-  expect(
-    screen
-      .getByText(
-        "Verification remains unchanged. Browser checks are unavailable.",
-      )
-      .closest("details"),
-  ).toBe(details);
-});
-
-it("localizes a saved verification answer when its original question page is not loaded", () => {
-  show(
+it("retains a historical system decision answer without its diagnostic prompt or disclosure", () => {
+  const { container } = show(
     <MessageView
       message={{
         id: "saved",
@@ -83,23 +41,74 @@ it("localizes a saved verification answer when its original question page is not
         content_blocks: [
           {
             type: "text",
-            text: "Finish with the recorded limitations",
+            text: "Keep the saved result.",
             data: {
               kind: "question_answer",
-              decision_kind: "verification_incomplete",
-              prompt: "Original browser diagnostic.",
+              decision_kind: "system_notice",
+              prompt: "Long internal diagnostic.",
             },
           },
         ],
       }}
     />,
-    "zh",
   );
+  expect(screen.getByText("Keep the saved result.")).toBeTruthy();
+  expect(screen.queryByText("Long internal diagnostic.")).toBeNull();
+  expect(container.querySelector("details")).toBeNull();
+  expect(container.querySelector("blockquote")).toBeNull();
+});
+
+it("resolves historical decision metadata from the saved question without replaying its prompt", () => {
+  const [message] = withQuestionAnswers(
+    [
+      {
+        id: "saved",
+        role: "user",
+        source_ids: ["input"],
+        content_blocks: [{ type: "text", text: "Keep the result." }],
+      },
+    ],
+    [
+      {
+        id: "question",
+        prompt: "Internal diagnostic from a retired decision.",
+        input_schema: { "x-zeek-decision": "retired_notice" },
+      },
+    ],
+    [{ id: "input", kind: "answer", question_id: "question" }],
+  );
+  show(<MessageView message={message} />);
+  expect(screen.getByText("Keep the result.")).toBeTruthy();
   expect(
-    screen.getByText(
-      "\u7ed3\u675f\u8fd0\u884c\u5e76\u8bb0\u5f55\u672a\u5b8c\u6210\u7684\u9a8c\u8bc1",
-    ),
-  ).toBeTruthy();
+    screen.queryByText("Internal diagnostic from a retired decision."),
+  ).toBeNull();
+});
+
+it("retains active task-constraint and stalled-task questions beside their answers", () => {
+  for (const kind of ["task_constraint", "implementation_stalled"]) {
+    const [message] = withQuestionAnswers(
+      [
+        {
+          id: kind,
+          role: "user",
+          source_ids: [kind],
+          content_blocks: [{ type: "text", text: "Use this scope." }],
+        },
+      ],
+      [
+        {
+          id: "question",
+          prompt: "Confirm the affected files?",
+          input_schema: { "x-zeek-decision": kind },
+        },
+      ],
+      [{ id: kind, kind: "answer", question_id: "question" }],
+    );
+    const view = show(<MessageView message={message} />);
+    expect(screen.getByText("Confirm the affected files?")).toBeTruthy();
+    expect(screen.getByText("Use this scope.")).toBeTruthy();
+    view.unmount();
+  }
 });
 
 it("shows the original question together with the saved user answer", () => {
@@ -191,13 +200,13 @@ it("submits a suggested answer without making the user type it again", async () 
       run={{ id: "r1", generation: 2, version: 4 }}
       question={{
         id: "q1",
-        prompt: "Tests could not finish.",
+        prompt: "Which theme should the page use?",
         input_schema: {
           properties: {
             content_blocks: {
               items: {
                 properties: {
-                  text: { examples: ["Finish with the recorded limitations"] },
+                  text: { examples: ["Dark theme"] },
                 },
               },
             },
@@ -208,7 +217,7 @@ it("submits a suggested answer without making the user type it again", async () 
   );
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Finish with the recorded limitations",
+      name: "Dark theme",
     }),
   );
   await waitFor(() =>
@@ -217,9 +226,7 @@ it("submits a suggested answer without making the user type it again", async () 
       expect.objectContaining({
         body: expect.objectContaining({
           input: expect.objectContaining({
-            content_blocks: [
-              { type: "text", text: "Finish with the recorded limitations" },
-            ],
+            content_blocks: [{ type: "text", text: "Dark theme" }],
           }),
         }),
       }),

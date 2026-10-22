@@ -225,9 +225,7 @@ async def test_automatic_acceptance_does_not_require_duplicate_persistent_assert
         assert "Findings contain concrete defects or missing assertions" not in prompt
 
 
-async def test_model_claim_of_passing_tests_without_a_process_receipt_waits_for_a_decision(
-    execution, tmp_path
-):
+async def test_missing_receipt_finishes_with_limits_without_a_finish_question(execution, tmp_path):
     session = await configure(execution, tmp_path, max_repairs=0)
     calls = 0
 
@@ -244,55 +242,24 @@ async def test_model_claim_of_passing_tests_without_a_process_receipt_waits_for_
 
     transport(execution, respond)
     run = await start(execution, session)
-    assert run.status == "waiting_input"
+    assert run.status == "succeeded", run.reason
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     assert verify.status == "failed"
     assert verify.details["reports"]["tests"]["report"]["status"] == "blocked"
     assert "process receipt" in verify.details["reports"]["tests"]["report"]["summary"]
-    assert not any(phase.phase == "fix" and phase.status == "completed" for phase in run.phases)
+    response = next(phase for phase in run.phases if phase.phase == "response")
+    assert response.details["delivery"]["verification_status"] == "incomplete"
     from zeekagent.application.run_collections import RunCollectionService
-    from zeekagent.application.run_continuations import RunContinuationService
-    from zeekagent.application.run_inputs import RunInputService
-    from zeekagent.domain.runs import RunInputCreate
 
-    runs, driver, *_ = execution
-    questions = await RunCollectionService(runs.database).page(
+    questions = await RunCollectionService(execution[0].database).page(
         run.id, "questions", limit=50, cursor=None, snapshot_cursor=None
     )
-    prior_calls = calls
-    await RunInputService(runs.database).submit(
-        run.id,
-        RunInputCreate(
-            kind="answer",
-            question_id=questions.items[0]["id"],
-            expected_generation=run.generation,
-            input={
-                "content_blocks": [
-                    {
-                        "type": "text",
-                        "text": "Finish with the recorded limitations: ACCEPT_WITH_LIMITATIONS",
-                    }
-                ]
-            },
-        ),
-        run.version,
-        "finish-verification",
-    )
-    assert await RunContinuationService(runs, driver.connections.saver).queue_answered(run.id)
-    await driver.execute(await runs.claim("continued"))
-    resumed = await runs.get(run.id)
-    assert resumed.status == "succeeded"
-    assert calls == prior_calls + 1
-    assert any(
-        "ACCEPT_WITH_LIMITATIONS" in str(message["content"])
-        for message in execution[3][-1]["messages"]
-        if message["role"] == "user"
-    )
-    assert next(phase for phase in resumed.phases if phase.phase == "verify").status == "failed"
+    assert questions.items == []
+    assert not any(phase.phase == "fix" and phase.status == "completed" for phase in run.phases)
     from zeekagent.persistence.development_repository import get_development
 
-    async with runs.database.engine.connect() as connection:
-        development = await get_development(connection, resumed.development_id)
+    async with execution[0].database.engine.connect() as connection:
+        development = await get_development(connection, run.development_id)
     assert development.status == "paused"
 
 

@@ -21,9 +21,9 @@ Source documents: 238. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-10-20 | 25aeecfa0396 |
+| [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-10-20 | 9ed480059718 |
 | [Build 与 UltraBuild 当前设计](design/architecture/build-modes.md) | expired | 2026-10-17 | 5ed23fb44cf8 |
-| [可复用 ZeekAgent 与动态多 Agent 架构设计及实施方案](design/architecture/create-zeek-agent.md) | current | 2026-10-21 | 9a244b11bc67 |
+| [可复用 ZeekAgent 与动态多 Agent 架构设计及实施方案](design/architecture/create-zeek-agent.md) | current | 2026-10-21 | 54998244e0ae |
 | [ZeekAgent 执行核心与 Deep Agents 能力复用改造方案](design/architecture/deepagents-harness-migration.md) | expired | 2026-10-20 | fb8e610be510 |
 | [StudioClient 当前架构](design/architecture/studio-client.md) | expired | 2026-10-18 | 15bb01f48da3 |
 | [ZeekAgent 当前总体架构](design/architecture/system.md) | expired | 2026-10-13 | 867ea81b4aee |
@@ -240,7 +240,7 @@ Source documents: 238. SHA-256 values use LF-normalized content.
 | [UltraBuild 并行命令与 PowerShell 启动边界](implementation/core-service/concurrent-commands.md) | expired | 2026-10-16 | 5a8d5b44e626 |
 | [上下文、历史与存储：当前实现](implementation/core-service/context-and-storage.md) | expired | 2026-10-16 | c09f26f2b221 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-13 | d4ec901e6f9d |
-| [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-10-21 | 8b1a461d2cdf |
+| [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-10-21 | c52ec4db2a43 |
 | [通用工作 Agent、私有变更与统一验证](implementation/core-service/generic-work-agents.md) | expired | 2026-10-18 | 239b6967224c |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-15 | d4faf7d80a0d |
 | [UltraBuild 架构协作与模块验证流水线](implementation/core-service/module-verification.md) | expired | 2026-10-18 | 012bd735676e |
@@ -248,7 +248,7 @@ Source documents: 238. SHA-256 values use LF-normalized content.
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-18 | ec6d9c07bcaf |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-13 | acf132410228 |
 | [首条消息创建会话](implementation/core-service/session-start.md) | current | 2026-10-13 | a91e153f4426 |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-22 | d4b2debf9066 |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-22 | 1c5b7840a1ec |
 | [流式消息存储与搜索去重](implementation/core-service/stream-storage.md) | current | 2026-10-13 | a78f89a5fb4b |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-18 | 561aba949b47 |
 | [Build 与 UltraBuild 自动任务约束](implementation/core-service/task-constraints.md) | expired | 2026-10-17 | 5ea7dcd1a2f3 |
@@ -263,7 +263,7 @@ Source documents: 238. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-22 | a2a6f70eca2e |
+| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-22 | 1edba046653d |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | 4183693ba38e |
 
 ## overview
@@ -383,7 +383,7 @@ Source documents: 238. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [任务交付展示验收记录](verification/studio-client/execution-delivery-2026-10-22.md) | historical | 2026-10-22 | a1486332daf5 |
+| [任务交付展示验收记录](verification/studio-client/execution-delivery-2026-10-22.md) | historical | 2026-10-22 | ab5c97ca35df |
 | [main 分支整体构建与运行验证](verification/studio-client/main-build-verification.md) | historical | 2026-10-13 | 15702c58debe |
 | [原生崩溃与运行日志（S77）](verification/studio-client/native-crash-diagnostics.md) | historical | 2026-10-13 | 73091ab39597 |
 | [Windows 交付产物](verification/studio-client/release-artifacts.md) | expired | 2026-10-13 | bbaf95f9aba7 |

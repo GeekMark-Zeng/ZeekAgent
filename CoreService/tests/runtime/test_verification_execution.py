@@ -162,12 +162,7 @@ async def test_unavailable_validation_is_coordinated_without_spending_a_repair(
         await approve(service, approval, decision=decision)
         await execution[1].execute(await execution[0].claim("approved-validation"))
         run = await execution[0].get(run.id)
-    expected = (
-        "succeeded"
-        if decision == "approve" and exit_code == 0 and not alter_command and not mutate_input
-        else "waiting_input"
-    )
-    assert run.status == expected, run
+    assert run.status == "succeeded", run
     assert coordinated and probes == 1 + int(mutate_input)
     phase = next(phase for phase in run.phases if phase.phase == "verify")
     evidence = phase.details["reports"]["tests"]

@@ -41,9 +41,16 @@ async def test_environment_only_blocker_does_not_start_another_source_repair():
         }
 
     backend = Backend(check)
-    backend.repair_blocked = True
+    recoveries = []
+
+    async def inspect_environment(state):
+        recoveries.append(state["snapshot"])
+        return state["messages"]
+
+    backend.recover = inspect_environment
     result = await execute(backend, [("acceptance", "review")])
     assert result["status"] == "incomplete"
     assert backend.repairs == 0
-    assert backend.calls == ["acceptance"]
-    assert "browser rendering" in backend.pauses[0]
+    assert len(recoveries) == 1
+    assert backend.calls == ["acceptance", "acceptance"]
+    assert "browser rendering" in backend.limitations[0]

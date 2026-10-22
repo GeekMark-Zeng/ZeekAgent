@@ -465,95 +465,6 @@ it("shows both task finals and file lists after loading a previous run", async (
   expect(screen.getByText("Second task delivered.")).toBeTruthy();
 });
 
-it("keeps a recorded verification result visible without duplicating its historical projection", () => {
-  const result = {
-    id: "round-result",
-    role: "assistant",
-    turn_id: "turn",
-    status: "completed",
-    content_blocks: [
-      {
-        type: "text",
-        text: "Saved progress.",
-        data: {
-          kind: "verification_round_result",
-          run_id: "run",
-          question_id: "decision",
-          checks: [
-            {
-              name: "browser",
-              status: "blocked",
-              answer: "A real browser check remains unavailable.",
-            },
-          ],
-        },
-      },
-    ],
-  };
-  const answer = {
-    ...user,
-    id: "finish",
-    content_blocks: [
-      {
-        type: "text",
-        text: "Finish with the recorded limitations",
-        data: {
-          kind: "question_answer",
-          decision_kind: "verification_incomplete",
-          question_id: "decision",
-          prompt: "Finish?",
-        },
-      },
-    ],
-  };
-  setup(run, [user, progress, result, answer, final]);
-  expect(
-    screen.getAllByRole("region", {
-      name: "Round result: verification incomplete",
-    }),
-  ).toHaveLength(1);
-  expect(
-    screen.getByText("A real browser check remains unavailable."),
-  ).toBeTruthy();
-  expect(
-    screen.queryByText("The implementation is ready for verification."),
-  ).toBeNull();
-});
-
-it("retains the verification stop result before a historical finish answer", () => {
-  const answer = {
-    ...user,
-    id: "finish",
-    content_blocks: [
-      {
-        type: "text",
-        text: "Finish with the recorded limitations",
-        data: {
-          kind: "question_answer",
-          question_id: "blocked-question",
-          decision_kind: "verification_incomplete",
-          prompt: "A browser check remains unavailable.",
-        },
-      },
-    ],
-  };
-  setup(run, [user, progress, answer, final]);
-  const result = screen.getByRole("region", {
-    name: "Round result: verification incomplete",
-  });
-  expect(
-    within(result).getByText(
-      "Changes are saved, but required verification is incomplete.",
-    ),
-  ).toBeTruthy();
-  expect(
-    result.compareDocumentPosition(
-      screen.getByText("Finish with the recorded limitations"),
-    ) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(screen.getByText("The verified board is ready.")).toBeTruthy();
-});
-
 it("shows three file deltas initially and expands and collapses the complete file list", () => {
   setup({
     ...run,
@@ -581,6 +492,8 @@ it("shows three file deltas initially and expands and collapses the complete fil
   expect(within(files).getAllByRole("listitem")).toHaveLength(3);
   expect(within(files).getByText("+10")).toBeTruthy();
   expect(within(files).getByText("-0")).toBeTruthy();
+  expect(within(files).queryByText("Added")).toBeNull();
+  expect(within(files).queryByText("Modified")).toBeNull();
   expect(within(files).queryByText("board/file-4.js")).toBeNull();
   fireEvent.click(
     within(files).getByRole("button", { name: "Show 2 more files" }),

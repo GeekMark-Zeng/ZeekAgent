@@ -149,8 +149,10 @@ flowchart TD
     Settle --> Checks[选择必要检查并复用有效证据]
     Checks --> Fix{是否需要调整}
     Fix -->|缺陷或设计问题| Main
-    Fix -->|需用户决定| Wait[保存进度并等待原问题回答]
-    Wait --> Checks
+    Fix -->|缺少环境| Recover[安全补验，必要时审批]
+    Recover -->|已补齐| Checks
+    Recover -->|仍受阻| Limited[保留进度并直接报告限制]
+    Limited --> Grant
     Fix -->|质量义务已明确结算| Grant[签发本作用域交付授权]
     Grant --> Result[一次最终结果]
     Result --> Chat[会话宿主发布]
@@ -175,7 +177,7 @@ flowchart TD
 | `limitations` | 未执行检查、平台限制及用户已明确接受的边界 |
 | `execution_ref` | Run/Invocation/Task/操作来源及可恢复位置的引用，不包含秘密 |
 
-等待用户、审批或后台任务时通过原生 interrupt 和事件表达，不返回普通成功结果让 workflow 继续。`completed_with_limits` 必须有明确的验收决定；workflow 默认不能把它静默当成完整通过。`on_error` 的显式 skip/replacement 仍可按原合同执行，但要保留跳过或替代状态。
+等待用户、审批或后台任务时通过原生 interrupt 和事件表达，不返回普通成功结果让 workflow 继续。`completed_with_limits` 可由有界补验后仍缺少必需证据的结果产生，必须携带 `verification.status=incomplete` 和具体限制；不要求用户再次确认结束，workflow 不能把它静默当成完整通过。`on_error` 的显式 skip/replacement 仍可按原合同执行，但要保留跳过或替代状态。
 
 最终模型只负责表达和需要的结构化数据。没有适用验证、已保存答复仍有效时复用原答复；已有有效结构化输出也不为了换格式再请求一次模型。确需根据修复后的证据生成最终结果时，在现有最终调用中同时完成，不增加独立润色、翻译或裁判模型。
 

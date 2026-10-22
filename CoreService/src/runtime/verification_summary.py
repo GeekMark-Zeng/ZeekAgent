@@ -2,54 +2,16 @@
 
 from typing import Any
 
-from langchain_core.messages import HumanMessage
 from sqlalchemy import select
 
 from zeekagent.application.history import HistoryService
 from zeekagent.domain.contexts import ContextSource
-from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import ContentBlock, Message
 from zeekagent.domain.serialization import content_digest
 from zeekagent.persistence.conversation_tables import messages
 from zeekagent.persistence.execution_repository import execution_event, get_invocation
 from zeekagent.persistence.history_queries import message_view
-from zeekagent.persistence.run_tables import run_questions
 from zeekagent.runtime.file_tools import FileToolMiddleware
-
-
-async def decision_message(parent: FileToolMiddleware, question_id: str, text: str) -> HumanMessage:
-    async with parent.journal.database.engine.connect() as connection:
-        input_id = await connection.scalar(
-            select(run_questions.c.input_id).where(
-                run_questions.c.id == question_id,
-                run_questions.c.run_id == parent.run.id,
-                run_questions.c.generation == parent.run.generation,
-            )
-        )
-        value = (
-            await connection.scalar(
-                message_view(parent.run.session_id, role="user").where(
-                    messages.c.turn_id == parent.run.turn_id,
-                    messages.c.source_ids[0].as_string() == input_id,
-                )
-            )
-            if input_id is not None
-            else None
-        )
-    if value is None:
-        raise ServiceError(
-            ErrorCode.DEPENDENCY_CONFLICT, "The decision message is unavailable.", 409
-        )
-    message = Message.model_validate(value)
-    if not any(source.id == message.id for source in parent.observer.message_sources):
-        parent.observer.message_sources.append(
-            ContextSource(
-                id=message.id,
-                version=message.version,
-                digest=message.content_digest,
-            )
-        )
-    return HumanMessage(content=text, id=message.id)
 
 
 async def publish_summary(

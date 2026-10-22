@@ -44,7 +44,7 @@ async def test_requested_review_without_changes_still_requires_direct_evidence(
 
     transport(execution, respond)
     run = await start(execution, session)
-    assert run.status == ("succeeded" if observed else "waiting_input")
+    assert run.status == "succeeded"
     phase = next(item for item in run.phases if item.phase == "verify")
     assert phase.details["original_paths"] == []
     assert phase.details["reports"]["review"]["report"]["status"] == (
@@ -83,7 +83,7 @@ async def test_only_explicitly_optional_checks_may_be_skipped(execution, tmp_pat
 
     transport(execution, respond)
     run = await start(execution, session)
-    assert run.status == ("waiting_input" if required else "succeeded")
+    assert run.status == "succeeded"
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     result = verify.details["reports"]["tests"]
     assert result["required"] is required

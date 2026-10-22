@@ -22,14 +22,23 @@ export function withQuestionAnswers(
               ...record(block.data),
               kind: "question_answer",
               question_id: answer.question_id,
+              ...(text(
+                record(
+                  questionsById.get(text(answer.question_id))?.input_schema,
+                )["x-zeek-decision"],
+              )
+                ? {
+                    decision_kind: text(
+                      record(
+                        questionsById.get(text(answer.question_id))
+                          ?.input_schema,
+                      )["x-zeek-decision"],
+                    ),
+                  }
+                : {}),
               prompt:
                 text(questionsById.get(text(answer.question_id))?.prompt) ||
                 text(record(block.data).prompt),
-              ...(record(
-                questionsById.get(text(answer.question_id))?.input_schema,
-              )["x-zeek-decision"] === "verification_incomplete"
-                ? { decision_kind: "verification_incomplete" }
-                : {}),
             },
           }
         : block,

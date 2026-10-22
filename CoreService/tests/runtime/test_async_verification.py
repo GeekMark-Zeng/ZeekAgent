@@ -101,7 +101,7 @@ async def test_zeekagent_verifier_has_a_durable_identity_without_weakening_repor
 
     transport(execution, respond)
     run = await start(execution, session)
-    assert run.status == ("waiting_input" if malformed else "succeeded")
+    assert run.status == "succeeded"
     tasks = await AgentTaskRepository(execution[0].database, run.development_id).list()
     assert len(tasks) == (2 if malformed else 1)
     assert all(task.managed_by == "verification" for task in tasks)

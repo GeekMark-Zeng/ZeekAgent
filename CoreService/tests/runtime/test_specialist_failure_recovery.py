@@ -207,7 +207,7 @@ async def test_report_retry_exhaustion_reaches_parent_even_without_code_repair_b
     assert "verification_report_invalid" in json.dumps(recoveries[0])
     assert "invocation_id" in json.dumps(recoveries[0])
     assert report_calls == (5 if recovered else 6)
-    assert run.status == ("succeeded" if recovered else "waiting_input")
+    assert run.status == "succeeded"
     assert (tmp_path / "project" / "guide.md").read_text() == "Saved work."
     attempts = await ExecutionReads(execution[0].database).page(
         run.id, "attempts", limit=100, cursor=None, snapshot_cursor=None

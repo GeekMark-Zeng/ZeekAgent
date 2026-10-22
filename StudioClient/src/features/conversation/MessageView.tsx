@@ -11,7 +11,6 @@ import { CompactToolDetails } from "./CompactToolDetails";
 import { MessageFooter } from "./MessageFooter";
 import { conversationBlocks } from "./conversation-activity";
 import { QuestionAnswer } from "./QuestionAnswer";
-import { VerificationRoundResult } from "./VerificationRoundResult";
 const noTools: ServiceEvent[] = [];
 export const MessageView = memo(function MessageView({
   message,
@@ -36,12 +35,8 @@ export const MessageView = memo(function MessageView({
       {blocks.map((block, index) => (
         <div key={text(block.block_id) || index}>
           {block.type === "text" &&
-          message.role === "assistant" &&
-          record(block.data).kind === "verification_round_result" ? (
-            <VerificationRoundResult data={record(block.data)} />
-          ) : block.type === "text" &&
-            message.role === "user" &&
-            record(block.data).kind === "question_answer" ? (
+          message.role === "user" &&
+          record(block.data).kind === "question_answer" ? (
             <QuestionAnswer block={block} />
           ) : block.type === "text" &&
             record(block.data).kind === "agent_task_answer" &&

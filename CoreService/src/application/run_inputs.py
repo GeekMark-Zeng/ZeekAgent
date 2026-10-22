@@ -252,21 +252,13 @@ class RunInputService:
                 .one_or_none()
             )
             if existing is not None:
-                # A diagnostic-only finish question is replayed from its saved identity.
-                # Keep the wording the user actually answered across service upgrades;
-                # choices, decision kind, execution identity and reason must still match.
-                saved_prompt = (
-                    existing["prompt"]
-                    if input_schema.get("x-zeek-decision") == "verification_incomplete"
-                    else prompt
-                )
                 if (
                     existing["run_id"],
                     existing["generation"],
                     existing["prompt"],
                     existing["input_schema"],
                     existing["reason"],
-                ) != (run_id, generation, saved_prompt, input_schema, reason):
+                ) != (run_id, generation, prompt, input_schema, reason):
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT, "The stable question changed.", 409
                     )
@@ -287,14 +279,6 @@ class RunInputService:
                 )
             )
             updated = await save_run(transaction, run)
-            if input_schema.get("x-zeek-decision") == "verification_incomplete":
-                from zeekagent.application.verification_round_results import (
-                    record_verification_round_result,
-                )
-
-                await record_verification_round_result(
-                    self.history, transaction, updated, question_id, prompt
-                )
             await run_event(
                 transaction,
                 updated,
@@ -394,13 +378,6 @@ class RunInputService:
                                     "kind": "question_answer",
                                     "question_id": item.question_id,
                                     "prompt": str(question["prompt"] if question else ""),
-                                    **(
-                                        {"decision_kind": "verification_incomplete"}
-                                        if question
-                                        and question["input_schema"].get("x-zeek-decision")
-                                        == "verification_incomplete"
-                                        else {}
-                                    ),
                                 }
                                 break
                     message = await self.history.record_message(

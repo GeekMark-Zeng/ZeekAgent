@@ -40,15 +40,6 @@ export function DeliveredFiles({ delivery }: { delivery: RecordValue }) {
               <span className="delivered-file-path" data-no-i18n>
                 {text(file.path)}
               </span>
-              <span className={`delivered-file-kind ${text(file.kind)}`}>
-                {t(
-                  file.kind === "add"
-                    ? "Added"
-                    : file.kind === "delete"
-                      ? "Deleted"
-                      : "Modified",
-                )}
-              </span>
               {typeof file.added_lines === "number" &&
               typeof file.deleted_lines === "number" ? (
                 <span className="delivered-file-stats" data-no-i18n>

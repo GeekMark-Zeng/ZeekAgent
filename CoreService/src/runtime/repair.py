@@ -24,7 +24,11 @@ from zeekagent.runtime.implementation_progress import ImplementationProgressMidd
 from zeekagent.runtime.verification_context import verification_repair_scope
 from zeekagent.runtime.verification_graph import VerificationState
 from zeekagent.runtime.verification_handoff import repair_check_sources
-from zeekagent.runtime.verification_recovery import RECOVERY_INSTRUCTIONS, failure_keys
+from zeekagent.runtime.verification_recovery import (
+    ENVIRONMENT_INSTRUCTIONS,
+    RECOVERY_INSTRUCTIONS,
+    failure_keys,
+)
 
 if TYPE_CHECKING:
     from zeekagent.runtime.agent_task_tools import AgentTaskTools
@@ -52,7 +56,13 @@ class RepairRunner:
         messages = [
             *state["messages"],
             HumanMessage(
-                content=(RECOVERY_INSTRUCTIONS if failure_keys(dict(state)) else "")
+                content=(
+                    RECOVERY_INSTRUCTIONS
+                    if failure_keys(dict(state))
+                    else ENVIRONMENT_INSTRUCTIONS
+                    if state["status"] == "blocked"
+                    else ""
+                )
                 + "Resolve the verification gaps for the existing task. Assess whether they "
                 "need a local fix or expose a design flaw; choose the effective approach. "
                 "A justified redesign may change modules and dependencies within authorized "
