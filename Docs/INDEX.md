@@ -390,7 +390,7 @@ Source documents: 250. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [复杂长任务、压缩与 steer 实测](verification/studio-client/context-long-task-2026-10-23.md) | current | 2026-10-23 | b2085b9c267a |
+| [复杂长任务、压缩与 steer 实测](verification/studio-client/context-long-task-2026-10-23.md) | current | 2026-10-23 | 0ee1d32dd37a |
 | [会话窗口与复杂 Coding 产品交付验收](verification/studio-client/context-quality-2026-10-23.md) | current | 2026-10-23 | e0f7f4b68b49 |
 | [任务交付展示验收记录](verification/studio-client/execution-delivery-2026-10-22.md) | historical | 2026-10-22 | 7f2bc9f0e669 |
 | [main 分支整体构建与运行验证](verification/studio-client/main-build-verification.md) | historical | 2026-10-13 | 15702c58debe |
