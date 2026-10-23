@@ -229,7 +229,7 @@ Source documents: 254. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | c3ba720f4e9a |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 87aec480934e |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -393,7 +393,7 @@ Source documents: 254. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [MCP 浏览器与完整交付优化验收](verification/studio-client/browser-mcp-2026-10-24.md) | current | 2026-10-24 | bebacd78d956 |
+| [MCP 浏览器与完整交付优化验收](verification/studio-client/browser-mcp-2026-10-24.md) | current | 2026-10-24 | 0a0655647c29 |
 | [复杂长任务、压缩与 steer 实测](verification/studio-client/context-long-task-2026-10-23.md) | current | 2026-10-23 | 0ee1d32dd37a |
 | [会话窗口与复杂 Coding 产品交付验收](verification/studio-client/context-quality-2026-10-23.md) | current | 2026-10-23 | e0f7f4b68b49 |
 | [任务交付展示验收记录](verification/studio-client/execution-delivery-2026-10-22.md) | historical | 2026-10-22 | 7f2bc9f0e669 |
