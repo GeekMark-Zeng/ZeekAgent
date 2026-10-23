@@ -50,6 +50,7 @@ class NativeMcpChannel:
         self.frames: queue.Queue[tuple[int, bytes]] = queue.Queue(maxsize=16)
         self.readers: list[threading.Thread] = []
         self.closed = False
+        self.stderr_tail = b""
         self.scratch: Path | None = None
         self.collect = collect
 
@@ -114,6 +115,10 @@ class NativeMcpChannel:
                 data = stream.read1(65536)  # type: ignore[attr-defined]
                 if not data:
                     break
+                if kind == 2:
+                    # Keep a bounded diagnostic tail even if session teardown wins
+                    # the race with protocol delivery. It is never a protocol frame.
+                    self.stderr_tail = (self.stderr_tail + data)[-4096:]
                 while not self.closed:
                     try:
                         self.frames.put((kind, data), timeout=0.1)

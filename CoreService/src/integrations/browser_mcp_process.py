@@ -36,6 +36,26 @@ Publisher = Callable[[bytes, str, str], Awaitable[dict[str, Any]]]
 LINK = re.compile(r"\[[^\]\n]*\]\(([^\)\n]+)\)")
 
 
+def failed_tool_summary(tool: str, result: ToolMessage) -> str:
+    """Retain a concise cause while the complete MCP response stays in the receipt."""
+    text = (
+        result.content
+        if isinstance(result.content, str)
+        else "\n".join(
+            str(block.get("text", ""))
+            for block in result.content
+            if isinstance(block, dict) and block.get("type") == "text"
+        )
+    )
+    cause = text.split("Browser logs:", 1)[0].split("Call log:", 1)[0]
+    cause = " ".join(line.strip() for line in cause.splitlines() if not line.startswith("###"))
+    codes = re.findall(r"exitCode=(-?\d+)", text)
+    if codes:
+        # An exit code identifies the failed process, not the cause of its assertion.
+        cause += f" Browser exit code: 0x{int(codes[-1]) & 0xFFFFFFFF:08X}."
+    return f"{tool} failed: {cause or 'The MCP tool reported an error.'}"[:1600]
+
+
 async def project_result(
     result: ToolMessage,
     root: Path,
@@ -207,6 +227,7 @@ class BrowserMcpExecutor:
         error = ""
 
         async def execute() -> None:
+            nonlocal reason, error
             await actor.start()
             common = {
                 "browser_navigate",
@@ -262,6 +283,7 @@ class BrowserMcpExecutor:
                 records.append((tool, requirement, result))
                 await sink("stderr", f"Browser step {index + 1}: {tool} {result.status}\n".encode())
                 if result.status == "error":
+                    reason, error = "error", failed_tool_summary(tool, result)
                     return
 
         try:
@@ -282,6 +304,9 @@ class BrowserMcpExecutor:
             from zeekagent.runtime.cleanup import complete_cleanup
 
             await complete_cleanup(actor.close())
+        if reason == "error" and channel.stderr_tail:
+            diagnostic = channel.stderr_tail.decode("utf-8", "replace").strip()
+            error = error[:900] + "\nNative MCP stderr (diagnostic data):\n" + diagnostic[-1000:]
         passed = (
             reason == "completed"
             and bool(records)
