@@ -184,9 +184,9 @@ async def test_terminal_phase_without_observed_start_does_not_invent_a_duration(
     assert timing["model_calls"] == 0
 
 
-@pytest.mark.parametrize("resumed", [True, False])
+@pytest.mark.parametrize("resumed,heartbeat_only", [(True, False), (False, False), (False, True)])
 async def test_checkpoint_completion_counts_work_only_after_an_observed_continuation(
-    app, execution, monkeypatch, resumed
+    app, execution, monkeypatch, resumed, heartbeat_only
 ):
     run, original, invocation, _ = execution
     start = utc_now()
@@ -199,7 +199,9 @@ async def test_checkpoint_completion_counts_work_only_after_an_observed_continua
     now = start + timedelta(seconds=3)
     await journal.phase(run.id, 1, PhaseSummary(phase="execute", status="failed"))
     for offset, status in [(3, "failed"), (10, "running")]:
-        if status == "running" and not resumed:
+        if status == "failed" and heartbeat_only:
+            continue
+        if status == "running" and not (resumed or heartbeat_only):
             continue
         with monkeypatch.context() as clock:
             clock.setattr(

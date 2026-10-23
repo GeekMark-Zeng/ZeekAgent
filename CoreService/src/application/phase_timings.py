@@ -99,19 +99,27 @@ async def phase_timing(
             and old.get("start_observed") is True
             and isinstance(old.get("finished_at"), str)
         ):
-            resumed = await connection.scalar(
-                select(events.c.committed_at)
+            transitions = await connection.execute(
+                select(events.c.committed_at, events.c.payload_json)
                 .where(
                     events.c.run_id == run_id,
                     events.c.generation == generation,
-                    events.c.type == "run.status",
-                    events.c.payload_json["status"].as_string() == "running",
-                    events.c.committed_at > old["finished_at"],
+                    events.c.type.in_(["run.status", "run.finished"]),
+                    events.c.committed_at >= old["finished_at"],
                     events.c.committed_at <= now.isoformat(),
                 )
                 .order_by(events.c.sequence)
-                .limit(1)
             )
+            stopped = False
+            for timestamp, payload in transitions:
+                status = payload.get("status")
+                if not isinstance(status, str):
+                    continue
+                if stopped and status == "running":
+                    resumed = timestamp
+                    break
+                # Repeated running events are heartbeats, not checkpoint continuations.
+                stopped = status != "running"
         if resumed is None:
             return phase.model_copy(update={"details": {**phase.details, "timing": old}})
     accumulated = (
