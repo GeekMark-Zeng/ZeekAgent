@@ -50,24 +50,40 @@ export async function prepareBrowserMcp(source, destination, cache) {
   run([join(cache, "node_modules/playwright/cli.js"), "install", "webkit"]);
   cpSync(cache, destination, { recursive: true });
   cpSync(process.execPath, join(destination, "node.exe"));
+  await prepareNodeLicense(process.execPath, destination, cache);
+}
+
+export async function prepareNodeLicense(
+  executable,
+  destination,
+  cache,
+  { version = process.version, fetcher = fetch } = {},
+) {
+  if (!/^v\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/.test(version))
+    throw new Error("Invalid Node version for its license notice.");
   const license = ["LICENSE", "LICENSE.txt", "LICENSE.md"]
-    .map((name) => join(dirname(process.execPath), name))
+    .map((name) => join(dirname(executable), name))
     .find(existsSync);
   const notice = join(destination, "NODE-LICENSE.txt");
   if (license) cpSync(license, notice);
   else {
-    const response = await fetch(
-      `https://raw.githubusercontent.com/nodejs/node/${process.version}/LICENSE`,
+    const cached = join(cache, `node-${version}-LICENSE.txt`);
+    const valid = (content) =>
+      content.startsWith("Node.js is licensed") &&
+      Buffer.byteLength(content) <= 512 * 1024;
+    if (existsSync(cached) && valid(readFileSync(cached, "utf8"))) {
+      cpSync(cached, notice);
+      return;
+    }
+    const response = await fetcher(
+      `https://raw.githubusercontent.com/nodejs/node/${version}/LICENSE`,
       { signal: AbortSignal.timeout(15000) },
     );
     if (!response.ok)
       throw new Error("The matching Node license notice is unavailable.");
     const content = await response.text();
-    if (
-      !content.startsWith("Node.js is licensed") ||
-      content.length > 512 * 1024
-    )
-      throw new Error("Unexpected Node license response.");
+    if (!valid(content)) throw new Error("Unexpected Node license response.");
+    writeFileSync(cached, content);
     writeFileSync(notice, content);
   }
 }
