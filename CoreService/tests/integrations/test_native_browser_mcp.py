@@ -230,7 +230,7 @@ async def test_scenario_retains_assertions_snapshots_and_images_after_worker_cle
     blobs = {}
 
     async def publish(data, media, filename):
-        identifier = hashlib.sha256(data).hexdigest()
+        identifier = f"artifact-{len(blobs)}-{hashlib.sha256(data).hexdigest()}"
         blobs[identifier] = data
         return {"artifact_id": identifier, "media_type": media, "filename": filename}
 

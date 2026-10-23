@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import re
@@ -53,6 +54,7 @@ async def project_result(
         )
     )
     artifacts = []
+    image_digests: set[str] = set()
     files = await asyncio.to_thread(
         ReadOnlyFiles, scratch / "browser-output", max_file_bytes=16 * 1024 * 1024
     )
@@ -77,6 +79,7 @@ async def project_result(
             else None
         )
         if media and publish:
+            image_digests.add(hashlib.sha256(data).hexdigest())
             screenshot_artifact = await publish(data, media, target.name)
             artifacts.append(screenshot_artifact)
             text = text.replace(reference, screenshot_artifact["artifact_id"])
@@ -109,7 +112,9 @@ async def project_result(
         data = base64.b64decode(encoded, validate=True)
         if len(data) > 16 * 1024 * 1024:
             raise ValueError("Browser image exceeds the artifact byte boundary.")
-        if publish:
+        digest = hashlib.sha256(data).hexdigest()
+        if publish and digest not in image_digests:
+            image_digests.add(digest)
             artifacts.append(await publish(data, media, f"{name}-{index}.png"))
     return {
         "status": result.status,

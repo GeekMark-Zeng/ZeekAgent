@@ -229,7 +229,7 @@ Source documents: 254. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 00c09d73540a |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | c3ba720f4e9a |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -239,7 +239,7 @@ Source documents: 254. SHA-256 values use LF-normalized content.
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-24 | 2c748c92084e |
 | [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | expired | 2026-10-19 | f8a238ec243b |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-21 | 476b9b4d7054 |
-| [固定快照浏览器验证：官方 Playwright MCP](implementation/core-service/browser-mcp.md) | current | 2026-10-24 | 1298787f1b25 |
+| [固定快照浏览器验证：官方 Playwright MCP](implementation/core-service/browser-mcp.md) | current | 2026-10-24 | fc3975f3febc |
 | [UltraBuild 并行命令与 PowerShell 启动边界](implementation/core-service/concurrent-commands.md) | expired | 2026-10-16 | 5a8d5b44e626 |
 | [上下文、历史与存储：当前实现](implementation/core-service/context-and-storage.md) | expired | 2026-10-16 | f5b889e25497 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-23 | 1cb51c389fd9 |
@@ -393,7 +393,7 @@ Source documents: 254. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [MCP 浏览器与完整交付优化验收](verification/studio-client/browser-mcp-2026-10-24.md) | current | 2026-10-24 | 09db591fcacb |
+| [MCP 浏览器与完整交付优化验收](verification/studio-client/browser-mcp-2026-10-24.md) | current | 2026-10-24 | bebacd78d956 |
 | [复杂长任务、压缩与 steer 实测](verification/studio-client/context-long-task-2026-10-23.md) | current | 2026-10-23 | 0ee1d32dd37a |
 | [会话窗口与复杂 Coding 产品交付验收](verification/studio-client/context-quality-2026-10-23.md) | current | 2026-10-23 | e0f7f4b68b49 |
 | [任务交付展示验收记录](verification/studio-client/execution-delivery-2026-10-22.md) | historical | 2026-10-22 | 7f2bc9f0e669 |
