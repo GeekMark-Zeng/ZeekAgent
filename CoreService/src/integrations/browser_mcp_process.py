@@ -14,6 +14,7 @@ from langchain_core.messages import ToolMessage
 
 from zeekagent.domain.browser_tools import BrowserScenario
 from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.schema_validation import schema_validation_message
 from zeekagent.integrations.browser_mcp_runtime import (
     ALLOWED_TOOLS,
     ASSERTION_TOOLS,
@@ -176,6 +177,7 @@ class BrowserMcpExecutor:
         async def execute() -> None:
             await actor.start()
             common = {
+                "browser_navigate",
                 "browser_click",
                 "browser_evaluate",
                 "browser_take_screenshot",
@@ -185,15 +187,22 @@ class BrowserMcpExecutor:
                 *ASSERTION_TOOLS,
             }
             selected = common if not scenario.calls else {call.tool for call in scenario.calls}
-            schemas.update(
-                {
-                    item["name"]: item["input_schema"]
-                    for item in actor.catalog()
-                    if item["name"] in selected
-                }
-            )
+            catalog = {item["name"]: item["input_schema"] for item in actor.catalog()}
+            schemas.update({name: schema for name, schema in catalog.items() if name in selected})
             if started is not None:
                 await started(channel.pid)
+            # Validate the whole batch before navigating or changing private page state.
+            for index, call in enumerate(scenario.calls):
+                schema = catalog.get(call.tool)
+                if schema is None:
+                    raise ValueError(
+                        f"calls[{index}]: {call.tool} is absent from this MCP catalog."
+                    )
+                problem = schema_validation_message(
+                    schema, call.arguments, path=f"calls[{index}].arguments"
+                )
+                if problem:
+                    raise ValueError(problem)
             calls = [
                 (
                     "browser_navigate",

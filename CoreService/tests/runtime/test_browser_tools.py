@@ -25,6 +25,17 @@ from zeekagent.integrations.native_process import ProcessResult
         {"sandbox_permissions": "require_escalated"},
         {"calls": [{"tool": "browser_run_code_unsafe", "arguments": {}}]},
         {"calls": [{"tool": "browser_file_upload", "arguments": {}}]},
+        {"calls": [{"tool": "browser_reload", "arguments": {}}]},
+        {"calls": [{"tool": "browser_navigate", "arguments": {"url": "https://example.com"}}]},
+        {"calls": [{"tool": "browser_navigate", "arguments": {"url": "file:///C:/secret.txt"}}]},
+        {
+            "calls": [
+                {
+                    "tool": "browser_navigate",
+                    "arguments": {"url": "https://preview.zeek.invalid/other.html"},
+                }
+            ]
+        },
     ],
 )
 def test_browser_request_cannot_expand_snapshot_or_execution_authority(patch):

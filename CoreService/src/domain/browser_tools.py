@@ -1,6 +1,7 @@
 """Small scenario contracts around the official browser MCP tool catalog."""
 
 from typing import Annotated, Any, Self
+from urllib.parse import quote
 
 from pydantic import Field, field_validator, model_validator
 
@@ -8,6 +9,7 @@ from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.processes import CommandInput
 
+ORIGIN = "https://preview.zeek.invalid"
 ASSERTION_TOOLS = frozenset(
     {
         "browser_verify_element_visible",
@@ -20,15 +22,11 @@ ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
     {
         "browser_snapshot",
         "browser_click",
-        "browser_check",
-        "browser_uncheck",
         "browser_hover",
         "browser_drag",
         "browser_fill_form",
         "browser_type",
         "browser_press_key",
-        "browser_keydown",
-        "browser_keyup",
         "browser_select_option",
         "browser_mouse_click_xy",
         "browser_mouse_drag_xy",
@@ -39,7 +37,7 @@ ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
         "browser_take_screenshot",
         "browser_evaluate",
         "browser_resize",
-        "browser_reload",
+        "browser_navigate",
         "browser_console_messages",
         "browser_network_requests",
         "browser_wait_for",
@@ -90,6 +88,13 @@ class BrowserScenario(StrictModel):
             for path in self.input_paths
         ):
             raise ValueError("Include entry_path and its resources in input_paths.")
+        entry_url = ORIGIN + "/" + quote(self.entry_path, safe="/")
+        for index, call in enumerate(self.calls):
+            if call.tool == "browser_navigate" and call.arguments.get("url") != entry_url:
+                raise ValueError(
+                    f"calls[{index}].arguments.url must reopen this scenario's fixed entry: "
+                    + entry_url
+                )
         if len(self.model_dump_json().encode()) > 24000:
             raise ValueError(
                 "Split this browser scenario into smaller independently meaningful checks."

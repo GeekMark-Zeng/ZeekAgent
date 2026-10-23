@@ -8,9 +8,9 @@ from pathlib import Path
 
 from zeekagent.domain.browser_tools import ALLOWED_TOOLS as ALLOWED_TOOLS
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS as ASSERTION_TOOLS
+from zeekagent.domain.browser_tools import ORIGIN as ORIGIN
 
 MCP_VERSION = "0.0.83"
-ORIGIN = "https://preview.zeek.invalid"
 
 
 def runtime_directory() -> Path:

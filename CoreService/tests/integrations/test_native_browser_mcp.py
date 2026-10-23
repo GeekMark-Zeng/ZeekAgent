@@ -44,6 +44,9 @@ async def test_real_mcp_browser_observes_clicks_and_cannot_change_source(tmp_pat
         async with asyncio.timeout(45):
             await actor.start()
             catalog = {tool["name"]: tool for tool in actor.catalog()}
+            from zeekagent.domain.browser_tools import ALLOWED_TOOLS
+
+            assert ALLOWED_TOOLS <= catalog.keys(), sorted(ALLOWED_TOOLS - catalog.keys())
             assert {
                 "browser_navigate",
                 "browser_click",
@@ -88,6 +91,63 @@ async def test_real_mcp_browser_observes_clicks_and_cannot_change_source(tmp_pat
     assert (root / "index.html").read_text() == source
     assert list(root.iterdir()) == [root / "index.html"]
     assert (outside / "secret.txt").read_text() == "not a browser input"
+    assert not list((tmp_path / "service/mcp-sandboxes").iterdir())
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows native browser boundary")
+@pytest.mark.parametrize("valid", [False, True])
+async def test_browser_scenario_checks_contract_before_actions_and_reopens_saved_state(
+    tmp_path, valid
+):
+    import json
+
+    from zeekagent.domain.browser_tools import BrowserScenario
+    from zeekagent.integrations.browser_mcp_process import BrowserMcpExecutor
+    from zeekagent.integrations.browser_mcp_runtime import browser_arguments
+
+    root = tmp_path / "snapshot"
+    root.mkdir()
+    (root / "index.html").write_text(
+        "<button onclick=\"localStorage.setItem('state','saved');"
+        "this.textContent='clicked'\">Save</button>"
+        "<p id='state'></p><script>document.querySelector('#state').textContent="
+        "localStorage.getItem('state')||'empty'</script>"
+    )
+    calls = [{"tool": "browser_click", "arguments": {"target": "button"}}]
+    if valid:
+        calls.extend(
+            [
+                {
+                    "tool": "browser_navigate",
+                    "arguments": {"url": "https://preview.zeek.invalid/index.html"},
+                },
+                {"tool": "browser_verify_text_visible", "arguments": {"text": "saved"}},
+            ]
+        )
+    else:
+        calls.append({"tool": "browser_click", "arguments": {"target": 123}})
+    scenario = BrowserScenario(entry_path="index.html", input_paths=["index.html"], calls=calls)
+
+    async def sink(stream, data):
+        pass
+
+    result = await BrowserMcpExecutor(root, tmp_path / "service").run(
+        browser_arguments(scenario.model_dump_json()),
+        root,
+        sink,
+        timeout_seconds=30,
+        max_output_bytes=1024 * 1024,
+    )
+    report = json.loads(result.stdout)
+    if valid:
+        assert result.exit_code == 0, report
+        assert report["assertions"] == 1
+        assert report["completed_calls"] == 4
+    else:
+        assert result.exit_code == 1
+        assert report["completed_calls"] == 0
+        assert "calls[1]" in report["error"]
+        assert "browser_click" in report["tool_schemas"]
     assert not list((tmp_path / "service/mcp-sandboxes").iterdir())
 
 
@@ -153,7 +213,7 @@ async def test_scenario_retains_assertions_snapshots_and_images_after_worker_cle
                     "arguments": {"text": "passed"},
                     "requirement": "The button changes state",
                 },
-                {"tool": "browser_take_screenshot", "arguments": {"type": "png"}},
+                {"tool": "browser_take_screenshot", "arguments": {"type": "png", "scale": "css"}},
             ],
         }
     )

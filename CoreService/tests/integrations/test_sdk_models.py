@@ -179,6 +179,59 @@ async def test_worker_tool_chunks_drive_a_real_native_agent_loop(credentials, sd
     assert next(x for x in sent[1]["messages"] if x["role"] == "tool")["content"] == "12"
 
 
+@pytest.mark.parametrize("canonical", [False, True])
+async def test_native_deepseek_tool_images_remain_images_without_mutating_saved_history(
+    credentials, sdk_runtime, canonical
+):
+    root, reference = sdk_runtime
+    sent = []
+
+    async def authorize(model):
+        pass
+
+    def respond(request):
+        sent.append(json.loads(request.content))
+        return httpx2.Response(
+            200, headers={"content-type": "text/event-stream"}, text=chat_stream()
+        )
+
+    image = (
+        {"type": "image", "base64": "AA==", "mime_type": "image/png"}
+        if canonical
+        else {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}}
+    )
+    messages = [
+        HumanMessage(content="Inspect this browser result."),
+        AIMessage(
+            content="",
+            additional_kwargs={"reasoning_content": "Inspect the actual screenshot."},
+            tool_calls=[{"id": "browser-1", "name": "run_browser", "args": {}}],
+        ),
+        ToolMessage(
+            content=[{"type": "text", "text": "Saved browser receipt"}, image],
+            tool_call_id="browser-1",
+        ),
+    ]
+    saved = [message.model_dump() for message in messages]
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(respond)
+    )
+    async with factory.open(selected_runtime(reference), timeout_seconds=30) as model:
+        assert (await model.ainvoke(messages)).text == "Hello"
+    assert len(sent) == 1
+    tool = sent[0]["messages"][-1]
+    assert tool == {
+        "role": "tool",
+        "tool_call_id": "browser-1",
+        "content": [
+            {"type": "text", "text": "Saved browser receipt"},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}},
+        ],
+    }
+    assert sent[0]["messages"][1]["reasoning_content"] == "Inspect the actual screenshot."
+    assert [message.model_dump() for message in messages] == saved
+
+
 async def test_owner_permission_denial_is_not_converted_to_a_retryable_sdk_error(
     credentials, sdk_runtime
 ):
