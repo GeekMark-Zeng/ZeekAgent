@@ -25,6 +25,7 @@ from zeekagent.persistence.database_schema import (
     require_current_database,
 )
 from zeekagent.persistence.restore_guard import require_runtime_ready
+from zeekagent.persistence.sqlite_connection import TransactionClosingConnection
 from zeekagent.persistence.tables import service_meta
 from zeekagent.persistence.transactions import Database
 
@@ -61,7 +62,10 @@ class Connections:
             await asyncio.to_thread(require_current_database, self.database)
             self.engine = create_async_engine(
                 URL.create("sqlite+aiosqlite", database=str(self.database)),
-                connect_args={"timeout": self.settings.sqlite_busy_timeout_ms / 1000},
+                connect_args={
+                    "timeout": self.settings.sqlite_busy_timeout_ms / 1000,
+                    "factory": TransactionClosingConnection,
+                },
                 poolclass=NullPool,
             )
             self._stack.push_async_callback(self.engine.dispose)

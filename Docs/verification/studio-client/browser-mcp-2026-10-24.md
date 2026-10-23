@@ -24,6 +24,8 @@ reviewed: 2026-10-24
 
 原始日志保存在 `.dev/studio-client/reports/browser-capability-2026-10-24/`，不作为产品资源打包。
 
+后续 SQLite 长锁已在独立回归中稳定复现并修复，根因是取消语句后遗留游标延迟了连接的隐式回滚，见 [SQLite 根因与效率复验](../core-service/sqlite-efficiency-2026-10-24.md)。上述数字保留为本轮当时的结果。
+
 ## 真实任务准备
 
 使用 Computer Use 在默认客户端选择已有 ZeekTest 工作区。新会话没有默认主模型时，选择现存 `deepseek-flash`，未读取或重写凭据。测试目录为此前不存在的 `mcp-harbor-lab-20261024`，开始前保存原有 80 个文件的摘要。
