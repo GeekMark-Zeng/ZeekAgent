@@ -3,7 +3,7 @@
 import json
 
 from tests.api.test_run_execution import wait_status
-from tests.api.test_session_starts import body
+from tests.api.test_session_starts import body, wait_job
 from tests.api.test_session_starts import start_service as start_service
 from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
@@ -15,6 +15,7 @@ async def started_window(service):
         await client.post("/api/v1/sessions", json=body(), headers={"Idempotency-Key": "window"})
     ).json()
     await wait_status(client, started["run"]["run_id"], {"succeeded"})
+    await wait_job(client, started["title_job_id"])
     return app, client, controls, started["session"]["id"], started["run"]["run_id"]
 
 

@@ -123,6 +123,22 @@ def estimate_input(groups: list[list[BaseMessage]], parameters: dict[str, Any]) 
     for messages in groups:
         counted = []
         for message in messages:
+            if isinstance(message, AIMessage) and message.additional_kwargs.get(
+                "zeek_native_reasoning"
+            ):
+                reasoning = message.additional_kwargs.get("reasoning_content")
+                content = (
+                    message.content
+                    if isinstance(message.content, list)
+                    else [{"type": "text", "text": message.content}]
+                )
+                if isinstance(reasoning, str) and not any(
+                    isinstance(block, dict) and block.get("type") in {"reasoning", "thinking"}
+                    for block in content
+                ):
+                    message = message.model_copy(
+                        update={"content": [*content, {"type": "text", "text": reasoning}]}
+                    )
             if isinstance(message, AIMessage) and isinstance(message.content, list):
                 # The pinned estimator assumes list content already embeds tool calls.
                 # Add missing calls only to the counting view, never to provider input.

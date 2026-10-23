@@ -111,7 +111,13 @@ def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
             continue
         reason = details.get("reason")
         if code == "model_request_invalid":
-            if reason == "unsupported_tool_choice":
+            if reason == "missing_native_history":
+                message = (
+                    "The provider requires saved continuation metadata that is missing from "
+                    "the request history. Progress is retained; "
+                    "restore the history before retrying."
+                )
+            elif reason == "unsupported_tool_choice":
                 message = (
                     "The provider does not support the requested forced tool choice in this "
                     "configuration. Use a compatible structured-output strategy while preserving "

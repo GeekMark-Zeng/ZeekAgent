@@ -1,6 +1,8 @@
 """Shared model windows reserve output for native calls, fallback and durable contexts."""
 
+import asyncio
 import json
+from math import ceil
 
 import httpx
 import httpx2
@@ -18,6 +20,61 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ServiceError
 from zeekagent.runtime.context_limits import estimate_input
 from zeekagent.runtime.job_models import JobModelObserver
+
+
+async def test_inflight_window_uses_the_running_plan_calibration(execution, tmp_path):
+    from tests.integrations.test_models import chat_stream, event
+    from tests.runtime.test_delegation import transport
+    from tests.runtime.test_file_tools import tool_stream, workspace_session
+    from tests.runtime.test_intent_pipeline import decision, json_stream
+    from zeekagent.application.context_window import SessionContextWindowService
+    from zeekagent.application.contexts import ContextService
+
+    runs, driver, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    entered, release = asyncio.Event(), asyncio.Event()
+    calls = 0
+
+    async def respond(payload):
+        nonlocal calls
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return json_stream(decision("question"))
+        calls += 1
+        if calls == 1:
+            usage = event(
+                {
+                    "id": "tool_response",
+                    "object": "chat.completion.chunk",
+                    "created": 1,
+                    "model": "test-model",
+                    "choices": [],
+                    "usage": {"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110},
+                }
+            )
+            return tool_stream([("read_file", {"path": "file.txt"})]).replace(
+                "data: [DONE]\n\n", usage + "data: [DONE]\n\n"
+            )
+        entered.set()
+        await release.wait()
+        return chat_stream()
+
+    transport(execution, respond)
+    accepted = await accept(runs, session)
+    task = asyncio.create_task(driver.execute(await runs.claim("calibrated-window")))
+    try:
+        await asyncio.wait_for(entered.wait(), 20)
+        observed = await ContextService(runs.database).get(session_id=session)
+        plan = next(
+            item.details for item in observed.diagnostics if item.code == "context_compaction_plan"
+        )
+        assert plan["error_margin_tokens"] == ceil(plan["input_tokens"] * 0.01)
+        window = await SessionContextWindowService(runs.database, driver.settings).get(session)
+        assert window.error_margin_tokens == ceil(window.estimated_input_tokens * 0.01)
+        assert calls == 2
+    finally:
+        release.set()
+        await task
+    assert (await runs.get(accepted.id)).status == "succeeded"
 
 
 def window(profile, total, output):

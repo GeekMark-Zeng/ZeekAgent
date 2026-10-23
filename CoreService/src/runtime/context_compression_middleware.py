@@ -28,6 +28,7 @@ from zeekagent.runtime.context_summary_index import project_summary_index
 from zeekagent.runtime.context_summary_projection import restore_summary_sources
 from zeekagent.runtime.live_compression import adopt_manual_summary
 from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.runtime.native_history import restore_native_history
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.reasoning_projection import stateless_reasoning_projection
 from zeekagent.runtime.summary_capacity import summary_input_capacity
@@ -132,6 +133,16 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
         messages = await adopt_manual_summary(
             self.artifacts, self.run, self.configuration, self.observer, records, messages
         )
+        messages, native_sources, native_diagnostic = await restore_native_history(
+            messages,
+            binding=binding,
+            artifacts=self.artifacts,
+            records=records,
+            aliases=self.observer.source_aliases,
+        )
+        self.observer.input_source_groups.update(native_sources)
+        if native_diagnostic is not None:
+            self.observer.context_diagnostics.append(native_diagnostic)
         if self.settings.automatic_compression:
             messages = await project_summary_index(
                 messages,

@@ -12,6 +12,8 @@ from langchain_core.messages import AIMessage, HumanMessage
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from zeekagent.application.artifacts import ArtifactService
+from zeekagent.application.history import HistoryService
+from zeekagent.domain.resources import ContentBlock
 from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
 from zeekagent.runtime.model_observer import ModelObserver
 
@@ -44,6 +46,16 @@ async def test_responses_compression_excludes_only_unreplayed_reasoning(executio
         AIMessage(content=[block, {"type": "text", "text": "Verified facts"}], id="answer"),
         HumanMessage("Continue", id="next"),
     ]
+    async with runs.database.transaction() as transaction:
+        source = await HistoryService(runs.database).record_message(
+            transaction,
+            session,
+            "assistant",
+            [ContentBlock(type="text", text="Verified facts")],
+            turn_id=run.turn_id,
+            invocation_id=invocation.id,
+        )
+    inputs[1] = inputs[1].model_copy(update={"id": source.id})
     original = deepcopy(inputs)
     captured = []
 
@@ -74,7 +86,6 @@ async def test_responses_compression_excludes_only_unreplayed_reasoning(executio
 @pytest.mark.parametrize("failure", ["format", "permission"])
 async def test_compression_cannot_bypass_capacity_or_permission(execution, failure):
     from zeekagent.domain.errors import ErrorCode, ServiceError
-    from zeekagent.runtime.context_limits import ContextInputLimit
     from zeekagent.runtime.summary_recovery import InvalidSummary, SummaryGenerationFailure
 
     runs, driver, session, *_ = execution
@@ -105,6 +116,16 @@ async def test_compression_cannot_bypass_capacity_or_permission(execution, failu
         AIMessage("Saved evidence " * 24000, id="answer"),
         HumanMessage("Continue", id="next"),
     ]
+    async with runs.database.transaction() as transaction:
+        source = await HistoryService(runs.database).record_message(
+            transaction,
+            session,
+            "assistant",
+            [ContentBlock(type="text", text=inputs[1].text)],
+            turn_id=run.turn_id,
+            invocation_id=invocation.id,
+        )
+    inputs[1] = inputs[1].model_copy(update={"id": source.id})
     dispatch = AsyncMock()
     request = ModelRequest(
         model=FakeMessagesListChatModel(responses=[]),
@@ -112,7 +133,7 @@ async def test_compression_cannot_bypass_capacity_or_permission(execution, failu
         state={"messages": inputs},
         runtime=None,
     )
-    with pytest.raises(ContextInputLimit if failure == "format" else ServiceError) as raised:
+    with pytest.raises(SummaryGenerationFailure if failure == "format" else ServiceError) as raised:
         await middleware.awrap_model_call(request, dispatch)
     if failure == "permission":
         assert raised.value is error

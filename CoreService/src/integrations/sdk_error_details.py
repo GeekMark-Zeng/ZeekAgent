@@ -33,6 +33,7 @@ REASONS = frozenset(
         "context_limit_exceeded",
         "sdk_worker_inactive",
         "sdk_worker_disconnected",
+        "missing_native_history",
     }
 )
 
@@ -118,6 +119,10 @@ def safe_error_details(error: BaseException) -> dict[str, Any]:
                     result.setdefault("parameter", mentioned[0])
                 if unsupported and "tool_choice" in text:
                     result.update(reason="unsupported_tool_choice", parameter="tool_choice")
+                elif "reasoning_content" in text and any(
+                    word in text for word in ("must be passed back", "missing", "required")
+                ):
+                    result.update(reason="missing_native_history", parameter="reasoning_content")
                 elif "schema" in text and any(
                     word in text for word in ("invalid", "not support", "unsupported")
                 ):

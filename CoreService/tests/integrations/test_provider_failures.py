@@ -86,3 +86,24 @@ def test_wrapped_service_failure_retains_public_recovery_information():
     assert diagnostic.code == "env_missing"
     assert "environment variable" in diagnostic.message
     assert "private" not in diagnostic.model_dump_json()
+
+
+def test_missing_continuation_metadata_identifies_protocol_history_without_echoing_provider_text():
+    error = openai.BadRequestError(
+        "private-response",
+        response=httpx2.Response(400, request=httpx2.Request("POST", "https://example.test")),
+        body={
+            "error": {
+                "message": "The reasoning_content in thinking mode must be passed back "
+                "to the API. private-request-content"
+            }
+        },
+    )
+    diagnostic = execution_failure_diagnostic(error)
+    assert diagnostic.details == {
+        "http_status": 400,
+        "parameter": "reasoning_content",
+        "reason": "missing_native_history",
+    }
+    assert "history" in diagnostic.message
+    assert "private" not in diagnostic.model_dump_json()

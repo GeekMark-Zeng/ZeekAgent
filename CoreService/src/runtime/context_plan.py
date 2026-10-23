@@ -14,6 +14,7 @@ class ContextPressure:
     error_margin: int
     expected_growth: int
     headroom: int
+    estimate_error_ratio: float
 
     @property
     def threshold(self) -> int:
@@ -38,6 +39,7 @@ class ContextPressure:
                 "input_tokens": self.input_tokens,
                 "input_limit": self.input_limit,
                 "error_margin_tokens": self.error_margin,
+                "estimate_error_ratio": self.estimate_error_ratio,
                 "expected_growth_tokens": self.expected_growth,
                 "headroom_tokens": self.headroom,
                 "compression_threshold_tokens": self.threshold,
@@ -61,7 +63,7 @@ def context_pressure(
     margin = ceil(input_tokens * ratio)
     samples = sorted(value for value in recent_growth[-8:] if value > 0)
     growth = samples[ceil(len(samples) * 0.75) - 1] if samples else 0
-    return ContextPressure(input_tokens, input_limit, margin, growth, growth)
+    return ContextPressure(input_tokens, input_limit, margin, growth, growth, ratio)
 
 
 def stable_prefix_boundary(

@@ -1,5 +1,6 @@
 """Measure retained conversation input without model calls or context mutations."""
 
+from math import isfinite
 from typing import Any, cast
 
 from langchain_core.messages import AnyMessage
@@ -25,8 +26,10 @@ from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_groups import growth_samples
 from zeekagent.runtime.context_limits import estimate_input
 from zeekagent.runtime.context_plan import context_pressure
+from zeekagent.runtime.context_records import context_records
 from zeekagent.runtime.context_summary_index import project_summary_index
 from zeekagent.runtime.mcp_content import McpResultLoader
+from zeekagent.runtime.native_history import restore_native_history
 from zeekagent.runtime.tool_context_projection import project_tool_messages
 from zeekagent.runtime.write_history import EXPANDED_INLINE_SNAPSHOT_BYTES, project_write_history
 
@@ -170,6 +173,17 @@ class SessionContextWindowService:
                 )
                 messages = cast(list[AnyMessage], list(prepared.messages))
                 result.diagnostics.extend(prepared.diagnostics)
+                async with self.database.engine.connect() as connection:
+                    records = await context_records(connection, session_id, epoch)
+                messages, _, native_diagnostic = await restore_native_history(
+                    messages,
+                    binding=binding,
+                    artifacts=self.artifacts,
+                    records=records,
+                    aliases=prepared.source_aliases,
+                )
+                if native_diagnostic is not None:
+                    result.diagnostics.append(native_diagnostic)
                 messages = await self._project(
                     messages, session_id, policy, profile.input_token_limit, system + tools
                 )
@@ -258,7 +272,16 @@ class SessionContextWindowService:
             ),
             None,
         )
-        if isinstance(calibration, (int, float)) and calibration >= 0:
+        if calibration is None:
+            calibration = next(
+                (
+                    diagnostic.details.get("estimate_error_ratio")
+                    for diagnostic in observed.diagnostics
+                    if diagnostic.code == "context_compaction_plan"
+                ),
+                None,
+            )
+        if isinstance(calibration, (int, float)) and isfinite(calibration) and calibration >= 0:
             result["estimate_error_ratio"] = calibration
             return result
         if observed.estimated_input_tokens and observed.usage.input_tokens is not None:

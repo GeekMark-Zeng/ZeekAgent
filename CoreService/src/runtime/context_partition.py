@@ -22,7 +22,10 @@ def protected_message(message: BaseMessage, messages: Sequence[BaseMessage]) -> 
     """Keep real user input and runtime mail not yet consumed by a model verbatim."""
     if not isinstance(message, HumanMessage):
         return False
-    if message.additional_kwargs.get("zeek_runtime_context") == "restored_history":
+    if message.additional_kwargs.get("zeek_runtime_context") in {
+        "restored_history",
+        "quoted_history",
+    }:
         return False
     if not runtime_context(message):
         return True
