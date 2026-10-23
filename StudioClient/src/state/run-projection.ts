@@ -1,5 +1,6 @@
 import type { ServiceEvent } from "../bridge/protocol";
 import { record, records, text, number, type RecordValue } from "./records";
+import { mergeRunInputs } from "./run-inputs";
 
 function displayMessage(message: RecordValue) {
   const blocks = records(message.content_blocks);
@@ -111,6 +112,10 @@ export class RunProjection {
     key: "approvals" | "questions" | "inputs" | "invocations",
     rows: RecordValue[],
   ) {
+    if (key === "inputs") {
+      this.publish({ inputs: mergeRunInputs(this.view.inputs, rows) });
+      return;
+    }
     const merged = new Map(this.view[key].map((row) => [text(row.id), row]));
     for (const row of rows) {
       const existing = merged.get(text(row.id));
@@ -312,11 +317,11 @@ export class RunProjection {
     if (
       ["input.accepted", "input.applied", "input.rejected"].includes(event.type)
     ) {
-      const input = { ...payload, id: payload.input_id };
-      patch.inputs = [
-        ...this.view.inputs.filter((i) => i.id !== input.id),
-        input,
-      ];
+      const previous = this.view.inputs.find(
+        (input) => input.id === payload.input_id,
+      );
+      const input = { ...previous, ...payload, id: payload.input_id };
+      patch.inputs = mergeRunInputs(this.view.inputs, [input]);
       if (typeof payload.applied_generation === "number")
         patch.run = {
           ...this.view.run,

@@ -1,5 +1,6 @@
 """Use native structured-output strategies for observable, side-effect-free intent analysis."""
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from langchain.agents import create_agent
@@ -43,7 +44,16 @@ INTENT_PROMPT = (
 
 
 class IntentFormat(StructuredOutputFormat):
-    def __init__(self, schema: type[IntentDecision] = IntentDecision) -> None:
+    def __init__(
+        self,
+        schema: type[IntentDecision] = IntentDecision,
+        *,
+        pending_inputs: Sequence[str] | None = None,
+    ) -> None:
+        if pending_inputs is not None:
+            from zeekagent.runtime.task_constraint_format import grounded_scope_schema
+
+            schema = grounded_scope_schema(pending_inputs)
         super().__init__(schema)
 
 
@@ -163,6 +173,7 @@ class IntentStage:
             for message in prior
         ]
         direct = self.direct(text)
+        fresh_texts: list[str] = []
         if constraint is not None:
             pending_text = await scope_context(self, constraint)
             # Only exact conversational acknowledgements can bypass semantic scope analysis.
@@ -268,7 +279,7 @@ class IntentStage:
                         ModelDispatchGate(
                             self.driver.runs, self.run.id, self.run.generation, self.driver.capacity
                         ),
-                        IntentFormat(schema),
+                        IntentFormat(schema, pending_inputs=fresh_texts if constraint else None),
                     ],
                     name="intent_analyzer",
                     checkpointer=False,

@@ -1,20 +1,12 @@
 import { record, records, text, type RecordValue } from "../../state/records";
 import { conversationBlocks } from "./conversation-activity";
+import { steeringReceipt } from "./steering-messages";
 
 function visibleMessage(message: RecordValue) {
   return conversationBlocks(message).some(
     (block) =>
       block.type !== "reasoning" &&
       (block.type !== "text" || text(block.text).trim()),
-  );
-}
-
-function progressBlocks(message: RecordValue) {
-  return conversationBlocks(message).filter(
-    (block) =>
-      block.type === "text" &&
-      text(block.text).trim() &&
-      !record(block.data).kind,
   );
 }
 
@@ -83,7 +75,6 @@ export type TimelineSection =
       run: RecordValue;
       last: boolean;
     }
-  | { kind: "continuation"; key: string; message?: RecordValue }
   | { kind: "outcome"; key: string; run: RecordValue; delivery?: RecordValue };
 
 /** Preserve task boundaries and use invocation ownership before any turn fallback. */
@@ -100,6 +91,8 @@ export function executionSections(
     byTurn.set(turn, [...(byTurn.get(turn) || []), run]);
   }
   const owner = (message: RecordValue) => {
+    const inputRun = text(record(message.run_input).run_id);
+    if (inputRun) return byId.get(inputRun);
     const invocation = text(message.invocation_id);
     if (invocation) return byId.get(text(invocations[invocation]?.run_id));
     const candidates = byTurn.get(text(message.turn_id)) || [];
@@ -152,59 +145,18 @@ export function executionSections(
         ["failed", "cancelled", "paused", "recovery_required"].includes(
           text(run.status),
         ));
-    // A saved question answer continues this execution; it is not a new task.
+    // Accepted steering and question answers belong to this execution.
     // Keep it visible until its own run has a confirmed, later final answer.
-    const answeredWithinTask =
+    const steering = steeringReceipt(message);
+    const inputWithinTask =
       !!delivery &&
       (positions.get(delivery.final_message_id) ?? -1) > index &&
-      records(message.content_blocks).some(
+      (records(message.content_blocks).some(
         (block) => record(block.data).kind === "question_answer",
-      );
-    if (
-      delivery &&
-      (positions.get(delivery.final_message_id) ?? -1) > index &&
-      message.role === "user" &&
-      !answeredWithinTask &&
-      process?.run.id === id
-    ) {
-      // Steering continues one execution, but should not leave an apparently
-      // unanswered conversation round after folding. Reuse public progress only.
-      process.last = false;
-      const latest = [...process.messages].reverse().find((candidate) => {
-        const invocation = invocations[text(candidate.invocation_id)];
-        return (
-          candidate.role === "assistant" &&
-          candidate.status === "completed" &&
-          invocation?.kind === "main_agent" &&
-          !invocation.parent_id &&
-          progressBlocks(candidate).length > 0
-        );
-      });
-      const blocks = latest ? progressBlocks(latest) : [];
-      if (latest) {
-        process.messages = process.messages
-          .map((candidate) =>
-            candidate === latest
-              ? {
-                  ...candidate,
-                  content_blocks: records(candidate.content_blocks).filter(
-                    (block) => !blocks.includes(block),
-                  ),
-                }
-              : candidate,
-          )
-          .filter(visibleMessage);
-        if (!process.messages.length) sections.pop();
-      }
-      sections.push({
-        kind: "continuation",
-        key: `continuation:${id}:${message.id}`,
-        message: latest ? { ...latest, content_blocks: blocks } : undefined,
-      });
-      process = undefined;
-    }
+      ) ||
+        (!!steering && steering.status !== "pending"));
     const foldable =
-      finished && (message.role !== "user" || answeredWithinTask) && !answer;
+      finished && (message.role !== "user" || inputWithinTask) && !answer;
     if (foldable && run) {
       if (!process || process.run.id !== id) {
         process = {

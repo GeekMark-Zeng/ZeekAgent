@@ -47,24 +47,11 @@
 .execution-process-content > :last-child {
   margin-bottom: 0;
 }
-.execution-continuation {
+.steering-receipt {
   margin: 8px 0 24px;
-  min-width: 0;
-}
-.execution-continuation-label,
-.execution-continuation > p {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
-.execution-continuation-label {
-  margin-bottom: 8px;
-}
-.execution-continuation > .message {
-  margin-bottom: 8px;
-}
-.execution-continuation > p {
-  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.65;
 }
 .delivered-files {
   margin: 12px 0 20px;

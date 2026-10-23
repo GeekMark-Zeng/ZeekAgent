@@ -1,9 +1,11 @@
 ---
-status: current
+status: historical
 reviewed: 2026-10-23
 ---
 
 # 同次运行追加要求的阶段回应
+
+本记录保留前一版修复的事实。用户随后明确要求 steer 及确认回执在任务结束后统一折叠，外层阶段回应已撤除；当前行为见[steer 确认与任务整体折叠](steering-receipt-2026-10-23.md)。
 
 ## 复现与原因
 

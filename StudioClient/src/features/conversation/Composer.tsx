@@ -18,6 +18,7 @@ import { IconButton, Badge, Button } from "../../ui";
 import { Localized } from "../../i18n";
 import { ComposerSettings } from "./ComposerSettings";
 import { DraftSessionCreation } from "./draft-session";
+import { SteeringSubmission } from "./steering-submission";
 import { useComposerHeight } from "./use-composer-height";
 import { useWorkspaceAvailability } from "../workspaces/use-workspace-availability";
 import { WorkspaceDirectoryNotice } from "../workspaces/WorkspaceDirectoryNotice";
@@ -30,6 +31,7 @@ import type { ComposerCompletion } from "./composer-completions";
 import { ServiceError } from "../../bridge/protocol";
 const creations = new Map<string, DraftSessionCreation>();
 const requestIds = new Map<string, string>();
+const steeringSubmissions = new Map<string, SteeringSubmission>();
 const drafts = new Map<string, string>();
 const skillDrafts = new Map<string, ComposerCompletion[]>();
 export function Composer({
@@ -40,6 +42,7 @@ export function Composer({
   onDraftChange,
   onSessionCreated,
   onPendingInput,
+  onSteeringAccepted,
   toolbarTarget,
 }: {
   session: RecordValue;
@@ -49,6 +52,7 @@ export function Composer({
   onDraftChange?: (value: RecordValue) => void;
   onSessionCreated?: (session: RecordValue) => void;
   onPendingInput?: (input: RecordValue | null) => void;
+  onSteeringAccepted?: (input: RecordValue) => void;
   toolbarTarget?: HTMLElement | null;
 }) {
   const { api, notice, openAction, endpoint, connected, navigate } =
@@ -275,16 +279,36 @@ export function Composer({
               ...(taskRelation || { development_action: "auto" }),
             },
           };
-      const identity = `${endpoint}:${operation}:${stableKey(options)}`;
-      const requestId = requestIds.get(identity) || crypto.randomUUID();
-      requestIds.set(identity, requestId);
-      const response = await request(operation, { ...options, requestId });
+      const identity = `${endpoint}:${operation}:${stableKey(
+        steering ? { path: options.path, body: options.body } : options,
+      )}`;
+      let response;
+      if (steering) {
+        let submission = steeringSubmissions.get(identity);
+        if (!submission) {
+          submission = new SteeringSubmission(options);
+          steeringSubmissions.set(identity, submission);
+        }
+        response = await submission.submit();
+        steeringSubmissions.delete(identity);
+      } else {
+        const requestId = requestIds.get(identity) || crypto.randomUUID();
+        requestIds.set(identity, requestId);
+        response = await request(operation, { ...options, requestId });
+      }
       requestIds.delete(identity);
       const accepted = record(response.data);
       drafts.delete(storageKey);
       skillDrafts.delete(storageKey);
       creations.delete(storageKey);
       if (alive.current) {
+        if (
+          steering &&
+          accepted.id &&
+          accepted.kind === "steer" &&
+          accepted.run_id === run.id
+        )
+          onSteeringAccepted?.(accepted);
         if (accepted.run_id && !busy) onRun(text(accepted.run_id));
         setDraft("");
         setSelectedSkills([]);
@@ -292,8 +316,7 @@ export function Composer({
         setTaskChoice(null);
       }
       api.refresh();
-      if (steering) notice("Guidance accepted; waiting for a safe boundary.");
-      else if (busy) notice("Turn queued.");
+      if (busy && !steering) notice("Turn queued.");
     } catch (error) {
       workspaceStatus.refreshAvailability();
       if (wasDraft && !creations.get(storageKey)?.settings) {

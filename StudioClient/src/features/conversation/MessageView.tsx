@@ -11,6 +11,8 @@ import { CompactToolDetails } from "./CompactToolDetails";
 import { MessageFooter } from "./MessageFooter";
 import { conversationBlocks } from "./conversation-activity";
 import { QuestionAnswer } from "./QuestionAnswer";
+import { steeringReceipt } from "./steering-messages";
+import { SteeringReceipt } from "./SteeringReceipt";
 const noTools: ServiceEvent[] = [];
 export const MessageView = memo(function MessageView({
   message,
@@ -24,6 +26,7 @@ export const MessageView = memo(function MessageView({
   toolDetails?: boolean;
 }) {
   const t = useTranslation();
+  const receipt = steeringReceipt(message);
   const blocks = conversationBlocks(message).filter(
     (block) =>
       block.type !== "reasoning" &&
@@ -90,6 +93,7 @@ export const MessageView = memo(function MessageView({
         </div>
         <MessageFooter message={message} />
       </article>
+      {receipt && <SteeringReceipt receipt={receipt} />}
     </Localized>
   );
 });

@@ -1,0 +1,69 @@
+import { record, records, text, type RecordValue } from "../../state/records";
+
+export function steeringReceipt(message: RecordValue): RecordValue | undefined {
+  if (message.role !== "user") return undefined;
+  if (
+    records(message.content_blocks).some(
+      (block) => record(block.data).kind === "question_answer",
+    )
+  )
+    return undefined;
+  const input = record(message.run_input);
+  if (input.kind === "steer" && input.id) return input;
+  // Canonical user messages with these source identities are written only when
+  // RunInputService applies an accepted input. Original task messages have none.
+  const source = Array.isArray(message.source_ids)
+    ? message.source_ids.find(
+        (id) => typeof id === "string" && id.startsWith("input_"),
+      )
+    : undefined;
+  return source ? { id: source, kind: "steer", status: "applied" } : undefined;
+}
+
+/** Project saved inputs immediately; canonical messages replace their placeholders. */
+export function withSteeringInputs(
+  messages: RecordValue[],
+  inputs: RecordValue[],
+  run: RecordValue,
+): RecordValue[] {
+  const pending = new Map(
+    inputs
+      .filter(
+        (input) =>
+          input.kind === "steer" && input.id && input.run_id === run.id,
+      )
+      .map((input) => [text(input.id), input]),
+  );
+  const receipt = (input: RecordValue) => ({
+    id: input.id,
+    run_id: input.run_id,
+    kind: input.kind,
+    status: input.status,
+  });
+  const visible = messages.map((message) => {
+    if (message.role !== "user") return message;
+    const input = (Array.isArray(message.source_ids) ? message.source_ids : [])
+      .map((id) => pending.get(String(id)))
+      .find(Boolean);
+    if (!input) return message;
+    pending.delete(text(input.id));
+    // A canonical source-linked user message is committed only at application.
+    // A delayed list response must not turn it back into a pending placeholder.
+    return { ...message, run_input: { ...receipt(input), status: "applied" } };
+  });
+  for (const input of pending.values()) {
+    const blocks = records(record(input.input).content_blocks);
+    if (!blocks.length) continue;
+    visible.push({
+      id: `input:${text(input.id)}`,
+      turn_id: run.turn_id,
+      role: "user",
+      status: "completed",
+      created_at: input.created_at,
+      source_ids: [input.id],
+      content_blocks: blocks,
+      run_input: receipt(input),
+    });
+  }
+  return visible;
+}

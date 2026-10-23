@@ -7,7 +7,6 @@ import { useConversationRuns } from "./use-conversation-runs";
 import { CompactConversationMessages } from "./CompactConversationMessages";
 import { executionSections } from "./execution-presentation";
 import { ExecutionProcess } from "./ExecutionProcess";
-import { ExecutionContinuation } from "./ExecutionContinuation";
 import { DeliveredFiles } from "./DeliveredFiles";
 import { RunFailureNotice } from "./RunFailureNotice";
 
@@ -63,8 +62,6 @@ export function ConversationTimeline({
             {folded.get(text(entry.run.id)) === entry.key &&
               renderAgents?.(text(entry.run.id))}
           </ExecutionProcess>
-        ) : entry.kind === "continuation" ? (
-          <ExecutionContinuation key={entry.key} message={entry.message} />
         ) : (
           <Fragment key={entry.key}>
             {entry.delivery && <DeliveredFiles delivery={entry.delivery} />}

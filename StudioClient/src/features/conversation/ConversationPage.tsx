@@ -36,6 +36,8 @@ import { RunActivity } from "./RunActivity";
 import { currentTools } from "./tool-presentation";
 import { ActivityIndicator } from "./ActivityIndicator";
 import { withQuestionAnswers } from "./question-answers";
+import { withSteeringInputs } from "./steering-messages";
+import { mergeRunInputs } from "../../state/run-inputs";
 import { ContextOwnerListError, useContextOwner } from "./ContextOwner";
 import { contextAgentName } from "./context-owners";
 import type { ContextStatusView } from "./ContextStatus";
@@ -113,6 +115,7 @@ function SessionConversation({
     execution_mode: "trusted_local",
   }));
   const [pendingInput, setPendingInput] = useState<RecordValue | null>(null);
+  const [acceptedSteering, setAcceptedSteering] = useState<RecordValue[]>([]);
   const [viewingAgent, setViewingAgent] = useState("");
   const [conversationHeader, setConversationHeader] =
     useState<HTMLDivElement | null>(null);
@@ -142,14 +145,26 @@ function SessionConversation({
     !view.loaded || number(runQuery.row.version) > number(view.run.version)
       ? runQuery.row
       : view.run;
-  const history = useMemo(
+  const inputs = useMemo(
     () =>
-      withQuestionAnswers(
-        view.loaded ? view.messages : messages.rows,
-        view.questions,
+      mergeRunInputs(
+        acceptedSteering.filter((input) => input.run_id === run.id),
         view.inputs,
       ),
-    [view.loaded, view.messages, messages.rows, view.questions, view.inputs],
+    [acceptedSteering, view.inputs, run.id],
+  );
+  const history = useMemo(
+    () =>
+      withSteeringInputs(
+        withQuestionAnswers(
+          view.loaded ? view.messages : messages.rows,
+          view.questions,
+          inputs,
+        ),
+        inputs,
+        run,
+      ),
+    [view.loaded, view.messages, messages.rows, view.questions, inputs, run],
   );
   const developmentId = text(run.development_id);
   const tasks = useQuery(
@@ -362,13 +377,6 @@ function SessionConversation({
                                 run={run}
                               />
                             ))}
-                          {view.inputs
-                            .filter((input) => input.status === "pending")
-                            .map((input) => (
-                              <p className="inline-result" key={text(input.id)}>
-                                Guidance accepted; waiting for a safe boundary.
-                              </p>
-                            ))}
                           {run.status === "recovery_required" && (
                             <RunRecoveryNotice session={session} run={run} />
                           )}
@@ -423,6 +431,16 @@ function SessionConversation({
                         draftKey={draftKey}
                         onSessionCreated={onSessionCreated}
                         onPendingInput={setPendingInput}
+                        onSteeringAccepted={(input) =>
+                          setAcceptedSteering((previous) =>
+                            mergeRunInputs(
+                              previous.filter(
+                                (item) => item.run_id === input.run_id,
+                              ),
+                              [input],
+                            ),
+                          )
+                        }
                         toolbarTarget={toolbarTarget}
                         onDraftChange={
                           !selectedSessionId ? setDraftSettings : undefined

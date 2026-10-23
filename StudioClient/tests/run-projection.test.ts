@@ -36,6 +36,33 @@ const ready = () => {
   });
   return projection;
 };
+it("preserves an accepted input body through application and ignores a late pending read", () => {
+  const p = ready();
+  const input = {
+    id: "input_guidance",
+    run_id: "r1",
+    kind: "steer",
+    version: 1,
+    status: "pending",
+    input: { content_blocks: [{ type: "text", text: "Keep the API stable" }] },
+  };
+  p.replaceCollection("inputs", [input]);
+  p.apply(
+    {
+      ...delta(11, 0, ""),
+      type: "input.applied",
+      payload: {
+        input_id: input.id,
+        status: "applied",
+        applied_generation: 1,
+      },
+    },
+    "applied",
+  );
+  expect(p.snapshot().inputs[0]).toMatchObject({ ...input, status: "applied" });
+  p.replaceCollection("inputs", [input]);
+  expect(p.snapshot().inputs[0]).toMatchObject({ ...input, status: "applied" });
+});
 it("retires a suspended tool when its attempt finishes without a terminal tool event", () => {
   const p = ready();
   p.apply(
