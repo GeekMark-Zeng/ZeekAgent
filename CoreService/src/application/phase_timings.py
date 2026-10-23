@@ -88,15 +88,38 @@ async def phase_timing(
     prior = previous.details.get("timing") if previous else None
     old: dict[str, Any] = prior if isinstance(prior, dict) else {}
     closed = previous is not None and previous.status != "started" and bool(old)
+    resumed: str | None = None
     if closed and phase.status != "started":
-        # Updating a settled verdict is not a newly observed execution interval.
-        return phase.model_copy(update={"details": {**phase.details, "timing": old}})
+        # A native checkpoint resumes inside a node and need not replay its phase-start event.
+        # Only a persisted continuation can reopen failed timing; verdict edits stay idempotent.
+        if (
+            previous is not None
+            and previous.status == "failed"
+            and phase.status in {"completed", "failed"}
+            and old.get("start_observed") is True
+            and isinstance(old.get("finished_at"), str)
+        ):
+            resumed = await connection.scalar(
+                select(events.c.committed_at)
+                .where(
+                    events.c.run_id == run_id,
+                    events.c.generation == generation,
+                    events.c.type == "run.status",
+                    events.c.payload_json["status"].as_string() == "running",
+                    events.c.committed_at > old["finished_at"],
+                    events.c.committed_at <= now.isoformat(),
+                )
+                .order_by(events.c.sequence)
+                .limit(1)
+            )
+        if resumed is None:
+            return phase.model_copy(update={"details": {**phase.details, "timing": old}})
     accumulated = (
         {key: old.get(key, 0) for key in METRICS} if closed else old.get("accumulated", {})
     )
     accumulated = accumulated if isinstance(accumulated, dict) else {}
     start = now
-    saved_start = None if closed else old.get("cycle_started_at", old.get("started_at"))
+    saved_start = resumed if closed else old.get("cycle_started_at", old.get("started_at"))
     if isinstance(saved_start, str):
         try:
             parsed = datetime.fromisoformat(saved_start)

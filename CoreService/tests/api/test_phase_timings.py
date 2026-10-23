@@ -184,6 +184,60 @@ async def test_terminal_phase_without_observed_start_does_not_invent_a_duration(
     assert timing["model_calls"] == 0
 
 
+@pytest.mark.parametrize("resumed", [True, False])
+async def test_checkpoint_completion_counts_work_only_after_an_observed_continuation(
+    app, execution, monkeypatch, resumed
+):
+    run, original, invocation, _ = execution
+    start = utc_now()
+    now = start
+    journal = ExecutionJournal(original.database, phase_clock=lambda: now)
+    await journal.phase(run.id, 1, PhaseSummary(phase="execute", status="started"))
+    await observed_attempt(
+        journal, invocation, "before-failure", "model", start, start + timedelta(seconds=2)
+    )
+    now = start + timedelta(seconds=3)
+    await journal.phase(run.id, 1, PhaseSummary(phase="execute", status="failed"))
+    for offset, status in [(3, "failed"), (10, "running")]:
+        if status == "running" and not resumed:
+            continue
+        with monkeypatch.context() as clock:
+            clock.setattr(
+                "zeekagent.persistence.transactions.utc_now",
+                lambda offset=offset: start + timedelta(seconds=offset),
+            )
+            async with journal.database.transaction() as transaction:
+                await transaction.append_event(
+                    EventDraft(
+                        type="run.status",
+                        run_id=run.id,
+                        generation=1,
+                        payload={"status": status},
+                    )
+                )
+    await observed_attempt(
+        journal,
+        invocation,
+        "after-checkpoint",
+        "model",
+        start + timedelta(seconds=11),
+        start + timedelta(seconds=14),
+    )
+    now = start + timedelta(seconds=15)
+    completed = await journal.phase(run.id, 1, PhaseSummary(phase="execute", status="completed"))
+    timing = completed.phases[-1].details["timing"]
+    assert timing["wall_ms"] == (8000 if resumed else 3000)
+    assert timing["model_ms"] == (5000 if resumed else 2000)
+    assert timing["model_calls"] == (2 if resumed else 1)
+    assert timing["cycle_count"] == (2 if resumed else 1)
+    assert (
+        timing["cycle_started_at"] == (start + timedelta(seconds=10 if resumed else 0)).isoformat()
+    )
+    now += timedelta(seconds=50)
+    duplicate = await journal.phase(run.id, 1, PhaseSummary(phase="execute", status="completed"))
+    assert duplicate.version == completed.version
+
+
 @pytest.mark.parametrize("status", ["failed", "cancelled", "recovery_required"])
 async def test_failed_run_closes_its_started_phase_with_the_real_reason_and_saved_details(
     app, execution, status
