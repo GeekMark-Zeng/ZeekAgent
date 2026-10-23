@@ -14,7 +14,7 @@ from zeekagent.application.context_summaries import load_summary
 from zeekagent.application.resources import ResourceService
 from zeekagent.configuration.runtime import RunConfigurationResolver
 from zeekagent.domain.artifacts import Artifact
-from zeekagent.domain.context_compression import ContextSettings
+from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.context_summaries import ContextSummaryRecord
 from zeekagent.domain.contexts import Context
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -152,9 +152,7 @@ class ManualCompressionService:
                 + int(count_tokens_approximately([summary.message])),
                 expires_at=now
                 + timedelta(
-                    seconds=ContextSettings.model_validate(
-                        configuration.context
-                    ).preview_ttl_seconds
+                    seconds=read_context_settings(configuration.context).preview_ttl_seconds
                 ),
                 usage=usage,
             )

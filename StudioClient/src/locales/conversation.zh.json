@@ -145,7 +145,6 @@
   "Review operation results": "\u6838\u5bf9\u64cd\u4f5c\u7ed3\u679c",
   "Continue preserves the saved execution and completed operations. Safety checks run before it starts.": "\u4ece\u539f\u68c0\u67e5\u70b9\u7ee7\u7eed\uff0c\u4fdd\u7559\u8fdb\u5ea6\u4e0e\u5df2\u5b8c\u6210\u7684\u64cd\u4f5c\uff1b\u542f\u52a8\u524d\u5148\u68c0\u67e5\u6062\u590d\u6761\u4ef6\u3002",
   "Restart creates a new execution and may repeat completed work.": "\u91cd\u65b0\u6267\u884c\u4f1a\u65b0\u5efa\u4e00\u6b21\u8fd0\u884c\uff0c\u53ef\u80fd\u91cd\u590d\u5df2\u5b8c\u6210\u7684\u5de5\u4f5c\u3002",
-  "The context window includes input and output. During availability validation, requests use the model's declared output capacity.": "\u4e0a\u4e0b\u6587\u7a97\u53e3\u5305\u542b\u8f93\u5165\u548c\u8f93\u51fa\u3002\u53ef\u7528\u6027\u9a8c\u8bc1\u9636\u6bb5\uff0c\u8bf7\u6c42\u76f4\u63a5\u4f7f\u7528\u6a21\u578b\u58f0\u660e\u7684\u8f93\u51fa\u5bb9\u91cf\u3002",
   "The model reached its declared output capacity without completing the response. No tool calls from the incomplete response were executed.": "\u6a21\u578b\u8fbe\u5230\u58f0\u660e\u7684\u8f93\u51fa\u5bb9\u91cf\uff0c\u4f46\u672a\u5b8c\u6210\u56de\u7b54\u3002\u8be5\u6b21\u4e0d\u5b8c\u6574\u56de\u7b54\u4e2d\u7684\u5de5\u5177\u8c03\u7528\u5747\u672a\u6267\u884c\u3002",
   "Request output limit": "\u672c\u6b21\u8f93\u51fa\u4e0a\u9650",
   "Message submission needs attention.": "\u6d88\u606f\u63d0\u4ea4\u9700\u8981\u5904\u7406\u3002",

@@ -50,6 +50,7 @@ export function ContextPanel({ sessionId }: ContextPanelProps) {
       ? row.context_window_tokens
       : 0;
   const reserve =
+    row.context_window_kind !== "input" &&
     typeof row.output_reserve_tokens === "number"
       ? row.output_reserve_tokens
       : 0;
@@ -131,7 +132,9 @@ export function ContextPanel({ sessionId }: ContextPanelProps) {
               <div className="context-meter-legend">
                 <span className="input">Input used</span>
                 <span className="available">Available</span>
-                <span className="reserved">Output reservation</span>
+                {row.context_window_kind !== "input" && (
+                  <span className="reserved">Output reservation</span>
+                )}
               </div>
               <div className="context-model-settings">
                 <div>
@@ -139,23 +142,29 @@ export function ContextPanel({ sessionId }: ContextPanelProps) {
                   <strong>{amount(row.remaining_tokens)} tokens</strong>
                 </div>
                 <div>
-                  <span>
-                    {row.automatic_compression
-                      ? "Automatic compression threshold"
-                      : "Input capacity"}
-                  </span>
-                  <strong>
-                    {amount(row.compression_threshold_tokens)} tokens
-                  </strong>
+                  <span>Input capacity</span>
+                  <strong>{amount(row.input_capacity_tokens)} tokens</strong>
                 </div>
+                {row.automatic_compression === true && (
+                  <div>
+                    <span>Estimated compaction point</span>
+                    <strong>
+                      {amount(row.compression_threshold_tokens)} tokens
+                    </strong>
+                  </div>
+                )}
                 <div>
-                  <span>Output reservation</span>
+                  <span>
+                    {row.context_window_kind === "input"
+                      ? "Model output ceiling"
+                      : "Output reservation"}
+                  </span>
                   <strong>{amount(row.output_reserve_tokens)} tokens</strong>
                 </div>
               </div>
               <p className="muted small">
                 {row.automatic_compression
-                  ? "Compression is checked before the next model call when retained input exceeds the threshold."
+                  ? "Compaction anticipates new evidence and counting uncertainty. The estimate changes as the task progresses."
                   : "Automatic compression is disabled."}
               </p>
               <p className="muted small">
@@ -174,6 +183,8 @@ export function ContextPanel({ sessionId }: ContextPanelProps) {
                 ["conversation_tokens", "Conversation and summaries"],
                 ["system_tokens", "System instructions"],
                 ["tool_tokens", "Tool definitions"],
+                ["error_margin_tokens", "Counting uncertainty"],
+                ["expected_growth_tokens", "Expected context growth"],
               ].map(([key, label]) => (
                 <div key={key}>
                   <dt>{label}</dt>

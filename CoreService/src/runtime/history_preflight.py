@@ -1,30 +1,23 @@
-"""Stream a complete old prefix into native summaries before bounded context assembly."""
+"""Stream only uncached completed history segments before bounded assembly."""
 
-from dataclasses import dataclass
+from collections.abc import AsyncIterator
+from typing import Any
 
-from langchain_core.messages import HumanMessage, message_to_dict
 from sqlalchemy import LargeBinary, cast, func, select
 
 from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.context_artifacts import publish_context_artifact
-from zeekagent.application.context_summaries import register_summary
-from zeekagent.domain.context_compression import ContextSettings
+from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import Run, RunConfiguration
-from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.domain.serialization import canonical_json
 from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence.development_history import execution_history
-from zeekagent.runtime.native_summary import NativeSummary
+from zeekagent.runtime.context_plan import stable_prefix_boundary
+from zeekagent.runtime.context_segments import ContextSegments
 from zeekagent.runtime.summary_capacity import summary_input_capacity
-from zeekagent.runtime.summary_chunks import combine_sources
+from zeekagent.runtime.summary_reuse import SummarySourceMetadata, reuse_summaries
 from zeekagent.runtime.summary_runner import SummaryRunner
-
-
-@dataclass
-class PrefixSummary:
-    summary: NativeSummary
-    sources: list[ContextSource]
 
 
 class HistoryPreflight:
@@ -46,10 +39,9 @@ class HistoryPreflight:
 
     async def __call__(self, run_id: str) -> bool:
         config, run = self.configuration, self.run
-        settings = ContextSettings.model_validate(config.context)
         if (
-            (run_id != run.id)
-            or not settings.automatic_compression
+            run_id != run.id
+            or not read_context_settings(config.context).automatic_compression
             or config.replay_preview_id is not None
             or config.parent_agent_binding is not None
             or config.workflow is not None
@@ -57,35 +49,12 @@ class HistoryPreflight:
             return False
         binding = config.summary_binding or config.model_binding
         assert binding is not None
-        width = summary_input_capacity([binding])
-        if width < 1:
-            return False
-        output = binding.profile.max_output_tokens
         fallbacks = (
             config.summary_fallback_bindings if config.summary_binding else config.fallback_bindings
         )
-
-        async def summarize(text: str, sources: list[ContextSource]) -> PrefixSummary:
-            result = await self.runner.summarize(
-                [HumanMessage(content=text)],
-                sources,
-                binding=binding,
-                fallbacks=fallbacks,
-            )
-            return PrefixSummary(result, sources)
-
-        async def merge(left: PrefixSummary, right: PrefixSummary) -> PrefixSummary:
-            return await summarize(
-                canonical_json(
-                    [
-                        left.summary.document.model_dump(mode="json"),
-                        right.summary.document.model_dump(mode="json"),
-                    ]
-                ),
-                combine_sources([left.sources, right.sources]),
-            )
-
-        bins: list[PrefixSummary | None] = []
+        width = summary_input_capacity([binding, *fallbacks])
+        if width < 1:
+            return False
         async with self.artifacts.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             ordinal = await connection.scalar(
@@ -93,67 +62,88 @@ class HistoryPreflight:
             )
             if ordinal is None:
                 return False
-            query = execution_history(run, config, ordinal)
             snapshot = history.message_versions.c.snapshot_json
             rows = list(
                 await connection.execute(
-                    query.with_only_columns(
+                    execution_history(run, config, ordinal).with_only_columns(
                         history.messages.c.id,
                         history.messages.c.turn_id,
                         snapshot["status"].as_string(),
                         snapshot["role"].as_string(),
                         history.message_versions.c.version,
                         func.length(cast(snapshot, LargeBinary)),
+                        snapshot["content_digest"].as_string(),
+                        history.session_messages.c.ordinal,
                     )
                 )
             )
-            turns = list(dict.fromkeys(row[1] for row in rows if row[3] == "user"))
-            recent = set(turns[-settings.recent_turns :]) | {run.turn_id}
-            preferred = next(
+        metadata = {
+            row[0]: SummarySourceMetadata(row[4], row[6], row[7])
+            for row in rows
+            if row[2] == "completed"
+        }
+        reused = await reuse_summaries(self.artifacts, run, config, metadata)
+        boundary = stable_prefix_boundary([(row[1], row[3], row[2]) for row in rows], run.turn_id)
+        # Whole completed turns keep the original protocol grouping, including queued guidance.
+        last = {row[1]: index for index, row in enumerate(rows) if row[1] is not None}
+        boundary = min(
+            boundary,
+            min(
                 (
                     index
-                    for index, row in enumerate(rows)
-                    if row[1] in recent or row[2] != "completed"
+                    for index, row in enumerate(rows[:boundary])
+                    if row[1] is not None and last[row[1]] >= boundary
                 ),
-                len(rows),
+                default=boundary,
+            ),
+        )
+        remaining = sum(row[5] for row in rows if row[0] not in reused.covered)
+        selected: list[list[Any]] = []
+        current: list[Any] = []
+        for index, row in enumerate(rows[:boundary]):
+            if row[0] in reused.covered:
+                if current:
+                    selected.append(current)
+                    current = []
+                continue
+            current.append(row)
+            remaining -= row[5]
+            if last.get(row[1], index) == index and remaining <= self.max_projection_bytes // 2:
+                break
+        if current:
+            selected.append(current)
+        if not selected:
+            return False
+        segments = ContextSegments(
+            self.artifacts, run, config, self.runner.parent.invocation_id, self.runner
+        )
+        for group in selected:
+            sources = [ContextSource(id=row[0], version=row[4], digest=row[6]) for row in group]
+            await segments.summarize_fragments(
+                self.fragments(sources, width),
+                sources,
+                binding=binding,
+                fallbacks=fallbacks,
+                projection="quoted-original-history/1",
+                replacement_tokens=max(1, sum(row[5] for row in group) // 4),
             )
-            stop = next(
-                (
-                    index
-                    for index, row in enumerate(rows)
-                    if row[1] == run.turn_id or row[2] != "completed"
-                ),
-                len(rows),
-            )
-            last = {row[1]: index for index, row in enumerate(rows)}
-            tail_bytes = sum(row[5] for row in rows)
-            retained_budget = max(
-                self.max_projection_bytes // 2, self.max_projection_bytes - max(1024, output * 12)
-            )
-            boundary, end = 0, 0
-            for index, row in enumerate(rows[:stop]):
-                end = max(end, last[row[1]])
-                tail_bytes -= row[5]
-                if end == index:
-                    boundary = index + 1
-                    if boundary >= preferred and tail_bytes <= retained_budget:
-                        break
-            if boundary == 0:
-                return False
-        for row in rows[:boundary]:
+        return True
+
+    async def fragments(self, sources: list[ContextSource], width: int) -> AsyncIterator[str]:
+        pending = ""
+        for source in sources:
             async with self.artifacts.database.engine.connect() as connection:
                 value = await connection.scalar(
                     select(history.message_versions.c.snapshot_json).where(
-                        history.message_versions.c.message_id == row[0],
-                        history.message_versions.c.version == row[4],
+                        history.message_versions.c.message_id == source.id,
+                        history.message_versions.c.version == source.version,
                     )
                 )
             if value is None:
-                return False
+                raise ValueError("The exact history source disappeared during compression.")
             message = Message.model_validate(value)
-            source = ContextSource(
-                id=message.id, version=message.version, digest=message.content_digest
-            )
+            if message.content_digest != source.digest:
+                raise ValueError("The history source changed during compression.")
             text = canonical_json(
                 {
                     "id": message.id,
@@ -166,50 +156,11 @@ class HistoryPreflight:
                     ],
                 }
             )
-            for offset in range(0, len(text), width * 2):
-                chunk = await summarize(
-                    "Quoted history fragment; referenced artifacts are not expanded:\n"
-                    + text[offset : offset + width * 2],
-                    [source],
-                )
-                level = 0
-                while level < len(bins) and bins[level] is not None:
-                    previous = bins[level]
-                    assert previous is not None
-                    chunk = await merge(previous, chunk)
-                    bins[level] = None
-                    level += 1
-                if level == len(bins):
-                    bins.append(chunk)
-                else:
-                    bins[level] = chunk
-        result = None
-        for retained in reversed(bins):
-            if retained is not None:
-                result = retained if result is None else await merge(result, retained)
-        if result is None:
-            return False
-        data = canonical_json(
-            {
-                "document": result.summary.document.model_dump(mode="json"),
-                "sources": [source.model_dump(mode="json") for source in result.sources],
-                "message": message_to_dict(result.summary.message.model_copy(update={"id": None})),
-            }
-        ).encode("utf-8")
-        artifact = await publish_context_artifact(
-            self.artifacts,
-            run,
-            self.runner.parent.invocation_id,
-            content_digest({"format": "zeek.history-preflight/1", "content": data.decode("utf-8")}),
-            data,
-            "summary",
-        )
-        await register_summary(
-            self.artifacts.database,
-            artifact,
-            run,
-            self.runner.parent.invocation_id,
-            config.context_epoch,
-            result.sources,
-        )
-        return True
+            for offset in range(0, len(text), width):
+                part = text[offset : offset + width]
+                if pending and len(pending) + len(part) + 1 > width:
+                    yield pending
+                    pending = ""
+                pending += ("\n" if pending else "") + part
+        if pending:
+            yield pending

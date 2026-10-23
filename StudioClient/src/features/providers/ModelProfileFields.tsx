@@ -2,6 +2,7 @@ import { Localized } from "../../i18n";
 import { Field, Toggle } from "../../ui";
 import { profile, type ModelProfile } from "./model-profiles";
 import { ReasoningFields } from "./ReasoningFields";
+import { ProviderSelect } from "./ProviderSelect";
 
 export function ModelProfileFields({
   value,
@@ -81,10 +82,26 @@ export function ModelProfileFields({
             />
           </Field>
         </div>
-        <p className="muted small">
-          The context window includes input and output. During availability
-          validation, requests use the model's declared output capacity.
-        </p>
+        <Field
+          label="Context capacity type"
+          hint="Use shared capacity unless the provider explicitly declares a separate input window."
+        >
+          <ProviderSelect
+            label="Context capacity type"
+            icon="database"
+            value={model.context_window_kind || "shared"}
+            onChange={(value) =>
+              onChange({
+                ...model,
+                context_window_kind: value === "input" ? "input" : "shared",
+              })
+            }
+            options={[
+              { value: "shared", label: "Shared input and output" },
+              { value: "input", label: "Independent input window" },
+            ]}
+          />
+        </Field>
         <div className="capability-grid">
           {capabilities.map(([key, label, description]) => (
             <div className="setting-row" key={key}>

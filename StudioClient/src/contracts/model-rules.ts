@@ -20,6 +20,7 @@ export function modelProfileIssues(value: unknown): string[] {
   if (
     positive(model.context_window_tokens) &&
     positive(model.max_output_tokens) &&
+    model.context_window_kind !== "input" &&
     Number(model.context_window_tokens) <= Number(model.max_output_tokens)
   )
     issues.push(

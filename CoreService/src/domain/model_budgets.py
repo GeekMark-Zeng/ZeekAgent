@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from zeekagent.domain.model_capacity import input_capacity
 from zeekagent.domain.providers import ModelBinding, ModelProfile
 
 BudgetPurpose = Literal["agent", "intent", "summary", "job", "probe"]
@@ -38,3 +39,11 @@ def output_parameter(binding: ModelBinding) -> str:
     if binding.provider.protocol in {"openai_chat", "openai_responses"}:
         return "max_completion_tokens"
     return "max_tokens"
+
+
+def requested_input_capacity(profile: ModelProfile, parameters: dict[str, Any]) -> int:
+    return input_capacity(
+        profile.context_window_tokens,
+        requested_output_tokens(profile, parameters),
+        profile.context_window_kind,
+    )

@@ -37,11 +37,20 @@ async def test_window_includes_completed_output_without_another_model_request(st
     after = (await client.get(path)).json()
     assert after["estimated_input_tokens"] > before.json()["estimated_input_tokens"] + 1000
     assert after["conversation_tokens"] > before.json()["conversation_tokens"]
-    assert after["compression_threshold_tokens"] == (
+    assert after["input_capacity_tokens"] == (
         after["context_window_tokens"] - after["output_reserve_tokens"]
     )
     assert after["remaining_tokens"] == max(
-        0, after["compression_threshold_tokens"] - after["estimated_input_tokens"]
+        0,
+        after["input_capacity_tokens"]
+        - after["estimated_input_tokens"]
+        - after["error_margin_tokens"],
+    )
+    assert after["compression_threshold_tokens"] == max(
+        0,
+        after["input_capacity_tokens"]
+        - after["error_margin_tokens"]
+        - after["expected_growth_tokens"],
     )
     assert "usage" not in after
     assert (await client.get(f"/api/v1/sessions/{session}/context")).json() == observed
@@ -75,6 +84,6 @@ async def test_idle_window_uses_current_model_capacity_and_compression_setting(s
     config.write_text(json.dumps(document), encoding="utf-8")
     response = await client.get(f"/api/v1/sessions/{session}/context/window")
     assert response.status_code == 200, response.text
-    assert response.json()["compression_threshold_tokens"] == 90000
+    assert response.json()["input_capacity_tokens"] == 90000
     assert response.json()["automatic_compression"] is False
     assert (await client.get("/api/v1/sessions/missing/context/window")).status_code == 404

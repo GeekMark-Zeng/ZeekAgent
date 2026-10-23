@@ -4,7 +4,8 @@ import pytest
 
 from tests.integrations.test_models import binding
 from zeekagent.domain.context_compression import ContextSettings
-from zeekagent.domain.model_budgets import OutputBudgetPolicy
+from zeekagent.domain.model_budgets import OutputBudgetPolicy, requested_input_capacity
+from zeekagent.domain.providers import ModelProfile
 from zeekagent.runtime.context_partition import ContextGroup, partition_context
 
 
@@ -23,7 +24,7 @@ def test_every_model_purpose_can_use_the_declared_output_capacity(purpose):
     assert policy.input_limit(profile) == 616000
 
 
-def test_compression_uses_available_model_input_without_an_early_threshold():
+def test_fitting_work_uses_available_input_without_a_fixed_working_quota():
     groups = (
         ContextGroup("history", ("old",), 80000),
         ContextGroup("request", ("current",), 1000, user_input=True),
@@ -33,9 +34,25 @@ def test_compression_uses_available_model_input_without_an_early_threshold():
         current_turn_id="current",
         input_limit=616000,
         overhead_tokens=1000,
-        output_reserve=0,
-        summary_output_limit=384000,
         settings=ContextSettings(),
     )
     assert result.retained == groups
     assert result.summarized == ()
+
+
+@pytest.mark.parametrize("kind, expected", [("shared", 6000), ("input", 10000)])
+def test_capacity_uses_declared_window_semantics_without_reducing_output(kind, expected):
+    profile = ModelProfile.model_validate(
+        {
+            **binding("openai_chat").profile.model_dump(mode="json"),
+            "context_window_tokens": 10000,
+            "max_output_tokens": 4000,
+            "context_window_kind": kind,
+        }
+    )
+    assert profile.input_token_limit == expected
+    assert requested_input_capacity(profile, {}) == expected
+    assert OutputBudgetPolicy().tokens(profile) == 4000
+    assert requested_input_capacity(profile, {"max_tokens": 2000}) == (
+        8000 if kind == "shared" else 10000
+    )

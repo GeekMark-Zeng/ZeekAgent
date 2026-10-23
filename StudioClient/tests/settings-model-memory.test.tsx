@@ -108,7 +108,7 @@ it("distinguishes an unset service default from auxiliary model inheritance", ()
 it("searches model choices and preserves all other draft settings", () => {
   const initial = {
     default_model_ref: null,
-    context: { recent_turns: 12 },
+    context: { tool_preview_chars: 2000 },
     memory: { top_k: 8 },
   };
   const { change } = show("models", initial);
@@ -130,7 +130,7 @@ it("updates and clears a nested role without dropping sibling settings", () => {
   const initial = {
     default_model_ref: "provider-a/assistant",
     pipeline: { enabled: true, intent: "auto", intent_model_ref: null },
-    context: { recent_turns: 12 },
+    context: { tool_preview_chars: 2000 },
   };
   const { change } = show("models", initial);
   choose("Intent classification model", "fast · Primary");

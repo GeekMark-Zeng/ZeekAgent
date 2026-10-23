@@ -138,7 +138,14 @@ ModelProfile:
     context_window_tokens:
       type: integer
       minimum: 1
-      description: Shared input/output capacity; the declared output capacity is reserved before dispatch.
+      description: Declared context capacity; context_window_kind specifies shared input/output or independent input.
+    context_window_kind:
+      type: string
+      enum:
+      - shared
+      - input
+      default: shared
+      description: Unknown capabilities use conservative shared-window semantics.
     max_output_tokens:
       type: integer
       minimum: 1

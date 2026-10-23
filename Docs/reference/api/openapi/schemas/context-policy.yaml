@@ -5,16 +5,6 @@ ContextSettings:
       default: true
       title: Automatic Compression
       type: boolean
-    recent_turns:
-      default: 20
-      minimum: 1
-      title: Recent Turns
-      type: integer
-    fact_boundary_turns:
-      default: 50
-      minimum: 1
-      title: Fact Boundary Turns
-      type: integer
     summary_model_ref:
       anyOf:
       - minLength: 1

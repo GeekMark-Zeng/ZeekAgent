@@ -6,7 +6,6 @@ from sqlalchemy import select
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.export_capture import BoundedReader
 from zeekagent.application.large_compression_capture import capture_large, history_metadata
-from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.contexts import Context
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.manual_compression import CompressionCapture
@@ -20,6 +19,7 @@ from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.transactions import Transaction
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_order import order_context_messages
+from zeekagent.runtime.context_plan import stable_prefix_boundary
 from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.summary_content import quoted_history_profile
 
@@ -85,23 +85,12 @@ async def capture(
             if value.get("invocation_id") not in child_ids
         ]
     )
-    settings = ContextSettings.model_validate(configuration.context)
-    turns = list(dict.fromkeys(item.turn_id for item in records if item.role == "user"))
-    retained_turns = set(turns[-settings.recent_turns :])
-    boundary = next(
-        (
-            index
-            for index, item in enumerate(records)
-            if item.turn_id in retained_turns or item.status != "completed"
-        ),
-        len(records),
-    )
+    boundary = stable_prefix_boundary([(item.turn_id, item.role, item.status) for item in records])
     selected, retained = records[:boundary], records[boundary:]
     if not selected:
         raise ServiceError(
             ErrorCode.INVALID_REQUEST,
-            "No complete prefix is older than the retained turns. "
-            "Reduce context.recent_turns or add more history.",
+            "No completed history precedes the current user input or unfinished work.",
             422,
         )
     assert configuration.model_binding is not None

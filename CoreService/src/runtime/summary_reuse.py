@@ -1,8 +1,10 @@
 """Reuse validated summary bytes before loading a large raw conversation projection."""
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import cast
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AnyMessage, BaseMessage, HumanMessage
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.context_summaries import load_summary, summary_candidates
@@ -24,6 +26,30 @@ class SummarySelection:
     sources: list[ContextSource] = field(default_factory=list)
     covered: set[str] = field(default_factory=set)
     diagnostics: list[Diagnostic] = field(default_factory=list)
+    positions: dict[str, int] = field(default_factory=dict)
+
+    def weave(
+        self,
+        messages: Sequence[BaseMessage],
+        metadata: Mapping[str, SummarySourceMetadata],
+        aliases: Mapping[str, str],
+    ) -> list[BaseMessage]:
+        """Insert summaries at their original positions without splitting tool exchanges."""
+        from zeekagent.runtime.context_groups import native_groups
+
+        pending = sorted(self.messages, key=lambda message: self.positions[message.id or ""])
+        result: list[BaseMessage] = []
+        for group in native_groups(cast(list[AnyMessage], list(messages))):
+            positions = [
+                metadata[identifier].ordinal
+                for message in group
+                if (identifier := aliases.get(message.id or "", message.id or "")) in metadata
+            ]
+            position = min(positions) if positions else float("inf")
+            while pending and self.positions[pending[0].id or ""] < position:
+                result.append(pending.pop(0))
+            result.extend(group)
+        return [*result, *pending]
 
 
 async def reuse_summaries(
@@ -49,13 +75,15 @@ async def reuse_summaries(
         identifier
         for identifier, item in sorted(metadata.items(), key=lambda pair: pair[1].ordinal)
     ]
+    ordinal_by_id = {identifier: index for index, identifier in enumerate(ordered_ids)}
     for candidate in candidates:
         identities = {source.id for source in candidate.sources}
         if not identities or identities & result.covered:
             continue
-        if identities != set(
-            ordered_ids[len(result.covered) : len(result.covered) + len(identities)]
-        ):
+        positions = [
+            ordinal_by_id[identifier] for identifier in identities if identifier in ordinal_by_id
+        ]
+        if not positions or identities != set(ordered_ids[min(positions) : max(positions) + 1]):
             continue
         if (
             candidate.session_id != run.session_id
@@ -85,8 +113,9 @@ async def reuse_summaries(
         selected.append(
             (min(metadata[identifier].ordinal for identifier in identities), native, candidate)
         )
-    for _, message, candidate in sorted(selected, key=lambda item: item[0]):
+    for position, message, candidate in sorted(selected, key=lambda item: item[0]):
         result.messages.append(message)
+        result.positions[message.id or ""] = position
         result.sources.extend(candidate.sources)
     if selected:
         result.diagnostics.append(

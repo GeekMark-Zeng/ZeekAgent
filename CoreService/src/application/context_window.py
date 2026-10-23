@@ -9,7 +9,7 @@ from zeekagent.application.artifacts import ArtifactService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.runtime import overlay
-from zeekagent.domain.context_compression import ContextSettings
+from zeekagent.domain.context_compression import ContextSettings, read_context_settings
 from zeekagent.domain.contexts import Context, SessionContextWindow
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.models import Diagnostic
@@ -22,7 +22,10 @@ from zeekagent.persistence.run_tables import config_snapshots, runs
 from zeekagent.persistence.summary_tables import context_summaries
 from zeekagent.persistence.transactions import Database
 from zeekagent.runtime.context import ContextAssembler
+from zeekagent.runtime.context_groups import growth_samples
 from zeekagent.runtime.context_limits import estimate_input
+from zeekagent.runtime.context_plan import context_pressure
+from zeekagent.runtime.context_summary_index import project_summary_index
 from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.tool_context_projection import project_tool_messages
 from zeekagent.runtime.write_history import EXPANDED_INLINE_SNAPSHOT_BYTES, project_write_history
@@ -81,16 +84,14 @@ class SessionContextWindowService:
             configuration.context_epoch if active and configuration else session["context_epoch"]
         )
         policy = (
-            ContextSettings.model_validate(configuration.context)
-            if configuration
-            else self.settings.context
+            read_context_settings(configuration.context) if configuration else self.settings.context
         )
         binding = configuration.model_binding if configuration else None
         diagnostics: list[Diagnostic] = []
         if not active:
             try:
                 user, workspace = await self.models.documents(session["workspace_id"])
-                policy = ContextSettings.model_validate(
+                policy = read_context_settings(
                     overlay(
                         self.settings.context,
                         user.settings.get("context", {}),
@@ -125,15 +126,26 @@ class SessionContextWindowService:
         )
         if binding is None:
             return result
+        overhead = await self._overhead(session_id, epoch)
+        if active and configuration is not None:
+            observed_ref = overhead.get("model_ref")
+            binding = next(
+                (
+                    item
+                    for item in [configuration.model_binding, *configuration.fallback_bindings]
+                    if item is not None and item.model_ref == observed_ref
+                ),
+                binding,
+            )
         profile = binding.profile
         result.model_ref = binding.model_ref
         result.context_window_tokens = profile.context_window_tokens
         result.output_reserve_tokens = profile.max_output_tokens
-        result.compression_threshold_tokens = profile.input_token_limit
-        overhead = await self._overhead(session_id, epoch)
+        result.context_window_kind = profile.context_window_kind
+        result.input_capacity_tokens = profile.input_token_limit
         system = overhead.get("system_tokens", 0)
         tools = overhead.get("tool_tokens", 0) + overhead.get("response_format_tokens", 0)
-        result.overhead_observed = bool(overhead)
+        result.overhead_observed = "system_tokens" in overhead or "tool_tokens" in overhead
         messages: list[AnyMessage] = []
         if row is not None and configuration is not None:
             projection_configuration = configuration.model_copy(
@@ -174,10 +186,25 @@ class SessionContextWindowService:
         result.conversation_tokens = estimate_input([list(messages)], {}).total
         result.system_tokens, result.tool_tokens = system, tools
         result.estimated_input_tokens = result.conversation_tokens + system + tools
-        result.remaining_tokens = max(0, profile.input_token_limit - result.estimated_input_tokens)
+        pressure = context_pressure(
+            result.estimated_input_tokens,
+            profile.input_token_limit,
+            growth_samples(messages),
+            estimate_error_ratio=overhead.get("estimate_error_ratio")
+            if overhead.get("model_ref") == binding.model_ref
+            else None,
+        )
+        result.compression_threshold_tokens = pressure.threshold
+        result.error_margin_tokens = pressure.error_margin
+        result.expected_growth_tokens = pressure.expected_growth
+        result.compaction_recommended = policy.automatic_compression and pressure.needs_compaction
+        result.remaining_tokens = max(
+            0, profile.input_token_limit - result.estimated_input_tokens - pressure.error_margin
+        )
+        result.diagnostics.append(pressure.diagnostic())
         return result
 
-    async def _overhead(self, session_id: str, epoch: int) -> dict[str, int]:
+    async def _overhead(self, session_id: str, epoch: int) -> dict[str, Any]:
         # Delivery-only requests intentionally remove tools and execution instructions.
         # Use the latest full execution envelope, never the small delivery envelope.
         details = func.json_each(contexts.c.snapshot_json["diagnostics"]).table_valued("value")
@@ -189,6 +216,11 @@ class SessionContextWindowService:
                 func.json_extract(details.c.value, "$.details.tool_tokens") > 0,
             )
         )
+        summary = exists(
+            select(1)
+            .select_from(details)
+            .where(func.json_extract(details.c.value, "$.code") == "summary_input_projection")
+        )
         async with self.database.engine.connect() as connection:
             query = (
                 select(contexts.c.snapshot_json)
@@ -196,6 +228,7 @@ class SessionContextWindowService:
                     contexts.c.session_id == session_id,
                     contexts.c.context_epoch == epoch,
                     contexts.c.invocation_id.not_in(nested_invocation_ids()),
+                    ~summary,
                 )
                 .order_by(contexts.c.ordinal.desc())
                 .limit(1)
@@ -209,13 +242,31 @@ class SessionContextWindowService:
         item = next(
             (item for item in observed.diagnostics if item.code == "context_token_estimate"), None
         )
-        return {
+        result: dict[str, Any] = {
             key: int(value)
             for key, value in (item.details.items() if item else [])
             if key in {"system_tokens", "tool_tokens", "response_format_tokens"}
             and isinstance(value, int)
             and value >= 0
         }
+        result["model_ref"] = observed.model_ref
+        calibration = next(
+            (
+                diagnostic.details.get("underestimate_ratio")
+                for diagnostic in observed.diagnostics
+                if diagnostic.code == "context_estimator_calibration"
+            ),
+            None,
+        )
+        if isinstance(calibration, (int, float)) and calibration >= 0:
+            result["estimate_error_ratio"] = calibration
+            return result
+        if observed.estimated_input_tokens and observed.usage.input_tokens is not None:
+            result["estimate_error_ratio"] = (
+                max(0, observed.usage.input_tokens - observed.estimated_input_tokens)
+                / observed.estimated_input_tokens
+            )
+        return result
 
     async def _project(
         self,
@@ -247,4 +298,14 @@ class SessionContextWindowService:
             publish=count_reference,
             max_snapshot_bytes=EXPANDED_INLINE_SNAPSHOT_BYTES,
         )
-        return projected
+        return (
+            await project_summary_index(
+                projected,
+                artifacts=self.artifacts,
+                session_id=session_id,
+                input_limit=limit,
+                overhead_tokens=overhead,
+            )
+            if policy.automatic_compression
+            else projected
+        )

@@ -8,7 +8,7 @@ from langchain_core.messages import AnyMessage, ToolMessage
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.context_artifacts import publish_context_artifact
-from zeekagent.domain.model_budgets import requested_output_tokens
+from zeekagent.domain.model_budgets import requested_input_capacity
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, content_digest
@@ -47,9 +47,7 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             if reference is not None:
                 return False
             binding = candidates[0]
-        limit = binding.profile.context_window_tokens - requested_output_tokens(
-            binding.profile, request.model_settings
-        )
+        limit = requested_input_capacity(binding.profile, request.model_settings)
         system = [request.system_message] if request.system_message is not None else []
         return estimate_input([system + list(messages)], {"tools": request.tools}).total <= limit
 

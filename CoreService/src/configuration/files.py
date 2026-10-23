@@ -10,6 +10,7 @@ from pydantic import Field, JsonValue, ValidationError, model_validator
 from yaml.events import AliasEvent
 from yaml.nodes import MappingNode, Node
 
+from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.providers import ProviderFileEntry
@@ -44,6 +45,11 @@ class ConfigurationDocument(StrictModel):
 
     @model_validator(mode="after")
     def provider_keys_match_names(self) -> Self:
+        if isinstance(self.settings.get("context"), dict):
+            original = self.settings["context"]
+            assert isinstance(original, dict)
+            policy = read_context_settings(original)
+            self.settings["context"] = policy.model_dump(mode="json", exclude_unset=True)
         for name, entry in self.providers.items():
             if name != entry.definition.name:
                 raise ValueError("Each provider key must match its definition name.")

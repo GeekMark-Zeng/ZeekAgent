@@ -134,6 +134,15 @@ class TaskHistoryContext(AgentMiddleware[AgentState[Any], Any]):
                 {
                     "development_id": development.id,
                     "goal": excerpt(development.goal, query, 1200),
+                    **(
+                        {
+                            "admitted_acceptance_criteria": cast(
+                                JsonValue, development.acceptance_criteria
+                            )
+                        }
+                        if development.acceptance_criteria
+                        else {}
+                    ),
                     "artifact_id": artifact.id,
                     "artifact_digest": artifact.digest,
                     "source_count": len(entries),

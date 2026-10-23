@@ -86,17 +86,11 @@ export const serviceSections: Record<string, SettingsSection[]> = {
         field(
           "context.automatic_compression",
           "Automatic compression",
-          "Summarize older context when the window fills up.",
-        ),
-        field(
-          "context.recent_turns",
-          "Recent turns to keep",
-          "Recent conversation turns retained without summarizing.",
+          "Prepare space for new evidence by compacting stable history when needed.",
         ),
       ],
       advancedTitle: "Advanced context settings",
       advanced: [
-        field("context.fact_boundary_turns", "Fact boundary turns"),
         field(
           "context.tool_preview_chars",
           "Tool preview length",

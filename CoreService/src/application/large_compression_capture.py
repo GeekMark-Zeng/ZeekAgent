@@ -8,7 +8,6 @@ from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.export_capture import BoundedReader
-from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.contexts import Context
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.manual_compression import CompressionCapture
@@ -21,6 +20,7 @@ from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.transactions import Database, Transaction
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_order import order_context_messages
+from zeekagent.runtime.context_plan import stable_prefix_boundary
 from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.summary_content import quoted_history_profile
 
@@ -67,9 +67,11 @@ async def capture_large(
             key = ("turn", row["turn_id"])
         last_owned = row["turn_id"] is not None
         groups.setdefault(key, []).append(row)
-    settings = ContextSettings.model_validate(configuration.context)
-    turns = list(dict.fromkeys(row["turn_id"] for row in records if row["role"] == "user"))
-    recent = set(turns[-settings.recent_turns :])
+    ordered = [row for group in groups.values() for row in group]
+    boundary = stable_prefix_boundary(
+        [(row["turn_id"], row["role"], row["status"]) for row in ordered]
+    )
+    retained_boundary_ids = {row["id"] for row in ordered[boundary:]}
     selected_groups, retained_ids = [], []
     selected_sources = []
     tokens_before = retained_tokens = 0
@@ -84,9 +86,7 @@ async def capture_large(
     assert configuration.model_binding is not None
     has_context = False
     for rows in groups.values():
-        retain = retain or any(
-            row["turn_id"] in recent or row["status"] != "completed" for row in rows
-        )
+        retain = retain or any(row["id"] in retained_boundary_ids for row in rows)
         values = await BoundedReader(transaction, TURN_BYTES).rows(
             message_view(session_id).where(history.messages.c.id.in_([row["id"] for row in rows]))
         )
@@ -112,7 +112,7 @@ async def capture_large(
     if not selected_sources:
         raise ServiceError(
             ErrorCode.INVALID_REQUEST,
-            "No complete turn prefix is older than the retained turns.",
+            "No completed turn precedes the current user input or unfinished work.",
             422,
         )
     return CompressionCapture(

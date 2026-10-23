@@ -25,7 +25,7 @@ const configuration = {
     execution_mode: "trusted_local",
     model_ref: "p1/fast-model",
     default_model_ref: "p1/service-model",
-    context: { automatic_compression: true, recent_turns: 20 },
+    context: { automatic_compression: true, tool_preview_chars: 2000 },
     memory: { automatic_extraction: false, retrieval_enabled: true },
   },
   source_layers: [

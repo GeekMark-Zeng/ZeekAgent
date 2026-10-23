@@ -1,4 +1,4 @@
-"""Turn tiers are soft targets; current input and complete groups stay protected."""
+"""Capacity forecasts are soft targets; current input and complete groups stay protected."""
 
 import pytest
 
@@ -10,27 +10,25 @@ def plan(groups, **limits):
     return partition_context(
         tuple(groups),
         current_turn_id="59",
-        input_limit=10000,
+        input_limit=9900,
         overhead_tokens=100,
-        output_reserve=100,
-        summary_output_limit=1000,
         settings=ContextSettings(),
         force=True,
         **limits,
     )
 
 
-def test_turn_tiers_count_user_turns_instead_of_messages():
+def test_manual_selection_uses_complete_groups_instead_of_fixed_turn_counts():
     groups = [
         ContextGroup(f"{turn}-{message}", (str(turn),), 20, user_input=message == 0)
         for turn in range(60)
         for message in range(3)
     ]
     result = plan(groups)
-    assert len(result.retained) == 20 * 3
-    assert len(result.summarized) == 40 * 3
-    assert len(result.fact_group_ids) == 10 * 3
-    assert all(int(group.turn_ids[0]) >= 40 for group in result.retained)
+    assert result.summarized
+    assert groups[-1] in result.retained
+    assert set(result.retained).isdisjoint(result.summarized)
+    assert set(result.retained) | set(result.summarized) == set(groups)
 
 
 def test_actual_budget_shortens_recent_window_without_splitting_groups_or_losing_current_input():
@@ -39,7 +37,7 @@ def test_actual_budget_shortens_recent_window_without_splitting_groups_or_losing
     assert result.blocked is None
     assert groups[0] in result.summarized and groups[-1] in result.retained
     assert len(result.retained) < 20
-    assert sum(group.tokens for group in result.retained) + result.summary_token_budget <= 9800
+    assert sum(group.tokens for group in result.retained) + result.estimated_summary_tokens <= 9800
     assert set(result.retained).isdisjoint(result.summarized)
     assert set(result.retained) | set(result.summarized) == set(groups)
 
@@ -60,10 +58,8 @@ def test_small_context_does_not_trigger_automatic_compression():
     result = partition_context(
         groups,
         current_turn_id="59",
-        input_limit=10000,
+        input_limit=9900,
         overhead_tokens=100,
-        output_reserve=100,
-        summary_output_limit=1000,
         settings=ContextSettings(),
     )
     assert result.retained == groups and result.summarized == () and result.blocked is None
@@ -85,8 +81,6 @@ def test_large_model_retains_context_above_the_removed_fixed_working_limit():
         current_turn_id="turn",
         input_limit=900000,
         overhead_tokens=4000,
-        output_reserve=0,
-        summary_output_limit=4096,
         settings=ContextSettings(),
     )
     assert result.blocked is None
@@ -94,7 +88,7 @@ def test_large_model_retains_context_above_the_removed_fixed_working_limit():
 
 
 @pytest.mark.parametrize("input_limit", [128000, 616000])
-def test_compression_starts_only_beyond_real_input_capacity(input_limit):
+def test_large_growth_prepares_space_near_real_input_capacity(input_limit):
     threshold = input_limit
     for delta in (-1, 0, 1):
         groups = (
@@ -107,16 +101,11 @@ def test_compression_starts_only_beyond_real_input_capacity(input_limit):
             current_turn_id="turn",
             input_limit=input_limit,
             overhead_tokens=400,
-            output_reserve=0,
-            summary_output_limit=4096,
             settings=ContextSettings(),
         )
         assert result.blocked is None
-        if delta <= 0:
-            assert result.retained == groups and result.summarized == ()
-        else:
-            assert result.summarized == (groups[0],)
-            assert result.retained == groups[1:]
+        assert result.summarized == (groups[0],)
+        assert result.retained == groups[1:]
 
 
 def test_current_coordinator_mail_is_protected_until_a_model_has_seen_it():
@@ -146,8 +135,6 @@ def test_model_relative_capacity_leaves_headroom_without_resummarizing(protected
         "current_turn_id": "turn",
         "input_limit": 100000,
         "overhead_tokens": 4000,
-        "output_reserve": 0,
-        "summary_output_limit": 4096,
         "settings": ContextSettings(),
     }
     initial = partition_context(groups, **options)
@@ -156,7 +143,7 @@ def test_model_relative_capacity_leaves_headroom_without_resummarizing(protected
     assert set(initial.retained) | set(initial.summarized) == set(groups)
     assert set(initial.retained).isdisjoint(initial.summarized)
     compacted = (
-        ContextGroup("new-summary", ("turn",), initial.summary_token_budget),
+        ContextGroup("new-summary", ("turn",), initial.estimated_summary_tokens, summary=True),
         *initial.retained,
     )
     repeated = partition_context(compacted, **options)
@@ -167,15 +154,13 @@ def test_model_relative_capacity_leaves_headroom_without_resummarizing(protected
 def test_protected_content_cannot_expand_past_the_model_input_limit():
     result = partition_context(
         (
-            ContextGroup("prior-summary", ("turn",), 4096),
+            ContextGroup("prior-summary", ("turn",), 4096, summary=True),
             ContextGroup("assignment", ("turn",), 85000, user_input=True),
             ContextGroup("latest-result", ("turn",), 2000),
         ),
         current_turn_id="turn",
         input_limit=90000,
         overhead_tokens=4000,
-        output_reserve=0,
-        summary_output_limit=4096,
         settings=ContextSettings(),
     )
     assert result.blocked == "protected_context_too_large" and result.summarized == ()
@@ -183,7 +168,7 @@ def test_protected_content_cannot_expand_past_the_model_input_limit():
 
 def test_protected_floor_and_prior_summary_exactly_fitting_window_do_not_repeat_compression():
     groups = (
-        ContextGroup("prior-summary", ("turn",), 500),
+        ContextGroup("prior-summary", ("turn",), 500, summary=True),
         ContextGroup("assignment", ("turn",), 85000, user_input=True),
         ContextGroup("latest-result", ("turn",), 500),
     )
@@ -192,8 +177,6 @@ def test_protected_floor_and_prior_summary_exactly_fitting_window_do_not_repeat_
         current_turn_id="turn",
         input_limit=90000,
         overhead_tokens=4000,
-        output_reserve=0,
-        summary_output_limit=4096,
         settings=ContextSettings(),
     )
     assert result.retained == groups and result.summarized == () and result.blocked is None

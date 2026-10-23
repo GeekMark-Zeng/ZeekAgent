@@ -70,7 +70,12 @@ class SessionContextWindow(StrictModel):
     tool_tokens: NonnegativeInt | None = None
     context_window_tokens: PositiveInt | None = None
     output_reserve_tokens: PositiveInt | None = None
-    compression_threshold_tokens: PositiveInt | None = None
+    input_capacity_tokens: PositiveInt | None = None
+    compression_threshold_tokens: NonnegativeInt | None = None
+    error_margin_tokens: NonnegativeInt | None = None
+    expected_growth_tokens: NonnegativeInt | None = None
+    compaction_recommended: bool = False
+    context_window_kind: Literal["shared", "input"] = "shared"
     remaining_tokens: NonnegativeInt | None = None
     automatic_compression: bool
     overhead_observed: bool = False

@@ -132,7 +132,7 @@ async def repair_check_sources(parent: "FileToolMiddleware", state: dict[str, An
     ]
     if not sources:
         return ""
-    from zeekagent.domain.context_compression import ContextSettings
+    from zeekagent.domain.context_compression import read_context_settings
 
     encoded = canonical_json(sources)
     header = (
@@ -146,10 +146,7 @@ async def repair_check_sources(parent: "FileToolMiddleware", state: dict[str, An
         "current ownership, isolation and receipt rules. Do not rerun an unchanged sufficient "
         "check just to obtain its source."
     )
-    if (
-        len(encoded)
-        <= ContextSettings.model_validate(parent.configuration.context).tool_preview_chars
-    ):
+    if len(encoded) <= read_context_settings(parent.configuration.context).tool_preview_chars:
         return header + encoded + guidance
     from zeekagent.application.artifacts import ArtifactService
     from zeekagent.application.context_artifacts import publish_context_artifact

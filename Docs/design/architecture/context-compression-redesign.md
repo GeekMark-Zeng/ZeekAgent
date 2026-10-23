@@ -1,5 +1,5 @@
 ---
-status: planned
+status: current
 reviewed: 2026-10-23
 ---
 
@@ -7,7 +7,7 @@ reviewed: 2026-10-23
 
 建议将 ZeekAgent 的上下文管理从“超过输入容量后，按最近轮数压缩旧消息”改为“保留当前任务状态和工作证据，先移除重复内容，再按增量压缩稳定历史”。目标是让同一个窗口容纳更多有用信息，减少重复读取、摘要调用和恢复歧义，而不是只把界面的可用容量数字变大。
 
-本文是待实施方案。2026-10-23 仅检查源码、当前运行配置及匿名聚合用量，没有修改运行代码、模型参数、开发数据库或工作区项目源码。当前行为仍以源码和[当前上下文实现](../../implementation/core-service/context-and-storage.md)为准；本文不代表优化已经生效。
+2026-10-23 已实施统一容量、预测触发、完整稳定组、增量摘要与来源恢复，并清理旧轮数设置。当前代码与参数以[实现说明](../../implementation/core-service/context-compression.md)为准，结果见[验收记录](../../verification/core-service/context-compression-2026-10-23.md)。本文保留问题调查和设计取舍；真实长任务多轮性能对比、工具契约增长预测、后台预生成及输入优先分配尚未实施，不能把规划写成已测收益。
 
 遵循[可复用 Agent 架构](create-zeek-agent.md)：继续使用 LangChain/LangGraph，不引入 Deep Agents SDK，不新增任务 Token 配额、运行总时限或固定专家流水线。权限、文件归属、隔离、质量门禁和副作用恢复仍由现有执行服务负责。
 

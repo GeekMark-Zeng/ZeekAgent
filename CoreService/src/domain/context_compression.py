@@ -1,5 +1,7 @@
 """Context compression policy independent of provider and persistence implementations."""
 
+from typing import Any
+
 from pydantic import Field, model_validator
 
 from zeekagent.domain.models import PositiveInt, StrictModel
@@ -7,17 +9,20 @@ from zeekagent.domain.models import PositiveInt, StrictModel
 
 class ContextSettings(StrictModel):
     automatic_compression: bool = True
-    recent_turns: PositiveInt = 20
-    fact_boundary_turns: PositiveInt = 50
     summary_model_ref: str | None = Field(default=None, min_length=1)
     tool_preview_chars: PositiveInt = 2000
     preview_ttl_seconds: PositiveInt = 1800
 
-    @model_validator(mode="after")
-    def tier_order(self) -> "ContextSettings":
-        if self.fact_boundary_turns <= self.recent_turns:
-            raise ValueError("The fact boundary must be older than the recent-turn window.")
-        return self
+
+def read_context_settings(value: Any) -> ContextSettings:
+    """Read old snapshots without exposing retired knobs on public update contracts."""
+    if isinstance(value, dict):
+        value = {
+            key: item
+            for key, item in value.items()
+            if key not in {"recent_turns", "fact_boundary_turns"}
+        }
+    return ContextSettings.model_validate(value)
 
 
 class SummaryFact(StrictModel):

@@ -9,6 +9,7 @@ from pydantic import ConfigDict, Field, StrictBool, field_validator, model_valid
 
 from zeekagent.domain.cloud_identity import CloudIdentityOptions, secret_identity
 from zeekagent.domain.configuration import ResourceSource, WriteScope
+from zeekagent.domain.model_capacity import WindowKind, input_capacity
 from zeekagent.domain.model_wrappers import KalibrOptions, SpendGuardOptions
 from zeekagent.domain.models import Diagnostic, PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.oci import OCIOptions
@@ -52,8 +53,8 @@ def http_api_url(value: str) -> str:
 class ModelProfile(StrictModel):
     name: NonemptyString
     context_window_tokens: PositiveInt = Field(
-        description="Shared input/output capacity; the declared output capacity is reserved "
-        "before dispatch.",
+        description="Declared context capacity. context_window_kind identifies whether output "
+        "shares this window or the value is an independent input limit.",
     )
     max_output_tokens: PositiveInt = Field(
         description="Declared output capacity used directly while application token quotas "
@@ -61,6 +62,12 @@ class ModelProfile(StrictModel):
     )
     vision: StrictBool = Field(
         description="User-declared image input capability; overrides static integration metadata."
+    )
+    context_window_kind: WindowKind = Field(
+        default="shared",
+        exclude_if=lambda value: value == "shared",
+        description="Whether context_window_tokens includes output or is an independent input "
+        "limit. Unknown capabilities retain conservative shared-window semantics.",
     )
     tool_calling: StrictBool
     structured_output: StrictBool
@@ -97,16 +104,15 @@ class ModelProfile(StrictModel):
 
     @model_validator(mode="after")
     def capacity_leaves_room_for_input(self) -> Self:
-        if self.context_window_tokens <= self.max_output_tokens:
-            raise ValueError(
-                "The context window must exceed max_output_tokens to leave room for input."
-            )
+        input_capacity(self.context_window_tokens, self.max_output_tokens, self.context_window_kind)
         return self
 
     @property
     def input_token_limit(self) -> int:
         """Minimum input allowance when requesting the full output capability."""
-        return self.context_window_tokens - self.max_output_tokens
+        return input_capacity(
+            self.context_window_tokens, self.max_output_tokens, self.context_window_kind
+        )
 
 
 class EmbeddingProfile(StrictModel):

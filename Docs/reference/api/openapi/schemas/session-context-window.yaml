@@ -66,13 +66,45 @@ SessionContextWindow:
       - type: 'null'
       default: null
       title: Output Reserve Tokens
-    compression_threshold_tokens:
+    input_capacity_tokens:
       anyOf:
       - minimum: 1
         type: integer
       - type: 'null'
       default: null
+      title: Input Capacity Tokens
+    compression_threshold_tokens:
+      anyOf:
+      - minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
       title: Compression Threshold Tokens
+    error_margin_tokens:
+      anyOf:
+      - minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      title: Error Margin Tokens
+    expected_growth_tokens:
+      anyOf:
+      - minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      title: Expected Growth Tokens
+    compaction_recommended:
+      default: false
+      title: Compaction Recommended
+      type: boolean
+    context_window_kind:
+      default: shared
+      enum:
+      - shared
+      - input
+      title: Context Window Kind
+      type: string
     remaining_tokens:
       anyOf:
       - minimum: 0

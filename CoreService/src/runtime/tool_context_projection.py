@@ -3,10 +3,12 @@
 from collections.abc import Awaitable, Callable
 
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
+from pydantic import JsonValue
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.runtime.review_read_context import ReadPage, read_pages
 from zeekagent.runtime.tool_previews import ToolPreview, project_tool_previews
 
 MAX_INLINE_FILE_PAGE_CHARS = 8192
@@ -99,4 +101,44 @@ async def project_tool_messages(
         )
         projected.extend(values)
         previews.extend(details)
+    retained: dict[str, ReadPage] = {}
+    for page in reversed(read_pages(projected)):
+        anchor = retained.setdefault(page.identity, page)
+        if anchor is page:
+            continue
+        message = projected[page.index]
+        assert isinstance(message, ToolMessage) and isinstance(message.content, str)
+        reference: dict[str, JsonValue] = {
+            "path": page.path,
+            "digest": page.digest,
+            "lines": [page.start, page.end],
+            "retained_read_tool_call_id": anchor.call_id,
+            "notice": "Identical page remains in the referenced tool result. "
+            "The original bytes are also recoverable with read_artifact.",
+        }
+        # Avoid producing an artifact or a larger input for short duplicate pages.
+        if len(message.content) <= len(canonical_json(reference)) + 128:
+            continue
+        artifact_id = await publish(message)
+        content = canonical_json({**reference, "artifact_id": artifact_id})
+        detail = ToolPreview(
+            message.id, message.tool_call_id, artifact_id, len(message.content), len(content)
+        )
+        projected[page.index] = message.model_copy(
+            update={
+                "content": content,
+                "additional_kwargs": {
+                    **message.additional_kwargs,
+                    "zeek_tool_preview": {
+                        "artifact_id": artifact_id,
+                        "original_chars": detail.original_chars,
+                        "retained_chars": detail.retained_chars,
+                        "projection_digest": content_digest(content),
+                        "structured": True,
+                        "kind": "duplicate_read",
+                    },
+                },
+            }
+        )
+        previews.append(detail)
     return projected, previews

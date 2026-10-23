@@ -93,14 +93,6 @@ export function WorkspaceSummary({
             <dd data-no-i18n>{enabledLabel(context.automatic_compression)}</dd>
           </div>
           <div>
-            <dt>Recent turns kept in full</dt>
-            <dd>
-              {typeof context.recent_turns === "number"
-                ? context.recent_turns
-                : t("Not reported")}
-            </dd>
-          </div>
-          <div>
             <dt>Memory retrieval</dt>
             <dd data-no-i18n>{enabledLabel(memory.retrieval_enabled)}</dd>
           </div>

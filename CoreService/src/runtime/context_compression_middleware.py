@@ -1,44 +1,60 @@
-"""Compress complete native message groups using managed summaries and immutable artifacts."""
+"""Forecast pressure and replace only stable source-bound history segments."""
 
 from collections.abc import Awaitable, Callable
-from typing import Any
+from math import isfinite
+from typing import Any, NotRequired
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from langchain.agents.middleware.types import ExtendedModelResponse
-from langchain_core.messages import (
-    AIMessage,
-    AnyMessage,
-    HumanMessage,
-    ToolMessage,
-    message_to_dict,
-)
-from langchain_core.messages.utils import count_tokens_approximately
+from langchain_core.exceptions import ContextOverflowError
+from langchain_core.messages import AnyMessage
 
 from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.context_artifacts import publish_context_artifact
-from zeekagent.application.context_summaries import register_summary
-from zeekagent.domain.context_compression import ContextSettings
+from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.contexts import ContextSource
-from zeekagent.domain.model_budgets import requested_output_tokens
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.model_budgets import requested_input_capacity
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import Run, RunConfiguration
-from zeekagent.domain.serialization import canonical_json, content_digest, new_id
+from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.persistence.task_constraints import read_scope, scope_id
+from zeekagent.runtime.context_groups import identify_groups, observed_summary_ratio
 from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
-from zeekagent.runtime.context_partition import ContextGroup, partition_context, protected_message
+from zeekagent.runtime.context_partition import partition_context
 from zeekagent.runtime.context_records import context_records
+from zeekagent.runtime.context_segments import ContextSegments
 from zeekagent.runtime.context_state_update import replace_model_context
+from zeekagent.runtime.context_summary_index import project_summary_index
 from zeekagent.runtime.context_summary_projection import restore_summary_sources
 from zeekagent.runtime.live_compression import adopt_manual_summary
 from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.reasoning_projection import stateless_reasoning_projection
 from zeekagent.runtime.summary_capacity import summary_input_capacity
-from zeekagent.runtime.summary_chunks import SummaryChunk, combine_sources, summary_chunks
+from zeekagent.runtime.summary_chunks import combine_sources
 from zeekagent.runtime.summary_content import quoted_summary_message
 from zeekagent.runtime.summary_recovery import SummaryGenerationFailure
 from zeekagent.runtime.summary_runner import SummaryRunner
 
 
-class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
+class CompressionState(AgentState[Any]):
+    zeek_context_failed_plans: NotRequired[list[str]]
+    zeek_context_estimation_errors: NotRequired[dict[str, float]]
+
+
+def response_schema(value: Any) -> Any:
+    if value is None or isinstance(value, (dict, type)):
+        return value
+    schema = getattr(value, "schema", None)
+    if schema is not None:
+        return schema
+    specification = getattr(value, "schema_spec", None)
+    return getattr(specification, "json_schema", None)
+
+
+class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
+    state_schema = CompressionState
+
     def __init__(
         self,
         artifacts: ArtifactService,
@@ -49,7 +65,10 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
     ) -> None:
         self.artifacts, self.run, self.configuration = artifacts, run, configuration
         self.observer, self.runner = observer, runner
-        self.settings = ContextSettings.model_validate(configuration.context)
+        self.settings = read_context_settings(configuration.context)
+        self.segments = ContextSegments(
+            artifacts, run, configuration, observer.invocation_id, runner
+        )
 
     async def awrap_model_call(
         self,
@@ -64,9 +83,18 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             (index for index, item in enumerate(candidates) if item.model_ref == reference), 0
         )
         binding = candidates[candidate_index]
-        limit = binding.profile.context_window_tokens - requested_output_tokens(
-            binding.profile, request.model_settings
-        )
+        saved_errors = request.state.get("zeek_context_estimation_errors")
+        if isinstance(saved_errors, dict):
+            for model_ref, value in saved_errors.items():
+                if (
+                    isinstance(model_ref, str)
+                    and isinstance(value, (int, float))
+                    and isfinite(value)
+                    and value >= 0
+                    and model_ref not in self.observer.input_estimation_errors
+                ):
+                    self.observer.input_estimation_errors[model_ref] = value
+        limit = requested_input_capacity(binding.profile, request.model_settings)
         self.observer.context_diagnostics = [
             item
             for item in self.observer.context_diagnostics
@@ -75,6 +103,9 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 "protected_context_too_large",
                 "context_compression_deferred",
                 "context_reasoning_projection",
+                "context_compaction_plan",
+                "context_compressed",
+                "context_compaction_no_gain",
             }
         ]
         messages, projection = stateless_reasoning_projection(list(request.messages), binding)
@@ -82,236 +113,243 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             self.observer.context_diagnostics.append(projection)
         overhead = estimate_input(
             [[request.system_message] if request.system_message is not None else []],
-            {"tools": request.tools},
+            {"tools": request.tools, "response_format": response_schema(request.response_format)},
         ).total
         async with self.artifacts.database.engine.connect() as connection:
             records = await context_records(
                 connection, self.run.session_id, self.configuration.context_epoch
             )
+            scope = await read_scope(connection, scope_id(self.run))
+        scope_version = (scope.sequence, scope.revision) if scope else None
         messages = await restore_summary_sources(
             list(messages),
             artifacts=self.artifacts,
             session_id=self.run.session_id,
             observer=self.observer,
+            context_epoch=self.configuration.context_epoch,
+            records=records,
         )
         messages = await adopt_manual_summary(
             self.artifacts, self.run, self.configuration, self.observer, records, messages
         )
-
-        updates: dict[str, Any] = {}
-
-        async def dispatch(
-            projected: list[AnyMessage],
-        ) -> ModelResponse[Any] | ExtendedModelResponse[Any]:
-            response = await handler(request.override(messages=projected))
-            return (
-                replace_model_context(response, projected, updates=updates)
-                if projected != request.messages or updates
-                else response
+        if self.settings.automatic_compression:
+            messages = await project_summary_index(
+                messages,
+                artifacts=self.artifacts,
+                session_id=self.run.session_id,
+                input_limit=limit,
+                overhead_tokens=overhead,
             )
-
-        estimated = estimate_input([list(messages)], {}).total + overhead
-        if not self.settings.automatic_compression or estimated <= limit:
-            return await dispatch(list(messages))
-        groups: list[list[AnyMessage]] = []
-        for message in messages:
-            if (
-                isinstance(message, ToolMessage)
-                and groups
-                and (isinstance(groups[-1][0], AIMessage) and groups[-1][0].tool_calls)
-            ):
-                groups[-1].append(message)
-            else:
-                groups.append([message])
-        identities = []
-        sources: dict[str, list[ContextSource]] = {}
-        for index, group in enumerate(groups):
-            key = str(index)
-            ids = [self.observer.source_aliases.get(item.id or "", item.id) for item in group]
-            known = [records[identifier] for identifier in ids if identifier in records]
-            references = [
-                ContextSource(id=item.id, version=item.version, digest=item.content_digest)
-                for item in known
-            ]
-            for identifier in ids:
-                references.extend(self.observer.input_source_groups.get(identifier or "", []))
-            sources[key] = list(
-                {(item.id, item.version, item.digest): item for item in references}.values()
-            )
-            turn_ids = tuple(
-                dict.fromkeys(
-                    records[item.id].turn_id or self.run.turn_id
-                    for item in sources[key]
-                    if item.id in records
-                )
-            )
-            identities.append(
-                ContextGroup(
-                    key=key,
-                    turn_ids=turn_ids or (self.run.turn_id,),
-                    tokens=estimate_input([list(group)], {}).total,
-                    user_input=protected_message(group[0], messages),
-                )
-            )
+        saved_failed = request.state.get("zeek_context_failed_plans")
+        failed = (
+            [value for value in saved_failed if isinstance(value, str)]
+            if isinstance(saved_failed, list)
+            else []
+        )
+        estimated_before = estimate_input([list(messages)], {}).total + overhead
         summary_binding = self.configuration.summary_binding or binding
         summary_fallbacks = (
             self.configuration.summary_fallback_bindings
             if self.configuration.summary_binding
             else candidates[candidate_index + 1 :]
         )
-        plan = partition_context(
-            tuple(identities),
-            current_turn_id=self.run.turn_id,
-            input_limit=limit,
-            overhead_tokens=overhead,
-            output_reserve=0,
-            summary_output_limit=summary_binding.profile.max_output_tokens,
-            settings=self.settings,
-        )
-        if plan.blocked:
-            self.observer.context_diagnostics.append(
-                Diagnostic(
-                    code=plan.blocked,
-                    severity="error",
-                    message="The protected conversation cannot fit the declared model input limit.",
+
+        async def verify_sources(sources: list[ContextSource]) -> None:
+            async with self.artifacts.database.engine.connect() as connection:
+                current = await context_records(
+                    connection, self.run.session_id, self.configuration.context_epoch
                 )
-            )
-            raise ContextInputLimit(
-                binding.model_ref, sum(item.tokens for item in identities) + overhead, limit
-            )
-        if not plan.summarized:
-            return await dispatch(list(messages))
-        selected = [message for group in plan.summarized for message in groups[int(group.key)]]
-        references = list(
-            {
-                (item.id, item.version, item.digest): item
-                for group in plan.summarized
-                for item in sources[group.key]
-            }.values()
-        )
-        # Splitting quoted data never splits an executable tool-call/result sequence.
-        width = summary_input_capacity([summary_binding, *summary_fallbacks])
-        if width < 1:
-            raise ContextInputLimit(summary_binding.model_ref, 1, max(0, width))
-        chunks = summary_chunks(
-            [
-                SummaryChunk(
-                    canonical_json(
-                        {
-                            "id": group.key,
-                            "retain_as_structured_facts": group.key in plan.fact_group_ids,
-                            "messages": [
-                                (quoted_summary_message(item, sources[group.key], records))
-                                for item in groups[int(group.key)]
-                            ],
-                        }
+                live_scope = await read_scope(connection, scope_id(self.run))
+            if (
+                (live_scope.sequence, live_scope.revision) if live_scope else None
+            ) != scope_version:
+                raise SteeringBoundary()
+            if any(
+                source.id not in current
+                or (current[source.id].version, current[source.id].content_digest)
+                != (source.version, source.digest)
+                for source in sources
+            ):
+                raise ServiceError(
+                    ErrorCode.VERSION_CONFLICT,
+                    "Context sources changed while preparing compression; preserve the checkpoint.",
+                    409,
+                )
+
+        async def compact(*, force: bool = False) -> bool:
+            nonlocal messages
+            made_progress = False
+            attempted: set[str] = set()
+            while True:
+                groups, identities, sources = identify_groups(
+                    messages,
+                    records,
+                    self.observer.source_aliases,
+                    self.observer.input_source_groups,
+                    self.run.turn_id,
+                )
+                plan = partition_context(
+                    identities,
+                    current_turn_id=self.run.turn_id,
+                    input_limit=limit,
+                    overhead_tokens=overhead,
+                    settings=self.settings,
+                    force=force,
+                    estimated_summary_ratio=observed_summary_ratio(messages),
+                    estimate_error_ratio=self.observer.input_estimation_errors.get(
+                        binding.model_ref
                     ),
-                    sources[group.key],
                 )
-                for group in plan.summarized
-            ],
-            width * 2,
-        )
-        summaries = []
-        summary_sources = []
-        try:
-            for index, chunk in enumerate(chunks):
-                result = await self.runner.summarize(
-                    [
-                        HumanMessage(
-                            content=f"History segment {index + 1}/{len(chunks)}:\n{chunk.text}"
+                if plan.pressure:
+                    self.observer.context_diagnostics = [
+                        item
+                        for item in self.observer.context_diagnostics
+                        if item.code != "context_compaction_plan"
+                    ]
+                    self.observer.context_diagnostics.append(plan.pressure.diagnostic())
+                if plan.blocked:
+                    raise ContextInputLimit(
+                        binding.model_ref,
+                        estimate_input([list(messages)], {}).total + overhead,
+                        limit,
+                    )
+                if not plan.summarized:
+                    return made_progress
+                fingerprint = content_digest(
+                    {
+                        "sources": [
+                            source.model_dump(mode="json")
+                            for group in plan.summarized
+                            for source in sources[group.key]
+                        ],
+                        "model": binding.model_ref,
+                        "limit": limit,
+                    }
+                )
+                if fingerprint in attempted or (fingerprint in failed and not force):
+                    return made_progress
+                attempted.add(fingerprint)
+                width = summary_input_capacity([summary_binding, *summary_fallbacks])
+                if width < 1:
+                    raise ContextInputLimit(summary_binding.model_ref, 1, max(0, width))
+                selected = {group.key for group in plan.summarized}
+                projected: list[AnyMessage] = []
+                all_sources: list[ContextSource] = []
+                new_artifacts: list[str] = []
+                index = 0
+                while index < len(groups):
+                    if str(index) not in selected:
+                        projected.extend(groups[index])
+                        index += 1
+                        continue
+                    segment: list[AnyMessage] = []
+                    source_sets: list[list[ContextSource]] = []
+                    while index < len(groups) and str(index) in selected:
+                        segment.extend(groups[index])
+                        source_sets.append(sources[str(index)])
+                        index += 1
+                    references = combine_sources(source_sets)
+                    text = canonical_json(
+                        [quoted_summary_message(item, references, records) for item in segment]
+                    )
+                    old_tokens = estimate_input([list(segment)], {}).total
+                    try:
+                        summary = await self.segments.summarize(
+                            text,
+                            references,
+                            binding=summary_binding,
+                            fallbacks=summary_fallbacks,
+                            width=width,
+                            replacement_tokens=old_tokens,
                         )
-                    ],
-                    chunk.sources,
-                    binding=summary_binding,
-                    fallbacks=summary_fallbacks,
-                )
-                summaries.append(result)
-                summary_sources.append(chunk.sources)
-            while len(summaries) > 1:
-                reduced = []
-                reduced_sources = []
-                for offset in range(0, len(summaries), 2):
-                    pair = summaries[offset : offset + 2]
-                    paired_sources = combine_sources(summary_sources[offset : offset + 2])
-                    reduced_sources.append(paired_sources)
-                    if len(pair) == 1:
-                        reduced.extend(pair)
-                    else:
-                        reduced.append(
-                            await self.runner.summarize(
-                                [item.message for item in pair],
-                                paired_sources,
-                                binding=summary_binding,
-                                fallbacks=summary_fallbacks,
+                    except SummaryGenerationFailure:
+                        failed.append(fingerprint)
+                        if estimate_input([list(messages)], {}).total + overhead > limit or force:
+                            raise
+                        self.observer.context_diagnostics.append(
+                            Diagnostic(
+                                code="context_compression_deferred",
+                                severity="warning",
+                                message="Summary unavailable; keep the input that still fits.",
                             )
                         )
-                summaries = reduced
-                summary_sources = reduced_sources
-        except SummaryGenerationFailure as error:
-            raise ContextInputLimit(binding.model_ref, estimated, limit) from error
-        summary = summaries[0]
-        projected = [
-            summary.message,
-            *[message for group in plan.retained for message in groups[int(group.key)]],
-        ]
-        estimate = estimate_input([list(projected)], {}).total + overhead
-        if estimate > limit:
-            raise ContextInputLimit(binding.model_ref, estimate, limit)
-        identifier = new_id("summary")
-        artifact = await publish_context_artifact(
-            self.artifacts,
-            self.run,
-            self.observer.invocation_id,
-            content_digest(
-                {
-                    "input": [item.model_dump(mode="json") for item in selected],
-                    "format": "zeek.context-summary/2",
-                    "summary": summary.document.model_dump(mode="json"),
-                }
-            ),
-            canonical_json(
-                {
-                    "document": summary.document.model_dump(mode="json"),
-                    "sources": [item.model_dump(mode="json") for item in references],
-                    "message": message_to_dict(summary.message.model_copy(update={"id": None})),
-                }
-            ).encode("utf-8"),
-            "summary",
-        )
-        await register_summary(
-            self.artifacts.database,
-            artifact,
-            self.run,
-            self.observer.invocation_id,
-            self.configuration.context_epoch,
-            references,
-        )
-        projected[0] = summary.message.model_copy(
-            update={
-                "id": identifier,
-                "additional_kwargs": {
-                    **summary.message.additional_kwargs,
-                    "zeek_summary_artifact": artifact.id,
-                },
+                        return made_progress
+                    if estimate_input([[summary]], {}).total >= old_tokens:
+                        projected.extend(segment)
+                        continue
+                    await verify_sources(references)
+                    self.observer.input_source_groups[summary.id or ""] = references
+                    projected.append(summary)
+                    new_artifacts.append(summary.additional_kwargs["zeek_summary_artifact"])
+                    all_sources.extend(references)
+                after = estimate_input([list(projected)], {}).total + overhead
+                before = estimate_input([list(messages)], {}).total + overhead
+                if after >= before:
+                    failed.append(fingerprint)
+                    self.observer.context_diagnostics.append(
+                        Diagnostic(
+                            code="context_compaction_no_gain",
+                            severity="warning",
+                            message="Summary did not reduce input; retain original evidence.",
+                        )
+                    )
+                    return made_progress
+                messages = projected
+                made_progress = True
+                self.observer.context_diagnostics.append(
+                    Diagnostic(
+                        code="context_compressed",
+                        severity="info",
+                        message="Stable source-bound segments replaced complete history groups.",
+                        details={
+                            "artifact_id": new_artifacts[0] if len(new_artifacts) == 1 else None,
+                            "source_message_ids": [source.id for source in all_sources],
+                            "input_tokens_before": before,
+                            "input_tokens_after": after,
+                            "max_input_tokens": limit,
+                            "artifact_ids": [
+                                message.additional_kwargs["zeek_summary_artifact"]
+                                for message in projected
+                                if message.additional_kwargs.get("zeek_summary_artifact")
+                            ],
+                        },
+                    )
+                )
+                if after <= limit:
+                    return True
+                # Continue only with new eligible sources; no repeated summary-of-summary.
+                force = False
+
+        async def dispatch() -> ModelResponse[Any] | ExtendedModelResponse[Any]:
+            measured = estimate_input([list(messages)], {}).total + overhead
+            if measured > limit:
+                raise ContextInputLimit(binding.model_ref, measured, limit)
+            response = await handler(request.override(messages=messages))
+            updates = {
+                "zeek_context_failed_plans": list(dict.fromkeys(failed))[-8:],
+                "zeek_context_estimation_errors": dict(self.observer.input_estimation_errors),
             }
-        )
-        self.observer.input_source_groups[identifier] = references
-        self.observer.context_diagnostics.append(
-            Diagnostic(
-                code="context_compressed",
-                severity="info",
-                message="Complete historical groups were replaced by a native structured summary.",
-                details={
-                    "artifact_id": artifact.id,
-                    "source_message_ids": [item.id for item in references],
-                    "summary_tokens": int(count_tokens_approximately([projected[0]])),
-                    "fact_group_ids": list(plan.fact_group_ids),
-                    "max_input_tokens": limit,
-                    "input_tokens_before": sum(item.tokens for item in identities) + overhead,
-                    "input_tokens_after": estimate,
-                },
+            return replace_model_context(response, messages, updates=updates)
+
+        if self.settings.automatic_compression:
+            await compact()
+        try:
+            return await dispatch()
+        except (ContextOverflowError, ContextInputLimit):
+            if not self.settings.automatic_compression:
+                raise
+            before_retry = estimate_input([list(messages)], {}).total + overhead
+            if not await compact(force=True):
+                raise
+            if estimate_input([list(messages)], {}).total + overhead >= before_retry:
+                raise
+            self.observer.context_diagnostics.append(
+                Diagnostic(
+                    code="context_overflow_repacked",
+                    severity="warning",
+                    message="Retrying one model request after source-verified input reduction; "
+                    "no completed tools are replayed.",
+                    details={"original_input_tokens": estimated_before},
+                )
             )
-        )
-        response = await handler(request.override(messages=projected))
-        return replace_model_context(response, projected, updates=updates)
+            return await dispatch()

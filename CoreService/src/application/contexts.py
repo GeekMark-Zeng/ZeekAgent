@@ -5,6 +5,7 @@ from sqlalchemy import insert, select, update
 from zeekagent.domain.contexts import Context, ContextHistoryPage, ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.model_budgets import OutputBudgetPolicy
+from zeekagent.domain.model_capacity import input_capacity
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.runs import CheckpointRef, RunConfiguration, Usage
@@ -152,7 +153,9 @@ class ContextService:
                 else [],
                 input_digest=input_digest,
                 estimated_input_tokens=estimated_tokens,
-                max_input_tokens=profile.context_window_tokens - output_budget
+                max_input_tokens=input_capacity(
+                    profile.context_window_tokens, output_budget, profile.context_window_kind
+                )
                 if profile is not None and output_budget is not None
                 else None,
                 context_window_tokens=profile.context_window_tokens

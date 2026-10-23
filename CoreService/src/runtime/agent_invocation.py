@@ -18,7 +18,7 @@ from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.agent_reports import AnalysisReport
 from zeekagent.domain.agent_tasks import AgentTask
-from zeekagent.domain.context_compression import ContextSettings
+from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Invocation
 from zeekagent.domain.models import Diagnostic, Limits
@@ -286,9 +286,7 @@ class ObservedAgentInvocation:
                                 run,
                                 observer,
                                 configuration.context_epoch,
-                                ContextSettings.model_validate(
-                                    configuration.context
-                                ).tool_preview_chars,
+                                read_context_settings(configuration.context).tool_preview_chars,
                                 configuration=configuration,
                             )
                         ]

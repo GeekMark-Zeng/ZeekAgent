@@ -157,5 +157,9 @@ async def test_large_preview_does_not_bypass_retained_or_per_turn_limits(
         config["settings"]["context"]["recent_turns"] = 20
         path.write_text(json.dumps(config))
     response = await client.post(url, json=body, headers=headers)
-    assert response.status_code == (413 if boundary == "turn_size" else 422), response.text
-    assert calls == []
+    assert response.status_code == (413 if boundary == "turn_size" else 200), response.text
+    if boundary == "turn_size":
+        assert calls == []
+    else:
+        assert response.json()["preview"]["source_message_ids"]
+        assert calls

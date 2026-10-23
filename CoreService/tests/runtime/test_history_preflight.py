@@ -54,7 +54,7 @@ async def test_raw_history_overflow_respects_compression_and_current_input(execu
     final = await runs.get(second.id)
     if scenario in {"automatic", "recent_overflow"}:
         assert final.status == "succeeded", final
-        assert len(requests) > 3
+        assert len(requests) == 3
         assert "Original decision retained" in json.dumps(requests[-1]["messages"])
         assert "Original " * 100 not in json.dumps(requests[-1]["messages"])
         observed = await ContextService(runs.database).get(session_id=session)

@@ -27,7 +27,7 @@ from zeekagent.application.runs import RunService
 from zeekagent.application.workflow_questions import publish_questions as publish_workflow_questions
 from zeekagent.application.workflow_versions import WorkflowVersionService
 from zeekagent.config import AppSettings
-from zeekagent.domain.context_compression import ContextSettings
+from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.pipeline import PipelineSettings
@@ -355,9 +355,7 @@ class RunDriver:
                                     run,
                                     observer,
                                     configuration.context_epoch,
-                                    ContextSettings.model_validate(
-                                        configuration.context
-                                    ).tool_preview_chars,
+                                    read_context_settings(configuration.context).tool_preview_chars,
                                     configuration=configuration,
                                 )
                             ]

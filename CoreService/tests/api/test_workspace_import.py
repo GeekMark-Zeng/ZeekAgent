@@ -66,7 +66,7 @@ async def test_all_six_categories_import_as_data_and_disabled_declarations(
     target_root, destination = target
     (root / ".zeek" / "workflows").mkdir(parents=True)
     (root / ".zeek" / "config.yaml").write_text(
-        "settings:\n  context: {recent_turns: 12}\n", encoding="utf-8"
+        "settings:\n  context: {tool_preview_chars: 1200}\n", encoding="utf-8"
     )
     (root / ".zeek" / "workflows" / "approval.yaml").write_text(
         yaml.safe_dump(approval_document), encoding="utf-8"
@@ -134,9 +134,9 @@ async def test_all_six_categories_import_as_data_and_disabled_declarations(
     assert job.result.imported_counts == dict.fromkeys(selection, 1)
     assert (
         yaml.safe_load((target_root / ".zeek" / "config.yaml").read_text())["settings"]["context"][
-            "recent_turns"
+            "tool_preview_chars"
         ]
-        == 12
+        == 1200
     )
     skills = (await client.get("/api/v1/skills", params={"workspace_id": destination})).json()[
         "items"
@@ -277,20 +277,22 @@ async def test_destination_configuration_change_after_admission_is_preserved(
     destination_root, destination = target
     (root / ".zeek").mkdir()
     (root / ".zeek" / "config.yaml").write_text(
-        "settings:\n  context: {recent_turns: 12}\n", encoding="utf-8"
+        "settings:\n  context: {tool_preview_chars: 1200}\n", encoding="utf-8"
     )
     archive = await export_source(app, client, source_id, ["configuration"])
     assert (await accept(client, destination, archive, ["configuration"])).status_code == 202
     (destination_root / ".zeek").mkdir()
     target_path = destination_root / ".zeek" / "config.yaml"
-    target_path.write_text("settings:\n  context: {recent_turns: 24}\n", encoding="utf-8")
+    target_path.write_text("settings:\n  context: {tool_preview_chars: 2400}\n", encoding="utf-8")
     lease = await app.state.jobs.claim_next({"workspace_import"})
     from zeekagent.domain.errors import ServiceError
 
     with pytest.raises(ServiceError) as conflict:
         await app.state.workspace_imports.execute(lease)
     assert conflict.value.status_code == 409
-    assert yaml.safe_load(target_path.read_text())["settings"]["context"]["recent_turns"] == 24
+    assert (
+        yaml.safe_load(target_path.read_text())["settings"]["context"]["tool_preview_chars"] == 2400
+    )
 
 
 async def test_all_workflow_node_types_import_without_activating_or_binding_external_models(

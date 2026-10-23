@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncIterator, Awaitable, Callable
 
-from langchain_core.messages import AnyMessage, BaseMessage, HumanMessage
+from langchain_core.messages import BaseMessage, HumanMessage
 
 from zeekagent.application.large_compression_capture import selected_fragments
 from zeekagent.domain.context_compression import ConversationSummary
@@ -12,9 +12,9 @@ from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.runs import Usage
 from zeekagent.persistence.transactions import Database
 from zeekagent.runtime.job_models import StructuredJobModel
-from zeekagent.runtime.native_summary import NativeSummary, summarize_prefix
+from zeekagent.runtime.native_summary import NativeSummary, combine_summaries, summarize_prefix
 from zeekagent.runtime.summary_capacity import SUMMARY_INSTRUCTIONS, summary_input_capacity
-from zeekagent.runtime.summary_chunks import SummaryChunk, summary_chunks
+from zeekagent.runtime.summary_chunks import pack_summary_fragments, token_fragments
 
 
 async def generate_summary(
@@ -62,55 +62,24 @@ async def generate_summary(
                 ErrorCode.DEPENDENCY_UNAVAILABLE, "Frozen history requires a database reader.", 503
             )
         summaries.append(
-            await reduce_fragments(selected_fragments(database, frozen, width), handler)
-        )
-    for chunk in summary_chunks([SummaryChunk(frozen.selected_text, frozen.sources)], width):
-        summaries.append(await summarize_prefix([HumanMessage(content=chunk.text)], handler))
-    for _ in range(16):
-        if len(summaries) == 1:
-            source = (
-                "provider" if any(value is not None for value in counts.values()) else "unavailable"
+            await reduce_fragments(
+                pack_summary_fragments(selected_fragments(database, frozen, width), width), handler
             )
-            return summaries[0], Usage.model_validate({**counts, "source": source})
-        reduced = []
-        for offset in range(0, len(summaries), 2):
-            group: list[AnyMessage] = [item.message for item in summaries[offset : offset + 2]]
-            reduced.append(await summarize_prefix(group, handler))
-        summaries = reduced
-    raise ServiceError(
-        ErrorCode.PAYLOAD_TOO_LARGE,
-        "The summary could not be reduced within its configured bounds.",
-        413,
-    )
+        )
+    for chunk in token_fragments(frozen.selected_text, width):
+        summaries.append(await summarize_prefix([HumanMessage(content=chunk)], handler))
+    source = "provider" if any(value is not None for value in counts.values()) else "unavailable"
+    return combine_summaries(summaries), Usage.model_validate({**counts, "source": source})
 
 
 async def reduce_fragments(
     fragments: AsyncIterator[str],
     handler: Callable[[list[BaseMessage]], Awaitable[ConversationSummary]],
 ) -> NativeSummary:
-    """Retain at most one ordered summary per merge depth, not all leaf summaries."""
-    bins: list[NativeSummary | None] = []
+    """Preserve independent segment results without model-generated summary reduction."""
+    segments: list[NativeSummary] = []
     async for text in fragments:
-        chunk = await summarize_prefix([HumanMessage(content=text)], handler)
-        level = 0
-        while level < len(bins) and bins[level] is not None:
-            previous = bins[level]
-            assert previous is not None
-            chunk = await summarize_prefix([previous.message, chunk.message], handler)
-            bins[level] = None
-            level += 1
-        if level == len(bins):
-            bins.append(chunk)
-        else:
-            bins[level] = chunk
-    result = None
-    for item in reversed(bins):
-        if item is not None:
-            result = (
-                item
-                if result is None
-                else await summarize_prefix([result.message, item.message], handler)
-            )
-    if result is None:
+        segments.append(await summarize_prefix([HumanMessage(content=text)], handler))
+    if not segments:
         raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "No frozen summary source remains.", 409)
-    return result
+    return combine_summaries(segments)

@@ -141,6 +141,7 @@ async def apply_proposal(
 def scope_notice(state: TaskConstraintState) -> dict[str, Any]:
     return {
         "revision": state.revision,
+        "acceptance_revision": state.acceptance_revision,
         "pending": state.pending,
         **({"superseded_assignments": state.steering_tasks} if state.steering_tasks else {}),
         "restrictions": [

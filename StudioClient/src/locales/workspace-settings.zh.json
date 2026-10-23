@@ -17,7 +17,6 @@
   "Permissions are set in each conversation.": "\u6743\u9650\u5728\u5404\u4e2a\u4f1a\u8bdd\u4e2d\u8bbe\u7f6e\u3002",
   "Context and memory": "\u4e0a\u4e0b\u6587\u4e0e\u8bb0\u5fc6",
   "How conversation history and saved knowledge are used.": "\u63a7\u5236\u5bf9\u8bdd\u5386\u53f2\u548c\u5df2\u4fdd\u5b58\u77e5\u8bc6\u7684\u4f7f\u7528\u65b9\u5f0f\u3002",
-  "Recent turns kept in full": "\u4fdd\u7559\u5b8c\u6574\u5185\u5bb9\u7684\u6700\u8fd1\u8f6e\u6570",
   "Configuration diagnostics": "\u914d\u7f6e\u8bca\u65ad",
   "Files reported by CoreService for these effective settings.": "CoreService \u63d0\u4f9b\u7684\u5f53\u524d\u751f\u6548\u914d\u7f6e\u6765\u6e90\u6587\u4ef6\u3002",
   "Built-in defaults": "\u5185\u7f6e\u9ed8\u8ba4\u8bbe\u7f6e",

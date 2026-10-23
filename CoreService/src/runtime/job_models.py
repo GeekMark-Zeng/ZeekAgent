@@ -12,7 +12,7 @@ from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.outputs import ChatGeneration, LLMResult
 from pydantic import BaseModel
 
-from zeekagent.domain.model_budgets import OutputBudgetPolicy, requested_output_tokens
+from zeekagent.domain.model_budgets import OutputBudgetPolicy, requested_input_capacity
 from zeekagent.domain.runs import RunConfiguration, Usage
 from zeekagent.integrations.models import ModelFactory
 from zeekagent.runtime.cleanup import complete_cleanup
@@ -46,7 +46,7 @@ class JobModelObserver(AsyncCallbackHandler):
         reference = kwargs.get("metadata", {}).get("zeek_model_ref")
         profile = self.profiles[reference]
         parameters = kwargs.get("invocation_params") or {}
-        limit = profile.context_window_tokens - requested_output_tokens(profile, parameters)
+        limit = requested_input_capacity(profile, parameters)
         estimate = estimate_input(messages, parameters)
         if max(estimate.per_request) > limit:
             raise ContextInputLimit(reference, max(estimate.per_request), limit)

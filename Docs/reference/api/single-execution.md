@@ -1,11 +1,15 @@
 ---
 status: current
-reviewed: 2026-10-19
+reviewed: 2026-10-23
 ---
 
 # 唯一执行体系的 API 与数据变更
 
-适用版本：OpenAPI `1.0.0-rc.89`、开发数据库 `current-10`。ZeekAgent 使用唯一主 Agent，不再接收或返回 Build/UltraBuild 模式配置。
+适用版本：OpenAPI `1.0.0-rc.90`、开发数据库 `current-10`。ZeekAgent 使用唯一主 Agent，不再接收或返回 Build/UltraBuild 模式配置。
+
+## 2026-10-23 上下文契约调整
+
+`ContextSettings` 删除 `recent_turns` 和 `fact_boundary_turns`；公开修改请求拒绝这两个旧字段，已保存配置与冻结快照在读取时忽略退休字段。新增 `ModelProfile.context_window_kind`，默认 `shared`，只有明确独立输入容量才使用 `input`。`SessionContextWindow` 新增输入容量、误差余量、预计增长、整理建议和窗口类型；整理点与物理容量分开，不表示账单或任务额度。本次不变更数据库表结构。详见[实现说明](../../implementation/core-service/context-compression.md)及生成字段目录。
 
 ## 删除的操作
 

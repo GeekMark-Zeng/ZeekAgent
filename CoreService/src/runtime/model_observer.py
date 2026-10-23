@@ -15,7 +15,7 @@ from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.message_streams import MessageStreams
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.model_budgets import requested_output_tokens
+from zeekagent.domain.model_budgets import requested_input_capacity, requested_output_tokens
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.resources import ContentBlock
@@ -95,6 +95,8 @@ def reported_usage(message: AIMessage) -> Usage:
 @dataclass
 class ObservedModelCall:
     attempt_id: str
+    model_ref: str | None = None
+    estimated_input: int = 0
     output_budget_tokens: int | None = None
     structured_output: bool = False
     message_id: str | None = None
@@ -152,6 +154,7 @@ class ModelObserver(AsyncCallbackHandler):
         self.checkpoint_message_ids: set[str] = set()
         self.contexts = ContextService(journal.database)
         self.calls: dict[str, ObservedModelCall] = {}
+        self.input_estimation_errors: dict[str, float] = {}
         self.stream_outputs = stream_outputs
         self.completion_callback: Callable[[str], Awaitable[None]] | None = None
 
@@ -176,7 +179,7 @@ class ModelObserver(AsyncCallbackHandler):
         output_budget = (
             requested_output_tokens(profile, parameters) if profile is not None else None
         )
-        limit = profile.context_window_tokens - output_budget if profile and output_budget else None
+        limit = requested_input_capacity(profile, parameters) if profile else None
         if self.model_profiles and limit is None:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "The model has no frozen input limit.", 409
@@ -193,6 +196,8 @@ class ModelObserver(AsyncCallbackHandler):
         )
         call = ObservedModelCall(
             attempt.id,
+            model_ref=model_ref,
+            estimated_input=estimate.total,
             output_budget_tokens=output_budget,
             structured_output=contract is not None,
             sealed=not self.stream_outputs,
@@ -341,6 +346,12 @@ class ModelObserver(AsyncCallbackHandler):
             if call.completed.is_set():
                 return
             call.output = generation.message
+            measured = reported_usage(call.output).input_tokens
+            if call.model_ref and measured is not None and call.estimated_input > 0:
+                self.input_estimation_errors[call.model_ref] = max(
+                    self.input_estimation_errors.get(call.model_ref, 0.0),
+                    max(0, measured - call.estimated_input) / call.estimated_input,
+                )
             if call.workflow_stage is not None:
                 call.output.additional_kwargs["zeek_workflow_output"] = {
                     "run_id": call.workflow_stage.run_id,
@@ -362,6 +373,23 @@ class ModelObserver(AsyncCallbackHandler):
                 call.attempt_id,
                 reported_usage(call.output),
                 diagnostics=[
+                    *(
+                        [
+                            Diagnostic(
+                                code="context_estimator_calibration",
+                                severity="info",
+                                message="Observed input-estimation error for the current model.",
+                                details={
+                                    "underestimate_ratio": self.input_estimation_errors[
+                                        call.model_ref
+                                    ]
+                                },
+                            )
+                        ]
+                        if call.model_ref is not None
+                        and call.model_ref in self.input_estimation_errors
+                        else []
+                    ),
                     *(
                         [output_completion_diagnostic(call.output)]
                         if call.structured_output

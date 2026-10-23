@@ -86,7 +86,7 @@ async def test_summary_bytes_count_toward_projection_limit(cached):
     assert failure.value.code == ErrorCode.PAYLOAD_TOO_LARGE
 
 
-async def test_middle_summary_cannot_move_before_earlier_original_messages(cached):
+async def test_middle_summary_is_reused_without_moving_before_earlier_messages(cached):
     run, profile, artifacts, _, publish = cached
     async with artifacts.database.transaction() as transaction:
         later = await HistoryService(artifacts.database).record_message(
@@ -100,4 +100,5 @@ async def test_middle_summary_cannot_move_before_earlier_original_messages(cache
     prepared = await ContextAssembler(artifacts.database, artifacts=artifacts).for_run(
         run.id, profile
     )
-    assert [item.text for item in prepared.messages] == ["Hello", "Later answer"]
+    assert [item.text for item in prepared.messages] == ["Hello", "Retained requirement"]
+    assert any(item.code == "context_summary_reused" for item in prepared.diagnostics)

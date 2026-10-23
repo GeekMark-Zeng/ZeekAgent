@@ -59,11 +59,11 @@ async def register_summary(
 async def summary_candidates(
     database: Database, run: Run, configuration: RunConfiguration
 ) -> list[ContextSummaryRecord]:
-    from zeekagent.domain.context_compression import ContextSettings
+    from zeekagent.domain.context_compression import read_context_settings
 
     if configuration.replay_preview_id is not None:
         return []
-    automatic = ContextSettings.model_validate(configuration.context).automatic_compression
+    automatic = read_context_settings(configuration.context).automatic_compression
     async with database.engine.connect() as connection:
         query = select(context_summaries.c.snapshot_json).where(
             context_summaries.c.session_id == run.session_id,
@@ -74,9 +74,9 @@ async def summary_candidates(
         )
         records = [ContextSummaryRecord.model_validate(value) for value in manual_rows]
         rows = await connection.scalars(
-            query.where(context_summaries.c.kind == "automatic", literal(automatic))
-            .order_by(context_summaries.c.created_at.desc(), context_summaries.c.artifact_id)
-            .limit(100)
+            query.where(context_summaries.c.kind == "automatic", literal(automatic)).order_by(
+                context_summaries.c.created_at.desc(), context_summaries.c.artifact_id
+            )
         )
         records.extend(ContextSummaryRecord.model_validate(value) for value in rows)
     return sorted(
@@ -114,6 +114,20 @@ async def load_summary(artifacts: ArtifactService, record: ContextSummaryRecord)
     return native.model_copy(
         update={
             "id": "summary_cache_" + artifact.id,
-            "additional_kwargs": {**native.additional_kwargs, "zeek_summary_artifact": artifact.id},
+            "additional_kwargs": {
+                **native.additional_kwargs,
+                "zeek_summary_artifact": artifact.id,
+                "zeek_summary_session": record.session_id,
+                "zeek_summary_epoch": record.context_epoch,
+                "zeek_summary_sources": [
+                    source.model_dump(mode="json") for source in record.sources
+                ],
+                **(
+                    {"zeek_summary_original_tokens": payload["original_input_tokens"]}
+                    if type(payload.get("original_input_tokens")) is int
+                    and payload["original_input_tokens"] > 0
+                    else {}
+                ),
+            },
         }
     )

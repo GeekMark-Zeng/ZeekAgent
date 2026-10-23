@@ -26,6 +26,36 @@ const model = {
   reasoning_effort: "medium",
 };
 
+it("saves an explicitly independent input window without subtracting output capacity", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const save = vi.fn();
+  render(
+    <PreferencesProvider>
+      <ModelEditor
+        initial={profile({
+          ...model,
+          context_window_tokens: 4000,
+          max_output_tokens: 8000,
+        })}
+        onSave={save}
+        onCancel={vi.fn()}
+        error=""
+      />
+    </PreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Context capacity type" }));
+  fireEvent.click(screen.getByRole("option", { name: "Independent input window" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save model" }));
+  expect(save.mock.calls[0][0]).toMatchObject({
+    context_window_kind: "input",
+    context_window_tokens: 4000,
+    max_output_tokens: 8000,
+  });
+});
+
 it("edits the shared context window and declared effort without an input-limit field", () => {
   localStorage.setItem(
     "zeek-studio-appearance",

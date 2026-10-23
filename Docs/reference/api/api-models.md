@@ -1520,7 +1520,8 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | name | yes | `string` | minLength: 1 |
-| context_window_tokens | yes | `number` | Shared input/output capacity; the declared output capacity is reserved before dispatch.; minimum: 1 |
+| context_window_tokens | yes | `number` | Declared context capacity; context_window_kind specifies shared input/output or independent input.; minimum: 1 |
+| context_window_kind | no | `"shared" \| "input"` | Unknown capabilities use conservative shared-window semantics.; default: "shared" |
 | max_output_tokens | yes | `number` | Declared output capacity used directly while application token quotas are disabled.; minimum: 1 |
 | vision | yes | `boolean` | User-declared image input capability; overrides static integration metadata. |
 | tool_calling | yes | `boolean` |  |
@@ -3759,8 +3760,6 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | automatic_compression | no | `boolean` | default: true |
-| recent_turns | no | `number` | default: 20; minimum: 1 |
-| fact_boundary_turns | no | `number` | default: 50; minimum: 1 |
 | summary_model_ref | no | `(string \| null)` | default: null |
 | tool_preview_chars | no | `number` | default: 2000; minimum: 1 |
 | preview_ttl_seconds | no | `number` | default: 1800; minimum: 1 |
@@ -4230,7 +4229,12 @@ Additional properties: false. Conditional definitions: none.
 | tool_tokens | no | `(number \| null)` | default: null |
 | context_window_tokens | no | `(number \| null)` | default: null |
 | output_reserve_tokens | no | `(number \| null)` | default: null |
+| input_capacity_tokens | no | `(number \| null)` | default: null |
 | compression_threshold_tokens | no | `(number \| null)` | default: null |
+| error_margin_tokens | no | `(number \| null)` | default: null |
+| expected_growth_tokens | no | `(number \| null)` | default: null |
+| compaction_recommended | no | `boolean` | default: false |
+| context_window_kind | no | `"shared" \| "input"` | default: "shared" |
 | remaining_tokens | no | `(number \| null)` | default: null |
 | automatic_compression | yes | `boolean` |  |
 | overhead_observed | no | `boolean` | default: false |

@@ -16,7 +16,7 @@ from langchain_core.messages.utils import count_tokens_approximately
 
 from zeekagent.application.working_copies import owned_thread
 from zeekagent.domain.errors import ServiceError
-from zeekagent.domain.model_budgets import requested_output_tokens
+from zeekagent.domain.model_budgets import requested_input_capacity
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.domain.working_copies import WorkingCopy
@@ -195,7 +195,7 @@ async def append_project_context(
         ),
         binding.profile,
     )
-    limit = profile.context_window_tokens - requested_output_tokens(profile, request.model_settings)
+    limit = requested_input_capacity(profile, request.model_settings)
     overhead = estimate_input(
         [[*([request.system_message] if request.system_message else []), *request.messages]],
         {"tools": request.tools},

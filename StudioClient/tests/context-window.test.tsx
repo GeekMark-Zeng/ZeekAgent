@@ -52,8 +52,11 @@ function setup(automatic = true) {
       estimated_input_tokens: 70000,
       context_window_tokens: 1048576,
       output_reserve_tokens: 393216,
-      compression_threshold_tokens: 655360,
-      remaining_tokens: 585360,
+      input_capacity_tokens: 655360,
+      compression_threshold_tokens: 649260,
+      remaining_tokens: 583260,
+      error_margin_tokens: 2100,
+      expected_growth_tokens: 4000,
       automatic_compression: automatic,
       conversation_tokens: 54000,
       system_tokens: 6000,
@@ -99,7 +102,10 @@ it("shows retained conversation occupancy and compression headroom after a small
     screen.getByRole("heading", { name: "Conversation context window" }),
   ).toBeTruthy();
   expect(screen.getByText("70,000")).toBeTruthy();
-  expect(screen.getByText(/585,360/)).toBeTruthy();
+  expect(screen.getByText(/583,260/)).toBeTruthy();
+  expect(screen.getByText("Estimated compaction point")).toBeTruthy();
+  expect(screen.getByText(/649,260/)).toBeTruthy();
+  expect(screen.getByText(/655,360/)).toBeTruthy();
   expect(screen.queryByText("3,395")).toBeNull();
   expect(screen.queryByText("Provider usage")).toBeNull();
 });
@@ -144,5 +150,6 @@ it("does not promise automatic compression when the policy is disabled", () => {
     </PreferencesProvider>,
   );
   expect(screen.getByText("Automatic compression is disabled.")).toBeTruthy();
-  expect(screen.getByText(/585,360/)).toBeTruthy();
+  expect(screen.getByText(/583,260/)).toBeTruthy();
+  expect(screen.queryByText("Estimated compaction point")).toBeNull();
 });

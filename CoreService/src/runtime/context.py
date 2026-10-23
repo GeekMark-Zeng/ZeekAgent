@@ -9,6 +9,7 @@ from pydantic import JsonValue
 from sqlalchemy import func, select
 
 from zeekagent.application.artifacts import ArtifactService
+from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
@@ -24,6 +25,7 @@ from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.transactions import Database
 from zeekagent.runtime.context_limits import ContextProjectionLimit
 from zeekagent.runtime.context_order import order_context_messages
+from zeekagent.runtime.context_summary_index import project_summary_index
 from zeekagent.runtime.summary_reuse import SummarySelection, SummarySourceMetadata, reuse_summaries
 
 ImageLoader = Callable[[str, Literal["auto", "low", "high"]], Awaitable[dict[str, Any]]]
@@ -101,6 +103,7 @@ class ContextAssembler:
             if config.replay_preview_id is not None:
                 query = query.where(history.messages.c.turn_id == run.turn_id)
             reused = SummarySelection()
+            metadata: dict[str, SummarySourceMetadata] = {}
             if self.artifacts is not None:
                 rows = await connection.execute(
                     query.with_only_columns(
@@ -141,12 +144,28 @@ class ContextAssembler:
             if (config.replay_preview_id is None)
             else set(),
         )
-        summary_bytes = sum(
-            len(message.model_dump_json().encode("utf-8")) for message in reused.messages
+        prepared.messages = reused.weave(prepared.messages, metadata, prepared.source_aliases)
+        if read_context_settings(config.context).automatic_compression:
+            from typing import cast
+
+            from langchain_core.messages import AnyMessage
+
+            prepared.messages = (
+                list(
+                    await project_summary_index(
+                        cast(list[AnyMessage], prepared.messages),
+                        artifacts=self.artifacts,
+                        session_id=run.session_id,
+                        input_limit=profile.input_token_limit,
+                    )
+                )
+                if self.artifacts is not None
+                else prepared.messages
+            )
+        prepared.projected_bytes = sum(
+            len(message.model_dump_json().encode("utf-8")) for message in prepared.messages
         )
-        self._check_size(prepared.projected_bytes + summary_bytes)
-        prepared.projected_bytes += summary_bytes
-        prepared.messages = [*reused.messages, *prepared.messages]
+        self._check_size(prepared.projected_bytes)
         prepared.message_sources = list(
             {
                 (source.id, source.version, source.digest): source

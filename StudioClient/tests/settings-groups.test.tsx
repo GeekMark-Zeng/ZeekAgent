@@ -56,7 +56,6 @@ function show(
       },
       context: {
         automatic_compression: true,
-        recent_turns: 20,
       },
       exports: {
         max_bytes: 67108864,
@@ -167,6 +166,12 @@ it("separates common execution controls from advanced tuning and uses switches",
     screen.queryByRole("spinbutton", { name: "Summary chunk size" }),
   ).toBeNull();
   fireEvent.click(screen.getByText("Advanced context settings"));
+  expect(
+    screen.queryByRole("spinbutton", { name: "Recent turns to keep" }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole("spinbutton", { name: "Fact boundary turns" }),
+  ).toBeNull();
   expect(
     screen.queryByRole("spinbutton", { name: "Summary chunk size" }),
   ).toBeNull();
