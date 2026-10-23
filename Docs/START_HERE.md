@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-21
+reviewed: 2026-10-23
 ---
 
 # ZeekAgent 当前文档入口
@@ -20,6 +20,7 @@ ZeekAgent 采用唯一的自适应执行体系，由主 Agent 根据实际收益
 | 理解自主策略、重设计及六个优化评价角度 | [设计边界](design/architecture/agent-execution.md#评价与改进依据)、[实现机制](implementation/core-service/single-execution.md#自主策略和重设计后的验收)、[验证记录](verification/core-service/autonomous-strategy-2026-10-20.md) |
 | 对比 Deep Agents 底层机制 | [固定版本源码调查与探针](design/research/deepagents-source-comparison-2026-10-20.md)；历史研究证据，不代表引入 SDK |
 | 使用可复用 Agent、动态角色和 workflow 同核执行 | [设计合同](design/architecture/create-zeek-agent.md)、[实际接口与实现](implementation/core-service/create-zeek-agent.md)、[验证记录](verification/core-service/create-zeek-agent-2026-10-20.md) |
+| 查看客户端未来迁移路线 | [Electron 与 TypeScript 迁移方案](roadmap/studio-electron-typescript-migration.md)；尚未排期实施，包含像素级一致性、服务适配、验证与旧产物删除要求 |
 | 查找全部现有文档 | [完整索引](INDEX.md) |
 | 了解分类和状态 | [目录维护规则](STRUCTURE.md) |
 | 追溯最初设计、讨论和决策 | [演进时间线](history/TIMELINE.md)、[原决策台账](design/decisions/original-decisions.md)；遵守各页过期提示 |
