@@ -13,6 +13,27 @@ from zeekagent.domain.browser_tools import BrowserScenario
 from zeekagent.integrations.native_process import ProcessResult
 
 
+@pytest.mark.parametrize("scale", [None, "device"])
+def test_browser_screenshot_applies_only_the_official_missing_scale_default(scale):
+    scenario = BrowserScenario.model_validate(
+        {
+            "entry_path": "index.html",
+            "input_paths": ["index.html"],
+            "calls": [
+                {
+                    "tool": "browser_take_screenshot",
+                    "arguments": {
+                        "type": "png",
+                        **({"scale": scale} if scale is not None else {}),
+                    },
+                }
+            ],
+        }
+    )
+    assert scenario.calls[0].arguments["scale"] == (scale or "css")
+    assert scenario.calls[0].arguments["type"] == "png"
+
+
 @pytest.mark.parametrize(
     "filename", ["../outside.png", "C:/private.png", "sub/page.png", "CON.png"]
 )

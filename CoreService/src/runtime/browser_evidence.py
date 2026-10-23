@@ -25,13 +25,10 @@ def project_browser_report(report: dict[str, Any], *, review: bool = False) -> d
                 snapshot.pop("text")
                 snapshot["text_in_artifact"] = True
             elif snapshot.get("complete") is True:
-                if (
-                    base is not None
-                    and base[0] != index
-                    and (base[2] == text or base[2].endswith("\n") and text.endswith("\n"))
-                ):
+                if base is not None and base[0] != index:
                     delta = "".join(
-                        unified_diff(
+                        line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"
+                        for line in unified_diff(
                             base[2].splitlines(keepends=True),
                             text.splitlines(keepends=True),
                             fromfile=f"step-{base[0]}",

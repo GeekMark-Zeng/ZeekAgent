@@ -204,13 +204,16 @@ async def test_scenario_retains_assertions_snapshots_and_images_after_worker_cle
         pytest.skip("Install the pinned browser MCP runtime before this integration test.")
     root = tmp_path / "snapshot"
     root.mkdir()
-    (root / "index.html").write_text("<button onclick=\"this.textContent='passed'\">Click</button>")
+    (root / "index.html").write_text(
+        "<button id='start' onclick=\"this.textContent='passed'\">Click</button>"
+        + "".join(f"<button disabled>Berth {index}</button>" for index in range(100))
+    )
     scenario = BrowserScenario.model_validate(
         {
             "entry_path": "index.html",
             "input_paths": ["index.html"],
             "calls": [
-                {"tool": "browser_click", "arguments": {"target": "button"}},
+                {"tool": "browser_click", "arguments": {"target": "#start"}},
                 {
                     "tool": "browser_verify_text_visible",
                     "arguments": {"text": "passed"},
@@ -220,7 +223,6 @@ async def test_scenario_retains_assertions_snapshots_and_images_after_worker_cle
                     "tool": "browser_take_screenshot",
                     "arguments": {
                         "type": "png",
-                        "scale": "css",
                         **({"filename": filename} if filename else {}),
                     },
                 },
@@ -251,6 +253,12 @@ async def test_scenario_retains_assertions_snapshots_and_images_after_worker_cle
     snapshot = report["steps"][0]["snapshots"][0]
     assert snapshot["complete"] and "button" in snapshot["text"]
     assert blobs[snapshot["artifact_id"]].decode() == snapshot["text"]
+    from zeekagent.runtime.browser_evidence import project_browser_report
+
+    projected = project_browser_report(report)
+    difference = projected["steps"][1]["snapshots"][0]
+    assert difference["base_step"] == 0 and "passed" in difference["unified_diff"]
+    assert report["steps"][1]["snapshots"][0]["text"]
     images = [
         item
         for step in report["steps"]

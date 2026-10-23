@@ -61,6 +61,14 @@ class BrowserCall(StrictModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
     requirement: Annotated[str, Field(max_length=256)] = ""
 
+    @model_validator(mode="after")
+    def official_defaults(self) -> Self:
+        # The pinned MCP schema marks scale required even though its default is css.
+        # Normalize before recording the scenario; explicit resolutions remain unchanged.
+        if self.tool == "browser_take_screenshot" and "scale" not in self.arguments:
+            self.arguments = {**self.arguments, "scale": "css"}
+        return self
+
     @field_validator("arguments")
     @classmethod
     def private_output_names(cls, arguments: dict[str, Any]) -> dict[str, Any]:

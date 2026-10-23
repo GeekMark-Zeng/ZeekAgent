@@ -81,7 +81,16 @@ def test_multiple_trees_in_one_step_keep_an_unambiguous_retained_base():
     assert snapshot["unified_diff"] == ""
 
 
-def test_changed_tree_without_final_newline_remains_complete():
+def test_browser_delta_preserves_changed_final_lines_without_a_final_newline():
     source = report()
-    source["steps"][2]["snapshots"][0]["text"] = "- incomplete line" * 100
-    assert project_browser_report(source)["steps"][2] == source["steps"][2]
+    base = source["steps"][0]["snapshots"][0]["text"].rstrip("\n")
+    source["steps"] = source["steps"][:2]
+    source["steps"][0]["snapshots"][0]["text"] = base
+    source["steps"][1]["snapshots"][0]["text"] = base.replace("Berth 99", "Occupied 99")
+    snapshot = project_browser_report(source)["steps"][1]["snapshots"][0]
+    assert snapshot["base_step"] == 0
+    assert snapshot["unified_diff"].endswith(
+        '- button "Berth 98" [ref=e98]\n'
+        '-- button "Berth 99" [ref=e99]\n\\ No newline at end of file\n'
+        '+- button "Occupied 99" [ref=e99]\n\\ No newline at end of file\n'
+    )
