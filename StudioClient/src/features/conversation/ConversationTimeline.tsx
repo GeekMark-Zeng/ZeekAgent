@@ -7,6 +7,7 @@ import { useConversationRuns } from "./use-conversation-runs";
 import { CompactConversationMessages } from "./CompactConversationMessages";
 import { executionSections } from "./execution-presentation";
 import { ExecutionProcess } from "./ExecutionProcess";
+import { ExecutionContinuation } from "./ExecutionContinuation";
 import { DeliveredFiles } from "./DeliveredFiles";
 import { RunFailureNotice } from "./RunFailureNotice";
 
@@ -34,9 +35,11 @@ export function ConversationTimeline({
     !!session.id,
   );
   const sections = executionSections(messages, runs, invocations);
-  const folded = new Set(
+  const folded = new Map(
     sections.flatMap((section) =>
-      section.kind === "process" ? [text(section.run.id)] : [],
+      section.kind === "process"
+        ? [[text(section.run.id), section.key] as const]
+        : [],
     ),
   );
   return (
@@ -57,8 +60,11 @@ export function ConversationTimeline({
             last={entry.last}
             activeTools={activeTools}
           >
-            {entry.last && renderAgents?.(text(entry.run.id))}
+            {folded.get(text(entry.run.id)) === entry.key &&
+              renderAgents?.(text(entry.run.id))}
           </ExecutionProcess>
+        ) : entry.kind === "continuation" ? (
+          <ExecutionContinuation key={entry.key} message={entry.message} />
         ) : (
           <Fragment key={entry.key}>
             {entry.delivery && <DeliveredFiles delivery={entry.delivery} />}

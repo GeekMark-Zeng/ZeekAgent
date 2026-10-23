@@ -300,7 +300,13 @@ it("keeps answered questions inside their completed task and shows its final dir
 it("keeps user task instructions outside the process and labels completion only on the last segment", () => {
   setup(run, [
     user,
-    progress,
+    {
+      ...progress,
+      content_blocks: [
+        ...progress.content_blocks,
+        { type: "tool_call", tool_name: "read_file", tool_call_id: "read" },
+      ],
+    },
     {
       ...user,
       id: "steering",
@@ -318,6 +324,137 @@ it("keeps user task instructions outside the process and labels completion only 
   expect(within(processes[0]).queryByText("1m 05s")).toBeNull();
   expect(within(processes[1]).getByText("Completed")).toBeTruthy();
   expect(within(processes[1]).getByText("1m 05s")).toBeTruthy();
+  expect(
+    screen.getByText("The implementation is ready for verification."),
+  ).toBeTruthy();
+  expect(screen.getByText("Stage update")).toBeTruthy();
+  expect(
+    screen.getByText("Subsequent instructions continued this task."),
+  ).toBeTruthy();
+});
+
+it("retains each earlier main-agent update once while keeping its tools folded", () => {
+  const first = {
+    ...progress,
+    content_blocks: [
+      { type: "text", text: "The board is implemented; checks are next." },
+      { type: "reasoning", text: "Private analysis." },
+      {
+        type: "tool_call",
+        tool_name: "run_validation",
+        tool_call_id: "check-board",
+        arguments: { argv: ["node", "test.js"] },
+      },
+    ],
+  };
+  setup(run, [
+    user,
+    first,
+    {
+      ...user,
+      id: "steer-1",
+      content_blocks: [{ type: "text", text: "Improve keyboard support." }],
+    },
+    {
+      ...progress,
+      id: "keyboard-update",
+      content_blocks: [
+        { type: "text", text: "Keyboard support awaits review." },
+      ],
+    },
+    {
+      ...user,
+      id: "steer-2",
+      content_blocks: [{ type: "text", text: "Also correct the help text." }],
+    },
+    { ...progress, id: "last-progress" },
+    final,
+  ]);
+  expect(screen.getAllByText("Stage update")).toHaveLength(2);
+  const firstUpdate = screen.getByText(
+    "The board is implemented; checks are next.",
+  );
+  const secondUpdate = screen.getByText("Keyboard support awaits review.");
+  expect(
+    firstUpdate.compareDocumentPosition(
+      screen.getByText("Improve keyboard support."),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    secondUpdate.compareDocumentPosition(
+      screen.getByText("Also correct the help text."),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.getAllByText("The verified board is ready.")).toHaveLength(1);
+  expect(screen.queryByText("Private analysis.")).toBeNull();
+  const processes = screen.getAllByRole("button", {
+    name: "Execution process",
+  });
+  expect(processes).toHaveLength(2);
+  fireEvent.click(processes[0]);
+  expect(
+    screen.getAllByText("The board is implemented; checks are next."),
+  ).toHaveLength(1);
+  expect(
+    screen.getByRole("button", { name: /Validate fixed snapshot/ }),
+  ).toBeTruthy();
+});
+
+it("explains a tools-only continuation without inventing an earlier result", () => {
+  setup(
+    run,
+    [
+      user,
+      {
+        ...progress,
+        content_blocks: [
+          { type: "tool_call", tool_name: "read_file", tool_call_id: "read" },
+          {
+            type: "text",
+            text: "Internal evidence.",
+            data: { kind: "verification_summary" },
+          },
+        ],
+      },
+      {
+        ...user,
+        id: "steer",
+        content_blocks: [{ type: "text", text: "Keep the same controls." }],
+      },
+      final,
+    ],
+    [
+      {
+        id: "child",
+        run_id: "run",
+        parent_id: "main",
+        kind: "subagent",
+        title: "Board review",
+        status: "succeeded",
+        structured_result: { user_answer: "Board behavior passed." },
+      },
+    ],
+  );
+  expect(
+    screen.getByText(
+      "This stage continued with your next instruction without a separate final answer.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("Internal evidence.")).toBeNull();
+  expect(screen.queryByText("Stage update")).toBeNull();
+  expect(screen.getByText("The verified board is ready.")).toBeTruthy();
+  expect(
+    within(
+      screen.getByRole("button", { name: "Execution process" }),
+    ).queryByText("Completed"),
+  ).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Open agent output: Board review" }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Execution process" }));
+  expect(
+    screen.getByRole("button", { name: "Open agent output: Board review" }),
+  ).toBeTruthy();
 });
 
 it.each(["running", "waiting_input", "failed"])(
