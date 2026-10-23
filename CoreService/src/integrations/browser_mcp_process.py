@@ -77,9 +77,9 @@ async def project_result(
             else None
         )
         if media and publish:
-            artifact = await publish(data, media, target.name)
-            artifacts.append(artifact)
-            text = text.replace(reference, artifact["artifact_id"])
+            screenshot_artifact = await publish(data, media, target.name)
+            artifacts.append(screenshot_artifact)
+            text = text.replace(reference, screenshot_artifact["artifact_id"])
             continue
         if target.suffix.lower() in {".yml", ".yaml", ".txt", ".log", ".json"}:
             decoded = data.decode("utf-8", "replace")
