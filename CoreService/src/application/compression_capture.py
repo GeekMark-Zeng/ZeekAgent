@@ -105,11 +105,18 @@ async def capture(
     profile = quoted_history_profile(configuration)
     projected = await assembler.project(selected, profile)
     if set(projected.source_ids) != {item.id for item in selected}:
-        raise ServiceError(
-            ErrorCode.DEPENDENCY_CONFLICT,
-            "The selected prefix contains an incomplete or incompatible message group.",
-            409,
-        )
+        included = set(projected.source_ids)
+        stop = next(index for index, item in enumerate(selected) if item.id not in included)
+        if stop == 0:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "No complete history prefix can be compressed before unfinished work.",
+                409,
+            )
+        # Keep the unresolved group and everything after it outside the adopted summary.
+        retained = [*selected[stop:], *retained]
+        selected = selected[:stop]
+        projected = await assembler.project(selected, profile)
     tail = await assembler.project(retained, profile, has_user_context=True)
     text = canonical_json(
         [

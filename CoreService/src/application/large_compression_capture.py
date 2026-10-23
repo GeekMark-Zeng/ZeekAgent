@@ -86,7 +86,6 @@ async def capture_large(
     assert configuration.model_binding is not None
     has_context = False
     for rows in groups.values():
-        retain = retain or any(row["id"] in retained_boundary_ids for row in rows)
         values = await BoundedReader(transaction, TURN_BYTES).rows(
             message_view(session_id).where(history.messages.c.id.in_([row["id"] for row in rows]))
         )
@@ -94,21 +93,36 @@ async def capture_large(
         projected = await assembler.project(
             messages, quoted_history_profile(configuration), has_user_context=has_context
         )
-        has_context = has_context or any(message.role == "user" for message in messages)
-        if not retain and set(projected.source_ids) != {row["id"] for row in rows}:
-            raise ServiceError(
-                ErrorCode.DEPENDENCY_CONFLICT,
-                "The selected prefix contains an incomplete or incompatible message group.",
-                409,
+        included = set(projected.source_ids)
+        stop = (
+            0
+            if retain
+            else next(
+                (
+                    index
+                    for index, message in enumerate(messages)
+                    if message.id in retained_boundary_ids or message.id not in included
+                ),
+                len(messages),
             )
-        tokens = int(count_tokens_approximately(projected.messages))
-        tokens_before += tokens
-        if retain:
-            retained_tokens += tokens
-            retained_ids.extend(projected.source_ids)
-        else:
-            selected_groups.append(projected.message_sources)
-            selected_sources.extend(projected.message_sources)
+        )
+        if stop:
+            prefix = await assembler.project(
+                messages[:stop], quoted_history_profile(configuration), has_user_context=has_context
+            )
+            selected_groups.append(prefix.message_sources)
+            selected_sources.extend(prefix.message_sources)
+        tail = await assembler.project(
+            messages[stop:],
+            quoted_history_profile(configuration),
+            has_user_context=has_context
+            or any(message.role == "user" for message in messages[:stop]),
+        )
+        tokens_before += int(count_tokens_approximately(projected.messages))
+        retained_tokens += int(count_tokens_approximately(tail.messages))
+        retained_ids.extend(tail.source_ids)
+        retain = retain or stop < len(messages)
+        has_context = has_context or any(message.role == "user" for message in messages)
     if not selected_sources:
         raise ServiceError(
             ErrorCode.INVALID_REQUEST,

@@ -121,6 +121,60 @@ async def test_persisted_preview_can_be_applied_after_service_recreation(compres
     assert len(calls) == 1
 
 
+@pytest.mark.parametrize("large", [False, True])
+async def test_preview_compresses_complete_prefix_before_an_unfinished_tool_group(
+    compression, monkeypatch, large
+):
+    from zeekagent.application.history import HistoryService
+    from zeekagent.domain.resources import ContentBlock
+
+    app, client, _, session, _, calls, url, headers, body = compression
+    history_url = f"/api/v1/sessions/{session}/messages"
+    before = (await client.get(history_url)).json()["items"]
+    async with app.state.connections.business.transaction() as transaction:
+        pending = await HistoryService(app.state.connections.business).record_message(
+            transaction,
+            session,
+            "assistant",
+            [
+                ContentBlock(
+                    type="tool_call",
+                    tool_name="write_file",
+                    tool_call_id="unexecuted-proposal",
+                    data={"path": "not-written.txt", "content": "Do not execute this proposal."},
+                )
+            ],
+            turn_id=before[0]["turn_id"],
+        )
+    captured_history = (await client.get(history_url)).json()["items"]
+    if large:
+        from zeekagent.application.export_capture import BoundedReader
+
+        class SmallReader(BoundedReader):
+            def __init__(self, transaction, max_bytes):
+                super().__init__(transaction, 1)
+
+        monkeypatch.setattr("zeekagent.application.compression_capture.BoundedReader", SmallReader)
+    response = await client.post(url, json=body, headers=headers)
+    assert response.status_code == 200, response.text
+    preview = response.json()["preview"]
+    assert preview["source_message_ids"] == [item["id"] for item in before[:2]]
+    assert pending.id not in preview["source_message_ids"]
+    assert len(calls) == 1
+    applied = await client.post(
+        url,
+        json={**body, "action": "apply", "preview_id": preview["id"]},
+        headers={**headers, "Idempotency-Key": "apply-safe-prefix"},
+    )
+    assert applied.status_code == 200, applied.text
+    assert (await client.get(history_url)).json()["items"] == captured_history
+    assert not any(
+        block.get("tool_call_id") == "unexecuted-proposal" and block["type"] == "tool_result"
+        for item in captured_history
+        for block in item["content_blocks"]
+    )
+
+
 async def test_expired_preview_is_not_applied(compression, monkeypatch):
     from datetime import datetime, timedelta
 
