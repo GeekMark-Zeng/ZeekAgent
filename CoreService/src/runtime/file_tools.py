@@ -364,37 +364,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 },
             )
         if self.configuration.task_scope_required:
-            from zeekagent.runtime.validation_tools import (
-                VALIDATION_DESCRIPTION,
-                ValidationInput,
-                ValidationTools,
-            )
+            from zeekagent.runtime.snapshot_tool_registration import register_snapshot_tools
 
-            validation = ValidationTools(self)
-
-            async def run_validation(call: FileMutationCall, arguments: dict[str, Any]) -> Any:
-                current_copy = await self.copy()
-                if current_copy is None or self.files is None:
-                    raise ServiceError(
-                        ErrorCode.PERMISSION_DENIED,
-                        "Validation requires a prepared workspace.",
-                        403,
-                    )
-                return await validation.execute(arguments, current_copy, self.files, call)
-
-            self.external["run_validation"] = run_validation
-            if all(
-                limit.allowed_tools is None or "run_validation" in limit.allowed_tools
-                for limit in self.frozen.limits("frozen")
-            ):
-                self.tools.append(
-                    create_runtime_tool(
-                        coroutine=self.executor("run_validation"),
-                        name="run_validation",
-                        description=VALIDATION_DESCRIPTION,
-                        args_schema=ValidationInput,
-                    )
-                )
+            register_snapshot_tools(self)
         definitions: list[tuple[str, str, type[StrictModel]]] = [
             (
                 "read_file",
@@ -634,7 +606,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             if name in self.external:
                 active = self.active_call.get()
                 assert active is not None
-                return canonical_json(await self.external[name](active, arguments))
+                result = await self.external[name](active, arguments)
+                return result if isinstance(result, ToolMessage) else canonical_json(result)
             if name == "read_artifact":
                 return canonical_json(
                     await read_artifact(
@@ -1326,6 +1299,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 if result.status == "success":
                     await self.capture_boundary(lock_held=self.uses_file_lock(call["name"]))
                 receipt = state.operation.result if state.operation else None
+                native_artifact = (
+                    result.artifact.get("artifact_id")
+                    if isinstance(result.artifact, dict)
+                    and result.artifact.get("native_mcp_result") is True
+                    else None
+                )
                 artifact_id = (
                     (
                         receipt.get("artifact_id")
@@ -1335,6 +1314,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     if isinstance(receipt, dict)
                     else None
                 )
+                artifact_id = native_artifact or artifact_id
                 async with self.journal.database.transaction() as transaction:
                     message = await HistoryService(self.journal.database).record_message(
                         transaction,
@@ -1348,7 +1328,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                                 artifact_id=artifact_id if isinstance(artifact_id, str) else None,
                                 text=(
                                     json.dumps(result.content, ensure_ascii=False)[:2000]
-                                    if call["name"] in self.mcp_bindings and artifact_id
+                                    if (call["name"] in self.mcp_bindings or native_artifact)
+                                    and artifact_id
                                     else result.content
                                     if isinstance(result.content, str)
                                     else json.dumps(result.content, ensure_ascii=False)
@@ -1364,7 +1345,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                                     ),
                                     **(
                                         {"native_mcp_result": True}
-                                        if call["name"] in self.mcp_bindings and artifact_id
+                                        if (call["name"] in self.mcp_bindings or native_artifact)
+                                        and artifact_id
                                         else {}
                                     ),
                                 },

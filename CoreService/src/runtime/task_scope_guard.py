@@ -42,6 +42,7 @@ READ_CONTROLS = frozenset(
         "reply_agent_task",
         "start_agent_task",
         "run_validation",
+        "run_browser",
         "report_agent_blocked",
         "configure_module_pipeline",
         "get_module_pipeline",

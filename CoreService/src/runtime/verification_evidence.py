@@ -216,7 +216,7 @@ async def observed_dependencies(
                     end = result["offset"] + len(result["text"])
                     if end <= size:
                         artifact_ranges.append((result["offset"], end))
-            elif block.tool_name == "run_validation" and block.text:
+            elif block.tool_name in {"run_validation", "run_browser"} and block.text:
                 observed = True
                 try:
                     result = json.loads(block.text)
@@ -444,6 +444,21 @@ async def validate_receipts(
         for record in records
     ):
         reason = "The reported success is not supported by the cited process results."
+    elif (
+        report.status == "passed"
+        and check.requires_process
+        and records
+        and all(
+            by_operation[record.operation_id].get("normalized_action", {}).get("validation_backend")
+            == "playwright_mcp"
+            and not by_operation[record.operation_id]["normalized_action"].get("browser_assertions")
+            for record in records
+        )
+    ):
+        reason = (
+            "Browser observations alone cannot satisfy a required executed check; "
+            "cite actual assertions."
+        )
     if reason:
         report = report.model_copy(update={"status": "blocked", "summary": reason})
     return report, [

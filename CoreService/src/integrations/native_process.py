@@ -73,10 +73,14 @@ def guard_interpreter() -> str:
 
 
 class NativeProcess:
-    def __init__(self, argv: list[str], cwd: Path, env: dict[str, str]) -> None:
+    def __init__(
+        self, argv: list[str], cwd: Path, env: dict[str, str], *, duplex: bool = False
+    ) -> None:
         if not argv or any("\x00" in value for value in [*argv, str(cwd), *env, *env.values()]):
             raise ValueError("Command arguments and environment must be nonempty and NUL-free.")
         request: dict[str, object] = {"argv": argv, "cwd": str(cwd), "env": env}
+        if duplex:
+            request["stdio"] = True
         if len(json.dumps(request).encode()) > 1024 * 1024 - 128:
             raise ValueError("The native launch description exceeds its limit.")
         self.job: WindowsJob | None = None

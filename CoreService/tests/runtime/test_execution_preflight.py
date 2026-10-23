@@ -16,7 +16,7 @@ def command_tool(name):
 
 def source(tmp_path, mode="trusted_local"):
     return SimpleNamespace(
-        configuration=SimpleNamespace(execution_mode=mode),
+        configuration=SimpleNamespace(execution_mode=mode, model_binding=None),
         observer=SimpleNamespace(context_diagnostics=[]),
         files=SimpleNamespace(root=tmp_path),
         settings=SimpleNamespace(data_dir=tmp_path),
@@ -110,3 +110,27 @@ async def test_container_environment_does_not_advertise_the_host_toolchain(tmp_p
     assert owner.observer.context_diagnostics[0].details["programs"] == "container_not_probed"
     assert "container" in str(result.system_message)
     probe.assert_not_awaited()
+
+
+async def test_new_browser_capability_is_probed_before_advertising_cached_environment(
+    tmp_path, monkeypatch
+):
+    import zeekagent.integrations.browser_mcp_capability as browser
+    import zeekagent.runtime.execution_preflight as module
+
+    monkeypatch.setattr(module.sys, "platform", "win32")
+    monkeypatch.setattr(module, "probe_workspace_isolation", AsyncMock())
+    monkeypatch.setattr(module, "runtime_inventory", lambda: {})
+    probe = AsyncMock(side_effect=OSError("Browser runtime unavailable."))
+    monkeypatch.setattr(browser, "probe_browser_mcp", probe)
+    owner, preflight = source(tmp_path), ExecutionPreflight()
+    request = ModelRequest(
+        model=FakeListChatModel(responses=[]), messages=[], tools=[command_tool("run_validation")]
+    )
+    await preflight.apply(owner, request)
+    result = await preflight.apply(
+        owner, request.override(tools=[command_tool("run_validation"), command_tool("run_browser")])
+    )
+    probe.assert_awaited_once_with(tmp_path)
+    assert [tool.name for tool in result.tools] == ["run_validation"]
+    assert owner.observer.context_diagnostics[0].severity == "warning"

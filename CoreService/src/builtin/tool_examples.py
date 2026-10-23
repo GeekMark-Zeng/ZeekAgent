@@ -64,6 +64,21 @@ BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
         },
     ],
     "get_process": [{"process_id": "process_example", "wait_seconds": 0}],
+    "run_browser": [
+        {
+            "entry_path": "game/index.html",
+            "input_paths": ["game/index.html", "game/app.js", "game/styles.css"],
+            "calls": [
+                {"tool": "browser_click", "arguments": {"target": "button#start"}},
+                {
+                    "tool": "browser_verify_text_visible",
+                    "arguments": {"text": "Score"},
+                    "requirement": "Game starts",
+                },
+                {"tool": "browser_take_screenshot", "arguments": {"type": "png"}},
+            ],
+        }
+    ],
     "stop_process": [{"process_id": "process_example"}],
     "read_artifact": [
         {"artifact_id": "artifact_example"},

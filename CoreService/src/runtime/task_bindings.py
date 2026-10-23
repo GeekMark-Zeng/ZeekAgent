@@ -28,7 +28,7 @@ CAPABILITY_TOOLS = {
         "git_log",
     },
     "file_edit": {"write_file", "edit_file", "delete_file", "publish_module_delivery"},
-    "validation": {"run_validation", "get_process", "stop_process"},
+    "validation": {"run_validation", "run_browser", "get_process", "stop_process"},
     "web_read": {"web_search", "web_fetch"},
     "artifact_read": {"read_artifact"},
     "skill_read": {"use_skill"},
@@ -36,7 +36,7 @@ CAPABILITY_TOOLS = {
 CAPABILITY_ENTRY_TOOLS = {
     **CAPABILITY_TOOLS,
     "file_edit": {"write_file", "edit_file", "delete_file"},
-    "validation": {"run_validation"},
+    "validation": {"run_validation", "run_browser"},
 }
 
 

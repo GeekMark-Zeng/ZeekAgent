@@ -61,7 +61,7 @@ const result = {
 };
 
 describe("recorded execution trace", () => {
-  it.each(["run_shell", "run_validation"])(
+  it.each(["run_shell", "run_validation", "run_browser"])(
     "shows a nonzero %s exit as failed even when tool delivery succeeded",
     (toolName) => {
       const output = {
@@ -202,7 +202,7 @@ describe("recorded execution trace", () => {
     expect(rows[1].preview).not.toContain("0 tools");
     expect(rows.every((row) => !row.preview.includes("0 tokens"))).toBe(true);
   });
-  it.each(["run_shell", "run_validation"])(
+  it.each(["run_shell", "run_validation", "run_browser"])(
     "shows direct program arguments in %s request previews",
     (toolName) => {
       const args = {

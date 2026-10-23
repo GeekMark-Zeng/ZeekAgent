@@ -12,6 +12,7 @@ const tools: Record<string, [string, IconName]> = {
   search_content: ["Search content", "search"],
   run_shell: ["Run shell", "terminal"],
   run_validation: ["Validate fixed snapshot", "terminal"],
+  run_browser: ["Verify in browser", "layout"],
   read_artifact: ["Read artifact", "files"],
   use_skill: ["Use skill", "book"],
   start_agent_task: ["Start agent task", "users"],

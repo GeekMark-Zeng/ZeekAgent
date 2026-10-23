@@ -64,6 +64,8 @@ class ValidationInput(CommandInput):
 
 
 class ValidationTools:
+    permission_tool = "run_validation"
+
     def __init__(self, tools: "FileToolMiddleware") -> None:
         self.tools = tools
         self.service = tools.processes
@@ -78,15 +80,15 @@ class ValidationTools:
             tools.resolver,
             tools.run.session_id,
         )
-        live.agent = await tools.agent_policy.current_limit("run_validation")
+        live.agent = await tools.agent_policy.current_limit(self.permission_tool)
         for limit in (*tools.frozen.limits("frozen"), *live.limits("live")):
-            if limit.allowed_tools is not None and "run_validation" not in limit.allowed_tools:
+            if limit.allowed_tools is not None and self.permission_tool not in limit.allowed_tools:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED,
                     f"Read-only validation is excluded by {limit.source}.",
                     403,
                 )
-        await authorize_task_tool(tools, "run_validation", arguments)
+        await authorize_task_tool(tools, self.permission_tool, arguments)
         async with self.service.database.engine.connect() as connection:
             current = run_record(await run_row(connection, tools.run.id))
         if current.status != "running" or current.generation != tools.run.generation:
@@ -231,7 +233,7 @@ class ValidationTools:
                 )
             if original_root:
                 denied_paths.add(Path(original_root))
-            executor = WorkspaceExecutor(
+            executor = self.executor(
                 view.files.root,
                 tools.settings.data_dir,
                 read_only=True,
@@ -274,6 +276,7 @@ class ValidationTools:
                         "closed_input_paths": [entry.path for entry in scoped.files]
                         if scoped is not None
                         else None,
+                        **self.action_details(arguments),
                         **(
                             {
                                 "delegation_task_id": tools.configuration.delegation_task_id,
@@ -325,6 +328,12 @@ class ValidationTools:
         finally:
             # ProcessService.wait drains cancellation before releasing immutable input files.
             await asyncio.to_thread(view.close)
+
+    def executor(self, root: Path, data_dir: Path, **options: Any) -> Any:
+        return WorkspaceExecutor(root, data_dir, **options)
+
+    def action_details(self, arguments: dict[str, Any]) -> dict[str, JsonValue]:
+        return {}
 
     async def saved_snapshot(self, operation: Operation) -> dict[str, Any]:
         tools = self.tools

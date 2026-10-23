@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
+import { prepareBrowserMcp } from "./prepare-browser-mcp.mjs";
 
 const studio = resolve(import.meta.dirname, "..");
 const core = resolve(studio, "../CoreService");
@@ -55,7 +56,7 @@ function walk(directory) {
     .sort((a, b) => a.name.localeCompare(b.name))
     .flatMap((entry) => {
       if (
-        ["__pycache__", "target"].includes(entry.name) ||
+        ["__pycache__", "target", "node_modules"].includes(entry.name) ||
         entry.name.endsWith(".egg-info")
       )
         return [];
@@ -72,6 +73,7 @@ function fingerprint() {
     ...walk(join(core, "src")),
     ...walk(join(studio, "sidecar")),
     import.meta.filename,
+    join(studio, "scripts/prepare-browser-mcp.mjs"),
   ]) {
     hash.update(file.slice(studio.length)).update(readFileSync(file));
   }
@@ -163,6 +165,10 @@ run(uv, [
   join(wheels, wheel),
 ]);
 cpSync(join(studio, "sidecar/studio_core.py"), join(staging, "studio_core.py"));
+prepareBrowserMcp(
+  join(core, "src/builtin/browser_mcp"),
+  join(staging, "Lib/site-packages/zeekagent/builtin/browser_mcp"),
+);
 cpSync(
   join(studio, "sidecar/studio_provider_runtime.py"),
   join(staging, "studio_provider_runtime.py"),

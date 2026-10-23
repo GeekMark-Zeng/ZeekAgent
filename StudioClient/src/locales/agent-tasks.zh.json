@@ -13,6 +13,7 @@
   "Accept module delivery": "\u9a8c\u6536\u6a21\u5757\u6210\u679c",
   "Schedule module repairs": "\u5b89\u6392\u6a21\u5757\u4fee\u590d",
   "Validate fixed snapshot": "\u9a8c\u8bc1\u56fa\u5b9a\u5feb\u7167",
+  "Verify in browser": "\u6d4f\u89c8\u5668\u9a8c\u8bc1",
   "Start agent task": "\u542f\u52a8 Agent \u5b50\u4efb\u52a1",
   "Inspect agent tasks": "\u67e5\u770b Agent \u4efb\u52a1",
   "Wait for agent progress": "\u7b49\u5f85 Agent \u8fdb\u5c55",

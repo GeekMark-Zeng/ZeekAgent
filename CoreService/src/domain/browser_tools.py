@@ -1,0 +1,97 @@
+"""Small scenario contracts around the official browser MCP tool catalog."""
+
+from typing import Annotated, Any, Self
+
+from pydantic import Field, field_validator, model_validator
+
+from zeekagent.domain.file_snapshots import validate_snapshot_path
+from zeekagent.domain.models import StrictModel
+from zeekagent.domain.processes import CommandInput
+
+ASSERTION_TOOLS = frozenset(
+    {
+        "browser_verify_element_visible",
+        "browser_verify_list_visible",
+        "browser_verify_text_visible",
+        "browser_verify_value",
+    }
+)
+ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
+    {
+        "browser_snapshot",
+        "browser_click",
+        "browser_check",
+        "browser_uncheck",
+        "browser_hover",
+        "browser_drag",
+        "browser_fill_form",
+        "browser_type",
+        "browser_press_key",
+        "browser_keydown",
+        "browser_keyup",
+        "browser_select_option",
+        "browser_mouse_click_xy",
+        "browser_mouse_drag_xy",
+        "browser_mouse_move_xy",
+        "browser_mouse_down",
+        "browser_mouse_up",
+        "browser_mouse_wheel",
+        "browser_take_screenshot",
+        "browser_evaluate",
+        "browser_resize",
+        "browser_reload",
+        "browser_console_messages",
+        "browser_network_requests",
+        "browser_wait_for",
+    }
+)
+
+
+class BrowserCall(StrictModel):
+    tool: Annotated[str, Field(pattern=r"^browser_[a-z_]+$")]
+
+    @field_validator("tool")
+    @classmethod
+    def admitted_tool(cls, value: str) -> str:
+        if value not in ALLOWED_TOOLS:
+            raise ValueError(
+                "Use an admitted browser observation/action: " + ", ".join(sorted(ALLOWED_TOOLS))
+            )
+        return value
+
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    requirement: Annotated[str, Field(max_length=256)] = ""
+
+
+class BrowserScenario(StrictModel):
+    entry_path: Annotated[str, Field(min_length=1, max_length=4096)]
+    input_paths: Annotated[list[str], Field(min_length=1, max_length=256)] = Field(
+        description="Exact snapshot files/subtrees including all page dependencies. "
+        "The browser cannot borrow missing files from the live workspace."
+    )
+    calls: Annotated[list[BrowserCall], Field(max_length=32)] = Field(default_factory=list)
+    timeout_seconds: Annotated[int, Field(strict=True, ge=1, le=600)] = 120
+
+    @field_validator("entry_path")
+    @classmethod
+    def entry_is_relative(cls, value: str) -> str:
+        validate_snapshot_path(value)
+        return value
+
+    @field_validator("input_paths")
+    @classmethod
+    def exact_input_paths(cls, paths: list[str]) -> list[str]:
+        return CommandInput.exact_input_paths(paths)
+
+    @model_validator(mode="after")
+    def entry_is_declared(self) -> Self:
+        if not any(
+            path == "." or self.entry_path == path or self.entry_path.startswith(path + "/")
+            for path in self.input_paths
+        ):
+            raise ValueError("Include entry_path and its resources in input_paths.")
+        if len(self.model_dump_json().encode()) > 24000:
+            raise ValueError(
+                "Split this browser scenario into smaller independently meaningful checks."
+            )
+        return self

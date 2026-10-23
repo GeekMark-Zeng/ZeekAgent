@@ -1,0 +1,98 @@
+"""Browser scenarios preserve normal permissions, immutable receipts and replay identity."""
+
+import json
+
+import pytest
+from pydantic import ValidationError
+
+from tests.runtime.test_driver import accept
+from tests.runtime.test_driver import execution as execution
+from tests.runtime.test_file_mutations import effect_rows
+from tests.runtime.test_file_tools import install_transport, workspace_session
+from zeekagent.domain.browser_tools import BrowserScenario
+from zeekagent.integrations.native_process import ProcessResult
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"entry_path": "../private.html"},
+        {"entry_path": "C:/secret.html"},
+        {"input_paths": []},
+        {"entry_path": "other/index.html"},
+        {"timeout_seconds": 601},
+        {"network_targets": ["example.com"]},
+        {"sandbox_permissions": "require_escalated"},
+        {"calls": [{"tool": "browser_run_code_unsafe", "arguments": {}}]},
+        {"calls": [{"tool": "browser_file_upload", "arguments": {}}]},
+    ],
+)
+def test_browser_request_cannot_expand_snapshot_or_execution_authority(patch):
+    with pytest.raises(ValidationError):
+        BrowserScenario.model_validate(
+            {"entry_path": "game/index.html", "input_paths": ["game"], **patch}
+        )
+
+
+async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
+    execution, tmp_path, monkeypatch
+):
+    import zeekagent.runtime.browser_tools as module
+
+    runs, driver, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    count = 0
+
+    class Executor:
+        def __init__(self, root, data_dir, **kwargs):
+            assert kwargs["read_only"] is True
+            assert tmp_path / "project" in kwargs["denied_paths"]
+
+        async def preflight(self, *args, **kwargs):
+            pass
+
+        async def run(self, argv, cwd, sink, **kwargs):
+            nonlocal count
+            count += 1
+            data = json.dumps({"backend": "playwright_mcp", "assertions": 1, "steps": []}).encode()
+            await sink("stdout", data)
+            return ProcessResult(0, "completed", data, b"")
+
+    monkeypatch.setattr(module, "BrowserMcpExecutor", Executor)
+    original = module.BrowserValidation.execute
+
+    async def replay(self, *args, **kwargs):
+        first = await original(self, *args, **kwargs)
+        assert first == await original(self, *args, **kwargs)
+        return first
+
+    monkeypatch.setattr(module.BrowserValidation, "execute", replay)
+    requests = install_transport(
+        execution,
+        [
+            (
+                "run_browser",
+                {
+                    "entry_path": "file.txt",
+                    "input_paths": ["file.txt"],
+                    "calls": [
+                        {
+                            "tool": "browser_verify_text_visible",
+                            "arguments": {"text": "copy content"},
+                        },
+                    ],
+                },
+            )
+        ],
+    )
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("browser-replay"))
+    assert (await runs.get(run.id)).status == "succeeded", requests[-1]
+    assert count == 1
+    (operation,) = await effect_rows(runs, run.id)
+    assert operation["normalized_action"]["validation_backend"] == "playwright_mcp"
+    assert (
+        operation["normalized_action"]["before_snapshot_id"]
+        == operation["normalized_action"]["after_snapshot_id"]
+    )
+    assert operation["result"]["exit_code"] == 0

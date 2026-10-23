@@ -40,12 +40,22 @@ def environment_digest(argv: list[str]) -> str:
             entries.append({"path": str(path), "mtime_ns": stat.st_mtime_ns, "size": stat.st_size})
         except OSError:
             entries.append({"path": str(path), "mtime_ns": None, "size": None})
+    browser = None
+    if len(argv) > 1:
+        from zeekagent.integrations.browser_mcp_runtime import (
+            runtime_directory,
+            runtime_fingerprint,
+        )
+
+        if Path(argv[1]) == runtime_directory() / "launch.cjs":
+            browser = runtime_fingerprint()
     return content_digest(
         {
             "runtime": entries,
             "path": [value for value in os.get_exec_path()],
             "platform": sys.platform,
             "snapshot_runtime_revision": "native-toolchains/2",
+            **({"browser_mcp_runtime": browser} if browser else {}),
         }
     )
 
@@ -87,7 +97,10 @@ async def blocked_commands(
             for block in message["content_blocks"]:
                 data = block.get("data") or {}
                 value = data.get("validation_blocker")
-                if block.get("tool_name") != "run_validation" or not isinstance(value, dict):
+                if block.get("tool_name") not in {
+                    "run_validation",
+                    "run_browser",
+                } or not isinstance(value, dict):
                     continue
                 key = content_digest(
                     {

@@ -38,6 +38,7 @@ class ExecutionPreflight:
     def __init__(self) -> None:
         self.expires = 0.0
         self.mode = ""
+        self.browser_requested = False
         self.facts: dict[str, JsonValue] = {}
 
     async def apply(
@@ -49,16 +50,21 @@ class ExecutionPreflight:
             if item.code != "execution_environment_preflight"
         ]
         names = {tool.name for tool in request.tools if hasattr(tool, "name")}
-        if not names.intersection({"run_shell", "run_validation"}):
+        if not names.intersection({"run_shell", "run_validation", "run_browser"}):
             return request
         mode = source.configuration.execution_mode
-        if self.expires <= monotonic() or self.mode != mode:
+        browser_requested = "run_browser" in names
+        if (
+            self.expires <= monotonic()
+            or self.mode != mode
+            or self.browser_requested != browser_requested
+        ):
             facts: dict[str, JsonValue] = {
                 "execution_mode": mode,
                 "platform": sys.platform,
                 "programs": "container_not_probed",
                 "native_isolation": "not_applicable",
-                "browser_control": "not_probed; inspect the current tool catalog",
+                "browser_control": "not_available",
             }
             if mode == "trusted_local":
                 facts["programs"] = await asyncio.to_thread(runtime_inventory)
@@ -80,22 +86,44 @@ class ExecutionPreflight:
                     facts["blocker"] = str(error)
                 else:
                     facts["native_isolation"] = "available"
+                    if "run_browser" in names:
+                        from zeekagent.integrations.browser_mcp_capability import probe_browser_mcp
+
+                        try:
+                            await probe_browser_mcp(source.settings.data_dir)
+                        except (OSError, ValueError) as error:
+                            facts["browser_blocker"] = str(error)
+                        else:
+                            facts["browser_control"] = "playwright_mcp_webkit_fixed_snapshot"
             self.facts, self.mode = facts, mode
+            self.browser_requested = browser_requested
             # Cache only observations; the actual dispatch rechecks every permission,
             # ownership boundary, input snapshot, runtime and operation receipt.
-            self.expires = monotonic() + (2 if facts.get("blocker") else 15)
+            self.expires = monotonic() + (
+                2 if facts.get("blocker") or facts.get("browser_blocker") else 15
+            )
         facts = {
             **self.facts,
-            "advertised_command_tools": sorted(names & {"run_shell", "run_validation"}),
+            "advertised_command_tools": sorted(
+                names & {"run_shell", "run_validation", "run_browser"}
+            ),
+            "browser_image_understanding": bool(
+                source.configuration.model_binding
+                and source.configuration.model_binding.profile.vision
+            ),
         }
         message = (
             "Execution environment preflight (observed data, not permission): "
             + canonical_json(facts)
             + "\nProgram presence is not proof that its packages, browser profile or workload "
-            "can run inside isolation. The backend probe executes no project code. Reuse "
+            "can run inside isolation. The browser probe checks a service-owned page through MCP, "
+            "including click and assertion; it executes no project code. Reuse "
             "these facts instead of repeated version/discovery commands. Inspect project-local "
             "dependencies only when required. Fixed snapshots deny network and host loopback; "
             "do not invent a browser/DevTools workaround for unavailable capabilities. "
+            "When run_browser is available, it serves declared snapshot resources through a "
+            "controlled virtual origin without opening host loopback. Text-only models may "
+            "inspect DOM and measurements, but cannot claim aesthetic inspection of screenshots. "
             "There is no host fallback. Required unsupported checks remain blocked. "
             "For a container, host programs say nothing about container availability. "
             "Existing per-command preflight, approvals and scope checks remain authoritative."
@@ -103,7 +131,9 @@ class ExecutionPreflight:
         source.observer.context_diagnostics.append(
             Diagnostic(
                 code="execution_environment_preflight",
-                severity="warning" if facts.get("blocker") else "info",
+                severity="warning"
+                if facts.get("blocker") or facts.get("browser_blocker")
+                else "info",
                 message="Execution capabilities were inspected before model dispatch.",
                 details=facts,
             )
@@ -116,6 +146,10 @@ class ExecutionPreflight:
                 tool
                 for tool in request.tools
                 if not (getattr(tool, "name", None) == "run_validation" and facts.get("blocker"))
+                and not (
+                    getattr(tool, "name", None) == "run_browser"
+                    and (facts.get("blocker") or facts.get("browser_blocker"))
+                )
             ],
             system_message=SystemMessage(
                 content=blocks,

@@ -10,6 +10,32 @@ import pytest
 from zeekagent.integrations.native_process import NativeExecutor, process_environment
 
 
+def test_owned_duplex_process_roundtrips_without_exposing_environment(tmp_path, monkeypatch):
+    from zeekagent.integrations.native_process import NativeProcess
+
+    monkeypatch.setenv("ZEEK_TEST_PROVIDER_SECRET", "must-not-leak")
+    process = NativeProcess(
+        [
+            sys.executable,
+            "-u",
+            "-c",
+            "import sys,os; print(os.getenv('ZEEK_TEST_PROVIDER_SECRET','absent'),flush=True); "
+            "print(sys.stdin.readline().strip().upper(),flush=True)",
+        ],
+        tmp_path,
+        process_environment(),
+        duplex=True,
+    )
+    try:
+        process.process.stdin.write(b"roundtrip\n")
+        process.process.stdin.flush()
+        assert process.process.stdout.readline().strip() == b"absent"
+        assert process.process.stdout.readline().strip() == b"ROUNDTRIP"
+    finally:
+        process.close()
+    assert process.process.poll() is not None
+
+
 async def test_process_without_a_deadline_requires_an_owned_stop_event(tmp_path):
     async def sink(stream, data):
         raise AssertionError("Invalid execution must not start a process.")

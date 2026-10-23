@@ -20,6 +20,7 @@ READ_TOOLS = frozenset(
         "search_memory",
         "read_memory",
         "run_validation",
+        "run_browser",
         "report_agent_blocked",
         "publish_module_delivery",
     }

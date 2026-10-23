@@ -9,10 +9,21 @@ import signal
 import subprocess
 import sys
 import threading
+from io import BufferedReader
+from typing import cast
 
 
-def owner_lost() -> None:
-    sys.stdin.buffer.read()
+def owner_lost(child: subprocess.Popen[bytes] | None = None) -> None:
+    if child is None:
+        sys.stdin.buffer.read()
+    else:
+        try:
+            while data := cast(BufferedReader, sys.stdin.buffer).read1(65536):
+                assert child.stdin is not None
+                child.stdin.write(data)
+                child.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass
     if sys.platform != "win32":
         os.killpg(os.getpgrp(), signal.SIGKILL)
     os._exit(125)
@@ -23,15 +34,19 @@ def main() -> int:
     if not line.endswith(b"\n"):
         return 125
     request = json.loads(line)
-    threading.Thread(target=owner_lost, daemon=True).start()
+    duplex = request.get("stdio") is True
+    if not duplex:
+        threading.Thread(target=owner_lost, daemon=True).start()
     try:
         child = subprocess.Popen(
             request["argv"],
             cwd=request["cwd"],
             env=request["env"],
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.PIPE if duplex else subprocess.DEVNULL,
             close_fds=True,
         )
+        if duplex:
+            threading.Thread(target=owner_lost, args=(child,), daemon=True).start()
         result = child.wait()
         result = result if result >= 0 else 128 - result
     except OSError as error:

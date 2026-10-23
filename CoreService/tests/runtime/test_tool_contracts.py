@@ -11,6 +11,7 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from zeekagent.application.workflow_schemas import validate_value
 from zeekagent.builtin.tool_examples import BUILTIN_TOOL_EXAMPLES
 from zeekagent.domain.agent_tasks import AgentTaskContract
+from zeekagent.domain.browser_tools import BrowserScenario
 from zeekagent.domain.content_search import ContentSearchInput
 from zeekagent.domain.encoded_files import (
     ContentWriteFileInput,
@@ -53,6 +54,7 @@ from zeekagent.runtime.tool_contracts import advertised_schema, create_runtime_t
 from zeekagent.runtime.validation_tools import ValidationInput
 
 NATIVE = {
+    "run_browser": BrowserScenario,
     "read_file": EncodedReadFileInput,
     "write_file": EncodedWriteFileInput,
     "edit_file": BatchedEditFileInput,

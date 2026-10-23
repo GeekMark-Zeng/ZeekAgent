@@ -90,6 +90,7 @@ async def project_tool_messages(
                 "read_artifact",
                 "run_shell",
                 "run_validation",
+                "run_browser",
                 "get_process",
             }
         ):

@@ -37,6 +37,7 @@ REGISTERED_TOOLS = frozenset(
         *MODULE_PIPELINE_TOOLS,
         "report_agent_blocked",
         "run_validation",
+        "run_browser",
         "write_file",
         "edit_file",
         "delete_file",

@@ -22,7 +22,8 @@ def apply_validation_capability(
     ]
     configuration = source.configuration
     if not any(
-        isinstance(tool, BaseTool) and tool.name == "run_validation" for tool in request.tools
+        isinstance(tool, BaseTool) and tool.name in {"run_validation", "run_browser"}
+        for tool in request.tools
     ):
         return request
     if platform == "win32" and configuration.execution_mode == "trusted_local":
@@ -44,7 +45,7 @@ def apply_validation_capability(
         tools=[
             tool
             for tool in request.tools
-            if not isinstance(tool, BaseTool) or tool.name != "run_validation"
+            if not isinstance(tool, BaseTool) or tool.name not in {"run_validation", "run_browser"}
         ],
         system_message=SystemMessage(
             content=blocks, additional_kwargs=dict(original.additional_kwargs) if original else {}

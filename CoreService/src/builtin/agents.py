@@ -51,6 +51,7 @@ def definitions() -> dict[str, AgentDefinition]:
         "remember_memory",
         "mcp:*",
         "run_validation",
+        "run_browser",
         "report_agent_blocked",
         *COORDINATION_TOOLS,
     ]

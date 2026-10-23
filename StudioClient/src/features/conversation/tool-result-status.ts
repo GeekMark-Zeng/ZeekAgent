@@ -5,7 +5,7 @@ export function toolResultStatus(block: RecordValue): string {
   const status = text(record(block.data).status);
   if (
     block.type !== "tool_result" ||
-    !["run_shell", "run_validation"].includes(text(block.tool_name)) ||
+    !["run_shell", "run_validation", "run_browser"].includes(text(block.tool_name)) ||
     !["success", "succeeded", "completed"].includes(status)
   )
     return status;
