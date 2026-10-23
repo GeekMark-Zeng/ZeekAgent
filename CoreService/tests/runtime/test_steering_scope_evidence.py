@@ -8,7 +8,7 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import json_stream, with_steering
 from tests.runtime.test_task_constraints import scope_decision
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.runs import RunInputCreate, TurnCreate
@@ -33,10 +33,13 @@ async def test_joined_scope_evidence_is_repaired_or_stopped_before_execution(
         if "Classify the user's current goal" in contents:
             scope_calls += 1
             return json_stream(
-                scope_decision(
-                    evidence="Keep the files unchanged."
-                    if corrected and scope_calls > 1
-                    else original + " / " + guidance,
+                with_steering(
+                    payload,
+                    scope_decision(
+                        evidence="Keep the files unchanged."
+                        if corrected and scope_calls > 1
+                        else original + " / " + guidance,
+                    ),
                 )
             )
         execution_calls += 1

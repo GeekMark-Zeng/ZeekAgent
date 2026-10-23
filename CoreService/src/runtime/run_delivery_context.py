@@ -12,6 +12,7 @@ from zeekagent.persistence.agent_task_tables import agent_tasks
 from zeekagent.persistence.context_tables import contexts
 from zeekagent.persistence.conversation_tables import turns
 from zeekagent.persistence.execution_tables import invocations
+from zeekagent.persistence.task_constraints import read_scope, scope_id
 from zeekagent.persistence.transactions import Database
 
 
@@ -36,6 +37,9 @@ class RunDeliveryContext:
             .where(func.json_extract(diagnostics.c.value, "$.code") == "workflow_handoff")
         )
         async with self.database.engine.connect() as connection:
+            constraint = await read_scope(connection, scope_id(self.run))
+            guidance = constraint.steering if constraint is not None else None
+            guidance = guidance if guidance is not None and guidance.run_id == self.run.id else None
             original = await connection.scalar(
                 select(turns.c.input_json).where(
                     turns.c.id == self.run.turn_id,
@@ -121,11 +125,16 @@ class RunDeliveryContext:
             + canonical_json(
                 {
                     "admitted_run_objective": objective,
+                    "current_objective": guidance.assessment.model_dump(mode="json")
+                    if guidance
+                    else None,
                     "implementation_handoffs": cast(list[JsonValue], summaries),
                     "historical_verification": list(historical.values()),
                 }
             )
-            + "\nA narrow in-run correction refines this delivery; it does not silently replace "
+            + "\nUse current_objective when present as the resolved user revision; the original "
+            "objective and prior reports remain history, not authority to revive superseded work. "
+            "A narrow in-run correction refines this delivery; it does not silently replace "
             "the original acceptance unit. Honor explicit user cancellations or replacements. "
             "Assess the entire remaining objective and keep unsupported required coverage "
             "visible. Earlier reports are historical claims: validate resolved issues on current "

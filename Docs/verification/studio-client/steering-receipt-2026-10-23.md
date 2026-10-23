@@ -1,9 +1,11 @@
 ---
-status: current
+status: historical
 reviewed: 2026-10-23
 ---
 
 # Steer 即时确认与任务整体折叠
+
+> 固定回执方案已被同日的用户要求取代；下文保留当时的验证记录。当前采用主模型理解后的真实自然回应，见[新的实现](../../implementation/core-service/steering-revision.md)。输入幂等、版本冲突处理与任务整体折叠继续沿用。
 
 ## 目标及实现
 

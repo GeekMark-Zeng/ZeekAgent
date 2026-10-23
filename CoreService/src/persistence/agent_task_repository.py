@@ -160,6 +160,8 @@ class AgentTaskRepository:
         revision: int,
         *,
         mutation: TaskMutation | None = None,
+        guidance_revision: int | None = None,
+        retired: bool | None = None,
         **values: Any,
     ) -> AgentTask:
         async with self.database.transaction() as transaction:
@@ -171,6 +173,17 @@ class AgentTaskRepository:
                     "The task changed; read its current revision before replying.",
                     409,
                 )
+            # Worker results cannot grant their own steering admission or retire themselves.
+            result = dict(values.get("result", previous.result))
+            for key in ("steering_revision", "steering_retired"):
+                result.pop(key, None)
+                if key in previous.result:
+                    result[key] = previous.result[key]
+            if guidance_revision:
+                result["steering_revision"] = max(previous.guidance_revision, guidance_revision)
+            if retired is not None:
+                result["steering_retired"] = retired
+            values["result"] = result
             task = AgentTask.model_validate(
                 {
                     **previous.model_dump(),

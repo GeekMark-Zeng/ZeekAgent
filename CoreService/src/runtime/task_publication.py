@@ -267,6 +267,15 @@ async def publish_task_changes(
 
     async def authorize() -> None:
         from zeekagent.runtime.command_publication import _require_module_inputs
+        from zeekagent.runtime.steering_tasks import require_current_assignment
+
+        async with tools.journal.database.engine.connect() as connection:
+            from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+
+            current_task = await AgentTaskRepository(
+                tools.journal.database, task.development_id
+            ).get(task.id)
+            await require_current_assignment(connection, current_task)
 
         await require_dependency_inputs(tools, task, after_manifest)
         await _require_module_inputs(tools, after_manifest, paths)

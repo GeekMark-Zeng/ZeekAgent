@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.steering import TaskContractUpdate
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.persistence.agent_task_tables import agent_task_events, agent_tasks
@@ -72,6 +73,65 @@ async def test_contract_conflict_requires_clarification_without_restarting_the_t
         await coordinator.reply(task.id, task.revision, "resume", "")
     assert await repository.get(task.id) == task
     executed.assert_not_awaited()
+
+
+async def test_revised_contract_preserves_owner_and_progress_without_accepting_the_old_result(
+    repository,
+):
+    original = await repository.create("original", contract("controls"), "run-1", 1)
+    original = await repository.change(
+        original.id,
+        original.revision,
+        status="accepted",
+        result={"delivery": {"snapshot_id": "retained"}},
+    )
+    executed = []
+
+    async def execute(task):
+        executed.append(task)
+        return {"status": "succeeded", "summary": "New criteria verified"}
+
+    coordinator = AgentTaskCoordinator(repository, execute, run_id="run-1", generation=1)
+    update = TaskContractUpdate(
+        task="Implement keyboard controls",
+        acceptance_criteria=["All controls work from the keyboard"],
+        non_goals=["Do not change scoring"],
+    )
+    try:
+        await coordinator.reply(
+            original.id,
+            original.revision,
+            "resume",
+            "Replace mouse-only controls",
+            contract_update=update,
+            guidance_revision=2,
+        )
+        await coordinator.workers[original.id]
+        current = await repository.get(original.id)
+        assert current.status == "succeeded" and current.guidance_revision == 2
+        assert current.contract.task == update.task
+        assert current.contract.acceptance_criteria == update.acceptance_criteria
+        assert current.contract.writable_paths == original.contract.writable_paths
+        assert current.contract.requested_capabilities == original.contract.requested_capabilities
+        assert len(executed) == 1 and executed[0].id == original.id
+        assert executed[0].result["delivery"]["snapshot_id"] == "retained"
+    finally:
+        await coordinator.close(cancelled=False)
+
+
+async def test_child_result_cannot_forge_steering_admission_or_retirement(repository):
+    task = await repository.create("forgery", contract("file"), "run-1", 1)
+    forged = await repository.change(
+        task.id,
+        task.revision,
+        result={
+            "steering_revision": 999,
+            "steering_retired": True,
+            "summary": "Report text",
+        },
+    )
+    assert forged.guidance_revision == 0 and not forged.retired
+    assert forged.result["summary"] == "Report text"
 
 
 async def test_suspended_coordination_dispatches_readonly_tasks_and_keeps_writers_queued(

@@ -142,6 +142,7 @@ def scope_notice(state: TaskConstraintState) -> dict[str, Any]:
     return {
         "revision": state.revision,
         "pending": state.pending,
+        **({"superseded_assignments": state.steering_tasks} if state.steering_tasks else {}),
         "restrictions": [
             {"id": item.id, "write_scope": item.write_scope.model_dump(mode="json")}
             for item in state.restrictions

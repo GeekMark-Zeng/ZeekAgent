@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import Field, field_validator, model_validator
 
 from zeekagent.domain.models import StrictModel
+from zeekagent.domain.steering import SteeringState
 
 FileEffect = Literal["create", "write", "delete"]
 
@@ -119,6 +120,9 @@ class TaskConstraintState(StrictModel):
     question: str = ""
     question_sequence: int = 0
     question_id: str = ""
+    steering: SteeringState | None = Field(default=None, exclude_if=lambda value: value is None)
+    steering_tasks: dict[str, int] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    acceptance_revision: int = Field(default=0, exclude_if=lambda value: not value)
 
     @property
     def pending(self) -> bool:

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.agent_task_actions import task_actions
 from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract, needs_task_acceptance
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.steering import TaskContractUpdate
 from zeekagent.persistence.agent_task_leases import TaskLease, TaskLeaseStore
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository, TaskMutation
 from zeekagent.runtime.agent_task_priority import ReadyTaskOrder
@@ -341,6 +342,8 @@ class AgentTaskCoordinator:
         writable_paths: list[str] | None = None,
         baseline_snapshot_id: str | None = None,
         mutation: TaskMutation | None = None,
+        contract_update: TaskContractUpdate | None = None,
+        guidance_revision: int = 0,
     ) -> AgentTask:
         async with self.lock:
             task = await self.repository.get(identifier)
@@ -408,6 +411,7 @@ class AgentTaskCoordinator:
             contract = AgentTaskContract.model_validate(
                 {
                     **task.contract.model_dump(),
+                    **(contract_update.model_dump() if contract_update else {}),
                     "writable_paths": list(
                         dict.fromkeys(
                             [
@@ -464,6 +468,7 @@ class AgentTaskCoordinator:
                 status="accepted" if action == "accept" else "queued",
                 message=message,
                 contract=contract,
+                guidance_revision=max(task.guidance_revision, guidance_revision),
                 baseline_snapshot_id=baseline_snapshot_id or task.baseline_snapshot_id,
                 mutation=invalidate,
             )

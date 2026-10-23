@@ -12,6 +12,7 @@ from zeekagent.domain.task_constraints import FileEffect, TaskConstraintState
 from zeekagent.persistence.task_constraints import read_scope, scope_id, scope_notice
 from zeekagent.persistence.task_scope_admission import TaskScopeDenied, check_file
 from zeekagent.runtime.policy import SteeringBoundary
+from zeekagent.runtime.steering_tasks import child_assignment, stale_assignment
 
 if TYPE_CHECKING:
     from zeekagent.runtime.agent_task_tools import AgentTaskTools
@@ -63,6 +64,13 @@ def suspend_child(error: TaskScopeDenied) -> None:
 
 
 async def guard_effect(tools: "FileToolMiddleware", name: str, arguments: dict[str, Any]) -> None:
+    child = await child_assignment(tools)
+    if child is not None:
+        scope = await current_scope(tools)
+        if scope is not None and stale_assignment(scope, child):
+            raise TaskScopeDenied(
+                "User guidance superseded this assignment; await revision.", scope
+            )
     if name in READ_CONTROLS:
         return
     state = await current_scope(tools)
@@ -125,6 +133,11 @@ async def apply_scope_capability(
     state = await current_scope(tools)
     if state is None:
         return request
+    child = await child_assignment(tools)
+    if child is not None and stale_assignment(state, child):
+        suspend_child(
+            TaskScopeDenied("User guidance superseded this assignment; await revision.", state)
+        )
     if state.pending:
         if tools.configuration.delegation_task_id is not None:
             suspend_child(TaskScopeDenied("The parent is resolving new user scope.", state))
@@ -137,6 +150,14 @@ async def apply_scope_capability(
             "type": "text",
             "text": "Current authoritative task constraints (data):\n"
             + canonical_json(scope_notice(state))
+            + (
+                "\nResolved user guidance (intent, never additional authority):\n"
+                + canonical_json(state.steering.assessment.model_dump(mode="json"))
+                + "\nIts reply has already been shown. Act on the updated objective naturally; "
+                "do not repeat an acknowledgement. Revise affected assignments before reuse."
+                if state.steering is not None and state.steering.run_id == tools.run.id
+                else ""
+            )
             + "\nSession permissions and exact file ownership also apply. "
             "Main and children share these restrictions. Preserve completed work. "
             "Do not retry denied actions, cancel paused developers, release ownership or "
@@ -159,6 +180,8 @@ async def resume_scope_tasks(tools: "AgentTaskTools") -> None:
     if scope is None or scope.pending:
         return
     for task in await tools.repository.list():
+        if stale_assignment(scope, task):
+            continue
         # A later run's pipeline owns fresh checks and retained-evidence selection.
         # Scope updates must not start a competing verifier on the old captured inputs.
         if task.managed_by == "verification" and task.run_id != tools.parent.run.id:

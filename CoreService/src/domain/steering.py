@@ -1,0 +1,54 @@
+"""A model-authored interpretation changes task intent, never execution authority."""
+
+from typing import Annotated, Literal, Self
+
+from pydantic import Field, model_validator
+
+from zeekagent.domain.models import StrictModel
+from zeekagent.domain.pipeline import IntentDecision
+
+Text = Annotated[str, Field(min_length=1, max_length=8192)]
+
+
+class SteeringAssessment(StrictModel):
+    reply: Text = Field(
+        description="A brief natural reply in the user's language explaining "
+        "what this guidance changes and the next action. No receipt template or "
+        "claim that unperformed work is done."
+    )
+    change: Literal["response_only", "adjustment", "replacement"]
+    objective: Text = Field(
+        description="The complete current objective, preserving unaffected "
+        "requirements and honoring explicit replacements."
+    )
+    acceptance_criteria: list[Text] = Field(min_length=1, max_length=64)
+    superseded_decisions: list[Text] = Field(max_length=64)
+    affected_task_ids: list[str] = Field(
+        max_length=256,
+        description="Existing tasks whose "
+        "assignment or accepted result is no longer sufficient. "
+        "The service also invalidates their dependents.",
+    )
+
+    @model_validator(mode="after")
+    def consistent_change(self) -> Self:
+        if self.change == "response_only" and (self.affected_task_ids or self.superseded_decisions):
+            raise ValueError("A response-only change cannot invalidate work or decisions.")
+        if len(set(self.affected_task_ids)) != len(self.affected_task_ids):
+            raise ValueError("Affected task IDs must be unique.")
+        return self
+
+
+class SteeringState(StrictModel):
+    run_id: str
+    sequence: int
+    input_ids: list[str]
+    assessment: SteeringAssessment
+    intent: IntentDecision
+    message_id: str
+
+
+class TaskContractUpdate(StrictModel):
+    task: Text
+    acceptance_criteria: list[Text] = Field(min_length=1, max_length=64)
+    non_goals: list[Text] = Field(max_length=64)

@@ -118,12 +118,21 @@ function setup(
   };
 }
 
-it("folds applied steering and its receipt into the same completed task", () => {
+it("folds applied steering and the agent's interpretation into the same completed task", () => {
   setup(run, [
     user,
     progress,
     steering,
-    { ...progress, id: "repair" },
+    {
+      ...progress,
+      id: "interpretation",
+      content_blocks: [
+        {
+          type: "text",
+          text: "I will revise the controls for keyboard access.",
+        },
+      ],
+    },
     {
       ...steering,
       id: "second-steering",
@@ -144,16 +153,15 @@ it("folds applied steering and its receipt into the same completed task", () => 
   expect(screen.getByText("Make the board accessible.")).toBeTruthy();
   expect(screen.getByText("Also preserve the saved scores.")).toBeTruthy();
   expect(
-    screen.getAllByText("Received. This update is part of the current task."),
-  ).toHaveLength(2);
+    screen.getByText("I will revise the controls for keyboard access."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("status", { name: "Steering receipt" })).toBeNull();
 });
 
-it("shows a received steering message during execution without claiming completion", () => {
+it("does not fabricate an agent answer when steering is only saved or applied", () => {
   setup({ ...run, status: "running", phases: [] }, [user, progress, steering]);
   expect(screen.getByText("Make the board accessible.")).toBeTruthy();
-  expect(
-    screen.getByRole("status", { name: "Steering receipt" }).textContent,
-  ).toBe("Received. This update is part of the current task.");
+  expect(screen.queryByRole("status", { name: "Steering receipt" })).toBeNull();
   expect(
     screen.queryByRole("button", { name: "Execution process" }),
   ).toBeNull();

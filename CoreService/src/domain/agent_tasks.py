@@ -141,9 +141,20 @@ class AgentTask(StrictModel):
         default_factory=dict, max_length=64
     )
 
+    @property
+    def guidance_revision(self) -> int:
+        value = self.result.get("steering_revision", 0)
+        return value if isinstance(value, int) else 0
+
+    @property
+    def retired(self) -> bool:
+        return self.result.get("steering_retired") is True
+
 
 def needs_task_acceptance(task: AgentTask) -> bool:
     """The verification pipeline owns check results; assignment acceptance stays explicit."""
+    if task.retired and task.status == "cancelled":
+        return False
     if task.managed_by == "verification":
         return task.status in {"queued", "running", "cancelling", "unknown"}
     return task.status != "accepted"

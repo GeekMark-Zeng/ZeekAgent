@@ -15,7 +15,9 @@ from pydantic import ConfigDict, JsonValue
 from sqlalchemy import select
 
 from zeekagent.application.run_inputs import RunInputService
+from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.pipeline import IntentDecision
+from zeekagent.domain.steering import SteeringAssessment
 from zeekagent.domain.task_constraints import TaskConstraintProposal, TaskConstraintState
 from zeekagent.persistence.task_constraints import (
     apply_proposal,
@@ -176,6 +178,11 @@ async def apply_scope(
     stage: "IntentStage",
     state: TaskConstraintState,
     proposal: TaskConstraintProposal,
+    *,
+    steering: SteeringAssessment | None = None,
+    intent: IntentDecision | None = None,
+    input_ids: list[str] | None = None,
+    observed_tasks: list[AgentTask] | None = None,
 ) -> None:
     database = stage.driver.runs.database
     from zeekagent.runtime.task_constraint_paths import path_problem
@@ -240,6 +247,19 @@ async def apply_scope(
                     question=ambiguous_question(texts),
                 )
             updated = await apply_proposal(transaction.connection, current, proposal)
+            if steering is not None and not updated.question:
+                from zeekagent.runtime.steering_intent import save_interpretation
+
+                assert intent is not None and input_ids
+                await save_interpretation(
+                    stage,
+                    transaction,
+                    updated,
+                    steering,
+                    intent,
+                    input_ids,
+                    observed_tasks or [],
+                )
     if updated.question:
         await resolve_question(stage, updated)
         # Consume the newly accepted answer through the same input boundary before parsing again.
@@ -248,7 +268,7 @@ async def apply_scope(
 
 def plain_decision(value: Any) -> IntentDecision:
     return IntentDecision.model_validate(
-        value.model_dump(exclude={"task_constraint"})
+        value.model_dump(exclude={"task_constraint", "steering"})
         if isinstance(value, ScopedIntentDecision)
         else value
     )

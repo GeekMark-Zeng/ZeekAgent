@@ -56,6 +56,23 @@ def json_stream(value):
     )
 
 
+def with_steering(payload, value):
+    """Supply the steering fields only when this fixture receives that response contract."""
+    if '"steering"' not in json.dumps(payload).replace("\\", ""):
+        return value
+    return {
+        **value,
+        "steering": {
+            "reply": "I will preserve the existing work and follow the updated constraints.",
+            "change": "response_only",
+            "objective": "Complete the original task within the current user constraints.",
+            "acceptance_criteria": ["Complete the original requirements within the current scope"],
+            "superseded_decisions": [],
+            "affected_task_ids": [],
+        },
+    }
+
+
 @pytest.mark.parametrize("native", [True, False])
 async def test_schema_validated_intent_precedes_execution_without_a_classifier_message(
     execution, tmp_path, native

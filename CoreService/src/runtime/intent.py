@@ -125,6 +125,19 @@ class IntentStage:
         if constraint is not None and constraint.question:
             await resolve_question(self, constraint)
             constraint = await pending_scope(self)
+        from zeekagent.runtime.steering_intent import (
+            current_interpretation,
+            interpretation_prompt,
+            interpretation_result,
+            steering_inputs,
+            task_context,
+        )
+
+        cached = await current_interpretation(self)
+        if constraint is None and cached is not None:
+            return interpretation_result(state, cached)
+        guidance_ids = await steering_inputs(self, constraint)
+        guidance_tasks = await task_context(self) if guidance_ids else []
         schema = ScopedIntentDecision if constraint is not None else IntentDecision
         async with self.driver.runs.database.engine.connect() as connection:
             originals = [
@@ -182,7 +195,7 @@ class IntentStage:
 
             async with self.driver.runs.database.engine.connect() as connection:
                 fresh_texts = await input_texts(connection, constraint)
-            if all(
+            if not guidance_ids and all(
                 value.strip().casefold().rstrip(".!\u3002\uff01")
                 in {
                     "hi",
@@ -212,6 +225,14 @@ class IntentStage:
                 schema = IntentDecision
             else:
                 direct = None
+        if guidance_ids:
+            from zeekagent.runtime.task_constraint_format import grounded_scope_schema
+
+            assert constraint is not None
+            pending_text += interpretation_prompt(constraint, guidance_tasks)
+            schema = grounded_scope_schema(
+                fresh_texts, task_ids=[task.id for task in guidance_tasks]
+            )
         if direct is not None:
             await self.record_phase(
                 PhaseSummary(
@@ -227,9 +248,20 @@ class IntentStage:
         await self.record_phase(
             PhaseSummary(phase="intent", iteration=self.run.generation - 1, status="started"),
         )
-        binding = self.configuration.intent_binding or self.configuration.model_binding
+        binding = (
+            self.configuration.model_binding
+            if guidance_ids
+            else (self.configuration.intent_binding or self.configuration.model_binding)
+        )
         assert binding is not None
-        candidates = [binding, *self.configuration.intent_fallback_bindings]
+        candidates = [
+            binding,
+            *(
+                self.configuration.fallback_bindings
+                if guidance_ids
+                else self.configuration.intent_fallback_bindings
+            ),
+        ]
         prepared = self.configuration.model_copy(
             update={"model_binding": candidates[0], "fallback_bindings": candidates[1:]}
         )
@@ -279,7 +311,10 @@ class IntentStage:
                         ModelDispatchGate(
                             self.driver.runs, self.run.id, self.run.generation, self.driver.capacity
                         ),
-                        IntentFormat(schema, pending_inputs=fresh_texts if constraint else None),
+                        IntentFormat(
+                            schema,
+                            pending_inputs=fresh_texts if constraint and not guidance_ids else None,
+                        ),
                     ],
                     name="intent_analyzer",
                     checkpointer=False,
@@ -391,5 +426,17 @@ class IntentStage:
         assert decision is not None
         if constraint is not None:
             assert isinstance(parsed, ScopedIntentDecision)
-            await apply_scope(self, constraint, parsed.task_constraint)
+            await apply_scope(
+                self,
+                constraint,
+                parsed.task_constraint,
+                steering=getattr(parsed, "steering", None),
+                intent=decision,
+                input_ids=guidance_ids,
+                observed_tasks=guidance_tasks,
+            )
+        if guidance_ids:
+            saved = await current_interpretation(self)
+            if saved is not None:
+                return interpretation_result(state, saved)
         return {"intent": decision.model_dump(mode="json")}

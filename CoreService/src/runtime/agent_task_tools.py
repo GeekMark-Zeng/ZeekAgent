@@ -17,6 +17,7 @@ from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Invocation
 from zeekagent.domain.models import Limits, StrictModel
+from zeekagent.domain.steering import TaskContractUpdate
 from zeekagent.domain.task_reports import DeliveryReport
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
@@ -50,7 +51,8 @@ class TaskWaitInput(StrictModel):
 class TaskReplyInput(StrictModel):
     task_id: str
     expected_revision: int = Field(ge=1)
-    action: Literal["accept", "resume", "takeover"]
+    action: Literal["accept", "resume", "takeover", "retire"]
+    contract_update: TaskContractUpdate | None = None
     message: str = Field(default="", max_length=32768)
     writable_paths: list[str] = Field(
         default_factory=list,
@@ -67,7 +69,8 @@ class TaskCancelInput(StrictModel):
 class TaskReviewInput(StrictModel):
     task_id: str
     expected_revision: int = Field(ge=1)
-    action: Literal["accept", "takeover"]
+    action: Literal["accept", "takeover", "retire"]
+    contract_update: TaskContractUpdate | None = None
     message: str = Field(default="", max_length=32768)
 
 
@@ -360,7 +363,10 @@ class AgentTaskTools:
 
     async def module_ready(self, task: AgentTask) -> bool:
         from zeekagent.runtime.module_pipeline_guard import module_task_ready
+        from zeekagent.runtime.steering_tasks import assignment_current
 
+        if not await assignment_current(self.parent, task):
+            return False
         async with self.parent.journal.database.engine.connect() as connection:
             return await module_task_ready(connection, task)
 
@@ -413,6 +419,7 @@ class AgentTaskTools:
                 TaskListInput,
                 handlers.get,
                 "List compact durable task status without copying child histories. "
+                "After user steering, inspect outdated assignments before accepting them. "
                 "Supply task_ids to read complete contracts and delivery evidence before "
                 "accepting results; omit task_ids for a bounded summary of each task.",
             ),
@@ -437,7 +444,13 @@ class AgentTaskTools:
                     if self.coordinator.scheduling_enabled
                     else "Review and accept main-owned work, or take over settled historical work. "
                 )
-                + "Takeover gives a settled task's files to main; no other child can own them.",
+                + "Takeover gives a settled task's files to main; no other child can own them. "
+                "When user steering supersedes an assignment, settle it first. Resume with "
+                "contract_update={task:'Updated objective',acceptance_criteria:['Observable "
+                "new behavior'],non_goals:[]} and a concrete message. This preserves capabilities, "
+                "file ownership, candidate work and receipts. Or use retire to retain its history "
+                "without publishing obsolete candidate files or claiming it passed. Main-owned "
+                "work may supply contract_update when accepting its revised implementation.",
             ),
             (
                 "cancel_agent_task",
@@ -695,6 +708,62 @@ class AgentTaskTools:
     async def reply(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
         request = TaskReplyInput.model_validate(arguments)
         current = await self.repository.get(request.task_id)
+        from zeekagent.runtime.steering_tasks import stale_assignment
+        from zeekagent.runtime.task_scope_guard import current_scope
+
+        scope = await current_scope(self.parent)
+        outdated = stale_assignment(scope, current)
+        revision = scope.steering_tasks.get(current.id, 0) if scope else 0
+
+        async def validate_guidance(connection: AsyncConnection, task: AgentTask) -> None:
+            from zeekagent.persistence.task_constraints import read_scope, scope_id
+
+            live = await read_scope(connection, scope_id(self.parent.run))
+            if live is not None and (
+                live.pending or scope is None or live.sequence != scope.sequence
+            ):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "New user guidance superseded this task decision. Read the current assignment.",
+                    409,
+                )
+
+        if scope is not None and scope.pending:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "Resolve new user guidance first.", 409
+            )
+        if current.retired:
+            raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "This assignment was retired.", 409)
+        if (
+            outdated
+            and request.action in {"accept", "resume"}
+            and (
+                request.contract_update is None
+                or not request.message.strip()
+                or request.action == "accept"
+                and not current.result.get("main_takeover")
+            )
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "The assignment is outdated. Resume it with contract_update and a concrete "
+                "message, or retire it after settlement. Old results cannot be accepted.",
+                409,
+            )
+        if request.action == "retire" and not outdated:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST, "Only superseded assignments may be retired.", 422
+            )
+        if (
+            request.contract_update is not None
+            and request.action != "resume"
+            and not (request.action == "accept" and current.result.get("main_takeover"))
+        ):
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "Update contracts on resume or main-owned acceptance.",
+                422,
+            )
         if current.managed_by == "verification":
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
@@ -734,7 +803,7 @@ class AgentTaskTools:
                 ErrorCode.INVALID_REQUEST,
                 "Additional file paths are only valid when resuming the original task.",
             )
-        if request.action == "takeover":
+        if request.action in {"takeover", "retire"}:
             worker = self.coordinator.workers.get(current.id)
             if current.status not in {
                 "succeeded",
@@ -748,7 +817,12 @@ class AgentTaskTools:
                     "Settle the task before taking over its retained work.",
                     409,
                 )
-            if current.contract.writable_paths and not current.result.get("main_takeover"):
+            if (
+                request.action != "retire"
+                and not outdated
+                and current.contract.writable_paths
+                and not current.result.get("main_takeover")
+            ):
                 from zeekagent.runtime.task_publication import freeze_delivery, publish_task_changes
 
                 retained = await freeze_delivery(self.parent, current)
@@ -757,7 +831,7 @@ class AgentTaskTools:
                 )
             async with self.parent.file_lock, self.coordinator.lock:
                 current = await self.repository.get(request.task_id)
-                if current.result.get("constraint_suspended"):
+                if current.result.get("constraint_suspended") and not outdated:
                     raise ServiceError(
                         ErrorCode.PERMISSION_DENIED,
                         "A scope-paused task retains its original file owner. "
@@ -793,6 +867,7 @@ class AgentTaskTools:
                     )
 
                 async def takeover(connection: AsyncConnection, task: AgentTask) -> None:
+                    await validate_guidance(connection, task)
                     uncertain = (
                         await connection.scalar(
                             select(operations.c.id)
@@ -836,6 +911,10 @@ class AgentTaskTools:
                     status="cancelled",
                     mutation=takeover,
                     result={**current.result, "main_takeover": True},
+                    retired=request.action == "retire",
+                    guidance_revision=revision
+                    if request.action == "retire"
+                    else current.guidance_revision,
                 )
         elif request.action == "accept":
             from zeekagent.runtime.module_pipeline_guard import require_owner_deliveries
@@ -864,9 +943,15 @@ class AgentTaskTools:
                 )
             async with self.parent.file_lock:
                 task = await self.coordinator.reply(
-                    request.task_id, request.expected_revision, request.action, request.message
+                    request.task_id,
+                    request.expected_revision,
+                    request.action,
+                    request.message,
+                    contract_update=request.contract_update,
+                    guidance_revision=revision,
+                    mutation=validate_guidance,
                 )
-        elif request.writable_paths:
+        elif request.writable_paths and request.action == "resume":
             async with self.parent.file_lock:
                 current = await self.repository.get(request.task_id)
                 if current.contract.purpose != "implementation":
@@ -883,6 +968,9 @@ class AgentTaskTools:
                     request.message,
                     writable_paths=request.writable_paths,
                     baseline_snapshot_id=baseline,
+                    contract_update=request.contract_update,
+                    guidance_revision=revision,
+                    mutation=validate_guidance,
                 )
         elif (
             request.action == "resume"
@@ -899,10 +987,20 @@ class AgentTaskTools:
                     request.action,
                     request.message,
                     baseline_snapshot_id=baseline,
+                    contract_update=request.contract_update,
+                    guidance_revision=revision,
+                    mutation=validate_guidance,
                 )
         else:
+            assert request.action == "resume"
             task = await self.coordinator.reply(
-                request.task_id, request.expected_revision, request.action, request.message
+                request.task_id,
+                request.expected_revision,
+                request.action,
+                request.message,
+                contract_update=request.contract_update,
+                guidance_revision=revision,
+                mutation=validate_guidance,
             )
         return task_view(task)
 
@@ -1124,9 +1222,26 @@ class AgentTaskTools:
         await self.coordinator.restore()
 
     async def completion_status(self) -> dict[str, Any]:
+        from zeekagent.runtime.steering_tasks import stale_assignment
+        from zeekagent.runtime.task_scope_guard import current_scope
+
         pending = await self.coordinator.pending()
+        scope = await current_scope(self.parent)
+        pending_ids = {task.id for task in pending}
+        pending.extend(
+            task
+            for task in await self.repository.list()
+            if task.id not in pending_ids and stale_assignment(scope, task) and not task.retired
+        )
         status = await self.module_pipeline.completion(refresh=not pending)
         views = [task_view(task) for task in pending]
+        for task, view in zip(pending, views, strict=True):
+            if stale_assignment(scope, task):
+                view["requires_revision"] = True
+                view["message"] = (
+                    "User guidance superseded this assignment. Settle it, then resume with "
+                    "contract_update or retire it; preserve existing files and receipts."
+                )
         if status is not None and not status["complete"] and not pending:
             views.append(
                 {
@@ -1143,6 +1258,12 @@ class AgentTaskTools:
         }
 
     async def barrier(self, *, include_verification: bool = True) -> None:
+        from zeekagent.runtime.steering_tasks import require_current_assignment
+
+        async with self.parent.journal.database.engine.connect() as connection:
+            for task in await self.repository.list():
+                if not task.retired and task.managed_by != "verification":
+                    await require_current_assignment(connection, task)
         await self.coordinator.barrier(include_verification=include_verification)
 
     async def close(self, *, cancelled: bool = True) -> None:

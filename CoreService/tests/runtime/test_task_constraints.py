@@ -8,7 +8,7 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream, with_steering
 from zeekagent.domain.runs import TurnCreate
 
 
@@ -365,7 +365,9 @@ async def test_tighten_and_release_preserve_progress_without_replaying_effects(e
         if is_scope_request(payload):
             analyses += 1
             if analyses == 1:
-                return json_stream(scope_decision(evidence="Do not modify files now."))
+                return json_stream(
+                    with_steering(payload, scope_decision(evidence="Do not modify files now."))
+                )
             async with runs.database.engine.connect() as connection:
                 scope = await read_scope(connection, scope_id(accepted))
             return json_stream(

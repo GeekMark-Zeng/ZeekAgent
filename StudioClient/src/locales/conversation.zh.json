@@ -160,8 +160,5 @@
   "Show fewer files": "\u6536\u8d77\u6587\u4ef6\u5217\u8868",
   "Show {count} more files": "\u5c55\u5f00\u5176\u4f59 {count} \u4e2a\u6587\u4ef6",
   "Line changes unavailable for this snapshot": "\u6b64\u5feb\u7167\u65e0\u6cd5\u63d0\u4f9b\u884c\u6570\u5dee\u5f02",
-  "stale": "\u8bc1\u636e\u5df2\u8fc7\u671f",
-  "Steering receipt": "\u8865\u5145\u8981\u6c42\u786e\u8ba4",
-  "Received. This update is part of the current task.": "\u6536\u5230\uff0c\u5df2\u5c06\u8fd9\u6761\u8865\u5145\u52a0\u5165\u5f53\u524d\u4efb\u52a1\u3002",
-  "This update was received but was not applied to the task.": "\u8fd9\u6761\u8865\u5145\u5df2\u6536\u5230\uff0c\u4f46\u672a\u5e94\u7528\u5230\u4efb\u52a1\u4e2d\u3002"
+  "stale": "\u8bc1\u636e\u5df2\u8fc7\u671f"
 }

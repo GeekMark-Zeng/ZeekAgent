@@ -129,6 +129,9 @@ class VerificationStage:
             await self.parent.journal.phase(self.parent.run.id, self.parent.run.generation, summary)
 
     async def check(self, check: VerificationCheck, state: VerificationState) -> dict[str, Any]:
+        from zeekagent.runtime.steering_tasks import acceptance_revision
+
+        current_acceptance = await acceptance_revision(self.parent)
         run = self.parent.run
         reusable = (
             await reusable_processes(self.parent, state["snapshot"])
@@ -143,6 +146,7 @@ class VerificationStage:
                 "generation": run.generation,
                 "scope_id": self.parent.configuration.execution_scope_id,
                 "check_definition": check.model_dump(mode="json"),
+                **({"acceptance_revision": current_acceptance} if current_acceptance else {}),
                 "recovery_round": state.get("recovery_round", 0),
                 "execution_round": state.get("execution_round", 0),
                 "snapshot": state["snapshot"],
@@ -478,10 +482,12 @@ class VerificationStage:
         )
 
     async def execute(self, state: dict[str, Any]) -> dict[str, Any]:
+        from zeekagent.runtime.steering_tasks import acceptance_revision
+
         if self.delegation.tasks is not None:
             await self.delegation.tasks.barrier(include_verification=False)
             summary = await self.delegation.tasks.module_pipeline.final_summary()
-            if summary is not None:
+            if summary is not None and not await acceptance_revision(self.parent):
                 await self.parent.journal.phase(
                     self.parent.run.id,
                     self.parent.run.generation,

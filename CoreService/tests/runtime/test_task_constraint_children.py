@@ -11,7 +11,7 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import json_stream, with_steering
 from tests.runtime.test_task_constraints import (
     answer_scope_question,
     is_scope_request,
@@ -39,7 +39,9 @@ async def test_scope_pause_resumes_original_developer_without_old_dispatch(execu
         if is_scope_request(payload):
             analyses += 1
             if analyses == 1:
-                return json_stream(scope_decision(evidence="Stop modifying files."))
+                return json_stream(
+                    with_steering(payload, scope_decision(evidence="Stop modifying files."))
+                )
             async with runs.database.engine.connect() as connection:
                 state = await read_scope(connection, scope_id(accepted))
             return json_stream(

@@ -5,11 +5,16 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
+from zeekagent.domain.steering import SteeringAssessment
 from zeekagent.domain.task_constraints import TaskConstraintProposal
 from zeekagent.runtime.task_constraint_intent import ScopedIntentDecision
 
 
-def grounded_scope_schema(inputs: Sequence[str]) -> type[ScopedIntentDecision]:
+def grounded_scope_schema(
+    inputs: Sequence[str],
+    *,
+    task_ids: Sequence[str] | None = None,
+) -> type[ScopedIntentDecision]:
     trusted = tuple(inputs)
 
     class GroundedProposal(TaskConstraintProposal):
@@ -33,4 +38,19 @@ def grounded_scope_schema(inputs: Sequence[str]) -> type[ScopedIntentDecision]:
     class GroundedIntent(ScopedIntentDecision):
         task_constraint: GroundedProposal
 
+    if task_ids is not None:
+        known = frozenset(task_ids)
+
+        class SteeredIntent(GroundedIntent):
+            steering: SteeringAssessment
+
+            @model_validator(mode="after")
+            def known_tasks(self) -> Self:
+                if not set(self.steering.affected_task_ids) <= known:
+                    raise ValueError(
+                        "steering.affected_task_ids must name supplied existing tasks."
+                    )
+                return self
+
+        return SteeredIntent
     return GroundedIntent

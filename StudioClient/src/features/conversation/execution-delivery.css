@@ -47,12 +47,6 @@
 .execution-process-content > :last-child {
   margin-bottom: 0;
 }
-.steering-receipt {
-  margin: 8px 0 24px;
-  color: var(--text);
-  font-size: 14px;
-  line-height: 1.65;
-}
 .delivered-files {
   margin: 12px 0 20px;
   padding: 0;

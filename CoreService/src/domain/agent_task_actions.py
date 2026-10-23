@@ -4,6 +4,8 @@ from zeekagent.domain.agent_tasks import AgentTask
 
 
 def task_actions(task: AgentTask) -> list[str]:
+    if task.retired:
+        return ["inspect"]
     if task.status == "unknown":
         return ["reconcile"]
     if task.result.get("constraint_suspended"):
