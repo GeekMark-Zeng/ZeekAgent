@@ -68,6 +68,22 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
     count = 0
+    parents = []
+    report = {
+        "backend": "playwright_mcp",
+        "assertions": 1,
+        "steps": [
+            {
+                "tool": "browser_verify_text_visible",
+                "requirement": "Saved state returns",
+                "status": "success",
+                "text": "Verified saved state",
+                "snapshots": [
+                    {"artifact_id": "tree", "text": "- button\n" * 800, "complete": True}
+                ],
+            }
+        ],
+    }
 
     class Executor:
         def __init__(self, root, data_dir, **kwargs):
@@ -80,7 +96,7 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
         async def run(self, argv, cwd, sink, **kwargs):
             nonlocal count
             count += 1
-            data = json.dumps({"backend": "playwright_mcp", "assertions": 1, "steps": []}).encode()
+            data = json.dumps(report).encode()
             await sink("stdout", data)
             return ProcessResult(exit_code, "completed", data, b"")
 
@@ -88,6 +104,7 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
     original = module.BrowserValidation.execute
 
     async def replay(self, *args, **kwargs):
+        parents.append(self.tools)
         first = await original(self, *args, **kwargs)
         assert first == await original(self, *args, **kwargs)
         return first
@@ -135,3 +152,14 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
     assert isinstance(preview, dict)
     assert preview["exit_code"] == exit_code
     assert preview["process_id"]
+    from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
+    from zeekagent.runtime.verification_reuse import reusable_processes
+
+    parent = parents[0]
+    offered = await reusable_processes(parent, await PipelineSnapshots(parent).capture())
+    if exit_code == 0:
+        candidate = offered[preview["process_id"]]
+        assert candidate["browser"]["steps"][0]["text"] == "Verified saved state"
+        assert candidate["browser"]["steps"][0]["requirement"] == "Saved state returns"
+        assert candidate["browser"]["steps"][0]["snapshots"][0]["text_in_artifact"] is True
+        assert "stdout" not in candidate and candidate["stdout_artifact_id"]

@@ -1,6 +1,7 @@
 """Offer owned implementation receipts without replacing independent check coverage decisions."""
 
 import asyncio
+import json
 from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import and_, or_, select, true
@@ -13,6 +14,7 @@ from zeekagent.persistence.execution_tables import invocations
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.working_copy_tables import file_snapshots
+from zeekagent.runtime.browser_evidence import project_browser_report
 from zeekagent.runtime.development_evidence import prior_evidence_runs
 from zeekagent.runtime.process_tools import process_summary
 from zeekagent.runtime.receipt_inputs import matching_inputs
@@ -203,6 +205,21 @@ async def reusable_processes(
             ):
                 continue
             summary = await process_summary(parent.processes, process, max_output_bytes=2048)
+            if (
+                operation.normalized_action.get("validation_backend") == "playwright_mcp"
+                and process.stdout_artifact_id is not None
+            ):
+                _, data = await parent.processes.artifacts.content(process.stdout_artifact_id)
+                try:
+                    browser = json.loads(data)
+                except ValueError:
+                    browser = None
+                if isinstance(browser, dict):
+                    # A head/tail stdout preview hides the intervening assertions beneath
+                    # page trees. Offer every outcome; original stdout and trees remain durable.
+                    summary.pop("stdout", None)
+                    summary.pop("stdout_truncated", None)
+                    summary["browser"] = project_browser_report(browser, review=True)
             candidate = {
                 **summary,
                 "arguments": operation.normalized_action["arguments"],

@@ -248,7 +248,9 @@ async def test_scenario_retains_assertions_snapshots_and_images_after_worker_cle
     assert result.exit_code == 0, report
     assert report["assertions"] == 1
     assert report["steps"][2]["requirement"] == "The button changes state"
-    assert "button" in report["steps"][0]["text"]
+    snapshot = report["steps"][0]["snapshots"][0]
+    assert snapshot["complete"] and "button" in snapshot["text"]
+    assert blobs[snapshot["artifact_id"]].decode() == snapshot["text"]
     images = [
         item
         for step in report["steps"]

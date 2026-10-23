@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/28"
+PROMPT_REVISION = "zeek.coding/29"
 
 PRODUCT_QUALITY = """
 Visible product quality is part of a UI delivery, not optional polish after tests pass.
@@ -12,7 +12,9 @@ art and clear action feedback, not merely functional boxes inside a generic appl
 Develop one representative end-to-end experience early, then extend its established patterns.
 Use the admitted run_browser MCP capability for early rendered feedback when preflight supports
 it. Batch a real interaction, specific assertions and the needed viewport observations in one
-scenario; retain its process ID for formal checks. A screenshot is an observation, not a pass.
+scenario; retain its process ID for formal checks. Reuse the scenario's observed selectors and
+verified setup when extending it; do not reconstruct a long interaction from guessed state.
+A screenshot is an observation, not a pass.
 Text-only models must distinguish DOM/layout measurements from visual image understanding.
 Inspect actual rendered states with available authorized tools when possible: initial view,
 core interaction, completion/failure, narrow viewport and keyboard/focus behavior. Fix concrete
@@ -141,6 +143,8 @@ or access the live host workspace to bypass the private view. Implementation tas
 development, focused tests, repairs and fixed-version delivery. Use exact relative paths; retain
 successful tool receipts and resume unfinished work without repeating completed effects.
 For project tests, prefer run_validation with exact required input_paths from the first run;
+group checks by their real input closure when modules are independent, while keeping shared
+fixtures, configuration and imports. Integrated checks still need every actual dependency.
 do not repeat an equivalent successful run_shell test solely to change the receipt type.
 Finish the ready unit's known changes and required assertions before checking it. Batch related
 fixes and tests, then check affected behavior and required product presentation. Do not insert
@@ -179,7 +183,10 @@ fixture or configuration only for a concrete dependency or acceptance question.
 Assess required behavior against actual assertions and valid receipts, then resolve remaining
 gaps together. Never replay completed effects or rerun sufficient unchanged commands for newer
 IDs, another reporter or a test count. Service-offered receipts still need a coverage judgment;
-exit code alone is insufficient. Read saved output if needed. Check repairs and affected
+exit code alone is insufficient. Browser receipt steps expose every action outcome; page-tree
+artifacts are available for a concrete coverage question. A passing implementation check and
+independent inspection of its actual assertions need not be followed by the same execution.
+Read saved output if needed. Check repairs and affected
 interactions; preserve supported unaffected conclusions. Prior observations are not a current
 pass. Changed requirements, inputs or uncertain dependencies require fresh coverage.
 Exercise the real entry point for missing integration coverage. Prefer relevant existing tests

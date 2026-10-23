@@ -54,6 +54,7 @@ async def project_result(
         )
     )
     artifacts = []
+    snapshots = []
     image_digests: set[str] = set()
     files = await asyncio.to_thread(
         ReadOnlyFiles, scratch / "browser-output", max_file_bytes=16 * 1024 * 1024
@@ -95,7 +96,16 @@ async def project_result(
                 else decoded[:12000] + "\n[Full text retained in artifact.]"
             )
             text = text.replace(reference, artifact["artifact_id"] if artifact else target.name)
-            text += "\n" + preview
+            if target.suffix.lower() in {".yml", ".yaml"} and artifact:
+                snapshots.append(
+                    {
+                        "artifact_id": artifact["artifact_id"],
+                        "text": preview,
+                        "complete": len(decoded) <= 16000,
+                    }
+                )
+            else:
+                text += "\n" + preview
     for index, block in enumerate(result.content if isinstance(result.content, list) else []):
         if not isinstance(block, dict) or block.get("type") not in {"image_url", "image"}:
             continue
@@ -120,6 +130,7 @@ async def project_result(
         "status": result.status,
         "text": text,
         "artifacts": list({item["artifact_id"]: item for item in artifacts}.values()),
+        **({"snapshots": snapshots} if snapshots else {}),
     }
 
 

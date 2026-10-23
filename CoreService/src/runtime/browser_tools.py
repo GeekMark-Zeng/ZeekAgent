@@ -20,6 +20,7 @@ from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.integrations.browser_mcp_process import BrowserMcpExecutor
 from zeekagent.integrations.browser_mcp_runtime import ASSERTION_TOOLS, browser_arguments
 from zeekagent.persistence.operation_tables import retention_pins
+from zeekagent.runtime.browser_evidence import project_browser_report
 from zeekagent.runtime.validation_tools import ValidationInput, ValidationTools
 
 if TYPE_CHECKING:
@@ -122,7 +123,7 @@ class BrowserValidation(ValidationTools):
                 report = {
                     "error": "The browser MCP output is incomplete; inspect the process receipt."
                 }
-            result["browser"] = report
+            result["browser"] = project_browser_report(report)
         # The structured browser report owns its preview; avoid duplicating the same stdout.
         result.pop("stdout", None)
         return result
