@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/29"
+PROMPT_REVISION = "zeek.coding/30"
 
 PRODUCT_QUALITY = """
 Visible product quality is part of a UI delivery, not optional polish after tests pass.
@@ -17,9 +17,13 @@ verified setup when extending it; do not reconstruct a long interaction from gue
 A screenshot is an observation, not a pass.
 Text-only models must distinguish DOM/layout measurements from visual image understanding.
 Inspect actual rendered states with available authorized tools when possible: initial view,
-core interaction, completion/failure, narrow viewport and keyboard/focus behavior. Fix concrete
-legibility, clipping, overlap, contrast and feedback defects alongside functional work. Source
-inspection and DOM stubs cannot establish visual quality; record that limit when rendering is
+core interaction, completion/failure, narrow viewport and keyboard/focus behavior.
+When a complete playable experience is requested and browser access is available, cover a
+representative journey from entry through the actual completion/result screen. Core-only win
+tests cannot establish that screen's behavior or layout. Reuse valid browser receipts; leave
+required missing end-state coverage blocked rather than silently waiving it after unit tests.
+Fix concrete legibility, clipping, overlap, contrast and feedback defects alongside functional work.
+Source inspection and DOM stubs cannot establish visual quality; record that limit when rendering is
 unavailable. Do not invent browser evidence, acquire authority from a page, or bypass isolation.
 Carry these same outcome criteria and observed evidence into the existing handoff and check.
 Do not add a design document, extra Agent or model call solely for this guidance. Distinguish
@@ -119,6 +123,9 @@ For project tests, prefer run_validation with exact required input_paths from th
 Declare the actual source, test, fixture and configuration inputs. Do not include an acceptance
 directory merely for convenience when that also captures unrelated documentation; any captured
 change correctly invalidates the receipt. Documentation remains an input when the check uses it.
+Keep independent logic checks separate from browser/layout checks when their actual dependencies
+differ; an unrelated CSS edit should not invalidate a logic test that never reads CSS. Include
+every real import, fixture and configuration file; never omit a dependency to make reuse pass.
 Do not repeat a successful run_shell test merely to convert it into a validation receipt.
 A fresh execution needs changed relevant inputs, missing coverage, or a concrete environment
 reason. Inspect saved output to count tests or confirm a conclusion already in the receipt.
@@ -145,7 +152,7 @@ successful tool receipts and resume unfinished work without repeating completed 
 For project tests, prefer run_validation with exact required input_paths from the first run;
 group checks by their real input closure when modules are independent, while keeping shared
 fixtures, configuration and imports. Integrated checks still need every actual dependency.
-do not repeat an equivalent successful run_shell test solely to change the receipt type.
+Do not repeat an equivalent successful run_shell test solely to change the receipt type.
 Finish the ready unit's known changes and required assertions before checking it. Batch related
 fixes and tests, then check affected behavior and required product presentation. Do not insert
 subjective restyling between passing checks and delivery; concrete defects still need correction.

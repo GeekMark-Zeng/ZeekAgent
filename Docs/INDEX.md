@@ -229,14 +229,14 @@ Source documents: 255. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | c7979d0a5340 |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | bfc21d72859b |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-24 | 2a893f4a5cf7 |
+| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-24 | f939404f30e7 |
 | [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | expired | 2026-10-19 | f8a238ec243b |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-21 | 476b9b4d7054 |
 | [固定快照浏览器验证：官方 Playwright MCP](implementation/core-service/browser-mcp.md) | current | 2026-10-24 | fc3975f3febc |
@@ -360,7 +360,7 @@ Source documents: 255. SHA-256 values use LF-normalized content.
 | [唯一执行体系改造与验证记录](verification/core-service/single-execution-2026-10-19.md) | current | 2026-10-19 | 122ab9c94dc9 |
 | [唯一执行体系：真实小游戏验收记录](verification/core-service/single-execution-game-2026-10-19.md) | current | 2026-10-19 | 22e20d719e2e |
 | [源码复用、默认分页和工具可靠性验证](verification/core-service/source-reuse-pagination-2026-10-19.md) | current | 2026-10-19 | 501afcfc53b1 |
-| [SQLite 503 根因与开发任务效率复验](verification/core-service/sqlite-efficiency-2026-10-24.md) | current | 2026-10-24 | 361726382d0f |
+| [SQLite 503 根因与开发任务效率复验](verification/core-service/sqlite-efficiency-2026-10-24.md) | current | 2026-10-24 | a5f505cce116 |
 | [Steer 理解回应与目标修订验收](verification/core-service/steering-understanding-2026-10-23.md) | current | 2026-10-23 | fa07db607480 |
 | [自动任务约束首期验证记录](verification/core-service/task-constraints-2026-10-13.md) | expired | 2026-10-13 | 93efa6a4bad1 |
 | [子任务运行期间通用命令受限：本次排查](verification/core-service/task-effect-investigation.md) | historical | 2026-10-13 | 1d7bb3686662 |

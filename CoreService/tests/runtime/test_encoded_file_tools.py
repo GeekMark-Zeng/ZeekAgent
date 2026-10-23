@@ -191,6 +191,11 @@ async def test_native_source_copy_requires_unchanged_readable_source(
     await driver.execute(await runs.claim("worker"))
     tool = next(item for item in await messages(runs, session) if item["role"] == "tool")
     result = tool["content_blocks"][0]
+    from zeekagent.runtime.run_delivery_context import RunDeliveryContext
+
+    outcome = await RunDeliveryContext(runs.database, run).read()
+    expected_copies = 1 if condition == "allowed" else 0
+    assert f'"source_copy_operations":{expected_copies}' in outcome
     if condition == "allowed":
         assert result["data"]["status"] == "success"
         assert (original / "new/game.js").read_bytes() == data

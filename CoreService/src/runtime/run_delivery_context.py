@@ -12,6 +12,7 @@ from zeekagent.persistence.agent_task_tables import agent_tasks
 from zeekagent.persistence.context_tables import contexts
 from zeekagent.persistence.conversation_tables import turns
 from zeekagent.persistence.execution_tables import invocations
+from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.task_constraints import read_scope, scope_id
 from zeekagent.persistence.transactions import Database
 
@@ -73,6 +74,20 @@ class RunDeliveryContext:
                     .order_by(invocations.c.ordinal)
                 )
             )
+            source_copies = await connection.scalar(
+                select(func.count())
+                .select_from(operations)
+                .where(
+                    operations.c.run_id == self.run.id,
+                    operations.c.status == "succeeded",
+                    operations.c.snapshot_json["invocation_id"].as_string().in_(owners),
+                    operations.c.snapshot_json["normalized_action"]["tool"].as_string()
+                    == "write_file",
+                    operations.c.snapshot_json["normalized_action"]["arguments"]["source_path"]
+                    .as_string()
+                    .is_not(None),
+                )
+            )
         objective = "\n".join(
             block["text"]
             for block in (original or {}).get("content_blocks", [])
@@ -130,6 +145,7 @@ class RunDeliveryContext:
                     else None,
                     "implementation_handoffs": cast(list[JsonValue], summaries),
                     "historical_verification": list(historical.values()),
+                    "source_copy_operations": source_copies or 0,
                 }
             )
             + "\nUse current_objective when present as the resolved user revision; the original "
@@ -141,5 +157,8 @@ class RunDeliveryContext:
             "inputs and distinguish unresolved environment limits from source defects. "
             "Reuse valid evidence without replaying completed operations. The final answer "
             "summarizes the complete run and its limitations, not only its latest small edit. "
+            "source_copy_operations counts successful main-agent copies from existing files. "
+            "When nonzero, describe reuse and adaptation accurately, never as built from scratch. "
+            "Zero does not prove originality or erase reuse in an earlier task. "
             "The current service delivery authority remains authoritative."
         )

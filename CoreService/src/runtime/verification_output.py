@@ -1,6 +1,5 @@
 """Repair verifier report formatting without re-entering its tool execution loop."""
 
-import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -24,6 +23,7 @@ from zeekagent.runtime.failure_diagnostics import StructuredStageFailure
 from zeekagent.runtime.model_contract_diagnostics import observe_output_contract
 from zeekagent.runtime.output_budget import output_truncated
 from zeekagent.runtime.report_context import report_context
+from zeekagent.runtime.report_json import read_report_json
 from zeekagent.runtime.structured_output import StructuredOutputFormat
 from zeekagent.runtime.tool_argument_recovery import recover_tool_arguments
 from zeekagent.runtime.tool_validation import tool_validation_message
@@ -57,10 +57,7 @@ def report_data(message: AIMessage, report_name: str = "VerificationReport") -> 
     reports = [call["args"] for call in message.tool_calls if call["name"] == report_name]
     if len(reports) == 1:
         return reports[0]
-    try:
-        return json.loads(message.text)
-    except ValueError:
-        return None
+    return read_report_json(message.text)
 
 
 class ReportOutputFormat(StructuredOutputFormat):

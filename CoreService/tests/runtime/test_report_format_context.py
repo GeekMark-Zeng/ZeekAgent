@@ -12,6 +12,71 @@ from pydantic import BaseModel
 from zeekagent.runtime.verification_output import VerificationOutputFormat
 
 
+@pytest.mark.parametrize("invalid_receipt", [False, True])
+async def test_unescaped_quotes_in_report_code_spans_do_not_repeat_verification(invalid_receipt):
+    report = {
+        "status": "passed",
+        "summary": 'Observed `verify_text("Completed")` on the real page.',
+        "findings": [],
+        "affected_paths": [],
+        "dependency_paths": ["index.html"],
+        "process_ids": ["process-existing"],
+        "acceptance_items": [
+            {
+                "requirement": "Completion screen",
+                "status": "passed",
+                "evidence": "The existing process checked the actual screen.",
+                "dependency_paths": ["index.html"],
+                "process_ids": ["process-existing"],
+            }
+        ],
+    }
+    original = json.loads(json.dumps(report))
+    if invalid_receipt:
+        original["acceptance_items"][0]["process_ids"] = ["process-typo"]
+    malformed = json.dumps(original).replace('\\"Completed\\"', '"Completed"')
+    calls = []
+
+    async def handle(request):
+        calls.append(request)
+        if len(calls) > 1:
+            assert invalid_receipt and request.tools == []
+            evidence = json.loads(request.messages[-1].text.rsplit("\n", 1)[-1])
+            anchors = evidence["original_report"]["unchanged_fields"]
+            assert anchors["status"] == "passed"
+            assert anchors["process_ids"] == ["process-existing"]
+            return ModelResponse(result=[AIMessage(content=json.dumps(report))])
+        return ModelResponse(result=[AIMessage(content=malformed)])
+
+    output = await VerificationOutputFormat().awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[], profile={"tool_calling": True}),
+            messages=[HumanMessage(content="Report the already verified page.")],
+        ),
+        handle,
+    )
+    assert len(calls) == (2 if invalid_receipt else 1)
+    assert output.structured_response == report
+    if not invalid_receipt:
+        assert output.result[0].content == malformed
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'The report passed: `verify("Completed")`.',
+        '{"status":"passed","summary":"`verify("Completed")`"',
+        '{"status":"passed","summary":"`x", "status":"failed", "x":"y`"}',
+        '{"status":"failed","summary":"`verify("Completed")`","status":"passed"}',
+        '{"status":"passed","summary":"Unescaped "Completed" outside inline code"}',
+    ],
+)
+def test_ambiguous_or_incomplete_report_text_is_not_locally_reinterpreted(text):
+    from zeekagent.runtime.report_json import read_report_json
+
+    assert read_report_json(text) is None
+
+
 async def test_format_repair_keeps_summaries_mail_and_mode_constraints_verbatim():
     summary = HumanMessage(
         content="Original user constraint: preserve keyboard remapping.",
