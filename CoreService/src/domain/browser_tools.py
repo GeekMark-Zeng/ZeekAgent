@@ -1,5 +1,6 @@
 """Small scenario contracts around the official browser MCP tool catalog."""
 
+from pathlib import PureWindowsPath
 from typing import Annotated, Any, Self
 from urllib.parse import quote
 
@@ -59,6 +60,26 @@ class BrowserCall(StrictModel):
 
     arguments: dict[str, Any] = Field(default_factory=dict)
     requirement: Annotated[str, Field(max_length=256)] = ""
+
+    @field_validator("arguments")
+    @classmethod
+    def private_output_names(cls, arguments: dict[str, Any]) -> dict[str, Any]:
+        if "filename" in arguments:
+            name = arguments["filename"]
+            if (
+                not isinstance(name, str)
+                or not name
+                or len(name) > 180
+                or any(ord(char) < 32 or char in '/\\:<>"|?*' for char in name)
+                or name.endswith((".", " "))
+                or PureWindowsPath(name).is_reserved()
+            ):
+                raise ValueError(
+                    "filename must be a simple output name, such as narrow-360.png. "
+                    "The service stores it in private scratch and returns a durable artifact; "
+                    "host paths, subdirectories and device names are not supported."
+                )
+        return arguments
 
 
 class BrowserScenario(StrictModel):

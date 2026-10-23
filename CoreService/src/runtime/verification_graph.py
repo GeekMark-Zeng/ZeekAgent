@@ -16,6 +16,7 @@ from zeekagent.domain.verification import (
 from zeekagent.runtime.graph_budgets import MAX_COMMAND_ROUNDS, MAX_STABILIZATION_PASSES
 from zeekagent.runtime.validation_failures import pending_commands
 from zeekagent.runtime.verification_evidence import invalidated
+from zeekagent.runtime.verification_items import collected_report
 from zeekagent.runtime.verification_recovery import MAX_STRATEGY_RECOVERIES, recovery_keys
 from zeekagent.runtime.verification_selection import expanded_checks
 
@@ -115,7 +116,7 @@ def build_verification_graph(
                 pending.append(check.name)
                 decisions[check.name] = "no_report"
                 continue
-            report = VerificationReport.model_validate(previous["report"])
+            report = collected_report(previous["report"])
             difference = await changed(previous["snapshot"], snapshot)
             if report.status in {"failed", "blocked"}:
                 reason = "previous_failed"
@@ -214,7 +215,7 @@ def build_verification_graph(
             if check.name in reports:
                 item = reports[check.name]
                 checked = enforce_check_requirement(
-                    check, VerificationReport.model_validate(item["report"])
+                    check, collected_report(item["report"])
                 )
                 reports[check.name] = {
                     **item,

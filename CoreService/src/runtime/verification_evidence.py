@@ -170,7 +170,7 @@ def invalidated(report: VerificationReport, changed: list[str]) -> bool:
     if not changed:
         return False
     dependencies = set(report.dependency_paths) | set(report.affected_paths)
-    return not dependencies or bool(dependencies.intersection(changed))
+    return not report.dependency_paths or bool(dependencies.intersection(changed))
 
 
 async def observed_dependencies(

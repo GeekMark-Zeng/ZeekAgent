@@ -14,6 +14,20 @@ from zeekagent.integrations.native_process import ProcessResult
 
 
 @pytest.mark.parametrize(
+    "filename", ["../outside.png", "C:/private.png", "sub/page.png", "CON.png"]
+)
+def test_browser_output_filename_cannot_choose_a_host_or_snapshot_path(filename):
+    with pytest.raises(ValidationError, match="filename"):
+        BrowserScenario.model_validate(
+            {
+                "entry_path": "index.html",
+                "input_paths": ["index.html"],
+                "calls": [{"tool": "browser_take_screenshot", "arguments": {"filename": filename}}],
+            }
+        )
+
+
+@pytest.mark.parametrize(
     "patch",
     [
         {"entry_path": "../private.html"},

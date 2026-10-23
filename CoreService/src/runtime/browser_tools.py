@@ -41,6 +41,8 @@ BROWSER_DESCRIPTION = (
     "Use MCP browser_click arguments {target:'button#start'}, browser_press_key {key:'Space'}, "
     "browser_resize {width:390,height:844}, browser_take_screenshot {type:'png',scale:'css'}, "
     "browser_verify_text_visible {text:'Game over'}. Exact MCP schemas are checked. "
+    "An optional filename is only an output name, such as narrow-360.png; the service "
+    "stores it in private scratch and returns an artifact, never in the source snapshot. "
     "Use observed unique selectors or refs; do not guess stale refs. Each call may label its "
     "requirement. An observed page or screenshot alone is not a passing acceptance check. "
     "Reuse matching process receipts after unchanged inputs; mobile viewport is emulation, "

@@ -3,7 +3,23 @@
 from typing import Any
 
 from zeekagent.domain.file_snapshots import FileManifest
-from zeekagent.domain.verification import VerificationReport
+from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
+
+
+def collected_report(value: dict[str, Any]) -> VerificationReport:
+    """Keep broad collector evidence conservative, including already saved checkpoints."""
+    if value.get("dependency_paths") == [] and value.get("acceptance_items"):
+        # The collector clears the report scope after unbounded observations. Its items
+        # must lose narrow reuse eligibility as well, without losing findings or receipts.
+        # Validate item paths before clearing them; malformed source reports stay invalid.
+        value = {
+            **value,
+            "acceptance_items": [
+                AcceptanceEvidence.model_validate(item).model_copy(update={"dependency_paths": []})
+                for item in value["acceptance_items"]
+            ],
+        }
+    return VerificationReport.model_validate(value)
 
 
 def unchanged_acceptance_items(

@@ -9,6 +9,8 @@ reviewed: 2026-10-24
 
 采用官方 `@playwright/mcp@0.0.83`，延期直接集成 Python Playwright SDK。Python SDK 依赖与直连实验脚本已经移除；Node Playwright 是官方 MCP 的传递依赖，不是另一条产品接入路径。
 
+工具的可选 `filename` 仅是输出名称，例如 `narrow-360.png`。服务将其定位到本次进程的私有输出目录，拒绝绝对路径、子目录、设备名和路径别名。命名截图由官方 MCP 返回文件链接时，服务只在所属进程退出后从该目录导入图片并保留产物引用；默认内联截图采用同一持久化机制，源快照始终只读。
+
 直接 SDK 需要自行维护动作、定位、可访问性快照、截图和参数合同。MCP 提供这些能力，ZeekAgent 只维护不可省略的准入、原生进程归属、固定输入、产物及回执适配；复用已有 `ManagedMcpClient`、`McpSession` 和协议工具目录，没有再实现一套浏览器动作协议。
 
 来源：[官方 Playwright MCP](https://github.com/microsoft/playwright-mcp)。其 README 明确说明 MCP 与 allowed origins 本身不构成安全边界，所以仍保留 ZeekAgent 的操作系统隔离。

@@ -189,7 +189,10 @@ async def test_browser_cancellation_keeps_observations_and_cleans_owned_worker(t
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows native browser boundary")
-async def test_scenario_retains_assertions_snapshots_and_images_after_worker_cleanup(tmp_path):
+@pytest.mark.parametrize("filename", [None, "narrow-360.png"])
+async def test_scenario_retains_assertions_snapshots_and_images_after_worker_cleanup(
+    tmp_path, filename
+):
     import hashlib
     import json
 
@@ -213,7 +216,14 @@ async def test_scenario_retains_assertions_snapshots_and_images_after_worker_cle
                     "arguments": {"text": "passed"},
                     "requirement": "The button changes state",
                 },
-                {"tool": "browser_take_screenshot", "arguments": {"type": "png", "scale": "css"}},
+                {
+                    "tool": "browser_take_screenshot",
+                    "arguments": {
+                        "type": "png",
+                        "scale": "css",
+                        **({"filename": filename} if filename else {}),
+                    },
+                },
             ],
         }
     )
@@ -247,4 +257,5 @@ async def test_scenario_retains_assertions_snapshots_and_images_after_worker_cle
     ]
     assert len(images) == 1
     assert blobs[images[0]["artifact_id"]].startswith(b"\x89PNG")
+    assert sorted(path.name for path in root.iterdir()) == ["index.html"]
     assert not list((tmp_path / "service/mcp-sandboxes").iterdir())

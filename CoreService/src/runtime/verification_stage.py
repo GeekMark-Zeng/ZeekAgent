@@ -44,6 +44,7 @@ from zeekagent.runtime.verification_handoff import (
     retained_verification_reports,
     verification_handoff,
 )
+from zeekagent.runtime.verification_items import collected_report
 from zeekagent.runtime.verification_output import VerificationReportFailure
 from zeekagent.runtime.verification_recovery import recovery_keys
 from zeekagent.runtime.verification_reuse import reusable_processes
@@ -345,6 +346,7 @@ class VerificationStage:
                     else []
                 }
             )
+            report = collected_report(report.model_dump(mode="json"))
             if claimed_status in {"passed", "failed"} and report.status == "blocked":
                 failure = {
                     **result,

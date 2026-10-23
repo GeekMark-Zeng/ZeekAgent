@@ -69,6 +69,18 @@ async def project_result(
             data = await asyncio.to_thread(files.bytes, relative, CaptureControl(5))
         except (OSError, ValueError, ServiceError):
             continue
+        media = (
+            "image/png"
+            if data.startswith(b"\x89PNG\r\n\x1a\n")
+            else "image/jpeg"
+            if data.startswith(b"\xff\xd8\xff")
+            else None
+        )
+        if media and publish:
+            artifact = await publish(data, media, target.name)
+            artifacts.append(artifact)
+            text = text.replace(reference, artifact["artifact_id"])
+            continue
         if target.suffix.lower() in {".yml", ".yaml", ".txt", ".log", ".json"}:
             decoded = data.decode("utf-8", "replace")
             artifact = await publish(data, "text/plain", target.name) if publish else None
@@ -99,7 +111,11 @@ async def project_result(
             raise ValueError("Browser image exceeds the artifact byte boundary.")
         if publish:
             artifacts.append(await publish(data, media, f"{name}-{index}.png"))
-    return {"status": result.status, "text": text, "artifacts": artifacts}
+    return {
+        "status": result.status,
+        "text": text,
+        "artifacts": list({item["artifact_id"]: item for item in artifacts}.values()),
+    }
 
 
 class BrowserMcpExecutor:
@@ -215,6 +231,17 @@ class BrowserMcpExecutor:
                 await authorize()
                 if tool != "browser_navigate" and tool not in ALLOWED_TOOLS:
                     raise ValueError("The requested MCP tool is outside the browser capability.")
+                if "filename" in arguments:
+                    if channel.scratch is None:
+                        raise RuntimeError("The browser output boundary is not available.")
+                    arguments = {
+                        **arguments,
+                        "filename": str(
+                            channel.scratch
+                            / "browser-output"
+                            / f"step-{index}-{arguments['filename']}"
+                        ),
+                    }
                 result = await actor.invoke(tool, arguments, f"browser-step-{index}")
                 records.append((tool, requirement, result))
                 await sink("stderr", f"Browser step {index + 1}: {tool} {result.status}\n".encode())
