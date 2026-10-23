@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+import sqlite3
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -189,7 +190,7 @@ class Database:
         async with self.engine.connect() as connection:
             transaction = Transaction(connection)
             try:
-                await connection.exec_driver_sql("BEGIN IMMEDIATE")
+                await self._begin_write(connection)
                 yield transaction
                 await connection.commit()
             except OperationalError as exc:
@@ -208,6 +209,20 @@ class Database:
                 notification = self.events_committed
                 self.events_committed = asyncio.Event()
                 notification.set()
+
+    @staticmethod
+    async def _begin_write(connection: AsyncConnection) -> None:
+        # Nothing has executed before BEGIN succeeds. Never retry a mutation body or commit.
+        for attempt in range(3):
+            try:
+                await connection.exec_driver_sql("BEGIN IMMEDIATE")
+                return
+            except OperationalError as error:
+                code = getattr(error.orig, "sqlite_errorcode", 0)
+                if not isinstance(code, int) or code & 255 != sqlite3.SQLITE_BUSY or attempt == 2:
+                    raise
+                await connection.rollback()
+                await asyncio.sleep(0.05 * (2**attempt))
 
     async def mutate(
         self,
