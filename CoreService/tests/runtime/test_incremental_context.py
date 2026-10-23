@@ -102,6 +102,33 @@ async def test_saved_segment_is_reused_when_the_original_checkpoint_is_replayed(
     assert not any("Stable file evidence " * 100 in message.text for message in inputs[1])
 
 
+@pytest.mark.parametrize("current", [False, True])
+async def test_recovery_uses_calibration_only_for_the_matching_wire_format(
+    segment_request, current
+):
+    build, calls, *_ = segment_request
+    middleware, request = build(limit=50000)
+    binding = middleware.configuration.model_binding
+    binding.provider = binding.provider.model_copy(
+        update={"integration_id": "chatdeepseek", "sdk_runtime_ref": "sdk_" + "a" * 64}
+    )
+    state = {
+        "messages": request.messages,
+        "zeek_context_estimation_errors": {binding.model_ref: 4.0},
+    }
+    if current:
+        state["zeek_context_estimation_revisions"] = {binding.model_ref: "deepseek-tool-images/2"}
+    inputs = []
+
+    async def handle(value):
+        inputs.extend(value.messages)
+        return ModelResponse(result=[AIMessage(content="Continue from saved progress.")])
+
+    await middleware.awrap_model_call(request.override(state=state), handle)
+    assert len(calls) == int(current)
+    assert any("Stable file evidence " * 100 in message.text for message in inputs) is not current
+
+
 async def test_missing_summary_restores_exact_history_without_replaying_tools(segment_request):
     build, calls, _, artifacts, *_ = segment_request
     inputs = []

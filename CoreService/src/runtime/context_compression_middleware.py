@@ -10,6 +10,7 @@ from langchain_core.exceptions import ContextOverflowError
 from langchain_core.messages import AnyMessage
 
 from zeekagent.application.artifacts import ArtifactService
+from zeekagent.domain.context_calibration import input_calibration_revision
 from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -41,6 +42,7 @@ from zeekagent.runtime.summary_runner import SummaryRunner
 class CompressionState(AgentState[Any]):
     zeek_context_failed_plans: NotRequired[list[str]]
     zeek_context_estimation_errors: NotRequired[dict[str, float]]
+    zeek_context_estimation_revisions: NotRequired[dict[str, str]]
 
 
 def response_schema(value: Any) -> Any:
@@ -84,11 +86,17 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
             (index for index, item in enumerate(candidates) if item.model_ref == reference), 0
         )
         binding = candidates[candidate_index]
+        revisions = {item.model_ref: input_calibration_revision(item) for item in candidates}
+        saved_revisions = request.state.get("zeek_context_estimation_revisions", {})
+        saved_revisions = saved_revisions if isinstance(saved_revisions, dict) else {}
+        self.observer.input_estimation_revisions.update(revisions)
         saved_errors = request.state.get("zeek_context_estimation_errors")
         if isinstance(saved_errors, dict):
             for model_ref, value in saved_errors.items():
                 if (
                     isinstance(model_ref, str)
+                    and model_ref in revisions
+                    and saved_revisions.get(model_ref, "1") == revisions[model_ref]
                     and isinstance(value, (int, float))
                     and isfinite(value)
                     and value >= 0
@@ -217,7 +225,9 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                         for item in self.observer.context_diagnostics
                         if item.code != "context_compaction_plan"
                     ]
-                    self.observer.context_diagnostics.append(plan.pressure.diagnostic())
+                    diagnostic = plan.pressure.diagnostic()
+                    diagnostic.details["calibration_revision"] = revisions[binding.model_ref]
+                    self.observer.context_diagnostics.append(diagnostic)
                 if plan.blocked:
                     raise ContextInputLimit(
                         binding.model_ref,
@@ -339,6 +349,7 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
             updates = {
                 "zeek_context_failed_plans": list(dict.fromkeys(failed))[-8:],
                 "zeek_context_estimation_errors": dict(self.observer.input_estimation_errors),
+                "zeek_context_estimation_revisions": dict(self.observer.input_estimation_revisions),
             }
             return replace_model_context(response, messages, updates=updates)
 

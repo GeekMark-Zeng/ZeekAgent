@@ -10,6 +10,7 @@ from zeekagent.application.artifacts import ArtifactService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.runtime import overlay
+from zeekagent.domain.context_calibration import input_calibration_revision
 from zeekagent.domain.context_compression import ContextSettings, read_context_settings
 from zeekagent.domain.contexts import Context, SessionContextWindow
 from zeekagent.domain.errors import ServiceError
@@ -206,6 +207,7 @@ class SessionContextWindowService:
             growth_samples(messages),
             estimate_error_ratio=overhead.get("estimate_error_ratio")
             if overhead.get("model_ref") == binding.model_ref
+            and overhead.get("calibration_revision", "1") == input_calibration_revision(binding)
             else None,
         )
         result.compression_threshold_tokens = pressure.threshold
@@ -264,6 +266,14 @@ class SessionContextWindowService:
             and value >= 0
         }
         result["model_ref"] = observed.model_ref
+        result["calibration_revision"] = next(
+            (
+                diagnostic.details.get("calibration_revision", "1")
+                for diagnostic in observed.diagnostics
+                if diagnostic.code in {"context_estimator_calibration", "context_compaction_plan"}
+            ),
+            "1",
+        )
         calibration = next(
             (
                 diagnostic.details.get("underestimate_ratio")

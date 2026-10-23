@@ -155,6 +155,7 @@ class ModelObserver(AsyncCallbackHandler):
         self.contexts = ContextService(journal.database)
         self.calls: dict[str, ObservedModelCall] = {}
         self.input_estimation_errors: dict[str, float] = {}
+        self.input_estimation_revisions: dict[str, str] = {}
         self.stream_outputs = stream_outputs
         self.completion_callback: Callable[[str], Awaitable[None]] | None = None
 
@@ -382,7 +383,10 @@ class ModelObserver(AsyncCallbackHandler):
                                 details={
                                     "underestimate_ratio": self.input_estimation_errors[
                                         call.model_ref
-                                    ]
+                                    ],
+                                    "calibration_revision": self.input_estimation_revisions.get(
+                                        call.model_ref, "1"
+                                    ),
                                 },
                             )
                         ]

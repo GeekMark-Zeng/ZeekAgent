@@ -22,7 +22,10 @@ from zeekagent.runtime.context_limits import estimate_input
 from zeekagent.runtime.job_models import JobModelObserver
 
 
-async def test_inflight_window_uses_the_running_plan_calibration(execution, tmp_path):
+@pytest.mark.parametrize("compatible", [True, False])
+async def test_inflight_window_uses_only_compatible_plan_calibration(
+    execution, tmp_path, monkeypatch, compatible
+):
     from tests.integrations.test_models import chat_stream, event
     from tests.runtime.test_delegation import transport
     from tests.runtime.test_file_tools import tool_stream, workspace_session
@@ -68,8 +71,14 @@ async def test_inflight_window_uses_the_running_plan_calibration(execution, tmp_
             item.details for item in observed.diagnostics if item.code == "context_compaction_plan"
         )
         assert plan["error_margin_tokens"] == ceil(plan["input_tokens"] * 0.01)
+        if not compatible:
+            monkeypatch.setattr(
+                "zeekagent.application.context_window.input_calibration_revision",
+                lambda _: "updated-wire-format",
+            )
         window = await SessionContextWindowService(runs.database, driver.settings).get(session)
-        assert window.error_margin_tokens == ceil(window.estimated_input_tokens * 0.01)
+        ratio = 0.01 if compatible else 0.03
+        assert window.error_margin_tokens == ceil(window.estimated_input_tokens * ratio)
         assert calls == 2
     finally:
         release.set()
