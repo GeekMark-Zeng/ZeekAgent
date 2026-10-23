@@ -58,8 +58,9 @@ def recovery_keys(state: dict[str, Any]) -> list[str]:
                 "definition": item.get("check_digest"),
                 "snapshot": item["snapshot"].get("digest"),
                 "environment": item["snapshot"].get("capture_config_digest"),
-                # Model wording and rediscovered dependencies are not new evidence.
-                "receipts": [value.get("process_id") for value in item.get("receipts", [])],
+                # A reassessed blocked verdict already considered newly supplied receipts.
+                # More receipt IDs alone cannot make the unchanged environment recoverable.
+                # Keep those receipts in the report, but do not use them as retry identity.
             }
         )
         for name, item in sorted(state["reports"].items())

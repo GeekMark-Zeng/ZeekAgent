@@ -290,6 +290,34 @@ async def test_rewording_a_blocker_does_not_reset_environment_recovery():
     assert backend.repairs == 0
 
 
+async def test_new_receipts_do_not_reopen_an_unchanged_environment_blocker():
+    async def check(backend, selected, state):
+        return {**report("blocked"), "findings": ["A real browser is still unavailable."]}
+
+    class ReceiptBackend(Backend):
+        async def check(self, selected, state):
+            item = await super().check(selected, state)
+            return {
+                **item,
+                "receipts": [{"process_id": f"static-probe-{len(self.calls)}"}],
+            }
+
+    backend = ReceiptBackend(check)
+    recoveries = []
+
+    async def recover(state):
+        recoveries.append(state["snapshot"])
+        return []
+
+    backend.recover = recover
+    result = await execute(backend, [("browser", "review")])
+    assert result["status"] == "incomplete"
+    assert len(recoveries) == 1
+    assert backend.calls == ["browser", "browser"]
+    assert result["reports"]["browser"]["report"]["status"] == "blocked"
+    assert result["reports"]["browser"]["receipts"] == [{"process_id": "static-probe-2"}]
+
+
 def test_explicit_project_selectors_are_respected_even_when_intent_requests_verification():
     from zeekagent.domain.verification import VerificationSettings
     from zeekagent.runtime.verification_evidence import select_checks
