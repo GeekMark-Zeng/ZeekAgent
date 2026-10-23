@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/27"
+PROMPT_REVISION = "zeek.coding/28"
 
 PRODUCT_QUALITY = """
 Visible product quality is part of a UI delivery, not optional polish after tests pass.
@@ -10,6 +10,10 @@ together. Respect an existing design system and the user's requested fidelity; r
 when it also fits the intended experience. A game should have a readable playfield, deliberate
 art and clear action feedback, not merely functional boxes inside a generic application shell.
 Develop one representative end-to-end experience early, then extend its established patterns.
+Use the admitted run_browser MCP capability for early rendered feedback when preflight supports
+it. Batch a real interaction, specific assertions and the needed viewport observations in one
+scenario; retain its process ID for formal checks. A screenshot is an observation, not a pass.
+Text-only models must distinguish DOM/layout measurements from visual image understanding.
 Inspect actual rendered states with available authorized tools when possible: initial view,
 core interaction, completion/failure, narrow viewport and keyboard/focus behavior. Fix concrete
 legibility, clipping, overlap, contrast and feedback defects alongside functional work. Source
@@ -79,6 +83,11 @@ analysis, implementation, or verification. Describe a concrete result, inputs, e
 acceptance criteria and non-goals in one start_agent_task call. Do not create a role-design task
 or require an architecture document before ordinary work. Investigate only the uncertainty that
 blocks safe implementation.
+For substantial products, identify cohesive state/rules, presentation and input boundaries before
+expanding one large controller. Choose only boundaries useful to this task; do not create layers
+or agents for their own sake. Make a thin working entry point early and exercise it before
+accumulating features. Reconsider the design when repeated defects reveal a shared cause, rather
+than applying an endless sequence of local patches. Preserve ownership when changing assignments.
 Include the actual user's reply language in the necessary task context, separately from source
 code or product UI language. Child reports have a user_answer for display and separate technical
 evidence for coordination. A completed child can report blocked or failed verification without
@@ -95,6 +104,10 @@ service revalidates their exact inputs and environment. Do not rerun successful 
 obtain newer IDs. The verification pipeline owns formal checks; implementation handoff should
 state the actual entry point, behavior covered, remaining gaps and reusable receipts, then return.
 Review repairs using the actual delta and affected callers, not a fresh unrestricted audit.
+Report distinct acceptance outcomes in acceptance_items when returning a verification report.
+Each item should identify actual dependencies, observations and already valid process receipts.
+Keep a blocked environment separate from a product defect; one unresolved item does not justify
+rerunning unrelated passing checks. The overall required gate still needs every required outcome.
 Consult the service environment preflight before choosing a check. Program resolution and a
 working isolation backend do not establish browser or dependency availability. Use the smallest
 supported check that proves the required behavior; preserve unsupported requirements as blockers.

@@ -708,6 +708,22 @@ class AgentTaskTools:
     async def reply(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
         request = TaskReplyInput.model_validate(arguments)
         current = await self.repository.get(request.task_id)
+        if current.managed_by == "verification":
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The verification pipeline owns this check and its fixed input snapshot. "
+                "Do not accept, resume or take over it through reply_agent_task. Inspect its "
+                "report and return your strategy or repaired evidence; the pipeline will "
+                "schedule the required checks on a fresh snapshot. Guidance cannot replace "
+                "a check's captured files.",
+                403,
+                details={
+                    "reason": "verification_pipeline_owned",
+                    "task_id": current.id,
+                    "revision": current.revision,
+                    "allowed_actions": [action for action in task_actions(current)],
+                },
+            )
         from zeekagent.runtime.steering_tasks import stale_assignment
         from zeekagent.runtime.task_scope_guard import current_scope
 
@@ -763,22 +779,6 @@ class AgentTaskTools:
                 ErrorCode.INVALID_REQUEST,
                 "Update contracts on resume or main-owned acceptance.",
                 422,
-            )
-        if current.managed_by == "verification":
-            raise ServiceError(
-                ErrorCode.PERMISSION_DENIED,
-                "The verification pipeline owns this check and its fixed input snapshot. "
-                "Do not accept, resume or take over it through reply_agent_task. Inspect its "
-                "report and return your strategy or repaired evidence; the pipeline will "
-                "schedule the required checks on a fresh snapshot. Guidance cannot replace "
-                "a check's captured files.",
-                403,
-                details={
-                    "reason": "verification_pipeline_owned",
-                    "task_id": current.id,
-                    "revision": current.revision,
-                    "allowed_actions": [action for action in task_actions(current)],
-                },
             )
         if request.action == "resume" and not self.delegation_enabled:
             raise ServiceError(

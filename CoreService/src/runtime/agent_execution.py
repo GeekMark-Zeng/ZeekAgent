@@ -45,6 +45,7 @@ if TYPE_CHECKING:
 
 class ExecutionAgentState(AgentState[Any]):
     zeek_invocation_id: NotRequired[str]
+    intent: NotRequired[dict[str, Any]]
 
 
 class MainState(CoordinationProgressState):

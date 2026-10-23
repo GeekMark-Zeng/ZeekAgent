@@ -2,6 +2,7 @@ import { memo, useId, useMemo, useState } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { text, record, records, type RecordValue } from "../../state/records";
 import { Button, Glyph } from "../../ui";
+import { ContextDiagnostics } from "./ContextDiagnostics";
 import { ContextSources } from "./ContextSources";
 import { traceCategories, type TraceRow } from "./trace-model";
 import {
@@ -57,7 +58,7 @@ function BlockDetail({ block, label }: { block?: RecordValue; label: string }) {
   );
 }
 
-function ContextDetail({ context }: { context: RecordValue }) {
+export function ContextDetail({ context }: { context: RecordValue }) {
   const t = useTranslation();
   const estimate = record(
     contextDiagnostic(context, "context_token_estimate")?.details,
@@ -97,6 +98,7 @@ function ContextDetail({ context }: { context: RecordValue }) {
         ) : (
           <p>{t("No tool definitions in this request.")}</p>
         ))}
+      <ContextDiagnostics diagnostics={records(context.diagnostics)} />
       <ContextSources context={context} />
       <TraceContent
         label="Context diagnostics"

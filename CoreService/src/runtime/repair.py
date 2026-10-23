@@ -60,7 +60,7 @@ class RepairRunner:
                     RECOVERY_INSTRUCTIONS
                     if failure_keys(dict(state))
                     else ENVIRONMENT_INSTRUCTIONS
-                    if state["status"] == "blocked"
+                    if state.get("status") == "blocked"
                     else ""
                 )
                 + "Resolve the verification gaps for the existing task. Assess whether they "

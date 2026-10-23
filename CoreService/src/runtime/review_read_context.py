@@ -1,7 +1,7 @@
 """Project identical read pages once after compression, without caching tool execution."""
 
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -21,6 +21,7 @@ class ReadPage:
     start: int
     end: int
     identity: str
+    text: str
 
 
 def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
@@ -70,9 +71,43 @@ def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
                 start,
                 end,
                 content_digest(message.content),
+                data["text"],
             )
         )
     return pages
+
+
+def retained_read_pages(pages: list[ReadPage]) -> dict[int, ReadPage]:
+    """A reference must retain the exact page bytes in a covering page of this request."""
+    groups: dict[tuple[str, str], list[ReadPage]] = defaultdict(list)
+    for page in pages:
+        groups[(page.path, page.digest)].append(page)
+    result = {}
+    for candidates in groups.values():
+        anchors: list[ReadPage] = []
+        for page in sorted(
+            candidates, key=lambda item: (item.end - item.start, item.index), reverse=True
+        ):
+            anchor = next(
+                (
+                    item
+                    for item in anchors
+                    if item.start <= page.start
+                    and item.end >= page.end
+                    and "".join(
+                        item.text.splitlines(keepends=True)[
+                            page.start - item.start : page.end - item.start + 1
+                        ]
+                    )
+                    == page.text
+                ),
+                None,
+            )
+            if anchor is None:
+                anchors.append(page)
+                anchor = page
+            result[page.index] = anchor
+    return result
 
 
 class ReviewReadContext(AgentMiddleware[AgentState[Any], Any]):
@@ -87,10 +122,10 @@ class ReviewReadContext(AgentMiddleware[AgentState[Any], Any]):
         if not pages:
             return await handler(request)
         projected = list(request.messages)
-        retained: dict[str, ReadPage] = {}
+        retained = retained_read_pages(pages)
         saved = 0
         for page in reversed(pages):
-            anchor = retained.setdefault(page.identity, page)
+            anchor = retained[page.index]
             if anchor is page:
                 continue
             reference = canonical_json(

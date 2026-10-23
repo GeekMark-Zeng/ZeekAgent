@@ -177,5 +177,22 @@ async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]
         "application/json",
         "mcp-result.json",
     )
-    message.artifact = {"native_mcp_result": True, "artifact_id": saved.id}
+    message.artifact = {
+        "native_mcp_result": True,
+        "artifact_id": saved.id,
+        "preview": canonical_json(
+            {
+                key: result.get(key)
+                for key in (
+                    "process_id",
+                    "status",
+                    "exit_code",
+                    "termination_reason",
+                    "validation_snapshot_digest",
+                    "stdout_artifact_id",
+                    "stderr_artifact_id",
+                )
+            }
+        ),
+    }
     return message

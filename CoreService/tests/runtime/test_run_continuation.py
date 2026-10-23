@@ -38,10 +38,10 @@ def fail_then_resume(execution, monkeypatch, *, write=False):
                 json={"error": {"message": "Provider failure", "type": "server_error"}},
             )
         else:
-            from tests.runtime.test_intent_pipeline import decision, json_stream
+            from tests.runtime.test_intent_pipeline import decision, json_stream, with_steering
 
             body = (
-                json_stream(decision("question"))
+                json_stream(with_steering(requests[-1], decision("question")))
                 if "task_constraint" in json.dumps(requests[-1].get("response_format", {}))
                 else chat_stream()
             )

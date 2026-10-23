@@ -165,9 +165,10 @@ run(uv, [
   join(wheels, wheel),
 ]);
 cpSync(join(studio, "sidecar/studio_core.py"), join(staging, "studio_core.py"));
-prepareBrowserMcp(
+await prepareBrowserMcp(
   join(core, "src/builtin/browser_mcp"),
   join(staging, "Lib/site-packages/zeekagent/builtin/browser_mcp"),
+  join(build, "browser-mcp"),
 );
 cpSync(
   join(studio, "sidecar/studio_provider_runtime.py"),

@@ -27,7 +27,14 @@ from zeekagent.runtime.driver import RunDriver
 
 
 @pytest.fixture
-async def execution(tmp_path):
+async def execution(tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    import zeekagent.integrations.browser_mcp_capability as browser
+
+    # Driver tests use deterministic model/process transports. The real MCP sandbox
+    # is exercised separately by integration tests and bundled runtime checks.
+    monkeypatch.setattr(browser, "probe_browser_mcp", AsyncMock())
     settings = AppSettings(data_dir=tmp_path, pipeline={"verification": {"enabled": False}})
     connections = Connections(settings)
     await connections.open()
@@ -63,12 +70,12 @@ async def execution(tmp_path):
     def handle(request):
         payload = json.loads(request.content)
         if "task_constraint" in json.dumps(payload.get("response_format", {})):
-            from tests.runtime.test_intent_pipeline import decision, json_stream
+            from tests.runtime.test_intent_pipeline import decision, json_stream, with_steering
 
             return httpx2.Response(
                 200,
                 headers={"Content-Type": "text/event-stream"},
-                content=json_stream(decision("question")).encode(),
+                content=json_stream(with_steering(payload, decision("question"))).encode(),
             )
         requests.append(payload)
         return httpx2.Response(

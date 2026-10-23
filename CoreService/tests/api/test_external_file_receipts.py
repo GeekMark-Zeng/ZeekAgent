@@ -62,7 +62,9 @@ async def unknown_external(external_writer, monkeypatch, request):
     stopped = await wait_status(client, run["id"], {"recovery_required", "succeeded", "failed"})
     assert stopped["status"] == "recovery_required", stopped
     monkeypatch.setattr(OperationService, "record_result", record)
-    (operation,) = (await client.get(f"/api/v1/runs/{run['id']}/operations")).json()["items"]
+    operations = await client.get(f"/api/v1/runs/{run['id']}/operations")
+    assert operations.status_code == 200, operations.text
+    (operation,) = operations.json()["items"]
     assert operation["status"] == "unknown" and len(probe.requests) == 1
     return app, client, probe, stopped, operation, saved[0], await evidence(client), target
 

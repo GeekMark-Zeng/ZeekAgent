@@ -13,6 +13,7 @@ from zeekagent.domain.verification import VerificationCheck
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.review_sources import unchanged_review_sources
+from zeekagent.runtime.verification_items import unchanged_acceptance_items
 
 if TYPE_CHECKING:
     from zeekagent.runtime.file_tools import FileToolMiddleware
@@ -235,6 +236,9 @@ async def review_context(
         "same_capture_policy": same_policy,
         "previous_report": previous_report,
         "previous_report_is_current_pass": False,
+        "unchanged_acceptance_items": unchanged_acceptance_items(
+            previous_report, left, right, compatible=same_requirements and same_policy
+        ),
         "delta": delta,
         "unchanged_prior_sources": prior_sources,
         "review_plan": {
@@ -258,7 +262,12 @@ async def review_context(
                 "Their line_count supports complete bounded reads if a new dependency "
                 "question needs those bytes again. "
                 "Reuse only supported unaffected judgments. Fresh mode requires coverage of "
-                "the whole assigned scope, not just focus_paths. Read missing callers, fixtures "
+                "the whole assigned scope, not just focus_paths. "
+                "unchanged_acceptance_items preserves prior "
+                "observations, not execution authority or a current pass. Recheck affected "
+                "requirements and new interactions; cite only currently offered valid process "
+                "receipts, without rerunning unaffected checks for newer IDs. "
+                "Read missing callers, fixtures "
                 "or configuration for a concrete question; batch independent missing reads."
             ),
         },

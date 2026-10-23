@@ -82,4 +82,5 @@ async def test_configured_command_check_never_calls_a_model(
         "passed" if exit_code == 0 else "failed"
     )
     assert tasks[0].result["structured_result"]["process_ids"]
-    assert run.status == ("succeeded" if exit_code == 0 else "waiting_input")
+    assert run.status == "succeeded"
+    assert not run.pending_input_ids

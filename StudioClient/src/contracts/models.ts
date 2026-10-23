@@ -303,6 +303,7 @@ export interface Schemas {
   ChangeSetJobResult: import("./models/ChangeSetJobResult").ChangeSetJobResult;
   VerificationSettings: import("./models/VerificationSettings").VerificationSettings;
   VerificationCheck: import("./models/VerificationCheck").VerificationCheck;
+  AcceptanceEvidence: import("./models/AcceptanceEvidence").AcceptanceEvidence;
   VerificationReport: import("./models/VerificationReport").VerificationReport;
   ForkSettings: import("./models/ForkSettings").ForkSettings;
   FileBoundary: import("./models/FileBoundary").FileBoundary;

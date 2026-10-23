@@ -122,7 +122,7 @@ async def test_persisted_preview_can_be_applied_after_service_recreation(compres
 
 
 @pytest.mark.parametrize("large", [False, True])
-async def test_preview_compresses_complete_prefix_before_an_unfinished_tool_group(
+async def test_preview_compresses_closed_history_on_both_sides_of_an_unfinished_group(
     compression, monkeypatch, large
 ):
     from zeekagent.application.history import HistoryService
@@ -146,6 +146,18 @@ async def test_preview_compresses_complete_prefix_before_an_unfinished_tool_grou
             ],
             turn_id=before[0]["turn_id"],
         )
+        later = await HistoryService(app.state.connections.business).record_message(
+            transaction,
+            session,
+            "assistant",
+            [
+                ContentBlock(
+                    type="text",
+                    text="A later settled observation, independent of the unresolved proposal.",
+                )
+            ],
+            turn_id=before[0]["turn_id"],
+        )
     captured_history = (await client.get(history_url)).json()["items"]
     if large:
         from zeekagent.application.export_capture import BoundedReader
@@ -158,7 +170,7 @@ async def test_preview_compresses_complete_prefix_before_an_unfinished_tool_grou
     response = await client.post(url, json=body, headers=headers)
     assert response.status_code == 200, response.text
     preview = response.json()["preview"]
-    assert preview["source_message_ids"] == [item["id"] for item in before[:2]]
+    assert preview["source_message_ids"] == [*[item["id"] for item in before[:2]], later.id]
     assert pending.id not in preview["source_message_ids"]
     assert len(calls) == 1
     applied = await client.post(

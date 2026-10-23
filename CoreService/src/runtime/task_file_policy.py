@@ -103,7 +103,12 @@ async def task_baseline(
         )
         if snapshot is None:
             raise ServiceError(
-                ErrorCode.DEPENDENCY_CONFLICT, "A stable task baseline is unavailable.", 409
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "A stable task baseline is unavailable. Close writable MCP connections "
+                "and settle running or unknown file operations before continuing. "
+                "Existing files and progress are preserved.",
+                409,
+                details={"reason": "stable_task_baseline_unavailable"},
             )
         snapshot = await exclude_foreign_snapshot(tools, snapshot)
         base_id = str(snapshot["snapshot_id"])

@@ -26,6 +26,26 @@ async def restore_native_history(
     records: Mapping[str, ContextRecord],
     aliases: Mapping[str, str],
 ) -> tuple[list[AnyMessage], dict[str, list[ContextSource]], Diagnostic | None]:
+    sources: dict[str, list[ContextSource]] = {}
+    for item in messages:
+        if item.additional_kwargs.get("zeek_runtime_context") != "quoted_history":
+            continue
+        quoted_sources = [
+            ContextSource.model_validate(value)
+            for value in item.additional_kwargs.get("zeek_quoted_history_sources", [])
+        ]
+        if any(
+            source.id not in records
+            or (records[source.id].version, records[source.id].content_digest)
+            != (source.version, source.digest)
+            for source in quoted_sources
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Quoted history sources changed before continuation.",
+                409,
+            )
+        sources[item.id or ""] = quoted_sources
     if binding.provider.integration_id != "chatdeepseek":
         return (
             [
@@ -42,7 +62,7 @@ async def restore_native_history(
                 else item
                 for item in messages
             ],
-            {},
+            sources,
             None,
         )
     missing = {
@@ -73,28 +93,10 @@ async def restore_native_history(
             ).all()
         }
     projected: list[AnyMessage] = []
-    sources: dict[str, list[ContextSource]] = {}
     restored = quoted = 0
     for group in native_groups(messages):
         first = group[0]
         if not isinstance(first, AIMessage):
-            if first.additional_kwargs.get("zeek_runtime_context") == "quoted_history":
-                saved_sources = [
-                    ContextSource.model_validate(value)
-                    for value in first.additional_kwargs.get("zeek_quoted_history_sources", [])
-                ]
-                if any(
-                    source.id not in records
-                    or (records[source.id].version, records[source.id].content_digest)
-                    != (source.version, source.digest)
-                    for source in saved_sources
-                ):
-                    raise ServiceError(
-                        ErrorCode.DEPENDENCY_CONFLICT,
-                        "Quoted history sources changed before continuation.",
-                        409,
-                    )
-                sources[first.id or ""] = saved_sources
             projected.extend(group)
             continue
         reasoning = first.additional_kwargs.get("reasoning_content")

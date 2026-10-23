@@ -5,7 +5,7 @@ reviewed: 2026-10-19
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.90; 344 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.90; 345 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -3849,19 +3849,32 @@ Additional properties: false. Conditional definitions: none.
 | required | no | `boolean` | default: true |
 | enabled | no | `boolean` | default: true |
 
+## AcceptanceEvidence
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| requirement | yes | `string` | minLength: 1; maxLength: 2048 |
+| status | yes | `"passed" \| "failed" \| "blocked"` |  |
+| evidence | yes | `string` | minLength: 1; maxLength: 4096 |
+| dependency_paths | yes | `Array<string>` | maxItems: 256 |
+| process_ids | no | `Array<string>` | maxItems: 64 |
+
 ## VerificationReport
 
 Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| user_answer | no | `(string \| null)` | A brief natural answer for the user, in their conversational language. Explain this assignment's result and concrete remaining limitation in a few sentences; do not claim overall delivery. Keep machine identifiers, receipt inventories and detailed findings in the other report fields. This answer is presentation, never acceptance evidence.; default: null |
 | status | yes | `"passed" \| "failed" \| "blocked" \| "skipped"` |  |
-| summary | yes | `string` | minLength: 1; maxLength: 32768 |
+| summary | yes | `string` | Technical evidence and coverage limits for the coordinator, separate from user_answer.; minLength: 1; maxLength: 32768 |
 | findings | yes | `Array<string>` | maxItems: 64 |
 | affected_paths | yes | `Array<string>` | maxItems: 256 |
 | dependency_paths | yes | `Array<string>` | maxItems: 1024 |
 | process_ids | yes | `Array<string>` | Managed process receipts supporting this verdict. For passed, cite only successful completed checks. Explain superseded harness failures in summary, not as passing evidence. Never omit an unresolved relevant failure to claim success.; maxItems: 256 |
-| user_answer | no | `(string \| null)` | A brief natural answer for the user, in their conversational language. Explain this assignment's result and concrete remaining limitation in a few sentences; do not claim overall delivery. Keep machine identifiers, receipt inventories and detailed findings in the other report fields. This answer is presentation, never acceptance evidence.; default: null |
+| acceptance_items | no | `Array<Schemas["AcceptanceEvidence"]>` | Evidence for distinct required outcomes. Keep each item's actual dependencies and cited process IDs so unaffected evidence can be reused after a focused repair. This refines one report and does not request additional agents or test layers.; maxItems: 64 |
 
 ## ForkSettings
 

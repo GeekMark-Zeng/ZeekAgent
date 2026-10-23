@@ -916,6 +916,8 @@ components:
       $ref: ./schemas/pipeline.yaml#/VerificationSettings
     VerificationCheck:
       $ref: ./schemas/pipeline.yaml#/VerificationCheck
+    AcceptanceEvidence:
+      $ref: ./schemas/pipeline.yaml#/AcceptanceEvidence
     VerificationReport:
       $ref: ./schemas/pipeline.yaml#/VerificationReport
     ForkSettings:

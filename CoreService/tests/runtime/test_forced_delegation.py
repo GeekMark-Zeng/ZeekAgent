@@ -24,12 +24,12 @@ from zeekagent.domain.runs import RunInputCreate, TurnCreate
 
 
 def template_transport(execution, respond):
-    from tests.runtime.test_intent_pipeline import decision, json_stream
+    from tests.runtime.test_intent_pipeline import decision, json_stream, with_steering
     from tests.runtime.test_verification_pipeline import schema_name
 
     async def handle(payload):
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision("question"))
+            return json_stream(with_steering(payload, decision("question")))
         return await respond(payload)
 
     transport(execution, handle)

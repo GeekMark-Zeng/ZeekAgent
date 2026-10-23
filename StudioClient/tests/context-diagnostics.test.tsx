@@ -7,7 +7,8 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { ContextPanel } from "../src/features/conversation/ContextPanel";
+import { ContextDetail } from "../src/features/conversation/trace-detail";
+import type { RecordValue } from "../src/state/records";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
 afterEach(() => {
@@ -34,10 +35,12 @@ function show(diagnostics: unknown[], invocationId?: string) {
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <ContextPanel
-          sessionId="session"
-          invocationId={invocationId}
-          invocations={[{ id: "main", kind: "main_agent" }]}
+        <ContextDetail
+          context={{
+            diagnostics: diagnostics as RecordValue[],
+            estimated_input_tokens: 300,
+            usage: { input_tokens: 450, source: "provider" },
+          }}
         />
       </ClientTestContext>
     </PreferencesProvider>,
@@ -201,9 +204,14 @@ it.each([true, false])(
     render(
       <PreferencesProvider>
         <ClientTestContext value={context}>
-          <ContextPanel
-            sessionId="s"
-            invocations={[{ id: "main", kind: "main_agent" }]}
+          <ContextDetail
+            context={{
+              message_sources: [
+                { id: "msg_opaque", version: 2, digest: "sha256:exact" },
+              ],
+              diagnostics: [],
+              usage: {},
+            }}
           />
         </ClientTestContext>
       </PreferencesProvider>,

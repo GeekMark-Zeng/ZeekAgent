@@ -10,7 +10,7 @@ from tests.runtime.test_delegation import question_parent, transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import messages, tool_stream
-from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream, with_steering
 from tests.runtime.test_skills import create_skill, system_text
 from zeekagent.application.context_clear import ContextClearService
 from zeekagent.application.contexts import ContextService
@@ -99,7 +99,7 @@ async def test_selected_skill_loads_at_the_steering_boundary(execution):
 
     async def respond(payload):
         if "task_constraint" in json.dumps(payload.get("response_format", {})):
-            return json_stream(decision("question"))
+            return json_stream(with_steering(payload, decision("question")))
         main_requests.append(payload)
         if len(main_requests) == 1:
             current = await runs.get(owner["run_id"])
@@ -138,7 +138,7 @@ async def test_selected_skill_is_scoped_to_main_agent_not_delegated_reports(exec
 
     async def respond(payload):
         if "task_constraint" in json.dumps(payload.get("response_format", {})):
-            return json_stream(decision("question"))
+            return json_stream(with_steering(payload, decision("question")))
         if "Do not assume access to the parent conversation" in system_text(payload):
             child_requests.append(payload)
             return chat_stream()

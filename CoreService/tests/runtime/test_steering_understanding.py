@@ -1,5 +1,6 @@
 """Steering is interpreted by the main model before a durable natural reply is published."""
 
+import asyncio
 import json
 
 import pytest
@@ -12,6 +13,69 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.application.history import HistoryService
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.runs import RunInputCreate, TurnCreate
+
+
+async def test_steer_interrupts_pure_generation_without_replaying_completed_write(
+    execution, tmp_path
+):
+    from tests.runtime.test_driver import accept
+    from tests.runtime.test_file_mutations import effect_rows
+    from tests.runtime.test_file_tools import tool_stream
+
+    runs, driver, *_ = execution
+    root = tmp_path / "project"
+    session = await workspace_session(execution, root)
+    accepted = await accept(runs, session)
+    active = await runs.claim("steer-inflight-model")
+    generating, cancelled = asyncio.Event(), asyncio.Event()
+    count = 0
+
+    async def respond(payload):
+        nonlocal count
+        if "Classify the user's current goal" in json.dumps(payload["messages"]):
+            return json_stream({**decision("question"), "steering": understanding()})
+        count += 1
+        if count == 1:
+            return tool_stream([("write_file", {"path": "note.txt", "content": "saved"})])
+        if count == 2:
+            generating.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+        return chat_stream()
+
+    transport(execution, respond)
+    task = asyncio.create_task(driver.execute(active))
+    await asyncio.wait_for(generating.wait(), 10)
+    current = await runs.get(active.id)
+    await RunInputService(runs.database).submit(
+        active.id,
+        RunInputCreate(
+            kind="steer",
+            expected_generation=active.generation,
+            input={
+                "content_blocks": [{"type": "text", "text": "Explain keyboard controls instead."}]
+            },
+        ),
+        current.version,
+        "replace-while-generating",
+    )
+    try:
+        await asyncio.wait_for(asyncio.shield(task), 5)
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+    assert cancelled.is_set()
+    assert len(await effect_rows(runs, accepted.id)) == 1
+    assert (root / "note.txt").read_text() == "saved"
+    assert (await runs.get(active.id)).status != "failed"
+    resumed = await runs.claim("continue-guidance")
+    if resumed is not None:
+        await driver.execute(resumed)
+    assert (await runs.get(active.id)).status == "succeeded"
+    assert len(await effect_rows(runs, accepted.id)) == 1
 
 
 def understanding(**changes):

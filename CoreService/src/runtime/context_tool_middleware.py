@@ -56,6 +56,53 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         request: ModelRequest[Any],
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
+        messages = list(request.messages)
+        intent = request.state.get("intent", {})
+        if (
+            isinstance(intent, dict)
+            and intent.get("intent") == "question"
+            and self.configuration is not None
+            and self.configuration.parent_agent_binding is None
+        ):
+            from zeekagent.persistence.task_constraints import read_scope, scope_id
+            from zeekagent.runtime.context_records import context_records
+            from zeekagent.runtime.question_history import project_question_history
+
+            async with self.artifacts.database.engine.connect() as connection:
+                scope = await read_scope(connection, scope_id(self.run))
+                records = (
+                    await context_records(connection, self.run.session_id, self.context_epoch)
+                    if scope
+                    and not scope.pending
+                    and any(not item.write_scope.allow for item in scope.restrictions)
+                    else {}
+                )
+
+            async def archive(text: str) -> str:
+                artifact = await publish_context_artifact(
+                    self.artifacts,
+                    self.run,
+                    self.observer.invocation_id,
+                    content_digest({"question_history": text}),
+                    text.encode(),
+                    "tool_output",
+                )
+                return artifact.id
+
+            messages, saved = await project_question_history(
+                messages, records, self.observer.source_aliases, self.run.turn_id, archive
+            )
+            if saved:
+                self.observer.context_diagnostics.append(
+                    Diagnostic(
+                        code="question_history_index",
+                        severity="info",
+                        message="Prior settled tool exchanges are indexed for this read-only "
+                        "answer; exact sources remain recoverable.",
+                        details={"saved_characters": saved},
+                    )
+                )
+
         async def publish(message: ToolMessage) -> str:
             assert isinstance(message.content, str)
             artifact = await publish_context_artifact(
@@ -69,7 +116,7 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             return artifact.id
 
         projected, previews = await project_tool_messages(
-            list(request.messages),
+            messages,
             artifacts=self.artifacts,
             session_id=self.run.session_id,
             max_chars=self.max_chars,

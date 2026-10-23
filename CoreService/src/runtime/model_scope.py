@@ -22,13 +22,15 @@ class ModelCallScope(AgentMiddleware[AgentState[Any], Any]):
         )
         self.cancellation: asyncio.Task[None] | None = None
         self.closed = False
+        self.models: set[asyncio.Task[Any]] = set()
+        self.steered: set[asyncio.Task[Any]] = set()
 
     async def awrap_model_call(
         self,
         request: ModelRequest[Any],
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
-        return await self.invoke(lambda: handler(request))
+        return await self.invoke(lambda: handler(request), model=True)
 
     async def awrap_tool_call(
         self,
@@ -37,7 +39,7 @@ class ModelCallScope(AgentMiddleware[AgentState[Any], Any]):
     ) -> ToolMessage | Command[Any]:
         return await self.invoke(lambda: handler(request))
 
-    async def invoke[T](self, handler: Callable[[], Awaitable[T]]) -> T:
+    async def invoke[T](self, handler: Callable[[], Awaitable[T]], *, model: bool = False) -> T:
         if self.closed:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "Execution dispatch has been stopped.", 409
@@ -53,11 +55,34 @@ class ModelCallScope(AgentMiddleware[AgentState[Any], Any]):
         task = asyncio.create_task(invoke())
         self.tasks.add(task)
         self.parents[task] = self.current.get()
+        if model:
+            self.models.add(task)
         try:
             return await task
+        except asyncio.CancelledError:
+            if task in self.steered and not self.closed:
+                from zeekagent.runtime.policy import SteeringBoundary
+
+                raise SteeringBoundary() from None
+            raise
         finally:
             self.tasks.discard(task)
+            self.models.discard(task)
+            self.steered.discard(task)
             self.parents.pop(task, None)
+
+    def steer_generation(self) -> bool:
+        """Interrupt generation only; tool handlers retain their settlement boundary."""
+        active = {task for task in self.tasks if not task.done()}
+        if self.closed or not active or not active.issubset(self.models):
+            return False
+        changed = False
+        for task in active:
+            if task not in self.steered and self.parents.get(task) not in active:
+                self.steered.add(task)
+                task.cancel()
+                changed = True
+        return changed
 
     async def cancel(self) -> None:
         self.closed = True

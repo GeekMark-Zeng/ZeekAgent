@@ -11,6 +11,7 @@ ZeekAgent 采用唯一的自适应执行体系，由主 Agent 根据实际收益
 |---|---|
 | 理解执行架构和安全边界 | [执行体系设计](design/architecture/agent-execution.md) |
 | 找到代码入口和运行机制 | [执行体系实现](implementation/core-service/single-execution.md) |
+| 使用浏览器、减少复验与上下文重复 | [官方 MCP 浏览器](implementation/core-service/browser-mcp.md)、[交付效率机制](implementation/core-service/agent-efficiency.md)、[固定回归与评测](verification/core-service/agent-regression-scenarios.md) |
 | 对接会话、运行和设置 | [当前 API 变更](reference/api/single-execution.md)、[机器契约](reference/api/openapi/openapi.json)、[操作目录](reference/api/operations.md)、[字段目录](reference/api/api-models.md) |
 | 查看本次验证和数据处理范围 | [实施验收](verification/core-service/single-execution-2026-10-19.md) |
 | 查看正常客户端的真实模型小游戏测试 | [实测记录与问题修复](verification/core-service/single-execution-game-2026-10-19.md) |

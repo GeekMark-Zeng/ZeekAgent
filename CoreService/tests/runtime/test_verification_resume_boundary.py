@@ -53,7 +53,7 @@ async def test_scope_updates_do_not_restart_a_previous_runs_pipeline_check(
     monkeypatch.setattr(
         scope_guard,
         "current_scope",
-        AsyncMock(return_value=SimpleNamespace(pending=False, revision=2)),
+        AsyncMock(return_value=SimpleNamespace(pending=False, revision=2, steering_tasks={})),
     )
     monkeypatch.setattr(file_policy, "task_baseline", AsyncMock(return_value="snapshot-current"))
 

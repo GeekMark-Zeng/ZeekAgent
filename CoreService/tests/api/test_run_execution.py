@@ -43,14 +43,14 @@ class ProviderProbe:
     async def handle(self, request):
         payload = json.loads(request.content)
         if "task_constraint" in json.dumps(payload.get("response_format", {})):
-            from tests.runtime.test_intent_pipeline import decision
+            from tests.runtime.test_intent_pipeline import decision, with_steering
 
             self.intent_requests.append(payload)
             return httpx2.Response(
                 200,
                 headers={"Content-Type": "text/event-stream"},
                 content=chat_stream()
-                .replace('"Hello"', json.dumps(json.dumps(decision("question"))))
+                .replace('"Hello"', json.dumps(json.dumps(with_steering(payload, decision("question")))))
                 .encode(),
             )
         self.requests.append(payload)
@@ -74,6 +74,9 @@ class ProviderProbe:
 @pytest.fixture
 async def running_service(tmp_path, request):
     definition = binding("openai_chat").provider.model_dump(mode="json")
+    definition["model_profiles"][0]["context_window_tokens"] = (
+        32768 + definition["model_profiles"][0]["max_output_tokens"]
+    )
     document = {
         "settings": {"default_model_ref": "test/test-model"},
         "providers": {"test": {"enabled": True, "definition": definition}},

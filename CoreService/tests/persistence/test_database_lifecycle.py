@@ -118,7 +118,8 @@ async def test_backup_retention_preserves_unrelated_user_files(tmp_path: Path):
     marker.write_text("Keep this unrelated file.")
     backups = [await create_backup(database, SCHEMA_REVISION) for _ in range(6)]
     prune_backups(database, retain=5)
-    assert not backups[0].exists()
+    # Backups created within one clock tick can share a timestamp.
+    assert sum(item.exists() for item in backups) == 5
     assert all(path.exists() for path in backups[1:])
     assert marker.read_text() == "Keep this unrelated file."
 

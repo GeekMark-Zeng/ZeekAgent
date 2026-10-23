@@ -8,7 +8,7 @@ from langgraph.errors import GraphInterrupt
 from pydantic import JsonValue
 
 from zeekagent.application.file_mutations import FileMutationCall
-from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.runs import PhaseSummary
@@ -81,7 +81,14 @@ class VerificationStage:
     async def capture(self) -> dict[str, Any]:
         snapshot = await self.snapshots.capture()
         if snapshot is None:
-            raise RuntimeError("Verification requires its prepared execution directory.")
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Stable verification inputs are unavailable. Close writable MCP connections "
+                "and settle running or unknown file operations before continuing verification. "
+                "Completed operation receipts and progress are preserved.",
+                409,
+                details={"reason": "verification_snapshot_unavailable"},
+            )
         return snapshot
 
     async def changed(self, before: dict[str, Any], after: dict[str, Any]) -> list[str]:

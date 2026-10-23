@@ -34,8 +34,9 @@ def test_browser_request_cannot_expand_snapshot_or_execution_authority(patch):
         )
 
 
+@pytest.mark.parametrize("exit_code", [0, 1])
 async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
-    execution, tmp_path, monkeypatch
+    execution, tmp_path, monkeypatch, exit_code
 ):
     import zeekagent.runtime.browser_tools as module
 
@@ -56,7 +57,7 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
             count += 1
             data = json.dumps({"backend": "playwright_mcp", "assertions": 1, "steps": []}).encode()
             await sink("stdout", data)
-            return ProcessResult(0, "completed", data, b"")
+            return ProcessResult(exit_code, "completed", data, b"")
 
     monkeypatch.setattr(module, "BrowserMcpExecutor", Executor)
     original = module.BrowserValidation.execute
@@ -95,4 +96,17 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
         operation["normalized_action"]["before_snapshot_id"]
         == operation["normalized_action"]["after_snapshot_id"]
     )
-    assert operation["result"]["exit_code"] == 0
+    assert operation["result"]["exit_code"] == exit_code
+    from tests.runtime.test_file_tools import messages
+
+    history = await messages(runs, session)
+    block = next(
+        block
+        for item in history
+        for block in item["content_blocks"]
+        if block["type"] == "tool_result" and block["tool_name"] == "run_browser"
+    )
+    preview = json.loads(block["text"])
+    assert isinstance(preview, dict)
+    assert preview["exit_code"] == exit_code
+    assert preview["process_id"]

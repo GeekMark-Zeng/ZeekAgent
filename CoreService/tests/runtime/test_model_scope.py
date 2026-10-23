@@ -34,3 +34,22 @@ async def test_repeated_stop_requests_preserve_nested_handler_cleanup():
     with pytest.raises(asyncio.CancelledError):
         await invocation
     assert completed.is_set()
+
+
+async def test_guidance_does_not_cancel_an_active_tool_or_its_nested_model():
+    scope = ModelCallScope()
+    entered, released = asyncio.Event(), asyncio.Event()
+
+    async def model():
+        entered.set()
+        await released.wait()
+        return "settled"
+
+    async def tool():
+        return await scope.invoke(model, model=True)
+
+    task = asyncio.create_task(scope.invoke(tool))
+    await entered.wait()
+    assert scope.steer_generation() is False
+    released.set()
+    assert await task == "settled"

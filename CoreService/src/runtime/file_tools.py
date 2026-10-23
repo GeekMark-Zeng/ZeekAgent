@@ -1315,6 +1315,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     else None
                 )
                 artifact_id = native_artifact or artifact_id
+                native_preview = (
+                    result.artifact.get("preview")
+                    if native_artifact and isinstance(result.artifact, dict)
+                    else None
+                )
                 async with self.journal.database.transaction() as transaction:
                     message = await HistoryService(self.journal.database).record_message(
                         transaction,
@@ -1327,7 +1332,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                                 tool_name=call["name"],
                                 artifact_id=artifact_id if isinstance(artifact_id, str) else None,
                                 text=(
-                                    json.dumps(result.content, ensure_ascii=False)[:2000]
+                                    native_preview
+                                    if isinstance(native_preview, str)
+                                    else json.dumps(result.content, ensure_ascii=False)[:2000]
                                     if (call["name"] in self.mcp_bindings or native_artifact)
                                     and artifact_id
                                     else result.content

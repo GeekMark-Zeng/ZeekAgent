@@ -239,6 +239,11 @@ function setup() {
       { path: { invocation_id: id } },
       { invocation_id: id, model_ref: `${id}-context-model` },
     );
+  context.api.set(
+    "getSessionContextWindow",
+    { path: { session_id: "s1" } },
+    { status: "ready", model_ref: "session-context-model" },
+  );
   const ui = () => (
     <PreferencesProvider>
       <ClientTestContext value={context}>
@@ -266,20 +271,18 @@ function resize() {
 
 it("follows the visible conversation when opening, switching and closing a child tab", () => {
   setup();
-  expect(screen.getByText("main-context-model")).toBeTruthy();
+  expect(screen.getByText("session-context-model")).toBeTruthy();
   openChild();
   expect(screen.getByText("Tester output")).toBeTruthy();
-  expect(screen.getByText("child-context-model")).toBeTruthy();
-  expect(screen.queryByText("main-context-model")).toBeNull();
-  expect(
-    screen.getByRole("group", { name: "Context owner" }).textContent,
-  ).toContain("tester");
+  expect(screen.getByText("session-context-model")).toBeTruthy();
+  expect(screen.queryByText("child-context-model")).toBeNull();
+  expect(screen.queryByRole("group", { name: "Context owner" })).toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: "Conversation" }));
-  expect(screen.getByText("main-context-model")).toBeTruthy();
+  expect(screen.getByText("session-context-model")).toBeTruthy();
   fireEvent.click(screen.getByRole("tab", { name: "tester" }));
-  expect(screen.getByText("child-context-model")).toBeTruthy();
+  expect(screen.getByText("session-context-model")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Close panel: tester" }));
-  expect(screen.getByText("main-context-model")).toBeTruthy();
+  expect(screen.getByText("session-context-model")).toBeTruthy();
   expect(screen.queryByText("child-context-model")).toBeNull();
   expect(screen.queryByRole("tablist", { name: "Context owner" })).toBeNull();
 });

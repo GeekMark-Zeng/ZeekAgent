@@ -85,7 +85,9 @@ async def capture(
             if value.get("invocation_id") not in child_ids
         ]
     )
-    boundary = stable_prefix_boundary([(item.turn_id, item.role, item.status) for item in records])
+    # Keep the current user boundary. Independently exclude unfinished exchanges below;
+    # one old proposal must not pin every later completed exchange forever.
+    boundary = stable_prefix_boundary([(item.turn_id, item.role, "completed") for item in records])
     selected, retained = records[:boundary], records[boundary:]
     if not selected:
         raise ServiceError(
@@ -106,16 +108,15 @@ async def capture(
     projected = await assembler.project(selected, profile)
     if set(projected.source_ids) != {item.id for item in selected}:
         included = set(projected.source_ids)
-        stop = next(index for index, item in enumerate(selected) if item.id not in included)
-        if stop == 0:
+        if not included:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,
-                "No complete history prefix can be compressed before unfinished work.",
+                "No complete historical exchanges can be compressed before the current input.",
                 409,
             )
-        # Keep the unresolved group and everything after it outside the adopted summary.
-        retained = [*selected[stop:], *retained]
-        selected = selected[:stop]
+        # No missing receipt is synthesized and no uncertain outcome becomes a success.
+        retained = [*[item for item in selected if item.id not in included], *retained]
+        selected = [item for item in selected if item.id in included]
         projected = await assembler.project(selected, profile)
     tail = await assembler.project(retained, profile, has_user_context=True)
     text = canonical_json(

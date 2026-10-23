@@ -154,7 +154,7 @@ export const operationIconPlans = {
   setBreakpoints: ["breakpoints", "edit"],
   stepWorkflow: ["workflows", "step"],
   updateDebugState: ["debugState", "edit"],
-  getSessionContextWindow: ["sessionContext", "read"],
+  getSessionContextWindow: ["sessionContext", "preview"],
   getSessionContext: ["sessionContext", "read"],
   listSessionContexts: ["sessionContext", "list"],
   getInvocationContext: ["invocationContext", "read"],

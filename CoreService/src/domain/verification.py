@@ -55,6 +55,21 @@ class VerificationSettings(StrictModel):
         return self
 
 
+class AcceptanceEvidence(StrictModel):
+    requirement: Annotated[str, Field(min_length=1, max_length=2048)]
+    status: Literal["passed", "failed", "blocked"]
+    evidence: Annotated[str, Field(min_length=1, max_length=4096)]
+    dependency_paths: Annotated[list[str], Field(max_length=256)]
+    process_ids: Annotated[list[str], Field(max_length=64)] = Field(default_factory=list)
+
+    @field_validator("dependency_paths")
+    @classmethod
+    def exact_dependencies(cls, paths: list[str]) -> list[str]:
+        for path in paths:
+            validate_snapshot_path(path)
+        return paths
+
+
 class VerificationReport(AgentReport):
     status: Literal["passed", "failed", "blocked", "skipped"]
     summary: Text = Field(
@@ -68,6 +83,13 @@ class VerificationReport(AgentReport):
         description="Managed process receipts supporting this verdict. For passed, cite only "
         "successful completed checks. Explain superseded harness failures in summary, not as "
         "passing evidence. Never omit an unresolved relevant failure to claim success."
+    )
+    acceptance_items: Annotated[list[AcceptanceEvidence], Field(max_length=64)] = Field(
+        default_factory=list,
+        exclude_if=lambda value: not value,
+        description="Evidence for distinct required outcomes. Keep each item's actual dependencies "
+        "and cited process IDs so unaffected evidence can be reused after a focused repair. "
+        "This refines one report and does not request additional agents or test layers.",
     )
 
     @field_validator("affected_paths", "dependency_paths")
@@ -83,6 +105,14 @@ class VerificationReport(AgentReport):
     def failed_checks_explain_the_failure(self) -> Self:
         if self.status == "failed" and not self.findings:
             raise ValueError("A failed verification requires actionable findings.")
+        dependencies = set(self.affected_paths) | set(self.dependency_paths)
+        for item in self.acceptance_items:
+            if self.status == "passed" and item.status != "passed":
+                raise ValueError("A passing report cannot contain failed or blocked requirements.")
+            if not set(item.process_ids).issubset(self.process_ids):
+                raise ValueError("Item evidence must cite the report's validated process receipts.")
+            if not set(item.dependency_paths).issubset(dependencies):
+                raise ValueError("Declare item dependencies in the report's dependency paths.")
         return self
 
 

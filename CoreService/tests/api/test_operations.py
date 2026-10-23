@@ -48,7 +48,7 @@ async def evidence(client):
         files={"file": ("evidence.txt", b"Verified resulting bytes", "text/plain")},
         data={"purpose": "evidence"},
     )
-    assert response.status_code == 201
+    assert response.status_code == 201, response.text
     return response.json()
 
 

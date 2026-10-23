@@ -69,13 +69,12 @@ async def capture_large(
         groups.setdefault(key, []).append(row)
     ordered = [row for group in groups.values() for row in group]
     boundary = stable_prefix_boundary(
-        [(row["turn_id"], row["role"], row["status"]) for row in ordered]
+        [(row["turn_id"], row["role"], "completed") for row in ordered]
     )
     retained_boundary_ids = {row["id"] for row in ordered[boundary:]}
     selected_groups, retained_ids = [], []
     selected_sources = []
     tokens_before = retained_tokens = 0
-    retain = False
 
     async def image_reference(identifier: str, detail: object) -> dict[str, str]:
         return {"type": "text", "text": f"[Image artifact: {identifier}]"}
@@ -94,34 +93,26 @@ async def capture_large(
             messages, quoted_history_profile(configuration), has_user_context=has_context
         )
         included = set(projected.source_ids)
-        stop = (
-            0
-            if retain
-            else next(
-                (
-                    index
-                    for index, message in enumerate(messages)
-                    if message.id in retained_boundary_ids or message.id not in included
-                ),
-                len(messages),
-            )
-        )
-        if stop:
+        selected = [
+            message
+            for message in messages
+            if message.id in included and message.id not in retained_boundary_ids
+        ]
+        retained = [message for message in messages if message not in selected]
+        if selected:
             prefix = await assembler.project(
-                messages[:stop], quoted_history_profile(configuration), has_user_context=has_context
+                selected, quoted_history_profile(configuration), has_user_context=has_context
             )
             selected_groups.append(prefix.message_sources)
             selected_sources.extend(prefix.message_sources)
         tail = await assembler.project(
-            messages[stop:],
+            retained,
             quoted_history_profile(configuration),
-            has_user_context=has_context
-            or any(message.role == "user" for message in messages[:stop]),
+            has_user_context=has_context or any(message.role == "user" for message in selected),
         )
         tokens_before += int(count_tokens_approximately(projected.messages))
         retained_tokens += int(count_tokens_approximately(tail.messages))
         retained_ids.extend(tail.source_ids)
-        retain = retain or stop < len(messages)
         has_context = has_context or any(message.role == "user" for message in messages)
     if not selected_sources:
         raise ServiceError(

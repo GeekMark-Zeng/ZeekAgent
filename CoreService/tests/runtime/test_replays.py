@@ -11,7 +11,7 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import install_transport, tool_stream, workspace_session
-from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream, with_steering
 from tests.runtime.test_task_constraints import is_scope_request
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.checkpoints import CheckpointService
@@ -67,7 +67,7 @@ async def test_replay_uses_old_context_and_new_run_without_rewriting_original(ex
     runs, driver, session, requests, *_ = execution
 
     async def respond(payload):
-        return json_stream(decision("question")) if is_scope_request(payload) else chat_stream()
+        return json_stream(with_steering(payload, decision("question"))) if is_scope_request(payload) else chat_stream()
 
     transport(execution, respond)
     first = await accept(runs, session)
@@ -193,7 +193,7 @@ async def test_replayed_question_has_new_identity_and_resumes_only_the_new_run(e
 
     async def respond(payload):
         if is_scope_request(payload):
-            return json_stream(decision("question"))
+            return json_stream(with_steering(payload, decision("question")))
         return tool_stream(question_call) if len(requests) == 1 else chat_stream()
 
     transport(execution, respond)

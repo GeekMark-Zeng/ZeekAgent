@@ -1,10 +1,19 @@
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 // Prepare only at build time. Runtime tasks cannot install or replace this preset.
-export function prepareBrowserMcp(source, destination) {
+export async function prepareBrowserMcp(source, destination, cache) {
+  [source, destination, cache] = [source, destination, cache].map((path) =>
+    resolve(path),
+  );
   const npm = join(
     dirname(process.execPath),
     "node_modules/npm/bin/npm-cli.js",
@@ -14,10 +23,18 @@ export function prepareBrowserMcp(source, destination) {
   const digest = createHash("sha256")
     .update(readFileSync(join(source, "package-lock.json")))
     .digest("hex");
-  const marker = join(source, "node_modules/.zeek-browser-lock");
+  mkdirSync(cache, { recursive: true });
+  for (const name of [
+    "package.json",
+    "package-lock.json",
+    "launch.cjs",
+    "preview.cjs",
+  ])
+    cpSync(join(source, name), join(cache, name));
+  const marker = join(cache, "node_modules/.zeek-browser-lock");
   const run = (args) => {
     const result = spawnSync(process.execPath, args, {
-      cwd: source,
+      cwd: cache,
       env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: "0" },
       windowsHide: true,
       stdio: "inherit",
@@ -30,7 +47,27 @@ export function prepareBrowserMcp(source, destination) {
     run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"]);
     writeFileSync(marker, digest);
   }
-  run([join(source, "node_modules/playwright/cli.js"), "install", "webkit"]);
-  cpSync(source, destination, { recursive: true });
+  run([join(cache, "node_modules/playwright/cli.js"), "install", "webkit"]);
+  cpSync(cache, destination, { recursive: true });
   cpSync(process.execPath, join(destination, "node.exe"));
+  const license = ["LICENSE", "LICENSE.txt", "LICENSE.md"]
+    .map((name) => join(dirname(process.execPath), name))
+    .find(existsSync);
+  const notice = join(destination, "NODE-LICENSE.txt");
+  if (license) cpSync(license, notice);
+  else {
+    const response = await fetch(
+      `https://raw.githubusercontent.com/nodejs/node/${process.version}/LICENSE`,
+      { signal: AbortSignal.timeout(15000) },
+    );
+    if (!response.ok)
+      throw new Error("The matching Node license notice is unavailable.");
+    const content = await response.text();
+    if (
+      !content.startsWith("Node.js is licensed") ||
+      content.length > 512 * 1024
+    )
+      throw new Error("Unexpected Node license response.");
+    writeFileSync(notice, content);
+  }
 }

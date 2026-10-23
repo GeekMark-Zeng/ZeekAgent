@@ -109,6 +109,20 @@ async def test_small_duplicate_pages_do_not_add_more_context_than_they_remove():
     assert request.system_message is None
 
 
+async def test_contained_page_reuses_the_complete_same_version_source_in_this_request():
+    digest = content_digest(SOURCE.encode())
+    page = "".join(SOURCE.splitlines(keepends=True)[50:100])
+    messages = [
+        *read_exchange("whole"),
+        *read_exchange("page", page, digest=digest, start_line=51, total_lines=150, next_line=101),
+    ]
+    request = await project(messages)
+    reference = json.loads(request.messages[-1].content)
+    assert reference["retained_read_tool_call_id"] == "whole"
+    assert reference["lines"] == [51, 100]
+    assert json.loads(request.messages[1].content)["text"] == SOURCE
+
+
 async def test_ambiguous_provider_call_ids_do_not_create_references():
     messages = [*read_exchange("same-id"), *read_exchange("same-id")]
     request = await project(messages)

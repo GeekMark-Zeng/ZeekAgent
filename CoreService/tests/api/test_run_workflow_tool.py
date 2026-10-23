@@ -15,7 +15,7 @@ from tests.api.test_workflows import create
 from tests.integrations.test_models import binding, chat_stream
 from tests.persistence.test_workflow_versions import approval_document as approval_document
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream, with_steering
 from tests.runtime.test_verification_pipeline import schema_name
 from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
@@ -45,6 +45,7 @@ async def workflow_tool_service(tmp_path, approval_document):
         if schema_name(payload) == "IntentDecision":
             scope_reply = selected.get("scope_reply")
             value = await scope_reply(payload) if scope_reply else decision(intent="question")
+            value = with_steering(payload, value)
             result = (
                 json_stream(value)
                 if payload.get("response_format")

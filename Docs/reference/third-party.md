@@ -151,3 +151,8 @@ reviewed: 2026-10-13
 | yarl | 1.24.5 | Apache-2.0 |
 | zeekagent-core | 0.1.0rc1 | Not declared in installed metadata |
 | zstandard | 0.25.0 | BSD-3-Clause |
+
+
+## 2026-10-24：浏览器 MCP 运行时
+
+桌面构建增加官方 `@playwright/mcp@0.0.83`（Apache-2.0），按其锁文件使用匹配的 Playwright / WebKit；附带构建环境的 Node.js 运行时。包、浏览器及 Node 分发中的许可文件应随原始目录保留。Python Playwright SDK 没有成为 CoreService 依赖。浏览器工具和原生隔离的责任划分见[浏览器 MCP](../implementation/core-service/browser-mcp.md)。

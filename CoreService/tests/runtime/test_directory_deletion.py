@@ -78,15 +78,20 @@ async def test_invalid_directory_delete_has_no_effect(execution, tmp_path, monke
         monkeypatch.setattr(
             Path, "is_symlink", lambda path: path == directory / ".env" or original(path)
         )
-    install_transport(execution, [("delete_directory", arguments)])
+    requests = install_transport(execution, [("delete_directory", arguments)])
     run = await accept(runs, session)
     await driver.execute(await runs.claim("worker"))
-    assert (await runs.get(run.id)).status == "succeeded"
+    current = await runs.get(run.id)
+    assert current.status == ("failed" if case in {"git", "git_path"} else "succeeded")
+    if case in {"git", "git_path"}:
+        assert "Nested repositories" in current.reason
+        assert not requests
     assert (directory / ".env").read_bytes() == b"EXAMPLE=value"
     assert (directory / "nested/binary.bin").read_bytes() == b"\x00\xff\x01"
     assert await effect_rows(runs, run.id) == []
-    tool = next(item for item in await messages(runs, session) if item["role"] == "tool")
-    assert tool["content_blocks"][0]["data"]["status"] == "error"
+    if case not in {"git", "git_path"}:
+        tool = next(item for item in await messages(runs, session) if item["role"] == "tool")
+        assert tool["content_blocks"][0]["data"]["status"] == "error"
 
 
 async def test_directory_changed_after_snapshot_is_not_deleted(execution, tmp_path, monkeypatch):

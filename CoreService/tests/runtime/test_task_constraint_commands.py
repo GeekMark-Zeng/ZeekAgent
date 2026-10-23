@@ -8,7 +8,7 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import json_stream, with_steering
 from tests.runtime.test_task_constraints import is_scope_request, scope_decision
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.runs import RunInputCreate, TurnCreate
@@ -75,7 +75,7 @@ async def test_partial_scope_requires_isolation_and_checks_latest_publication_sc
                     )
                 )
                 if analyses == 1
-                else json_stream(scope_decision(evidence="Do not modify files."))
+                else json_stream(with_steering(payload, scope_decision(evidence="Do not modify files.")))
             )
         calls += 1
         if calls == 1:

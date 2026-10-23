@@ -157,6 +157,7 @@ class RunDriver:
                     self.processes.request_stop_run(run.id)
                     await control.stop("user_finished")
                     return
+                control.scope.steer_generation()
             if monotonic() - anchor >= 5:
                 await self.runs.account_active_time(run.id, run.generation)
                 anchor = monotonic()
