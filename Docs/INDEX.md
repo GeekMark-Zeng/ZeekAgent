@@ -230,7 +230,7 @@ Source documents: 262. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 5212d0b5766e |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | da804a85e71a |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -336,7 +336,7 @@ Source documents: 262. SHA-256 values use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [V1 需求验收台账](verification/core-service/acceptance-ledger.md) | expired | 2026-10-13 | d06944ed9367 |
-| [长任务效率与回归覆盖修复](verification/core-service/agent-efficiency-2026-10-24.md) | current | 2026-10-25 | 34ffdab8f80f |
+| [长任务效率与回归覆盖修复](verification/core-service/agent-efficiency-2026-10-24.md) | current | 2026-10-25 | 011c6048474c |
 | [固定 Agent 综合回归与评测口径](verification/core-service/agent-regression-scenarios.md) | current | 2026-10-24 | bdc5d34eaf12 |
 | [API 契约阶段验收](verification/core-service/api-contract-audit.md) | historical | 2026-10-13 | 051ae560e87b |
 | [自主策略、动态验收与真实开发验证](verification/core-service/autonomous-strategy-2026-10-20.md) | current | 2026-10-20 | 276fd14057d7 |
