@@ -174,6 +174,23 @@ def search_batch(
                             )
                         if process.poll() is not None and not chunk:
                             if pending or process.returncode not in {0, 1}:
+                                errors.seek(0)
+                                diagnostic = errors.read(65536).decode("utf-8", errors="replace")
+                                if regex and "regex parse error:" in diagnostic:
+                                    hint = next(
+                                        (
+                                            line.removeprefix("error:").strip()[:512]
+                                            for line in diagnostic.splitlines()
+                                            if line.startswith("error:")
+                                        ),
+                                        "The expression is not supported.",
+                                    )
+                                    raise ServiceError(
+                                        ErrorCode.INVALID_REQUEST,
+                                        "Invalid regular expression: " + hint + ". "
+                                        "Use Rust regex syntax or regex=false for literal text.",
+                                        422,
+                                    )
                                 raise ServiceError(
                                     ErrorCode.INVALID_REQUEST,
                                     "Ripgrep failed; check the expression and file access.",

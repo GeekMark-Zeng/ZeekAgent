@@ -10,7 +10,11 @@ from zeekagent.domain.models import StrictModel
 class ContentSearchInput(StrictModel):
     pattern: Annotated[str, Field(min_length=1, max_length=4096)]
     path: Annotated[str, Field(min_length=1, max_length=4096)] = "."
-    regex: StrictBool = False
+    regex: StrictBool = Field(
+        default=False,
+        description="Use ripgrep Rust regex syntax. Look-around and backreferences "
+        "are unsupported. The default false searches literal text.",
+    )
     case_sensitive: StrictBool = True
     limit: Annotated[int, Field(strict=True, ge=1, le=1000)] = 200
 

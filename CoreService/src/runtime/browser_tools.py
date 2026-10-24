@@ -36,6 +36,7 @@ BROWSER_DESCRIPTION = (
     "reopen the same entry with browser_navigate inside one scenario to check persistence. "
     "The URL must be https://preview.zeek.invalid/ followed by the URL-encoded entry_path. "
     "For game/index.html, use {url:'https://preview.zeek.invalid/game/index.html'}. "
+    "A scenario accepts up to 128 actions, including native keyboard moves for a long journey. "
     "The complete batch is schema-checked before page actions. Calls run in order "
     "and stop at the first error; snapshots, screenshots and assertions are retained as "
     "managed process evidence. Include all HTML/JS/CSS/assets in input_paths. "

@@ -97,7 +97,7 @@ class BrowserScenario(StrictModel):
         description="Exact snapshot files/subtrees including all page dependencies. "
         "The browser cannot borrow missing files from the live workspace."
     )
-    calls: Annotated[list[BrowserCall], Field(max_length=32)] = Field(default_factory=list)
+    calls: Annotated[list[BrowserCall], Field(max_length=128)] = Field(default_factory=list)
     timeout_seconds: Annotated[int, Field(strict=True, ge=1, le=600)] = 120
 
     @field_validator("entry_path")

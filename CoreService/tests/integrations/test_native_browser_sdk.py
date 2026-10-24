@@ -45,7 +45,7 @@ async def execute(tmp_path, calls, *, engine="webview2", sink=None, stop=None, s
         "<button onclick=\"window.trusted=event.isTrusted;localStorage.setItem('state','saved');"
         "this.textContent='passed'\">Start</button><p id='state'></p>"
         "<script>document.querySelector('#state').textContent=localStorage.getItem('state')"
-        "||'empty';document.onkeydown=e=>window.keyTrusted=e.isTrusted;</script></html>"
+        "||'empty';document.onkeydown=e=>{window.keyCount=(window.keyCount||0)+1;window.keyTrusted=e.isTrusted;};</script></html>"
     )
     (root / "index.html").write_text(source)
     denied = tmp_path / "original"
@@ -329,3 +329,34 @@ async def test_sdk_startup_failure_retains_native_cause_after_owned_cleanup(tmp_
     assert "Native startup denied: 0x80070005" in report["error"]
     assert len(report["error"]) < 2000 and report["completed_calls"] == 0
     assert not list((tmp_path / "service/browser-sandboxes").iterdir())
+
+
+async def test_long_native_keyboard_journey_stays_in_one_isolated_scenario(tmp_path):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            *[{"tool": "browser_press_key", "arguments": {"key": "K"}} for _ in range(65)],
+            {"tool": "browser_click", "arguments": {"target": "button"}},
+            {"tool": "browser_verify_text_visible", "arguments": {"text": "passed"}},
+            {
+                "tool": "browser_evaluate",
+                "arguments": {
+                    "function": "() => ({count:window.keyCount,trusted:window.keyTrusted,"
+                    "host:typeof process})"
+                },
+            },
+        ],
+        seconds=60,
+    )
+    assert result.exit_code == 0 and report["completed_calls"] == 69
+    assert json.loads(report["steps"][-1]["text"]) == {
+        "count": 65,
+        "trusted": True,
+        "host": "undefined",
+    }
+    assert report["assertions"] == 1
+    assert report["security"] == {
+        "all_in_owner_job": True,
+        "all_appcontainer": True,
+        "renderer_win32k_lockdown": True,
+    }

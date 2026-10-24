@@ -224,3 +224,16 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
         assert checked.status == ("passed" if assertions else "blocked")
         if not assertions:
             assert "Browser observations alone" in checked.summary
+
+
+def test_browser_scenario_still_rejects_unbounded_action_batches():
+    with pytest.raises(ValidationError, match="128"):
+        BrowserScenario.model_validate(
+            {
+                "entry_path": "index.html",
+                "input_paths": ["index.html"],
+                "calls": [
+                    {"tool": "browser_press_key", "arguments": {"key": "K"}} for _ in range(129)
+                ],
+            }
+        )

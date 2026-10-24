@@ -121,6 +121,20 @@ def test_bad_native_regex_is_reported_even_with_no_candidate_files(tmp_path):
     assert error.value.code == ErrorCode.INVALID_REQUEST
 
 
+def test_unsupported_lookaround_returns_a_specific_literal_search_alternative(tmp_path):
+    binary = resolve_ripgrep(CaptureControl(5))
+    if binary is None:
+        pytest.skip("Native ripgrep is unavailable.")
+    source = tmp_path / "app.js"
+    source.write_text("state.elapsed = 0;\n")
+    with pytest.raises(ServiceError) as error:
+        search(tmp_path, binary, pattern=r"state\.elapsed(?!Base|Now)", regex=True)
+    assert error.value.code == ErrorCode.INVALID_REQUEST
+    assert "look-around" in error.value.message
+    assert "regex=false" in error.value.message
+    assert source.read_text() == "state.elapsed = 0;\n"
+
+
 def test_vendor_digest_is_checked_before_path_fallback(tmp_path, monkeypatch):
     directory = tmp_path / ripgrep.platform_key()
     directory.mkdir()
