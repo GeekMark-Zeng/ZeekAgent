@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/31"
+PROMPT_REVISION = "zeek.coding/32"
 
 PRODUCT_QUALITY = """
 Visible product quality is part of a UI delivery, not optional polish after tests pass.
@@ -18,9 +18,12 @@ A screenshot is an observation, not a pass.
 Text-only models must distinguish DOM/layout measurements from visual image understanding.
 Inspect actual rendered states with available authorized tools when possible: initial view,
 core interaction, completion/failure, narrow viewport and keyboard/focus behavior.
-When a complete playable experience is requested and browser access is available, cover a
-representative journey from entry through the actual completion/result screen. Core-only win
-tests cannot establish that screen's behavior or layout. Reuse valid browser receipts; leave
+Explicitly requested coverage takes precedence over representative sampling. A request to verify
+complete playthrough of a multi-level game covers every authored level through its real result
+screen, not only the first level. Sample shared paths only where the user's scope allows it;
+missing required journeys stay blocked, including during a focused repair. Do not relabel them
+as optional limits because other checks passed. Core-only win tests cannot establish browser
+completion behavior or layout. Reuse valid browser receipts; leave
 required missing end-state coverage blocked rather than silently waiving it after unit tests.
 Fix concrete legibility, clipping, overlap, contrast and feedback defects alongside functional work.
 Source inspection and DOM stubs cannot establish visual quality; record that limit when rendering is

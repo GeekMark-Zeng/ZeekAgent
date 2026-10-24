@@ -43,6 +43,10 @@ def test_product_quality_is_shared_by_implementation_and_acceptance_without_extr
         assert "Visible product quality is part of a UI delivery" in prompt
         assert "rendered" in prompt and "keyboard" in prompt
         assert "subjective restyling" in prompt
+        assert (
+            "Explicitly requested coverage takes precedence over representative sampling" in prompt
+        )
+        assert "missing required journeys stay blocked" in prompt
     checks = select_checks(VerificationSettings(), ["index.html", "styles.css"], requested=False)
     assert len(checks) == 1
     assert checks[0].required and checks[0].requires_process
