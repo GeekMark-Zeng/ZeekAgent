@@ -9,7 +9,6 @@ from sqlalchemy import and_, or_, select, true
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
-from zeekagent.domain.serialization import canonical_json
 from zeekagent.persistence.execution_tables import invocations
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.process_tables import processes
@@ -111,7 +110,6 @@ async def reusable_processes(
             )
         ).all()
         candidates = {}
-        remaining_chars = 24000
         for process_value, operation_value, invocation_kind, logical_key in rows:
             process = Process.model_validate(process_value)
             operation = Operation.model_validate(operation_value)
@@ -243,10 +241,5 @@ async def reusable_processes(
                     else {}
                 ),
             }
-            size = len(canonical_json(candidate))
-            if identifiers is not None or size <= remaining_chars:
-                candidates[process.id] = candidate
-                remaining_chars -= size
-            if identifiers is None and len(candidates) == 8:
-                break
+            candidates[process.id] = candidate
         return candidates

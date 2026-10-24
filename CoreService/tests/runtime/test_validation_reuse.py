@@ -10,7 +10,9 @@ from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.verification_reuse import reusable_processes
 
 
-async def validation_run(execution, tmp_path, monkeypatch, *, input_paths=None):
+async def validation_run(
+    execution, tmp_path, monkeypatch, *, input_paths=None, command="check", commands=None
+):
     import zeekagent.runtime.validation_tools as module
 
     runs, driver, *_ = execution
@@ -52,14 +54,19 @@ async def validation_run(execution, tmp_path, monkeypatch, *, input_paths=None):
         [
             (
                 "run_validation",
-                {"command": "check", **({"input_paths": input_paths} if input_paths else {})},
+                {
+                    "command": requested_command,
+                    **({"input_paths": input_paths} if input_paths else {}),
+                },
             )
+            for requested_command in commands or [command]
         ],
     )
     run = await accept(runs, session)
     await driver.execute(await runs.claim("validation-reuse"))
     assert (await runs.get(run.id)).status == "succeeded"
-    (parent,) = captured
+    parent = captured[0]
+    assert all(item is parent for item in captured)
     snapshot = await PipelineSnapshots(parent).capture()
     assert snapshot is not None
     return parent, snapshot

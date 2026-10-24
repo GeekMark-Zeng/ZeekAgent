@@ -230,14 +230,14 @@ Source documents: 260. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 6e5dc0db3bbf |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 604fcfea2819 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-24 | db33676f018b |
+| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-24 | 3a0db23c98ba |
 | [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | expired | 2026-10-19 | f8a238ec243b |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-21 | 476b9b4d7054 |
 | [固定快照浏览器验证：官方 Playwright MCP](implementation/core-service/browser-mcp.md) | expired | 2026-10-24 | c60945d391ac |

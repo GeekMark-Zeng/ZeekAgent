@@ -31,6 +31,60 @@ def verification_handoff(messages: Sequence[BaseMessage]) -> str:
     return ""
 
 
+async def receipt_catalog_context(
+    parent: "FileToolMiddleware", reusable: dict[str, dict[str, Any]]
+) -> str:
+    """Separate prompt presentation size from durable receipt eligibility."""
+    encoded = canonical_json(list(reusable.values()))
+    if len(encoded) <= 12000:
+        return encoded
+    from zeekagent.application.artifacts import ArtifactService
+    from zeekagent.application.context_artifacts import publish_context_artifact
+
+    entries: list[JsonValue] = []
+    service = ArtifactService(parent.journal.database, parent.settings)
+    for identifier, candidate in reusable.items():
+        content = canonical_json(candidate)
+        artifact = await publish_context_artifact(
+            service,
+            parent.run,
+            parent.observer.invocation_id,
+            "verification-receipt:" + content_digest(candidate),
+            content.encode("utf-8"),
+            "tool_output",
+        )
+        arguments = canonical_json(candidate.get("arguments", {}))
+        browser = candidate.get("browser")
+        entries.append(
+            {
+                "id": identifier,
+                "exit_code": candidate.get("exit_code"),
+                "kind": "browser" if isinstance(browser, dict) else "command",
+                "command_preview": arguments[:96],
+                "command_preview_complete": len(arguments) <= 96,
+                "evidence_artifact_id": artifact.id,
+                "total_chars": len(content),
+                **(
+                    {"engine": browser.get("engine"), "assertions": browser.get("assertions")}
+                    if isinstance(browser, dict)
+                    else {}
+                ),
+            }
+        )
+    return canonical_json(
+        {
+            "representation": "receipt_catalog",
+            "receipts": entries,
+            "instructions": "Every indexed receipt passed the same eligibility checks. "
+            "Read the relevant evidence_artifact_id with read_artifact before judging coverage; "
+            "set max_chars to the needed size within the tool schema, using offsets if required. "
+            "The artifact retains complete arguments, observations and receipt metadata. "
+            "A short command_preview is not execution evidence or permission. "
+            "Do not repeat a check because its full receipt is stored in an artifact.",
+        }
+    )
+
+
 async def retained_verification_reports(
     parent: "FileToolMiddleware",
     snapshot: dict[str, Any],
