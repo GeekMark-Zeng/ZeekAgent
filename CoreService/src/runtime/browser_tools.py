@@ -46,6 +46,7 @@ BROWSER_DESCRIPTION = (
     "calls=[{tool:'browser_click',arguments:{target:'button#start'}},"
     "{tool:'browser_verify_text_visible',arguments:{text:'Playing'}}]. Batch a "
     "complete meaningful interaction plus assertions to avoid repeated model roundtrips. "
+    "browser_press_key takes one key or chord, never a route string; repeat actions for moves. "
     "Use browser_click arguments {target:'button#start'}, browser_press_key {key:'Space'}, "
     "browser_resize {width:390,height:844}, browser_take_screenshot {type:'png',scale:'css'}, "
     "browser_verify_text_visible {text:'Game over'}. Exact SDK action schemas are checked. "

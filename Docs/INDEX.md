@@ -241,7 +241,7 @@ Source documents: 263. SHA-256 values use LF-normalized content.
 | [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | expired | 2026-10-19 | f8a238ec243b |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-21 | 476b9b4d7054 |
 | [固定快照浏览器验证：官方 Playwright MCP](implementation/core-service/browser-mcp.md) | expired | 2026-10-24 | c60945d391ac |
-| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-25 | 2f6b3a1bff25 |
+| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-25 | 006b98bc90de |
 | [UltraBuild 并行命令与 PowerShell 启动边界](implementation/core-service/concurrent-commands.md) | expired | 2026-10-16 | 5a8d5b44e626 |
 | [上下文、历史与存储：当前实现](implementation/core-service/context-and-storage.md) | expired | 2026-10-16 | f5b889e25497 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-23 | 1cb51c389fd9 |
