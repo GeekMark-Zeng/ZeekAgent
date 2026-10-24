@@ -17,6 +17,8 @@ reviewed: 2026-10-24
 
 来源：[官方 Playwright MCP](https://github.com/microsoft/playwright-mcp)。其 README 明确说明 MCP 与 allowed origins 本身不构成安全边界，所以仍保留 ZeekAgent 的操作系统隔离。
 
+Chromium 的 Windows PSEC 兼容性继续单独调查；目前没有更改 UI 限制或增加宿主回退。可选 Linux 浏览器后端的具体复用、恢复和部署影响见[待确认方案](../../design/architecture/chromium-isolation-backend.md)，不能视为已经支持 Chromium。
+
 ## 执行与恢复
 
 `run_browser` 接受入口、精确输入文件／子目录和一组官方 MCP 调用。单个场景在新的 WebKit 上下文中顺序执行，首个失败即停止。完整交互、断言、截图可在同一工具调用中完成，避免每点一次就调用模型。空调用列表可观察页面并取得常用官方参数模式；整组工具名和参数在任何页面动作之前对实际目录校验，失败指出 `calls[index].arguments` 并返回相关模式。固定版本没有 `browser_reload`；用官方 `browser_navigate` 重开同一 `https://preview.zeek.invalid/<入口>` 检查存档，其他目标在准入时拒绝。截图显式提供 `{type: "png", scale: "css"}`。
