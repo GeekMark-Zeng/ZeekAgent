@@ -35,6 +35,7 @@ import { RunFailureNotice } from "./RunFailureNotice";
 import { RunActivity } from "./RunActivity";
 import { currentTools } from "./tool-presentation";
 import { ActivityIndicator } from "./ActivityIndicator";
+import { ConversationLoading } from "./ConversationLoading";
 import { withQuestionAnswers } from "./question-answers";
 import { withSteeringInputs } from "./steering-messages";
 import { mergeRunInputs } from "../../state/run-inputs";
@@ -130,6 +131,9 @@ function SessionConversation({
     text(session.active_run_id) ||
       text(record(api.sessionStart(selectedSessionId)?.run).run_id),
   );
+  const [runResolved, setRunResolved] = useState(false);
+  const [runLookupError, setRunLookupError] = useState("");
+  const [runLookupRetry, setRunLookupRetry] = useState(0);
   const dock = useRef<DockviewApi | null>(null);
   const copyId = text(session.working_copy_id);
   const copy = useWorkingCopy(copyId);
@@ -138,7 +142,7 @@ function SessionConversation({
   const messages = useQuery(
     "listMessages",
     { path: { session_id: selectedSessionId } },
-    !!selectedSessionId && !view.loaded,
+    !!selectedSessionId && runResolved && !runId,
   );
   const runQuery = useQuery("getRun", { path: { run_id: runId } }, !!runId);
   const run =
@@ -210,24 +214,79 @@ function SessionConversation({
     if (session.active_run_id) setRunId(text(session.active_run_id));
   }, [session.active_run_id]);
   useEffect(() => {
-    if (!connected || !selectedSessionId || runId || session.active_run_id)
+    if (
+      !connected ||
+      !selectedSessionId ||
+      runId ||
+      session.active_run_id ||
+      session.id !== selectedSessionId
+    )
       return;
     let disposed = false;
+    setRunLookupError("");
     void api
       .list("listTurns", { path: { session_id: selectedSessionId } })
       .then(async (turns) => {
         const last = turns.at(-1);
-        if (!last) return;
+        if (!last) {
+          if (!disposed) setRunResolved(true);
+          return;
+        }
         const runs = await api.list("listTurnRuns", {
           path: { turn_id: text(last.id) },
         });
-        if (!disposed) setRunId(text(runs.at(-1)?.id));
+        if (!disposed) {
+          setRunId(text(runs.at(-1)?.id));
+          setRunResolved(true);
+        }
       })
-      .catch((error) => notice(error.message));
+      .catch((error) => {
+        if (!disposed) setRunLookupError(error.message);
+      });
     return () => {
       disposed = true;
     };
-  }, [selectedSessionId, connected, runId]);
+  }, [
+    api,
+    selectedSessionId,
+    connected,
+    runId,
+    session.id,
+    session.active_run_id,
+    runLookupRetry,
+  ]);
+  useEffect(() => {
+    if (!runResolved || runId || !messages.loaded || !messages.row.next_cursor)
+      return;
+    let disposed = false;
+    void api
+      .list("listMessages", { path: { session_id: selectedSessionId } })
+      .then((rows) => {
+        if (!disposed)
+          api.set(
+            "listMessages",
+            { path: { session_id: selectedSessionId } },
+            { ...messages.row, items: rows, next_cursor: null },
+          );
+      })
+      .catch((error) => {
+        if (!disposed) setRunLookupError(error.message);
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [
+    api,
+    selectedSessionId,
+    runResolved,
+    runId,
+    messages.loaded,
+    messages.row.next_cursor,
+  ]);
+  const historyLoading =
+    !!selectedSessionId &&
+    !view.loaded &&
+    (!!runId || !runResolved || !messages.loaded || !!messages.row.next_cursor);
   const scope = {
     session_id: selectedSessionId,
     run_id: runId,
@@ -304,6 +363,20 @@ function SessionConversation({
                       <>
                         {!selectedSessionId && pendingInput ? (
                           <PendingConversation input={pendingInput} />
+                        ) : historyLoading ? (
+                          <ConversationLoading
+                            error={
+                              runLookupError ||
+                              (view.streamState === "failed"
+                                ? t("Unable to load the conversation.")
+                                : messages.error?.message)
+                            }
+                            onRetry={() => {
+                              setRunLookupRetry((value) => value + 1);
+                              view.retry?.();
+                              void messages.reload().catch(() => {});
+                            }}
+                          />
                         ) : !history.length ? (
                           <div className="welcome">
                             <Glyph name="logo" size={42} />
@@ -386,32 +459,6 @@ function SessionConversation({
                             </p>
                           )}
                           <RunFailureNotice run={run} />
-                          {!view.loaded && !!messages.row.next_cursor && (
-                            <Button
-                              onClick={() =>
-                                void api
-                                  .list("listMessages", {
-                                    path: { session_id: selectedSessionId },
-                                  })
-                                  .then((rows) =>
-                                    api.set(
-                                      "listMessages",
-                                      {
-                                        path: { session_id: selectedSessionId },
-                                      },
-                                      {
-                                        ...messages.row,
-                                        items: rows,
-                                        next_cursor: null,
-                                      },
-                                    ),
-                                  )
-                                  .catch((error) => notice(error.message))
-                              }
-                            >
-                              Load more
-                            </Button>
-                          )}
                         </div>
                       </>
                     )}

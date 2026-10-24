@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { useTranslation } from "../../i18n";
-import { text } from "../../state/records";
+import { text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { ActivityIndicator } from "./ActivityIndicator";
 import { MessageView } from "./MessageView";
@@ -10,22 +10,16 @@ import {
   type ActivityGroup,
   type ToolActivity,
 } from "./conversation-activity";
-import { messageToolIsRunning, toolPresentation } from "./tool-presentation";
+import { toolPresentation } from "./tool-presentation";
 import { toolResultStatus } from "./tool-result-status";
 import "./compact-activity.css";
 
 function operationRunning(
   operation: ToolActivity,
-  activeTools: ServiceEvent[],
+  pending: (message: RecordValue) => boolean,
 ) {
   return (
-    !!operation.call &&
-    !operation.result &&
-    messageToolIsRunning(
-      operation.call.message,
-      operation.call.block,
-      activeTools,
-    )
+    !!operation.call && !operation.result && pending(operation.call.message)
   );
 }
 
@@ -40,16 +34,18 @@ function operationPresentation(operation: ToolActivity) {
 function CompactOperation({
   operation,
   activeTools,
+  pending,
 }: {
   operation: ToolActivity;
   activeTools: ServiceEvent[];
+  pending: (message: RecordValue) => boolean;
 }) {
   const t = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const source = operation.call || operation.result!;
   const [label, icon] = operationPresentation(operation);
   const failed = activityFailed(operation);
-  const running = operationRunning(operation, activeTools);
+  const running = operationRunning(operation, pending);
   const resultStatus = operation.result
     ? toolResultStatus(operation.result.block)
     : "";
@@ -86,6 +82,7 @@ function CompactOperation({
                   <MessageView
                     key={`${text(item.message.id)}:${index}`}
                     message={{ ...item.message, content_blocks: [item.block] }}
+                    activeTools={activeTools}
                     toolDetails
                   />,
                 ]
@@ -100,9 +97,11 @@ function CompactOperation({
 export function CompactActivityGroup({
   group,
   activeTools = [],
+  pending = (message) => message.status === "streaming",
 }: {
   group: ActivityGroup;
   activeTools?: ServiceEvent[];
+  pending?: (message: RecordValue) => boolean;
 }) {
   const t = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -116,7 +115,7 @@ export function CompactActivityGroup({
   const label = labels.join(", ");
   const failed = group.operations.filter(activityFailed).length;
   const running = group.operations.some((operation) =>
-    operationRunning(operation, activeTools),
+    operationRunning(operation, pending),
   );
   const icon = operationPresentation(group.operations[0])[1];
   return (
@@ -153,6 +152,7 @@ export function CompactActivityGroup({
               key={operation.key}
               operation={operation}
               activeTools={activeTools}
+              pending={pending}
             />
           ))}
         </div>

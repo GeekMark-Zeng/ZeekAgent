@@ -393,7 +393,7 @@ it.each(["running", "waiting_input", "failed"])(
   },
 );
 
-it("does not fold an answered question whose run ownership is unknown", () => {
+it("does not fold an answered question whose run ownership is unknown", async () => {
   setup(run, [
     user,
     progress,
@@ -411,7 +411,7 @@ it("does not fold an answered question whose run ownership is unknown", () => {
     },
     final,
   ]);
-  expect(screen.getByText("Keep my answer visible.")).toBeTruthy();
+  expect(await screen.findByText("Keep my answer visible.")).toBeTruthy();
 });
 
 it("does not use an earlier final answer to fold a later question answer", () => {

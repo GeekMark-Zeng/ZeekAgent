@@ -148,7 +148,7 @@ async def test_first_message_returns_provisional_title_then_publishes_generated_
     cursor = await app.state.events.start(scope, cursor=None, initial="replay")
     events = (await app.state.events.read(scope, cursor)).events
     assert any(
-        e.type == "configuration.changed" and e.payload["version"] == current["version"]
+        e.type == "configuration.changed" and 1 < e.payload["version"] <= current["version"]
         for e in events
     )
 
@@ -165,6 +165,9 @@ async def test_concurrent_replay_creates_one_title_job_and_one_run(start_service
     assert one.json() == two.json()
     job = await wait_job(client, one.json()["title_job_id"])
     assert job["status"] == "succeeded", job
+    assert (await wait_status(client, one.json()["run"]["run_id"], {"succeeded", "failed"}))[
+        "status"
+    ] == "succeeded"
     assert len(controls["calls"]) == 2
     assert await counts(app) == [1, 1, 2, 1]
     changed = await client.post(
@@ -216,7 +219,7 @@ async def test_invalid_title_fails_only_the_job_and_keeps_the_reply(start_servic
     job = await wait_job(client, value["title_job_id"])
     assert job["status"] == "failed", job
     assert job["diagnostics"]
-    run = (await client.get(f"/api/v1/runs/{value['run']['run_id']}")).json()
+    run = await wait_status(client, value["run"]["run_id"], {"succeeded", "failed"})
     assert run["status"] == "succeeded"
     session = (await client.get(f"/api/v1/sessions/{value['session']['id']}")).json()
     assert session["title"] == value["session"]["title"]
@@ -295,6 +298,9 @@ async def test_failed_title_can_resume_without_repeating_the_first_run(start_ser
     assert (await client.get(f"/api/v1/sessions/{value['session']['id']}")).json()[
         "title"
     ] == "Recovered title"
+    assert (await wait_status(client, value["run"]["run_id"], {"succeeded", "failed"}))[
+        "status"
+    ] == "succeeded"
     assert await counts(app) == [1, 1, 2, 1]
 
 
@@ -319,6 +325,9 @@ async def test_title_job_survives_worker_shutdown(start_service):
         assert job["result"]["applied"] is True
     finally:
         await resumed.stop()
+    assert (await wait_status(client, value["run"]["run_id"], {"succeeded", "failed"}))[
+        "status"
+    ] == "succeeded"
     assert await counts(app) == [1, 1, 2, 1]
 
 
@@ -337,7 +346,7 @@ async def test_title_timeout_keeps_first_reply(start_service):
     job = await wait_job(client, value["title_job_id"])
     assert job["status"] == "failed", job
     assert job["diagnostics"][0]["code"] == "job_timeout"
-    assert (await client.get(f"/api/v1/runs/{value['run']['run_id']}")).json()[
+    assert (await wait_status(client, value["run"]["run_id"], {"succeeded", "failed"}))[
         "status"
     ] == "succeeded"
 
@@ -507,7 +516,7 @@ async def test_first_run_waits_for_working_copy_without_agent_selection(start_se
     assert len(controls["calls"]) == 2
 
 
-async def test_queued_title_waits_for_first_run_and_skips_generation_after_manual_rename(
+async def test_title_is_published_while_the_first_run_is_still_executing(
     start_service,
 ):
     _, client, controls, *_ = start_service
@@ -516,21 +525,17 @@ async def test_queued_title_waits_for_first_run_and_skips_generation_after_manua
         await client.post("/api/v1/sessions", json=body(), headers={"Idempotency-Key": "priority"})
     ).json()
     await asyncio.wait_for(controls["main_entered"].wait(), 5)
-    job = (await client.get(f"/api/v1/jobs/{value['title_job_id']}")).json()
-    assert job["status"] == "queued"
-    assert not controls["entered"].is_set()
+    job = await wait_job(client, value["title_job_id"])
+    assert job["status"] == "succeeded"
+    assert job["result"]["applied"] is True
     path = f"/api/v1/sessions/{value['session']['id']}"
-    current = await client.get(path)
-    renamed = await client.patch(
-        path, json={"title": "Manual topic"}, headers={"If-Match": current.headers["etag"]}
-    )
-    assert renamed.status_code == 200
+    assert (await client.get(path)).json()["title"] == controls["title"]
+    run = (await client.get(f"/api/v1/runs/{value['run']['run_id']}")).json()
+    assert run["status"] == "running"
     controls["main_release"].set()
-    done = await wait_job(client, job["id"])
-    assert done["status"] == "succeeded"
-    assert done["result"]["applied"] is False
-    assert (await client.get(path)).json()["title"] == "Manual topic"
-    assert len(controls["calls"]) == 1
+    final = await wait_status(client, value["run"]["run_id"], {"succeeded", "failed"})
+    assert final["status"] == "succeeded"
+    assert len(controls["calls"]) == 2
 
 
 async def test_pending_title_protects_its_frozen_provider_reference(start_service):

@@ -28,10 +28,12 @@ export function AgentTaskOutput({
   invocation,
   messages,
   activeTools,
+  streamState,
 }: {
   invocation: RecordValue;
   messages: RecordValue[];
   activeTools: ServiceEvent[];
+  streamState?: string;
 }) {
   const t = useTranslation();
   const succeeded = invocation.status === "succeeded";
@@ -75,6 +77,8 @@ export function AgentTaskOutput({
         <CompactConversationMessages
           messages={prose}
           activeTools={activeTools}
+          invocations={{ [text(invocation.id)]: invocation }}
+          streamState={streamState}
         />
       )}
     </section>

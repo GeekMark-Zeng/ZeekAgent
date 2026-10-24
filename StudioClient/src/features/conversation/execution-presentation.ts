@@ -5,7 +5,6 @@ import { steeringReceipt } from "./steering-messages";
 function visibleMessage(message: RecordValue) {
   return conversationBlocks(message).some(
     (block) =>
-      block.type !== "reasoning" &&
       (block.type !== "text" || text(block.text).trim()),
   );
 }

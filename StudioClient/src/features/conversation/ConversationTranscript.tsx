@@ -217,6 +217,7 @@ export function ConversationTranscript({
             invocation={selectedInvocation}
             messages={visible}
             activeTools={activeTools}
+            streamState={streamState}
           />
         ) : !selected && session && onRun ? (
           <ConversationTimeline
@@ -225,6 +226,7 @@ export function ConversationTranscript({
             run={run}
             session={session}
             activeTools={activeTools}
+            streamState={streamState}
             renderAgents={(runId) =>
               agentChips(children.filter((item) => item.run_id === runId))
             }
@@ -238,6 +240,9 @@ export function ConversationTranscript({
           <CompactConversationMessages
             messages={visible}
             activeTools={activeTools}
+            run={run}
+            invocations={known}
+            streamState={streamState}
           />
         )}
         {selected &&

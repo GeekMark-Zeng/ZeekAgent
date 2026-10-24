@@ -83,3 +83,21 @@
   max-height: 320px;
   overflow: auto;
 }
+.reasoning-activity-body {
+  margin: 4px 0 0 13px;
+  padding: 10px 14px;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  line-height: 1.7;
+}
+.reasoning-activity-body pre {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: inherit;
+}
+.reasoning-activity-body p {
+  margin: 0;
+}

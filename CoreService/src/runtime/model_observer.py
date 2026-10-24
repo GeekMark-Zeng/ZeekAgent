@@ -122,7 +122,7 @@ class ObservedModelCall:
         if self.holds_terminal_output:
             # The native result remains in the checkpoint and context audit. It is
             # an execution handoff, not an accepted conversational delivery.
-            return []
+            return [block for block in public_blocks(self.output) if block.type == "reasoning"]
         return public_blocks(self.output)
 
 

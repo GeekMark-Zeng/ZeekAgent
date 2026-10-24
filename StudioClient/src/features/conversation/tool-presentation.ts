@@ -1,6 +1,6 @@
 import type { ServiceEvent } from "../../bridge/protocol";
 import type { IconName } from "../../ui";
-import { text, type RecordValue } from "../../state/records";
+import { records, text, type RecordValue } from "../../state/records";
 
 const tools: Record<string, [string, IconName]> = {
   read_file: ["Read file", "file"],
@@ -100,6 +100,60 @@ export function messageToolIsRunning(
       (event) =>
         event.invocation_id === message.invocation_id &&
         event.payload.tool_call_id === block.tool_call_id,
+    )
+  );
+}
+
+export function messageActivityPending(
+  message: RecordValue,
+  run: RecordValue = {},
+  invocation: RecordValue = {},
+  streamState?: string,
+  activeTools: ServiceEvent[] = [],
+) {
+  if (
+    ["failed", "superseded"].includes(text(message.status)) ||
+    [
+      "failed",
+      "disconnected",
+      "recovering",
+      "reconnecting",
+      "reset_required",
+    ].includes(streamState || "")
+  )
+    return false;
+  if (
+    invocation.status &&
+    ![
+      "queued",
+      "running",
+      "cancelling",
+      "waiting_approval",
+      "waiting_input",
+    ].includes(text(invocation.status))
+  )
+    return false;
+  if (
+    run.status &&
+    ![
+      "queued",
+      "running",
+      "cancelling",
+      "waiting_approval",
+      "waiting_input",
+    ].includes(text(run.status))
+  )
+    return false;
+  if (message.status === "streaming") return true;
+  return (
+    (!!invocation.status && invocation.id === message.invocation_id) ||
+    (!!run.id &&
+      (invocation.run_id === run.id ||
+        (!!run.turn_id && message.turn_id === run.turn_id))) ||
+    records(message.content_blocks).some(
+      (block) =>
+        block.type === "tool_call" &&
+        messageToolIsRunning(message, block, activeTools),
     )
   );
 }

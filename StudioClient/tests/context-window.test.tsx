@@ -28,6 +28,8 @@ it("shows an empty session state without a perpetual loading indicator", () => {
   expect(
     screen.getByText("Start a conversation to view its context window."),
   ).toBeTruthy();
+  expect(screen.queryByText("Estimated")).toBeNull();
+  expect(document.querySelector(".context-panel .actions")).toBeNull();
   const button = screen.getByRole("button", {
     name: /Conversation context window/,
   });

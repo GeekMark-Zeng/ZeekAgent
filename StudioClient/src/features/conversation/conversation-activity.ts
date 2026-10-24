@@ -16,7 +16,13 @@ export type ActivityGroup = {
 };
 export type ConversationEntry =
   | ActivityGroup
-  | { kind: "message"; key: string; message: RecordValue }
+  | {
+      kind: "message";
+      key: string;
+      message: RecordValue;
+      blocks: RecordValue[];
+    }
+  | { kind: "reasoning"; key: string; message: RecordValue; block: RecordValue }
   | { kind: "boundary"; key: string; messageId: string };
 
 type GroupedOperation = { operation: ToolActivity; group: ActivityGroup };
@@ -24,7 +30,11 @@ type GroupedOperation = { operation: ToolActivity; group: ActivityGroup };
 /** Internal service reports remain in canonical history and the trace. */
 export function conversationBlocks(message: RecordValue) {
   return records(message.content_blocks).filter(
-    (block) => !(message.role === "assistant" && record(block.data).kind === "verification_summary"),
+    (block) =>
+      !(
+        message.role === "assistant" &&
+        record(block.data).kind === "verification_summary"
+      ),
   );
 }
 
@@ -70,12 +80,7 @@ export function conversationEntries(
 
   for (const message of messages) {
     const id = text(message.id);
-    const blocks = records(message.content_blocks);
-    const tools = blocks.flatMap((block, index) =>
-      ["tool_call", "tool_result"].includes(text(block.type))
-        ? [{ block, index }]
-        : [],
-    );
+    const blocks = conversationBlocks(message);
     const visible = conversationBlocks(message).filter(
       (block) =>
         !["tool_call", "tool_result", "reasoning"].includes(text(block.type)) &&
@@ -91,24 +96,38 @@ export function conversationEntries(
           record(block.data).kind === "delegation_summary",
       );
 
-    if (visible.length > 0 || protectedMessage) {
+    const owner = ownership(message);
+    if (owner !== segmentOwner || protectedMessage) {
       reset();
-      if (visible.length)
-        entries.push({
-          kind: "message",
-          key: id,
-          message,
-        });
+      segmentOwner = owner;
     }
-
-    if (tools.length) {
-      const owner = ownership(message);
-      if (owner !== segmentOwner) {
-        reset();
-        segmentOwner = owner;
-      }
-      const timestamp = Date.parse(text(message.created_at));
-      for (const { block, index } of tools) {
+    const timestamp = Date.parse(text(message.created_at));
+    let body: RecordValue[] = [];
+    let segment = 0;
+    let toolSegments = 0;
+    const flush = () => {
+      if (!body.length) return;
+      group = undefined;
+      entries.push({
+        kind: "message",
+        key: segment++ ? `${id}:${text(body[0].block_id) || segment}` : id,
+        message,
+        blocks: body,
+      });
+      body = [];
+    };
+    for (const [index, block] of blocks.entries()) {
+      if (block.type === "reasoning") {
+        flush();
+        group = undefined;
+        entries.push({
+          kind: "reasoning",
+          key: `reasoning:${id}:${text(block.block_id) || index}`,
+          message,
+          block,
+        });
+      } else if (["tool_call", "tool_result"].includes(text(block.type))) {
+        flush();
         const callId = text(block.tool_call_id);
         const key = JSON.stringify([owner, callId]);
         const identity = JSON.stringify([
@@ -138,7 +157,9 @@ export function conversationEntries(
           ) {
             group = {
               kind: "activity",
-              key: `activity:${id}`,
+              key: toolSegments++
+                ? `activity:${id}:${text(block.block_id) || index}`
+                : `activity:${id}`,
               owner,
               startedAt: timestamp,
               operations: [],
@@ -157,9 +178,12 @@ export function conversationEntries(
               calls.set(key, [...candidates, matched]);
           }
         } else matched.operation.result = { message, block };
+      } else if (block.type !== "text" || text(block.text).trim()) {
+        body.push(block);
       }
-      if (protectedMessage) group = undefined;
     }
+    flush();
+    if (protectedMessage) group = undefined;
 
     if (boundaryAfter.has(id)) {
       entries.push({ kind: "boundary", key: `boundary:${id}`, messageId: id });

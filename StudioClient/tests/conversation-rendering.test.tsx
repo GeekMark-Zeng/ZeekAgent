@@ -130,3 +130,23 @@ it("retains a code block's copy state as more streamed prose arrives", async () 
   );
   expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
 });
+
+it("animates tool argument preparation before a dispatch event exists", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  render(
+    <PreferencesProvider>
+      <ToolCallCard
+        block={{ type: "tool_call", tool_name: "read_file" }}
+        streaming
+      />
+    </PreferencesProvider>,
+  );
+  expect(
+    screen
+      .getByRole("button", { name: "Read file \u00b7 Preparing" })
+      .querySelector(".activity-indicator"),
+  ).toBeTruthy();
+});

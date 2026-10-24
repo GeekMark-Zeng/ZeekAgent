@@ -42,10 +42,6 @@ export function RunActivity({
         message.turn_id === run.turn_id && message.status === "streaming",
     )
     .at(-1);
-  const thinking =
-    !uncertain &&
-    status === "running" &&
-    records(latest?.content_blocks).at(-1)?.type === "reasoning";
   const tools = currentTools(run, activeTools, streamState);
   const phases: Record<string, string> = {
     context: "Preparing context",
@@ -66,13 +62,13 @@ export function RunActivity({
         ? t("{count} tools running").replace("{count}", String(tools.length))
         : tools.length
           ? toolPresentation(text(tools[0].payload.tool_name))[0]
-          : thinking
-            ? "Thinking..."
-            : latest
-              ? records(latest.content_blocks).at(-1)?.type === "tool_call"
-                ? "Preparing tool call"
+          : latest
+            ? records(latest.content_blocks).at(-1)?.type === "tool_call"
+              ? "Preparing tool call"
+              : records(latest.content_blocks).at(-1)?.type === "reasoning"
+                ? phases[text(phase?.phase)]
                 : "Writing response"
-              : phases[text(phase?.phase)];
+            : phases[text(phase?.phase)];
   return (
     <Localized>
       <div

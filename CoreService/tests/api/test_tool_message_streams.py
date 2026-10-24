@@ -108,7 +108,7 @@ async def test_final_tool_blocks_follow_call_identity_even_when_provider_reorder
         ],
     )
     assert [block.block_id for block in final.content_blocks] == [
-        pending.content_blocks[index].block_id for index in [0, 2, 1]
+        block.block_id for block in pending.content_blocks
     ]
     changes = [event for event in await events(app, run.id) if event.type == "tool_call.delta"]
     assert len(changes) == 3
@@ -116,6 +116,25 @@ async def test_final_tool_blocks_follow_call_identity_even_when_provider_reorder
     assert all(block.text is None for block in final.content_blocks[1:])
     for event in changes:
         assert_design_schema("ServerEvent", event.model_dump(mode="json"))
+
+
+async def test_final_only_prose_appends_after_the_tool_already_published(execution):
+    _, journal, _, streams = execution
+    attempt, _ = await opened(execution)
+    pending = await streams.append(attempt.id, [tool_part("first", '{"path":"a"}')])
+    await journal.finish_attempt(attempt.id, "succeeded")
+    final = await streams.seal(
+        attempt.id,
+        [
+            ContentBlock(type="text", text="Inspecting the result."),
+            ContentBlock(
+                type="tool_call", tool_call_id="call_one", tool_name="read_file", data={"path": "a"}
+            ),
+        ],
+    )
+    assert [block.type for block in final.content_blocks] == ["tool_call", "text"]
+    assert final.content_blocks[0].block_id == pending.content_blocks[0].block_id
+    assert final.content_blocks[1].text == "Inspecting the result."
 
 
 async def test_sealing_backfills_unobserved_final_arguments_once(app, execution):

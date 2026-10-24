@@ -46,7 +46,7 @@ export const ToolCallCard = memo(function ToolCallCard({
   return (
     <Localized>
       <div
-        className={`tool-card ${failed ? "failed" : ""} ${running && !result ? "active" : ""}`}
+        className={`tool-card ${failed ? "failed" : ""} ${(running || streaming) && !result ? "active" : ""}`}
       >
         <button
           type="button"
@@ -56,7 +56,7 @@ export const ToolCallCard = memo(function ToolCallCard({
           onClick={() => setExpanded((value) => !value)}
         >
           <span className="tool-card-icon">
-            {running && !result ? (
+            {(running || streaming) && !result ? (
               <ActivityIndicator tool />
             ) : (
               <Glyph name={icon} size={18} />

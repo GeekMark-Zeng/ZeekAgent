@@ -161,7 +161,7 @@ it("shows the executing tool and excludes previous generations and disconnected 
     "Run updates unavailable",
   );
 });
-it("shows thinking during reasoning and removes it when the run completes", () => {
+it("keeps reasoning details in the timeline instead of the composer status", () => {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -182,7 +182,8 @@ it("shows thinking during reasoning and removes it when the run completes", () =
     </PreferencesProvider>,
   );
   expect(screen.getByRole("status").textContent).toContain("Agent is running");
-  expect(screen.getByText("Thinking...")).toBeTruthy();
+  expect(screen.queryByText("Thinking...")).toBeNull();
+  expect(screen.queryByText("Writing response")).toBeNull();
   rerender(
     <PreferencesProvider>
       <RunActivity

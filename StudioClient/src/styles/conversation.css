@@ -785,3 +785,49 @@ details p {
   position: relative;
   background: var(--base);
 }
+.conversation-loading {
+  width: min(620px, 100%);
+  margin: 30px auto;
+  padding: 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.conversation-loading-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.conversation-loading-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 26px;
+}
+.conversation-loading-preview i {
+  display: block;
+  width: 82%;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--line);
+  animation: conversation-loading-pulse 1.8s ease-in-out infinite;
+}
+.conversation-loading-preview .conversation-loading-user {
+  align-self: flex-end;
+  width: 64%;
+  height: 40px;
+  margin-bottom: 20px;
+  border-radius: 9px;
+}
+.conversation-loading-preview i:last-child {
+  width: 56%;
+}
+@keyframes conversation-loading-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .conversation-loading-preview i {
+    animation: none;
+  }
+}

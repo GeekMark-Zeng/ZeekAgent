@@ -9,6 +9,7 @@ import { executionSections } from "./execution-presentation";
 import { ExecutionProcess } from "./ExecutionProcess";
 import { DeliveredFiles } from "./DeliveredFiles";
 import { RunFailureNotice } from "./RunFailureNotice";
+import { ConversationLoading } from "./ConversationLoading";
 
 export function ConversationTimeline({
   messages,
@@ -16,6 +17,7 @@ export function ConversationTimeline({
   run,
   session,
   activeTools,
+  streamState,
   renderAgents,
   renderUnassignedAgents,
 }: {
@@ -24,15 +26,23 @@ export function ConversationTimeline({
   run: RecordValue;
   session: RecordValue;
   activeTools: ServiceEvent[];
+  streamState?: string;
   renderAgents?: (runId: string) => ReactNode;
   renderUnassignedAgents?: (knownRuns: ReadonlySet<string>) => ReactNode;
 }) {
   const t = useTranslation();
-  const { runs, failed, retry } = useConversationRuns(
+  const { runs, failed, retry, ready } = useConversationRuns(
     messages,
     run,
     !!session.id,
   );
+  if (!ready)
+    return (
+      <ConversationLoading
+        error={failed ? t("Unable to load run history.") : undefined}
+        onRetry={retry}
+      />
+    );
   const sections = executionSections(messages, runs, invocations);
   const folded = new Map(
     sections.flatMap((section) =>
@@ -49,6 +59,9 @@ export function ConversationTimeline({
             key={entry.key}
             messages={entry.messages}
             activeTools={activeTools}
+            run={run}
+            invocations={invocations}
+            streamState={streamState}
           />
         ) : entry.kind === "process" ? (
           <ExecutionProcess

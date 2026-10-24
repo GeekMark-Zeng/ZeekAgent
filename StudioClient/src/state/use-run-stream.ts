@@ -9,6 +9,7 @@ export function useRunStream(runId: string) {
   const projection = useMemo(() => new RunProjection(), [runId]);
   const view = useSyncExternalStore(projection.subscribe, projection.snapshot);
   const [streamState, setStreamState] = useState("idle");
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (!connected || !runId) return;
     let disposed = false;
@@ -120,9 +121,10 @@ export function useRunStream(runId: string) {
       unsubscribe();
       projection.dispose();
     };
-  }, [api, runId, projection, connected]);
+  }, [api, runId, projection, connected, retry]);
   return {
     ...view,
     streamState: runId && !connected ? "disconnected" : streamState,
+    retry: () => setRetry((value) => value + 1),
   };
 }

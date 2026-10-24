@@ -17,14 +17,16 @@ export const MessageView = memo(function MessageView({
   activeTools = noTools,
   hideTools = false,
   toolDetails = false,
+  visibleBlocks,
 }: {
   message: RecordValue;
   activeTools?: ServiceEvent[];
   hideTools?: boolean;
   toolDetails?: boolean;
+  visibleBlocks?: RecordValue[];
 }) {
   const t = useTranslation();
-  const blocks = conversationBlocks(message).filter(
+  const blocks = (visibleBlocks || conversationBlocks(message)).filter(
     (block) =>
       block.type !== "reasoning" &&
       !(hideTools && ["tool_call", "tool_result"].includes(text(block.type))),

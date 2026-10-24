@@ -185,8 +185,8 @@ it("does not infer ownership or timing when required metadata is absent", () => 
   expect(groups).toHaveLength(4);
 });
 
-it("excludes reasoning without interrupting adjacent tool activity", () => {
-  const groups = activities([
+it("keeps reasoning in order as a separate activity between tool groups", () => {
+  const entries = conversationEntries([
     call("a", 0),
     {
       ...call("thought", 1),
@@ -196,8 +196,11 @@ it("excludes reasoning without interrupting adjacent tool activity", () => {
     },
     call("b", 2),
   ]);
-  expect(groups).toHaveLength(1);
-  expect(groups[0].operations).toHaveLength(2);
+  expect(entries.map((entry) => entry.kind)).toEqual([
+    "activity",
+    "reasoning",
+    "activity",
+  ]);
 });
 
 it("pairs a reused identifier with the latest unmatched canonical call", () => {

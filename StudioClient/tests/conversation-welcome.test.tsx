@@ -60,6 +60,12 @@ function setup(overrides: Parameters<typeof clientContext>[0] = {}) {
     connected: false,
     ...overrides,
   });
+  if (context.selectedSessionId)
+    context.api.set(
+      "getSession",
+      { path: { session_id: context.selectedSessionId } },
+      { id: context.selectedSessionId },
+    );
   const ui = () => (
     <PreferencesProvider>
       <ClientTestContext value={{ ...context }}>
@@ -119,10 +125,10 @@ it("restores connection settings after connection failure", () => {
   expect(context.setShowConnection).toHaveBeenCalledWith(true);
 });
 
-it("does not offer to change workspace in an existing empty session", () => {
+it("does not offer to change workspace in an existing empty session", async () => {
   setup({ selectedSessionId: "existing", connected: true });
   expect(
-    screen.getByRole("heading", { name: "What are we building?" }),
+    await screen.findByRole("heading", { name: "What are we building?" }),
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Open folder" })).toBeNull();
 });

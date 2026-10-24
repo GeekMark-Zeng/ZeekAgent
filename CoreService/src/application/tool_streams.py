@@ -87,7 +87,7 @@ async def complete_blocks(
     cursors: dict[str, BlockCursor],
     final_blocks: list[ContentBlock],
 ) -> list[ContentBlock]:
-    """Keep streamed identities and publish any final arguments missed by a fast consumer."""
+    """Keep first-publication order and identities while completing provider output."""
     existing = {block.block_id: block for block in message.content_blocks}
     by_call = {block.tool_call_id: block for block in message.content_blocks if block.tool_call_id}
     used: set[str] = set()
@@ -105,6 +105,15 @@ async def complete_blocks(
                 previous = candidate
         if previous is not None and previous.block_id in used:
             previous = None
+        if previous is None and block.type != "tool_call":
+            previous = next(
+                (
+                    item
+                    for item in message.content_blocks
+                    if item.type == block.type and item.block_id not in used
+                ),
+                None,
+            )
         if previous is not None:
             block = block.model_copy(update={"block_id": previous.block_id})
         used.add(block.block_id)
@@ -131,4 +140,7 @@ async def complete_blocks(
                 ),
             )
         result.append(block)
-    return result
+    completed = {block.block_id: block for block in result}
+    return [
+        completed[block.block_id] for block in message.content_blocks if block.block_id in completed
+    ] + [block for block in result if block.block_id not in existing]

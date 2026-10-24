@@ -70,6 +70,16 @@ export function useConversationRuns(
     found.set(text(current.id), current);
   return {
     runs: [...found.values()],
+    ready:
+      !connected ||
+      !enabled ||
+      !turns ||
+      turns
+        .split("|")
+        .every(
+          (id) =>
+            loaded.current.has(id) || (id === current.turn_id && !!current.id),
+        ),
     failed,
     retry: () => setRetry((value) => value + 1),
   };

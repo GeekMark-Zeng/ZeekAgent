@@ -83,7 +83,11 @@ class GraphEventProjection:
                 return
             if not text:
                 return
-            if call.workflow_stage is not None and not call.workflow_stage.delivery_allowed:
+            if (
+                kind == "text"
+                and call.workflow_stage is not None
+                and not call.workflow_stage.delivery_allowed
+            ):
                 # Classify the complete native result before accepting conversational text.
                 # Reserve its index, while tool arguments keep streaming. The native model
                 # already assembles the full message; do not retain a second token buffer.
@@ -198,9 +202,7 @@ class GraphEventProjection:
             for call in self.observer.calls.values():
                 if call.output is None or not call.completed.is_set():
                     continue
-                message = await self.observer.streams.seal(
-                    call.attempt_id, call.public_output()
-                )
+                message = await self.observer.streams.seal(call.attempt_id, call.public_output())
                 call.sealed = True
                 if call.output.id is not None:
                     self.observer.source_aliases[call.output.id] = message.id
