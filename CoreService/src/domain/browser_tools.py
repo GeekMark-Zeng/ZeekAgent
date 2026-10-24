@@ -1,7 +1,7 @@
-"""Small scenario contracts around the official browser MCP tool catalog."""
+"""Small scenario contracts for controlled SDK browser actions."""
 
 from pathlib import PureWindowsPath
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 from urllib.parse import quote
 
 from pydantic import Field, field_validator, model_validator
@@ -62,8 +62,8 @@ class BrowserCall(StrictModel):
     requirement: Annotated[str, Field(max_length=256)] = ""
 
     @model_validator(mode="after")
-    def official_defaults(self) -> Self:
-        # The pinned MCP schema marks scale required even though its default is css.
+    def screenshot_defaults(self) -> Self:
+        # Screenshots use CSS pixels unless the caller explicitly requests device pixels.
         # Normalize before recording the scenario; explicit resolutions remain unchanged.
         if self.tool == "browser_take_screenshot" and "scale" not in self.arguments:
             self.arguments = {**self.arguments, "scale": "css"}
@@ -91,6 +91,7 @@ class BrowserCall(StrictModel):
 
 
 class BrowserScenario(StrictModel):
+    engine: Literal["webview2", "webkit"] = "webview2"
     entry_path: Annotated[str, Field(min_length=1, max_length=4096)]
     input_paths: Annotated[list[str], Field(min_length=1, max_length=256)] = Field(
         description="Exact snapshot files/subtrees including all page dependencies. "

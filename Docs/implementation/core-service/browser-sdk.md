@@ -1,0 +1,114 @@
+---
+status: current
+reviewed: 2026-10-24
+---
+
+# 固定快照浏览器验证：Playwright SDK 与 WebView2
+
+## 当前路线
+
+`run_browser` 使用固定的 Node Playwright SDK 1.64.1。Windows 默认引擎为 WebView2；调用者可用 `engine="webkit"` 明确选择保留的 WebKit。两者均在原 MXC 1.0.0／PSEC 原生隔离中运行，不自动降级为其他引擎或宿主浏览器。
+
+浏览器专用的 `@playwright/mcp` 预设、启动器、MCP 执行器及其构建脚本已在 SDK 完整链路验证通过后删除。通用 MCP 的设置、协议、权限、提问恢复、网络传输及隔离后端仍保留。SDK 自身的发行包不做内部裁剪或修改；产品不通过其中的 MCP 服务器执行浏览器场景。
+
+数据库保持 current-10；没有修改模式、角色、Token 策略或默认开发数据。
+
+## 控制链路
+
+```mermaid
+flowchart TD
+    A[主 Agent 或已准入的工作 Agent 调用 run_browser] --> B[任务权限、文件归属、代际与操作账本]
+    B --> C[封闭输入快照与整批参数校验]
+    C --> D[所属 Windows Job / PSEC / AppContainer]
+    D --> E[固定 Node SDK worker]
+    E --> F{显式引擎}
+    F -->|默认 WebView2| G[SDK 自定义 CDP transport]
+    G --> H[匿名标准输入输出管道]
+    H --> I[私有 Win32 / WebView2 COM 宿主]
+    I --> J[独立 Runtime 实例、用户目录和渲染器]
+    F -->|WebKit| K[SDK 启动私有 WebKit]
+    J --> L[真实交互、断言、页面树和截图]
+    K --> L
+    L --> M[逐步返回、核对归属、确认继续]
+    M --> N[结束完整进程树，再导入所属产物]
+    N --> O[持久回执与质量门禁]
+    O --> P[检查点复用或明确的失败、未知结果]
+```
+
+标准的 WebView2 CDP 示例使用本机调试端口。实测当前隔离连同容器内自回环连接也返回 `WSAEACCES=10013`，因此没有开放调试端口或网络例外。固定 SDK 版本的公开类型支持 `connectOverCDP(transport, options)`；本实现使用该接口，将消息通过匿名管道交给 `CallDevToolsProtocolMethodForSession`，原生事件经 `GetDevToolsProtocolEventReceiver` 返回。没有导入 SDK 私有模块、修改其源码、命名管道监听器、WebSocket 服务或 HTTP 代理。
+
+WebView2 的 COM CDP 接口已经附着于当前页面，而 SDK 期待浏览器级主会话。因此适配器只转换主页面的会话信封：目标身份从原生 `Target.getTargetInfo` 获取，页面及子会话事件来自真实 CDP。它不合成页面内容、输入结果、断言或成功状态。不可用的协议命令如实失败；不以空对象伪装其结果。
+
+`noDefaults=true` 避开 WebView2 不允许的浏览器级下载覆盖命令。下载由原生 `DownloadStarting` 直接取消；权限请求、新窗口、页面宿主对象和 WebMessage 禁用。焦点仿真单独启用，不授予宿主输入注入。此选项不是关闭沙箱。
+
+## 隔离边界
+
+- 原 `workspace_policy` 的网络、UI 和 DACL 策略未改变：外网、入站、宿主回环拒绝，剪贴板与宿主输入注入拒绝，禁止 DACL 回退，不增加 capability。
+- HTML、JS、CSS 和资源只能来自声明的固定快照；真正的工作区目录显式拒绝。SDK 路由只服务固定 `https://preview.zeek.invalid` 的常规文件，拒绝链接、越界、`.git`、非 GET／HEAD、外部请求及 WebSocket。
+- SDK／原生宿主是受信任的打包依赖。只增加所选系统 WebView2 版本目录的精确只读依赖路径，没有扩大项目读写范围。Runtime 只能从系统安装位置选择，不能由场景指定程序、参数、profile 或连接地址。
+- 每次场景使用新 scratch 和用户数据目录，不接触 Studio 主 WebView、Tauri IPC、现有浏览器状态或 Provider 凭据。Agent 只能传入准入的动作及页面内函数，不能执行任意 Node 脚本、上传文件或安装依赖。
+- 原生宿主在缺少 AppContainer 或所属 Job 时拒绝启动。每个步骤继续前，父级用**自己的 Job 句柄**核对 Node、宿主、WebView2 浏览器及辅助进程；同时核对 AppContainer，以及渲染器受限令牌和 Win32k 限制。无法核实即终止，不能继续操作。
+- 本轮没有使用 `--no-sandbox`、沙箱关闭标志、ACL 修改、宿主回退、Electron 迁移或 Linux 容器。
+
+WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，它仍受外层 AppContainer／PSEC 和所属 Job 约束。渲染器内部沙箱由令牌和缓解策略单独核实，不能用渲染器结果代替其他进程的核对。
+
+## 场景合同和证据
+
+示例可在一次调用中完成状态变化、存储重开、断言和截图：
+
+```json
+{
+  "entry_path": "game/index.html",
+  "input_paths": ["game"],
+  "engine": "webview2",
+  "calls": [
+    {"tool": "browser_click", "arguments": {"target": "button#start"}},
+    {"tool": "browser_verify_text_visible", "arguments": {"text": "Playing"}, "requirement": "The game starts"},
+    {"tool": "browser_resize", "arguments": {"width": 390, "height": 844}},
+    {"tool": "browser_take_screenshot", "arguments": {"type": "png", "filename": "narrow.png"}}
+  ]
+}
+```
+
+动作名称继续使用 `browser_*`，属于 ZeekAgent 场景合同，不代表 MCP 调用。精确参数在 `builtin/browser_sdk/schemas.json` 中维护；整批在启动浏览器之前校验。使用观察到的唯一 CSS 或 role selector，不接受其他工具产生的临时 ref。错误给出具体 `calls[n].arguments` 字段与相应 schema。空 `calls` 返回初始观察及常用动作 schema；失败只返回涉及的 schema，避免重复注入全部无关工具说明。
+
+输入保持原来的 32 个动作、600 秒单次工具超时及字节边界，不增加任务总时限或模型 Token 预算。动作顺序执行，首错停止。只有 `browser_verify_*` 的真实成功断言才计入执行验证；打开页面、求值和截图不能独自通过必需的执行质量门禁。
+
+页面树由真实 SDK 可访问性快照生成，截图由真实浏览器生成。完整文本、图片及长求值结果作为有操作归属的产物保留，模型预览沿用已有精确页面树差分。图片能力模型继续收到原生图片块；纯文本模型不能声称看过图片。
+
+同名截图在 scratch 内带独立步骤前缀，产物仍使用调用者提供的显示名；后一步不能覆盖前一步像素。控制台与网络观察保留完整 JSONL 产物，预览明确标注总数及完整性；超过原有 16 MiB 文件边界会明确失败，不截断后冒充完整证据。
+
+## 回执、取消和恢复
+
+执行复用 `ValidationTools`、`ProcessService`、现有操作 ID 和只读快照回执。新记录注明 `validation_backend=playwright_sdk`、引擎及场景，环境指纹包括 SDK、脚本、原生宿主构建身份及所选 Runtime／WebKit。引擎和环境变化会使旧证据不再匹配，不把 WebKit 或旧 MCP 结果冒充新 WebView2 的结果。
+
+SDK worker 返回一个完整步骤后等待父级确认，父级检查停止请求和原生归属后才允许下一步。正常结束、显式取消、单次调用超时或启动／断言失败都会关闭完整所属 Job，然后才导入专属输出，随后删除临时目录。已接收步骤在受控取消／超时报告中保留，后续动作不再执行。
+
+已提交的完整操作恢复时直接还原持久回执和图片，不再启动浏览器。原生工具消息使用通用产物还原路径，旧 `mcp-result.json`／`native_mcp_result` 继续可读；新浏览器使用 `tool-result.json`／`native_tool_result`。通用 MCP 仍使用自己的协议和旧标记。
+
+服务被强制中断且没有最终确认时，仍由原有恢复机制标记结果未知并阻断自动重放；不尝试从某个 DOM 步骤重建页面，也不把“已经输出进度”当作完整操作提交。未完成的旧后端操作不会静默切换为 SDK 重新执行。阶段内断电恢复与部分页面状态续接不在本轮新增范围内。
+
+## 构建和维护位置
+
+除桌面脚本外，下表代码位置均相对 `CoreService/src/`。
+
+| 位置 | 职责 |
+| --- | --- |
+| `integrations/browser_sdk_runtime.py`、`browser_sdk_capability.py` | 固定版本、明确选引擎、环境指纹、真实点击预检及短期缓存 |
+| `integrations/browser_sdk_process.py` | 参数校验、原生执行、步骤确认、停止、证据导入及报告 |
+| `integrations/browser_security.py` | 所属 Job、AppContainer、渲染器缓解策略核对 |
+| `integrations/native_stdio.py` | 与协议无关的有归属双向进程；通用 MCP 也复用它 |
+| `builtin/browser_sdk/launch.cjs`、`actions.cjs`、`preview.cjs` | SDK 批次、公开动作实现与只读资源路由 |
+| `builtin/browser_sdk/webview2.cjs`、`native/host.cpp` | 匿名 CDP transport 与私有 COM 宿主 |
+| `runtime/browser_tools.py`、`verification_evidence.py` | 任务准入、产物、回执恢复、质量门禁 |
+| `StudioClient/scripts/prepare-browser-sdk.mjs`、`prepare-webview2-host.mjs` | 构建时安装锁定 SDK／WebKit、校验 Microsoft SDK 包并编译原生宿主 |
+
+桌面构建固定 `Microsoft.Web.WebView2 1.0.3650.58`，校验官方 NuGet 包 SHA256，使用 Windows SDK／MSVC 编译 x64 宿主并生成源／二进制摘要。打包 Node、SDK、匹配的 WebKit 和许可；复用本机已安装的 Microsoft WebView2 Runtime。任务运行时不编译、不下载安装，独立 CoreService 部署也需要准备同样的浏览器运行时。
+
+此实现缩减了 MCP 初始化和目录查询，没有增加模型调用。但 SDK 连接 WebView2 属于 CDP 路线，不能据此承诺所有浏览器级 SDK 功能或其他 Runtime 版本都兼容，也不能将小场景耗时外推为整轮 Coding 任务加速。完整证据及边界见[本轮验收](../../verification/core-service/playwright-webview2-2026-10-24.md)。
+
+## 官方参考
+
+- [Playwright WebView2](https://playwright.dev/docs/webview2)、[connectOverCDP 与 noDefaults](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp)。自定义 transport 的准确签名由固定 1.64.1 发行包的公开 `ConnectOverCDPTransport` 类型及实际连接核验。
+- [WebView2 原生 CDP](https://learn.microsoft.com/microsoft-edge/webview2/how-to/chromium-devtools-protocol)、[多会话调用](https://learn.microsoft.com/microsoft-edge/webview2/reference/win32/icorewebview2_11)。
+- [WebView2 安全开发](https://learn.microsoft.com/microsoft-edge/webview2/concepts/security)、[进程信息](https://learn.microsoft.com/microsoft-edge/webview2/reference/win32/icorewebview2environment8)。

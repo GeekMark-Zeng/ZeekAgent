@@ -1,0 +1,386 @@
+{
+  "browser_navigate": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": ["url"],
+    "additionalProperties": false
+  },
+  "browser_snapshot": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+  },
+  "browser_click": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "An observed unique CSS or role selector, for example button#start. MCP refs are not accepted."
+      },
+      "button": {
+        "type": "string",
+        "enum": ["left", "right", "middle"]
+      },
+      "doubleClick": {
+        "type": "boolean"
+      },
+      "modifiers": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": ["Alt", "Control", "ControlOrMeta", "Meta", "Shift"]
+        },
+        "maxItems": 5
+      }
+    },
+    "required": ["target"],
+    "additionalProperties": false
+  },
+  "browser_hover": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "An observed unique CSS or role selector, for example button#start. MCP refs are not accepted."
+      }
+    },
+    "required": ["target"],
+    "additionalProperties": false
+  },
+  "browser_drag": {
+    "type": "object",
+    "properties": {
+      "startTarget": {
+        "type": "string",
+        "minLength": 1
+      },
+      "endTarget": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": ["startTarget", "endTarget"],
+    "additionalProperties": false
+  },
+  "browser_fill_form": {
+    "type": "object",
+    "properties": {
+      "fields": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 64,
+        "items": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "minLength": 1,
+              "description": "An observed unique CSS or role selector, for example button#start. MCP refs are not accepted."
+            },
+            "type": {
+              "type": "string",
+              "enum": ["textbox", "checkbox", "radio", "combobox", "slider"]
+            },
+            "value": {
+              "type": ["string", "boolean"]
+            }
+          },
+          "required": ["target", "value"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": ["fields"],
+    "additionalProperties": false
+  },
+  "browser_type": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "An observed unique CSS or role selector, for example button#start. MCP refs are not accepted."
+      },
+      "text": {
+        "type": "string"
+      },
+      "submit": {
+        "type": "boolean"
+      },
+      "slowly": {
+        "type": "boolean"
+      }
+    },
+    "required": ["target", "text"],
+    "additionalProperties": false
+  },
+  "browser_press_key": {
+    "type": "object",
+    "properties": {
+      "key": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": ["key"],
+    "additionalProperties": false
+  },
+  "browser_select_option": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "An observed unique CSS or role selector, for example button#start. MCP refs are not accepted."
+      },
+      "values": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minItems": 1
+      }
+    },
+    "required": ["target", "values"],
+    "additionalProperties": false
+  },
+  "browser_mouse_click_xy": {
+    "type": "object",
+    "properties": {
+      "x": {
+        "type": "number"
+      },
+      "y": {
+        "type": "number"
+      },
+      "button": {
+        "type": "string",
+        "enum": ["left", "right", "middle"]
+      }
+    },
+    "required": ["x", "y"],
+    "additionalProperties": false
+  },
+  "browser_mouse_move_xy": {
+    "type": "object",
+    "properties": {
+      "x": {
+        "type": "number"
+      },
+      "y": {
+        "type": "number"
+      }
+    },
+    "required": ["x", "y"],
+    "additionalProperties": false
+  },
+  "browser_mouse_down": {
+    "type": "object",
+    "properties": {
+      "button": {
+        "type": "string",
+        "enum": ["left", "right", "middle"]
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "browser_mouse_up": {
+    "type": "object",
+    "properties": {
+      "button": {
+        "type": "string",
+        "enum": ["left", "right", "middle"]
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "browser_mouse_drag_xy": {
+    "type": "object",
+    "properties": {
+      "startX": {
+        "type": "number"
+      },
+      "startY": {
+        "type": "number"
+      },
+      "endX": {
+        "type": "number"
+      },
+      "endY": {
+        "type": "number"
+      }
+    },
+    "required": ["startX", "startY", "endX", "endY"],
+    "additionalProperties": false
+  },
+  "browser_mouse_wheel": {
+    "type": "object",
+    "properties": {
+      "deltaX": {
+        "type": "number"
+      },
+      "deltaY": {
+        "type": "number"
+      }
+    },
+    "required": ["deltaX", "deltaY"],
+    "additionalProperties": false
+  },
+  "browser_take_screenshot": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "An observed unique CSS or role selector, for example button#start. MCP refs are not accepted."
+      },
+      "filename": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": {
+        "type": "string",
+        "enum": ["png", "jpeg"]
+      },
+      "scale": {
+        "type": "string",
+        "enum": ["css", "device"]
+      },
+      "fullPage": {
+        "type": "boolean"
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "browser_evaluate": {
+    "type": "object",
+    "properties": {
+      "function": {
+        "type": "string",
+        "minLength": 1,
+        "description": "A zero-argument function evaluated only in the browser page, never in Node."
+      }
+    },
+    "required": ["function"],
+    "additionalProperties": false
+  },
+  "browser_resize": {
+    "type": "object",
+    "properties": {
+      "width": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 8192
+      },
+      "height": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 8192
+      }
+    },
+    "required": ["width", "height"],
+    "additionalProperties": false
+  },
+  "browser_console_messages": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+  },
+  "browser_network_requests": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+  },
+  "browser_wait_for": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string",
+        "minLength": 1
+      },
+      "textGone": {
+        "type": "string",
+        "minLength": 1
+      },
+      "time": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 600
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "browser_verify_element_visible": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "An observed unique CSS or role selector, for example button#start. MCP refs are not accepted."
+      }
+    },
+    "required": ["target"],
+    "additionalProperties": false
+  },
+  "browser_verify_list_visible": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "An observed unique CSS or role selector, for example button#start. MCP refs are not accepted."
+      },
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minItems": 1
+      }
+    },
+    "required": ["target", "items"],
+    "additionalProperties": false
+  },
+  "browser_verify_text_visible": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": ["text"],
+    "additionalProperties": false
+  },
+  "browser_verify_value": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "An observed unique CSS or role selector, for example button#start. MCP refs are not accepted."
+      },
+      "value": {
+        "type": "string"
+      }
+    },
+    "required": ["target", "value"],
+    "additionalProperties": false
+  }
+}

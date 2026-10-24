@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-24
 ---
 
 # 固定快照浏览器验证：官方 Playwright MCP
+
+> 已被 [Playwright SDK／WebView2 实现](browser-sdk.md)替代。以下保留原阶段设计和验证证据，不再代表当前运行路径。浏览器专用 MCP 接入已删除，通用 MCP 保留。
 
 ## 路线与取舍
 

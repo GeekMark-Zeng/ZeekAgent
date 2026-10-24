@@ -1,11 +1,13 @@
 ---
 status: current
-reviewed: 2026-10-19
+reviewed: 2026-10-24
 ---
 
 # ZeekAgent CoreService
 
 Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户 Agent 核心服务，提供 HTTP API 与 SSE，不包含 UI 客户端。一个服务管理多个工作区和会话，客户端断开后已接受任务继续执行。
+
+本地网页验证使用 [Playwright SDK／WebView2](../implementation/core-service/browser-sdk.md)，保留明确选择的 WebKit。浏览器专用 MCP 预设已删除，通用 MCP 继续提供；浏览器运行时在构建阶段准备，任务中不安装或绕过隔离。
 
 当前包版本为 **0.1.0rc2**；维护中的 API 契约为 **1.0.0-rc.89**，操作和模型以[当前机器契约](../reference/api/openapi/openapi.json)为准。支持对话、通用工作 Agent、工作流、权限审批、工作区变更快照、记忆、MCP、导出和恢复。执行规则见[唯一执行体系](../design/architecture/agent-execution.md)，候选包的原始验收见[历史发布记录](../history/releases/core-service/rc2.md)。
 
@@ -82,6 +84,8 @@ uv run --no-editable --reinstall-package zeekagent-core mypy
 uv run pytest tests/compatibility -q
 uv build --no-build-isolation
 ~~~
+
+运行完整测试前使用 `uv sync --locked --all-extras` 保留仓库已有的可选测试依赖；通用 MCP 的模拟测试也会导入 Docker Python 客户端，这不要求启动容器。真实浏览器测试还需要先准备上述 SDK／WebKit／WebView2 运行时。桌面打包验证使用 `StudioClient/scripts/test-sidecar.mjs`，测试不会在任务运行期间安装浏览器。
 
 源码直接位于 `src/`，由 `pyproject.toml` 使用 [Setuptools 目录映射](https://setuptools.pypa.io/en/stable/userguide/package_discovery.html)将其映射为 Python 包 `zeekagent`。开发入口仍为 `uv run zeekagent` 或 `uv run python -m zeekagent`，不依赖手动设置 `PYTHONPATH`。目录调整后先执行 `uv sync --locked` 更新可编辑安装。
 

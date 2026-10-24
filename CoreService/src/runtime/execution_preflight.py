@@ -87,14 +87,14 @@ class ExecutionPreflight:
                 else:
                     facts["native_isolation"] = "available"
                     if "run_browser" in names:
-                        from zeekagent.integrations.browser_mcp_capability import probe_browser_mcp
+                        from zeekagent.integrations.browser_sdk_capability import probe_browser_sdk
 
                         try:
-                            await probe_browser_mcp(source.settings.data_dir)
+                            await probe_browser_sdk(source.settings.data_dir)
                         except (OSError, ValueError) as error:
                             facts["browser_blocker"] = str(error)
                         else:
-                            facts["browser_control"] = "playwright_mcp_webkit_fixed_snapshot"
+                            facts["browser_control"] = "playwright_sdk_webview2_fixed_snapshot"
             self.facts, self.mode = facts, mode
             self.browser_requested = browser_requested
             # Cache only observations; the actual dispatch rechecks every permission,

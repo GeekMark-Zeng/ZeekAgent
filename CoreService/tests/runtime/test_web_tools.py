@@ -42,6 +42,25 @@ async def web_service(tmp_path):
 
     def model(request):
         payload = json.loads(request.content)
+        if (
+            payload.get("response_format", {}).get("json_schema", {}).get("name")
+            == "ConversationSummary"
+        ):
+            from tests.runtime.test_intent_pipeline import json_stream
+
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                content=json_stream(
+                    {
+                        "narrative": "The approved page read completed "
+                        "and its immutable artifact remains available.",
+                        "facts": [],
+                        "constraints": ["Preserve network grants and artifact session boundaries."],
+                        "open_tasks": [],
+                    }
+                ).encode(),
+            )
         models.append(payload)
         forced = call.pop("force", False)
         result = (

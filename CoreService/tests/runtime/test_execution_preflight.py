@@ -115,14 +115,14 @@ async def test_container_environment_does_not_advertise_the_host_toolchain(tmp_p
 async def test_new_browser_capability_is_probed_before_advertising_cached_environment(
     tmp_path, monkeypatch
 ):
-    import zeekagent.integrations.browser_mcp_capability as browser
+    import zeekagent.integrations.browser_sdk_capability as browser
     import zeekagent.runtime.execution_preflight as module
 
     monkeypatch.setattr(module.sys, "platform", "win32")
     monkeypatch.setattr(module, "probe_workspace_isolation", AsyncMock())
     monkeypatch.setattr(module, "runtime_inventory", lambda: {})
     probe = AsyncMock(side_effect=OSError("Browser runtime unavailable."))
-    monkeypatch.setattr(browser, "probe_browser_mcp", probe)
+    monkeypatch.setattr(browser, "probe_browser_sdk", probe)
     owner, preflight = source(tmp_path), ExecutionPreflight()
     request = ModelRequest(
         model=FakeListChatModel(responses=[]), messages=[], tools=[command_tool("run_validation")]

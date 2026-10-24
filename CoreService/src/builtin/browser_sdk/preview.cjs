@@ -1,4 +1,4 @@
-// MCP's documented initialization hook serves only regular files from the fixed snapshot.
+// Serve only regular files from the fixed snapshot through the SDK routing API.
 const fs = require("node:fs");
 const path = require("node:path");
 const origin = "https://preview.zeek.invalid";

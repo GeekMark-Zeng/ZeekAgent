@@ -15,6 +15,10 @@ dist/
 
 # JavaScript dependencies and package-manager caches
 node_modules/
+/CoreService/src/builtin/browser_sdk/host.exe
+/CoreService/src/builtin/browser_sdk/host-build.json
+/CoreService/src/builtin/browser_sdk/node.exe
+/CoreService/src/builtin/browser_sdk/*-LICENSE.txt
 .npm-cache/
 
 # Test, coverage, and analysis output

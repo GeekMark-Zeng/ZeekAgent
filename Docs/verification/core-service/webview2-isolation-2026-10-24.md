@@ -1,9 +1,11 @@
 ---
-status: current
+status: historical
 reviewed: 2026-10-24
 ---
 
 # WebView2 在现有 Windows 隔离策略内的可行性验证
+
+> 本页属于正式接入前的原生可行性阶段。当前 SDK／WebView2 产品链路已完成，参见[正式验收](playwright-webview2-2026-10-24.md)。下文“尚未接入”等表述仅描述当时的验证范围。
 
 ## 结论与范围
 

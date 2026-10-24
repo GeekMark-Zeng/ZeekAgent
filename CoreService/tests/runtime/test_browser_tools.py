@@ -81,8 +81,9 @@ def test_browser_request_cannot_expand_snapshot_or_execution_authority(patch):
 
 
 @pytest.mark.parametrize("exit_code", [0, 1])
-async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
-    execution, tmp_path, monkeypatch, exit_code
+@pytest.mark.parametrize("assertions", [False, True])
+async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
+    execution, tmp_path, monkeypatch, exit_code, assertions
 ):
     import zeekagent.runtime.browser_tools as module
 
@@ -91,8 +92,8 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
     count = 0
     parents = []
     report = {
-        "backend": "playwright_mcp",
-        "assertions": 1,
+        "backend": "playwright_sdk",
+        "assertions": int(assertions),
         "steps": [
             {
                 "tool": "browser_verify_text_visible",
@@ -121,7 +122,7 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
             await sink("stdout", data)
             return ProcessResult(exit_code, "completed", data, b"")
 
-    monkeypatch.setattr(module, "BrowserMcpExecutor", Executor)
+    monkeypatch.setattr(module, "BrowserSdkExecutor", Executor)
     original = module.BrowserValidation.execute
 
     async def replay(self, *args, **kwargs):
@@ -141,8 +142,10 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
                     "input_paths": ["file.txt"],
                     "calls": [
                         {
-                            "tool": "browser_verify_text_visible",
-                            "arguments": {"text": "copy content"},
+                            "tool": "browser_verify_text_visible"
+                            if assertions
+                            else "browser_snapshot",
+                            "arguments": {"text": "copy content"} if assertions else {},
                         },
                     ],
                 },
@@ -154,7 +157,7 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
     assert (await runs.get(run.id)).status == "succeeded", requests[-1]
     assert count == 1
     (operation,) = await effect_rows(runs, run.id)
-    assert operation["normalized_action"]["validation_backend"] == "playwright_mcp"
+    assert operation["normalized_action"]["validation_backend"] == "playwright_sdk"
     assert (
         operation["normalized_action"]["before_snapshot_id"]
         == operation["normalized_action"]["after_snapshot_id"]
@@ -184,3 +187,30 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_mcp(
         assert candidate["browser"]["steps"][0]["requirement"] == "Saved state returns"
         assert candidate["browser"]["steps"][0]["snapshots"][0]["text_in_artifact"] is True
         assert "stdout" not in candidate and candidate["stdout_artifact_id"]
+        from zeekagent.domain.verification import VerificationCheck, VerificationReport
+        from zeekagent.runtime.verification_evidence import validate_receipts
+
+        checked, _ = await validate_receipts(
+            runs.database,
+            VerificationReport(
+                status="passed",
+                summary="Observed browser evidence.",
+                findings=[],
+                affected_paths=[],
+                dependency_paths=["file.txt"],
+                process_ids=[preview["process_id"]],
+            ),
+            VerificationCheck(
+                name="browser",
+                stage="test",
+                instructions="Verify the page behavior.",
+                requires_process=True,
+            ),
+            run_id=run.id,
+            generation=run.generation,
+            invocation_id=operation["invocation_id"],
+            expected_snapshot_digest=operation["normalized_action"]["snapshot_digest"],
+        )
+        assert checked.status == ("passed" if assertions else "blocked")
+        if not assertions:
+            assert "Browser observations alone" in checked.summary

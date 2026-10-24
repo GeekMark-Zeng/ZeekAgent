@@ -1,9 +1,11 @@
 ---
-status: current
+status: historical
 reviewed: 2026-10-24
 ---
 
 # MCP 浏览器与完整交付优化验收
+
+> 浏览器后端已被后续 [SDK／WebView2 链路](../core-service/playwright-webview2-2026-10-24.md)替代。本页保留当时 MCP 任务、模型与恢复的实测证据。
 
 ## 路线与范围
 

@@ -30,11 +30,11 @@ from zeekagent.runtime.driver import RunDriver
 async def execution(tmp_path, monkeypatch):
     from unittest.mock import AsyncMock
 
-    import zeekagent.integrations.browser_mcp_capability as browser
+    import zeekagent.integrations.browser_sdk_capability as browser
 
     # Driver tests use deterministic model/process transports. The real MCP sandbox
     # is exercised separately by integration tests and bundled runtime checks.
-    monkeypatch.setattr(browser, "probe_browser_mcp", AsyncMock())
+    monkeypatch.setattr(browser, "probe_browser_sdk", AsyncMock())
     settings = AppSettings(data_dir=tmp_path, pipeline={"verification": {"enabled": False}})
     connections = Connections(settings)
     await connections.open()

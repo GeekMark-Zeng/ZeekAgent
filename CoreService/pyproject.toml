@@ -72,8 +72,9 @@ zeekagent = "src"
 zeekagent = [
     "py.typed",
     "builtin/skills/*/SKILL.md",
-    "builtin/browser_mcp/*.cjs",
-    "builtin/browser_mcp/*.json",
+    "builtin/browser_sdk/*.cjs",
+    "builtin/browser_sdk/*.json",
+    "builtin/browser_sdk/native/*.cpp",
     "vendor/ripgrep/*/*",
     "vendor/mxc/*/*",
     "data/provider_integrations.json",

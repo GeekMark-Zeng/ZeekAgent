@@ -1,4 +1,4 @@
-"""Reuse snapshot validation and durable process receipts for official browser MCP calls."""
+"""Reuse snapshot validation and durable process receipts for controlled SDK scenarios."""
 
 import asyncio
 import hashlib
@@ -17,8 +17,8 @@ from zeekagent.domain.browser_tools import BrowserScenario
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.serialization import canonical_json, content_digest
-from zeekagent.integrations.browser_mcp_process import BrowserMcpExecutor
-from zeekagent.integrations.browser_mcp_runtime import ASSERTION_TOOLS, browser_arguments
+from zeekagent.integrations.browser_sdk_process import BrowserSdkExecutor
+from zeekagent.integrations.browser_sdk_runtime import ASSERTION_TOOLS, browser_arguments
 from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.runtime.browser_evidence import project_browser_report
 from zeekagent.runtime.validation_tools import ValidationInput, ValidationTools
@@ -28,8 +28,10 @@ if TYPE_CHECKING:
 
 
 BROWSER_DESCRIPTION = (
-    "Use the official Playwright MCP to inspect or verify a local web page in a fresh, fixed "
-    "read-only snapshot. WebKit renders the real page; external network, live workspace, "
+    "Use Playwright SDK to inspect or verify a local web page in a fresh, fixed "
+    "read-only snapshot. The default WebView2 renders the real page; engine='webkit' "
+    "explicitly selects the retained WebKit backend. There is no silent fallback. "
+    "External network, live workspace, "
     "downloads and host access are denied. Each scenario starts with empty browser storage; "
     "reopen the same entry with browser_navigate inside one scenario to check persistence. "
     "The URL must be https://preview.zeek.invalid/ followed by the URL-encoded entry_path. "
@@ -37,25 +39,26 @@ BROWSER_DESCRIPTION = (
     "The complete batch is schema-checked before page actions. Calls run in order "
     "and stop at the first error; snapshots, screenshots and assertions are retained as "
     "managed process evidence. Include all HTML/JS/CSS/assets in input_paths. "
-    "calls=[] inspects the initial page and returns common official tool schemas. Batch a "
+    "calls=[] inspects the initial page and returns the admitted tool schemas. Batch a "
     "complete meaningful interaction plus assertions to avoid repeated model roundtrips. "
-    "Use MCP browser_click arguments {target:'button#start'}, browser_press_key {key:'Space'}, "
+    "Use browser_click arguments {target:'button#start'}, browser_press_key {key:'Space'}, "
     "browser_resize {width:390,height:844}, browser_take_screenshot {type:'png',scale:'css'}, "
-    "browser_verify_text_visible {text:'Game over'}. Exact MCP schemas are checked. "
+    "browser_verify_text_visible {text:'Game over'}. Exact SDK action schemas are checked. "
     "An optional filename is only an output name, such as narrow-360.png; the service "
     "stores it in private scratch and returns an artifact, never in the source snapshot. "
-    "Use observed unique selectors or refs; do not guess stale refs. Each call may label its "
+    "Use observed unique CSS or role selectors; references from other tools are not accepted. "
+    "Each call may label its "
     "requirement. An observed page or screenshot alone is not a passing acceptance check. "
     "Reuse matching process receipts after unchanged inputs; mobile viewport is emulation, "
     "not physical-device proof. A text-only model cannot judge screenshot aesthetics. "
-    "No browser SDK scripts, host fallback or package installation are needed."
+    "No user-authored SDK scripts, host fallback or package installation are needed."
 )
 
 
 class BrowserValidation(ValidationTools):
     permission_tool = "run_browser"
 
-    def executor(self, root: Path, data_dir: Path, **options: Any) -> BrowserMcpExecutor:
+    def executor(self, root: Path, data_dir: Path, **options: Any) -> BrowserSdkExecutor:
         call = self.tools.active_call.get()
         service = self.service.artifacts
 
@@ -90,7 +93,7 @@ class BrowserValidation(ValidationTools):
                         target_id=identifier,
                         owner_kind="operation",
                         owner_id=call.operation.id,
-                        reason="Fixed browser MCP evidence",
+                        reason="Fixed browser SDK evidence",
                     )
                     .on_conflict_do_nothing()
                 )
@@ -101,13 +104,13 @@ class BrowserValidation(ValidationTools):
                 "filename": filename,
             }
 
-        return BrowserMcpExecutor(root, data_dir, publish=publish, **options)
+        return BrowserSdkExecutor(root, data_dir, publish=publish, **options)
 
     def action_details(self, arguments: dict[str, Any]) -> dict[str, JsonValue]:
         scenario = BrowserScenario.model_validate_json(arguments["argv"][-1])
         return {
-            "validation_backend": "playwright_mcp",
-            "browser_engine": "webkit",
+            "validation_backend": "playwright_sdk",
+            "browser_engine": scenario.engine,
             "browser_assertions": sum(call.tool in ASSERTION_TOOLS for call in scenario.calls),
             "browser_scenario": scenario.model_dump(mode="json"),
         }
@@ -121,7 +124,7 @@ class BrowserValidation(ValidationTools):
                 report = json.loads(data)
             except ValueError:
                 report = {
-                    "error": "The browser MCP output is incomplete; inspect the process receipt."
+                    "error": "The browser SDK output is incomplete; inspect the process receipt."
                 }
             result["browser"] = project_browser_report(report)
         # The structured browser report owns its preview; avoid duplicating the same stdout.
@@ -181,10 +184,10 @@ async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]
         tools.run,
         message.model_dump_json().encode(),
         "application/json",
-        "mcp-result.json",
+        "tool-result.json",
     )
     message.artifact = {
-        "native_mcp_result": True,
+        "native_tool_result": True,
         "artifact_id": saved.id,
         "preview": canonical_json(
             {

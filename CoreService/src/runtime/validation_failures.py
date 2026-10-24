@@ -42,20 +42,22 @@ def environment_digest(argv: list[str]) -> str:
             entries.append({"path": str(path), "mtime_ns": None, "size": None})
     browser = None
     if len(argv) > 1:
-        from zeekagent.integrations.browser_mcp_runtime import (
+        from zeekagent.integrations.browser_sdk_runtime import (
             runtime_directory,
             runtime_fingerprint,
         )
 
         if Path(argv[1]) == runtime_directory() / "launch.cjs":
-            browser = runtime_fingerprint()
+            import json
+
+            browser = runtime_fingerprint(json.loads(argv[-1]).get("engine", "webview2"))
     return content_digest(
         {
             "runtime": entries,
             "path": [value for value in os.get_exec_path()],
             "platform": sys.platform,
             "snapshot_runtime_revision": "native-toolchains/2",
-            **({"browser_mcp_runtime": browser} if browser else {}),
+            **({"browser_sdk_runtime": browser} if browser else {}),
         }
     )
 

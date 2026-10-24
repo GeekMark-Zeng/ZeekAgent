@@ -7,6 +7,10 @@ reviewed: 2026-10-19
 
 # Implementation
 
+## 2026-10-24：Playwright SDK／WebView2 正式链路
+
+先在原 Windows 原生隔离中完成 SDK 自定义 CDP transport 到 WebView2 COM 的完整验证，再移除浏览器专用 MCP 预设和依赖。通用 MCP 改用共享的有归属 stdio，不删除其协议、设置或恢复功能。默认 WebView2，保留显式 SDK WebKit；原生宿主、许可、固定 SDK 和 WebKit 由桌面构建准备。真实场景覆盖交互、截图、存档、参数错误、取消、超时和回执还原；复杂港口游戏两引擎各完成 22 步／6 项断言，源文件未变。设计、构建和完整结果见[浏览器实现](../../implementation/core-service/browser-sdk.md)及[本轮验收](../../verification/core-service/playwright-webview2-2026-10-24.md)。数据库和已有项目文件保持原状。
+
 ## 2026-10-23：手动压缩保留完整历史前缀
 
 长任务中旧的未执行提案导致预览 409。普通与流式捕获现在仅压缩它之前的完整前缀，保留未闭合组及后续消息，继续核验版本和预览身份；不执行或补造结果。18 项相关回归、Ruff 和严格类型检查通过，见[实测记录](../../verification/studio-client/context-long-task-2026-10-23.md)。

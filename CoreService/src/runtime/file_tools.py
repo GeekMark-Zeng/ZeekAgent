@@ -1302,7 +1302,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 native_artifact = (
                     result.artifact.get("artifact_id")
                     if isinstance(result.artifact, dict)
-                    and result.artifact.get("native_mcp_result") is True
+                    and any(
+                        result.artifact.get(flag) is True
+                        for flag in ("native_mcp_result", "native_tool_result")
+                    )
                     else None
                 )
                 artifact_id = (
@@ -1351,7 +1354,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                                         else {}
                                     ),
                                     **(
-                                        {"native_mcp_result": True}
+                                        {
+                                            "native_tool_result"
+                                            if native_artifact
+                                            and result.artifact.get("native_tool_result")
+                                            else "native_mcp_result": True
+                                        }
                                         if (call["name"] in self.mcp_bindings or native_artifact)
                                         and artifact_id
                                         else {}

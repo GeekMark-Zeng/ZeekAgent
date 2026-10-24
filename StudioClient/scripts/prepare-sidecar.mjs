@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
-import { prepareBrowserMcp } from "./prepare-browser-mcp.mjs";
+import { prepareBrowserSdk } from "./prepare-browser-sdk.mjs";
 
 const studio = resolve(import.meta.dirname, "..");
 const core = resolve(studio, "../CoreService");
@@ -73,7 +73,9 @@ function fingerprint() {
     ...walk(join(core, "src")),
     ...walk(join(studio, "sidecar")),
     import.meta.filename,
-    join(studio, "scripts/prepare-browser-mcp.mjs"),
+    join(studio, "scripts/prepare-browser-sdk.mjs"),
+    join(studio, "scripts/prepare-webview2-host.mjs"),
+    join(studio, "scripts/prepare-node-license.mjs"),
   ]) {
     hash.update(file.slice(studio.length)).update(readFileSync(file));
   }
@@ -165,10 +167,11 @@ run(uv, [
   join(wheels, wheel),
 ]);
 cpSync(join(studio, "sidecar/studio_core.py"), join(staging, "studio_core.py"));
-await prepareBrowserMcp(
-  join(core, "src/builtin/browser_mcp"),
-  join(staging, "Lib/site-packages/zeekagent/builtin/browser_mcp"),
-  join(build, "browser-mcp"),
+await prepareBrowserSdk(
+  join(core, "src/builtin/browser_sdk"),
+  join(staging, "Lib/site-packages/zeekagent/builtin/browser_sdk"),
+  join(build, "browser-sdk"),
+  python,
 );
 cpSync(
   join(studio, "sidecar/studio_provider_runtime.py"),

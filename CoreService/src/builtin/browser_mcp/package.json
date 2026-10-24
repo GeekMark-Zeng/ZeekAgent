@@ -1,9 +1,0 @@
-{
-  "name": "zeekagent-browser-mcp",
-  "private": true,
-  "version": "1.0.0",
-  "description": "Pinned official MCP browser runtime for isolated snapshot verification",
-  "dependencies": {
-    "@playwright/mcp": "0.0.83"
-  }
-}

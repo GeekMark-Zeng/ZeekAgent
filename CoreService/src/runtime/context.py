@@ -525,7 +525,10 @@ class ContextAssembler:
                     if isinstance(block.data, dict) and block.data.get("status") == "error"
                     else "success"
                 )
-                if isinstance(block.data, dict) and block.data.get("native_mcp_result") is True:
+                if isinstance(block.data, dict) and any(
+                    block.data.get(flag) is True
+                    for flag in ("native_mcp_result", "native_tool_result")
+                ):
                     if self.tool_loader is None or block.artifact_id is None:
                         raise ServiceError(
                             ErrorCode.DEPENDENCY_UNAVAILABLE,

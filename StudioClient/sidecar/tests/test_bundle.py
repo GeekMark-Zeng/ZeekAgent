@@ -19,16 +19,17 @@ LAUNCHER = STUDIO / "src-tauri/binaries/zeekagent-core-x86_64-pc-windows-msvc.ex
 
 
 class BundleTests(unittest.TestCase):
-    def test_bundled_browser_mcp_runs_inside_native_isolation(self) -> None:
+    def test_bundled_browser_sdk_runs_inside_native_isolation(self) -> None:
         probe = """
 import asyncio, pathlib, sys
-from zeekagent.integrations.browser_mcp_capability import probe_browser_mcp
-from zeekagent.integrations.browser_mcp_runtime import node_executable, runtime_directory
+from zeekagent.integrations.browser_sdk_capability import probe_browser_sdk
+from zeekagent.integrations.browser_sdk_runtime import node_executable, runtime_directory
 root = runtime_directory()
 assert node_executable().parent == root
 assert (root / 'NODE-LICENSE.txt').stat().st_size > 0
-asyncio.run(probe_browser_mcp(pathlib.Path(sys.argv[1])))
-print('Pinned MCP browser click and assertion verified inside native isolation.')
+asyncio.run(probe_browser_sdk(pathlib.Path(sys.argv[1])))
+assert not (root.parent / 'browser_mcp').exists()
+print('Pinned SDK/WebView2 click and assertion verified inside native isolation.')
 """
         with tempfile.TemporaryDirectory() as directory:
             result = subprocess.run(

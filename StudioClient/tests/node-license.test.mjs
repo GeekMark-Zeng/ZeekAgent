@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { prepareNodeLicense } from "../scripts/prepare-browser-mcp.mjs";
+import { prepareNodeLicense } from "../scripts/prepare-node-license.mjs";
 
 test("a matching cached Node notice permits an offline rebuild", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "zeek-license-"));

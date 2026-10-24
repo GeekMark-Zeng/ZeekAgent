@@ -1,0 +1,170 @@
+// All functions run through the public SDK; user functions execute only in the page world.
+const assert = require("node:assert/strict");
+const { join } = require("node:path");
+const { writeFileSync } = require("node:fs");
+
+exports.perform = async function perform(
+  page,
+  tool,
+  args,
+  output,
+  index,
+  observations,
+) {
+  const locator = (target) => page.locator(target);
+  const button = args.button || "left";
+  const files = [];
+  let value;
+  switch (tool) {
+    case "browser_navigate":
+      await page.goto(args.url, { waitUntil: "load" });
+      break;
+    case "browser_snapshot":
+      break;
+    case "browser_click":
+      await locator(args.target)[args.doubleClick ? "dblclick" : "click"]({
+        button,
+        modifiers: args.modifiers,
+      });
+      break;
+    case "browser_hover":
+      await locator(args.target).hover();
+      break;
+    case "browser_drag":
+      await locator(args.startTarget).dragTo(locator(args.endTarget));
+      break;
+    case "browser_fill_form":
+      for (const field of args.fields) {
+        const input = locator(field.target);
+        if (field.type === "checkbox" || field.type === "radio")
+          await input.setChecked(
+            field.value === true || field.value === "true",
+          );
+        else if (field.type === "combobox")
+          await input.selectOption(String(field.value));
+        else await input.fill(String(field.value));
+      }
+      break;
+    case "browser_type":
+      if (args.slowly) await locator(args.target).pressSequentially(args.text);
+      else await locator(args.target).fill(args.text);
+      if (args.submit) await locator(args.target).press("Enter");
+      break;
+    case "browser_press_key":
+      await page.keyboard.press(args.key);
+      break;
+    case "browser_select_option":
+      await locator(args.target).selectOption(args.values);
+      break;
+    case "browser_mouse_click_xy":
+      await page.mouse.click(args.x, args.y, { button });
+      break;
+    case "browser_mouse_move_xy":
+      await page.mouse.move(args.x, args.y);
+      break;
+    case "browser_mouse_down":
+      await page.mouse.down({ button });
+      break;
+    case "browser_mouse_up":
+      await page.mouse.up({ button });
+      break;
+    case "browser_mouse_wheel":
+      await page.mouse.wheel(args.deltaX, args.deltaY);
+      break;
+    case "browser_mouse_drag_xy":
+      await page.mouse.move(args.startX, args.startY);
+      await page.mouse.down();
+      try {
+        await page.mouse.move(args.endX, args.endY, { steps: 10 });
+      } finally {
+        await page.mouse.up();
+      }
+      break;
+    case "browser_resize":
+      await page.setViewportSize({ width: args.width, height: args.height });
+      break;
+    case "browser_take_screenshot": {
+      const filename =
+        args.filename ||
+        `screenshot-${index}.${args.type === "jpeg" ? "jpg" : "png"}`;
+      const options = {
+        type: args.type || "png",
+        scale: args.scale || "css",
+        path: join(output, `image-${index}-${filename}`),
+      };
+      if (args.target) await locator(args.target).screenshot(options);
+      else
+        await page.screenshot({ ...options, fullPage: args.fullPage === true });
+      files.push({
+        filename: `image-${index}-${filename}`,
+        label: filename,
+        kind: "image",
+        media_type: args.type === "jpeg" ? "image/jpeg" : "image/png",
+      });
+      break;
+    }
+    case "browser_evaluate":
+      value = await page.evaluate("(" + args.function + ")()");
+      break;
+    case "browser_console_messages":
+      value = {
+        entries: observations.console,
+        total: observations.counts.console,
+        complete: observations.complete.console,
+        full_log: "console-messages.jsonl",
+      };
+      break;
+    case "browser_network_requests":
+      value = {
+        entries: observations.network,
+        total: observations.counts.network,
+        complete: observations.complete.network,
+        full_log: "network-requests.jsonl",
+      };
+      break;
+    case "browser_wait_for":
+      if (args.text)
+        await page.getByText(args.text).first().waitFor({ state: "visible" });
+      if (args.textGone)
+        await page
+          .getByText(args.textGone)
+          .first()
+          .waitFor({ state: "hidden" });
+      if (args.time) await page.waitForTimeout(args.time * 1000);
+      break;
+    case "browser_verify_text_visible":
+      await page.getByText(args.text).first().waitFor({ state: "visible" });
+      break;
+    case "browser_verify_element_visible":
+      await locator(args.target).waitFor({ state: "visible" });
+      break;
+    case "browser_verify_list_visible":
+      for (const text of args.items)
+        await locator(args.target)
+          .getByText(text)
+          .first()
+          .waitFor({ state: "visible" });
+      break;
+    case "browser_verify_value":
+      assert.equal(await locator(args.target).inputValue(), args.value);
+      break;
+    default:
+      throw new Error("Unsupported browser action: " + tool);
+  }
+  let text =
+    value === undefined ? "Executed " + tool : JSON.stringify(value, null, 2);
+  if (Buffer.byteLength(text) > 16000) {
+    const filename = `result-${index}.json`;
+    writeFileSync(join(output, filename), text);
+    files.push({ filename, kind: "text", media_type: "application/json" });
+    text = text.slice(0, 12000) + "\n[Complete result retained in artifact.]";
+  }
+  return { text, files };
+};
+
+exports.snapshot = async function snapshot(page, output, index) {
+  const tree = await page.locator("body").ariaSnapshot({ timeout: 5000 });
+  const filename = `snapshot-${index}.yml`;
+  writeFileSync(join(output, filename), tree);
+  return { filename, kind: "snapshot", media_type: "text/plain" };
+};

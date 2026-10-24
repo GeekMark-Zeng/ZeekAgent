@@ -450,7 +450,7 @@ async def validate_receipts(
         and records
         and all(
             by_operation[record.operation_id].get("normalized_action", {}).get("validation_backend")
-            == "playwright_mcp"
+            in {"playwright_mcp", "playwright_sdk"}
             and not by_operation[record.operation_id]["normalized_action"].get("browser_assertions")
             for record in records
         )

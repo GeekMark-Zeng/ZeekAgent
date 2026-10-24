@@ -1,0 +1,300 @@
+"""Exercise SDK engines through the actual immutable native process boundary."""
+
+import asyncio
+import hashlib
+import json
+import subprocess
+import sys
+
+import pytest
+
+from zeekagent.domain.browser_tools import BrowserScenario
+from zeekagent.integrations.browser_sdk_process import BrowserSdkExecutor
+from zeekagent.integrations.browser_sdk_runtime import browser_arguments
+
+pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows native browser boundary")
+
+
+def test_native_webview_host_refuses_to_launch_outside_an_appcontainer(tmp_path):
+    from zeekagent.integrations.browser_sdk_runtime import runtime_directory, webview_runtime
+
+    profile = tmp_path / "profile"
+    result = subprocess.run(
+        [
+            str(runtime_directory() / "host.exe"),
+            str(webview_runtime()),
+            str(profile),
+            str(tmp_path),
+        ],
+        capture_output=True,
+        timeout=5,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    assert (
+        result.returncode == 8 and b"AppContainer and an owning Job are required" in result.stdout
+    )
+    assert not profile.exists()
+
+
+async def execute(tmp_path, calls, *, engine="webview2", sink=None, stop=None, seconds=30):
+    root = tmp_path / "snapshot"
+    root.mkdir(exist_ok=True)
+    source = (
+        "<!doctype html><html><meta charset='utf-8'><title>SDK verification</title>"
+        "<style>body{margin:16px}button{min-height:44px}</style>"
+        "<button onclick=\"window.trusted=event.isTrusted;localStorage.setItem('state','saved');"
+        "this.textContent='passed'\">Start</button><p id='state'></p>"
+        "<script>document.querySelector('#state').textContent=localStorage.getItem('state')"
+        "||'empty';document.onkeydown=e=>window.keyTrusted=e.isTrusted;</script></html>"
+    )
+    (root / "index.html").write_text(source)
+    denied = tmp_path / "original"
+    denied.mkdir(exist_ok=True)
+    (denied / "secret.txt").write_text("not a browser input")
+    blobs = {}
+
+    async def publish(data, media, filename):
+        identifier = hashlib.sha256(data).hexdigest()
+        blobs[identifier] = data
+        return {"artifact_id": identifier, "media_type": media, "filename": filename}
+
+    async def discard(stream, data):
+        pass
+
+    scenario = BrowserScenario.model_validate(
+        {
+            "entry_path": "index.html",
+            "input_paths": ["index.html"],
+            "calls": calls,
+            "engine": engine,
+        }
+    )
+    result = await BrowserSdkExecutor(
+        root, tmp_path / "service", denied_paths=(denied,), publish=publish
+    ).run(
+        browser_arguments(scenario.model_dump_json()),
+        root,
+        sink or discard,
+        timeout_seconds=seconds,
+        max_output_bytes=1024 * 1024,
+        stop=stop,
+    )
+    assert (root / "index.html").read_text() == source
+    assert (denied / "secret.txt").read_text() == "not a browser input"
+    assert list(root.iterdir()) == [root / "index.html"]
+    sandboxes = tmp_path / "service/browser-sandboxes"
+    assert not sandboxes.exists() or not list(sandboxes.iterdir())
+    return result, json.loads(result.stdout), blobs
+
+
+@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+async def test_sdk_observes_trusted_input_storage_and_pixels_without_host_access(tmp_path, engine):
+    result, report, blobs = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_click", "arguments": {"target": "button"}},
+            {"tool": "browser_press_key", "arguments": {"key": "K"}},
+            {
+                "tool": "browser_evaluate",
+                "arguments": {"function": "() => ({mouse:window.trusted,key:window.keyTrusted})"},
+            },
+            {
+                "tool": "browser_navigate",
+                "arguments": {"url": "https://preview.zeek.invalid/index.html"},
+            },
+            {
+                "tool": "browser_verify_text_visible",
+                "arguments": {"text": "saved"},
+                "requirement": "Storage survives reload",
+            },
+            {"tool": "browser_resize", "arguments": {"width": 360, "height": 780}},
+            {
+                "tool": "browser_take_screenshot",
+                "arguments": {"type": "png", "filename": "narrow.png"},
+            },
+            {
+                "tool": "browser_evaluate",
+                "arguments": {
+                    "function": "async () => Promise.all(['https://example.com',"
+                    "'http://127.0.0.1:1','file:///C:/Windows/win.ini'].map(async url=>"
+                    "{try{await fetch(url);return 'escaped'}catch{return 'blocked'}}))"
+                },
+            },
+        ],
+        engine=engine,
+    )
+    assert result.exit_code == 0, report
+    assert report["backend"] == "playwright_sdk" and report["engine"] == engine
+    assert report["assertions"] == 1 and report["completed_calls"] == 9
+    assert '"mouse": true' in report["steps"][3]["text"]
+    assert '"key": true' in report["steps"][3]["text"]
+    assert "escaped" not in report["steps"][-1]["text"]
+    assert report["steps"][-1]["text"].count("blocked") == 3
+    images = [
+        item
+        for step in report["steps"]
+        for item in step["artifacts"]
+        if item["media_type"] == "image/png"
+    ]
+    assert len(images) == 1
+    data = blobs[images[0]["artifact_id"]]
+    assert data.startswith(b"\x89PNG") and int.from_bytes(data[16:20], "big") == 360
+    if engine == "webview2":
+        assert report["security"]["all_in_owner_job"] is True
+        assert report["security"]["all_appcontainer"] is True
+        assert report["security"]["renderer_win32k_lockdown"] is True
+
+
+async def test_sdk_validates_the_entire_batch_before_any_navigation(tmp_path):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_click", "arguments": {"target": "button"}},
+            {"tool": "browser_click", "arguments": {"target": 123}},
+        ],
+    )
+    assert result.exit_code == 1 and report["completed_calls"] == 0
+    assert "calls[1]" in report["error"] and "target" in report["error"]
+
+
+async def test_sdk_cancel_retains_the_observed_step_and_stops_before_next_action(tmp_path):
+    stop = asyncio.Event()
+
+    async def cancel(stream, data):
+        if stream == "stderr" and b"Browser step 1:" in data:
+            stop.set()
+
+    result, report, blobs = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_click", "arguments": {"target": "button"}},
+        ],
+        sink=cancel,
+        stop=stop,
+    )
+    assert result.reason == "cancelled" and result.exit_code == 1
+    assert report["completed_calls"] == 1
+    snapshot = report["steps"][0]["snapshots"][0]
+    assert "Start" in blobs[snapshot["artifact_id"]].decode()
+
+
+async def test_sdk_failed_assertion_keeps_cause_and_does_not_run_later_actions(tmp_path):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_verify_text_visible", "arguments": {"text": "Not present"}},
+            {"tool": "browser_click", "arguments": {"target": "button"}},
+        ],
+    )
+    assert result.exit_code == 1 and result.reason == "error"
+    assert report["assertions"] == 0 and report["completed_calls"] == 2
+    assert "browser_verify_text_visible" in report["error"]
+    assert "Not present" in report["error"]
+    assert [step["status"] for step in report["steps"]] == ["success", "error"]
+
+
+async def test_reusing_a_screenshot_name_preserves_each_observed_page_state(tmp_path):
+    result, report, blobs = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_take_screenshot", "arguments": {"filename": "state.png"}},
+            {"tool": "browser_click", "arguments": {"target": "button"}},
+            {"tool": "browser_take_screenshot", "arguments": {"filename": "state.png"}},
+        ],
+    )
+    assert result.exit_code == 0, report
+    images = [
+        item
+        for step in report["steps"]
+        for item in step["artifacts"]
+        if item["media_type"] == "image/png"
+    ]
+    assert len(images) == 2
+    assert blobs[images[0]["artifact_id"]] != blobs[images[1]["artifact_id"]]
+
+
+async def test_complete_console_evidence_survives_bounded_previews(tmp_path):
+    result, report, blobs = await execute(
+        tmp_path,
+        [
+            {
+                "tool": "browser_evaluate",
+                "arguments": {
+                    "function": "() => {for(let i=0;i<205;i++)console.log('entry-'+i);"
+                    "console.log('long-'+ 'x'.repeat(2500)+'-complete');return true}"
+                },
+            },
+            {"tool": "browser_console_messages", "arguments": {}},
+        ],
+    )
+    assert result.exit_code == 0, report
+    log = next(item for item in report["logs"] if item["filename"] == "console-messages.jsonl")
+    entries = [json.loads(line) for line in blobs[log["artifact_id"]].decode().splitlines()]
+    logged = [entry for entry in entries if entry["type"] == "log"]
+    assert [entry["text"] for entry in logged[:-1]] == [f"entry-{index}" for index in range(205)]
+    assert logged[-1]["text"] == "long-" + "x" * 2500 + "-complete"
+
+
+async def test_console_artifact_overflow_fails_instead_of_claiming_complete_evidence(tmp_path):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {
+                "tool": "browser_evaluate",
+                "arguments": {
+                    "function": "() => {console.log('x'.repeat(17*1024*1024));return true}"
+                },
+            },
+        ],
+    )
+    assert result.exit_code == 1 and result.reason == "error"
+    assert "artifact boundary" in report["error"] and "incomplete" in report["error"]
+
+
+async def test_sdk_call_timeout_retains_prior_observation_and_cleans_the_process_tree(tmp_path):
+    result, report, blobs = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_wait_for", "arguments": {"time": 10}},
+        ],
+        seconds=4,
+    )
+    assert result.reason == "timeout" and result.exit_code == 1
+    assert report["completed_calls"] == 1 and report["assertions"] == 0
+    assert "timed out" in report["error"]
+    snapshot = report["steps"][0]["snapshots"][0]
+    assert "Start" in blobs[snapshot["artifact_id"]].decode()
+
+
+async def test_sdk_startup_failure_retains_native_cause_after_owned_cleanup(tmp_path, monkeypatch):
+    from zeekagent.integrations import browser_sdk_process
+    from zeekagent.integrations.browser_sdk_runtime import node_executable, runtime_directory
+
+    root, runtime = (tmp_path / name for name in ("snapshot", "runtime"))
+    root.mkdir()
+    runtime.mkdir()
+    (root / "index.html").write_text("<button>Start</button>")
+    (runtime / "schemas.json").write_bytes((runtime_directory() / "schemas.json").read_bytes())
+    (runtime / "launch.cjs").write_text(
+        "require('node:fs').writeSync(2,'x'.repeat(12000)"
+        "+'\\nNative startup denied: 0x80070005\\n');process.exitCode=7;"
+    )
+    node = str(node_executable())
+    monkeypatch.setattr(browser_sdk_process, "runtime_directory", lambda: runtime)
+    scenario = BrowserScenario(entry_path="index.html", input_paths=["index.html"])
+
+    async def sink(stream, data):
+        pass
+
+    result = await BrowserSdkExecutor(root, tmp_path / "service").run(
+        [node, scenario.model_dump_json()],
+        root,
+        sink,
+        timeout_seconds=15,
+        max_output_bytes=100000,
+    )
+    report = json.loads(result.stdout)
+    assert result.reason == "error" and result.exit_code == 1
+    assert "Native startup denied: 0x80070005" in report["error"]
+    assert len(report["error"]) < 2000 and report["completed_calls"] == 0
+    assert not list((tmp_path / "service/browser-sandboxes").iterdir())

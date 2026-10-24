@@ -1,0 +1,70 @@
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { prepareNodeLicense } from "./prepare-node-license.mjs";
+import { prepareWebView2Host } from "./prepare-webview2-host.mjs";
+
+// Installation and native compilation happen only during the trusted application build.
+export async function prepareBrowserSdk(source, destination, cache, python) {
+  [source, destination, cache] = [source, destination, cache].map((path) =>
+    resolve(path),
+  );
+  const npm = join(
+    dirname(process.execPath),
+    "node_modules/npm/bin/npm-cli.js",
+  );
+  if (!existsSync(npm))
+    throw new Error("The build requires a Node distribution with npm.");
+  mkdirSync(cache, { recursive: true });
+  for (const name of [
+    "package.json",
+    "package-lock.json",
+    "launch.cjs",
+    "actions.cjs",
+    "observations.cjs",
+    "webview2.cjs",
+    "preview.cjs",
+    "schemas.json",
+  ])
+    cpSync(join(source, name), join(cache, name));
+  const marker = join(cache, "node_modules/.zeek-browser-lock");
+  const digest = createHash("sha256")
+    .update(readFileSync(join(source, "package-lock.json")))
+    .digest("hex");
+  const run = (args) => {
+    const result = spawnSync(process.execPath, args, {
+      cwd: cache,
+      env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: "0" },
+      windowsHide: true,
+      stdio: "inherit",
+    });
+    if (result.error || result.status !== 0)
+      throw new Error(
+        "Pinned browser SDK preparation failed: " +
+          (result.error || result.status),
+      );
+  };
+  if (!existsSync(marker) || readFileSync(marker, "utf8") !== digest) {
+    run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"]);
+    writeFileSync(marker, digest);
+  }
+  run([
+    join(cache, "node_modules/playwright-core/cli.js"),
+    "install",
+    "webkit",
+  ]);
+  cpSync(cache, destination, {
+    recursive: true,
+    filter: (file) => !file.endsWith("/native") && !file.endsWith("\\native"),
+  });
+  cpSync(process.execPath, join(destination, "node.exe"));
+  await prepareNodeLicense(process.execPath, destination, cache);
+  await prepareWebView2Host(source, destination, join(cache, "native"), python);
+}

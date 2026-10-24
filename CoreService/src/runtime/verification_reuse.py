@@ -206,7 +206,8 @@ async def reusable_processes(
                 continue
             summary = await process_summary(parent.processes, process, max_output_bytes=2048)
             if (
-                operation.normalized_action.get("validation_backend") == "playwright_mcp"
+                operation.normalized_action.get("validation_backend")
+                in {"playwright_mcp", "playwright_sdk"}
                 and process.stdout_artifact_id is not None
             ):
                 _, data = await parent.processes.artifacts.content(process.stdout_artifact_id)

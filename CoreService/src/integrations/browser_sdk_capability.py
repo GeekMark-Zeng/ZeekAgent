@@ -1,4 +1,4 @@
-"""Probe a real isolated MCP browser once per observed runtime revision."""
+"""Probe a real isolated SDK browser once per observed runtime revision."""
 
 import asyncio
 import json
@@ -6,8 +6,8 @@ import tempfile
 from pathlib import Path
 
 from zeekagent.domain.browser_tools import BrowserCall, BrowserScenario
-from zeekagent.integrations.browser_mcp_process import BrowserMcpExecutor
-from zeekagent.integrations.browser_mcp_runtime import (
+from zeekagent.integrations.browser_sdk_process import BrowserSdkExecutor
+from zeekagent.integrations.browser_sdk_runtime import (
     browser_arguments,
     runtime_directory,
     runtime_fingerprint,
@@ -15,7 +15,7 @@ from zeekagent.integrations.browser_mcp_runtime import (
 from zeekagent.integrations.sandbox_capabilities import cached_capability
 
 
-async def probe_browser_mcp(data_dir: Path) -> None:
+async def probe_browser_sdk(data_dir: Path) -> None:
     fingerprint = await asyncio.to_thread(runtime_fingerprint)
 
     async def probe() -> None:
@@ -40,7 +40,7 @@ async def probe_browser_mcp(data_dir: Path) -> None:
             async def sink(stream: str, data: bytes) -> None:
                 pass
 
-            result = await BrowserMcpExecutor(root, data_dir).run(
+            result = await BrowserSdkExecutor(root, data_dir).run(
                 browser_arguments(scenario.model_dump_json()),
                 root,
                 sink,
@@ -50,7 +50,7 @@ async def probe_browser_mcp(data_dir: Path) -> None:
             report = json.loads(result.stdout)
             if result.exit_code or report.get("assertions") != 1:
                 raise OSError(
-                    "The isolated browser MCP probe failed. "
+                    "The isolated browser SDK probe failed. "
                     + str(report.get("error") or report.get("steps"))[:1200]
                 )
 
