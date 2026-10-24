@@ -282,6 +282,7 @@ function SessionConversation({
     runId,
     messages.loaded,
     messages.row.next_cursor,
+    runLookupRetry,
   ]);
   const historyLoading =
     !!selectedSessionId &&
@@ -372,9 +373,12 @@ function SessionConversation({
                                 : messages.error?.message)
                             }
                             onRetry={() => {
-                              setRunLookupRetry((value) => value + 1);
-                              view.retry?.();
-                              void messages.reload().catch(() => {});
+                              if (runId) view.retry?.();
+                              else {
+                                setRunLookupRetry((value) => value + 1);
+                                if (runResolved)
+                                  void messages.reload().catch(() => {});
+                              }
                             }}
                           />
                         ) : !history.length ? (

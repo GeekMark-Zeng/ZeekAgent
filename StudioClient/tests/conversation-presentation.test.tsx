@@ -345,3 +345,32 @@ it("does not let a stale dispatch event animate a failed child invocation", () =
       .querySelector(".activity-indicator"),
   ).toBeNull();
 });
+
+it("retries a failed complete snapshot without reading a separate partial message page", () => {
+  const retry = vi.fn();
+  stream.value = {
+    ...stream.value,
+    loaded: false,
+    streamState: "failed",
+    retry,
+  };
+  const client = clientContext({ connected: false });
+  client.api.set(
+    "getSession",
+    { path: { session_id: "s1" } },
+    { id: "s1", active_run_id: "run" },
+  );
+  bridge.request.mockResolvedValue({
+    status: 200,
+    headers: {},
+    data: { items: [] },
+  });
+  render(shell(<ConversationPage />, client));
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(retry).toHaveBeenCalledExactlyOnceWith();
+  expect(
+    bridge.request.mock.calls.filter(
+      ([operation]) => operation === "listMessages",
+    ),
+  ).toHaveLength(0);
+});
