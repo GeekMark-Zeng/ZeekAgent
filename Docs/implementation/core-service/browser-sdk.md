@@ -109,6 +109,8 @@ SDK worker 返回一个完整步骤后等待父级确认，父级检查停止请
 
 此实现缩减了 MCP 初始化和目录查询，没有增加模型调用。但 SDK 连接 WebView2 属于 CDP 路线，不能据此承诺所有浏览器级 SDK 功能或其他 Runtime 版本都兼容，也不能将小场景耗时外推为整轮 Coding 任务加速。完整证据及边界见[本轮验收](../../verification/core-service/playwright-webview2-2026-10-24.md)。
 
+后续 [Computer Use 真实长任务](../../verification/core-service/browser-sdk-long-task-2026-10-24.md)累计执行 31 个正式 WebView2 场景，覆盖三关轨道调度、真实碰撞、三星结算、存档恢复和窄屏。外层复核修正了游戏逻辑及测试覆盖遗漏，也修复浏览器失败状态、有效回执被展示筛选隐藏、目录误触发文件保护的问题。浏览器稳定不代表模型生成或整轮交付成本已达标，完整耗时与限制单独记录。
+
 ## 官方参考
 
 - [Playwright WebView2](https://playwright.dev/docs/webview2)、[connectOverCDP 与 noDefaults](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp)。自定义 transport 的准确签名由固定 1.64.1 发行包的公开 `ConnectOverCDPTransport` 类型及实际连接核验。

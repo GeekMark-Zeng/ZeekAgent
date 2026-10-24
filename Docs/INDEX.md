@@ -230,7 +230,7 @@ Source documents: 261. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 6493ddf3dc78 |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | bdee39332011 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -241,7 +241,7 @@ Source documents: 261. SHA-256 values use LF-normalized content.
 | [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | expired | 2026-10-19 | f8a238ec243b |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-21 | 476b9b4d7054 |
 | [固定快照浏览器验证：官方 Playwright MCP](implementation/core-service/browser-mcp.md) | expired | 2026-10-24 | c60945d391ac |
-| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-24 | 955145b49146 |
+| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-24 | fd27920bbef3 |
 | [UltraBuild 并行命令与 PowerShell 启动边界](implementation/core-service/concurrent-commands.md) | expired | 2026-10-16 | 5a8d5b44e626 |
 | [上下文、历史与存储：当前实现](implementation/core-service/context-and-storage.md) | expired | 2026-10-16 | f5b889e25497 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-23 | 1cb51c389fd9 |
@@ -339,7 +339,7 @@ Source documents: 261. SHA-256 values use LF-normalized content.
 | [固定 Agent 综合回归与评测口径](verification/core-service/agent-regression-scenarios.md) | current | 2026-10-24 | 6513dd000bf4 |
 | [API 契约阶段验收](verification/core-service/api-contract-audit.md) | historical | 2026-10-13 | 051ae560e87b |
 | [自主策略、动态验收与真实开发验证](verification/core-service/autonomous-strategy-2026-10-20.md) | current | 2026-10-20 | 276fd14057d7 |
-| [集成浏览器真实长任务与缺陷闭环](verification/core-service/browser-sdk-long-task-2026-10-24.md) | current | 2026-10-24 | c8b08d658670 |
+| [集成浏览器真实长任务与缺陷闭环](verification/core-service/browser-sdk-long-task-2026-10-24.md) | current | 2026-10-24 | e14fb8110f3f |
 | [Chromium 在 Windows 原生隔离内的启动诊断](verification/core-service/chromium-isolation-2026-10-24.md) | current | 2026-10-24 | 4acfc2eda5eb |
 | [协作路线按并行收益选择：2026-10-17](verification/core-service/collaboration-benefit-2026-10-17.md) | expired | 2026-10-17 | 6f63d9bf22b1 |
 | [上下文压缩重设计验收](verification/core-service/context-compression-2026-10-23.md) | current | 2026-10-23 | 1557f23e20ad |
