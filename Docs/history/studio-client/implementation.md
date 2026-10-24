@@ -7,6 +7,10 @@ reviewed: 2026-10-19
 
 # Implementation
 
+## 2026-10-25：减少真实浏览器验证的表达式重跑
+
+同规格轨道游戏实测暴露页面求值包装兼容问题：末尾分号及已经调用的异步表达式会导致浏览器整组失败。先在原生隔离中复现，再让页面内包装区分函数和表达式值并仅执行一次，补充有效示例；原生 14 项分批通过，保留 WebKit、权限、超时、取消与持久错误回执，不增加宿主求值或重试。设计见[浏览器实现](../../implementation/core-service/browser-sdk.md)，红绿与长任务对比见[效率记录](../../verification/core-service/agent-efficiency-2026-10-24.md)。
+
 ## 2026-10-24：Playwright SDK／WebView2 正式链路
 
 先在原 Windows 原生隔离中完成 SDK 自定义 CDP transport 到 WebView2 COM 的完整验证，再移除浏览器专用 MCP 预设和依赖。通用 MCP 改用共享的有归属 stdio，不删除其协议、设置或恢复功能。默认 WebView2，保留显式 SDK WebKit；原生宿主、许可、固定 SDK 和 WebKit 由桌面构建准备。真实场景覆盖交互、截图、存档、参数错误、取消、超时和回执还原；复杂港口游戏两引擎各完成 22 步／6 项断言，源文件未变。设计、构建和完整结果见[浏览器实现](../../implementation/core-service/browser-sdk.md)及[本轮验收](../../verification/core-service/playwright-webview2-2026-10-24.md)。数据库和已有项目文件保持原状。

@@ -270,7 +270,12 @@
       "function": {
         "type": "string",
         "minLength": 1,
-        "description": "A zero-argument function evaluated only in the browser page, never in Node."
+        "description": "A zero-argument function or JavaScript expression evaluated once by page.evaluate in the browser page, never in Node. Prefer () => document.title; async functions and already-invoked expressions are also supported. Return observed evidence or throw on a failed check; do not rewrite app state to manufacture a pass.",
+        "examples": [
+          "() => document.title",
+          "async () => { await Promise.resolve(); return document.title; }",
+          "(() => document.title)()"
+        ]
       }
     },
     "required": ["function"],

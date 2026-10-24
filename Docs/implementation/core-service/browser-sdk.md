@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-24
+reviewed: 2026-10-25
 ---
 
 # 固定快照浏览器验证：Playwright SDK 与 WebView2
@@ -72,6 +72,8 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 
 动作名称继续使用 `browser_*`，属于 ZeekAgent 场景合同，不代表 MCP 调用。精确参数在 `builtin/browser_sdk/schemas.json` 中维护；整批在启动浏览器之前校验。使用观察到的唯一 CSS 或 role selector，不接受其他工具产生的临时 ref。错误给出具体 `calls[n].arguments` 字段与相应 schema。空 `calls` 返回初始观察及常用动作 schema；失败只返回涉及的 schema，避免重复注入全部无关工具说明。
 
+`browser_evaluate.arguments.function` 接受零参数函数或页面表达式，例如 `() => document.title`、`async () => { return document.title; }`、`(() => document.title)()`。允许末尾分号。固定包装函数通过 SDK 在页面里解析一次：函数调用一次，已执行表达式直接返回其结果；不再给结果盲目拼接 `()`。不会在 Node 中执行用户源码，也不会捕获错误后换一种包装重新执行。语法错误、运行错误、单次超时继续产生失败回执，不能因函数返回而伪造 `browser_verify_*` 断言。
+
 输入保持原来的 32 个动作、600 秒单次工具超时及字节边界，不增加任务总时限或模型 Token 预算。动作顺序执行，首错停止。只有 `browser_verify_*` 的真实成功断言才计入执行验证；打开页面、求值和截图不能独自通过必需的执行质量门禁。
 
 页面树由真实 SDK 可访问性快照生成，截图由真实浏览器生成。完整文本、图片及长求值结果作为有操作归属的产物保留，模型预览沿用已有精确页面树差分。图片能力模型继续收到原生图片块；纯文本模型不能声称看过图片。
@@ -114,5 +116,6 @@ SDK worker 返回一个完整步骤后等待父级确认，父级检查停止请
 ## 官方参考
 
 - [Playwright WebView2](https://playwright.dev/docs/webview2)、[connectOverCDP 与 noDefaults](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp)。自定义 transport 的准确签名由固定 1.64.1 发行包的公开 `ConnectOverCDPTransport` 类型及实际连接核验。
+- [SDK 页面求值与宿主环境分离](https://playwright.dev/docs/evaluating)、[page.evaluate](https://playwright.dev/docs/api/class-page#page-evaluate)。固定版本的字符串求值不会自动调用函数，因此函数／表达式区分在受控页面包装中进行。
 - [WebView2 原生 CDP](https://learn.microsoft.com/microsoft-edge/webview2/how-to/chromium-devtools-protocol)、[多会话调用](https://learn.microsoft.com/microsoft-edge/webview2/reference/win32/icorewebview2_11)。
 - [WebView2 安全开发](https://learn.microsoft.com/microsoft-edge/webview2/concepts/security)、[进程信息](https://learn.microsoft.com/microsoft-edge/webview2/reference/win32/icorewebview2environment8)。

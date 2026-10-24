@@ -213,6 +213,37 @@ async def test_reusing_a_screenshot_name_preserves_each_observed_page_state(tmp_
     assert blobs[images[0]["artifact_id"]] != blobs[images[1]["artifact_id"]]
 
 
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "() => { window.calls = (window.calls || 0) + 1; return document.title; }",
+        "() => { window.calls = (window.calls || 0) + 1; return document.title; }; ",
+        "(async () => { window.calls = (window.calls || 0) + 1; "
+        "await Promise.resolve(); return document.title; })()",
+    ],
+    ids=["function", "trailing-semicolon", "invoked-async-expression"],
+)
+async def test_sdk_page_evaluation_preserves_expression_semantics_once(tmp_path, expression):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_evaluate", "arguments": {"function": expression}},
+            {
+                "tool": "browser_evaluate",
+                "arguments": {"function": "() => ({calls: window.calls, host: typeof process})"},
+            },
+        ],
+    )
+    assert result.exit_code == 0, report
+    assert json.loads(report["steps"][1]["text"]) == "SDK verification"
+    assert json.loads(report["steps"][2]["text"]) == {"calls": 1, "host": "undefined"}
+    assert report["security"] == {
+        "all_in_owner_job": True,
+        "all_appcontainer": True,
+        "renderer_win32k_lockdown": True,
+    }
+
+
 async def test_complete_console_evidence_survives_bounded_previews(tmp_path):
     result, report, blobs = await execute(
         tmp_path,
