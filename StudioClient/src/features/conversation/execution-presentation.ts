@@ -4,8 +4,7 @@ import { steeringReceipt } from "./steering-messages";
 
 function visibleMessage(message: RecordValue) {
   return conversationBlocks(message).some(
-    (block) =>
-      (block.type !== "text" || text(block.text).trim()),
+    (block) => block.type !== "text" || text(block.text).trim(),
   );
 }
 
@@ -130,6 +129,23 @@ export function executionSections(
     Extract<TimelineSection, { kind: "process" }>
   >();
   let process: Extract<TimelineSection, { kind: "process" }> | undefined;
+  const appendProcess = (message: RecordValue, run: RecordValue) => {
+    const id = text(run.id);
+    if (!process || process.run.id !== id) {
+      process = {
+        kind: "process",
+        key: `process:${id}:${run.generation}:${message.id}`,
+        messages: [],
+        run,
+        last: true,
+      };
+      const previous = latestProcess.get(id);
+      if (previous) previous.last = false;
+      latestProcess.set(id, process);
+      sections.push(process);
+    }
+    process.messages.push(message);
+  };
   for (const [index, message] of visible.entries()) {
     const run = owner(message);
     const id = text(run?.id);
@@ -157,29 +173,32 @@ export function executionSections(
     const foldable =
       finished && (message.role !== "user" || inputWithinTask) && !answer;
     if (foldable && run) {
-      if (!process || process.run.id !== id) {
-        process = {
-          kind: "process",
-          key: `process:${id}:${run.generation}:${message.id}`,
-          messages: [],
-          run,
-          last: true,
-        };
-        const previous = latestProcess.get(id);
-        if (previous) previous.last = false;
-        latestProcess.set(id, process);
-        sections.push(process);
-      }
-      process.messages.push(message);
+      appendProcess(message, run);
     } else {
+      const reasoning =
+        answer && finished
+          ? conversationBlocks(message).filter(
+              (block) => block.type === "reasoning",
+            )
+          : [];
+      if (reasoning.length && run)
+        appendProcess({ ...message, content_blocks: reasoning }, run);
+      const display = reasoning.length
+        ? {
+            ...message,
+            content_blocks: conversationBlocks(message).filter(
+              (block) => block.type !== "reasoning",
+            ),
+          }
+        : message;
       process = undefined;
       const previous = sections.at(-1);
-      if (previous?.kind === "messages") previous.messages.push(message);
+      if (previous?.kind === "messages") previous.messages.push(display);
       else
         sections.push({
           kind: "messages",
           key: text(message.id),
-          messages: [message],
+          messages: [display],
         });
     }
     if (answer && run) {

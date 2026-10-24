@@ -704,3 +704,29 @@ it("shows three file deltas initially and expands and collapses the complete fil
   );
   expect(within(files).getAllByRole("listitem")).toHaveLength(3);
 });
+
+it("folds the final model's reasoning into the execution process while preserving its answer", () => {
+  setup(run, [
+    user,
+    progress,
+    {
+      ...final,
+      content_blocks: [
+        {
+          block_id: "final-reason",
+          type: "reasoning",
+          text: "Check the accepted delivery evidence.",
+        },
+        ...final.content_blocks,
+      ],
+    },
+  ]);
+  expect(screen.getByText("The verified board is ready.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Thinking" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Execution process" }));
+  const thought = screen.getByRole("button", { name: "Thinking" });
+  fireEvent.click(thought);
+  expect(
+    screen.getByText("Check the accepted delivery evidence."),
+  ).toBeTruthy();
+});
