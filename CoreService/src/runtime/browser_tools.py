@@ -39,7 +39,11 @@ BROWSER_DESCRIPTION = (
     "The complete batch is schema-checked before page actions. Calls run in order "
     "and stop at the first error; snapshots, screenshots and assertions are retained as "
     "managed process evidence. Include all HTML/JS/CSS/assets in input_paths. "
-    "calls=[] inspects the initial page and returns the admitted tool schemas. Batch a "
+    "The execution preflight already probes browser availability. calls=[] requires an "
+    "existing entry page; it inspects that page and returns admitted action schemas. "
+    "Each calls item has tool, arguments, and optional requirement only. For example: "
+    "calls=[{tool:'browser_click',arguments:{target:'button#start'}},"
+    "{tool:'browser_verify_text_visible',arguments:{text:'Playing'}}]. Batch a "
     "complete meaningful interaction plus assertions to avoid repeated model roundtrips. "
     "Use browser_click arguments {target:'button#start'}, browser_press_key {key:'Space'}, "
     "browser_resize {width:390,height:844}, browser_take_screenshot {type:'png',scale:'css'}, "
@@ -172,10 +176,12 @@ async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]
                                 str(artifact["artifact_id"]), "high"
                             )
                         )
+    passed = result.get("exit_code") == 0 and result.get("termination_reason") == "completed"
     message = ToolMessage(
         content=blocks if len(blocks) > 1 else blocks[0]["text"],
         tool_call_id=call.tool_call_id,
         name="run_browser",
+        status="success" if passed else "error",
     )
     assert call.operation is not None
     saved = await publish_tool_artifact(
@@ -186,21 +192,26 @@ async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]
         "application/json",
         "tool-result.json",
     )
+    browser = result.get("browser")
+    browser_error = browser.get("error") if isinstance(browser, dict) else None
     message.artifact = {
         "native_tool_result": True,
         "artifact_id": saved.id,
         "preview": canonical_json(
             {
-                key: result.get(key)
-                for key in (
-                    "process_id",
-                    "status",
-                    "exit_code",
-                    "termination_reason",
-                    "validation_snapshot_digest",
-                    "stdout_artifact_id",
-                    "stderr_artifact_id",
-                )
+                **{
+                    key: result.get(key)
+                    for key in (
+                        "process_id",
+                        "status",
+                        "exit_code",
+                        "termination_reason",
+                        "validation_snapshot_digest",
+                        "stdout_artifact_id",
+                        "stderr_artifact_id",
+                    )
+                },
+                **({"browser_error": browser_error} if not passed and browser_error else {}),
             }
         ),
     }

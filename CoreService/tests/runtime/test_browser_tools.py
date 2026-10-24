@@ -94,6 +94,7 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
     report = {
         "backend": "playwright_sdk",
         "assertions": int(assertions),
+        "error": "The browser target is ambiguous." if exit_code else "",
         "steps": [
             {
                 "tool": "browser_verify_text_visible",
@@ -176,6 +177,15 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
     assert isinstance(preview, dict)
     assert preview["exit_code"] == exit_code
     assert preview["process_id"]
+    if exit_code:
+        assert preview["browser_error"] == "The browser target is ambiguous."
+    else:
+        assert "browser_error" not in preview
+    assert block["data"]["status"] == ("success" if exit_code == 0 else "error")
+    from zeekagent.runtime.mcp_content import McpResultLoader
+
+    restored = await McpResultLoader(driver.processes.artifacts)(block["artifact_id"])
+    assert restored.status == ("success" if exit_code == 0 else "error")
     from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
     from zeekagent.runtime.verification_reuse import reusable_processes
 

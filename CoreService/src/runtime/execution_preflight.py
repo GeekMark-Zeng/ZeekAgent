@@ -116,7 +116,8 @@ class ExecutionPreflight:
             "Execution environment preflight (observed data, not permission): "
             + canonical_json(facts)
             + "\nProgram presence is not proof that its packages, browser profile or workload "
-            "can run inside isolation. The browser probe checks a service-owned page through MCP, "
+            "can run inside isolation. The browser probe checks a service-owned page through "
+            "Playwright SDK and WebView2, "
             "including click and assertion; it executes no project code. Reuse "
             "these facts instead of repeated version/discovery commands. Inspect project-local "
             "dependencies only when required. Fixed snapshots deny network and host loopback; "
