@@ -56,6 +56,13 @@ class VerificationSettings(StrictModel):
 
 
 class AcceptanceEvidence(StrictModel):
+    obligation_id: Annotated[str, Field(pattern=r"^test-change:[a-f0-9]{64}$")] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Copy the service-supplied regression obligation ID when accounting for an "
+        "existing test change. Explain removed/disabled behavior and the current replacement "
+        "assertions in evidence; cite their test paths and matching executed receipts.",
+    )
     requirement: Annotated[str, Field(min_length=1, max_length=2048)]
     status: Literal["passed", "failed", "blocked"]
     evidence: Annotated[str, Field(min_length=1, max_length=4096)]

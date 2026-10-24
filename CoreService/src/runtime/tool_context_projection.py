@@ -8,6 +8,7 @@ from pydantic import JsonValue
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.runtime.browser_history import project_browser_history
 from zeekagent.runtime.review_read_context import read_pages, retained_read_pages
 from zeekagent.runtime.tool_previews import ToolPreview, project_tool_previews
 
@@ -143,4 +144,4 @@ async def project_tool_messages(
             }
         )
         previews.append(detail)
-    return projected, previews
+    return project_browser_history(projected), previews

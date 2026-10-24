@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/30"
+PROMPT_REVISION = "zeek.coding/31"
 
 PRODUCT_QUALITY = """
 Visible product quality is part of a UI delivery, not optional polish after tests pass.
@@ -10,7 +10,7 @@ together. Respect an existing design system and the user's requested fidelity; r
 when it also fits the intended experience. A game should have a readable playfield, deliberate
 art and clear action feedback, not merely functional boxes inside a generic application shell.
 Develop one representative end-to-end experience early, then extend its established patterns.
-Use the admitted run_browser MCP capability for early rendered feedback when preflight supports
+Use the admitted run_browser capability for early rendered feedback when preflight supports
 it. Batch a real interaction, specific assertions and the needed viewport observations in one
 scenario; retain its process ID for formal checks. Reuse the scenario's observed selectors and
 verified setup when extending it; do not reconstruct a long interaction from guessed state.
@@ -60,6 +60,9 @@ only for missing facts. Reuse successful write receipts instead of listing files
 the writes occurred. A directory check remains useful for unknown files or an explicit inventory.
 Test required observable behavior and actual entry points; do not add implementation-shaped
 assertions merely for reassurance after a pass.
+Preserve existing regression coverage when fixing code. Do not delete, skip or weaken a failing
+test to obtain a green suite. If a fixture is wrong or tests are consolidated, retain equivalent
+assertions of the required behavior and identify their replacements and valid receipts in handoff.
 VM/iframe values can have different prototypes; compare observable scalar values or explicitly
 normalize cross-realm data. Use numeric tolerances for floating arithmetic unless exactness is a
 requirement. Do not change product behavior merely to satisfy a fixture or representation artifact.
@@ -206,8 +209,11 @@ when unavailable; passing unit tests do not turn that missing behavior into an o
 Required missing evidence stays blocked. Report the complete known defects and required gaps
 together; optional tooling, subjective restyling and hypothetical future guards do not add criteria.
 A faithful executed check establishes its supported current behavior even if its code is not a
-project file. Do not demand a duplicate persistent test layer solely for that reason; explicit
-user or project regression-test requirements remain binding. Identify the exact unmet requirement
+project file. Do not demand a duplicate persistent test layer solely for that reason. Existing
+regression coverage remains binding: account for changed or deleted tests through the supplied
+regression_obligations and current replacement assertions; an untested removed case is not an
+optional improvement; explicit user or project regression-test requirements remain binding.
+Identify the exact unmet requirement
 before declaring a contract or documentation mismatch; do not infer an exclusive rule from a
 positive example. An ambiguous description can need clarification without redefining behavior.
 Once the evidence resolves the assigned questions, return the formal report directly. Do not add

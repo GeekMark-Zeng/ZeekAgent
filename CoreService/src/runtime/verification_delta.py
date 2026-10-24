@@ -12,6 +12,7 @@ from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.domain.verification import VerificationCheck
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.runtime.regression_coverage import REGRESSION_INSTRUCTIONS, regression_obligations
 from zeekagent.runtime.review_sources import unchanged_review_sources
 from zeekagent.runtime.verification_items import unchanged_acceptance_items
 
@@ -228,6 +229,7 @@ async def review_context(
         and same_policy
         else []
     )
+    obligations = regression_obligations(left, right)
     value: dict[str, Any] = {
         "review_mode": "follow_up" if previous_report is not None else "initial",
         "before": snapshot_identity(before),
@@ -240,6 +242,14 @@ async def review_context(
             previous_report, left, right, compatible=same_requirements and same_policy
         ),
         "delta": delta,
+        **(
+            {
+                "regression_obligations": obligations,
+                "regression_instructions": REGRESSION_INSTRUCTIONS,
+            }
+            if obligations
+            else {}
+        ),
         "unchanged_prior_sources": prior_sources,
         "review_plan": {
             "focus_paths": [entry["path"] for entry in delta["files"]],
@@ -345,6 +355,8 @@ async def review_context(
         preview["delta"]["inventory_complete"] = False
     # The full focus list is already in the artifact if it alone exceeds the envelope.
     if len(canonical_json(preview)) > max_inline_chars:
+        preview.pop("regression_obligations", None)
+        preview["regression_obligations_in_artifact"] = True
         preview["review_plan"] = {
             "focus_paths_in_artifact": True,
             "prior_observations_are_current_pass": False,

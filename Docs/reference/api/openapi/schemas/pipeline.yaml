@@ -154,6 +154,17 @@ VerificationCheck:
 AcceptanceEvidence:
   additionalProperties: false
   properties:
+    obligation_id:
+      anyOf:
+      - pattern: ^test-change:[a-f0-9]{64}$
+        type: string
+      - type: 'null'
+      default: null
+      description: Copy the service-supplied regression obligation ID when accounting
+        for an existing test change. Explain removed/disabled behavior and the current
+        replacement assertions in evidence; cite their test paths and matching executed
+        receipts.
+      title: Obligation Id
     requirement:
       maxLength: 2048
       minLength: 1

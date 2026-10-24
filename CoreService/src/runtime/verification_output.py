@@ -278,4 +278,13 @@ class ReportOutputFormat(StructuredOutputFormat):
 
 class VerificationOutputFormat(ReportOutputFormat):
     def __init__(self) -> None:
-        super().__init__(VerificationReport)
+        super().__init__(
+            VerificationReport,
+            immutable_fields=(
+                "status",
+                "summary",
+                "findings",
+                "process_ids",
+                "acceptance_items",
+            ),
+        )

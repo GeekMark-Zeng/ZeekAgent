@@ -3855,6 +3855,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| obligation_id | no | `(string \| null)` | Copy the service-supplied regression obligation ID when accounting for an existing test change. Explain removed/disabled behavior and the current replacement assertions in evidence; cite their test paths and matching executed receipts.; default: null |
 | requirement | yes | `string` | minLength: 1; maxLength: 2048 |
 | status | yes | `"passed" \| "failed" \| "blocked"` |  |
 | evidence | yes | `string` | minLength: 1; maxLength: 4096 |

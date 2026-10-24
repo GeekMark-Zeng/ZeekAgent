@@ -24,6 +24,7 @@ from zeekagent.runtime.graph_budgets import (
     verification_step_limit,
 )
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.runtime.regression_coverage import validate_regression_coverage
 from zeekagent.runtime.task_executor import TaskExecutor
 from zeekagent.runtime.task_failures import TaskModelFailure
 from zeekagent.runtime.validation_failures import blocked_commands
@@ -319,6 +320,14 @@ class VerificationStage:
                 ),
                 expected_capture_config_digest=state["snapshot"]["capture_config_digest"],
                 reusable_process_snapshots=await self.receipt_inputs(state, report),
+            )
+            report = await validate_regression_coverage(
+                self.parent,
+                report,
+                check,
+                parse_review_context(context),
+                state["snapshot"],
+                receipts,
             )
             inline_paths, artifact = review_evidence(
                 parse_review_context(context), state["snapshot"]

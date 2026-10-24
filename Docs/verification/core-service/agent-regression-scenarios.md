@@ -28,10 +28,10 @@ reviewed: 2026-10-24
 
 ## 可重复的自动回归
 
-在 `CoreService` 运行相关文件，真实 MCP 测试要求 Windows 原生隔离及已准备的官方包：
+在 `CoreService` 运行相关文件，真实浏览器测试要求 Windows 原生隔离及已准备的 SDK 运行时：
 
 ```powershell
-.venv/Scripts/python.exe -m pytest tests/integrations/test_native_browser_mcp.py tests/runtime/test_browser_tools.py tests/runtime/test_execution_preflight.py tests/runtime/test_model_scope.py tests/runtime/test_steering_understanding.py tests/runtime/test_verification_items.py tests/runtime/test_question_history.py tests/runtime/test_review_read_context.py tests/api/test_manual_compression.py tests/application/test_evaluation_metrics.py
+.venv/Scripts/python.exe -m pytest tests/integrations/test_native_browser_sdk.py tests/runtime/test_browser_tools.py tests/runtime/test_execution_preflight.py tests/runtime/test_model_scope.py tests/runtime/test_steering_understanding.py tests/runtime/test_verification_items.py tests/runtime/test_regression_coverage_gate.py tests/runtime/test_settled_history.py tests/runtime/test_browser_history_context.py tests/runtime/test_review_read_context.py tests/api/test_manual_compression.py tests/application/test_evaluation_metrics.py
 ```
 
 日常修改按受影响文件缩小集合，不在每次编辑后执行整组。共用基础层发生修改时，提交前最多运行一次全量，失败只复跑失败项。模型和进程模拟测试使用确定性环境预检；真实 MCP、原生安全及打包检查独立覆盖真实环境。

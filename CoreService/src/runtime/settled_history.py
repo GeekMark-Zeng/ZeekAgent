@@ -1,4 +1,4 @@
-"""Use recoverable indexes for settled old tool exchanges in explicit read-only questions."""
+"""Index completed prior-turn exchanges without changing requirements or live effects."""
 
 import json
 from collections.abc import Awaitable, Callable, Mapping
@@ -12,10 +12,28 @@ from langchain_core.messages import (
     messages_to_dict,
 )
 from pydantic import JsonValue
+from sqlalchemy import select
 
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.persistence.run_tables import runs
+from zeekagent.persistence.transactions import Database
 from zeekagent.runtime.context_groups import native_groups
-from zeekagent.runtime.context_records import ContextRecord
+from zeekagent.runtime.context_records import ContextRecord, context_records
+
+
+async def completed_history_inputs(
+    database: Database, session_id: str, context_epoch: int, current_turn_id: str
+) -> tuple[dict[str, ContextRecord], set[str]]:
+    async with database.engine.connect() as connection:
+        records = await context_records(connection, session_id, context_epoch)
+        states: dict[str, set[str]] = {}
+        for turn, status in await connection.execute(
+            select(runs.c.turn_id, runs.c.status).where(
+                runs.c.session_id == session_id, runs.c.turn_id != current_turn_id
+            )
+        ):
+            states.setdefault(turn, set()).add(status)
+    return records, {turn for turn, values in states.items() if values == {"succeeded"}}
 
 
 def unresolved_result(message: ToolMessage) -> bool:
@@ -32,12 +50,14 @@ def unresolved_result(message: ToolMessage) -> bool:
     )
 
 
-async def project_question_history(
+async def project_settled_history(
     messages: list[AnyMessage],
     records: Mapping[str, ContextRecord],
     aliases: Mapping[str, str],
     current_turn_id: str,
     publish: Callable[[str], Awaitable[str]],
+    *,
+    settled_turns: set[str],
 ) -> tuple[list[AnyMessage], int]:
     projected: list[AnyMessage] = []
     saved = 0
@@ -50,6 +70,7 @@ async def project_question_history(
             or not first.tool_calls
             or first.invalid_tool_calls
             or any(item is None or item.turn_id in {None, current_turn_id} for item in sources)
+            or any(item is not None and item.turn_id not in settled_turns for item in sources)
             or len(results) != len(first.tool_calls)
             or {item.tool_call_id for item in results}
             != {item.get("id") for item in first.tool_calls}
@@ -85,7 +106,12 @@ async def project_question_history(
         text += "with read_artifact for details before relying on omitted facts. Do not replay "
         text += "these calls. Successful tool dispatch is not proof that every check passed.\n"
         text += canonical_json(
-            {"artifact_id": artifact_id, "total_chars": len(archive), "entries": entries}
+            {
+                "artifact_id": artifact_id,
+                "total_chars": len(archive),
+                "entries": entries,
+                "assistant_update": first.text,
+            }
         )
         if len(text) >= len(archive):
             projected.extend(group)

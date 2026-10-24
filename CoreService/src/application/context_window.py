@@ -31,8 +31,14 @@ from zeekagent.runtime.context_records import context_records
 from zeekagent.runtime.context_summary_index import project_summary_index
 from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.native_history import restore_native_history
+from zeekagent.runtime.settled_history import completed_history_inputs, project_settled_history
 from zeekagent.runtime.tool_context_projection import project_tool_messages
 from zeekagent.runtime.write_history import EXPANDED_INLINE_SNAPSHOT_BYTES, project_write_history
+
+
+async def count_reference(_: Any) -> str:
+    # This stand-in is used only for counting; it never reaches a model or becomes evidence.
+    return "artifact_00000000000000000000000000000000"
 
 
 class SessionContextWindowService:
@@ -174,8 +180,25 @@ class SessionContextWindowService:
                 )
                 messages = cast(list[AnyMessage], list(prepared.messages))
                 result.diagnostics.extend(prepared.diagnostics)
-                async with self.database.engine.connect() as connection:
-                    records = await context_records(connection, session_id, epoch)
+                if (
+                    configuration.parent_agent_binding is None
+                    and not configuration.workflow_parent
+                    and configuration.execution_scope_id is None
+                ):
+                    records, settled = await completed_history_inputs(
+                        self.database, session_id, epoch, row["turn_id"]
+                    )
+                    messages, _ = await project_settled_history(
+                        messages,
+                        records,
+                        prepared.source_aliases,
+                        row["turn_id"],
+                        count_reference,
+                        settled_turns=settled,
+                    )
+                else:
+                    async with self.database.engine.connect() as connection:
+                        records = await context_records(connection, session_id, epoch)
                 messages, _, native_diagnostic = await restore_native_history(
                     messages,
                     binding=binding,
@@ -309,11 +332,6 @@ class SessionContextWindowService:
         limit: int,
         overhead: int,
     ) -> list[AnyMessage]:
-        async def count_reference(_: Any) -> str:
-            # This fixed-width stand-in exists only inside the counting view. Neither
-            # messages nor references escape this method, reach a model, or become evidence.
-            return "artifact_00000000000000000000000000000000"
-
         projected, _ = await project_tool_messages(
             messages,
             artifacts=self.artifacts,

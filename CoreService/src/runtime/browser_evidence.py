@@ -19,12 +19,13 @@ def project_browser_report(report: dict[str, Any], *, review: bool = False) -> d
             if not isinstance(snapshot, dict):
                 continue
             text = snapshot.get("text")
-            if not isinstance(text, str) or not isinstance(snapshot.get("artifact_id"), str):
+            if not isinstance(snapshot.get("artifact_id"), str):
                 continue
-            if review:
-                snapshot.pop("text")
+            if review and (isinstance(text, str) or isinstance(snapshot.get("unified_diff"), str)):
+                for key in ("text", "unified_diff", "base_step", "base_snapshot"):
+                    snapshot.pop(key, None)
                 snapshot["text_in_artifact"] = True
-            elif snapshot.get("complete") is True:
+            elif isinstance(text, str) and snapshot.get("complete") is True:
                 if base is not None and base[0] != index:
                     delta = "".join(
                         line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"

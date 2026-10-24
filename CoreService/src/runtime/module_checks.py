@@ -222,6 +222,16 @@ async def collect_check(
         ), []
     report = enforce_check_requirement(scope.check, report)
     report, receipts = await _validate_check_receipts(tools, scope, record, task, report)
+    from zeekagent.runtime.regression_coverage import validate_regression_coverage
+
+    report = await validate_regression_coverage(
+        tools,
+        report,
+        scope.check,
+        parse_review_context(task.contract.context, module=True),
+        record.snapshot,
+        receipts,
+    )
     inline_paths, artifact = review_evidence(
         parse_review_context(task.contract.context, module=True), record.snapshot
     )
