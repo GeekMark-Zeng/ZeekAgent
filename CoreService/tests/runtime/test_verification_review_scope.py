@@ -4,6 +4,8 @@ import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
+
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_agent_task_coordinator import repository as repository
 from tests.runtime.test_agent_task_coordinator import verification_contract
@@ -14,29 +16,39 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.application.file_mutations import FileMutationCall
+from zeekagent.domain.agent_tasks import AgentTaskContract
+from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.persistence.blobs import content_digest
 from zeekagent.runtime.task_executor import TaskExecutor
 
 
+@pytest.mark.parametrize("large_history", [False, True], ids=["compact", "large"])
 async def test_formal_reviewer_receives_real_repair_delta_and_static_evidence_obligations(
-    execution, tmp_path
+    execution, tmp_path, large_history
 ):
     session = await configure(execution, tmp_path, max_repairs=1)
     reviews = 0
     repaired = False
     main_calls = 0
+    followup_read = False
+    historical_summary = "Historical evidence. " * 1400 + "The guard permits invalid state."
 
     async def respond(payload):
-        nonlocal reviews, repaired, main_calls
+        nonlocal reviews, repaired, main_calls, followup_read
         if schema_name(payload) == "IntentDecision":
             return json_stream(decision())
         if schema_name(payload) == "VerificationReport":
+            if large_history and repaired and not followup_read:
+                followup_read = True
+                return tool_stream([("read_file", {"path": "guide.md"})])
             # The service supplied exact source patches; no duplicate read is necessary.
             reviews += 1
             value = report("failed" if reviews == 1 else "passed", dependencies=["guide.md"])
             value["findings"] = ["The guard permits invalid state."] if reviews == 1 else []
+            if large_history and reviews == 1:
+                value["summary"] = historical_summary
             return json_stream(value)
         main_calls += 1
         if main_calls == 1:
@@ -62,8 +74,21 @@ async def test_formal_reviewer_receives_real_repair_delta_and_static_evidence_ob
     assert run.status == "succeeded", run.phases
     tasks = await AgentTaskRepository(execution[0].database, run.development_id).list()
     assert len(tasks) == 2
-    first, second = sorted(tasks, key=lambda task: "new guard" in task.contract.context)
+    first, second = sorted(
+        tasks, key=lambda task: task.result["structured_result"]["status"] != "failed"
+    )
     context = json.loads(second.contract.context)
+    if large_history:
+        assert len(second.contract.task) <= 32768
+        assert historical_summary not in second.contract.task
+        assert context["previous_report_available"] is True
+        from zeekagent.application.artifacts import ArtifactService
+
+        _, data = await ArtifactService(execution[0].database, execution[1].settings).content(
+            context["details_artifact_id"]
+        )
+        context = json.loads(data)
+        assert context["previous_report"]["summary"] == historical_summary
     assert context["review_mode"] == "follow_up"
     assert context["previous_report"]["findings"] == ["The guard permits invalid state."]
     assert context["previous_report_is_current_pass"] is False
@@ -113,3 +138,30 @@ async def test_existing_formal_check_keeps_its_admitted_contract_after_upgrade(
     )
     assert result["task_id"] == saved.id
     assert await repository.get(saved.id) == saved
+
+
+async def test_invalid_generated_assignment_returns_safe_cause_without_starting_worker(repository):
+    started = []
+
+    async def start(call, contract, **kwargs):
+        started.append(contract)
+        AgentTaskContract.model_validate(contract)
+        return {"task_id": "unexpected"}
+
+    executor = SimpleNamespace(
+        tasks=SimpleNamespace(repository=repository, start=start, wait_result=AsyncMock()),
+        parent=SimpleNamespace(run=SimpleNamespace(id="run-1", generation=1)),
+        response_schema=VerificationReport,
+    )
+    private_payload = "NOT_DIAGNOSTIC_DATA" + "x" * 32768
+    with pytest.raises(ServiceError) as failure:
+        await TaskExecutor.execute_report(
+            executor, FileMutationCall("verify:oversized"), {"task": private_payload}
+        )
+    assert failure.value.status_code == 422
+    assert failure.value.details["reason"] == "verification_contract_invalid"
+    assert "task" in failure.value.message
+    assert "32768" in failure.value.message
+    assert "NOT_DIAGNOSTIC_DATA" not in str(failure.value.details)
+    assert started == []
+    executor.tasks.wait_result.assert_not_awaited()

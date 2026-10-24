@@ -55,6 +55,14 @@ async def test_outcome_context_recovers_main_handoff_without_private_reasoning_o
     assert "Created the complete requested game." in context
     assert "PRIVATE_CHILD" not in context
     assert "PRIVATE_REASONING" not in context
+    verification_context = await RunDeliveryContext(runs.database, run).read(
+        check_name="acceptance"
+    )
+    assert '"admitted_run_objective":"Hello"' in verification_context
+    assert "Created the complete requested game." not in verification_context
+    assert '"source_copy_operations":0' in verification_context
+    assert "PRIVATE_CHILD" not in verification_context
+    assert "PRIVATE_REASONING" not in verification_context
     assert await RunDeliveryContext(runs.database, run, scope_id="workflow-node").read() == ""
     other = await accept(runs, session, "different-run")
     assert (

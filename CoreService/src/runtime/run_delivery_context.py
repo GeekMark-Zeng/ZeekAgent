@@ -47,31 +47,42 @@ class RunDeliveryContext:
                     turns.c.session_id == self.run.session_id,
                 )
             )
-            values = list(
-                await connection.scalars(
-                    select(contexts.c.snapshot_json)
-                    .where(
-                        contexts.c.invocation_id.in_(owners),
-                        handoff,
+            # A formal check already receives its handoff and complete previous
+            # report through verification context. Repeating them here can overflow
+            # the assignment contract without adding evidence or authority.
+            values = (
+                []
+                if check_name is not None
+                else list(
+                    await connection.scalars(
+                        select(contexts.c.snapshot_json)
+                        .where(
+                            contexts.c.invocation_id.in_(owners),
+                            handoff,
+                        )
+                        .order_by(contexts.c.ordinal)
                     )
-                    .order_by(contexts.c.ordinal)
                 )
             )
-            task_values = list(
-                await connection.scalars(
-                    select(agent_tasks.c.snapshot_json)
-                    .join(
-                        invocations,
-                        invocations.c.id
-                        == agent_tasks.c.snapshot_json["invocation_id"].as_string(),
+            task_values = (
+                []
+                if check_name is not None
+                else list(
+                    await connection.scalars(
+                        select(agent_tasks.c.snapshot_json)
+                        .join(
+                            invocations,
+                            invocations.c.id
+                            == agent_tasks.c.snapshot_json["invocation_id"].as_string(),
+                        )
+                        .where(
+                            agent_tasks.c.run_id == self.run.id,
+                            invocations.c.parent_id.in_(owners),
+                            agent_tasks.c.snapshot_json["managed_by"].as_string() == "verification",
+                            agent_tasks.c.snapshot_json["status"].as_string() == "succeeded",
+                        )
+                        .order_by(invocations.c.ordinal)
                     )
-                    .where(
-                        agent_tasks.c.run_id == self.run.id,
-                        invocations.c.parent_id.in_(owners),
-                        agent_tasks.c.snapshot_json["managed_by"].as_string() == "verification",
-                        agent_tasks.c.snapshot_json["status"].as_string() == "succeeded",
-                    )
-                    .order_by(invocations.c.ordinal)
                 )
             )
             source_copies = await connection.scalar(
@@ -121,7 +132,7 @@ class RunDeliveryContext:
         for task in task_values:
             name = task.get("contract", {}).get("title", "")
             report = task.get("result", {}).get("structured_result")
-            if not isinstance(report, dict) or check_name is not None and name != check_name:
+            if not isinstance(report, dict):
                 continue
             entry = {
                 "check": name,

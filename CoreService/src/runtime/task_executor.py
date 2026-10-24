@@ -1,8 +1,11 @@
 """Execute bounded leaf tasks without recursively starting a complete delivery pipeline."""
 
-from typing import Any
+from typing import Any, cast
+
+from pydantic import JsonValue, ValidationError
 
 from zeekagent.application.file_mutations import FileMutationCall
+from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import RunConfiguration
@@ -93,6 +96,30 @@ class TaskExecutor(ObservedAgentInvocation):
                 ],
             }
             baseline = arguments.get("baseline_snapshot_id")
+            try:
+                AgentTaskContract.model_validate(contract)
+            except ValidationError as error:
+                issues = [
+                    {
+                        "path": ".".join(str(part) for part in item["loc"]),
+                        "code": item["type"],
+                        "message": item["msg"],
+                    }
+                    for item in error.errors(
+                        include_input=False, include_context=False, include_url=False
+                    )
+                ]
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST,
+                    "The verification assignment could not be admitted: "
+                    + "; ".join(item["path"] + ": " + item["message"] for item in issues)
+                    + ". Progress is retained; no verification worker was started.",
+                    422,
+                    details={
+                        "reason": "verification_contract_invalid",
+                        "issues": cast(JsonValue, issues),
+                    },
+                ) from None
         started = await self.tasks.start(
             call,
             contract,
