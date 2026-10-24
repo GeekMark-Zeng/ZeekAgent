@@ -17,7 +17,7 @@ reviewed: 2026-10-24
 
 来源：[官方 Playwright MCP](https://github.com/microsoft/playwright-mcp)。其 README 明确说明 MCP 与 allowed origins 本身不构成安全边界，所以仍保留 ZeekAgent 的操作系统隔离。
 
-Chromium 的 Windows PSEC 兼容性继续单独调查；目前没有更改 UI 限制或增加宿主回退。可选 Linux 浏览器后端的具体复用、恢复和部署影响见[待确认方案](../../design/architecture/chromium-isolation-backend.md)，不能视为已经支持 Chromium。
+独立 Chromium 的 Windows PSEC 兼容性调查保留。按用户要求，不为浏览器引入 Linux 容器；原候选方案已撤回。[Windows 原生 WebView2 可行性验证](../../verification/core-service/webview2-isolation-2026-10-24.md)已通过启动、真实交互、截图、只读与网络边界、渲染器沙箱和取消检查；尚未接入 `run_browser` 或官方 MCP，当前产品默认仍为 WebKit。没有修改 UI 限制或增加宿主回退。
 
 ## 执行与恢复
 

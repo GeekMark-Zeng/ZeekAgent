@@ -1,9 +1,11 @@
 ---
-status: planned
+status: expired
 reviewed: 2026-10-24
 ---
 
 # Chromium 隔离兼容：诊断结论与浏览器后端方案
+
+> **已撤回（2026-10-24）**：用户明确要求不为 Chromium 引入 Linux 容器，先验证 Windows 原生 WebView2。后续[WebView2 可行性验证](../../verification/core-service/webview2-isolation-2026-10-24.md)已通过，当前不执行本文的 Linux 后端建议。以下保留当时的诊断与候选比较，不作为实施授权或当前路线。
 
 ## 当前结论
 

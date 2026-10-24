@@ -41,6 +41,8 @@ reviewed: 2026-10-24
 
 后续进一步核对了 UI 策略到 Windows PSEC 的映射，并在相同策略下确认：只申请 `WINSTA_READATTRIBUTES=0x2` 时 `CreateWindowStationW` 可返回句柄，但 Chromium 请求的两组权限仍被拒绝，最小私有桌面创建也返回错误 5。因空名称可能打开已有窗口站，不能把只读句柄成功解释为私有窗口站创建成功，也不能笼统说所有窗口站 API 都不可用。公开限制把桌面创建和切换绑定在一起，目前未找到保持边界的局部补丁。[后端方案与影响](../../design/architecture/chromium-isolation-backend.md)明确了现有容器 MCP 的复用范围、候选方案缺口和上线前的安全验收条件；该方案尚未实施。
 
+用户随后明确排除仅为 Chromium 引入 Linux 容器，原候选方案已撤回。后续[WebView2 原生验证](webview2-isolation-2026-10-24.md)在保留现有 PSEC 边界的情况下通过初始化、页面交互、截图、网络／文件拒绝、渲染器沙箱及取消清理。该结果提供 Windows 原生路线的实测依据，不改变本文对独立 Chromium 可执行程序的失败记录，也不表示产品 MCP 已接入 WebView2。
+
 另外检查了 [MXC 最新稳定补丁 v1.0.1](https://github.com/microsoft/mxc/releases/tag/v1.0.1)。在独立诊断目录校验官方 npm 包 SHA512 和微软 Authenticode 签名、确认全部必需隔离能力后，沿用同一策略运行最小窗口站探针；两种访问掩码依旧返回错误 `5`。这不是对 1.0.1 的完整浏览器验收，但说明仅升级该补丁不能消除此必要初始化步骤的拒绝，因此没有把无关升级合入产品。对应 `mxc-1.0.1/result.json`、`probe.json` 和 `manifest.json` 留作证据，诊断二进制与程序清理。
 
 ## 本轮实际代码修复
