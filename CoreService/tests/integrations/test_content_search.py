@@ -135,6 +135,16 @@ def test_unsupported_lookaround_returns_a_specific_literal_search_alternative(tm
     assert source.read_text() == "state.elapsed = 0;\n"
 
 
+def test_zero_literal_matches_explain_regex_metacharacters_without_changing_search(
+    tmp_path, backend
+):
+    (tmp_path / "styles.css").write_text(".is-rescued { opacity: 0; }\n")
+    result = search(tmp_path, backend, pattern="is-rescued|is-live")
+    assert result["matches"] == []
+    assert result["search_mode"] == "literal"
+    assert any("regex=true" in item for item in result["diagnostics"])
+
+
 def test_vendor_digest_is_checked_before_path_fallback(tmp_path, monkeypatch):
     directory = tmp_path / ripgrep.platform_key()
     directory.mkdir()

@@ -170,14 +170,31 @@ class ContentSearch:
                 if truncated:
                     break
         self.files.target(request.path)
+        diagnostics = (
+            []
+            if binary
+            else ["Ripgrep is unavailable; only case-sensitive literal search is supported."]
+        )
+        if (
+            not request.regex
+            and not matches
+            and any(
+                marker in request.pattern
+                for marker in ("|", ".*", "(?:", "(?", r"\b", r"\d", r"\s")
+            )
+        ):
+            diagnostics.append(
+                "No literal matches. Regex metacharacters are literal with regex=false; "
+                "set regex=true only if a regular expression was intended."
+            )
         return {
             "matches": matches,
+            "search_mode": "regex" if request.regex else "literal",
+            "case_sensitive": request.case_sensitive,
             "truncated": truncated,
             "backend": "ripgrep" if binary else "literal_fallback",
             "binary_source": binary.source if binary else None,
-            "diagnostics": []
-            if binary
-            else ["Ripgrep is unavailable; only case-sensitive literal search is supported."],
+            "diagnostics": diagnostics,
             "skipped_large_files": skipped_large,
             "skipped_non_text_matches": len(skipped_text),
             "max_file_bytes": self.files.max_file_bytes,
