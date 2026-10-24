@@ -229,14 +229,14 @@ Source documents: 256. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | d1eb591d152e |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | fe2da2657f2e |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-24 | f939404f30e7 |
+| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-24 | 7fcae8f4797a |
 | [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | expired | 2026-10-19 | f8a238ec243b |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-21 | 476b9b4d7054 |
 | [固定快照浏览器验证：官方 Playwright MCP](implementation/core-service/browser-mcp.md) | current | 2026-10-24 | 1cb0989e3898 |
@@ -337,7 +337,7 @@ Source documents: 256. SHA-256 values use LF-normalized content.
 | [固定 Agent 综合回归与评测口径](verification/core-service/agent-regression-scenarios.md) | current | 2026-10-24 | 6513dd000bf4 |
 | [API 契约阶段验收](verification/core-service/api-contract-audit.md) | historical | 2026-10-13 | 051ae560e87b |
 | [自主策略、动态验收与真实开发验证](verification/core-service/autonomous-strategy-2026-10-20.md) | current | 2026-10-20 | 276fd14057d7 |
-| [Chromium 在 Windows 原生隔离内的启动诊断](verification/core-service/chromium-isolation-2026-10-24.md) | current | 2026-10-24 | 56db60fcf886 |
+| [Chromium 在 Windows 原生隔离内的启动诊断](verification/core-service/chromium-isolation-2026-10-24.md) | current | 2026-10-24 | 87331008fcfd |
 | [协作路线按并行收益选择：2026-10-17](verification/core-service/collaboration-benefit-2026-10-17.md) | expired | 2026-10-17 | 6f63d9bf22b1 |
 | [上下文压缩重设计验收](verification/core-service/context-compression-2026-10-23.md) | current | 2026-10-23 | 1557f23e20ad |
 | [阶段交接与对话语言连贯性](verification/core-service/conversation-stages-2026-10-19.md) | historical | 2026-10-19 | a1553b3d764d |
