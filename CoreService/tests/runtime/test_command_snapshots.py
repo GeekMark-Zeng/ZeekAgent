@@ -157,9 +157,38 @@ async def test_command_snapshot_includes_new_reserved_and_explicit_main_files(co
     assert "unknown.txt" not in files
 
 
+async def test_command_snapshot_preserves_a_reserved_directory_without_discovering_its_files(
+    command_tools,
+):
+    root = command_tools.files.root
+    (root / "tools").mkdir()
+    (root / "tools" / "unrecorded.txt").write_bytes(b"not admitted as an input")
+    async with command_tools.journal.database.transaction() as transaction:
+        await reserve_paths(
+            transaction.connection,
+            command_tools.configuration.development_id,
+            root,
+            ["tools"],
+            "main",
+        )
+    result, files = await snapshot_bytes(command_tools)
+    assert "tools" in result["manifest"].directories
+    assert "tools/unrecorded.txt" not in files
+    assert files["main.txt"] == b"updated main"
+    assert files["active.txt"] == b"baseline"
+
+
 async def test_command_snapshot_rejects_accepted_file_changes_after_acceptance(command_tools):
     (command_tools.files.root / "accepted.txt").write_bytes(b"unaccepted revision")
     with pytest.raises(ServiceError, match="accepted.*changed"):
+        await snapshot_bytes(command_tools)
+
+
+async def test_command_snapshot_rejects_a_main_file_replaced_by_a_directory(command_tools):
+    path = command_tools.files.root / "main.txt"
+    path.unlink()
+    path.mkdir()
+    with pytest.raises(ServiceError, match="regular files"):
         await snapshot_bytes(command_tools)
 
 

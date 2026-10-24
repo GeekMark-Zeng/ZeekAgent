@@ -144,6 +144,7 @@ async def stable_main_snapshot(
     def compose() -> tuple[SnapshotBlob, FileManifest]:
         baseline = store.verify(SnapshotBlob.model_validate(saved["manifest"]))
         current = {item.path: item for item in baseline.files}
+        directories = set(baseline.directories)
         aliases = {_path_key(path): path for path in current}
         indexed = {row["path_key"]: row for row in ownership}
         candidates = set(current) | known_main | set(explicit) | {row["path"] for row in ownership}
@@ -165,9 +166,13 @@ async def stable_main_snapshot(
             if any(overlaps(absolute_key(files.root, path), other) for other in foreign):
                 blocked_paths.add(path)
                 continue
-            exact_path(files.root, path)
             target = files.target(path)
             original = current.get(path)
+            if original is None and claim is None and target.is_dir():
+                # A directory record admits its name, never its unrecorded descendants.
+                directories.add(path)
+                continue
+            exact_path(files.root, path)
             entry = None
             if target.exists():
                 entry = store.put_file(
@@ -188,7 +193,6 @@ async def stable_main_snapshot(
             else:
                 current[path] = entry
                 aliases[normalized] = path
-        directories = set(baseline.directories)
         for path in current:
             parts = path.split("/")
             directories.update("/".join(parts[:index]) for index in range(1, len(parts)))
