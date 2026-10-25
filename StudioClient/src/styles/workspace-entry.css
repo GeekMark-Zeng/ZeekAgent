@@ -61,6 +61,10 @@
   justify-content: space-between;
   gap: 8px;
 }
+.workspace-label .workspace-picker,
+.button.new-session {
+  border-radius: 9px;
+}
 .workspace-label .workspace-picker {
   width: 100%;
   height: 36px;

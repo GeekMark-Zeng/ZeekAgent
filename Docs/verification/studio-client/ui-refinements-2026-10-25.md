@@ -27,3 +27,13 @@ renderer/main 类型检查、本地化检查、生产构建通过。没有更改
 - 旧小数保存值 17.65 → 18 px 的恢复和持久化由隔离自动化夹具验证，不改用户实际保存值制造测试数据。
 
 截图位于 `.dev/studio-client/screenshots/ui-refinements/`：`welcome-before.jpg`、`welcome-centered.jpg`、`settings-symmetric.jpg`、`text-size-integer-18.jpg`。日志位于 `.dev/studio-client/reports/ui-polish-integer-welcome-*.log`。最终客户端保持运行。
+
+## 后续：统一圆角与欢迎品牌视觉对齐
+
+工作区筛选继承下拉控件的 9 px 圆角，新建会话继承通用按钮的 4 px 圆角，导致相邻控件弧度不同。现将这两个侧栏控件在同一条局部规则中统一为 9 px，不改变其他按钮或下拉菜单。
+
+用户截图中 Logo 可见区域中心为 335.5 px，中文标题和说明分别约为 329 px、330.5 px；文本框居中没有消除末尾全角标点的留白。中文欢迎文案改用随字号变化的 0.25 em 视觉补偿，英文不偏移。欢迎 Logo 显示框由 64 px 增至 88 px，源路径和透明留白不变，收紧图文间距；4.8 秒呼吸只围绕中心缩放并带低强度光晕，不产生水平漂移。CSS 仅在 `prefers-reduced-motion: no-preference` 下启用动效，未修改系统动画设置。
+
+三个受影响文件的既有交互回归共 21 项通过：`conversation-welcome.test.tsx`、`workspace-picker.test.tsx`、`sidebar-actions.test.tsx`。生产构建包含 renderer/main 类型检查并通过。此次只有局部 CSS 和说明调整，不新增镜像样式测试，不重复全量套件。
+
+Computer Use 在正常数据目录重建启动客户端，检查中文／英文、深色／浅色欢迎页，两个侧栏控件的圆角一致，Logo、标题和说明视觉对齐；验收后恢复中文、原 15 px 字号和跟随系统主题。截图保存在 `.dev/studio-client/screenshots/welcome-brand/`。重启前只读确认 57 次运行均已成功，原托管服务正常退出，重启后连接正常；没有发送新模型任务、清空数据或更改工作区文件。系统减少动态效果分支由媒体查询静态核对，本轮没有更改操作系统设置进行实机切换验证。
