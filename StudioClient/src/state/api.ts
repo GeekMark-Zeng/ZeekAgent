@@ -102,6 +102,14 @@ export class CoreApi {
     this.cache.set(key, state);
     for (const listener of this.listeners) listener();
   }
+  invalidate(operation: OperationId, options: RequestOptions = {}) {
+    const key = this.key(operation, options);
+    const state = this.cache.get(key);
+    if (!state) return;
+    if (this.queries.has(key) || this.pending.has(key)) {
+      void this.read(operation, options, true).catch(() => {});
+    } else this.publish(key, { ...state, loaded: false, error: undefined });
+  }
   evict(operation: OperationId, options: RequestOptions = {}) {
     const key = this.key(operation, options);
     if (this.queries.has(key)) return;
@@ -191,6 +199,13 @@ export class CoreApi {
   ) {
     for (const query of this.queries.values())
       if (
+        (operation ||
+          ![
+            "getWorkspaceGitChanges",
+            "getWorkspaceGitDiff",
+            "getSessionFileChanges",
+            "getRunChangeDiff",
+          ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
         (!scope ||
           (["run_id", "session_id"] as const).every((key) => {

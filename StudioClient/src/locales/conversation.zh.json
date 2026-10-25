@@ -218,5 +218,15 @@
   "Get Run Change Diff": "\u67e5\u770b\u4efb\u52a1\u6587\u4ef6\u5dee\u5f02",
   "Get Run Changes": "\u67e5\u770b\u4efb\u52a1\u6587\u4ef6\u53d8\u66f4",
   "Get Workspace Git Changes": "\u67e5\u770b Git \u5de5\u4f5c\u533a\u53d8\u66f4",
-  "Get Workspace Git Diff": "\u67e5\u770b Git \u6587\u4ef6\u5dee\u5f02"
+  "Get Workspace Git Diff": "\u67e5\u770b Git \u6587\u4ef6\u5dee\u5f02",
+  "The most recent task in this conversation that changed files.": "\u5f53\u524d\u4f1a\u8bdd\u6700\u8fd1\u4e00\u6b21\u5b9e\u9645\u4ea7\u751f\u6587\u4ef6\u53d8\u66f4\u7684\u4efb\u52a1\u3002",
+  "No task in this conversation has changed files yet.": "\u5f53\u524d\u4f1a\u8bdd\u8fd8\u6ca1\u6709\u4ea7\u751f\u6587\u4ef6\u53d8\u66f4\u7684\u4efb\u52a1\u3002",
+  "Changed files": "\u53d8\u66f4\u6587\u4ef6",
+  "Inspect recorded files": "\u67e5\u770b\u4fdd\u5b58\u7684\u6587\u4ef6",
+  "Live file updates are unavailable. You can still refresh manually.": "\u6587\u4ef6\u5b9e\u65f6\u66f4\u65b0\u6682\u4e0d\u53ef\u7528\uff0c\u4ecd\u53ef\u624b\u52a8\u5237\u65b0\u3002",
+  "Live file updates are unavailable.": "\u6587\u4ef6\u5b9e\u65f6\u66f4\u65b0\u6682\u4e0d\u53ef\u7528\u3002",
+  "Get Session File Changes": "\u67e5\u770b\u6700\u8fd1\u6709\u6587\u4ef6\u53d8\u66f4\u7684\u4efb\u52a1",
+  "Stream Workspace File Events": "\u89c2\u5bdf\u5de5\u4f5c\u533a\u6587\u4ef6\u53d8\u5316",
+  "Read the latest task with confirmed file changes": "\u8bfb\u53d6\u6700\u8fd1\u6709\u6587\u4ef6\u53d8\u66f4\u7684\u4efb\u52a1",
+  "Observe actual workspace file changes": "\u89c2\u5bdf\u5de5\u4f5c\u533a\u5b9e\u9645\u6587\u4ef6\u53d8\u5316"
 }

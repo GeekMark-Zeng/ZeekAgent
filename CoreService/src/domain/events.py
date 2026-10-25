@@ -34,6 +34,7 @@ EventName = Literal[
     "context.compressed",
     "memory.changed",
     "changeset.changed",
+    "files.changed",
     "artifact.created",
     "job.status",
     "process.status",

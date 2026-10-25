@@ -4,7 +4,8 @@ import asyncio
 from typing import Any, cast
 
 from pydantic import JsonValue
-from sqlalchemy import select
+from sqlalchemy import String, exists, func, or_, select
+from sqlalchemy import cast as sql_cast
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.change_view_diffs import MAX_INPUT_BYTES, text_preview
@@ -18,13 +19,55 @@ from zeekagent.domain.serialization import content_digest
 from zeekagent.persistence.artifact_tables import artifacts
 from zeekagent.persistence.conversation_tables import sessions
 from zeekagent.persistence.operation_tables import operations
+from zeekagent.persistence.resource_scope import require_session
 from zeekagent.persistence.run_repository import read_run
+from zeekagent.persistence.run_tables import runs
 
 
 class RunChangeViews:
     def __init__(self, service: ArtifactService) -> None:
         self.artifacts = service
         self.database = service.database
+
+    async def latest(
+        self, session_id: str, limit: int, offset: int, revision: str | None
+    ) -> RunChanges | None:
+        async with self.database.engine.connect() as connection:
+            session = await require_session(connection, session_id)
+            successful = exists(
+                select(operations.c.id).where(
+                    operations.c.run_id == runs.c.id,
+                    operations.c.status == "succeeded",
+                    operations.c.snapshot_json["execution_context"]["working_copy_id"].as_string()
+                    == session["working_copy_id"],
+                    func.json_array_length(
+                        operations.c.snapshot_json["normalized_action"]["changes"]
+                    )
+                    > 0,
+                )
+            )
+            historical = ~exists(select(operations.c.id).where(operations.c.run_id == runs.c.id))
+            identifiers = list(
+                await connection.scalars(
+                    select(runs.c.id)
+                    .where(
+                        runs.c.session_id == session_id,
+                        or_(
+                            successful,
+                            historical & sql_cast(runs.c.snapshot_json, String).contains('"files"'),
+                        ),
+                    )
+                    .order_by(runs.c.created_at.desc(), runs.c.id.desc())
+                )
+            )
+        for identifier in identifiers:
+            _, files, _, _, current = await self.recorded(identifier)
+            if files:
+                self.check_revision(revision, current)
+                return await self.overview(identifier, limit, offset, current)
+        if revision is not None:
+            self.check_revision(revision, "")
+        return None
 
     async def recorded(self, identifier: str) -> tuple[Run, list[dict[str, Any]], int, int, str]:
         async with self.database.engine.connect() as connection:

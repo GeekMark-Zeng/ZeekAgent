@@ -21,16 +21,16 @@ interface Continuation {
 export function useChangeOverview(
   source: ChangeSource,
   identifier: string,
-  runStatus: string,
+  ready = true,
 ) {
   const { api, connected, endpoint } = useClient();
   const visible = usePanelVisible();
-  const enabled = visible && connected && !!identifier;
+  const enabled = visible && connected && !!identifier && ready;
   const operation =
-    source === "git" ? "getWorkspaceGitChanges" : "getRunChanges";
+    source === "git" ? "getWorkspaceGitChanges" : "getSessionFileChanges";
   const options = useMemo<RequestOptions>(
     () => ({
-      path: { [source === "git" ? "workspace_id" : "run_id"]: identifier },
+      path: { [source === "git" ? "workspace_id" : "session_id"]: identifier },
       query: { limit: 200 },
     }),
     [source, identifier],
@@ -50,32 +50,12 @@ export function useChangeOverview(
       void api.read(operation, options, true).catch(() => {});
   }, [api, enabled, key, operation, options]);
 
-  useEffect(() => {
-    if (!enabled) return;
-    if (api.snapshot(key).loaded) refresh();
-    window.addEventListener("focus", refresh);
-    return () => {
+  useEffect(
+    () => () => {
       serial.current++;
-      window.removeEventListener("focus", refresh);
-      if (!api.snapshot(key).loading) api.evict(operation, options);
-    };
-  }, [api, enabled, scope, key, operation, options, refresh]);
-
-  const previous = useRef({ scope, runStatus });
-  useEffect(() => {
-    const old = previous.current;
-    previous.current = { scope, runStatus };
-    if (
-      enabled &&
-      source === "agent" &&
-      old.scope === scope &&
-      old.runStatus !== runStatus
-    ) {
-      serial.current++;
-      setExtra(undefined);
-      void api.read(operation, options, true).catch(() => {});
-    }
-  }, [api, enabled, scope, source, runStatus, operation, options]);
+    },
+    [scope],
+  );
 
   const continuation =
     extra?.scope === scope && extra.base === query.data ? extra : undefined;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { RequestOptions } from "../../bridge/channel-client";
 import { highlightCode, languageForPath } from "../../code-format";
 import { useTranslation } from "../../i18n";
@@ -61,11 +61,18 @@ export function FileChangeDetails({
   const [result, setResult] = useState<{
     key: string;
     observation: unknown;
-    data?: RecordValue;
     error?: string;
   }>();
   const [lineLimit, setLineLimit] = useState(400);
   const [snapshots, setSnapshots] = useState(false);
+  const requested = useRef<{ key: string; observation: unknown }>(undefined);
+  useEffect(
+    () => () => {
+      if (!api.snapshot(api.key(operation, options)).loading)
+        api.evict(operation, options);
+    },
+    [api, key, operation, options],
+  );
   const query = useQuery(
     operation,
     options,
@@ -75,11 +82,15 @@ export function FileChangeDetails({
     if (!visible || !connected || refreshing) return;
     let disposed = false;
     setLineLimit(400);
+    const unchanged =
+      requested.current?.key === key &&
+      requested.current.observation === observation;
+    requested.current = { key, observation };
     void api
       .read(
         operation,
         options,
-        api.snapshot(api.key(operation, options)).loaded,
+        !unchanged && api.snapshot(api.key(operation, options)).loaded,
       )
       .then((value) => {
         if (
@@ -96,15 +107,9 @@ export function FileChangeDetails({
             observation,
             error: failure instanceof Error ? failure.message : String(failure),
           });
-      })
-      .finally(() => {
-        if (disposed && !api.snapshot(api.key(operation, options)).loading)
-          api.evict(operation, options);
       });
     return () => {
       disposed = true;
-      if (!api.snapshot(api.key(operation, options)).loading)
-        api.evict(operation, options);
     };
   }, [
     api,
@@ -133,12 +138,6 @@ export function FileChangeDetails({
       <header className="diff-header">
         <Glyph name="file" size={15} />
         <span data-no-i18n>{path}</span>
-        {source === "agent" &&
-          (!!file.before_artifact_id || !!file.after_artifact_id) && (
-            <Button onClick={() => setSnapshots(true)}>
-              {t("View snapshots")}
-            </Button>
-          )}
       </header>
       {error ? (
         <div className="change-preview-notice" role="alert">
@@ -156,6 +155,15 @@ export function FileChangeDetails({
               {t(omissions[reason] || "No text preview available.")}
             </p>
           )}
+          {source === "agent" &&
+            !!reason &&
+            reason !== "metadata_only" &&
+            reason !== "snapshot_unavailable" &&
+            (!!file.before_artifact_id || !!file.after_artifact_id) && (
+              <Button onClick={() => setSnapshots(true)}>
+                {t("Inspect recorded files")}
+              </Button>
+            )}
           {diff ? (
             <div className="diff-code" data-no-i18n>
               {lines

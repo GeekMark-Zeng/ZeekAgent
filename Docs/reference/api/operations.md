@@ -5,7 +5,7 @@ reviewed: 2026-10-19
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.91; 166 operations, 126 paths, 350 models.
+Generated from OpenAPI 1.0.0-rc.92; 168 operations, 128 paths, 352 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](single-execution.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -177,3 +177,5 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="getworkspacegitdiff"></a>getWorkspaceGitDiff | GET | `/api/v1/workspaces/{workspace_id}/git-diff` | Changes |
 | <a id="getrunchanges"></a>getRunChanges | GET | `/api/v1/runs/{run_id}/changes` | Changes |
 | <a id="getrunchangediff"></a>getRunChangeDiff | GET | `/api/v1/runs/{run_id}/change-diff` | Changes |
+| <a id="getsessionfilechanges"></a>getSessionFileChanges | GET | `/api/v1/sessions/{session_id}/file-changes` | Changes |
+| <a id="streamworkspacefileevents"></a>streamWorkspaceFileEvents | GET | `/api/v1/workspaces/{workspace_id}/file-events` | Changes |

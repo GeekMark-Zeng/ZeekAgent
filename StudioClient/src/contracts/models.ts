@@ -350,4 +350,6 @@ export interface Schemas {
   RecordedFileChange: import("./models/RecordedFileChange").RecordedFileChange;
   RunChanges: import("./models/RunChanges").RunChanges;
   WorkspaceGitChanges: import("./models/WorkspaceGitChanges").WorkspaceGitChanges;
+  FileChangeEventPayload: import("./models/FileChangeEventPayload").FileChangeEventPayload;
+  FileChangeEvent: import("./models/FileChangeEvent").FileChangeEvent;
 }

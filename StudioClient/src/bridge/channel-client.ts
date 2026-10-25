@@ -186,6 +186,7 @@ export async function configureConnection(
 }
 export function subscribe(
   scope: {
+    workspace_id?: string;
     session_id?: string;
     run_id?: string;
     after?: string;

@@ -837,3 +837,404 @@
             schema:
               type: string
               minLength: 1
+/api/v1/sessions/{session_id}/file-changes:
+  get:
+    tags:
+    - Changes
+    summary: Read the latest task with confirmed file changes
+    description: Select the newest run in this session with confirmed net workspace file changes. Read-only,
+      reverted and private-candidate-only runs do not replace the previous result. Returns null when no
+      run changed files. Use the returned run_id for recorded diffs, and revision for pagination. A newer
+      matching run invalidates an old pagination revision.
+    operationId: getSessionFileChanges
+    parameters:
+    - name: session_id
+      in: path
+      required: true
+      schema:
+        type: string
+        title: Session Id
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        maximum: 200
+        minimum: 1
+        default: 200
+        title: Limit
+    - name: offset
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+        title: Offset
+    - name: revision
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+          pattern: ^sha256:[a-f0-9]{64}$
+        - type: 'null'
+        title: Revision
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: ../openapi.yaml#/components/schemas/RunChanges
+              - type: 'null'
+              title: Response Getsessionfilechanges
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '400':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Bad Request
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '403':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Forbidden
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '404':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Not Found
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '409':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Conflict
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '410':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Gone
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '412':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Precondition Failed
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '413':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Request Entity Too Large
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '415':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Unsupported Media Type
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '422':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Unprocessable Entity
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '428':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Precondition Required
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '429':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Too Many Requests
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '500':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Internal Server Error
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '503':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Service Unavailable
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+/api/v1/workspaces/{workspace_id}/file-events:
+  get:
+    tags:
+    - Changes
+    summary: Observe actual workspace file changes
+    description: Read-only filesystem notifications for a registered workspace and relevant Git metadata.
+      The first workspace.watch_ready event means observation is active; subsequent workspace.files_changed
+      events invalidate views. No file contents or paths are transmitted. Notifications are not execution
+      history and are not replayable; reconnect requires a fresh view.
+    operationId: streamWorkspaceFileEvents
+    parameters:
+    - name: workspace_id
+      in: path
+      required: true
+      schema:
+        type: string
+        title: Workspace Id
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          text/event-stream:
+            schema:
+              type: string
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '400':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Bad Request
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '403':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Forbidden
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '404':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Not Found
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '409':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Conflict
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '410':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Gone
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '412':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Precondition Failed
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '413':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Request Entity Too Large
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '415':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Unsupported Media Type
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '422':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Unprocessable Entity
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '428':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Precondition Required
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '429':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Too Many Requests
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '500':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Internal Server Error
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '503':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Service Unavailable
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1

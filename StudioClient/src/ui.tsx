@@ -233,6 +233,7 @@ export function Button({
 export function IconButton({
   icon,
   label,
+  className = "",
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   icon: IconName;
@@ -241,7 +242,7 @@ export function IconButton({
   return (
     <Localized>
       <button
-        className="icon-button"
+        className={`icon-button ${className}`}
         aria-label={label}
         data-tooltip={label}
         aria-describedby="zeek-tooltip"

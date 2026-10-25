@@ -9,6 +9,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from zeekagent.application.approval_editing import editable_review
 from zeekagent.application.artifacts import ArtifactService
+from zeekagent.application.file_change_notifications import notify_file_change
 from zeekagent.application.jobs import job_event, job_row
 from zeekagent.application.operation_receipts import (
     prepare_resolution_artifacts,
@@ -75,6 +76,7 @@ async def save_operation(transaction: Transaction, current: Operation, **values:
             "claim_token": token,
         },
     )
+    await notify_file_change(transaction, current, updated)
     return updated
 
 

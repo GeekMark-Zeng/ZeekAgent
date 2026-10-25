@@ -52,6 +52,7 @@ export function OperationMenu({
         (!ids && groups?.includes(operation.group))) &&
       ![
         "streamEvents",
+        "streamWorkspaceFileEvents",
         "completeAuthorizationCallback",
         "searchMessages",
       ].includes(operation.id),

@@ -5,7 +5,7 @@ reviewed: 2026-10-19
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.91; 350 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.92; 352 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -3513,7 +3513,7 @@ Additional properties: true. Conditional definitions: none.
 
 One JSON data object inside an SSE frame. The transport remains text/event-stream, not a JSON array.
 
-Type: `(Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"])`.
+Type: `(Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"] \| Schemas["FileChangeEvent"])`.
 
 ## WorkspaceImportJobResult
 
@@ -4523,3 +4523,33 @@ Additional properties: false. Conditional definitions: none.
 | total | no | `number` | default: 0; minimum: 0 |
 | next_offset | no | `(number \| null)` |  |
 | checked_at | yes | `string` | format: "date-time" |
+
+## FileChangeEventPayload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| operation_id | yes | `Schemas["Id"]` |  |
+| workspace_id | yes | `(Schemas["Id"] \| null)` |  |
+| status | yes | `"succeeded" \| "unknown" \| "failed"` |  |
+
+## FileChangeEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"files.changed"` |  |
+| payload | yes | `Schemas["FileChangeEventPayload"]` |  |

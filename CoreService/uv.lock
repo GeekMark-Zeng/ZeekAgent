@@ -2132,6 +2132,7 @@ dependencies = [
     { name = "referencing" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "uvicorn" },
+    { name = "watchfiles" },
 ]
 
 [package.optional-dependencies]
@@ -2187,6 +2188,7 @@ requires-dist = [
     { name = "referencing", specifier = ">=0.36,<1" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.43,<3" },
     { name = "uvicorn", specifier = ">=0.35,<1" },
+    { name = "watchfiles", specifier = ">=1.2,<2" },
 ]
 provides-extras = ["brave", "sandbox"]
 

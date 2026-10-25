@@ -293,6 +293,30 @@ async function directory() {
   cleanup.push(() => rm(root, { recursive: true, force: true }));
   return root;
 }
+it("subscribes to workspace files without replaying a run cursor on reconnect", async () => {
+  const observed: { url: string | undefined; cursor: string | undefined }[] =
+    [];
+  const client = await server((req, res) => {
+    observed.push({
+      url: req.url,
+      cursor: req.headers["last-event-id"] as string | undefined,
+    });
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.end(
+      'id: ephemeral\ndata: {"type":"workspace.watch_ready","payload":{"workspace_id":"workspace"}}\n\n',
+    );
+  });
+  await subscribe(
+    client,
+    { subscription_id: randomUUID(), workspace_id: "workspace" },
+    signal(),
+    async (event) => event.type !== "stream_event" || observed.length < 2,
+  );
+  expect(observed).toEqual([
+    { url: "/api/v1/workspaces/workspace/file-events", cursor: undefined },
+    { url: "/api/v1/workspaces/workspace/file-events", cursor: undefined },
+  ]);
+});
 it("uploads actual bytes and multipart metadata through a streamed file", async () => {
   const root = await directory();
   const path = join(root, "sample.txt");

@@ -327,11 +327,12 @@ export class DesktopHost {
             "subscription_id",
             "session_id",
             "run_id",
+            "workspace_id",
             "after",
             "exclude_deltas",
           ].includes(key),
       ) ||
-      [input.session_id, input.run_id, input.after].some(
+      [input.session_id, input.run_id, input.workspace_id, input.after].some(
         (item) =>
           item != null &&
           (typeof item !== "string" ||
@@ -339,7 +340,12 @@ export class DesktopHost {
             /[\r\n\0]/.test(item)),
       ) ||
       (input.exclude_deltas != null &&
-        typeof input.exclude_deltas !== "boolean")
+        typeof input.exclude_deltas !== "boolean") ||
+      (input.workspace_id != null &&
+        (!input.workspace_id ||
+          input.session_id != null ||
+          input.run_id != null ||
+          input.after != null))
     )
       throw failure("invalid_ipc", "Invalid subscription scope.");
     const client = this.getClient();

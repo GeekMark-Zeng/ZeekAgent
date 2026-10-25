@@ -117,6 +117,25 @@ export default function App() {
     selectSession("");
     navigate("sessions");
   };
+  const heading = (
+    <div className="breadcrumb">
+      <CurrentWorkspace workspaces={workspaces.rows} />
+      <span className="slash" data-header-content>
+        /
+      </span>
+      <strong
+        data-no-i18n={page === "sessions" && !!selectedSessionId}
+        data-header-content
+      >
+        {page === "sessions"
+          ? nameOf(session.row) || "New session"
+          : page === "settings"
+            ? "Settings"
+            : resourceNav.find(([key]) => key === page)?.[2] ||
+              (page === "workflows" ? "Workflows" : "Activity")}
+      </strong>
+    </div>
+  );
   return (
     <Localized>
       <div
@@ -313,79 +332,48 @@ export default function App() {
                   onClick={explorer.toggle}
                 />
               )}
-              <CurrentWorkspace workspaces={workspaces.rows} />
-              <span className="slash" data-desktop-drag-region>
-                /
-              </span>
-              <strong
-                data-no-i18n={page === "sessions" && !!selectedSessionId}
-                data-desktop-drag-region
-              >
-                {page === "sessions"
-                  ? nameOf(session.row) || "New session"
-                  : page === "settings"
-                    ? "Settings"
-                    : resourceNav.find(([key]) => key === page)?.[2] ||
-                      (page === "workflows" ? "Workflows" : "Activity")}
-              </strong>
             </div>
-            <div className="topbar-controls" data-desktop-drag-region="false">
-              <button
-                className="service-status"
-                aria-label="Local service"
-                data-tooltip="Local service"
-                aria-describedby="zeek-tooltip"
-                onClick={() => client.setShowConnection(true)}
-              >
-                <span
-                  className={`status-dot ${client.connected ? "completed" : "paused"}`}
-                />
-                <span>
-                  Local service
-                  <small>
-                    {client.connecting
-                      ? "Connecting…"
-                      : client.connected
-                        ? "Connected"
-                        : "Disconnected"}
-                  </small>
-                </span>
-              </button>
-            </div>
+
             <WindowControls onError={notice} />
           </header>
           <div className="page-content">
-            <ViewErrorBoundary
-              resetKey={`${page}:${selectedSessionId}:${draftKey}`}
-            >
-              {page === "sessions" ? (
-                <ConversationPage
-                  draftKey={draftKey}
-                  onContextViewChange={setContextView}
-                />
-              ) : page === "settings" ? (
-                <SettingsPage
-                  theme={themePreference}
-                  setTheme={setTheme}
-                  category={settingsCategory}
-                  searchQuery={settingsQuery}
-                />
-              ) : page === "workflows" ? (
-                <Suspense
-                  fallback={
-                    <Localized>
-                      <p className="empty">Loading…</p>
-                    </Localized>
-                  }
-                >
-                  <WorkflowPage />
-                </Suspense>
-              ) : page === "activity" ? (
-                <ActivityPage />
-              ) : (
-                <ResourceLibrary kind={page} key={page} />
-              )}
-            </ViewErrorBoundary>
+            {page !== "sessions" && (
+              <div className="page-breadcrumb">{heading}</div>
+            )}
+            <div className="page-body">
+              <ViewErrorBoundary
+                resetKey={`${page}:${selectedSessionId}:${draftKey}`}
+              >
+                {page === "sessions" ? (
+                  <ConversationPage
+                    heading={heading}
+                    draftKey={draftKey}
+                    onContextViewChange={setContextView}
+                  />
+                ) : page === "settings" ? (
+                  <SettingsPage
+                    theme={themePreference}
+                    setTheme={setTheme}
+                    category={settingsCategory}
+                    searchQuery={settingsQuery}
+                  />
+                ) : page === "workflows" ? (
+                  <Suspense
+                    fallback={
+                      <Localized>
+                        <p className="empty">Loading…</p>
+                      </Localized>
+                    }
+                  >
+                    <WorkflowPage />
+                  </Suspense>
+                ) : page === "activity" ? (
+                  <ActivityPage />
+                ) : (
+                  <ResourceLibrary kind={page} key={page} />
+                )}
+              </ViewErrorBoundary>
+            </div>
           </div>
           <footer className="statusbar">
             <button
@@ -413,10 +401,27 @@ export default function App() {
               view={contextView}
             />
             <span className="statusbar-spacer" />
-            <span>Studio</span>
-            <span className="footer-note">
-              Tasks run in the background service
-            </span>
+            <button
+              className="service-status"
+              aria-label="Local service"
+              data-tooltip="Local service"
+              aria-describedby="zeek-tooltip"
+              onClick={() => client.setShowConnection(true)}
+            >
+              <span
+                className={`status-dot ${client.connected ? "completed" : "paused"}`}
+              />
+              <span>
+                Local service
+                <span className="connection-state">
+                  {client.connecting
+                    ? "Connecting…"
+                    : client.connected
+                      ? "Connected"
+                      : "Disconnected"}
+                </span>
+              </span>
+            </button>
             <OperationMenu groups={["Service", "Credentials", "Commands"]} />
           </footer>
         </main>

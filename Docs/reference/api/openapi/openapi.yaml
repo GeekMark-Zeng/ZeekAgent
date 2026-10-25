@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.91
+  version: 1.0.0-rc.92
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -316,6 +316,10 @@ paths:
     $ref: ./paths/change-views.yaml#/~1api~1v1~1runs~1{run_id}~1changes
   /api/v1/runs/{run_id}/change-diff:
     $ref: ./paths/change-views.yaml#/~1api~1v1~1runs~1{run_id}~1change-diff
+  /api/v1/sessions/{session_id}/file-changes:
+    $ref: ./paths/change-views.yaml#/~1api~1v1~1sessions~1{session_id}~1file-changes
+  /api/v1/workspaces/{workspace_id}/file-events:
+    $ref: ./paths/change-views.yaml#/~1api~1v1~1workspaces~1{workspace_id}~1file-events
 components:
   schemas:
     Id:
@@ -1018,6 +1022,10 @@ components:
       $ref: ./schemas/change-views.yaml#/RunChanges
     WorkspaceGitChanges:
       $ref: ./schemas/change-views.yaml#/WorkspaceGitChanges
+    FileChangeEventPayload:
+      $ref: ./schemas/events-2.yaml#/FileChangeEventPayload
+    FileChangeEvent:
+      $ref: ./schemas/events-2.yaml#/FileChangeEvent
   parameters:
     IfMatch:
       name: If-Match

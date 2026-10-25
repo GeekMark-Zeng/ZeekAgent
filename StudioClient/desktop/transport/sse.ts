@@ -7,6 +7,7 @@ export interface Subscription {
   subscription_id: string;
   session_id?: string;
   run_id?: string;
+  workspace_id?: string;
   after?: string;
   exclude_deltas?: boolean;
 }
@@ -98,7 +99,12 @@ export async function subscribe(
   while (!signal.aborted) {
     let problem: unknown;
     try {
-      const url = new URL("/api/v1/events", client.endpoint);
+      const url = new URL(
+        input.workspace_id
+          ? `/api/v1/workspaces/${encodeURIComponent(input.workspace_id)}/file-events`
+          : "/api/v1/events",
+        client.endpoint,
+      );
       if (input.session_id)
         url.searchParams.set("session_id", input.session_id);
       if (input.run_id) url.searchParams.set("run_id", input.run_id);
@@ -106,7 +112,7 @@ export async function subscribe(
         signal,
         headers: {
           accept: "text/event-stream",
-          ...(cursor ? { "Last-Event-ID": cursor } : {}),
+          ...(cursor && !input.workspace_id ? { "Last-Event-ID": cursor } : {}),
         },
       });
       try {

@@ -51,31 +51,26 @@ it("shows source file line numbers from unified diff hunks", async () => {
     { id: "copy", version: 1, status: "ready" },
   );
   context.api.set(
-    "listChangeSets",
-    { path: { copy_id: "copy" } },
-    { items: [{ id: "proposal", version: 1 }] },
-  );
-  context.api.set(
-    "getChangeSet",
-    { path: { changeset_id: "proposal" } },
-    { id: "proposal", version: 1 },
-  );
-  context.api.set(
-    "listChangeFiles",
-    { path: { changeset_id: "proposal" } },
-    { items: [{ id: "file", path: "sample.ts", diff_artifact_id: "diff" }] },
+    "getSessionFileChanges",
+    { path: { session_id: "s" }, query: { limit: 200 } },
+    {
+      run_id: "recorded",
+      revision: "revision",
+      files: [{ path: "sample.ts" }],
+      total: 1,
+    },
   );
   bridge.request.mockResolvedValue({
     status: 200,
     headers: {},
-    data: null,
-    body_base64: btoa("@@ -50,2 +50,2 @@\n-old\n+new\n same"),
+    data: { diff: "@@ -50,2 +50,2 @@\n-old\n+new\n same" },
   });
   render(
     <ClientTestContext value={context}>
       <ChangesPanel session={{ id: "s", working_copy_id: "copy" }} />
     </ClientTestContext>,
   );
+  fireEvent.click(screen.getByRole("tab", { name: t("Latest task") }));
   await waitFor(() =>
     expect(
       [
@@ -85,6 +80,10 @@ it("shows source file line numbers from unified diff hunks", async () => {
       ].map((node) => node.textContent),
     ).toEqual(["50", "50", "51"]),
   );
+  expect(bridge.request).toHaveBeenCalledWith("getRunChangeDiff", {
+    path: { run_id: "recorded" },
+    query: { path: "sample.ts", revision: "revision" },
+  });
 });
 it("addresses working-copy reads with the contract copy_id parameter", async () => {
   render(
@@ -92,13 +91,15 @@ it("addresses working-copy reads with the contract copy_id parameter", async () 
       <ChangesPanel session={{ id: "s", working_copy_id: "copy" }} />
     </ClientTestContext>,
   );
+  fireEvent.click(screen.getByRole("tab", { name: t("Latest task") }));
   await waitFor(() =>
     expect(bridge.request).toHaveBeenCalledWith("getWorkingCopy", {
       path: { copy_id: "copy" },
     }),
   );
-  expect(bridge.request).toHaveBeenCalledWith("listChangeSets", {
-    path: { copy_id: "copy" },
+  expect(bridge.request).toHaveBeenCalledWith("getSessionFileChanges", {
+    path: { session_id: "s" },
+    query: { limit: 200 },
   });
 });
 it("previews the selected checkpoint against its source run without undeclared body fields", async () => {

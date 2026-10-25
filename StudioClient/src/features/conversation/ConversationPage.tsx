@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { useQuery, useCurrentSession } from "../../state/queries";
 import { useClient } from "../../state/client-context";
@@ -43,9 +44,11 @@ import { contextAgentName } from "./context-owners";
 import type { ContextStatusView } from "./ContextStatus";
 
 export function ConversationPage({
+  heading,
   draftKey = "initial",
   onContextViewChange,
 }: {
+  heading?: ReactNode;
   draftKey?: string;
   onContextViewChange?: (view: ContextStatusView) => void;
 }) {
@@ -96,6 +99,7 @@ export function ConversationPage({
     );
   return (
     <SessionConversation
+      heading={heading}
       key={viewKey}
       draftKey={viewKey}
       session={session.row}
@@ -119,12 +123,14 @@ export function ConversationPage({
   );
 }
 function SessionConversation({
+  heading,
   session,
   draftKey,
   onSessionCreated,
   onContextViewChange,
   onWorkspaceSelected,
 }: {
+  heading?: ReactNode;
   session: RecordValue;
   draftKey: string;
   onSessionCreated: (session: RecordValue) => void;
@@ -335,6 +341,7 @@ function SessionConversation({
           toolbar={
             <Localized>
               <>
+                {heading}
                 <div className="actions">
                   <div
                     className="session-runtime-controls"
@@ -532,13 +539,7 @@ function SessionConversation({
             ),
             changes: (
               <div className="dock-changes-panel">
-                <ChangesPanel
-                  session={session}
-                  run={run}
-                  runId={runId}
-                  resolvingRun={!!selectedSessionId && !runResolved && !runId}
-                  runError={runLookupError}
-                />
+                <ChangesPanel session={session} />
               </div>
             ),
             context: (

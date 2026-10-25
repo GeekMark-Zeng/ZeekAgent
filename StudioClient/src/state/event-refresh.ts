@@ -71,6 +71,7 @@ const operations: Record<string, OperationId[]> = {
 };
 
 export class EventRefresh {
+  private changedSessions = new Set<string>();
   private states = new Map<string, unknown>();
   private pending = new Map<
     string,
@@ -80,6 +81,11 @@ export class EventRefresh {
   constructor(private readonly api: CoreApi) {}
   accept(event: ServiceEvent) {
     if (event.type.endsWith(".delta")) return;
+    if (event.type === "files.changed") {
+      if (event.session_id) this.changedSessions.add(event.session_id);
+      if (!this.timer) this.timer = setTimeout(() => this.flush(), 250);
+      return;
+    }
     if (event.type === "run.status" && event.run_id) {
       const state = `${event.payload.status}:${event.payload.awaiting_children === true}`;
       if (this.states.get(event.run_id) === state) return;
@@ -102,6 +108,12 @@ export class EventRefresh {
   }
   private flush() {
     this.timer = undefined;
+    for (const sessionId of this.changedSessions)
+      this.api.invalidate("getSessionFileChanges", {
+        path: { session_id: sessionId },
+        query: { limit: 200 },
+      });
+    this.changedSessions.clear();
     const pending = [...this.pending.values()];
     this.pending.clear();
     if (pending.some((item) => !item.operation)) this.api.refresh();
@@ -112,6 +124,7 @@ export class EventRefresh {
   dispose() {
     clearTimeout(this.timer);
     this.pending.clear();
+    this.changedSessions.clear();
     this.states.clear();
   }
 }

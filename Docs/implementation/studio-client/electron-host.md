@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-25
+reviewed: 2026-10-26
 ---
 
 # Electron 桌面宿主的实现与边界
@@ -11,7 +11,7 @@ reviewed: 2026-10-25
 
 React 组件、CSS、字体、图标、会话状态投影与工作流编辑器继续原位复用。唯一桌面边界是 `window.zeekDesktop`：沙箱 preload 暴露具名方法，TypeScript 宿主执行 HTTP/SSE、原生对话框、文件传输、SDK 操作和窗口控制。renderer 不获得 Node、任意 IPC、磁盘写入或任意 URL 请求能力。
 
-CoreService 仍负责 Agent、动态子任务、权限、文件归属、隔离、质量门禁、凭据、数据库和检查点。本次没有修改 `CoreService/` 源码、OpenAPI 或数据格式，也没有清空开发数据。浏览器工具仍由独立服务的 Playwright SDK / WebView2 实现；Electron 的 Chromium 是客户端渲染引擎，两者职责不同。
+CoreService 仍负责 Agent、动态子任务、权限、文件归属、隔离、质量门禁、凭据、数据库和检查点。桌面迁移本身未修改服务源码、OpenAPI 或数据格式，也没有清空开发数据；迁移后新增的[只读变更视图及通知](workspace-changes.md)通过公开 HTTP/SSE 接口提供，不将业务实现移入桌面。浏览器工具仍由独立服务的 Playwright SDK / WebView2 实现；Electron 的 Chromium 是客户端渲染引擎，两者职责不同。
 
 ```mermaid
 flowchart LR
@@ -37,7 +37,13 @@ flowchart LR
 | `StudioClient/sidecar` | 桌面专属 Python 启动监督与进程诊断；不是服务业务层 |
 | `StudioClient/src/bridge` | 保持 React 业务调用接口，接入新 bridge |
 
-宿主和 renderer 共用 `src/contracts`，不再生成第二份操作目录。当前仍是 162 个操作、345 个模型、66 个请求校验器。
+宿主和 renderer 共用 `src/contracts`，不再生成第二份操作目录。当前为 168 个操作、352 个模型、66 个请求校验器。
+
+## 窗口内容布局
+
+顶部拖动栏仅保留侧栏开关和最小化、最大化／还原、关闭控件。三个窗口控件按标题栏高度形成近似正方形，继续使用受限的原生窗口命令，拖动区域不覆盖按钮。
+
+工作区与会话标题位于下一行工具栏左侧，设置等页面同样在内容区上方展示路径。服务连接状态放在底部状态栏右侧，替代旧的「Studio / 任务由后台服务执行」文本，点击仍打开同一个连接管理界面。连接中、已连接和断开状态及双语显示保持原有语义。
 
 ## 安全与事件交付
 

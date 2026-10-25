@@ -5,6 +5,8 @@ import { useQuery } from "../../state/queries";
 import { number, text, type RecordValue } from "../../state/records";
 import { Badge, Button, Glyph, IconButton } from "../../ui";
 import { usePanelVisible } from "../docking/panel-visibility";
+import { ChangedFileTree } from "./ChangedFileTree";
+import { useWorkspaceFileEvents } from "./use-workspace-file-events";
 import { FileChangeDetails } from "./FileChangeDetails";
 import { WorkingCopyNotice } from "./WorkingCopyNotice";
 import {
@@ -21,19 +23,7 @@ const groups = [
   { area: "untracked", label: "Untracked" },
 ];
 
-export function ChangesPanel({
-  session,
-  run = {},
-  runId = "",
-  resolvingRun = false,
-  runError = "",
-}: {
-  session: RecordValue;
-  run?: RecordValue;
-  runId?: string;
-  resolvingRun?: boolean;
-  runError?: string;
-}) {
+export function ChangesPanel({ session }: { session: RecordValue }) {
   const t = useTranslation();
   const context = useClient();
   const visible = usePanelVisible();
@@ -42,9 +32,13 @@ export function ChangesPanel({
   const [selection, setSelection] = useState("");
   const workspace =
     text(session.workspace_id) || (!session.id ? context.workspaceId : "");
-  const latestRun = runId || text(run.id) || text(session.active_run_id);
-  const identifier = source === "git" ? workspace : latestRun;
-  const overview = useChangeOverview(source, identifier, text(run.status));
+  const observation = useWorkspaceFileEvents(workspace);
+  const identifier = source === "git" ? workspace : text(session.id);
+  const overview = useChangeOverview(
+    source,
+    identifier,
+    source !== "git" || observation.ready,
+  );
   const copyId = text(session.working_copy_id);
   const copy = useQuery(
     "getWorkingCopy",
@@ -55,8 +49,7 @@ export function ChangesPanel({
     overview.files.find(
       (file) => `${source}:${identifier}:${changeFileKey(file)}` === selection,
     ) ?? overview.files[0];
-  const waiting = source === "agent" && resolvingRun;
-  const error = overview.error?.message || (source === "agent" ? runError : "");
+  const error = overview.error?.message;
   const empty = (title: string, description?: string) => (
     <div className="changes-panel-empty">
       <div className="changes-panel-empty-icon" aria-hidden="true">
@@ -127,7 +120,7 @@ export function ChangesPanel({
               {t(
                 source === "git"
                   ? "Current workspace, including staged and untracked files."
-                  : "Recorded changes from this conversation's latest run.",
+                  : "The most recent task in this conversation that changed files.",
               )}
             </p>
             {source === "git" && overview.row.state === "ready" && (
@@ -149,6 +142,13 @@ export function ChangesPanel({
             onClick={overview.refresh}
           />
         </header>
+        {observation.error && (
+          <p className="change-state-notice" role="status">
+            {t(
+              "Live file updates are unavailable. You can still refresh manually.",
+            )}
+          </p>
+        )}
         {source === "agent" && (
           <WorkingCopyNotice
             copyId={copyId}
@@ -172,8 +172,6 @@ export function ChangesPanel({
         )}
         {!context.connected ? (
           empty("Connect to CoreService to view changes.")
-        ) : waiting ? (
-          empty("Finding the latest task…")
         ) : error ? (
           <div className="change-state-notice" role="alert">
             <p>{t(error)}</p>
@@ -196,11 +194,14 @@ export function ChangesPanel({
           empty(
             source === "git"
               ? "Your working tree is clean."
-              : "No confirmed file changes in this task.",
+              : "No task in this conversation has changed files yet.",
           )
         ) : (
-          <>
-            <div className="change-file-list">
+          <div className="change-review-layout">
+            <aside
+              className="change-tree-sidebar"
+              aria-label={t("Changed files")}
+            >
               {(source === "git" ? groups : [{ area: "", label: "Files" }]).map(
                 (group) => {
                   const files = overview.files.filter(
@@ -208,52 +209,18 @@ export function ChangesPanel({
                   );
                   if (!files.length) return null;
                   return (
-                    <section
-                      className="change-file-group"
-                      key={group.area}
-                      aria-label={t(group.label)}
-                    >
-                      <h4>
-                        {t(group.label)}
-                        <span>{files.length}</span>
-                      </h4>
-                      {files.map((file) => (
-                        <button
-                          key={changeFileKey(file)}
-                          type="button"
-                          aria-label={
-                            source === "git"
-                              ? `${t(group.label)}: ${text(file.path)}`
-                              : text(file.path)
-                          }
-                          aria-pressed={
-                            selected &&
-                            changeFileKey(selected) === changeFileKey(file)
-                          }
-                          onClick={() =>
-                            setSelection(
-                              `${source}:${identifier}:${changeFileKey(file)}`,
-                            )
-                          }
-                        >
-                          <Glyph name="file" size={15} />
-                          <span className="change-file-path" data-no-i18n>
-                            {text(file.path)}
-                          </span>
-                          <span className="change-line-stats" data-no-i18n>
-                            {typeof file.added_lines === "number" &&
-                            typeof file.deleted_lines === "number" ? (
-                              <>
-                                <em>+{file.added_lines}</em>
-                                <b>-{file.deleted_lines}</b>
-                              </>
-                            ) : (
-                              <span>—</span>
-                            )}
-                          </span>
-                        </button>
-                      ))}
-                    </section>
+                    <ChangedFileTree
+                      key={`${source}:${identifier}:${group.area}`}
+                      files={files}
+                      label={group.label}
+                      area={group.area}
+                      selected={selected}
+                      onSelect={(file) =>
+                        setSelection(
+                          `${source}:${identifier}:${changeFileKey(file)}`,
+                        )
+                      }
+                    />
                   );
                 },
               )}
@@ -270,12 +237,14 @@ export function ChangesPanel({
                   {t(overview.moreLoading ? "Loading…" : "Load more changes")}
                 </Button>
               )}
-            </div>
+            </aside>
             {selected && (
               <FileChangeDetails
                 key={`${source}:${identifier}:${changeFileKey(selected)}`}
                 source={source}
-                identifier={identifier}
+                identifier={
+                  source === "git" ? identifier : text(overview.row.run_id)
+                }
                 file={selected}
                 revision={text(overview.row.revision)}
                 observation={overview.data}
@@ -283,7 +252,7 @@ export function ChangesPanel({
                 onRefresh={overview.refresh}
               />
             )}
-          </>
+          </div>
         )}
       </div>
     </section>

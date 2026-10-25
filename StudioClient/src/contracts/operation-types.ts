@@ -167,5 +167,7 @@ export interface Operations {
   getWorkspaceGitDiff: { path: { "workspace_id": string }; query: { "path": string; "area": "staged" | "unstaged" | "untracked" | "conflicted"; "revision"?: (string | null) }; body: never; response: Schemas["FileChangePreview"] };
   getRunChanges: { path: { "run_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: Schemas["RunChanges"] };
   getRunChangeDiff: { path: { "run_id": string }; query: { "path": string; "revision"?: (string | null) }; body: never; response: Schemas["FileChangePreview"] };
+  getSessionFileChanges: { path: { "session_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: (Schemas["RunChanges"] | null) };
+  streamWorkspaceFileEvents: { path: { "workspace_id": string }; query: {  }; body: never; response: unknown };
 }
 export type OperationId = keyof Operations;

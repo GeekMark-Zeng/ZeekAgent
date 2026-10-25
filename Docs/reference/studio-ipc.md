@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-25
+reviewed: 2026-10-26
 ---
 
 # Studio 桌面桥接协议
@@ -37,6 +37,8 @@ reviewed: 2026-10-25
 SSE 的 `stream_state` 为 connected/reconnecting/reset_required/failed/closed。保留 UTF-8 分片、BOM、CR/LF/CRLF、多行 data、心跳与签名游标。默认退避从 500 ms 开始、上界 10 秒。410 要求重取冻结快照再恢复，不能跳过历史。
 
 交付确认包含独立 epoch 和 sequence，每次最多一个未确认事件，15 秒消费超时明确进入恢复。`exclude_deltas` 过滤展示而不破坏签名游标推进。取消订阅不会取消业务 Run。
+
+`subscribe` 还支持独立的 `workspace_id` 文件通知作用域，与 `session_id`、`run_id` 和 `after` 互斥。宿主将其映射到声明的 `/workspaces/{workspace_id}/file-events`；重新连接不发送业务 `Last-Event-ID`，收到 `workspace.watch_ready` 后同步视图。`workspace.files_changed` 只使 Git 视图失效，不充当执行成功、历史回放或权限授权的证据；所有既有消息确认和背压边界保持不变。
 
 普通 HTTP 响应上限 32 MiB，单个 SSE 帧上限 4 MiB；连接 5 秒，普通请求总/读取 60 秒，首条消息创建 90 秒。大文件走流式上传/下载，下载通过长度和 SHA-256 校验后才替换原目标。
 

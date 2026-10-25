@@ -62,7 +62,8 @@ UsageEventPayload:
       anyOf:
       - type: string
       - type: 'null'
-      description: Configured model used by this attempt; null for non-model attempts or unavailable model metadata.
+      description: Configured model used by this attempt; null for non-model attempts or unavailable model
+        metadata.
     usage_record_id:
       $ref: ../openapi.yaml#/components/schemas/Id
     usage:
@@ -906,4 +907,87 @@ ServerEvent:
   - $ref: ../openapi.yaml#/components/schemas/McpStatusEvent
   - $ref: ../openapi.yaml#/components/schemas/ConfigurationEvent
   - $ref: ../openapi.yaml#/components/schemas/WorkflowNodeEvent
-  description: One JSON data object inside an SSE frame. The transport remains text/event-stream, not a JSON array.
+  - $ref: ../openapi.yaml#/components/schemas/FileChangeEvent
+  description: One JSON data object inside an SSE frame. The transport remains text/event-stream, not
+    a JSON array.
+FileChangeEventPayload:
+  type: object
+  properties:
+    operation_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    workspace_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    status:
+      type: string
+      enum:
+      - succeeded
+      - unknown
+      - failed
+  required:
+  - operation_id
+  - workspace_id
+  - status
+  additionalProperties: false
+FileChangeEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - files.changed
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/FileChangeEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true

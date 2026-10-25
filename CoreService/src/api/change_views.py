@@ -90,6 +90,29 @@ async def run_changes(
 
 
 @router.get(
+    "/sessions/{session_id}/file-changes",
+    operation_id="getSessionFileChanges",
+    summary="Read the latest task with confirmed file changes",
+    description="Select the newest run in this session with confirmed net workspace file changes. "
+    "Read-only, reverted and private-candidate-only runs do not replace the previous result. "
+    "Returns null when no run changed files. Use the returned run_id for recorded diffs, and "
+    "revision for pagination. A newer matching run invalidates an old pagination revision.",
+)
+async def session_file_changes(
+    session_id: str,
+    request: Request,
+    response: Response,
+    limit: Limit = 200,
+    offset: Offset = 0,
+    revision: Digest | None = None,
+) -> RunChanges | None:
+    response.headers["Cache-Control"] = "no-store"
+    return await RunChangeViews(request.app.state.artifacts).latest(
+        session_id, limit, offset, revision
+    )
+
+
+@router.get(
     "/runs/{run_id}/change-diff",
     operation_id="getRunChangeDiff",
     summary="Preview a task file from recorded before and after snapshots",

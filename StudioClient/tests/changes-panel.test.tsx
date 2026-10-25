@@ -9,12 +9,18 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { EventRefresh } from "../src/state/event-refresh";
+import type { ServiceEvent } from "../src/bridge/protocol";
 import { ChangesPanel } from "../src/features/changes/ChangesPanel";
 import { PanelVisibility } from "../src/features/docking/panel-visibility";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
-const bridge = vi.hoisted(() => ({ request: vi.fn(), downloadFile: vi.fn() }));
+const bridge = vi.hoisted(() => ({
+  request: vi.fn(),
+  downloadFile: vi.fn(),
+  subscribe: vi.fn(),
+}));
 vi.mock("../src/bridge/channel-client", () => bridge);
 
 const gitFiles = [
@@ -36,6 +42,18 @@ const gitFiles = [
 const response = (data: unknown) => ({ status: 200, headers: {}, data });
 
 beforeEach(() => {
+  bridge.subscribe.mockImplementation((_scope, callback) => {
+    queueMicrotask(() =>
+      callback({
+        type: "stream_event",
+        event: {
+          type: "workspace.watch_ready",
+          payload: { workspace_id: _scope.workspace_id },
+        },
+      }),
+    );
+    return () => {};
+  });
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -56,9 +74,9 @@ beforeEach(() => {
         path: options.query.path,
         diff: `@@ -1 +1 @@\n-old\n+${options.query.area}\n`,
       });
-    if (operation === "getRunChanges")
+    if (operation === "getSessionFileChanges")
       return response({
-        run_id: options.path.run_id,
+        run_id: "r1",
         session_id: "s1",
         status: "succeeded",
         revision: "task-1",
@@ -85,8 +103,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function setup() {
-  const context = clientContext({ workspaceId: "w1" });
+function setup(context = clientContext({ workspaceId: "w1" })) {
   const show = (
     workspace = "w1",
     run = "r1",
@@ -97,9 +114,7 @@ function setup() {
       <ClientTestContext value={context}>
         <PanelVisibility.Provider value={visible}>
           <ChangesPanel
-            session={{ id: "s1", workspace_id: workspace }}
-            runId={run}
-            run={{ id: run, status }}
+            session={{ id: "s1", workspace_id: workspace, active_run_id: run }}
           />
         </PanelVisibility.Provider>
       </ClientTestContext>
@@ -117,31 +132,35 @@ it("switches between live Git areas and only the latest task's recorded files", 
   expect(
     await screen.findByRole("tab", { name: "Git workspace", selected: true }),
   ).toBeTruthy();
-  const staged = await screen.findByRole("button", { name: "Staged: game.js" });
+  const staged = await screen.findByRole("treeitem", {
+    name: "Staged: game.js",
+  });
   fireEvent.click(staged);
   await waitFor(() =>
     expect(
       screen.getByRole("region", { name: "File diff" }).textContent,
     ).toContain("+staged"),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Unstaged: game.js" }));
+  fireEvent.click(screen.getByRole("treeitem", { name: "Unstaged: game.js" }));
   await waitFor(() =>
     expect(
       screen.getByRole("region", { name: "File diff" }).textContent,
     ).toContain("+unstaged"),
   );
   fireEvent.click(screen.getByRole("tab", { name: "Latest task" }));
-  expect(await screen.findByRole("button", { name: "task.js" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Staged: game.js" })).toBeNull();
+  expect(await screen.findByRole("treeitem", { name: "task.js" })).toBeTruthy();
+  expect(
+    screen.queryByRole("treeitem", { name: "Staged: game.js" }),
+  ).toBeNull();
   await waitFor(() =>
     expect(
       screen.getByRole("region", { name: "File diff" }).textContent,
     ).toContain("+recorded task bytes"),
   );
   expect(bridge.request).toHaveBeenCalledWith(
-    "getRunChanges",
+    "getSessionFileChanges",
     expect.objectContaining({
-      path: { run_id: "r1" },
+      path: { session_id: "s1" },
     }),
   );
   expect(
@@ -149,6 +168,12 @@ it("switches between live Git areas and only the latest task's recorded files", 
       ([operation]) => operation === "createChangeSet",
     ),
   ).toBe(false);
+  for (const name of [
+    "Capture changes",
+    "Review changes",
+    "Apply accepted files",
+  ])
+    expect(screen.queryByRole("button", { name })).toBeNull();
 });
 
 it("does not show a late diff from another workspace", async () => {
@@ -166,7 +191,7 @@ it("does not show a late diff from another workspace", async () => {
     return original(operation, options);
   });
   const { update } = setup();
-  await screen.findByRole("button", { name: "Staged: game.js" });
+  await screen.findByRole("treeitem", { name: "Staged: game.js" });
   await waitFor(() =>
     expect(
       bridge.request.mock.calls.some(
@@ -212,11 +237,11 @@ it("explains a non-Git directory while preserving access to task changes", async
   );
 });
 
-it("refreshes task changes when the task reaches its terminal state", async () => {
+it("refreshes task changes after a confirmed file effect", async () => {
   let complete = false;
   const original = bridge.request.getMockImplementation()!;
   bridge.request.mockImplementation(async (operation, options) =>
-    operation === "getRunChanges" && !complete
+    operation === "getSessionFileChanges" && !complete
       ? response({
           run_id: "r1",
           session_id: "s1",
@@ -227,12 +252,20 @@ it("refreshes task changes when the task reaches its terminal state", async () =
         })
       : original(operation, options),
   );
-  const { update } = setup();
+  const { update, context } = setup();
   update("w1", "r1", "running");
   fireEvent.click(screen.getByRole("tab", { name: "Latest task" }));
-  await screen.findByText("No confirmed file changes in this task.");
+  await screen.findByText(
+    "No task in this conversation has changed files yet.",
+  );
   complete = true;
-  update("w1", "r1", "succeeded");
+  act(() =>
+    new EventRefresh(context.api).accept({
+      type: "files.changed",
+      session_id: "s1",
+      payload: {},
+    } as ServiceEvent),
+  );
   await waitFor(() =>
     expect(
       screen.getByRole("region", { name: "File diff" }).textContent,
@@ -243,7 +276,7 @@ it("refreshes task changes when the task reaches its terminal state", async () =
 it("marks unknown operations and unavailable previews without claiming there are no changes", async () => {
   const original = bridge.request.getMockImplementation()!;
   bridge.request.mockImplementation(async (operation, options) => {
-    if (operation === "getRunChanges")
+    if (operation === "getSessionFileChanges")
       return response({
         run_id: "r1",
         session_id: "s1",
@@ -272,7 +305,7 @@ it("marks unknown operations and unavailable previews without claiming there are
     await screen.findByText("Binary content has no text diff."),
   ).toBeTruthy();
   expect(
-    screen.queryByText("No confirmed file changes in this task."),
+    screen.queryByText("No task in this conversation has changed files yet."),
   ).toBeNull();
 });
 
@@ -303,18 +336,148 @@ it("rejects a continuation from a different listing revision", async () => {
   expect(screen.queryByText("unexpected.js")).toBeNull();
 });
 
-it("stops focus refreshes while the changes panel is hidden", async () => {
+it("preserves loaded changes when the window gains focus or the panel is reopened", async () => {
   const { update } = setup();
-  await screen.findByRole("button", { name: "Staged: game.js" });
-  update("w1", "r1", "succeeded", false);
+  await screen.findByRole("treeitem", { name: "Staged: game.js" });
+  await waitFor(() =>
+    expect(
+      screen.getByRole("region", { name: "File diff" }).textContent,
+    ).toContain("+staged"),
+  );
   const count = bridge.request.mock.calls.length;
   fireEvent.focus(window);
   await act(async () => {});
-  expect(bridge.request.mock.calls.length).toBe(count);
+  update("w1", "r1", "succeeded", false);
+  fireEvent.focus(window);
+  await act(async () => {});
   update("w1", "r1", "succeeded", true);
-  await waitFor(() =>
-    expect(bridge.request.mock.calls.length).toBeGreaterThan(count),
+  await act(async () => {});
+  expect(bridge.request.mock.calls.length).toBe(count);
+});
+
+it("renders changed files as expandable directory trees", async () => {
+  const original = bridge.request.getMockImplementation()!;
+  bridge.request.mockImplementation(async (operation, options) =>
+    operation === "getWorkspaceGitChanges"
+      ? response({
+          state: "ready",
+          revision: "git-tree",
+          files: [
+            { path: "game/src/rules.js", area: "unstaged" },
+            { path: "game/tests/rules.test.js", area: "unstaged" },
+          ],
+          total: 2,
+        })
+      : original(operation, options),
   );
+  setup();
+  const tree = await screen.findByRole("tree", { name: "Unstaged" });
+  const folder = within(tree).getByRole("treeitem", { name: "game/" });
+  expect(folder.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(folder);
+  expect(
+    within(tree).queryByRole("treeitem", {
+      name: "Unstaged: game/src/rules.js",
+    }),
+  ).toBeNull();
+  fireEvent.click(folder);
+  fireEvent.click(
+    within(tree).getByRole("treeitem", { name: "Unstaged: game/src/rules.js" }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("region", { name: "File diff" }).textContent,
+    ).toContain("game/src/rules.js"),
+  );
+  expect(within(tree).queryByText("unchanged.js")).toBeNull();
+});
+
+it("does not show a snapshot action for an ordinary text diff", async () => {
+  const original = bridge.request.getMockImplementation()!;
+  bridge.request.mockImplementation(async (operation, options) =>
+    operation === "getSessionFileChanges"
+      ? response({
+          run_id: "r1",
+          revision: "task-1",
+          files: [{ path: "task.js", after_artifact_id: "a1" }],
+          total: 1,
+        })
+      : original(operation, options),
+  );
+  setup();
+  fireEvent.click(screen.getByRole("tab", { name: "Latest task" }));
+  await waitFor(() =>
+    expect(
+      screen.getByRole("region", { name: "File diff" }).textContent,
+    ).toContain("+recorded task bytes"),
+  );
+  expect(screen.queryByRole("button", { name: "View snapshots" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Inspect recorded files" }),
+  ).toBeNull();
+});
+
+it("refreshes on file notifications and defers hidden reads until the panel is visible", async () => {
+  const { update } = setup();
+  await screen.findByRole("treeitem", { name: "Staged: game.js" });
+  const count = () =>
+    bridge.request.mock.calls.filter(
+      ([operation]) => operation === "getWorkspaceGitChanges",
+    ).length;
+  const initial = count();
+  const deliver = bridge.subscribe.mock.calls[0][1];
+  await act(async () => {
+    for (let i = 0; i < 3; i++)
+      deliver({
+        type: "stream_event",
+        event: {
+          type: "workspace.files_changed",
+          payload: { workspace_id: "w1" },
+        },
+      });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  });
+  expect(count()).toBe(initial + 1);
+  update("w1", "r1", "succeeded", false);
+  await act(async () => {
+    deliver({
+      type: "stream_event",
+      event: {
+        type: "workspace.files_changed",
+        payload: { workspace_id: "w1" },
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  });
+  expect(count()).toBe(initial + 1);
+  update("w1", "r1", "succeeded", true);
+  await waitFor(() => expect(count()).toBe(initial + 2));
+  expect(bridge.subscribe).toHaveBeenCalledTimes(1);
+});
+
+it("resynchronizes cached files when starting a new workspace observer", async () => {
+  const context = clientContext({ workspaceId: "w1" });
+  context.api.set(
+    "getWorkspaceGitChanges",
+    { path: { workspace_id: "w1" }, query: { limit: 200 } },
+    {
+      workspace_id: "w1",
+      state: "ready",
+      revision: "old",
+      files: [{ path: "old.js", area: "staged" }],
+      total: 1,
+    },
+  );
+  setup(context);
+  expect(
+    await screen.findByRole("treeitem", { name: "Staged: game.js" }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("treeitem", { name: "Staged: old.js" })).toBeNull();
+  expect(
+    bridge.request.mock.calls.filter(
+      ([operation]) => operation === "getWorkspaceGitChanges",
+    ),
+  ).toHaveLength(1);
 });
 
 it("supports keyboard switching between the two change sources", async () => {
@@ -349,7 +512,7 @@ it("finishes loading after the panel is hidden and reopened during its first req
     );
   });
   expect(
-    await screen.findByRole("button", { name: "Staged: game.js" }),
+    await screen.findByRole("treeitem", { name: "Staged: game.js" }),
   ).toBeTruthy();
 });
 
@@ -367,15 +530,15 @@ it("finishes a diff after switching away and back while the preview is loading",
     return original(operation, options);
   });
   setup();
-  await screen.findByRole("button", { name: "Staged: game.js" });
+  await screen.findByRole("treeitem", { name: "Staged: game.js" });
   await waitFor(() => expect(first).toBe(false));
-  fireEvent.click(screen.getByRole("button", { name: "Unstaged: game.js" }));
+  fireEvent.click(screen.getByRole("treeitem", { name: "Unstaged: game.js" }));
   await waitFor(() =>
     expect(
       screen.getByRole("region", { name: "File diff" }).textContent,
     ).toContain("+unstaged"),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Staged: game.js" }));
+  fireEvent.click(screen.getByRole("treeitem", { name: "Staged: game.js" }));
   await act(async () => {
     finish(response({ path: "game.js", diff: "@@ -1 +1 @@\n-old\n+staged\n" }));
   });
