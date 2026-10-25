@@ -174,16 +174,6 @@
 .modal .form-grid {
   align-items: start;
 }
-.topbar-controls {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-@media (max-width: 950px) {
-  .topbar-controls {
-    gap: 5px;
-  }
-}
 .resource-page > .resource-toolbar {
   padding: 4px 32px 24px;
   margin: 0;

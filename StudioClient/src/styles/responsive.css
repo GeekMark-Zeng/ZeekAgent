@@ -21,9 +21,6 @@
   }
 }
 @media (min-width: 1700px) {
-  .app {
-    grid-template-columns: 68px 250px minmax(0, 1fr);
-  }
   .message-scroll {
     padding: 27px 28px;
   }
@@ -46,23 +43,11 @@
   }
 }
 @media (max-width: 1200px) {
-  .app {
-    grid-template-columns: 57px 195px minmax(0, 1fr);
-  }
-  .app.explorer-hidden {
-    grid-template-columns: 57px minmax(0, 1fr);
-  }
   .conversation-body {
     grid-template-columns: minmax(345px, 1fr) minmax(280px, 0.9fr);
   }
   .resource-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .service-status {
-    display: none;
-  }
-  .wordmark span {
-    display: none;
   }
   .section-title {
     padding: 27px 24px;
@@ -109,9 +94,6 @@
   }
 }
 @media (max-width: 1000px) {
-  .app {
-    grid-template-columns: 56px 180px minmax(0, 1fr);
-  }
   .conversation-body {
     grid-template-columns: 1fr;
   }
@@ -182,27 +164,12 @@
   }
 }
 @media (max-width: 760px) {
-  .app,
-  .app.explorer-hidden {
-    grid-template-columns: 50px minmax(0, 1fr);
-  }
   .explorer {
     display: none;
-  }
-  .rail-link {
-    font-size: calc(8rem / 14);
-    height: 65px;
-  }
-  .topbar {
-    padding: 0 10px;
-    gap: 5px;
   }
   .breadcrumb {
     font-size: calc(11rem / 14);
     gap: 6px;
-  }
-  .breadcrumb > .icon-button {
-    display: none;
   }
   .topbar-actions select {
     max-width: 85px;

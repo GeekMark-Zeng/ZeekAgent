@@ -174,13 +174,9 @@ button svg {
 }
 .app {
   display: grid;
-  grid-template-columns: 64px 220px minmax(0, 1fr);
   height: 100dvh;
   min-height: 580px;
   overflow: hidden;
-}
-.app.explorer-hidden {
-  grid-template-columns: 64px minmax(0, 1fr);
 }
 .explorer-hidden .explorer {
   display: none;
@@ -199,18 +195,14 @@ button svg {
 .rail {
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--line);
-  background: var(--base);
   align-items: center;
 }
 .brand-mark {
   display: grid;
   place-items: center;
-  height: 57px;
   border: 0;
   background: none;
   color: var(--blue);
-  width: 100%;
 }
 .rail-link {
   position: relative;
@@ -259,24 +251,6 @@ button svg {
   background: var(--surface);
   border-right: 1px solid var(--line);
   padding: 0 13px;
-}
-.wordmark {
-  font-size: calc(21rem / 14);
-  letter-spacing: -0.8px;
-  font-weight: 650;
-  padding: 16px 2px 19px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.wordmark span {
-  font-size: calc(8rem / 14);
-  color: var(--faint);
-  letter-spacing: 1px;
-  border: 1px solid var(--line);
-  padding: 2px 4px;
-  border-radius: 3px;
-  font-weight: 500;
 }
 .workspace-label {
   display: flex;
@@ -430,35 +404,9 @@ kbd {
   margin-bottom: 8px;
   color: var(--muted);
 }
-.demo-guide {
-  margin: auto -1px 15px;
-  padding: 12px 7px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--line);
-  background: var(--base);
-  border-radius: 5px;
-  text-align: left;
-  font-size: calc(11rem / 14);
-}
-.demo-guide > svg:first-child {
-  color: var(--blue);
-}
-.demo-guide small {
-  display: block;
-  font-size: calc(9rem / 14);
-  color: var(--faint);
-  margin-top: 4px;
-}
 .topbar {
-  height: 57px;
-  min-height: 57px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
-  gap: 14px;
 }
 .breadcrumb {
   display: flex;
@@ -514,10 +462,6 @@ kbd {
   margin-top: 2px;
 }
 .statusbar {
-  height: 29px;
-  min-height: 29px;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
   display: flex;
   align-items: center;
   gap: 20px;

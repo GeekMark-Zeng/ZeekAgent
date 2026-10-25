@@ -136,20 +136,40 @@ export default function App() {
       </strong>
     </div>
   );
+  const explorerClass = settingsActive
+    ? "settings-active"
+    : explorer.compact || !explorer.visible
+      ? "explorer-hidden"
+      : "";
   return (
     <Localized>
       <div
-        className={`app ${desktopAvailable() ? "desktop-window" : ""} ${settingsActive ? "settings-active" : explorer.compact || !explorer.visible ? "explorer-hidden" : ""}`}
+        className={`app ${desktopAvailable() ? "desktop-window" : ""} ${explorerClass}`}
       >
+        <header className="topbar" data-desktop-drag-region>
+          <div className="frame-actions" data-desktop-drag-region="false">
+            <button
+              className="brand-mark"
+              aria-label="ZeekAgent home"
+              data-tooltip="ZeekAgent home"
+              onClick={() => navigate("sessions")}
+            >
+              <Glyph name="logo" size={32} />
+            </button>
+            {!settingsActive && (
+              <IconButton
+                icon="sidebar"
+                label="Toggle session explorer"
+                aria-expanded={explorer.visible}
+                aria-controls="session-explorer"
+                onClick={explorer.toggle}
+              />
+            )}
+          </div>
+          <span className="topbar-spacer" />
+          <WindowControls onError={notice} />
+        </header>
         <nav className="rail" aria-label="Main navigation">
-          <button
-            className="brand-mark"
-            aria-label="ZeekAgent home"
-            data-tooltip="ZeekAgent home"
-            onClick={() => navigate("sessions")}
-          >
-            <Glyph name="logo" size={42} />
-          </button>
           {rail.map(([key, icon, label]) => (
             <button
               key={key}
@@ -192,239 +212,203 @@ export default function App() {
             </button>
           </div>
         </nav>
-        {!settingsActive && explorer.overlay && (
-          <button
-            className="explorer-backdrop"
-            aria-label="Close session explorer"
-            onClick={explorer.closeOverlay}
-          />
-        )}
-        <ResizableExplorer
-          visible={explorer.visible}
-          overlay={explorer.overlay}
-          sizing={explorer.sizing}
-        >
-          <div className="wordmark" data-desktop-drag-region>
-            ZeekAgent<span data-desktop-drag-region>CORE</span>
-          </div>
-          {settingsActive ? (
-            <SettingsNavigation
-              category={settingsCategory}
-              onSelect={setSettingsCategory}
-              query={settingsQuery}
-              onQueryChange={setSettingsQuery}
+        <div className="workspace-frame">
+          {!settingsActive && explorer.overlay && (
+            <button
+              className="explorer-backdrop"
+              aria-label="Close session explorer"
+              onClick={explorer.closeOverlay}
             />
-          ) : (
-            <>
-              <div className="workspace-label">
-                <div className="workspace-heading">
-                  <span>Workspace</span>
-                  <div className="actions">
-                    <OpenWorkspaceButton compact />
+          )}
+          <ResizableExplorer
+            visible={explorer.visible}
+            overlay={explorer.overlay}
+            sizing={explorer.sizing}
+          >
+            {settingsActive ? (
+              <SettingsNavigation
+                category={settingsCategory}
+                onSelect={setSettingsCategory}
+                query={settingsQuery}
+                onQueryChange={setSettingsQuery}
+              />
+            ) : (
+              <>
+                <div className="workspace-label">
+                  <div className="workspace-heading">
+                    <span>Workspace</span>
+                    <div className="actions">
+                      <OpenWorkspaceButton compact />
+                    </div>
                   </div>
-                </div>
-                <WorkspacePicker
-                  value={workspaceId}
-                  workspaces={workspaces.rows}
-                  availability={workspaces.availability}
-                  onOpen={workspaces.refreshAvailability}
-                  onChange={(id) => {
-                    selectWorkspace(id);
-                    selectSession("");
-                  }}
-                />
-                {workspaceId && (
-                  <p className="workspace-path" data-no-i18n>
-                    {text(workspaces.selected?.root_path)}
-                  </p>
-                )}
-                {workspaces.availability[workspaceId] &&
-                  workspaces.availability[workspaceId] !== "available" && (
-                    <p className="workspace-availability" role="status">
-                      <Glyph name="warning" size={14} />
-                      {directoryLabel(workspaces.availability[workspaceId])}
+                  <WorkspacePicker
+                    value={workspaceId}
+                    workspaces={workspaces.rows}
+                    availability={workspaces.availability}
+                    onOpen={workspaces.refreshAvailability}
+                    onChange={(id) => {
+                      selectWorkspace(id);
+                      selectSession("");
+                    }}
+                  />
+                  {workspaceId && (
+                    <p className="workspace-path" data-no-i18n>
+                      {text(workspaces.selected?.root_path)}
                     </p>
                   )}
-                <LoadMore operation="listWorkspaces" data={workspaces.data} />
-              </div>
-              <Button
-                primary
-                icon="plus"
-                className="new-session"
-                onClick={newSession}
-              >
-                New session
-              </Button>
-              {libraryActive ? (
-                <>
-                  <div className="explorer-label">YOUR TOOLKIT</div>
-                  {resourceNav.map(([key, icon, label]) => (
-                    <button
-                      key={key}
-                      className={`explorer-nav ${page === key ? "selected" : ""}`}
-                      onClick={() => navigate(key)}
-                    >
-                      <Glyph name={icon} />
-                      {label}
-                    </button>
-                  ))}
-                  <div className="explorer-note">
-                    <Glyph name="shield" />
-                    Project definitions override user and built-in sources.
-                    Permissions still apply.
-                  </div>
-                </>
-              ) : (
-                <>
-                  <SessionNavigation workspaces={workspaces.rows} />
-                  <button
-                    className="explorer-nav tree-link"
-                    onClick={() =>
-                      openAction({
-                        operation: "getSessionTree",
-                        options: { path: { session_id: selectedSessionId } },
-                      })
-                    }
-                  >
-                    <Glyph name="fork" />
-                    Session tree
-                    <Glyph name="chevron" size={14} />
-                  </button>
-                  <div className="explorer-note">
-                    <Glyph name="database" />
-                    Your tasks stay local.
-                    <br />
-                    Closing Studio stops its built-in service.
-                  </div>
-                </>
-              )}
-              <button
-                className="demo-guide"
-                onClick={() =>
-                  openAction({
-                    operation: "listCommands",
-                    options: {
-                      query: selectedSessionId
-                        ? { session_id: selectedSessionId }
-                        : {},
-                    },
-                  })
-                }
-              >
-                <Glyph name="sparkle" />
-                <span>
-                  Explore ZeekAgent<small>Commands and workspace tools</small>
-                </span>
-                <Glyph name="chevron" size={14} />
-              </button>
-            </>
-          )}
-        </ResizableExplorer>
-        <main className="main-shell">
-          <header className="topbar" data-desktop-drag-region>
-            <div className="breadcrumb" data-desktop-drag-region>
-              {!settingsActive && (
-                <IconButton
-                  icon="sidebar"
-                  label="Toggle session explorer"
-                  aria-expanded={explorer.visible}
-                  aria-controls="session-explorer"
-                  onClick={explorer.toggle}
-                />
-              )}
-            </div>
-
-            <WindowControls onError={notice} />
-          </header>
-          <div className="page-content">
-            {page !== "sessions" && (
-              <div className="page-breadcrumb">{heading}</div>
-            )}
-            <div className="page-body">
-              <ViewErrorBoundary
-                resetKey={`${page}:${selectedSessionId}:${draftKey}`}
-              >
-                {page === "sessions" ? (
-                  <ConversationPage
-                    heading={heading}
-                    draftKey={draftKey}
-                    onContextViewChange={setContextView}
-                  />
-                ) : page === "settings" ? (
-                  <SettingsPage
-                    theme={themePreference}
-                    setTheme={setTheme}
-                    category={settingsCategory}
-                    searchQuery={settingsQuery}
-                  />
-                ) : page === "workflows" ? (
-                  <Suspense
-                    fallback={
-                      <Localized>
-                        <p className="empty">Loading…</p>
-                      </Localized>
-                    }
-                  >
-                    <WorkflowPage />
-                  </Suspense>
-                ) : page === "activity" ? (
-                  <ActivityPage />
+                  {workspaces.availability[workspaceId] &&
+                    workspaces.availability[workspaceId] !== "available" && (
+                      <p className="workspace-availability" role="status">
+                        <Glyph name="warning" size={14} />
+                        {directoryLabel(workspaces.availability[workspaceId])}
+                      </p>
+                    )}
+                  <LoadMore operation="listWorkspaces" data={workspaces.data} />
+                </div>
+                <Button
+                  primary
+                  icon="plus"
+                  className="new-session"
+                  onClick={newSession}
+                >
+                  New session
+                </Button>
+                {libraryActive ? (
+                  <>
+                    <div className="explorer-label">YOUR TOOLKIT</div>
+                    {resourceNav.map(([key, icon, label]) => (
+                      <button
+                        key={key}
+                        className={`explorer-nav ${page === key ? "selected" : ""}`}
+                        onClick={() => navigate(key)}
+                      >
+                        <Glyph name={icon} />
+                        {label}
+                      </button>
+                    ))}
+                    <div className="explorer-note">
+                      <Glyph name="shield" />
+                      Project definitions override user and built-in sources.
+                      Permissions still apply.
+                    </div>
+                  </>
                 ) : (
-                  <ResourceLibrary kind={page} key={page} />
+                  <>
+                    <SessionNavigation workspaces={workspaces.rows} />
+                    <button
+                      className="explorer-nav tree-link"
+                      onClick={() =>
+                        openAction({
+                          operation: "getSessionTree",
+                          options: { path: { session_id: selectedSessionId } },
+                        })
+                      }
+                    >
+                      <Glyph name="fork" />
+                      Session tree
+                      <Glyph name="chevron" size={14} />
+                    </button>
+                    <div className="explorer-note">
+                      <Glyph name="database" />
+                      Your tasks stay local.
+                      <br />
+                      Closing Studio stops its built-in service.
+                    </div>
+                  </>
                 )}
-              </ViewErrorBoundary>
+              </>
+            )}
+          </ResizableExplorer>
+          <main className="main-shell">
+            <div className="page-content">
+              {page !== "sessions" && (
+                <div className="page-breadcrumb">{heading}</div>
+              )}
+              <div className="page-body">
+                <ViewErrorBoundary
+                  resetKey={`${page}:${selectedSessionId}:${draftKey}`}
+                >
+                  {page === "sessions" ? (
+                    <ConversationPage
+                      heading={heading}
+                      draftKey={draftKey}
+                      onContextViewChange={setContextView}
+                    />
+                  ) : page === "settings" ? (
+                    <SettingsPage
+                      theme={themePreference}
+                      setTheme={setTheme}
+                      category={settingsCategory}
+                      searchQuery={settingsQuery}
+                    />
+                  ) : page === "workflows" ? (
+                    <Suspense
+                      fallback={
+                        <Localized>
+                          <p className="empty">Loading…</p>
+                        </Localized>
+                      }
+                    >
+                      <WorkflowPage />
+                    </Suspense>
+                  ) : page === "activity" ? (
+                    <ActivityPage />
+                  ) : (
+                    <ResourceLibrary kind={page} key={page} />
+                  )}
+                </ViewErrorBoundary>
+              </div>
             </div>
-          </div>
-          <footer className="statusbar">
-            <button
-              onClick={() =>
-                openAction({
-                  operation: "createGitOperation",
-                  options: {
-                    path: {
-                      workspace_id:
-                        workspaceId || text(session.row.workspace_id),
-                    },
+          </main>
+        </div>
+        <footer className="statusbar">
+          <button
+            onClick={() =>
+              openAction({
+                operation: "createGitOperation",
+                options: {
+                  path: {
+                    workspace_id: workspaceId || text(session.row.workspace_id),
                   },
-                })
-              }
-            >
-              <Glyph name="branch" size={14} />
-              {text(record(session.row.working_copy).branch, "Workspace")}
-            </button>
-            <ContextStatus
-              key={`${client.endpoint}:${selectedSessionId}`}
-              view={contextView}
+                },
+              })
+            }
+          >
+            <Glyph name="branch" size={14} />
+            {text(record(session.row.working_copy).branch, "Workspace")}
+          </button>
+          <ContextStatus
+            key={`${client.endpoint}:${selectedSessionId}`}
+            view={contextView}
+          />
+          <OutputRateStatus
+            key={`rate:${client.endpoint}:${selectedSessionId}`}
+            view={contextView}
+          />
+          <span className="statusbar-spacer" />
+          <button
+            className="service-status"
+            aria-label="Local service"
+            data-tooltip="Local service"
+            aria-describedby="zeek-tooltip"
+            onClick={() => client.setShowConnection(true)}
+          >
+            <span
+              className={`status-dot ${client.connected ? "completed" : "paused"}`}
             />
-            <OutputRateStatus
-              key={`rate:${client.endpoint}:${selectedSessionId}`}
-              view={contextView}
-            />
-            <span className="statusbar-spacer" />
-            <button
-              className="service-status"
-              aria-label="Local service"
-              data-tooltip="Local service"
-              aria-describedby="zeek-tooltip"
-              onClick={() => client.setShowConnection(true)}
-            >
-              <span
-                className={`status-dot ${client.connected ? "completed" : "paused"}`}
-              />
-              <span>
-                Local service
-                <span className="connection-state">
-                  {client.connecting
-                    ? "Connecting…"
-                    : client.connected
-                      ? "Connected"
-                      : "Disconnected"}
-                </span>
+            <span>
+              <span className="service-name">Local service</span>
+              <span className="connection-state">
+                {client.connecting
+                  ? "Connecting…"
+                  : client.connected
+                    ? "Connected"
+                    : "Disconnected"}
               </span>
-            </button>
-            <OperationMenu groups={["Service", "Credentials", "Commands"]} />
-          </footer>
-        </main>
+            </span>
+          </button>
+          <OperationMenu groups={["Service", "Credentials", "Commands"]} />
+        </footer>
         <ActionDialog />
         {client.showConnection && <ConnectionDialog />}
       </div>

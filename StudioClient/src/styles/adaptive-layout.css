@@ -1,29 +1,28 @@
-.app {
-  --rail-width: 64px;
-  grid-template-columns: var(--rail-width) auto minmax(0, 1fr);
+.workspace-frame {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 .explorer {
   position: relative;
   width: var(--explorer-width, 220px);
   min-width: 0;
 }
-.app.explorer-hidden {
-  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+.app.explorer-hidden .workspace-frame {
+  grid-template-columns: minmax(0, 1fr);
 }
 .app .explorer[hidden] {
   display: none;
 }
 .app.explorer-hidden .explorer-overlay {
-  position: fixed;
+  position: absolute;
   display: flex;
-  inset: 0 auto 0 var(--rail-width);
-  width: min(var(--explorer-width), calc(100vw - var(--rail-width) - 16px));
+  inset: 0 auto 0 0;
+  width: min(var(--explorer-width), calc(100% - 16px));
   z-index: 72;
   box-shadow: 12px 0 32px #0003;
 }
 .explorer-backdrop {
-  position: fixed;
-  inset: 0 0 0 var(--rail-width);
+  position: absolute;
+  inset: 0;
   z-index: 71;
   border: 0;
   border-radius: 0;
@@ -80,24 +79,4 @@ body.resizing-explorer * {
 .form-grid > div:has(> .schema-section),
 .form-grid > div:has(> .nullable-field > .schema-section) {
   grid-column: 1 / -1;
-}
-@media (min-width: 1700px) {
-  .app {
-    --rail-width: 68px;
-  }
-}
-@media (max-width: 1200px) {
-  .app {
-    --rail-width: 57px;
-  }
-}
-@media (max-width: 1000px) {
-  .app {
-    --rail-width: 56px;
-  }
-}
-@media (max-width: 760px) {
-  .app {
-    --rail-width: 50px;
-  }
 }

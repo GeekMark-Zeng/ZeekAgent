@@ -1,7 +1,4 @@
-.app.settings-active {
-  grid-template-columns: var(--rail-width) auto minmax(0, 1fr);
-}
-.app.settings-active > .explorer {
+.app.settings-active .workspace-frame > .explorer {
   display: flex;
 }
 .settings-navigation {
