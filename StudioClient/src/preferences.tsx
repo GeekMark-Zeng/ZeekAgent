@@ -29,8 +29,19 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }
   });
   useEffect(() => {
-    localStorage.setItem("zeek-studio-appearance", JSON.stringify(preferences));
+    try {
+      localStorage.setItem(
+        "zeek-studio-appearance",
+        JSON.stringify(preferences),
+      );
+    } catch {
+      /* Preferences remain usable for this window when storage is unavailable. */
+    }
     document.documentElement.lang = preferences.language;
+    document.documentElement.style.setProperty(
+      "--ui-font-size",
+      `${preferences.uiFontSize}px`,
+    );
     document.documentElement.style.setProperty(
       "--ui-font",
       resolveFontFamily(preferences.uiFont, uiFonts, uiFonts.system.family),

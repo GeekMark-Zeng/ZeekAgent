@@ -9,6 +9,8 @@ reviewed: 2026-10-25
 
 设置页采用常驻的纵向分类与本地内容搜索，默认主题跟随系统。侧栏、草稿保存、响应式布局及键盘规则见[设置导航与外观](../implementation/studio-client/settings-navigation.md)。
 
+会话列表上方的搜索按钮统一查询标题和消息内容，字号可在常规设置中连续调整；入口、分页与取消保护见[会话搜索与整体字号](../implementation/studio-client/conversation-search-and-typography.md)。
+
 ## 开发启动
 
 首轮支持 Windows x64。需要 Node.js 22.12 或以上、npm、uv；随包 WebView2 浏览器工具的构建仍需要 Windows 的 .NET/C++ 配套，客户端本身不再需要 Rust/Cargo。最终用户使用完整安装包，不需要自行安装 Python 或 Node。

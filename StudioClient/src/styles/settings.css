@@ -11,6 +11,9 @@
   flex-wrap: wrap;
   row-gap: 14px;
 }
+.settings-body > .setting-row {
+  flex-wrap: wrap;
+}
 .settings-form-content {
   min-width: 0;
   margin: 0;
@@ -20,7 +23,7 @@
 .settings-scope-note {
   margin: 0 0 18px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .settings-section-stack,
 .settings-content-stack,
@@ -58,13 +61,13 @@
 .settings-section-heading h3,
 .settings-section-heading h4 {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14rem / 14);
   line-height: 1.5;
 }
 .settings-section-description {
   margin: 4px 0 18px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
@@ -96,7 +99,7 @@
   margin: 0;
 }
 .settings-fields .field > small {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.65;
   color: var(--muted);
 }
@@ -115,13 +118,13 @@
   min-height: 38px;
 }
 .settings-toggle-row strong {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   font-weight: 500;
 }
 .settings-toggle-row p {
   margin: 5px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.6;
 }
 .settings-toggle-row > .toggle,
@@ -154,7 +157,7 @@
   position: absolute;
   right: 28px;
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   pointer-events: none;
 }
 .settings-picker.menu-select-trigger {
@@ -167,7 +170,7 @@
   border-radius: 4px;
   background: var(--base);
   color: var(--text);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .settings-picker .menu-select-value {
   flex: 1;
@@ -213,7 +216,7 @@
   background: transparent;
   text-align: left;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   cursor: pointer;
 }
 .settings-disclosure-toggle > span {
@@ -221,7 +224,7 @@
   min-width: 0;
 }
 .settings-disclosure-toggle strong {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   font-weight: 500;
 }
 .settings-disclosure-toggle small {
@@ -229,7 +232,7 @@
   margin-top: 5px;
   color: var(--muted);
   line-height: 1.6;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .settings-disclosure-toggle:hover,
 .settings-disclosure > summary:hover,
@@ -255,7 +258,7 @@
 }
 .settings-collapsed-card .settings-disclosure-toggle strong {
   color: var(--text);
-  font-size: 14px;
+  font-size: calc(14rem / 14);
   font-weight: 600;
 }
 .settings-summary-grid {
@@ -269,13 +272,13 @@
 }
 .settings-summary-grid dt {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   margin-bottom: 7px;
 }
 .settings-summary-grid dd {
   margin: 0;
   color: var(--text);
-  font-size: 13px;
+  font-size: calc(13rem / 14);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -298,7 +301,7 @@
 }
 .settings-empty-state p {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .settings-diagnostics {
   margin: 12px 0 0;
@@ -312,10 +315,10 @@
   gap: 20px;
 }
 .settings-permission-options strong {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .settings-permission-options p {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.7;
   color: var(--muted);
   margin: 6px 0 0;
@@ -342,7 +345,7 @@
 .model-reference-details {
   margin-top: 6px;
   color: var(--faint);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   max-width: 100%;
   padding: 0;
   border: 0;

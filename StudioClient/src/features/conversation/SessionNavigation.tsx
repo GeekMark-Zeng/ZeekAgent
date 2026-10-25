@@ -26,7 +26,6 @@ export function SessionNavigation({
   const { api, workspaceId, selectedSessionId, page, connected } = client;
   const current = useRef(client);
   current.current = client;
-  const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState<string[]>([]);
   const options = {
     query: workspaceId && !archived ? { workspace_id: workspaceId } : {},
@@ -42,10 +41,7 @@ export function SessionNavigation({
     return (
       !row.deleted_at &&
       !workspace?.deleted_at &&
-      Boolean(row.archived || workspace?.archived) === archived &&
-      nameOf(row)
-        .toLocaleLowerCase()
-        .includes(filter.trim().toLocaleLowerCase())
+      Boolean(row.archived || workspace?.archived) === archived
     );
   });
   const groups = new Map<string, RecordValue[]>();
@@ -55,18 +51,16 @@ export function SessionNavigation({
     group.push(row);
     groups.set(id, group);
   }
-  if (!filter.trim()) {
-    for (const workspace of projects.values()) {
-      const id = text(workspace.id);
-      if (
-        id &&
-        Boolean(workspace.archived) === archived &&
-        !workspace.deleted_at &&
-        (archived || !workspaceId || workspaceId === id) &&
-        !groups.has(id)
-      )
-        groups.set(id, []);
-    }
+  for (const workspace of projects.values()) {
+    const id = text(workspace.id);
+    if (
+      id &&
+      Boolean(workspace.archived) === archived &&
+      !workspace.deleted_at &&
+      (archived || !workspaceId || workspaceId === id) &&
+      !groups.has(id)
+    )
+      groups.set(id, []);
   }
   const changeArchive = async (row: RecordValue) => {
     const id = text(row.id);
@@ -109,17 +103,20 @@ export function SessionNavigation({
   };
   return (
     <Localized>
-      {!archived && <div className="explorer-label">Sessions</div>}
-      <div className="session-list-search">
-        <Glyph name="search" size={14} />
-        <input
-          className="session-filter"
-          aria-label="Filter sessions"
-          placeholder="Filter sessions…"
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-        />
-      </div>
+      {!archived && (
+        <div className="session-navigation-heading">
+          <span>Sessions</span>
+          <button
+            type="button"
+            aria-label="Search conversations"
+            onClick={() => client.openAction({ operation: "searchMessages" })}
+          >
+            <Glyph name="search" size={15} />
+            <span>Search</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+        </div>
+      )}
       <div className="session-list" aria-label="Sessions">
         {[...groups].map(([id, group]) => (
           <WorkspaceSessionGroup
@@ -198,11 +195,9 @@ export function SessionNavigation({
         )}
         {sessions.loaded && !rows.length && (
           <p className="session-list-empty">
-            {filter
-              ? "No matching sessions."
-              : archived
-                ? "No archived sessions."
-                : "Your conversations will appear here."}
+            {archived
+              ? "No archived sessions."
+              : "Your conversations will appear here."}
           </p>
         )}
         {!sessions.loaded && !sessions.error && (

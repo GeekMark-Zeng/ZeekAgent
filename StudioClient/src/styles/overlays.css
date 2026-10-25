@@ -35,7 +35,7 @@
   margin-bottom: 12px;
 }
 .resource-detail-body > p {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .resource-detail > footer {
   padding: 18px 20px;
@@ -52,7 +52,7 @@
   border-bottom: 1px solid var(--line);
   padding: 15px 0;
   width: 100%;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .resource-file > svg:last-child {
   margin-left: auto;
@@ -63,7 +63,7 @@
   color: var(--green);
   border-radius: 4px;
   padding: 13px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   margin-top: 15px;
 }
 .modal-backdrop {
@@ -100,7 +100,7 @@
   overflow: auto;
 }
 .modal-content > p {
-  font-size: 13px;
+  font-size: calc(13rem / 14);
   margin-bottom: 18px;
   line-height: 1.8;
 }
@@ -117,7 +117,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   color: var(--muted);
   line-height: 1.7;
   margin: 20px 0;
@@ -130,16 +130,6 @@ input[type="checkbox"] {
   margin-top: 3px;
   flex-shrink: 0;
 }
-.search-field.large input {
-  font-size: 14px;
-  padding: 11px 0;
-}
-.search-results {
-  padding-top: 15px;
-  max-height: 420px;
-  overflow: auto;
-}
-.search-results button,
 .session-tree button {
   display: flex;
   align-items: center;
@@ -150,23 +140,10 @@ input[type="checkbox"] {
   border: 0;
   border-bottom: 1px solid var(--line-soft);
   text-align: left;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
-.search-results button:hover,
 .session-tree button:hover {
   background: var(--hover);
-}
-.search-results button > span {
-  flex: 1;
-}
-.search-results strong {
-  font-weight: 500;
-}
-.search-results small {
-  display: block;
-  font-size: 10px;
-  color: var(--muted);
-  margin-top: 5px;
 }
 .tour-grid {
   display: grid;
@@ -192,11 +169,11 @@ input[type="checkbox"] {
   grid-row: 1/3;
 }
 .tour-grid strong {
-  font-size: 13px;
+  font-size: calc(13rem / 14);
 }
 .tour-grid p {
   grid-column: 2;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
 }
 .tour-grid button > svg:last-child {
@@ -210,16 +187,16 @@ input[type="checkbox"] {
   border: 1px solid var(--line);
   border-radius: 4px;
   margin: 18px 0;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .preview-details > p {
   margin: 6px 0;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .export-preview {
   max-height: 270px;
   overflow: auto;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .compression-preview {
   display: flex;
@@ -232,12 +209,12 @@ input[type="checkbox"] {
 }
 .compression-preview span {
   display: block;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
   margin-bottom: 9px;
 }
 .compression-preview strong {
-  font-size: 30px;
+  font-size: calc(30rem / 14);
   font-weight: 400;
 }
 .permission-stack > div {
@@ -246,7 +223,7 @@ input[type="checkbox"] {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .permission-stack {
   margin-bottom: 22px;
@@ -259,7 +236,7 @@ input[type="checkbox"] {
   align-items: center;
   gap: 10px;
   padding: 9px 0;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .health-list svg {
   color: var(--green);
@@ -287,12 +264,12 @@ input[type="checkbox"] {
   border: 1px solid var(--line);
   padding: 16px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .readable-list {
   padding-left: 22px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13rem / 14);
   line-height: 1.8;
 }
 .readable-list li {
@@ -319,10 +296,16 @@ input[type="checkbox"] {
   box-shadow: var(--shadow);
   border-radius: 7px;
   padding: 10px 12px 10px 16px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   max-width: min(600px, 90vw);
   text-align: left;
   line-height: 1.6;
 }
-.toast > span { min-width: 0; overflow-wrap: anywhere; }
-.toast .icon-button { pointer-events: auto; flex-shrink: 0; }
+.toast > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.toast .icon-button {
+  pointer-events: auto;
+  flex-shrink: 0;
+}

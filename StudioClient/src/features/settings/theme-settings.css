@@ -35,13 +35,13 @@
   gap: 5px;
 }
 .theme-choice strong {
-  font-size: 15px;
+  font-size: calc(15rem / 14);
   font-weight: 600;
   line-height: 1.4;
 }
 .theme-choice small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.5;
 }
 @container (max-width: 700px) {

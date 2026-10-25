@@ -1,7 +1,6 @@
 .session-list,
 .settings-category-list,
-.menu-select-options,
-.search-results {
+.menu-select-options {
   scrollbar-gutter: stable;
-  padding-inline-end: 6px;
+  padding-inline-end: var(--list-scroll-gap);
 }

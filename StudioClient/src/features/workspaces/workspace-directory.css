@@ -21,18 +21,18 @@
   flex: 1 1 220px;
 }
 .workspace-directory-copy strong {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .workspace-directory-copy p {
   margin: 4px 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.5;
 }
 .workspace-directory-path {
   display: block;
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
   line-height: 1.5;
 }
@@ -43,14 +43,14 @@
   gap: 6px;
 }
 .workspace-directory-actions .button {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .workspace-directory-badge {
   color: var(--amber);
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   font-weight: 500;
   white-space: nowrap;
 }

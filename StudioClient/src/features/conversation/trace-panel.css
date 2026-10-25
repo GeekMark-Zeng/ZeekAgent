@@ -22,12 +22,12 @@
 .trace-heading {
   justify-content: space-between;
   padding-bottom: 3px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .trace-heading-status {
   color: var(--muted);
   white-space: nowrap;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .phase-timings {
   flex: none;
@@ -35,7 +35,7 @@
   overflow: auto;
   margin: 4px 12px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .phase-timings summary {
   cursor: pointer;
@@ -87,7 +87,7 @@
   outline: none;
   background: transparent;
   box-shadow: none;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .trace-search input:focus-visible {
   outline: none;
@@ -100,7 +100,7 @@
   padding: 3px 8px;
   border-radius: 5px;
   background: var(--surface);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .trace-category-picker .menu-select-value {
   flex: 1;
@@ -116,7 +116,7 @@
   gap: 8px;
   margin-bottom: 5px;
   color: var(--faint);
-  font-size: 9px;
+  font-size: calc(9rem / 14);
 }
 .trace-overview-bars {
   display: flex;
@@ -181,7 +181,7 @@
   background: transparent;
   color: var(--text);
   text-align: left;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .trace-row-toggle:hover {
   background: var(--hover);
@@ -193,7 +193,7 @@
   width: 3ch;
   flex: none;
   color: var(--faint);
-  font-size: 9px;
+  font-size: calc(9rem / 14);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -201,7 +201,7 @@
   color: var(--trace-color);
   flex: none;
   width: 56px;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .trace-row-text {
   display: flex;
@@ -227,7 +227,7 @@
 .trace-row-status {
   flex: none;
   color: var(--muted);
-  font-size: 9px;
+  font-size: calc(9rem / 14);
 }
 .trace-failed .trace-row-status {
   color: var(--red);
@@ -235,7 +235,7 @@
 .trace-row-toggle > time {
   flex: none;
   color: var(--faint);
-  font-size: 9px;
+  font-size: calc(9rem / 14);
   font-variant-numeric: tabular-nums;
 }
 .trace-row-toggle > svg {
@@ -252,15 +252,15 @@
   flex-wrap: wrap;
   gap: 6px 12px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .trace-detail-metadata code {
   overflow-wrap: anywhere;
-  font-size: 9px;
+  font-size: calc(9rem / 14);
 }
 .trace-detail-section h4 {
   margin: 12px 0 6px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
 }
 .trace-detail-section pre {
@@ -273,12 +273,12 @@
   background: var(--base);
   border: 1px solid var(--line-soft);
   border-radius: 4px;
-  font: 11px / 1.65 var(--code-font, monospace);
+  font: calc(11rem / 14) / 1.65 var(--code-font, monospace);
 }
 .trace-detail-section .trace-detail-more {
   margin-top: 8px;
   min-height: 28px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .trace-empty {
   display: flex;
@@ -287,7 +287,7 @@
   gap: 6px;
   color: var(--muted);
   padding: 24px 16px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .trace-list:empty {
   flex: 0;
@@ -299,7 +299,7 @@
   justify-content: space-between;
   border-top: 1px solid var(--line);
   padding: 7px 10px;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   color: var(--muted);
 }
 .trace-range {
@@ -321,7 +321,7 @@
   border-radius: 4px;
   background: transparent;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .trace-pagination button:hover {
   background: var(--hover);

@@ -23,6 +23,7 @@ import { Localized } from "../../i18n";
 import { ServiceError } from "../../bridge/protocol";
 import { ResourceDeleteDialog } from "../workspaces/ResourceDeleteDialog";
 import { WorkspaceEditDialog } from "../workspaces/WorkspaceEditDialog";
+import { ConversationSearchDialog } from "../conversation/ConversationSearchDialog";
 import {
   chooseDirectory,
   uploadFile,
@@ -31,6 +32,8 @@ import {
 
 export function ActionDialog() {
   const { dialog } = useClient();
+  if (dialog?.operation === "searchMessages")
+    return <ConversationSearchDialog />;
   if (
     dialog?.operation === "patchProvider" &&
     dialog.options?.path?.provider_id &&

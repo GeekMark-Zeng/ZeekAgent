@@ -176,3 +176,7 @@ CoreService源码从src/zeekagent扁平化到src，通过构建映射保留逻�
 ## 2026-10-25：设置导航与外观完善
 
 设置分类从顶部迁入固定展开的侧栏，并加入中英文内容搜索、默认跟随系统主题、居中正文和列表滚动条间距。32 项定向验证、一次完整前端套件及真实 Electron Computer Use 窄窗／宽屏验收通过；服务与工作区文件未变。当前行为及证据见[设置导航](../implementation/studio-client/settings-navigation.md)与[真实界面验收](../verification/studio-client/settings-navigation-2026-10-25.md)。
+
+## 2026-10-25：统一会话搜索与可调字号
+
+侧栏保留单一搜索入口，专用弹窗按会话合并标题和内容命中，移除旧通用参数表单入口及内联筛选。整体文字支持连续字号，设置搜索框按滚动槽位对齐。全量前端 831 项及后续局部回归通过；Computer Use 验证正常客户端的搜索、连续字号、重启保存及最大字号窄窗，修复连接行溢出后重新构建启动，见[实施与验证记录](../verification/studio-client/search-typography-2026-10-25.md)。

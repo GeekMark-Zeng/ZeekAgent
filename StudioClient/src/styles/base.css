@@ -1,6 +1,8 @@
 :root {
   font-family: var(--ui-font, "Segoe UI", sans-serif);
-  font-size: 14px;
+  font-size: var(--ui-font-size, 14px);
+  --scrollbar-width: 7px;
+  --list-scroll-gap: 6px;
   color-scheme: dark;
   --base: #161b20;
   --surface: #1b2127;
@@ -118,21 +120,21 @@ p {
   margin: 0;
 }
 h1 {
-  font-size: 28px;
+  font-size: calc(28rem / 14);
   font-weight: 600;
   letter-spacing: -0.8px;
 }
 h2 {
-  font-size: 22px;
+  font-size: calc(22rem / 14);
   letter-spacing: -0.4px;
   font-weight: 600;
 }
 h3 {
-  font-size: 16px;
+  font-size: calc(16rem / 14);
   font-weight: 600;
 }
 h4 {
-  font-size: 13px;
+  font-size: calc(13rem / 14);
 }
 p {
   line-height: 1.65;
@@ -150,7 +152,7 @@ pre {
   background: var(--surface);
   padding: 15px;
   border-radius: 5px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1.7;
 }
 button svg {
@@ -160,8 +162,8 @@ button svg {
   background: var(--blue-soft);
 }
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: var(--scrollbar-width);
+  height: var(--scrollbar-width);
 }
 ::-webkit-scrollbar-thumb {
   background: var(--line);
@@ -223,7 +225,7 @@ button svg {
   gap: 7px;
   height: 76px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .rail-link:hover {
   background: var(--hover);
@@ -259,7 +261,7 @@ button svg {
   padding: 0 13px;
 }
 .wordmark {
-  font-size: 21px;
+  font-size: calc(21rem / 14);
   letter-spacing: -0.8px;
   font-weight: 650;
   padding: 16px 2px 19px;
@@ -268,7 +270,7 @@ button svg {
   gap: 10px;
 }
 .wordmark span {
-  font-size: 8px;
+  font-size: calc(8rem / 14);
   color: var(--faint);
   letter-spacing: 1px;
   border: 1px solid var(--line);
@@ -280,7 +282,7 @@ button svg {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   color: var(--muted);
 }
 .new-session {
@@ -288,27 +290,12 @@ button svg {
   margin: 12px 0;
   height: 37px;
 }
-.search-shortcut {
-  padding: 7px 2px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  background: none;
-  font-size: 11px;
-  color: var(--muted);
-}
 kbd {
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   padding: 1px 4px;
   border: 1px solid var(--line);
   border-radius: 3px;
   color: var(--muted);
-}
-.search-shortcut kbd {
-  margin-left: auto;
-  padding: 2px 3px;
-  font-size: 9px;
 }
 .explorer-label {
   display: flex;
@@ -317,28 +304,16 @@ kbd {
   margin: 30px 2px 12px;
   color: var(--faint);
   letter-spacing: 0.8px;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   font-weight: 600;
 }
 .explorer-label button {
   border: 0;
   background: none;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   letter-spacing: 0;
   color: var(--muted);
   padding: 0;
-}
-.session-filter {
-  width: 100%;
-  min-height: 26px;
-  border-color: transparent;
-  background: none;
-  font-size: 11px;
-  padding: 4px 7px;
-  margin-bottom: 7px;
-}
-.session-filter:focus {
-  background: var(--raised);
 }
 .session-list {
   display: flex;
@@ -369,7 +344,7 @@ kbd {
   min-width: 0;
 }
 .session-item strong {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   font-weight: 500;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -380,7 +355,7 @@ kbd {
 .session-item small {
   display: block;
   color: var(--faint);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   margin-top: 4px;
 }
 .session-item .status-dot {
@@ -420,7 +395,7 @@ kbd {
   border: 0;
   border-radius: 4px;
   background: none;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   text-align: left;
 }
 .explorer-nav:hover {
@@ -433,7 +408,7 @@ kbd {
 .explorer-nav > span {
   margin-left: auto;
   color: var(--faint);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .tree-link {
   margin-top: 20px;
@@ -443,7 +418,7 @@ kbd {
   margin-left: auto;
 }
 .explorer-note {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--faint);
   line-height: 1.65;
   border-top: 1px solid var(--line-soft);
@@ -465,14 +440,14 @@ kbd {
   background: var(--base);
   border-radius: 5px;
   text-align: left;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .demo-guide > svg:first-child {
   color: var(--blue);
 }
 .demo-guide small {
   display: block;
-  font-size: 9px;
+  font-size: calc(9rem / 14);
   color: var(--faint);
   margin-top: 4px;
 }
@@ -491,7 +466,7 @@ kbd {
   gap: 13px;
   min-width: 0;
   flex: 1;
-  font-size: 13px;
+  font-size: calc(13rem / 14);
 }
 .breadcrumb > span:first-of-type {
   color: var(--muted);
@@ -511,7 +486,7 @@ kbd {
   align-items: center;
 }
 .topbar select {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   height: 31px;
   min-height: 31px;
   max-width: 145px;
@@ -522,7 +497,7 @@ kbd {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   text-align: left;
   margin-left: 10px;
   padding: 3px 0 3px 10px;
@@ -535,7 +510,7 @@ kbd {
 .service-status small {
   display: block;
   color: var(--faint);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   margin-top: 2px;
 }
 .statusbar {
@@ -547,7 +522,7 @@ kbd {
   align-items: center;
   gap: 20px;
   padding: 0 13px;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   color: var(--muted);
 }
 .statusbar button {
@@ -557,7 +532,7 @@ kbd {
   align-items: center;
   gap: 7px;
   padding: 0;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   color: var(--muted);
 }
 .statusbar-output-rate {
@@ -572,7 +547,7 @@ kbd {
   flex: 1;
 }
 .statusbar .badge {
-  font-size: 9px;
+  font-size: calc(9rem / 14);
   background: none;
   border: 0;
   padding: 0;
@@ -587,7 +562,7 @@ kbd {
   border: 1px solid var(--line);
   background: var(--raised);
   border-radius: 4px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1.4;
   white-space: nowrap;
   font-weight: 500;
@@ -631,7 +606,7 @@ kbd {
   gap: 6px;
   padding: 3px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .text-button:hover {
   color: var(--blue);
@@ -647,7 +622,7 @@ kbd {
 .badge {
   display: inline-flex;
   align-items: center;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   line-height: 1.5;
   padding: 2px 6px;
   border-radius: 4px;
@@ -671,14 +646,14 @@ kbd {
   color: var(--muted);
 }
 .small {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .success-text {
   color: var(--green);
 }
 .error-text {
   color: var(--red);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .tabs {
   display: flex;
@@ -691,7 +666,7 @@ kbd {
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -711,21 +686,21 @@ kbd {
 }
 .field > span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .field input,
 .field textarea,
 .field select {
   width: 100%;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .field small {
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   color: var(--faint);
   line-height: 1.5;
 }
 .code-input {
-  font-size: 11px !important;
+  font-size: calc(11rem / 14) !important;
 }
 .inline-notice {
   display: flex;
@@ -735,7 +710,7 @@ kbd {
   border: 1px solid var(--line);
   background: var(--surface);
   border-radius: 4px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   color: var(--muted);
   line-height: 1.7;
   margin: 18px 0;
@@ -783,5 +758,5 @@ kbd {
 .empty p {
   max-width: 300px;
   text-align: center;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }

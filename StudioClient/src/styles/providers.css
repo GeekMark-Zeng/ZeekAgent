@@ -10,7 +10,7 @@
 }
 .provider-intro p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   margin-top: 8px;
 }
 .provider-layout {
@@ -51,13 +51,13 @@
 }
 .provider-list strong {
   display: block;
-  font-size: 13px;
+  font-size: calc(13rem / 14);
   font-weight: 500;
 }
 .provider-list small {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   margin-top: 6px;
 }
 .provider-list > p {
@@ -65,7 +65,7 @@
   padding: 18px 9px 0;
   margin-top: 22px;
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.8;
 }
 .provider-content {
@@ -83,11 +83,11 @@
   min-width: 0;
 }
 .provider-heading h2 {
-  font-size: 20px;
+  font-size: calc(20rem / 14);
 }
 .provider-heading p {
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   margin-top: 8px;
   overflow-wrap: anywhere;
 }
@@ -113,7 +113,7 @@
 }
 .provider-model-toolbar > span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .configured-model {
   border: 1px solid var(--line);
@@ -136,12 +136,12 @@
 }
 .configured-model-main strong {
   display: block;
-  font-size: 14px;
+  font-size: calc(14rem / 14);
   font-weight: 500;
 }
 .configured-model-main code {
   display: block;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   color: var(--faint);
   margin-top: 5px;
   overflow-wrap: anywhere;
@@ -150,7 +150,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 24px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
   margin: 18px 0 15px;
 }
@@ -190,10 +190,10 @@
   padding: 13px 0;
 }
 .capability-grid .setting-row strong {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .capability-grid .setting-row p {
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .model-editor > .actions {
   margin-top: 21px;
@@ -211,13 +211,13 @@
   gap: 0 15px;
 }
 .image-types legend {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
   padding: 0 6px;
 }
 .image-types .check-label {
   margin: 10px 0;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .discovered-model {
   display: flex;
@@ -230,11 +230,11 @@
   margin: 18px 0;
 }
 .discovered-model strong {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .discovered-model p {
   color: var(--faint);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   margin-top: 5px;
 }
 .fallback-list {
@@ -248,7 +248,7 @@
   border-bottom: 1px solid var(--line-soft);
 }
 .fallback-list code {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   flex: 1;
   overflow-wrap: anywhere;
 }
@@ -322,7 +322,7 @@
 .context-model-settings {
   display: grid;
   gap: 8px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
   margin: 14px 0;
 }

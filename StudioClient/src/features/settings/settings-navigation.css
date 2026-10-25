@@ -13,6 +13,7 @@
   padding: 8px 0 20px;
 }
 .settings-search {
+  margin-inline-end: calc(var(--scrollbar-width) + var(--list-scroll-gap));
   display: flex;
   align-items: center;
   gap: 8px;
@@ -39,7 +40,7 @@
   background: transparent;
   box-shadow: none;
   outline: 0;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .settings-search input:focus {
   box-shadow: none;
@@ -88,7 +89,7 @@
 }
 .settings-category strong {
   overflow: hidden;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -96,7 +97,7 @@
 .settings-category small {
   overflow: hidden;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -113,6 +114,6 @@
   margin: 0;
   padding: 8px 10px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1.7;
 }

@@ -25,7 +25,7 @@
 .changes-panel-title h3 {
   margin: 0;
   color: var(--text);
-  font-size: 13px;
+  font-size: calc(13rem / 14);
   font-weight: 600;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -38,7 +38,7 @@
 .changes-panel-heading > p {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.6;
 }
 .changes-panel-actions {
@@ -83,7 +83,7 @@
 .changes-panel-empty h3 {
   margin: 0;
   color: var(--text);
-  font-size: 13px;
+  font-size: calc(13rem / 14);
   font-weight: 600;
   line-height: 1.5;
 }
@@ -91,7 +91,7 @@
   max-width: 260px;
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1.6;
 }
 .changes-panel-empty .button {

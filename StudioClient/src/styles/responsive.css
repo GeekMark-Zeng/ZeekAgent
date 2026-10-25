@@ -28,18 +28,18 @@
     padding: 27px 28px;
   }
   .message-content .prose {
-    font-size: 14px;
+    font-size: calc(14rem / 14);
   }
 
   .delegation-row {
-    font-size: 12px;
+    font-size: calc(12rem / 14);
   }
   .approval p {
-    font-size: 13px;
+    font-size: calc(13rem / 14);
   }
   .code-line {
-    font-size: 12px;
-    line-height: 24px;
+    font-size: calc(12rem / 14);
+    line-height: calc(24rem / 14);
   }
   .resource-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -190,7 +190,7 @@
     display: none;
   }
   .rail-link {
-    font-size: 8px;
+    font-size: calc(8rem / 14);
     height: 65px;
   }
   .topbar {
@@ -198,7 +198,7 @@
     gap: 5px;
   }
   .breadcrumb {
-    font-size: 11px;
+    font-size: calc(11rem / 14);
     gap: 6px;
   }
   .breadcrumb > .icon-button {
@@ -206,7 +206,7 @@
   }
   .topbar-actions select {
     max-width: 85px;
-    font-size: 10px;
+    font-size: calc(10rem / 14);
     padding: 3px 5px;
   }
   .session-toolbar {
@@ -229,7 +229,7 @@
     gap: 9px;
   }
   .prose {
-    font-size: 12px;
+    font-size: calc(12rem / 14);
   }
   .output-drawer {
     height: 140px;
@@ -243,20 +243,20 @@
   }
   .log-line {
     gap: 12px;
-    font-size: 10px;
+    font-size: calc(10rem / 14);
   }
   .log-download {
     display: none;
   }
   .statusbar {
     gap: 10px;
-    font-size: 8px;
+    font-size: calc(8rem / 14);
   }
   .statusbar button {
-    font-size: 8px;
+    font-size: calc(8rem / 14);
   }
   .statusbar .badge {
-    font-size: 8px;
+    font-size: calc(8rem / 14);
   }
   .statusbar > button:nth-child(2) {
     display: none;
@@ -265,7 +265,7 @@
     grid-template-columns: 1fr;
   }
   .section-title h1 {
-    font-size: 25px;
+    font-size: calc(25rem / 14);
   }
   .resource-card {
     min-height: 180px;

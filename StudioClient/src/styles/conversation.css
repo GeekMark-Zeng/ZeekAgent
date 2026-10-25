@@ -60,7 +60,7 @@
 .composer-retry-note {
   margin: 8px 12px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.6;
 }
 .working-copy-notice {
@@ -140,14 +140,14 @@
   gap: 9px;
   min-height: 22px;
   margin-bottom: 6px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .message-footer {
   display: flex;
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   min-height: 24px;
 }
 .message.user .message-footer {
@@ -160,7 +160,7 @@
   color: var(--muted);
 }
 .prose {
-  font-size: 13px;
+  font-size: calc(13rem / 14);
   color: var(--text);
   line-height: 1.7;
 }
@@ -180,7 +180,7 @@
   gap: 9px;
   padding: 12px 10px;
   text-align: left;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   margin-bottom: 18px;
 }
 .delegation-row > span:nth-of-type(2) {
@@ -191,12 +191,12 @@
   font-weight: 600;
 }
 .delegation-row .success-text {
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .delegation-detail {
   padding: 14px;
   background: var(--surface);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   margin-top: -14px;
   margin-bottom: 15px;
   border: 1px solid var(--line);
@@ -206,7 +206,7 @@ dl {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 12px 17px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   margin: 18px 0;
   line-height: 1.5;
 }
@@ -229,7 +229,7 @@ dd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   gap: 6px;
   color: var(--muted);
   margin-bottom: 13px;
@@ -239,7 +239,7 @@ dd {
   align-items: center;
   gap: 7px;
   color: var(--amber);
-  font-size: 13px;
+  font-size: calc(13rem / 14);
 }
 .approval code {
   padding: 12px;
@@ -247,16 +247,16 @@ dd {
   background: var(--base);
   border-radius: 4px;
   display: block;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   overflow-wrap: anywhere;
 }
 .approval p {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   margin: 9px 0 13px;
   color: var(--muted);
 }
 .approval .button {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .composer-wrap {
   position: relative;
@@ -271,7 +271,7 @@ dd {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 6px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .composer-send-error p {
   margin: 4px 0 0;
@@ -298,7 +298,7 @@ dd {
   overflow-y: hidden;
   overscroll-behavior: contain;
   padding: 12px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1.6;
   outline: 0;
 }
@@ -316,7 +316,7 @@ dd {
   padding: 0 6px;
   flex-shrink: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1;
   white-space: nowrap;
 }
@@ -325,7 +325,7 @@ dd {
   flex-shrink: 0;
 }
 .composer-toolbar select {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   min-height: 28px;
   padding: 2px 6px;
 }
@@ -345,12 +345,12 @@ dd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 9px;
+  font-size: calc(9rem / 14);
   color: var(--faint);
   padding: 6px 1px 0;
 }
 .composer-help kbd {
-  font-size: 9px;
+  font-size: calc(9rem / 14);
   padding: 0 3px;
   margin-right: 3px;
 }
@@ -367,19 +367,19 @@ dd {
   border: 1px solid var(--line);
   background: var(--raised);
   border-radius: 3px;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .running-message {
   display: flex;
   align-items: center;
   gap: 9px;
   padding: 20px 0 4px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   color: var(--blue);
 }
 .running-message .muted {
   margin-left: auto;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .pulse-dot {
   width: 7px;
@@ -405,7 +405,7 @@ dd {
   align-items: center;
   justify-content: space-between;
   padding: 11px 13px 10px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
 }
 .change-list {
@@ -421,7 +421,7 @@ dd {
   background: none;
   border-radius: 3px;
   padding: 10px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   text-align: left;
 }
 .change-list button.selected {
@@ -439,7 +439,7 @@ dd {
 }
 .change-list em,
 .change-list b {
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   font-weight: 400;
   font-style: normal;
   font-family: var(--code-font, Consolas, monospace);
@@ -459,7 +459,7 @@ dd {
   border: 1px solid var(--line);
   border-left: 0;
   border-right: 0;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .diff-header > span:first-of-type {
   flex: 1;
@@ -478,8 +478,8 @@ dd {
   width: max-content;
   min-width: 100%;
   min-height: 21px;
-  line-height: 21px;
-  font-size: 10.5px;
+  line-height: calc(21rem / 14);
+  font-size: calc(10.5rem / 14);
 }
 .code-line code {
   white-space: pre;
@@ -526,7 +526,7 @@ dd {
 details {
   border-bottom: 1px solid var(--line-soft);
   padding: 11px 0;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 summary {
   cursor: pointer;
@@ -545,13 +545,13 @@ details p {
   justify-content: space-between;
 }
 .context-total {
-  font-size: 38px;
+  font-size: calc(38rem / 14);
   font-weight: 400;
   letter-spacing: -1.7px;
   margin: 23px 0 16px;
 }
 .context-total > span {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   color: var(--muted);
   letter-spacing: 0;
   margin-left: 8px;
@@ -587,7 +587,7 @@ details p {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   padding: 8px 0;
 }
 .context-rows code {
@@ -636,10 +636,10 @@ details p {
 }
 .log-line {
   display: flex;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   font-family: var(--code-font, Consolas, monospace);
   gap: 21px;
-  line-height: 22px;
+  line-height: calc(22rem / 14);
   color: var(--muted);
 }
 .log-line time {
@@ -658,7 +658,7 @@ details p {
   background: var(--base);
   color: var(--faint);
   border: 0;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   padding: 3px 5px;
 }
 .process-line {
@@ -666,14 +666,14 @@ details p {
   align-items: center;
   gap: 14px;
   padding: 15px 0;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .process-line > div {
   flex: 1;
 }
 .process-line p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   padding-top: 3px;
 }
 .checkpoint-list > button {
@@ -684,7 +684,7 @@ details p {
   border-bottom: 1px solid var(--line-soft);
   background: none;
   width: 100%;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   padding: 9px 0;
 }
 .checkpoint-list code {
@@ -707,11 +707,11 @@ details p {
   margin-bottom: 23px;
 }
 .welcome h1 {
-  font-size: 25px;
+  font-size: calc(25rem / 14);
 }
 .welcome p {
   margin: 17px 0 30px;
-  font-size: 13px;
+  font-size: calc(13rem / 14);
   color: var(--muted);
 }
 .starter-prompts {
@@ -727,7 +727,7 @@ details p {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   text-align: left;
 }
 
@@ -742,7 +742,7 @@ details p {
   margin-bottom: 20px;
 }
 .prose {
-  font-size: 14px;
+  font-size: calc(14rem / 14);
   line-height: 1.6;
 }
 .prose p {
@@ -790,7 +790,7 @@ details p {
   margin: 30px auto;
   padding: 20px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13rem / 14);
 }
 .conversation-loading-heading {
   display: flex;

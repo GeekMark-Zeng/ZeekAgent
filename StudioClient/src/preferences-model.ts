@@ -32,7 +32,9 @@ export interface Preferences {
   language: Language;
   uiFont: keyof typeof uiFonts | SystemFont;
   codeFont: keyof typeof codeFonts | SystemFont;
+  uiFontSize: number;
 }
+export const uiTextSize = { min: 12, max: 24, default: 14 } as const;
 export type SystemFont = `system:${string}`;
 
 export function isSystemFont(value: unknown): value is SystemFont {
@@ -58,12 +60,17 @@ export const defaultPreferences: Preferences = {
   language: "zh-CN",
   uiFont: "system",
   codeFont: "jetbrains",
+  uiFontSize: uiTextSize.default,
 };
 export function normalizePreferences(
   value: Partial<Preferences> | null,
 ): Preferences {
   return {
     language: value?.language === "en" ? "en" : "zh-CN",
+    uiFontSize:
+      typeof value?.uiFontSize === "number" && Number.isFinite(value.uiFontSize)
+        ? Math.min(uiTextSize.max, Math.max(uiTextSize.min, value.uiFontSize))
+        : uiTextSize.default,
     uiFont:
       value?.uiFont &&
       (Object.hasOwn(uiFonts, value.uiFont) || isSystemFont(value.uiFont))

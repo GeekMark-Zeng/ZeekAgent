@@ -50,7 +50,11 @@ export function OperationMenu({
     (operation) =>
       (ids?.includes(operation.id) ||
         (!ids && groups?.includes(operation.group))) &&
-      !["streamEvents", "completeAuthorizationCallback"].includes(operation.id),
+      ![
+        "streamEvents",
+        "completeAuthorizationCallback",
+        "searchMessages",
+      ].includes(operation.id),
   );
   return (
     <div className="operation-menu">

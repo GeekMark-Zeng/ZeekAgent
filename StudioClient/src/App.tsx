@@ -101,10 +101,7 @@ export default function App() {
           document.getElementById(settingsSearchId)?.focus();
           return;
         }
-        openAction({
-          operation: "searchMessages",
-          options: { query: workspaceId ? { workspace_id: workspaceId } : {} },
-        });
+        openAction({ operation: "searchMessages" });
       }
       if (event.key === "Escape") {
         explorer.closeOverlay();
@@ -239,21 +236,6 @@ export default function App() {
               >
                 New session
               </Button>
-              <button
-                className="search-shortcut"
-                onClick={() =>
-                  openAction({
-                    operation: "searchMessages",
-                    options: {
-                      query: workspaceId ? { workspace_id: workspaceId } : {},
-                    },
-                  })
-                }
-              >
-                <Glyph name="search" size={16} />
-                <span>Search anything</span>
-                <kbd>Ctrl K</kbd>
-              </button>
               {libraryActive ? (
                 <>
                   <div className="explorer-label">YOUR TOOLKIT</div>

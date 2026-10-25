@@ -43,6 +43,8 @@ const pageTerms: Partial<Record<SettingsCategory, string[]>> = {
     "Language & typography",
     "Interface language",
     "UI font",
+    "UI text size",
+    "Adjust all interface text continuously. Changes apply immediately.",
     "Code font",
     "Local service",
     "CoreService connection",

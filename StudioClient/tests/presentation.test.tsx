@@ -122,6 +122,7 @@ describe("Localization and appearance", () => {
         language: "en",
         uiFont: "inter",
         codeFont: "fira",
+        uiFontSize: 14,
       },
     );
     expect(
@@ -135,7 +136,12 @@ describe("Localization and appearance", () => {
         uiFont: "not-a-font",
         codeFont: "invalid",
       } as never),
-    ).toEqual({ language: "zh-CN", uiFont: "system", codeFont: "jetbrains" });
+    ).toEqual({
+      language: "zh-CN",
+      uiFont: "system",
+      codeFont: "jetbrains",
+      uiFontSize: 14,
+    });
   });
 });
 

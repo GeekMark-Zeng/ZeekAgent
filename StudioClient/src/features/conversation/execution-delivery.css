@@ -15,7 +15,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   cursor: pointer;
   text-align: left;
 }
@@ -37,7 +37,7 @@
 }
 .execution-process-state {
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .execution-process-content {
   margin: 8px 0 0 14px;
@@ -60,7 +60,7 @@
   align-items: center;
   gap: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   padding: 12px;
   border-bottom: 1px solid var(--line);
 }
@@ -85,7 +85,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   cursor: pointer;
   text-align: left;
 }
@@ -127,7 +127,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   cursor: pointer;
 }
 .delivered-files-toggle:hover {
@@ -147,7 +147,7 @@
   align-items: flex-start;
 }
 .delivered-preview-path {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   color: var(--muted);
   margin: 8px 0 0;
   overflow-wrap: anywhere;
@@ -171,7 +171,7 @@
   min-height: 40px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .delivered-snapshot-side > p {
   padding: 0 12px;
@@ -184,7 +184,7 @@
   overflow: auto;
   color: var(--text);
   font-family: var(--code-font, Consolas, monospace);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1.65;
   tab-size: 2;
 }

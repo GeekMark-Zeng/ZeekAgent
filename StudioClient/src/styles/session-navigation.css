@@ -1,26 +1,27 @@
-.session-list-search {
+.session-navigation-heading {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   color: var(--faint);
-  gap: 5px;
-  margin: 10px 0 7px;
-  padding: 0 7px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  gap: 12px;
+  margin: 24px 0 10px;
+  padding-right: calc(var(--scrollbar-width) + var(--list-scroll-gap));
+  font-size: calc(11rem / 14);
 }
-.session-list-search .session-filter {
-  margin: 0;
-  padding: 6px 0;
-  min-width: 0;
-  background: none;
+.session-navigation-heading button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
   border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: calc(11rem / 14);
 }
-.session-list-search:focus-within {
-  border-color: var(--blue);
-}
-.session-list-search .session-filter:focus {
-  outline: none;
-  box-shadow: none;
+.session-navigation-heading button:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 .session-item {
   position: relative;
@@ -84,7 +85,7 @@
 }
 .session-list-empty {
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.7;
   padding: 12px 7px;
 }
@@ -106,7 +107,7 @@
   margin: 0;
   padding: 4px 8px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   font-weight: 600;
   color: var(--muted);
   transition:

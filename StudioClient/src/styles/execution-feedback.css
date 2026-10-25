@@ -12,8 +12,8 @@
   border: 1px solid color-mix(in srgb, var(--blue) 18%, var(--line));
   border-radius: 14px;
   background: color-mix(in srgb, var(--blue) 5%, var(--surface));
-  font-size: 11px;
-  line-height: 16px;
+  font-size: calc(11rem / 14);
+  line-height: calc(16rem / 14);
   color: var(--blue);
 }
 .run-activity strong {
@@ -31,7 +31,7 @@
   align-items: center;
   margin: 18px 0 24px;
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   font-variant-numeric: tabular-nums;
 }
 .run-activity-wave {
@@ -121,19 +121,19 @@
   gap: 3px;
 }
 .tool-card-heading strong {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   overflow-wrap: anywhere;
 }
 .tool-card-kind {
   color: var(--faint);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .tool-card-status {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   white-space: nowrap;
 }
 .tool-card-status.failed {
@@ -147,7 +147,7 @@
   margin: 0;
   padding: 0;
   font-family: var(--code-font);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.6;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -187,7 +187,7 @@
   max-height: 260px;
   overflow: auto;
   font-family: var(--code-font);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .view-error details {
   margin-top: 18px;

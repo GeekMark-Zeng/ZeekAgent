@@ -63,7 +63,7 @@
   color: var(--blue);
   background: var(--surface);
   padding: 7px 12px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   transition:
     background-color 150ms,
     border-color 150ms;
@@ -113,7 +113,7 @@
   align-items: center;
   gap: 8px;
   color: var(--blue);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   margin-bottom: 20px;
 }
 .dock-header-actions {
@@ -223,7 +223,7 @@
 .question-card summary {
   cursor: pointer;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .question-card details .markdown-body {
   margin-top: 10px;
@@ -273,7 +273,7 @@
 }
 .workspace-archive-toggle > span > span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1.6;
 }
 .workspace-edit-dialog footer {
@@ -289,7 +289,7 @@
   flex-wrap: wrap;
   gap: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .submission-state strong {
   color: var(--blue);

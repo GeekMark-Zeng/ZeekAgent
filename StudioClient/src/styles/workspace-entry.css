@@ -20,7 +20,7 @@
 }
 .session-intro {
   margin: 0 0 24px;
-  font-size: 13px;
+  font-size: calc(13rem / 14);
   line-height: 1.6;
 }
 .session-workspace-row {
@@ -44,7 +44,7 @@
 }
 .workspace-path {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.5;
   overflow-wrap: anywhere;
   margin: 6px 0 0;
@@ -68,7 +68,7 @@
   gap: 9px;
   padding: 0 11px;
   color: var(--text);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   font-weight: 400;
 }
 .workspace-picker .menu-select-value {
@@ -97,8 +97,8 @@
   align-items: center;
   gap: 9px;
   color: var(--blue);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: calc(12rem / 14);
+  line-height: calc(18rem / 14);
 }
 @media (max-width: 600px) {
   .modal-backdrop {
@@ -118,21 +118,45 @@
     flex-basis: 100%;
   }
 }
-.workspace-missing { color: var(--faint); }
-.menu-select-popover[data-menu-trigger~="workspace-picker"] .menu-select-option:disabled {
+.workspace-missing {
+  color: var(--faint);
+}
+.menu-select-popover[data-menu-trigger~="workspace-picker"]
+  .menu-select-option:disabled {
   color: var(--muted);
   background: transparent;
 }
-.menu-select-popover[data-menu-trigger~="workspace-picker"] .menu-select-option:disabled .menu-select-check {
+.menu-select-popover[data-menu-trigger~="workspace-picker"]
+  .menu-select-option:disabled
+  .menu-select-check {
   color: var(--muted);
 }
-.workspace-availability { display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: 11px; }
-.menu-select-options > div:has(> .menu-select-group):not(:first-child) { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 3px; }
-.menu-select-option:disabled { opacity: 0.45; cursor: not-allowed; }
-.menu-select-popover[data-menu-trigger~="workspace-picker"] .menu-select-options > div + div:not(:has(> .menu-select-group)) {
+.workspace-availability {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--faint);
+  font-size: calc(11rem / 14);
+}
+.menu-select-options > div:has(> .menu-select-group):not(:first-child) {
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+  padding-top: 3px;
+}
+.menu-select-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.menu-select-popover[data-menu-trigger~="workspace-picker"]
+  .menu-select-options
+  > div
+  + div:not(:has(> .menu-select-group)) {
   margin-top: 5px;
 }
-.menu-select-popover[data-menu-trigger~="workspace-picker"] .menu-select-options > div[data-option-value=""] + div:not(:has(> .menu-select-group)) {
+.menu-select-popover[data-menu-trigger~="workspace-picker"]
+  .menu-select-options
+  > div[data-option-value=""]
+  + div:not(:has(> .menu-select-group)) {
   margin-top: 7px;
   padding-top: 7px;
   border-top: 1px solid var(--line);
@@ -154,6 +178,6 @@
 .composer-workspace-entry .error-text {
   flex-basis: 100%;
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   overflow-wrap: anywhere;
 }

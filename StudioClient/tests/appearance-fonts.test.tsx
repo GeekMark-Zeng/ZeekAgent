@@ -182,7 +182,53 @@ it("rejects malformed saved system font identifiers while preserving legacy pres
       uiFont: "system:\nInvalid",
       codeFont: "fira",
     } as never),
-  ).toEqual({ language: "zh-CN", uiFont: "system", codeFont: "fira" });
+  ).toEqual({
+    language: "zh-CN",
+    uiFont: "system",
+    codeFont: "fira",
+    uiFontSize: 14,
+  });
+});
+
+it("applies and restores a continuously adjustable UI text size without changing font families", () => {
+  const view = show();
+  const slider = screen.getByRole("slider", { name: "UI text size" });
+  expect(slider.getAttribute("step")).toBe("any");
+  fireEvent.change(slider, { target: { value: "17.35" } });
+  expect(
+    document.documentElement.style.getPropertyValue("--ui-font-size"),
+  ).toBe("17.35px");
+  expect(
+    JSON.parse(localStorage.getItem("zeek-studio-appearance")!),
+  ).toMatchObject({
+    uiFontSize: 17.35,
+    uiFont: "system",
+    codeFont: "jetbrains",
+  });
+  view.unmount();
+  show();
+  expect(
+    (screen.getByRole("slider", { name: "UI text size" }) as HTMLInputElement)
+      .value,
+  ).toBe("17.35");
+  fireEvent.click(screen.getByRole("button", { name: "Reset text size" }));
+  expect(
+    document.documentElement.style.getPropertyValue("--ui-font-size"),
+  ).toBe("14px");
+});
+
+it("normalizes invalid saved text sizes and clamps finite values to the accessible range", () => {
+  expect(
+    normalizePreferences({ uiFontSize: Number.NaN } as never),
+  ).toHaveProperty("uiFontSize", 14);
+  expect(normalizePreferences({ uiFontSize: 5 } as never)).toHaveProperty(
+    "uiFontSize",
+    12,
+  );
+  expect(normalizePreferences({ uiFontSize: 40 } as never)).toHaveProperty(
+    "uiFontSize",
+    24,
+  );
 });
 
 it.each([

@@ -52,11 +52,11 @@
 }
 .builtin-provider-card h4 {
   margin: 0 0 4px;
-  font-size: 14px;
+  font-size: calc(14rem / 14);
   overflow-wrap: anywhere;
 }
 .builtin-provider-card small {
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -65,7 +65,7 @@
   line-height: 1.7;
 }
 .builtin-provider-card-heading .badge {
-  font-size: 9px;
+  font-size: calc(9rem / 14);
   flex-shrink: 0;
 }
 .builtin-provider-card-actions {
@@ -84,7 +84,7 @@
   gap: 6px;
 }
 .builtin-provider-models > span {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
   padding: 5px 8px;
   border: 1px solid var(--line);
@@ -111,7 +111,7 @@
 }
 .builtin-connect-summary p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   margin: 6px 0 0;
   overflow-wrap: anywhere;
 }
@@ -126,7 +126,7 @@
   align-items: flex-start;
   gap: 9px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.8;
   padding: 12px;
   border-radius: 8px;

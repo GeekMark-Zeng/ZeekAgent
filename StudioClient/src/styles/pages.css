@@ -8,14 +8,14 @@
 .eyebrow {
   color: var(--faint);
   letter-spacing: 1.4px;
-  font-size: 9px;
+  font-size: calc(9rem / 14);
   font-weight: 600;
   margin-bottom: 10px;
   text-transform: uppercase;
 }
 .section-title p {
   margin-top: 10px;
-  font-size: 13px;
+  font-size: calc(13rem / 14);
   color: var(--muted);
 }
 .section-title .actions {
@@ -52,14 +52,14 @@
   background: transparent;
   min-width: 0;
   width: 100%;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   outline: 0;
 }
 .library-filter .search-field {
   width: 320px;
 }
 .library-filter select {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .library-filter > span:last-child {
   margin-left: auto;
@@ -117,7 +117,7 @@
   justify-content: space-between;
   border: 0;
   background: none;
-  font-size: 15px;
+  font-size: calc(15rem / 14);
   font-weight: 600;
   text-align: left;
 }
@@ -127,7 +127,7 @@
 .resource-card > p {
   margin: 9px 0 21px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1.8;
   flex: 1;
 }
@@ -137,7 +137,7 @@
   justify-content: space-between;
   padding-top: 13px;
   border-top: 1px solid var(--line-soft);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   color: var(--faint);
 }
 .library-footnote {
@@ -145,7 +145,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--faint);
   border-top: 1px solid var(--line-soft);
   padding-top: 20px;
@@ -160,7 +160,7 @@
   border: 1px solid color-mix(in srgb, var(--blue) 20%, transparent);
   border-radius: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .banner > svg {
   color: var(--blue);
@@ -172,7 +172,7 @@
   background: none;
   display: flex;
   gap: 7px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   align-items: center;
 }
 .memory-summary {
@@ -191,12 +191,12 @@
   align-items: baseline;
 }
 .memory-summary strong {
-  font-size: 30px;
+  font-size: calc(30rem / 14);
   font-weight: 400;
 }
 .memory-summary span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .memory-summary > .button {
   margin-left: auto;
@@ -220,11 +220,11 @@
   align-items: center;
 }
 .activity-overview strong {
-  font-size: 24px;
+  font-size: calc(24rem / 14);
   font-weight: 500;
 }
 .activity-overview span:last-child {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
 }
 .activity-content {
@@ -248,16 +248,16 @@
 }
 .attention-row h3 {
   margin-top: 9px;
-  font-size: 15px;
+  font-size: calc(15rem / 14);
 }
 .attention-row p {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   color: var(--muted);
   margin: 6px 0 9px;
   max-width: 550px;
 }
 .attention-row code {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--faint);
 }
 .job-row {
@@ -274,16 +274,16 @@
   flex: 1;
 }
 .job-row strong {
-  font-size: 13px;
+  font-size: calc(13rem / 14);
 }
 .job-row p {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
   margin-top: 7px;
 }
 .activity-content > p {
   margin-top: 20px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .activity-content > .search-field {
   margin: 20px 0 10px;
@@ -295,12 +295,12 @@
   align-items: center;
   gap: 20px;
   border-bottom: 1px solid var(--line-soft);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .event-row code,
 .event-row time {
   color: var(--faint);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .event-row time {
   margin-left: auto;
@@ -321,7 +321,7 @@
 }
 .settings-body > p {
   margin-bottom: 18px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .form-grid {
   display: grid;
@@ -338,10 +338,10 @@
   border-bottom: 1px solid var(--line-soft);
 }
 .setting-row strong {
-  font-size: 13px;
+  font-size: calc(13rem / 14);
 }
 .setting-row p {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
   margin-top: 6px;
   max-width: 560px;
@@ -354,7 +354,7 @@
   border-bottom: 1px solid var(--line-soft);
   display: flex;
   gap: 25px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .permission-table strong {
   min-width: 90px;
@@ -375,7 +375,7 @@
   border: 1px solid var(--line);
   padding: 12px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .workflow-top {
   margin: 0 32px;
@@ -386,7 +386,7 @@
 }
 .workflow-top > input {
   background: transparent;
-  font-size: 16px;
+  font-size: calc(16rem / 14);
   font-weight: 500;
   border-color: transparent;
   padding-left: 0;
@@ -397,7 +397,7 @@
   padding-left: 8px;
 }
 .workflow-top > select {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .workflow-tabs {
   margin: 0 32px;
@@ -442,10 +442,10 @@
 }
 .node-inspector .inline-notice {
   padding: 9px;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .node-inspector .setting-row {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   margin-bottom: 13px;
 }
 .node-palette {
@@ -466,13 +466,13 @@
   background: var(--raised);
   border: 1px solid var(--line);
   padding: 7px 9px;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   border-radius: 4px;
   pointer-events: all;
 }
 .node-palette > span {
   background: var(--base);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   color: var(--faint);
   padding: 8px 5px;
 }
@@ -495,7 +495,7 @@
 }
 .workflow-node-kind {
   color: var(--blue);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   display: flex;
   gap: 7px;
   align-items: center;
@@ -506,11 +506,11 @@
   color: var(--green);
 }
 .workflow-node strong {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   font-weight: 600;
 }
 .workflow-node p {
-  font-size: 9px;
+  font-size: calc(9rem / 14);
   color: var(--faint);
   margin-top: 9px;
 }
@@ -556,7 +556,7 @@
 }
 .react-flow__attribution a {
   color: var(--faint) !important;
-  font-size: 8px;
+  font-size: calc(8rem / 14);
 }
 .yaml-editor {
   height: 100%;
@@ -568,7 +568,7 @@
 .yaml-editor textarea {
   flex: 1;
   resize: none;
-  font: 11px/1.7 var(--code-font, Consolas, monospace);
+  font: calc(11rem / 14)/1.7 var(--code-font, Consolas, monospace);
   white-space: pre;
 }
 .workflow-debug {
@@ -591,24 +591,24 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .state-inspector {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 30px;
   padding: 22px 32px 32px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .state-inspector textarea {
   width: 100%;
   height: 106px;
-  font: 11px/1.5 var(--code-font, Consolas, monospace);
+  font: calc(11rem / 14)/1.5 var(--code-font, Consolas, monospace);
   margin-top: 10px;
 }
 .state-inspector p {
   color: var(--faint);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.8;
   margin-top: 10px;
 }

@@ -13,6 +13,7 @@ import { Localized, useTranslation } from "./i18n";
 import { MenuSelect } from "./features/shared/MenuSelect";
 import { FontPicker } from "./features/settings/FontPicker";
 import { useSystemFonts } from "./features/settings/use-system-fonts";
+import { TextSizeSettings } from "./features/settings/TextSizeSettings";
 import "./styles/appearance.css";
 
 export function AppearanceSettings() {
@@ -91,6 +92,7 @@ export function AppearanceSettings() {
             )}
           </div>
         )}
+        <TextSizeSettings />
         <div className="font-preview">
           <span className="eyebrow">Live preview</span>
           <h2>One workspace. Your language and typography.</h2>

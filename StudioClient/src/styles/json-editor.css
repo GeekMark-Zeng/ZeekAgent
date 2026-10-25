@@ -23,7 +23,7 @@
   padding: 12px;
   border: 0;
   border-radius: 0;
-  font: 12px/1.65 var(--code-font, Consolas, monospace);
+  font: calc(12rem / 14)/1.65 var(--code-font, Consolas, monospace);
   font-variant-ligatures: none;
   letter-spacing: normal;
   text-align: left;

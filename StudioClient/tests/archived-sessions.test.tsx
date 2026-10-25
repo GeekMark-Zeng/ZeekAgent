@@ -141,12 +141,3 @@ it("keeps an archived session visible when restoring conflicts", async () => {
   );
   expect(screen.getByRole("group", { name: "Archived review" })).toBeTruthy();
 });
-
-it("filters archived conversations without exposing active sessions", () => {
-  setup();
-  fireEvent.change(screen.getByRole("textbox", { name: "Filter sessions" }), {
-    target: { value: "Active" },
-  });
-  expect(screen.getByText("No matching sessions.")).toBeTruthy();
-  expect(screen.queryByRole("group", { name: "Active work" })).toBeNull();
-});

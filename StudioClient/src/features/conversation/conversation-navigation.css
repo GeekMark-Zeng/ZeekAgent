@@ -111,7 +111,7 @@
   display: block;
   margin-bottom: 6px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   font-weight: 500;
 }
 .message-navigation-preview p {
@@ -120,7 +120,7 @@
   -webkit-line-clamp: 7;
   margin: 0;
   overflow: hidden;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

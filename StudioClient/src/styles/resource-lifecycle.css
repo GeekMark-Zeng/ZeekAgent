@@ -16,10 +16,10 @@
 .lifecycle-target small {
   color: var(--muted);
   margin-top: 6px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .lifecycle-explanation {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1.8;
   margin: 12px 0;
 }
@@ -43,7 +43,7 @@
 }
 .lifecycle-row small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   margin: 4px 0;
 }
 .lifecycle-row .actions {

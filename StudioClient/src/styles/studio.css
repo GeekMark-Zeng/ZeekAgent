@@ -6,7 +6,7 @@
   margin: 14px 0;
 }
 .schema-heading strong {
-  font-size: 13px;
+  font-size: calc(13rem / 14);
 }
 .schema-section,
 .schema-array {
@@ -42,11 +42,11 @@
   background: transparent;
   border: 0;
   padding: 5px 0;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--blue);
 }
 .field-hint {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.6;
   color: var(--muted);
   margin: 6px 0;
@@ -72,7 +72,7 @@
 }
 .result-item > summary {
   cursor: pointer;
-  font-size: 13px;
+  font-size: calc(13rem / 14);
 }
 .error-panel {
   padding: 12px;
@@ -80,7 +80,7 @@
   background: var(--red-bg);
   border-radius: 5px;
   margin: 12px 0;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .resource-toolbar {
   display: flex;
@@ -120,7 +120,7 @@
   margin-bottom: 16px;
 }
 .resource-card-bottom {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
   margin-top: 20px;
 }
@@ -131,7 +131,7 @@
   margin-bottom: 10px;
 }
 .resource-card p {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   color: var(--muted);
   line-height: 1.6;
   overflow: hidden;
@@ -160,7 +160,7 @@
   width: 850px;
 }
 .modal > header p {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   color: var(--muted);
   margin-top: 8px;
   max-height: 90px;
@@ -184,23 +184,92 @@
     gap: 5px;
   }
 }
-.resource-page > .resource-toolbar { padding:4px 32px 24px; margin:0; }
-.workflow-picker { display:flex; gap:12px; margin:0 32px 18px; align-items:center; }
-.workflow-picker select { min-width:220px; }
-.workflow-document { overflow:auto; height:100%; padding:20px; }
-.workflow-document .form-grid { grid-template-columns:1fr; }
-.node-inspector .form-grid { grid-template-columns:1fr; }
-.node-inspector .field-hint { max-height:85px; overflow:auto; }
-.node-inspector .schema-array-item { min-width:0; }
-.workflow-diagnostics { margin:16px 32px; }
-.node-inspector textarea { max-width:100%; }
-.result-next-actions { margin-bottom:16px; }
-.service-contract-note { margin-top:20px; color:var(--muted); font-size:12px; }
-.activity-job, .mcp-connection, .mcp-tool { border:1px solid var(--line); border-radius:5px; padding:15px; margin:12px 0; }
-.activity-job-heading { display:flex; gap:14px; align-items:center; width:100%; padding:0; background:none; border:0; text-align:left; }
-.activity-job-heading > span:not(.badge) { flex:1; color:var(--muted); font-family:var(--font-code); font-size:11px; overflow:hidden; text-overflow:ellipsis; }
-.activity-content > .field { max-width:480px; margin-bottom:18px; }
-.resource-detail-body .tabs { margin-bottom:20px; overflow:auto; flex-shrink:0; }
-.resource-detail-body > .markdown { margin-top:20px; }
-.mcp-connection .schema-heading { overflow-wrap:anywhere; }
-.activity-content details { margin:12px 0; }
+.resource-page > .resource-toolbar {
+  padding: 4px 32px 24px;
+  margin: 0;
+}
+.workflow-picker {
+  display: flex;
+  gap: 12px;
+  margin: 0 32px 18px;
+  align-items: center;
+}
+.workflow-picker select {
+  min-width: 220px;
+}
+.workflow-document {
+  overflow: auto;
+  height: 100%;
+  padding: 20px;
+}
+.workflow-document .form-grid {
+  grid-template-columns: 1fr;
+}
+.node-inspector .form-grid {
+  grid-template-columns: 1fr;
+}
+.node-inspector .field-hint {
+  max-height: 85px;
+  overflow: auto;
+}
+.node-inspector .schema-array-item {
+  min-width: 0;
+}
+.workflow-diagnostics {
+  margin: 16px 32px;
+}
+.node-inspector textarea {
+  max-width: 100%;
+}
+.result-next-actions {
+  margin-bottom: 16px;
+}
+.service-contract-note {
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: calc(12rem / 14);
+}
+.activity-job,
+.mcp-connection,
+.mcp-tool {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 15px;
+  margin: 12px 0;
+}
+.activity-job-heading {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+.activity-job-heading > span:not(.badge) {
+  flex: 1;
+  color: var(--muted);
+  font-family: var(--font-code);
+  font-size: calc(11rem / 14);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.activity-content > .field {
+  max-width: 480px;
+  margin-bottom: 18px;
+}
+.resource-detail-body .tabs {
+  margin-bottom: 20px;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.resource-detail-body > .markdown {
+  margin-top: 20px;
+}
+.mcp-connection .schema-heading {
+  overflow-wrap: anywhere;
+}
+.activity-content details {
+  margin: 12px 0;
+}

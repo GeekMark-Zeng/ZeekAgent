@@ -196,15 +196,13 @@ it("keeps active workspaces manageable before they have any conversations", () =
   }
 });
 
-it("filters sessions without leaving empty workspace headings", () => {
-  setup();
-  fireEvent.change(screen.getByRole("textbox", { name: "Filter sessions" }), {
-    target: { value: "service" },
+it("opens unified search above the list without an inline session filter", () => {
+  const context = setup();
+  expect(screen.queryByRole("textbox", { name: "Filter sessions" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Search conversations" }));
+  expect(context.openAction).toHaveBeenCalledWith({
+    operation: "searchMessages",
   });
-  expect(screen.getByRole("heading", { name: "ZeekAgent" })).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "CoffeePI" })).toBeNull();
-  expect(screen.queryByRole("heading", { name: "No workspace" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Review service" })).toBeTruthy();
 });
 
 it("opens a grouped session while retaining selection and workspace filtering semantics", () => {

@@ -23,11 +23,11 @@
   min-width: 0;
 }
 .node-inspector-title .eyebrow {
-  font-size: 8px;
+  font-size: calc(8rem / 14);
   letter-spacing: 1.1px;
 }
 .node-inspector-title h3 {
-  font-size: 16px;
+  font-size: calc(16rem / 14);
   margin: 6px 0 0;
 }
 .node-identity {
@@ -43,17 +43,17 @@
 }
 .node-identity > div:first-child > span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .node-identity code {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   overflow-wrap: anywhere;
 }
 .node-id-label {
   display: grid;
   gap: 8px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .node-id-input {
   display: flex;
@@ -65,7 +65,7 @@
   min-width: 0;
   width: 100%;
   min-height: 30px;
-  font: 11px var(--code-font, Consolas, monospace);
+  font: calc(11rem / 14) var(--code-font, Consolas, monospace);
   border-radius: 6px;
 }
 .node-id-input .icon-button {
@@ -77,13 +77,13 @@
   display: block;
   margin-top: 8px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   line-height: 1.5;
 }
 .node-identity .error-text {
   display: block;
   margin-top: 8px;
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   line-height: 1.5;
 }
 .workflow-inspector-resizer {
@@ -178,7 +178,7 @@
   gap: 9px;
   padding: 14px 12px;
   cursor: pointer;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   font-weight: 500;
   list-style: none;
 }
@@ -220,13 +220,13 @@
   background: var(--base);
 }
 .node-property-fields .field > span {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .node-property-fields .schema-add {
   border-style: solid;
   border-color: var(--line-soft);
   border-radius: 7px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .node-property-fields .schema-add:hover {
   background: var(--hover);
@@ -234,26 +234,26 @@
 }
 .node-property-fields .schema-heading {
   margin: 0 0 8px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   gap: 8px;
 }
 .node-property-fields .schema-heading > span {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   font-weight: 400;
   color: var(--muted);
 }
 .node-property-fields .text-link {
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .node-property-fields .schema-array {
   padding: 10px;
   margin: 0;
 }
 .node-property-fields .schema-array .schema-heading strong {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .node-property-fields .field-hint {
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .node-inspector-hint {
   display: flex;
@@ -261,7 +261,7 @@
   gap: 8px;
   margin: 18px 22px;
   color: var(--faint);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   line-height: 1.65;
 }
 .node-inspector-hint svg {
@@ -281,11 +281,11 @@
   color: var(--blue);
 }
 .node-inspector-empty strong {
-  font-size: 13px;
+  font-size: calc(13rem / 14);
   color: var(--text);
 }
 .node-inspector-empty p {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.7;
 }
 .flow-edge-actions {
@@ -298,14 +298,14 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: 0 4px 18px #0002;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .flow-edge-actions > svg {
   color: var(--blue);
 }
 .flow-edge-actions kbd {
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
 }
 .flow-edge-actions .icon-button {
   border-radius: 7px;

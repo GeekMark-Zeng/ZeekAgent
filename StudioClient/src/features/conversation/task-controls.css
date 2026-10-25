@@ -9,7 +9,7 @@
   border: 1px solid var(--line);
   border-radius: 9px;
   background: var(--surface);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
 }
 .task-relation-control .menu-select-trigger {

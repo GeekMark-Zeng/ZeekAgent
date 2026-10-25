@@ -69,7 +69,7 @@
   border-radius: 9px;
   background: var(--raised);
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   font-weight: 500;
   transition:
     background 120ms,
@@ -153,8 +153,8 @@
   justify-content: space-between;
   gap: 12px;
   color: var(--text);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: calc(11rem / 14);
+  line-height: calc(16rem / 14);
 }
 .reasoning-slider-heading label {
   font-weight: 500;
@@ -273,12 +273,12 @@
   gap: 12px;
   padding: 12px 14px 10px;
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   font-weight: 600;
 }
 .menu-select-heading kbd {
   color: var(--faint);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   font-weight: 400;
 }
 .menu-select-search {
@@ -304,7 +304,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   outline: none;
 }
 .menu-select-options {
@@ -315,7 +315,7 @@
 }
 .menu-select-group {
   color: var(--faint);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   font-weight: 600;
   padding: 10px 10px 5px;
   overflow: hidden;
@@ -415,20 +415,20 @@
   overflow-wrap: anywhere;
 }
 .menu-select-option-copy strong {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   font-weight: 500;
   line-height: 1.5;
 }
 .menu-select-option-copy small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   line-height: 1.5;
   margin-top: 3px;
 }
 .menu-select-empty {
   margin: 10px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .menu-select-footer {
   display: flex;
@@ -438,7 +438,7 @@
   border-top: 1px solid var(--line-soft);
   padding: 9px 14px;
   color: var(--faint);
-  font-size: 10px;
+  font-size: calc(10rem / 14);
   flex-shrink: 0;
 }
 @media (max-width: 900px) {

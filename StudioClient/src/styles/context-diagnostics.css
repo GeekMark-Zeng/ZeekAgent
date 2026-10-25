@@ -29,7 +29,7 @@
   justify-content: space-between;
   gap: 6px 14px;
   padding: 5px 0;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .context-facts dt {
   color: var(--muted);
@@ -47,7 +47,7 @@
 .context-tool-names code {
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   border: 1px solid var(--line-soft);
   border-radius: 5px;
   padding: 3px 6px;
@@ -85,7 +85,7 @@
 }
 .context-empty h3 {
   margin: 0 0 8px;
-  font-size: 15px;
+  font-size: calc(15rem / 14);
 }
 .context-empty p {
   margin: 0;
@@ -123,7 +123,7 @@
   border-radius: 6px;
   background: var(--surface);
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .context-owner-label > svg,
 .context-owner-kind {
@@ -149,7 +149,7 @@
   border-radius: 4px;
   color: var(--muted);
   line-height: 1.6;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .context-state p {
   margin: 0;
@@ -164,7 +164,7 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 16px;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   color: var(--muted);
 }
 .context-overview {
@@ -178,10 +178,10 @@
 }
 .context-overview .context-total {
   margin: 16px 0;
-  font-size: 32px;
+  font-size: calc(32rem / 14);
 }
 .context-model-name {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
   overflow-wrap: anywhere;
   margin: 8px 0 0;
@@ -194,7 +194,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
 }
 .context-meter-legend > span {
@@ -240,7 +240,7 @@
 }
 .context-environment > summary strong {
   flex: 1;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .context-location {
   display: grid;
@@ -250,11 +250,11 @@
   border-radius: 6px;
 }
 .context-location strong {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
 }
 .context-location code {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   overflow-wrap: anywhere;
 }
 .context-location p {
@@ -299,13 +299,13 @@
 }
 .context-source-toggle strong {
   display: block;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
 }
 .context-source-toggle small {
   display: block;
   margin-top: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   line-height: 1.5;
 }
 .context-source-toggle .source-count {
@@ -313,7 +313,7 @@
   padding: 2px 7px;
   background: var(--base);
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11rem / 14);
 }
 .context-source-content {
   border-top: 1px solid var(--line-soft);
@@ -333,18 +333,18 @@
   border: 0;
 }
 .context-source-item > strong {
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   overflow-wrap: anywhere;
 }
 .context-source-item > p {
   margin: 6px 0 8px;
   padding: 0;
-  font-size: 12px;
+  font-size: calc(12rem / 14);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 .context-source-item summary {
-  font-size: 11px;
+  font-size: calc(11rem / 14);
   color: var(--muted);
 }
 .context-billing {
