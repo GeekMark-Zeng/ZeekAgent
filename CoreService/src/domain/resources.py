@@ -98,6 +98,11 @@ class SessionCreate(StrictModel):
 
 class SessionPatch(PatchModel):
     nullable_fields: ClassVar[frozenset[str]] = frozenset({"model_ref", "reasoning_effort"})
+    workspace_id: NonemptyString | None = Field(
+        default=None,
+        description="Attach a workspace to an idle projectless session. Existing workspace "
+        "bindings and frozen run configurations cannot be changed; null is not allowed.",
+    )
     title: str | None = None
     model_ref: str | None = None
     reasoning_effort: ReasoningEffort | None = None

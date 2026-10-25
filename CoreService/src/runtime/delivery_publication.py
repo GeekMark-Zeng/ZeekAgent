@@ -66,13 +66,23 @@ async def publish_saved_reply(
         if original.status == "completed" and existing == payload:
             return
         invocation = await get_invocation(transaction.connection, observer.invocation_id)
-        if existing:
+        reasoning_only = (
+            original.status == "completed"
+            and bool(existing)
+            and existing == [block for block in payload if block["type"] == "reasoning"]
+        )
+        if existing and not reasoning_only:
             raise delivery_error("The saved stream already contains a different published result.")
         if original.status == "streaming":
             message = await history.update_message(transaction, original.id, blocks, "completed")
         else:
-            # Cleanup can seal an empty draft before a crash is resumed. Preserve that
-            # immutable history and commit a single derived answer in the active invocation.
+            # Completed reasoning is an execution activity, not a conflicting final reply.
+            # Preserve it once and publish only the missing answer with source provenance.
+            published = (
+                [block for block in blocks if block.type != "reasoning"]
+                if reasoning_only
+                else blocks
+            )
             previous = await transaction.connection.scalar(
                 message_view(run.session_id, "assistant").where(
                     tables.messages.c.turn_id == run.turn_id,
@@ -80,13 +90,20 @@ async def publish_saved_reply(
                 )
             )
             if previous is not None:
-                Message.model_validate(previous)
+                saved = Message.model_validate(previous)
+                if [
+                    block.model_dump(mode="json", exclude={"block_id"})
+                    for block in saved.content_blocks
+                ] != [block.model_dump(mode="json", exclude={"block_id"}) for block in published]:
+                    raise delivery_error(
+                        "The saved stream already contains a different published result."
+                    )
                 return
             message = await history.record_message(
                 transaction,
                 run.session_id,
                 "assistant",
-                blocks,
+                published,
                 turn_id=run.turn_id,
                 invocation_id=invocation.id,
                 agent_name=invocation.agent_ref,

@@ -17,6 +17,7 @@ import {
 import { IconButton, Badge, Button } from "../../ui";
 import { Localized } from "../../i18n";
 import { ComposerSettings } from "./ComposerSettings";
+import { ComposerWorkspace } from "./ComposerWorkspace";
 import { DraftSessionCreation } from "./draft-session";
 import { SteeringSubmission } from "./steering-submission";
 import { useComposerHeight } from "./use-composer-height";
@@ -40,6 +41,7 @@ export function Composer({
   onRun,
   draftKey = "new",
   onDraftChange,
+  onWorkspaceSelected,
   onSessionCreated,
   onPendingInput,
   onSteeringAccepted,
@@ -50,6 +52,7 @@ export function Composer({
   onRun: (id: string) => void;
   draftKey?: string;
   onDraftChange?: (value: RecordValue) => void;
+  onWorkspaceSelected?: (id: string) => void;
   onSessionCreated?: (session: RecordValue) => void;
   onPendingInput?: (input: RecordValue | null) => void;
   onSteeringAccepted?: (input: RecordValue) => void;
@@ -102,6 +105,7 @@ export function Composer({
     else skillDrafts.delete(storageKey);
   };
   const input = useComposerHeight(draft);
+  const workspaceTrigger = useRef<HTMLButtonElement>(null);
   const setDraft = (value: string) => {
     setDraftValue(value);
     drafts.set(storage.current, value);
@@ -166,6 +170,20 @@ export function Composer({
     "recovery_required",
   ].includes(text(run.status));
   const steering = busy && busyAction === "steer";
+  const workspaceRequired = !session.workspace_id && !steering;
+  const previousWorkspaceRequired = useRef(workspaceRequired);
+  useEffect(() => {
+    if (previousWorkspaceRequired.current && !workspaceRequired)
+      input.current?.focus();
+    previousWorkspaceRequired.current = workspaceRequired;
+  }, [workspaceRequired, input]);
+  const chooseWorkspace = () => {
+    if (
+      workspaceRequired &&
+      workspaceTrigger.current?.getAttribute("aria-expanded") !== "true"
+    )
+      workspaceTrigger.current?.click();
+  };
   const choosingTask = !!taskRelation && !steering;
   const archiveBlocked = archived && !(busy && busyAction === "steer");
   const cancelling = !!run.id && cancellingRunId === text(run.id);
@@ -177,6 +195,7 @@ export function Composer({
   const sendBlocked =
     sending ||
     retired ||
+    workspaceRequired ||
     directoryBlocked ||
     archiveBlocked ||
     !connected ||
@@ -434,6 +453,21 @@ export function Composer({
         )}
         <ComposerCompletions completion={completion} />
         <div className="composer">
+          {workspaceRequired && (
+            <ComposerWorkspace
+              session={session}
+              disabled={
+                sending ||
+                busy ||
+                updatingSettings ||
+                (!sessionId && creationStarted)
+              }
+              triggerRef={workspaceTrigger}
+              onDraftChange={onDraftChange}
+              onSelected={onWorkspaceSelected}
+              onBusyChange={setUpdatingSettings}
+            />
+          )}
           <SelectedSkills
             skills={selectedSkills}
             disabled={sending || (!sessionId && creationStarted)}
@@ -448,16 +482,26 @@ export function Composer({
             aria-autocomplete="list"
             aria-controls={completion.open ? completion.listId : undefined}
             aria-activedescendant={completion.activeId}
-            autoFocus={!sessionId}
-            readOnly={sending || (!sessionId && creationStarted)}
+            autoFocus={!sessionId && !workspaceRequired}
+            readOnly={
+              workspaceRequired || sending || (!sessionId && creationStarted)
+            }
             placeholder={
-              busy
-                ? "Ask a follow-up or steer the task…"
-                : "Ask ZeekAgent to start a task…"
+              workspaceRequired
+                ? "Select a workspace to start…"
+                : busy
+                  ? "Ask a follow-up or steer the task…"
+                  : "Ask ZeekAgent to start a task…"
             }
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onFocus={completion.reopen}
+            onFocus={() =>
+              workspaceRequired ? chooseWorkspace() : completion.reopen()
+            }
+            onClick={chooseWorkspace}
+            onPointerDown={(event) => {
+              if (workspaceRequired) event.preventDefault();
+            }}
             onBlur={completion.dismiss}
             onKeyDown={(e) => {
               if (completion.onKeyDown(e)) return;
@@ -509,6 +553,7 @@ export function Composer({
                     label={uploading ? "Uploading…" : "Attach text or images"}
                     disabled={
                       uploading ||
+                      workspaceRequired ||
                       sending ||
                       !connected ||
                       (!sessionId && creationStarted)

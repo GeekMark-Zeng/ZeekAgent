@@ -73,7 +73,12 @@ beforeEach(() => {
   vi.mocked(request).mockImplementation(async (operation) => ({
     status: 200,
     headers: {},
-    data: operation === "createTurn" ? { run_id: "run" } : { items: [] },
+    data:
+      operation === "getWorkspaceAvailability"
+        ? { status: "available" }
+        : operation === "createTurn"
+          ? { run_id: "run" }
+          : { items: [] },
   }));
 });
 afterEach(() => {
@@ -90,7 +95,11 @@ function setup() {
       <ClientTestContext value={context}>
         <section className="chat-pane">
           <Composer
-            session={{ id: crypto.randomUUID(), version: 1 }}
+            session={{
+              id: crypto.randomUUID(),
+              version: 1,
+              workspace_id: "ws",
+            }}
             run={{}}
             onRun={() => {}}
           />
@@ -183,6 +192,15 @@ it("retains room for three lines after a successful send clears the draft", asyn
   const input = setup();
   fireEvent.change(input, { target: { value: "First\nSecond\nThird" } });
   expect(input.style.height).toBe("76px");
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Send message",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await waitFor(() => expect(input.value).toBe(""));
   expect(input.style.height).toBe("76px");

@@ -7,6 +7,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "../../i18n";
@@ -28,12 +29,14 @@ export function MenuSelect({
   options,
   onChange,
   onOpen,
+  triggerRef,
   icon,
   searchLabel,
   hint,
   disabled = false,
   busy = false,
   closeOnSelect = true,
+  closeOnWindowBlur = true,
   panelWidth,
   className = "",
   footer,
@@ -45,12 +48,14 @@ export function MenuSelect({
   options: MenuOption[];
   onChange: (value: string) => void;
   onOpen?: () => void;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   icon: IconName;
   searchLabel?: string;
   hint?: string;
   disabled?: boolean;
   busy?: boolean;
   closeOnSelect?: boolean;
+  closeOnWindowBlur?: boolean;
   panelWidth?: number | "trigger";
   className?: string;
   footer?: ReactNode;
@@ -59,7 +64,10 @@ export function MenuSelect({
 }) {
   const t = useTranslation();
   const id = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
+  const localTrigger = useRef<HTMLButtonElement>(null);
+  const trigger = triggerRef || localTrigger;
+  const blurPolicy = useRef(closeOnWindowBlur);
+  blurPolicy.current = closeOnWindowBlur;
   const panel = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -171,17 +179,20 @@ export function MenuSelect({
       close();
     };
     const resize = () => close();
+    const blur = () => {
+      if (blurPolicy.current) close();
+    };
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("focusin", outside);
     window.addEventListener("scroll", scroll, true);
     window.addEventListener("resize", resize);
-    window.addEventListener("blur", resize);
+    window.addEventListener("blur", blur);
     return () => {
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("focusin", outside);
       window.removeEventListener("scroll", scroll, true);
       window.removeEventListener("resize", resize);
-      window.removeEventListener("blur", resize);
+      window.removeEventListener("blur", blur);
     };
   }, [open, positioned, itemSelector]);
   useEffect(() => {

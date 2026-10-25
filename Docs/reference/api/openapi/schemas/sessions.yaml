@@ -181,6 +181,11 @@ SessionStarted:
 SessionPatch:
   type: object
   properties:
+    workspace_id:
+      type: string
+      minLength: 1
+      description: Attach a workspace to an idle projectless session. Existing workspace
+        bindings and frozen run configurations cannot be changed; null is not allowed.
     reasoning_effort:
       type:
       - string

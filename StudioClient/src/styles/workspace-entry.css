@@ -137,3 +137,20 @@
   padding-top: 7px;
   border-top: 1px solid var(--line);
 }
+.composer-workspace-entry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px 0;
+}
+.composer-workspace-entry .menu-select-trigger {
+  height: 28px;
+  font-size: 12px;
+}
+.composer-workspace-entry .error-text {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

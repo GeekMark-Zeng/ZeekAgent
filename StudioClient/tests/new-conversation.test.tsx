@@ -84,6 +84,7 @@ async function setup(
     operation: OperationId,
     options: RequestOptions,
   ) => Promise<unknown> | undefined,
+  initialWorkspace = "workspace",
 ) {
   localStorage.setItem(
     "zeek-studio-appearance",
@@ -91,7 +92,7 @@ async function setup(
   );
   const context = clientContext({
     selectedSessionId: "",
-    workspaceId: "workspace",
+    workspaceId: initialWorkspace,
   });
   bridge.request.mockImplementation(async (operation, options) => {
     const overridden = override?.(operation, options);
@@ -102,6 +103,17 @@ async function setup(
     if (operation === "getServiceSettings") return response({ version: 1 });
     if (operation === "getWorkspaceConfiguration")
       return response({ effective: {} });
+    if (operation === "listWorkspaces")
+      return response({
+        items: [
+          {
+            id: "workspace",
+            name: "ZeekTest",
+            version: 1,
+            root_path: "C:/ZeekTest",
+          },
+        ],
+      });
     if (operation === "getSession") return response(started.session);
     if (operation === "createTurn")
       return response({ run_id: "first-run", turn_id: "first-turn" });
@@ -111,6 +123,7 @@ async function setup(
   });
   function Harness() {
     const [id, setId] = useState("");
+    const [workspaceId, setWorkspaceId] = useState(initialWorkspace);
     const [draft, setDraft] = useState(() => crypto.randomUUID());
     return (
       <PreferencesProvider>
@@ -118,6 +131,11 @@ async function setup(
           value={{
             ...context,
             selectedSessionId: id,
+            workspaceId,
+            selectWorkspace: (value) => {
+              context.selectWorkspace(value);
+              setWorkspaceId(value);
+            },
             selectSession: (value) => {
               context.selectSession(value);
               setId(value);
@@ -150,6 +168,34 @@ const typeMessage = () =>
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
     target: { value: "Fix the build" },
   });
+
+it("preserves selected draft permissions and the composer when choosing its first workspace", async () => {
+  const context = await setup(undefined, "");
+  const input = screen.getByRole("textbox", {
+    name: "Message",
+  }) as HTMLTextAreaElement;
+  fireEvent.click(screen.getByRole("button", { name: "Session permissions" }));
+  fireEvent.click(await screen.findByRole("option", { name: /Full access/ }));
+  fireEvent.click(input);
+  const choice = await screen.findByRole("option", { name: /ZeekTest/ });
+  await waitFor(() =>
+    expect((choice as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(choice);
+  await waitFor(() => expect(input.readOnly).toBe(false));
+  expect(screen.getByRole("textbox", { name: "Message" })).toBe(input);
+  expect(context.selectWorkspace).toHaveBeenCalledWith("workspace");
+  typeMessage();
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() =>
+    expect(calls("createSessionFromMessage")).toHaveLength(1),
+  );
+  expect(calls("createSessionFromMessage")[0][1].body).toMatchObject({
+    workspace_id: "workspace",
+    permission_level: "full",
+    input: { content_blocks: [{ type: "text", text: "Fix the build" }] },
+  });
+});
 
 it("shows the first message and animated submission state while session admission is pending", async () => {
   let finish!: (value: unknown) => void;

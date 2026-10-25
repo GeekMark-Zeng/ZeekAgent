@@ -34,9 +34,14 @@ function setup(
   status = "running",
   extra: RecordValue = {},
   onSteeringAccepted = vi.fn(),
+  workspaceId = "",
 ) {
   const context = clientContext();
-  const session = { id: crypto.randomUUID(), version: 1 };
+  const session = {
+    id: crypto.randomUUID(),
+    version: 1,
+    workspace_id: workspaceId || null,
+  };
   const run = { id: "run-1", status, version: 4, generation: 2, ...extra };
   function Harness({ current }: { current: RecordValue }) {
     const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
@@ -305,7 +310,13 @@ it("blocks Enter steering and repeated cancellation while the run is stopping", 
 });
 
 it("keeps Enter available to queue a new turn while the current run is active", async () => {
-  setup();
+  bridge.request.mockImplementation(async (operation) => ({
+    status: 200,
+    headers: {},
+    data:
+      operation === "getWorkspaceAvailability" ? { status: "available" } : {},
+  }));
+  setup("running", {}, vi.fn(), "ws");
   const action = screen.getByRole("button", {
     name: "Message action while running",
   });
@@ -315,6 +326,12 @@ it("keeps Enter available to queue a new turn while the current run is active", 
   expect(screen.getByText("Press Enter to queue the next turn")).toBeTruthy();
   const input = screen.getByRole("textbox", { name: "Message" });
   fireEvent.change(input, { target: { value: "Then update the docs" } });
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith(
+      "getWorkspaceAvailability",
+      expect.anything(),
+    ),
+  );
   fireEvent.keyDown(input, { key: "Enter" });
   await waitFor(() =>
     expect(bridge.request).toHaveBeenCalledWith(

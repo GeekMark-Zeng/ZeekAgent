@@ -557,6 +557,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| workspace_id | no | `string` | Attach a workspace to an idle projectless session. Existing workspace bindings and frozen run configurations cannot be changed; null is not allowed.; minLength: 1 |
 | reasoning_effort | no | `string \| null` | Omit to preserve the session preference; null restores the selected model default. Applies to newly accepted runs.; pattern: "^[a-z][a-z0-9_-]{0,31}$" |
 | permission_level | no | `"workspace_readonly" \| "workspace_full" \| "full"` | Applies immediately to subsequent tool dispatches in this session, including active delegates. Does not change other sessions. |
 | title | no | `string` |  |

@@ -13,7 +13,12 @@ import { ServiceError } from "../src/bridge/protocol";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
 vi.mock("../src/bridge/channel-client", () => ({
-  request: vi.fn(async () => ({ status: 200, headers: {}, data: {} })),
+  request: vi.fn(async (operation) => ({
+    status: 200,
+    headers: {},
+    data:
+      operation === "getWorkspaceAvailability" ? { status: "available" } : {},
+  })),
   uploadFile: vi.fn(),
 }));
 
@@ -49,7 +54,7 @@ it("retains a rejected first-message error beside the preserved editable draft",
     <PreferencesProvider>
       <ClientTestContext value={context}>
         <Composer
-          session={{}}
+          session={{ workspace_id: "ws" }}
           draftKey={crypto.randomUUID()}
           run={{}}
           onRun={onRun}
@@ -61,6 +66,15 @@ it("retains a rejected first-message error beside the preserved editable draft",
     name: "Message",
   }) as HTMLTextAreaElement;
   fireEvent.change(input, { target: { value: "Build the scoped game." } });
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Send message",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain(
@@ -96,7 +110,7 @@ it("offers settings for a missing provider credential while preserving the draft
     <PreferencesProvider>
       <ClientTestContext value={context}>
         <Composer
-          session={{}}
+          session={{ workspace_id: "ws" }}
           draftKey={crypto.randomUUID()}
           run={{}}
           onRun={onRun}
@@ -110,6 +124,15 @@ it("offers settings for a missing provider credential while preserving the draft
   fireEvent.change(input, {
     target: { value: "Create a new game in its own directory." },
   });
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Send message",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   const settings = await screen.findByRole("button", { name: "Open settings" });
   expect(screen.getByRole("alert").textContent).toContain("Providers & models");

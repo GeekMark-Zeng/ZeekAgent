@@ -38,7 +38,7 @@ function setup(initial: RecordValue = { status: "succeeded" }) {
   const session = {
     id: context.selectedSessionId,
     version: 1,
-
+    workspace_id: "ws",
     active_run_id: null,
   };
   const runs: Record<string, RecordValue> = {
@@ -65,6 +65,8 @@ function setup(initial: RecordValue = { status: "succeeded" }) {
   bridge.request.mockImplementation(async (operation, options = {}) => {
     let data: unknown = { items: [] };
     if (operation === "getSession") data = session;
+    if (operation === "getWorkspaceAvailability")
+      data = { status: "available" };
     if (operation === "listTurns") data = { items: [{ id: "turn-first" }] };
     if (operation === "listTurnRuns") data = { items: [runs.first] };
     if (operation === "listMessages") data = { items: [reply] };

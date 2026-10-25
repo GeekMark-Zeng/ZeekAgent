@@ -12,6 +12,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import IntegrityError
 
+from zeekagent.application.session_workspace import admit_workspace_binding
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft, SnapshotPage
 from zeekagent.domain.resources import (
@@ -326,13 +327,23 @@ class ResourceService:
             )
             if cached is not None:
                 return Session.model_validate(cached.body)
+        if request.workspace_id is not None and self.verify_agent is not None:
+            await self.verify_agent("zeekagent", request.workspace_id)
         values = request.model_dump(exclude_unset=True)
         if "archived" in values:
             values["archived_at"] = utc_now().isoformat() if values.pop("archived") else None
         values["updated_at"] = utc_now().isoformat()
 
         async def change(transaction: Transaction) -> MutationResult:
-            await require_session(transaction.connection, resource_id)
+            current = await require_session(transaction.connection, resource_id)
+            if request.workspace_id is not None:
+                if request.archived:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "Restore the session before selecting a workspace.",
+                        409,
+                    )
+                await admit_workspace_binding(transaction, current, request.workspace_id)
             if "title" in values:
                 from zeekagent.persistence.session_titles import protect_manual_title
 

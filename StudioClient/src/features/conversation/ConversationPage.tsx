@@ -51,13 +51,28 @@ export function ConversationPage({
   onContextViewChange?: (view: ContextStatusView) => void;
 }) {
   const session = useCurrentSession();
-  const { selectedSessionId, selectSession, workspaceId, endpoint } =
-    useClient();
+  const {
+    selectedSessionId,
+    selectSession,
+    workspaceId,
+    selectWorkspace,
+    endpoint,
+  } = useClient();
   const [promoted, setPromoted] = useState<{ id: string; key: string }>();
+  const [workspaceDraft, setWorkspaceDraft] = useState<{
+    workspaceId: string;
+    key: string;
+    scope: string;
+  }>();
   useSessionTitleJob(selectedSessionId, true);
   // Preserve the composer while a draft becomes a session, but never reuse
   // that session's component state when returning to an empty conversation.
-  const blankKey = `draft:${endpoint}:${workspaceId}:${draftKey}:${promoted?.id || ""}`;
+  const draftScope = `${endpoint}:${draftKey}:${promoted?.id || ""}`;
+  const blankKey =
+    workspaceDraft?.scope === draftScope &&
+    workspaceDraft.workspaceId === workspaceId
+      ? workspaceDraft.key
+      : `draft:${endpoint}:${workspaceId}:${draftKey}:${promoted?.id || ""}`;
   const viewKey = selectedSessionId
     ? promoted?.id === selectedSessionId
       ? promoted.key
@@ -82,6 +97,15 @@ export function ConversationPage({
       draftKey={viewKey}
       session={session.row}
       onContextViewChange={onContextViewChange}
+      onWorkspaceSelected={(id) => {
+        if (!selectedSessionId)
+          setWorkspaceDraft({
+            workspaceId: id,
+            key: viewKey,
+            scope: draftScope,
+          });
+        selectWorkspace(id);
+      }}
       onSessionCreated={(created) => {
         setPromoted({ id: text(created.id), key: viewKey });
         selectSession(text(created.id));
@@ -94,11 +118,13 @@ function SessionConversation({
   draftKey,
   onSessionCreated,
   onContextViewChange,
+  onWorkspaceSelected,
 }: {
   session: RecordValue;
   draftKey: string;
   onSessionCreated: (session: RecordValue) => void;
   onContextViewChange?: (view: ContextStatusView) => void;
+  onWorkspaceSelected: (id: string) => void;
 }) {
   const {
     api,
@@ -496,6 +522,7 @@ function SessionConversation({
                         onDraftChange={
                           !selectedSessionId ? setDraftSettings : undefined
                         }
+                        onWorkspaceSelected={onWorkspaceSelected}
                       />
                     )}
                   </div>

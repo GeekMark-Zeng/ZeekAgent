@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -39,7 +40,7 @@ function ambiguous() {
   });
 }
 
-function setup(replies: (Error | null)[] = [], running = false) {
+async function setup(replies: (Error | null)[] = [], running = false) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -55,30 +56,34 @@ function setup(replies: (Error | null)[] = [], running = false) {
       status: 200,
       headers: {},
       data:
-        operation === "listSessionDevelopments"
-          ? {
-              items: [
-                { id: "game", goal: "Game collision", status: "completed" },
-              ],
-            }
-          : { items: [] },
+        operation === "getWorkspaceAvailability"
+          ? { status: "available" }
+          : operation === "listSessionDevelopments"
+            ? {
+                items: [
+                  { id: "game", goal: "Game collision", status: "completed" },
+                ],
+              }
+            : { items: [] },
     };
   });
-  render(
-    <PreferencesProvider>
-      <ClientTestContext value={client}>
-        <Composer
-          session={{ id: crypto.randomUUID() }}
-          run={
-            running
-              ? { id: "run", status: "running", version: 1, generation: 1 }
-              : {}
-          }
-          onRun={vi.fn()}
-        />
-      </ClientTestContext>
-    </PreferencesProvider>,
-  );
+  await act(async () => {
+    render(
+      <PreferencesProvider>
+        <ClientTestContext value={client}>
+          <Composer
+            session={{ id: crypto.randomUUID(), workspace_id: "ws" }}
+            run={
+              running
+                ? { id: "run", status: "running", version: 1, generation: 1 }
+                : {}
+            }
+            onRun={vi.fn()}
+          />
+        </ClientTestContext>
+      </PreferencesProvider>,
+    );
+  });
   const input = screen.getByRole("textbox", {
     name: "Message",
   }) as HTMLTextAreaElement;
@@ -94,7 +99,7 @@ function setup(replies: (Error | null)[] = [], running = false) {
 }
 
 it("sends automatically without displaying or loading task choices", async () => {
-  const { attempts, submit, input } = setup();
+  const { attempts, submit, input } = await setup();
   expect(
     screen.queryByRole("button", { name: "Task relationship" }),
   ).toBeNull();
@@ -114,7 +119,7 @@ it.each([
 ])(
   "asks only after ambiguity and sends the explicit choice %s once",
   async (option, action, id) => {
-    const { input, attempts, submit, client } = setup([ambiguous()]);
+    const { input, attempts, submit, client } = await setup([ambiguous()]);
     submit("Repair collision");
     await screen.findByText(choicePrompt);
     expect(input.value).toBe("Repair collision");
@@ -170,7 +175,7 @@ it.each([
 ])(
   "does not interpret an ordinary failure as task ambiguity: %s",
   async (error) => {
-    const { submit, input, client } = setup([error]);
+    const { submit, input, client } = await setup([error]);
     submit("Keep my draft");
     await waitFor(() =>
       expect(client.notice).toHaveBeenCalledWith(error.message),
@@ -187,7 +192,7 @@ it.each([
 );
 
 it("uses automatic routing again when the ambiguous message is edited", async () => {
-  const { submit, input, attempts } = setup([ambiguous()]);
+  const { submit, input, attempts } = await setup([ambiguous()]);
   submit("Repair collision");
   await screen.findByText(choicePrompt);
   fireEvent.click(screen.getByRole("button", { name: "Task relationship" }));
@@ -205,7 +210,7 @@ it("uses automatic routing again when the ambiguous message is edited", async ()
 });
 
 it("preserves the explicit choice and request identity after an uncertain send", async () => {
-  const { submit, input, attempts, client } = setup([
+  const { submit, input, attempts, client } = await setup([
     ambiguous(),
     new Error("Connection interrupted"),
   ]);
@@ -229,7 +234,7 @@ it("preserves the explicit choice and request identity after an uncertain send",
 });
 
 it("keeps running guidance on its existing task without asking for a relationship", async () => {
-  const { submit, input } = setup([], true);
+  const { submit, input } = await setup([], true);
   expect(
     screen.queryByRole("button", { name: "Task relationship" }),
   ).toBeNull();

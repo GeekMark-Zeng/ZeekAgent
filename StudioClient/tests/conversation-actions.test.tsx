@@ -36,11 +36,14 @@ function ComposerWithToolbar(props: ComponentProps<typeof Composer>) {
   );
 }
 beforeEach(() =>
-  bridge.request.mockResolvedValue({
+  bridge.request.mockImplementation(async (operation) => ({
     status: 202,
     headers: {},
-    data: { run_id: "accepted-run" },
-  }),
+    data:
+      operation === "getWorkspaceAvailability"
+        ? { status: "available" }
+        : { run_id: "accepted-run" },
+  })),
 );
 afterEach(() => {
   cleanup();
@@ -51,7 +54,7 @@ it("queues a new turn without changing the displayed active run", async () => {
   render(
     <ClientTestContext value={clientContext()}>
       <ComposerWithToolbar
-        session={{ id: "s1", model_ref: "p/m" }}
+        session={{ id: "s1", model_ref: "p/m", workspace_id: "ws" }}
         run={{ id: "r1", version: 7, generation: 3, status: "running" }}
         onRun={onRun}
       />
@@ -64,6 +67,12 @@ it("queues a new turn without changing the displayed active run", async () => {
     screen.getByRole("button", { name: t("Message action while running") }),
   );
   fireEvent.click(screen.getByRole("option", { name: t("Queue") }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith(
+      "getWorkspaceAvailability",
+      expect.anything(),
+    ),
+  );
   fireEvent.keyDown(screen.getByRole("textbox", { name: t("Message") }), {
     key: "Enter",
   });
