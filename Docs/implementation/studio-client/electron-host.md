@@ -1,0 +1,68 @@
+---
+status: current
+reviewed: 2026-10-25
+---
+
+# Electron 桌面宿主的实现与边界
+
+本页描述新的 Electron / TypeScript 实现。迁移验收进度另见[验收记录](../../verification/studio-client/electron-migration-2026-10-25.md)，实现存在不代表全部交付门禁已经通过。旧 Tauri 文档仅用于追溯。
+
+## 前后端分离
+
+React 组件、CSS、字体、图标、会话状态投影与工作流编辑器继续原位复用。唯一桌面边界是 `window.zeekDesktop`：沙箱 preload 暴露具名方法，TypeScript 宿主执行 HTTP/SSE、原生对话框、文件传输、SDK 操作和窗口控制。renderer 不获得 Node、任意 IPC、磁盘写入或任意 URL 请求能力。
+
+CoreService 仍负责 Agent、动态子任务、权限、文件归属、隔离、质量门禁、凭据、数据库和检查点。本次没有修改 `CoreService/` 源码、OpenAPI 或数据格式，也没有清空开发数据。浏览器工具仍由独立服务的 Playwright SDK / WebView2 实现；Electron 的 Chromium 是客户端渲染引擎，两者职责不同。
+
+```mermaid
+flowchart LR
+    UI[原 React 界面] --> Preload[沙箱 preload]
+    Preload --> Host[TypeScript 桌面宿主]
+    Host --> Protocol[HTTP SSE 与文件传输]
+    Protocol --> Core[独立 Python CoreService]
+    Host --> Supervisor[Python 监督器与 Windows Job]
+    Supervisor --> Core
+    Host --> Native[窗口 对话框 字体 日志]
+```
+
+## 代码归属
+
+| 目录 | 职责 |
+|---|---|
+| `StudioClient/desktop/main` | 应用协议、组合窗口、诊断、状态导入、独立退出观察 |
+| `StudioClient/desktop/preload` | 受限 bridge、事件确认、字体枚举 |
+| `StudioClient/desktop/ipc` | 主 frame/来源鉴权、参数校验、请求生命周期和背压 |
+| `StudioClient/desktop/transport` | 共享契约、HTTP、SSE、multipart、原子下载 |
+| `StudioClient/desktop/service` | 固定资源路径、内置服务拥有关系、SDK 入口 |
+| `StudioClient/desktop/shared` | bridge 类型及偏好白名单 |
+| `StudioClient/sidecar` | 桌面专属 Python 启动监督与进程诊断；不是服务业务层 |
+| `StudioClient/src/bridge` | 保持 React 业务调用接口，接入新 bridge |
+
+宿主和 renderer 共用 `src/contracts`，不再生成第二份操作目录。当前仍是 162 个操作、345 个模型、66 个请求校验器。
+
+## 安全与事件交付
+
+应用固定使用 `studio://app/`，资源解析校验实际路径，拒绝穿越与越界链接。开启 `sandbox`、`contextIsolation` 和 `webSecurity`，关闭 Node integration、webview、任意导航及弹窗；生产构建关闭 DevTools。开发模式仅允许固定 Vite 来源。
+
+每次 IPC 检查指定窗口、主 frame、来源、方法、字段、大小和 UUID。活动请求最多 128 个；连接或文档切换取消旧请求并拒绝迟到反馈。进度和 SSE 每次只允许一个未确认事件，确认包含独立代际与序号。消费超时会明确要求恢复快照，不静默丢消息或积压无界队列。
+
+HTTP 只连接回环 origin，不经过代理或跟随重定向。保留 5 秒连接期限、60 秒普通请求期限、90 秒首条消息创建期限、版本与幂等身份。写操作不自动重发。SSE 保留 UTF-8/CRLF、多行数据、签名游标、退避和 410 恢复。请求取消不等于取消服务任务。
+
+上传读取原生文件选择器返回的真实文件并流式发送。下载写入目标同目录的临时文件，长度和 SHA-256 校验成功、flush 后才替换；失败保留原目标。SDK 仅接受内置目录中的集成标识、inspect/install 和代理环境变量名称，拒绝 renderer 提交 Python、脚本或目录路径。
+
+## 进程拥有与退出
+
+`studio_supervisor.py` 先把自身纳入不可继承、kill-on-close 的 Windows Job，再启动既有服务或 SDK 入口，子孙进程继承 Job。父控制管道 EOF、正常停服、启动超时和异常退出均收束拥有的进程树；外部服务不归客户端停止。
+
+正常关闭先取消客户端活动，等待服务优雅停服与日志落盘，保存 Web Storage，关闭组合视图，然后退出宿主。组合视图保存稳定的 WebContents 引用，不能在原生 View 已销毁后再访问其 getter。
+
+独立退出监视器由短暂 Python 启动器拉起。Electron 只持有启动器，避免窗口清理等待长期子进程，而监视器又等待父进程的循环。监视器实际观察父进程句柄，记录退出码；正常关闭通过唯一的本机标记传递，记录后删除标记，不伪造成功退出。
+
+## 数据与构建
+
+开发/正式服务数据继续分别使用 `%LOCALAPPDATA%\dev.zeekagent.studio\core-dev` 与 `core`；连接文件仍在 `%APPDATA%\dev.zeekagent.studio\connection.json`。新的 Chromium 本地状态使用 `electron-dev` / `electron`，不与旧 WebView 存储混写。
+
+旧偏好导入只接受外观、主题、布局、工作流草稿和后台任务观察白名单，校验格式、大小与 SHA-256，冲突时保留已有值；同一导入身份只执行一次，失败回滚。它不复制 Provider 密钥或数据库。
+
+构建使用锁定的 Electron、esbuild 和 electron-builder NSIS。图标沿用原始二进制。随包 Python 在 `desktop-resources/core-runtime`，生成物在 `.dev/studio-client`。装配前检查活动运行时进程，完整复制到同级暂存目录后换名，失败回滚；不再先递归删除正在使用的运行时。安全 fuses 关闭 RunAsNode、NODE_OPTIONS 和命令行 inspect，仅从 ASAR 加载应用并启用完整性校验。
+
+使用方法见[开发指南](../../guides/studio-development.md)，完整 IPC 约束见[桌面协议](../../reference/studio-ipc.md)。

@@ -2332,3 +2332,7 @@ Computer Use 在既有 ZeekTest 工作区的新目录启动三关轨道调度游
 ## 2026-10-25 Electron 宿主与 Python 监督器
 
 已迁移具名 IPC、沙箱 preload、窗口控制、原生传输与 Python 进程拥有关系。定向桥接/边界、真实服务生命周期及随包 WebView2 隔离验证通过；原服务源码与数据库格式保持不变。迁移仍在验收中，像素、安装分发和旧 Rust 清理尚未声明完成，详见 [迁移记录](../../verification/studio-client/electron-migration-2026-10-25.md)。
+
+## 2026-10-25 Electron 装配与恢复验收
+
+迁移资源/工作流真实协议测试，修复活动运行时被部分删除与组合窗口退出的两类缺陷。全量前端一次执行后仅复跑遗留宿主测试标记导致的失败项；结果与尚未通过的像素/安装门禁记录在 [迁移验收](../../verification/studio-client/electron-migration-2026-10-25.md)。新增 [宿主实现](../../implementation/studio-client/electron-host.md) 与 [开发指南](../../guides/studio-development.md)，服务源码与数据格式仍无改动。

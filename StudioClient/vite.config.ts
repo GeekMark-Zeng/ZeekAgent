@@ -10,10 +10,10 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     watch: {
-      ignored: ["**/src-tauri/**", "**/.validation/**", "**/.sidecar-build/**"],
+      ignored: ["**/desktop/**", "**/dist-desktop/**", "**/desktop-resources/**"],
     },
   },
-  envPrefix: ["VITE_", "TAURI_ENV_*"],
+  envPrefix: ["VITE_"],
   build: {
     target: "es2022",
     sourcemap: true,

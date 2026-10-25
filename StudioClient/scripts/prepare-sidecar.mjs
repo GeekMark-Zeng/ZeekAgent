@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { prepareBrowserSdk } from "./prepare-browser-sdk.mjs";
+import { assertRuntimeStopped, replaceGeneratedDirectory } from "./generated-directory.mjs";
 
 const studio = resolve(import.meta.dirname, "..");
 const core = resolve(studio, "../CoreService");
@@ -66,11 +67,12 @@ function fingerprint() {
     join(core, "pyproject.toml"),
     join(core, "build_backend.py"),
     ...walk(join(core, "src")),
-    ...walk(join(studio, "sidecar")).filter((file) => file.endsWith(".py")),
+    ...walk(join(studio, "sidecar")).filter((file) => file.endsWith(".py") && !file.includes(`${sep}tests${sep}`)),
     import.meta.filename,
     join(studio, "scripts/prepare-browser-sdk.mjs"),
     join(studio, "scripts/prepare-webview2-host.mjs"),
     join(studio, "scripts/prepare-node-license.mjs"),
+    join(studio, "scripts/generated-directory.mjs"),
   ]) {
     hash.update(file.slice(studio.length)).update(readFileSync(file));
   }
@@ -94,6 +96,7 @@ if (
   }
 }
 mkdirSync(build, { recursive: true });
+assertRuntimeStopped(destination);
 const staging = join(build, "staging-runtime");
 function removeGenerated(path, allowedRoot) {
   const absolute = resolve(path);
@@ -197,6 +200,5 @@ writeFileSync(
   ) + "\n",
 );
 mkdirSync(dirname(destination), { recursive: true });
-removeGenerated(destination, join(studio, "desktop-resources"));
-cpSync(staging, destination, { recursive: true });
+replaceGeneratedDirectory(staging, destination, join(studio, "desktop-resources"));
 console.log(`Prepared bundled CoreService: ${destination}`);

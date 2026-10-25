@@ -128,10 +128,6 @@ await output(
   `[\n${operations.map(({ responses, ...request }) => json(request)).join(",\n")}\n]\n`,
 );
 await output(
-  "src-tauri/contract/operations.json",
-  `[\n${operations.map((o) => json({ id: o.id, method: o.method, path: o.path, parameters: o.parameters.map(({ name, in: location, required }) => ({ name, location, required: !!required })), content_type: o.content_type })).join(",\n")}\n]\n`,
-);
-await output(
   "src/contracts/manifest.json",
   JSON.stringify(
     {

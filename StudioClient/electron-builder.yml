@@ -3,6 +3,7 @@ productName: ZeekAgent Studio
 executableName: zeekagent-studio
 asar: true
 npmRebuild: false
+electronDist: node_modules/electron/dist
 directories:
   buildResources: build-resources
   output: ../.dev/studio-client/releases/electron
@@ -12,7 +13,10 @@ files:
   - build-resources/icon.ico
   - package.json
   - '!**/*.map'
+  - '!node_modules/**'
 extraResources:
+  - from: desktop-resources/THIRD_PARTY_NOTICES.txt
+    to: THIRD_PARTY_NOTICES.txt
   - from: desktop-resources/core-runtime
     to: core-runtime
 win:

@@ -12,7 +12,7 @@ afterEach(() => {
   localStorage.clear();
 });
 function setup(connectionError: ServiceError | null = null) {
-  vi.stubGlobal("isTauri", true);
+  vi.stubGlobal("zeekDesktop", {});
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),

@@ -28,8 +28,8 @@ export class DesktopHost {
   constructor(private window: StudioWindow, private manager: ServiceManager,
     private log: DiagnosticLog, private development: boolean, private statePath: string) {}
   private authorize(event: IpcMainEvent | IpcMainInvokeEvent) {
-    if (this.closing || this.window.isDestroyed() || event.sender !== this.window.webContents
-      || event.senderFrame !== this.window.webContents.mainFrame || !trustedAppUrl(event.senderFrame.url, this.development))
+    if (this.closing || this.window.isDestroyed() || event.sender !== this.window.studioContents
+      || event.senderFrame !== this.window.studioContents.mainFrame || !trustedAppUrl(event.senderFrame.url, this.development))
       throw failure("ipc_forbidden", "This frame is not authorized to use desktop capabilities.");
   }
   install() {
@@ -52,11 +52,11 @@ export class DesktopHost {
         this.acks.get(value.id)?.(value.sequence, value.epoch);
       } catch { /* Untrusted or stale acknowledgements cannot advance a stream. */ }
     });
-    this.window.webContents.on("did-start-navigation", (_event, _url, sameDocument, mainFrame) => {
+    this.window.studioContents.on("did-start-navigation", (_event, _url, sameDocument, mainFrame) => {
       if (mainFrame && !sameDocument) { this.documentEpoch = randomUUID(); this.activity.reset(); }
     });
-    this.window.on("resize", () => { if (!this.window.isDestroyed()) this.window.webContents.send("studio:resized"); });
-    this.window.webContents.on("destroyed", () => this.activity.reset());
+    this.window.on("resize", () => { if (!this.window.isDestroyed()) this.window.studioContents.send("studio:resized"); });
+    this.window.studioContents.on("destroyed", () => this.activity.reset());
   }
   private getClient() {
     if (!this.client) throw failure("service_not_ready", "Connect to the background service before sending requests.");
@@ -94,7 +94,7 @@ export class DesktopHost {
     let acknowledgement: ((sequence: number, identity: string) => void) | undefined;
     return this.activity.run(id, async (signal, epoch) => {
       const assertCurrent = () => { if (signal.aborted || epoch !== this.activity.epoch) throw failure("client_cancelled", "Client request cancelled. Service execution is unchanged."); };
-      const delivery = new AcknowledgedDelivery(value => this.window.webContents.send("studio:progress", value), () => {});
+      const delivery = new AcknowledgedDelivery(value => this.window.studioContents.send("studio:progress", value), () => {});
       acknowledgement = (sequence, identity) => delivery.acknowledge(sequence, identity);
       this.acks.set(id, acknowledgement);
       const progress = async (event: BridgeEvent) => {
@@ -148,8 +148,8 @@ export class DesktopHost {
     const registration = this.activity.begin(input.subscription_id);
     const epoch = this.documentEpoch;
     const signal = registration.controller.signal;
-    const delivery = new AcknowledgedDelivery(value => this.window.webContents.send("studio:stream", value), () => {
-        if (!this.window.isDestroyed() && epoch === this.documentEpoch) this.window.webContents.send("studio:stream", { epoch: delivery.epoch, sequence: -1,
+    const delivery = new AcknowledgedDelivery(value => this.window.studioContents.send("studio:stream", value), () => {
+        if (!this.window.isDestroyed() && epoch === this.documentEpoch) this.window.studioContents.send("studio:stream", { epoch: delivery.epoch, sequence: -1,
           event: { type: "stream_state", subscription_id: input.subscription_id, state: "reset_required",
             error: { code: "stream_consumer_stalled", message: "Live updates could not be consumed. Restore the saved snapshot to continue.", retryable: true } } });
     });

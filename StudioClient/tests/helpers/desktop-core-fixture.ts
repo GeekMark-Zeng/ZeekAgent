@@ -1,0 +1,83 @@
+import { createServer } from "node:http";
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { setTimeout as sleep } from "node:timers/promises";
+import { ServiceManager } from "../../desktop/service/manager";
+import { DiagnosticLog } from "../../desktop/main/diagnostics";
+import { CoreClient } from "../../desktop/transport/http";
+import type { OperationId } from "../../src/contracts/operation-types";
+import { record, text, number, type RecordValue } from "../../src/state/records";
+
+async function modelFixture() {
+  const requests: RecordValue[] = [];
+  const server = createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk.toString();
+    const value = JSON.parse(body); requests.push(value);
+    const title = JSON.stringify(value.messages).includes("Generate a concise conversation title");
+    const intent = JSON.stringify(value.response_format ?? {}).includes("IntentDecision");
+    const content = title ? '{"title":"Desktop session title"}' : intent ? JSON.stringify({
+      intent: "question", complexity: "simple", estimated_files: 0, needs_verification: false,
+      reason: "The fixture asks for a transport response.", task_constraint: { action: "keep", evidence: "", write_scope: null, release_ids: [], question: "" },
+    }) : "## Desktop transport\n\nA response from the local protocol fixture.\n\n```typescript\nconst verified = true;\n```\n";
+    const common = { id: "chatcmpl-studio", created: 1789171200, model: "studio-model" };
+    if (value.stream) {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      for (const chunk of title || intent ? [content] : [content.slice(0, 24), content.slice(24, 55), content.slice(55)]) {
+        res.write(`data: ${JSON.stringify({ ...common, object: "chat.completion.chunk", choices: [{ index: 0, delta: { role: "assistant", content: chunk }, finish_reason: null }] })}\n\n`);
+        await sleep(100);
+      }
+      res.end(`data: ${JSON.stringify({ ...common, object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 50, completion_tokens: 25, total_tokens: 75 } })}\n\ndata: [DONE]\n\n`);
+    } else {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ...common, object: "chat.completion", choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }], usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 } }));
+    }
+  });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  return { requests, endpoint: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`,
+    close: () => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }) };
+}
+
+export async function coreFixture() {
+  const root = await mkdtemp(join(tmpdir(), "studio-protocol-"));
+  const model = await modelFixture();
+  const paths = { runtime: resolve("desktop-resources/core-runtime"), dataDir: join(root, "data"), logPath: join(root, "core.log"),
+    diagnosticPath: join(root, "desktop.log"), configPath: join(root, "connection.json"), userData: join(root, "browser") };
+  const log = new DiagnosticLog(paths.diagnosticPath);
+  const manager = new ServiceManager(paths, log);
+  const previous = { ZEEK_USER_HOME: process.env.ZEEK_USER_HOME, STUDIO_TEST_KEY: process.env.STUDIO_TEST_KEY };
+  process.env.ZEEK_USER_HOME = join(root, "isolated-home"); process.env.STUDIO_TEST_KEY = "local-protocol-fixture";
+  let endpoint: string;
+  try { endpoint = (await manager.connect()).endpoint; }
+  catch (error) { await manager.shutdown(); await model.close(); await rm(root, { recursive: true, force: true }); throw error; }
+  finally { for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
+  const client = new CoreClient(endpoint!);
+  async function call(operation: OperationId, body?: unknown, path: Record<string, string> = {}, version?: number) {
+    return record((await client.request({ request_id: randomUUID(), operation, path, query: {},
+      headers: version ? { "If-Match": `"${version}"` } : {}, ...(body === undefined ? {} : { body }) }, new AbortController().signal)).data);
+  }
+  async function until(operation: OperationId, path: Record<string, string>, accept: (value: RecordValue) => boolean, timeout = 30000) {
+    const deadline = Date.now() + timeout;
+    let value: RecordValue = {};
+    while (Date.now() < deadline) { value = await call(operation, undefined, path); if (accept(value)) return value; await sleep(100); }
+    throw new Error(`The ${operation} fixture did not settle: ${JSON.stringify({ status: value.status, error: value.error })}`);
+  }
+  const settled = (id: string) => until("getRun", { run_id: id }, value => ["succeeded", "failed", "cancelled", "waiting_input", "waiting_approval", "paused", "recovery_required"].includes(text(value.status)));
+  async function configureModel() {
+    const credential = await call("createCredential", { source: "env", kind: "provider_api_key", env_var: "STUDIO_TEST_KEY", write_scope: { scope: "user" } });
+    const provider = await call("createProvider", { definition: { name: "Local desktop protocol fixture", protocol: "openai_chat", base_url: model.endpoint,
+      credential_ref: credential.id, model_profiles: [{ name: "studio-model", context_window_tokens: 32768, max_output_tokens: 2048,
+        vision: false, tool_calling: true, structured_output: true, reasoning: false }] }, write_scope: { scope: "user" }, enabled: true });
+    const settings = await call("getServiceSettings");
+    await call("patchServiceSettings", { default_model_ref: `${provider.id}/studio-model`, pipeline: { enabled: false } }, {}, number(settings.version));
+  }
+  async function startSession(message = "Return Markdown and a TypeScript example.", workspaceId?: string) {
+    await mkdir(join(root, "project"), { recursive: true });
+    const workspace = workspaceId ? { id: workspaceId } : await call("createWorkspace", { root_path: join(root, "project"), name: "Desktop protocol workspace" });
+    return await call("createSessionFromMessage", { workspace_id: workspace.id, execution_mode: "trusted_local", input: { content_blocks: [{ type: "text", text: message }] } });
+  }
+  return { root, client, model, call, until, settled, configureModel, startSession,
+    dispose: async () => { await manager.shutdown(); await model.close(); await log.flush(); await rm(root, { recursive: true, force: true }); } };
+}

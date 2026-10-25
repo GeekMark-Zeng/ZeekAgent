@@ -38,7 +38,6 @@ const content = `{\n${Object.entries(support)
   .join(",\n")}\n}\n`;
 for (const file of [
   "src/contracts/provider-support.json",
-  "src-tauri/contract/provider-support.json",
 ]) {
   const path = resolve(studio, file);
   if (process.argv.includes("--check")) {

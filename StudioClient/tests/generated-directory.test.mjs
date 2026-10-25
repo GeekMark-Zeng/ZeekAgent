@@ -1,0 +1,34 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { replaceGeneratedDirectory } from "../scripts/generated-directory.mjs";
+
+test("a running generated runtime is rejected before any installed file is removed", { skip: process.platform !== "win32" }, async () => {
+  const root = mkdtempSync(join(tmpdir(), "studio-generated-"));
+  const source = join(root, "source"); const destination = join(root, "installed");
+  mkdirSync(source); mkdirSync(destination);
+  writeFileSync(join(source, "replacement.txt"), "new runtime");
+  writeFileSync(join(destination, "a-sentinel.txt"), "installed runtime");
+  const executable = join(destination, "z-runtime.exe"); copyFileSync(process.execPath, executable);
+  const child = spawn(executable, ["-e", "process.stdout.write('ready'); setInterval(() => {}, 1000)"], { windowsHide: true });
+  try {
+    await once(child.stdout, "data");
+    assert.throws(() => replaceGeneratedDirectory(source, destination, root));
+    assert.equal(readFileSync(join(destination, "a-sentinel.txt"), "utf8"), "installed runtime");
+  } finally { const closed = once(child, "close"); child.kill(); await closed; rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a stopped runtime is replaced with the complete staged directory", () => {
+  const root = mkdtempSync(join(tmpdir(), "studio-generated-"));
+  try {
+    const source = join(root, "source"); const destination = join(root, "installed");
+    mkdirSync(source); mkdirSync(destination);
+    writeFileSync(join(destination, "version"), "old"); writeFileSync(join(source, "version"), "new");
+    replaceGeneratedDirectory(source, destination, root);
+    assert.equal(readFileSync(join(destination, "version"), "utf8"), "new");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

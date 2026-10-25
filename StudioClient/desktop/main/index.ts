@@ -8,7 +8,7 @@ import { DiagnosticLog } from "./diagnostics";
 import { DesktopHost } from "../ipc/host";
 import { trustedAppUrl } from "../ipc/validation";
 import { serveResource, productionCsp } from "./resources";
-import { createStudioWindow, type StudioWindow } from "./window";
+import { closeStudioContents, createStudioWindow, type StudioWindow } from "./window";
 
 app.setName("ZeekAgent Studio");
 app.setAppUserModelId("dev.zeekagent.studio");
@@ -39,8 +39,10 @@ else {
       await host?.shutdown();
       await monitor?.shutdown();
       await diagnostic.flush();
-      window?.webContents.session.flushStorageData();
+      window?.studioContents.session.flushStorageData();
+      if (window) await closeStudioContents(window);
       quitReady = true;
+      if (window && !window.isDestroyed()) window.destroy();
       // Service shutdown and storage flush are complete. Do not wait on the
       // independent observer that is itself waiting for this process to exit.
       app.exit(0);
@@ -56,42 +58,42 @@ else {
     await mkdir(paths.userData, { recursive: true });
     diagnostic.record("desktop_start", { version: app.getVersion(), electron: process.versions.electron, chromium: process.versions.chrome, packaged: app.isPackaged });
     monitor = startProcessMonitor(paths.runtime, paths.diagnosticPath + ".process.log", (event, fields) => diagnostic.record(event, fields));
-    monitor.child.on("exit", (code, signal) => { if (!quitting) diagnostic.record("process_monitor_exit", { code, signal }); });
+    await monitor.ready;
     const browserSession = session.defaultSession;
     browserSession.protocol.handle("studio", request => serveResource(join(project, "dist"), request));
     browserSession.setPermissionCheckHandler((contents, permission, origin, details) =>
-      !!window && contents === window.webContents && trustedAppUrl(origin, development)
+      !!window && contents === window.studioContents && trustedAppUrl(origin, development)
       && ["local-fonts", "clipboard-sanitized-write"].includes(permission)
       && (!details.embeddingOrigin || trustedAppUrl(details.embeddingOrigin, development)));
     browserSession.setPermissionRequestHandler((contents, permission, callback, details) => callback(
-      !!window && contents === window.webContents && details.isMainFrame && trustedAppUrl(details.requestingUrl, development)
+      !!window && contents === window.studioContents && details.isMainFrame && trustedAppUrl(details.requestingUrl, development)
       && ["local-fonts", "clipboard-sanitized-write"].includes(permission)));
     browserSession.on("will-download", event => event.preventDefault());
     if (development) browserSession.webRequest.onHeadersReceived((details, callback) => callback({ responseHeaders: { ...details.responseHeaders,
       "Content-Security-Policy": [productionCsp.replace("connect-src 'none'", "connect-src 'self' ws://localhost:1420").replace("script-src 'self'", "script-src 'self' 'unsafe-eval'")] } }));
     Menu.setApplicationMenu(null);
-    window = createStudioWindow(join(__dirname, "preload.cjs"), join(project, "build-resources", "icon.ico"));
+    window = createStudioWindow(join(__dirname, "preload.cjs"), join(project, "build-resources", "icon.ico"), development);
     const main = window;
-    main.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    main.webContents.on("will-navigate", (event, url) => { if (!trustedAppUrl(url, development)) event.preventDefault(); });
-    main.webContents.on("will-frame-navigate", details => { if (!details.isMainFrame || !trustedAppUrl(details.url, development)) details.preventDefault(); });
-    main.webContents.on("will-attach-webview", event => event.preventDefault());
+    main.studioContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    main.studioContents.on("will-navigate", (event, url) => { if (!trustedAppUrl(url, development)) event.preventDefault(); });
+    main.studioContents.on("will-frame-navigate", details => { if (!details.isMainFrame || !trustedAppUrl(details.url, development)) details.preventDefault(); });
+    main.studioContents.on("will-attach-webview", event => event.preventDefault());
     let reloaded = false;
-    main.webContents.on("render-process-gone", (_event, details) => {
+    main.studioContents.on("render-process-gone", (_event, details) => {
       diagnostic.record("renderer_process_failed", details);
-      if (!quitting && !reloaded && details.reason !== "clean-exit") { reloaded = true; main.webContents.reload(); }
+      if (!quitting && !reloaded && details.reason !== "clean-exit") { reloaded = true; main.studioContents.reload(); }
     });
-    main.webContents.on("unresponsive", () => diagnostic.record("renderer_unresponsive"));
+    main.studioContents.on("unresponsive", () => diagnostic.record("renderer_unresponsive"));
     app.on("child-process-gone", (_event, details) => diagnostic.record("child_process_failed", details));
     host = new DesktopHost(main, new ServiceManager(paths, diagnostic), diagnostic, development,
       process.env.STUDIO_STATE_IMPORT || join(dirname(paths.userData), "client-state-transfer.json"));
     host.install();
     main.on("close", event => { if (!quitReady) { event.preventDefault(); app.quit(); } });
-    await main.webContents.loadURL(development ? "http://localhost:1420" : "studio://app/");
-    await main.webContents.executeJavaScript("document.fonts.ready.then(() => null)");
+    await main.studioContents.loadURL(development ? "http://localhost:1420" : "studio://app/");
+    await main.studioContents.executeJavaScript("document.fonts.ready.then(() => null)");
     main.show();
     diagnostic.record("window_ready", { bounds: main.getBounds(), content: main.getContentBounds(),
-      views: main.contentView.children.map(view => view.getBounds()), zoom: main.webContents.getZoomFactor() });
+      views: main.contentView.children.map(view => view.getBounds()), zoom: main.studioContents.getZoomFactor() });
   }).catch(async error => {
     diagnostic.record("desktop_start_failed", { category: error instanceof Error ? error.name : "UnknownError" });
     dialog.showErrorBox("ZeekAgent Studio", "Unable to start the desktop client. Check the client log and rebuild or reinstall Studio.");

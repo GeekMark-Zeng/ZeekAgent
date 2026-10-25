@@ -5,8 +5,7 @@ const read = async (path) =>
   JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
 const source = await read("../../Docs/reference/api/openapi/openapi.json");
 const client = await read("../src/contracts/operations.json");
-const rust = await read("../src-tauri/contract/operations.json");
-test("Rust and frontend expose exactly the service operations and methods", () => {
+test("the shared desktop and frontend catalog exposes exactly the service operations and methods", () => {
   const expected = Object.entries(source.paths)
     .flatMap(([path, methods]) =>
       Object.entries(methods)
@@ -16,7 +15,7 @@ test("Rust and frontend expose exactly the service operations and methods", () =
         ),
     )
     .sort();
-  for (const registry of [client, rust]) {
+  for (const registry of [client]) {
     assert.deepEqual(
       registry.map((o) => `${o.id} ${o.method} ${o.path}`).sort(),
       expected,
@@ -24,8 +23,8 @@ test("Rust and frontend expose exactly the service operations and methods", () =
     assert.equal(new Set(registry.map((o) => o.id)).size, expected.length);
   }
 });
-test("Rust retains required concurrency and idempotency headers for every operation", () => {
-  for (const entry of rust) {
+test("the shared catalog retains required concurrency and idempotency headers for every operation", () => {
+  for (const entry of client) {
     const original = source.paths[entry.path][entry.method.toLowerCase()];
     const expected = (original.parameters || [])
       .map((p) =>
@@ -36,7 +35,7 @@ test("Rust retains required concurrency and idempotency headers for every operat
       .sort();
     assert.deepEqual(
       entry.parameters
-        .filter((p) => p.location === "header" && p.required)
+        .filter((p) => p.in === "header" && p.required)
         .map((p) => p.name)
         .sort(),
       expected,
