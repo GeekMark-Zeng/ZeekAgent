@@ -14,8 +14,8 @@ import { prepareBrowserSdk } from "./prepare-browser-sdk.mjs";
 
 const studio = resolve(import.meta.dirname, "..");
 const core = resolve(studio, "../CoreService");
-const build = join(studio, ".sidecar-build");
-const destination = join(studio, "src-tauri/resources/core-runtime");
+const build = resolve(studio, "../.dev/studio-client/cache/core-runtime");
+const destination = join(studio, "desktop-resources/core-runtime");
 const pythonVersion = "3.12.14";
 if (process.platform !== "win32" || process.arch !== "x64") {
   throw new Error(
@@ -23,12 +23,7 @@ if (process.platform !== "win32" || process.arch !== "x64") {
   );
 }
 const target = "x86_64-pc-windows-msvc";
-if (
-  process.env.TAURI_ENV_TARGET_TRIPLE &&
-  process.env.TAURI_ENV_TARGET_TRIPLE !== target
-) {
-  throw new Error("Cross-compiling the CoreService runtime is not supported.");
-}
+
 const bundledUv = join(core, ".tools/bootstrap/Scripts/uv.exe");
 const uv = process.env.STUDIO_UV || (existsSync(bundledUv) ? bundledUv : "uv");
 const env = {
@@ -71,7 +66,7 @@ function fingerprint() {
     join(core, "pyproject.toml"),
     join(core, "build_backend.py"),
     ...walk(join(core, "src")),
-    ...walk(join(studio, "sidecar")),
+    ...walk(join(studio, "sidecar")).filter((file) => file.endsWith(".py")),
     import.meta.filename,
     join(studio, "scripts/prepare-browser-sdk.mjs"),
     join(studio, "scripts/prepare-webview2-host.mjs"),
@@ -81,13 +76,12 @@ function fingerprint() {
   }
   return hash.digest("hex");
 }
-const binary = join(studio, `src-tauri/binaries/zeekagent-core-${target}.exe`);
 const marker = join(destination, "studio-runtime.json");
 const sourceHash = fingerprint();
 if (
   !process.argv.includes("--force") &&
-  existsSync(marker) &&
-  existsSync(binary)
+  existsSync(marker)
+
 ) {
   const previous = JSON.parse(readFileSync(marker, "utf8"));
   if (
@@ -177,27 +171,18 @@ cpSync(
   join(studio, "sidecar/studio_provider_runtime.py"),
   join(staging, "studio_provider_runtime.py"),
 );
+for (const script of ["studio_supervisor.py", "studio_monitor.py"]) cpSync(join(studio, "sidecar", script), join(staging, script));
 run(python, [
   "-I",
   "-c",
   "import zeekagent, uvicorn, win32job, docker, langgraph, fastmcp; from zeekagent.api.app import create_app; print('Bundled CoreService imports verified.')",
-]);
-run("cargo", [
-  "build",
-  "--release",
-  "--manifest-path",
-  join(studio, "sidecar/launcher/Cargo.toml"),
 ]);
 if (fingerprint() !== sourceHash) {
   throw new Error(
     "CoreService sources changed during preparation. Rebuild before launching.",
   );
 }
-mkdirSync(dirname(binary), { recursive: true });
-cpSync(
-  join(studio, "sidecar/launcher/target/release/zeekagent-core-sidecar.exe"),
-  binary,
-);
+
 writeFileSync(
   join(staging, "studio-runtime.json"),
   JSON.stringify(
@@ -212,6 +197,6 @@ writeFileSync(
   ) + "\n",
 );
 mkdirSync(dirname(destination), { recursive: true });
-removeGenerated(destination, join(studio, "src-tauri/resources"));
+removeGenerated(destination, join(studio, "desktop-resources"));
 cpSync(staging, destination, { recursive: true });
-console.log(`Prepared bundled CoreService: ${binary}`);
+console.log(`Prepared bundled CoreService: ${destination}`);

@@ -1,0 +1,92 @@
+import { randomUUID } from "node:crypto";
+import { mkdtemp, mkdir, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { afterEach, describe, expect, it } from "vitest";
+import { ServiceManager } from "../desktop/service/manager";
+import { DiagnosticLog } from "../desktop/main/diagnostics";
+import { CoreClient } from "../desktop/transport/http";
+import type { ServicePaths } from "../desktop/service/paths";
+import { providerRuntime } from "../desktop/service/provider-runtime";
+import catalog from "../src/contracts/provider-support.json";
+
+const managers: ServiceManager[] = []; const roots: string[] = [];
+afterEach(async () => {
+  for (const manager of managers.splice(0).reverse()) await manager.shutdown();
+  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
+});
+async function fixture() {
+  const root = await mkdtemp(join(tmpdir(), "studio-live-")); roots.push(root);
+  const paths: ServicePaths = { runtime: resolve("desktop-resources/core-runtime"), dataDir: join(root, "data"),
+    logPath: join(root, "core.log"), configPath: join(root, "connection.json"), diagnosticPath: join(root, "desktop.log"), userData: join(root, "browser") };
+  const log = new DiagnosticLog(paths.diagnosticPath);
+  const manager = new ServiceManager(paths, log); managers.push(manager);
+  return { root, paths, log, manager };
+}
+const health = (endpoint: string) => new CoreClient(endpoint).request({ request_id: randomUUID(), operation: "getHealth", path: {}, query: {}, headers: {} }, new AbortController().signal);
+
+describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")("bundled service lifecycle", () => {
+  it("starts once for concurrent connections and reopens the same database after normal exit", async () => {
+    const { manager, paths, log } = await fixture();
+    const values = await Promise.all([manager.connect(), manager.connect(), manager.connect()]);
+    expect(new Set(values.map(value => value.endpoint)).size).toBe(1);
+    expect((await health(values[0].endpoint)).status).toBe(200);
+    const client = new CoreClient(values[0].endpoint);
+    const sessionList = await client.request({ request_id: randomUUID(), operation: "listSessions", path: {}, query: {}, headers: {} }, new AbortController().signal);
+    expect(sessionList.status).toBe(200);
+    await manager.shutdown();
+    await expect(health(values[0].endpoint)).rejects.toMatchObject({ detail: { code: "connection_failed" } });
+    const other = new ServiceManager(paths, log); managers.push(other);
+    expect((await health((await other.connect()).endpoint)).status).toBe(200);
+    expect((await stat(join(paths.dataDir, "zeek.db"))).isFile()).toBe(true);
+  }, 60000);
+
+  it("does not stop an external service or create its own service data directory", async () => {
+    const owner = await fixture(); const current = await owner.manager.connect();
+    const external = await fixture();
+    const info = await external.manager.connect(current.endpoint, "external");
+    expect(info.data_dir).toBeNull();
+    expect(external.manager.runtimePaths.bind(external.manager, info.endpoint)).toThrow("external service CLI");
+    await external.manager.shutdown();
+    expect((await health(current.endpoint)).status).toBe(200);
+    expect(await stat(external.paths.dataDir).catch(() => null)).toBeNull();
+  }, 30000);
+
+  it("reports an occupied directory without stopping or modifying the existing owner", async () => {
+    const { manager, paths, log } = await fixture(); const current = await manager.connect();
+    const other = new ServiceManager(paths, log); managers.push(other);
+    await expect(other.connect()).rejects.toMatchObject({ detail: { code: "sidecar_exited" } });
+    expect((await health(current.endpoint)).status).toBe(200);
+  }, 30000);
+
+  it("preserves incompatible database bytes and reports the actual reason", async () => {
+    const { manager, paths } = await fixture(); await mkdir(paths.dataDir);
+    const database = join(paths.dataDir, "zeek.db");
+    await promisify(execFile)(join(paths.runtime, "python.exe"), ["-I", "-c",
+      "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('CREATE TABLE preserved (value TEXT)'); c.execute(\"INSERT INTO preserved VALUES ('keep data')\"); c.commit(); c.close()", database], { windowsHide: true });
+    const original = await readFile(database);
+    await expect(manager.connect()).rejects.toMatchObject({ detail: { code: "sidecar_database_incompatible" } });
+    expect(await readFile(database)).toEqual(original);
+  }, 30000);
+
+  it("cleans up a timed-out startup so the data directory can be reopened", async () => {
+    const { paths, log } = await fixture(); const manager = new ServiceManager(paths, log, 1); managers.push(manager);
+    await expect(manager.connect()).rejects.toMatchObject({ detail: { code: "sidecar_timeout" } });
+    const other = new ServiceManager(paths, log); managers.push(other);
+    expect((await health((await other.connect()).endpoint)).status).toBe(200);
+  }, 30000);
+
+  it("inspects every Windows SDK identity without claiming that it is installed", async () => {
+    const { paths } = await fixture(); await mkdir(paths.dataDir);
+    const references = new Set();
+    for (const [id, entry] of Object.entries(catalog as Record<string, { sdkPlatforms: string[] }>)) {
+      if (!entry.sdkPlatforms.includes("win32-amd64")) continue;
+      const result = await providerRuntime(paths, { integration_id: id, action: "inspect" }, new AbortController().signal);
+      expect(result).toMatchObject({ integration_id: id, installed: false });
+      expect(Number(result.packages)).toBeGreaterThan(10); references.add(result.sdk_runtime_ref);
+    }
+    expect(references.size).toBeGreaterThan(0);
+  }, 60000);
+});

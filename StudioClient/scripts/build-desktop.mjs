@@ -1,0 +1,8 @@
+import { build } from "esbuild";
+import { resolve } from "node:path";
+const root = resolve(import.meta.dirname, "..");
+await build({ entryPoints: [resolve(root, "desktop/main/index.ts")], outfile: resolve(root, "dist-desktop/main.cjs"),
+  bundle: true, platform: "node", format: "cjs", target: "node24", external: ["electron"], sourcemap: true });
+await build({ entryPoints: [resolve(root, "desktop/preload/index.ts")], outfile: resolve(root, "dist-desktop/preload.cjs"),
+  bundle: true, platform: "browser", format: "cjs", target: "es2022", external: ["electron"], sourcemap: true });
+console.log("Built Electron main and sandboxed preload.");

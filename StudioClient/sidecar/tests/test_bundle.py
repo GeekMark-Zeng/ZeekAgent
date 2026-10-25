@@ -14,8 +14,7 @@ import unittest
 import urllib.request
 
 STUDIO = Path(__file__).resolve().parents[2]
-RUNTIME = Path(os.environ.get("STUDIO_TEST_RUNTIME_DIR", STUDIO / "src-tauri/resources/core-runtime"))
-LAUNCHER = STUDIO / "src-tauri/binaries/zeekagent-core-x86_64-pc-windows-msvc.exe"
+RUNTIME = Path(os.environ.get("STUDIO_TEST_RUNTIME_DIR", STUDIO / "desktop-resources/core-runtime"))
 
 
 class BundleTests(unittest.TestCase):
@@ -112,17 +111,24 @@ os._exit(0)
 
     def launch(self, directory: str) -> tuple[subprocess.Popen, dict]:
         process = subprocess.Popen(
-            [str(LAUNCHER), str(RUNTIME), "--data-dir", directory, "--nonce", "bundle-test"],
+            [str(RUNTIME / "python.exe"), "-I", "-u", str(RUNTIME / "studio_supervisor.py"), "service", "--data-dir", directory, "--nonce", "bundle-test"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             text=True, creationflags=subprocess.CREATE_NO_WINDOW,
         )
         self.addCleanup(self.cleanup_process, process)
         output: queue.Queue[str] = queue.Queue()
-        threading.Thread(target=lambda: output.put(process.stdout.readline()), daemon=True).start()
+        def read_output():
+            for item in process.stdout:
+                output.put(item)
+        threading.Thread(target=read_output, daemon=True).start()
+        started = output.get(timeout=60)
+        self.assertTrue(started.startswith("STUDIO_CHILD_STARTED "), started)
+        identity = json.loads(started.removeprefix("STUDIO_CHILD_STARTED "))
         line = output.get(timeout=60)
         self.assertTrue(line.startswith("STUDIO_CORE_READY "), line)
         ready = json.loads(line.removeprefix("STUDIO_CORE_READY "))
         self.assertEqual(ready["nonce"], "bundle-test")
+        self.assertEqual(ready["pid"], identity["pid"])
         return process, ready
 
     @staticmethod
@@ -157,7 +163,7 @@ os._exit(0)
             self.assert_stopped(ready["endpoint"])
             self.assertTrue((Path(directory) / "zeek.db").is_file())
 
-    def test_forced_launcher_exit_terminates_the_owned_python_process(self) -> None:
+    def test_forced_supervisor_exit_terminates_the_owned_python_process(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             process, ready = self.launch(directory)
             process.kill()

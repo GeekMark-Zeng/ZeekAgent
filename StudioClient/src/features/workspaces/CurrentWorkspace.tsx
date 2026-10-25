@@ -64,11 +64,11 @@ export function CurrentWorkspace({
       aria-description={path || undefined}
       data-tooltip={path || undefined}
       data-no-i18n
-      data-tauri-drag-region
+      data-desktop-drag-region
       tabIndex={path ? 0 : undefined}
     >
       <Glyph name="folder" size={16} />
-      <span className="current-workspace-name" data-tauri-drag-region>
+      <span className="current-workspace-name" data-desktop-drag-region>
         {label}
       </span>
       {status && status !== "available" && (

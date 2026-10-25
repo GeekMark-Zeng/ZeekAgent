@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 const native = vi.hoisted(() => ({
-  invoke: vi.fn(async () => {}),
-  isTauri: vi.fn(() => true),
+  invoke: vi.fn(async (..._args: unknown[]) => {}),
+  available: vi.fn(() => true),
 }));
-vi.mock("@tauri-apps/api/core", () => native);
+vi.mock("../src/bridge/channel-client", () => ({ desktopAvailable: native.available, desktopBridge: () => ({ diagnostic: (report: unknown) => native.invoke("record_client_diagnostic", report) }) }));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();

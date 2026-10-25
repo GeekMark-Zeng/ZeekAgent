@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { isTauri } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { desktopWindow } from "./bridge/channel-client";
 import { Localized } from "./i18n";
 import { Glyph } from "./ui";
 
@@ -10,7 +9,7 @@ export function WindowControls({
   onError: (message: string) => void;
 }) {
   const nativeWindow = useMemo(
-    () => (isTauri() ? getCurrentWindow() : null),
+    () => desktopWindow(),
     [],
   );
   const [maximized, setMaximized] = useState(false);
@@ -69,7 +68,7 @@ export function WindowControls({
         className="window-controls"
         role="group"
         aria-label="Window controls"
-        data-tauri-drag-region="false"
+        data-desktop-drag-region="false"
       >
         <button
           type="button"

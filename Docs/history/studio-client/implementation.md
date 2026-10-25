@@ -2329,3 +2329,6 @@ Computer Use 在既有 ZeekTest 工作区的新目录启动三关轨道调度游
 
 按用户授权进入迁移；冻结 813999d，保持 162 项服务契约及前后端分离。完成状态白名单接续模块与 TypeScript HTTP/SSE/文件传输；18 项定向测试和宿主类型检查通过。实际迁移与验收进度见 [迁移记录](../../verification/studio-client/electron-migration-2026-10-25.md)，当前尚未完成交付。
 
+## 2026-10-25 Electron 宿主与 Python 监督器
+
+已迁移具名 IPC、沙箱 preload、窗口控制、原生传输与 Python 进程拥有关系。定向桥接/边界、真实服务生命周期及随包 WebView2 隔离验证通过；原服务源码与数据库格式保持不变。迁移仍在验收中，像素、安装分发和旧 Rust 清理尚未声明完成，详见 [迁移记录](../../verification/studio-client/electron-migration-2026-10-25.md)。

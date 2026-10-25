@@ -176,8 +176,8 @@ export default function App() {
           overlay={explorer.overlay}
           sizing={explorer.sizing}
         >
-          <div className="wordmark" data-tauri-drag-region>
-            ZeekAgent<span data-tauri-drag-region>CORE</span>
+          <div className="wordmark" data-desktop-drag-region>
+            ZeekAgent<span data-desktop-drag-region>CORE</span>
           </div>
           <div className="workspace-label">
             <div className="workspace-heading">
@@ -297,8 +297,8 @@ export default function App() {
           </button>
         </ResizableExplorer>
         <main className="main-shell">
-          <header className="topbar" data-tauri-drag-region>
-            <div className="breadcrumb" data-tauri-drag-region>
+          <header className="topbar" data-desktop-drag-region>
+            <div className="breadcrumb" data-desktop-drag-region>
               <IconButton
                 icon="sidebar"
                 label="Toggle session explorer"
@@ -307,12 +307,12 @@ export default function App() {
                 onClick={explorer.toggle}
               />
               <CurrentWorkspace workspaces={workspaces.rows} />
-              <span className="slash" data-tauri-drag-region>
+              <span className="slash" data-desktop-drag-region>
                 /
               </span>
               <strong
                 data-no-i18n={page === "sessions" && !!selectedSessionId}
-                data-tauri-drag-region
+                data-desktop-drag-region
               >
                 {page === "sessions"
                   ? nameOf(session.row) || "New session"
@@ -322,7 +322,7 @@ export default function App() {
                       (page === "workflows" ? "Workflows" : "Activity")}
               </strong>
             </div>
-            <div className="topbar-controls" data-tauri-drag-region="false">
+            <div className="topbar-controls" data-desktop-drag-region="false">
               <button
                 className="service-status"
                 aria-label="Local service"

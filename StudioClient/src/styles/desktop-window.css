@@ -1,0 +1,11 @@
+[data-desktop-drag-region]:not([data-desktop-drag-region="false"]) {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+[data-desktop-drag-region="false"],
+[data-desktop-drag-region] button,
+[data-desktop-drag-region] input,
+[data-desktop-drag-region] a {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}

@@ -14,6 +14,9 @@ export function networkError(error: unknown, aborted = false): ServiceError {
   if (aborted) return cancelled();
   if (error instanceof ServiceError) return error;
   const code = (error as NodeJS.ErrnoException)?.code;
+  if (["ENOENT", "EACCES", "EPERM", "ENOSPC", "EBUSY", "EISDIR", "ENOTDIR", "EEXIST"].includes(code || ""))
+    return failure("file_error", code === "ENOSPC" ? "There is not enough disk space to complete the file operation."
+      : "The selected file could not be accessed or replaced. Check its location, permissions and whether it is open in another application.", { details: { reason: code } });
   const timeout = code === "ETIMEDOUT";
   return failure("connection_failed", timeout
     ? "The service request timed out."

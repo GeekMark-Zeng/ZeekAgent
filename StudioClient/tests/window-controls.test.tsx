@@ -19,9 +19,9 @@ const runtime = vi.hoisted(() => ({
   stop: vi.fn(),
   current: vi.fn(),
 }));
-vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => runtime.desktop }));
-vi.mock("@tauri-apps/api/window", () => ({
-  getCurrentWindow: runtime.current,
+
+vi.mock("../src/bridge/channel-client", () => ({
+  desktopWindow: () => runtime.desktop ? runtime.current() : null,
 }));
 import { WindowControls } from "../src/WindowControls";
 import { PreferencesProvider } from "../src/preferences";
@@ -110,7 +110,7 @@ it("keeps localized tooltips and native controls outside drag regions", async ()
     name: translations["Minimize window"],
   });
   expect(minimize.dataset.tooltip).toBe(translations["Minimize window"]);
-  expect(minimize.closest('[data-tauri-drag-region="false"]')).toBeTruthy();
+  expect(minimize.closest('[data-desktop-drag-region="false"]')).toBeTruthy();
   unmount();
   expect(runtime.stop).toHaveBeenCalledOnce();
 });

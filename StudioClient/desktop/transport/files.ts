@@ -1,18 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { open, rename, rm } from "node:fs/promises";
-import { basename, dirname, extname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import { lookup } from "mime-types";
 import type { ServiceResponse } from "../../src/bridge/protocol";
 import { CoreClient } from "./http";
 import { cancelled, failure, networkError } from "./errors";
 import type { EventSink } from "./sse";
 import { prepareRequest, validateIdentity } from "./contract";
-
-const mimeTypes: Record<string, string> = {
-  ".txt": "text/plain", ".md": "text/markdown", ".json": "application/json", ".yaml": "application/yaml",
-  ".yml": "application/yaml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
-  ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml", ".pdf": "application/pdf",
-  ".zip": "application/zip", ".html": "text/html", ".csv": "text/csv",
-};
 
 export async function upload(client: CoreClient, input: {
   id: string; path: string; purpose: string; sessionId?: string | null;
@@ -27,7 +21,7 @@ export async function upload(client: CoreClient, input: {
     if (!metadata.isFile()) throw failure("invalid_file", "Select a regular file.");
     const boundary = `studio-${randomUUID()}`;
     const filename = basename(input.path).replace(/[\r\n"]/g, "_");
-    const prefix = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${mimeTypes[extname(filename).toLowerCase()] || "application/octet-stream"}\r\n\r\n`);
+    const prefix = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${lookup(filename) || "application/octet-stream"}\r\n\r\n`);
     const text = (name: string, value: string) => `\r\n--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}`;
     const suffix = Buffer.from(text("purpose", input.purpose)
       + (input.sessionId ? text("session_id", input.sessionId) : "") + `\r\n--${boundary}--\r\n`);

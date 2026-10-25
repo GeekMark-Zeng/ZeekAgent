@@ -10,3 +10,6 @@ src-tauri/gen/
 src-tauri/binaries/
 src-tauri/resources/core-runtime/
 sidecar/launcher/target/
+
+dist-desktop/
+desktop-resources/

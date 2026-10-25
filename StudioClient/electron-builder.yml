@@ -1,0 +1,30 @@
+appId: dev.zeekagent.studio
+productName: ZeekAgent Studio
+executableName: zeekagent-studio
+asar: true
+npmRebuild: false
+directories:
+  buildResources: build-resources
+  output: ../.dev/studio-client/releases/electron
+files:
+  - dist/**
+  - dist-desktop/**
+  - build-resources/icon.ico
+  - package.json
+  - '!**/*.map'
+extraResources:
+  - from: desktop-resources/core-runtime
+    to: core-runtime
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build-resources/icon.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  artifactName: ZeekAgent-Studio-${version}-${arch}-setup.${ext}
+afterPack: scripts/harden-electron.cjs

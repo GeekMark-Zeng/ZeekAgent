@@ -1,4 +1,4 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { desktopBridge, desktopAvailable } from "./channel-client";
 
 let windowStart = 0;
 let reports = 0;
@@ -7,7 +7,7 @@ export function reportClientError(
   error: unknown,
   componentStack = "",
 ) {
-  if (!isTauri()) return;
+  if (!desktopAvailable()) return;
   const now = Date.now();
   if (now - windowStart > 60000) {
     windowStart = now;
@@ -27,7 +27,7 @@ export function reportClientError(
           .filter((line) => /^\s*at\s/.test(line))
           .join("\n")
       : "";
-  void invoke("record_client_diagnostic", {
+  void desktopBridge()?.diagnostic({
     source,
     category,
     stack: `${frames}\n${componentStack}`.slice(0, 8192),
@@ -42,7 +42,7 @@ export function installClientDiagnostics() {
   window.addEventListener("error", onError);
   window.addEventListener("unhandledrejection", onRejection);
   const memoryTimer = setInterval(() => {
-    if (!isTauri()) return;
+    if (!desktopAvailable()) return;
     const memory = (
       performance as Performance & {
         memory?: {
@@ -60,7 +60,7 @@ export function installClientDiagnostics() {
     ];
     if (!values.every((value) => Number.isSafeInteger(value) && value >= 0))
       return;
-    void invoke("record_client_diagnostic", {
+    void desktopBridge()?.diagnostic({
       source: "window",
       category: "HeapUsage",
       stack: JSON.stringify({
