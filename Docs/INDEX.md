@@ -322,7 +322,7 @@ Source documents: 265. SHA-256 values use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [microVM 沙箱后续支持规划](roadmap/microvm-sandbox.md) | expired | 2026-10-13 | 84dd6370eef2 |
-| [StudioClient 迁移至 Electron 与 TypeScript 的技术方案](roadmap/studio-electron-typescript-migration.md) | planned | 2026-10-23 | 40e06bba0022 |
+| [StudioClient 迁移至 Electron 与 TypeScript 的技术方案](roadmap/studio-electron-typescript-migration.md) | planned | 2026-10-25 | 90c7bd8cc44e |
 
 ## verification
 
