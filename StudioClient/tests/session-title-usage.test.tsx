@@ -23,7 +23,15 @@ it("displays separate title usage from the background job only", async () => {
       run: { run_id: "r1" },
       title_job_id: "title-job",
     });
-    context.api.set("getSessionTitleJob", {path: {session_id: "s1"}}, {id:"title-job", status:"succeeded", result: {usage: {total_tokens: null}}});
+    context.api.set(
+      "getSessionTitleJob",
+      { path: { session_id: "s1" } },
+      {
+        id: "title-job",
+        status: "succeeded",
+        result: { usage: { total_tokens: null } },
+      },
+    );
   });
   expect(screen.getByText("Title generation usage")).toBeTruthy();
   expect(view.container.textContent).toContain('"total_tokens": null');

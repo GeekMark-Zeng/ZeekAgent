@@ -8,32 +8,62 @@ import type { ServicePaths } from "./paths";
 import { OwnedService } from "./process";
 import type { DiagnosticLog } from "../main/diagnostics";
 
-interface ConnectionConfig { mode: ConnectionMode; endpoint: string }
+interface ConnectionConfig {
+  mode: ConnectionMode;
+  endpoint: string;
+}
 export class ServiceManager {
   private process?: OwnedService;
   private serial = Promise.resolve();
   private stop = new AbortController();
   private config?: ConnectionConfig;
-  constructor(readonly paths: ServicePaths, private diagnostic: DiagnosticLog, private startupTimeout = 60000) {}
+  constructor(
+    readonly paths: ServicePaths,
+    private diagnostic: DiagnosticLog,
+    private startupTimeout = 60000,
+  ) {}
 
-  connect(endpoint?: string | null, mode?: ConnectionMode | null): Promise<ConnectionInfo> {
-    const result = this.serial.catch(() => {}).then(() => this.configure(endpoint, mode));
-    this.serial = result.then(() => {}, () => {});
+  connect(
+    endpoint?: string | null,
+    mode?: ConnectionMode | null,
+  ): Promise<ConnectionInfo> {
+    const result = this.serial
+      .catch(() => {})
+      .then(() => this.configure(endpoint, mode));
+    this.serial = result.then(
+      () => {},
+      () => {},
+    );
     return result;
   }
-  private async configure(endpoint?: string | null, mode?: ConnectionMode | null): Promise<ConnectionInfo> {
-    if (this.stop.signal.aborted) throw failure("studio_exiting", "Studio is shutting down.");
+  private async configure(
+    endpoint?: string | null,
+    mode?: ConnectionMode | null,
+  ): Promise<ConnectionInfo> {
+    if (this.stop.signal.aborted)
+      throw failure("studio_exiting", "Studio is shutting down.");
     if (!this.config) {
       let config: unknown;
-      try { config = JSON.parse(await readFile(this.paths.configPath, "utf8")); }
-      catch (error) {
+      try {
+        config = JSON.parse(await readFile(this.paths.configPath, "utf8"));
+      } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT")
-          throw failure("configuration_error", "Unable to read connection.json. Repair the file before starting Studio.");
+          throw failure(
+            "configuration_error",
+            "Unable to read connection.json. Repair the file before starting Studio.",
+          );
         config = { mode: "managed", endpoint: "http://127.0.0.1:8765" };
       }
       const value = config as ConnectionConfig;
-      if (!value || !["managed", "external"].includes(value.mode) || typeof value.endpoint !== "string")
-        throw failure("configuration_error", "Connection configuration requires a valid mode and endpoint.");
+      if (
+        !value ||
+        !["managed", "external"].includes(value.mode) ||
+        typeof value.endpoint !== "string"
+      )
+        throw failure(
+          "configuration_error",
+          "Connection configuration requires a valid mode and endpoint.",
+        );
       validateEndpoint(value.endpoint);
       this.config = value;
     }
@@ -43,17 +73,40 @@ export class ServiceManager {
     validateEndpoint(config.endpoint);
     await this.save(config);
     this.config = config;
-    if (config.mode === "external") return { ...config, data_dir: null, log_path: null, diagnostic_log_path: this.paths.diagnosticPath };
+    if (config.mode === "external")
+      return {
+        ...config,
+        data_dir: null,
+        log_path: null,
+        diagnostic_log_path: this.paths.diagnosticPath,
+      };
     if (!this.process?.running) {
       await this.process?.shutdown();
-      this.process = await OwnedService.start(this.paths, this.stop.signal, this.diagnostic, this.startupTimeout);
+      this.process = await OwnedService.start(
+        this.paths,
+        this.stop.signal,
+        this.diagnostic,
+        this.startupTimeout,
+      );
     }
-    return { mode: "managed", endpoint: this.process.endpoint, data_dir: this.paths.dataDir,
-      log_path: this.paths.logPath, diagnostic_log_path: this.paths.diagnosticPath };
+    return {
+      mode: "managed",
+      endpoint: this.process.endpoint,
+      data_dir: this.paths.dataDir,
+      log_path: this.paths.logPath,
+      diagnostic_log_path: this.paths.diagnosticPath,
+    };
   }
   runtimePaths(endpoint: string) {
-    if (this.config?.mode !== "managed" || !this.process?.running || this.process.endpoint !== endpoint)
-      throw failure("managed_service_required", "Install SDK dependencies in the built-in service, or use the external service CLI and enter its runtime reference.");
+    if (
+      this.config?.mode !== "managed" ||
+      !this.process?.running ||
+      this.process.endpoint !== endpoint
+    )
+      throw failure(
+        "managed_service_required",
+        "Install SDK dependencies in the built-in service, or use the external service CLI and enter its runtime reference.",
+      );
     return this.paths;
   }
   private async save(config: ConnectionConfig) {
@@ -62,10 +115,16 @@ export class ServiceManager {
     const path = join(directory, `.connection-${randomUUID()}.tmp`);
     try {
       const file = await open(path, "wx", 0o600);
-      try { await file.writeFile(JSON.stringify(config)); await file.sync(); }
-      finally { await file.close(); }
+      try {
+        await file.writeFile(JSON.stringify(config));
+        await file.sync();
+      } finally {
+        await file.close();
+      }
       await rename(path, this.paths.configPath);
-    } finally { await rm(path, { force: true }); }
+    } finally {
+      await rm(path, { force: true });
+    }
   }
   async shutdown() {
     this.stop.abort();

@@ -192,3 +192,7 @@ CoreService源码从src/zeekagent扁平化到src，通过构建映射保留逻�
 ## 2026-10-25：仓库级 Electron 调试
 
 根 `.vscode/` 配置现有 Electron main/renderer 调试和可选 Python external 服务，补齐运行时准备、带源码映射的宿主构建与 Vite 就绪任务。配置引用、实际构建、开发服务启动和 TypeScript 源码映射验证通过；VS Code 图形界面 F5 尚未实测。使用方式与微软 Python 扩展说明见[开发指南](../guides/studio-development.md#vs-code-调试)，本次不改产品逻辑。
+
+## 2026-10-25：代码行宽整理
+
+在用户级 AGENTS.md 写入尽量 120 列的要求，对扫描发现的 42 个文件作纯格式整理，消除 256 行超宽写法，保留程序结构、字面量与生成一致性。共 101 项相关测试通过、1 项按环境跳过，构建和真实客户端启动检查通过，不运行无关全量套件，见[验证记录](../verification/studio-client/source-line-width-2026-10-25.md)。

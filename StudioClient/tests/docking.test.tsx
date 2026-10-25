@@ -152,25 +152,30 @@ function mount(onConversationHeader?: (target: HTMLDivElement | null) => void) {
   return { ...result, api: controller.current! };
 }
 
-it.each(["columns", "nested"])("keeps exact panel sizes across repeated %s restoration at the same viewport", (arrangement) => {
-  let current = mount();
-  act(() => current.api.getPanel("changes")!.api.setSize({ width: 297 }));
-  if (arrangement === "nested") act(() => {
-    movePanel(current.api, "trace", "top");
-    current.api.getPanel("trace")!.api.setSize({ height: 231 });
-  });
-  const sizes = () => panelIds.map(id => {
-    const panel = current.api.getPanel(id)!;
-    return [panel.group.api.width, panel.group.api.height];
-  });
-  const expected = sizes();
-  for (let count = 0; count < 3; count++) {
-    act(() => window.dispatchEvent(new Event("pagehide")));
-    current.unmount();
-    current = mount();
-    expect(sizes()).toEqual(expected);
-  }
-});
+it.each(["columns", "nested"])(
+  "keeps exact panel sizes across repeated %s restoration at the same viewport",
+  (arrangement) => {
+    let current = mount();
+    act(() => current.api.getPanel("changes")!.api.setSize({ width: 297 }));
+    if (arrangement === "nested")
+      act(() => {
+        movePanel(current.api, "trace", "top");
+        current.api.getPanel("trace")!.api.setSize({ height: 231 });
+      });
+    const sizes = () =>
+      panelIds.map((id) => {
+        const panel = current.api.getPanel(id)!;
+        return [panel.group.api.width, panel.group.api.height];
+      });
+    const expected = sizes();
+    for (let count = 0; count < 3; count++) {
+      act(() => window.dispatchEvent(new Event("pagehide")));
+      current.unmount();
+      current = mount();
+      expect(sizes()).toEqual(expected);
+    }
+  },
+);
 
 it("offers the detailed Trace panel instead of the old Output panel", () => {
   mount();

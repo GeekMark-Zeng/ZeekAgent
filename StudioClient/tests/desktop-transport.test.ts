@@ -1,55 +1,142 @@
 import { randomUUID, createHash } from "node:crypto";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { CoreClient } from "../desktop/transport/http";
-import { prepareRequest, validateEndpoint } from "../desktop/transport/contract";
+import {
+  prepareRequest,
+  validateEndpoint,
+} from "../desktop/transport/contract";
 import { SseDecoder, subscribe } from "../desktop/transport/sse";
 import { download, upload } from "../desktop/transport/files";
 import type { ServiceRequest } from "../src/bridge/protocol";
 
 const cleanup: (() => Promise<unknown>)[] = [];
-afterEach(async () => { for (const dispose of cleanup.splice(0).reverse()) await dispose(); });
-async function server(handler: (req: IncomingMessage, res: ServerResponse) => void) {
+afterEach(async () => {
+  for (const dispose of cleanup.splice(0).reverse()) await dispose();
+});
+async function server(
+  handler: (req: IncomingMessage, res: ServerResponse) => void,
+) {
   const service = createServer(handler);
-  await new Promise<void>(resolve => service.listen(0, "127.0.0.1", resolve));
-  cleanup.push(() => new Promise<void>(resolve => { service.closeAllConnections(); service.close(() => resolve()); }));
-  return new CoreClient(`http://127.0.0.1:${(service.address() as { port: number }).port}`);
+  await new Promise<void>((resolve) => service.listen(0, "127.0.0.1", resolve));
+  cleanup.push(
+    () =>
+      new Promise<void>((resolve) => {
+        service.closeAllConnections();
+        service.close(() => resolve());
+      }),
+  );
+  return new CoreClient(
+    `http://127.0.0.1:${(service.address() as { port: number }).port}`,
+  );
 }
-const request = (operation: ServiceRequest["operation"] = "getHealth"): ServiceRequest => ({ request_id: randomUUID(), operation, path: {}, query: {}, headers: {} });
-const json = (res: ServerResponse, value: unknown, status = 200) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(value)); };
+const request = (
+  operation: ServiceRequest["operation"] = "getHealth",
+): ServiceRequest => ({
+  request_id: randomUUID(),
+  operation,
+  path: {},
+  query: {},
+  headers: {},
+});
+const json = (res: ServerResponse, value: unknown, status = 200) => {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(value));
+};
 const signal = () => new AbortController().signal;
 
 it("rejects remote targets, credentials and non-origin URLs", () => {
-  for (const url of ["https://example.com", "http://a:b@localhost", "file:///tmp", "http://localhost/path", "http://localhost/?x=1", "http://localhost/#x", "http://localhost.evil"])
+  for (const url of [
+    "https://example.com",
+    "http://a:b@localhost",
+    "file:///tmp",
+    "http://localhost/path",
+    "http://localhost/?x=1",
+    "http://localhost/#x",
+    "http://localhost.evil",
+  ])
     expect(() => validateEndpoint(url)).toThrow();
-  for (const url of ["http://127.0.0.1:8765", "https://localhost", "http://[::1]:8765"])
+  for (const url of [
+    "http://127.0.0.1:8765",
+    "https://localhost",
+    "http://[::1]:8765",
+  ])
     expect(validateEndpoint(url).pathname).toBe("/");
 });
 
 it("encodes resource identities and refuses unlisted headers and relative segments", () => {
   const base = validateEndpoint("http://localhost:8765");
   const input = { ...request("getSession"), path: { session_id: "a/b ?#" } };
-  expect(prepareRequest(base, input).url.pathname).toBe("/api/v1/sessions/a%2Fb%20%3F%23");
-  expect(() => prepareRequest(base, { ...input, headers: { Authorization: "secret" } })).toThrow("Unexpected");
-  expect(() => prepareRequest(base, { ...input, path: { session_id: ".." } })).toThrow("Relative");
-  expect(() => prepareRequest(base, { ...request("patchSession"), path: { session_id: "s" }, body: { title: "new" } })).toThrow("If-Match");
+  expect(prepareRequest(base, input).url.pathname).toBe(
+    "/api/v1/sessions/a%2Fb%20%3F%23",
+  );
+  expect(() =>
+    prepareRequest(base, { ...input, headers: { Authorization: "secret" } }),
+  ).toThrow("Unexpected");
+  expect(() =>
+    prepareRequest(base, { ...input, path: { session_id: ".." } }),
+  ).toThrow("Relative");
+  expect(() =>
+    prepareRequest(base, {
+      ...request("patchSession"),
+      path: { session_id: "s" },
+      body: { title: "new" },
+    }),
+  ).toThrow("If-Match");
 });
 
 it("validates request bodies in the host before contacting the service", async () => {
   let calls = 0;
-  const client = await server((_req, res) => { calls++; json(res, {}); });
-  await expect(client.request({ ...request("patchSession"), path: { session_id: "s" }, headers: { "If-Match": '"1"' }, body: { permission_level: "invented" } }, signal())).rejects.toMatchObject({ detail: { code: "invalid_body" } });
+  const client = await server((_req, res) => {
+    calls++;
+    json(res, {});
+  });
+  await expect(
+    client.request(
+      {
+        ...request("patchSession"),
+        path: { session_id: "s" },
+        headers: { "If-Match": '"1"' },
+        body: { permission_level: "invented" },
+      },
+      signal(),
+    ),
+  ).rejects.toMatchObject({ detail: { code: "invalid_body" } });
   expect(calls).toBe(0);
 });
 
 it("preserves write identity, version and conflict details without replaying", async () => {
   const calls: IncomingMessage[] = [];
-  const client = await server((req, res) => { calls.push(req); res.setHeader("x-request-id", "server-1"); json(res, { error: { code: "version_conflict", message: "Changed", retryable: false } }, 412); });
-  const input = { ...request("deleteSession"), path: { session_id: "s" }, headers: { "If-Match": '"1"' } };
-  await expect(client.request(input, signal())).rejects.toMatchObject({ detail: { code: "version_conflict", status: 412, request_id: "server-1" } });
+  const client = await server((req, res) => {
+    calls.push(req);
+    res.setHeader("x-request-id", "server-1");
+    json(
+      res,
+      {
+        error: {
+          code: "version_conflict",
+          message: "Changed",
+          retryable: false,
+        },
+      },
+      412,
+    );
+  });
+  const input = {
+    ...request("deleteSession"),
+    path: { session_id: "s" },
+    headers: { "If-Match": '"1"' },
+  };
+  await expect(client.request(input, signal())).rejects.toMatchObject({
+    detail: { code: "version_conflict", status: 412, request_id: "server-1" },
+  });
   expect(calls).toHaveLength(1);
   expect(calls[0].headers["if-match"]).toBe('"1"');
   expect(calls[0].headers["idempotency-key"]).toBe(input.request_id);
@@ -60,63 +147,145 @@ it("does not follow a redirect or consult environment proxies", async () => {
   process.env.HTTP_PROXY = "http://127.0.0.1:1";
   try {
     let calls = 0;
-    const client = await server((_req, res) => { calls++; res.writeHead(302, { location: "http://example.com" }); res.end(); });
-    await expect(client.request(request(), signal())).rejects.toMatchObject({ detail: { status: 302 } });
+    const client = await server((_req, res) => {
+      calls++;
+      res.writeHead(302, { location: "http://example.com" });
+      res.end();
+    });
+    await expect(client.request(request(), signal())).rejects.toMatchObject({
+      detail: { status: 302 },
+    });
     expect(calls).toBe(1);
-  } finally { if (old === undefined) delete process.env.HTTP_PROXY; else process.env.HTTP_PROXY = old; }
+  } finally {
+    if (old === undefined) delete process.env.HTTP_PROXY;
+    else process.env.HTTP_PROXY = old;
+  }
 });
 
 it("returns binary data and successful empty responses without inventing JSON", async () => {
   let call = 0;
-  const client = await server((_req, res) => { if (call++ === 0) { res.setHeader("etag", '"9"'); res.end(Buffer.from([0, 255, 1])); } else { res.writeHead(204); res.end(); } });
-  expect(await client.request(request(), signal())).toMatchObject({ status: 200, headers: { etag: '"9"' }, data: null, body_base64: "AP8B" });
-  expect(await client.request(request(), signal())).toMatchObject({ status: 204, data: null });
+  const client = await server((_req, res) => {
+    if (call++ === 0) {
+      res.setHeader("etag", '"9"');
+      res.end(Buffer.from([0, 255, 1]));
+    } else {
+      res.writeHead(204);
+      res.end();
+    }
+  });
+  expect(await client.request(request(), signal())).toMatchObject({
+    status: 200,
+    headers: { etag: '"9"' },
+    data: null,
+    body_base64: "AP8B",
+  });
+  expect(await client.request(request(), signal())).toMatchObject({
+    status: 204,
+    data: null,
+  });
 });
 
 it("cancels only the transport and does not issue a server cancellation", async () => {
   const calls: string[] = [];
   const abort = new AbortController();
-  const client = await server((req) => { calls.push(req.url!); abort.abort(); });
-  await expect(client.request(request(), abort.signal)).rejects.toMatchObject({ detail: { code: "client_cancelled" } });
+  const client = await server((req) => {
+    calls.push(req.url!);
+    abort.abort();
+  });
+  await expect(client.request(request(), abort.signal)).rejects.toMatchObject({
+    detail: { code: "client_cancelled" },
+  });
   expect(calls).toEqual(["/api/v1/health"]);
 });
 
 it("decodes fragmented UTF-8, BOM, CRLF, multiline data and partial frames", () => {
   const decoder = new SseDecoder();
-  const bytes = Buffer.from('\uFEFF: heartbeat\r\nid: signed\r\nretry: 700\r\ndata: {"text":"\u6d4b\u8bd5",\r\ndata: "n":1}\r\n\r\n');
-  const frames = [...bytes].flatMap(value => decoder.push(Uint8Array.of(value)));
-  expect(frames).toEqual([{ data: '{"text":"\u6d4b\u8bd5",\n"n":1}', id: "signed", retry: 700 }]);
+  const bytes = Buffer.from(
+    '\uFEFF: heartbeat\r\nid: signed\r\nretry: 700\r\ndata: {"text":"\u6d4b\u8bd5",\r\ndata: "n":1}\r\n\r\n',
+  );
+  const frames = [...bytes].flatMap((value) =>
+    decoder.push(Uint8Array.of(value)),
+  );
+  expect(frames).toEqual([
+    { data: '{"text":"\u6d4b\u8bd5",\n"n":1}', id: "signed", retry: 700 },
+  ]);
   expect(decoder.push(Buffer.from("id: incomplete\ndata: {}\n"))).toEqual([]);
 });
 
 it("rejects malformed UTF-8 and oversized SSE frames", () => {
-  expect(() => new SseDecoder().push(Buffer.from([100, 97, 116, 97, 58, 255, 10]))).toThrow("UTF-8");
-  expect(() => new SseDecoder().push(Buffer.alloc(4 * 1024 * 1024 + 1, 120))).toThrow("frame limit");
+  expect(() =>
+    new SseDecoder().push(Buffer.from([100, 97, 116, 97, 58, 255, 10])),
+  ).toThrow("UTF-8");
+  expect(() =>
+    new SseDecoder().push(Buffer.alloc(4 * 1024 * 1024 + 1, 120)),
+  ).toThrow("frame limit");
 });
 
 it("reconnects after filtered deltas with signed cursors, then requests snapshot recovery on 410", async () => {
   const observed: (string | undefined)[] = [];
   const client = await server((req, res) => {
     observed.push(req.headers["last-event-id"] as string | undefined);
-    if (observed.length === 1) { res.writeHead(200, { "content-type": "text/event-stream" }); res.end('id: signed-1\ndata: {"type":"message.delta","event_id":"business-id"}\n\n'); }
-    else json(res, { error: { code: "cursor_expired", message: "Expired", retryable: false } }, 410);
+    if (observed.length === 1) {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(
+        'id: signed-1\ndata: {"type":"message.delta","event_id":"business-id"}\n\n',
+      );
+    } else
+      json(
+        res,
+        {
+          error: {
+            code: "cursor_expired",
+            message: "Expired",
+            retryable: false,
+          },
+        },
+        410,
+      );
   });
   const events: unknown[] = [];
-  await subscribe(client, { subscription_id: randomUUID(), exclude_deltas: true }, signal(), async event => { events.push(event); return true; });
+  await subscribe(
+    client,
+    { subscription_id: randomUUID(), exclude_deltas: true },
+    signal(),
+    async (event) => {
+      events.push(event);
+      return true;
+    },
+  );
   expect(observed).toEqual([undefined, "signed-1"]);
-  expect(events).not.toContainEqual(expect.objectContaining({ type: "stream_event" }));
-  expect(events.at(-1)).toMatchObject({ type: "stream_state", state: "reset_required", error: { status: 410 } });
+  expect(events).not.toContainEqual(
+    expect.objectContaining({ type: "stream_event" }),
+  );
+  expect(events.at(-1)).toMatchObject({
+    type: "stream_state",
+    state: "reset_required",
+    error: { status: 410 },
+  });
 });
 
 it("does not continue a stream when its consumer cannot acknowledge an event", async () => {
   let calls = 0;
-  const client = await server((_req, res) => { calls++; res.writeHead(200, { "content-type": "text/event-stream" }); res.end('id: c1\ndata: {"type":"run.status"}\n\nid: c2\ndata: {"type":"run.finished"}\n\n'); });
-  const cursors: string[] = [];
-  await subscribe(client, { subscription_id: randomUUID() }, signal(), async event => {
-    if (event.type !== "stream_event") return true;
-    cursors.push(event.cursor); return false;
+  const client = await server((_req, res) => {
+    calls++;
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.end(
+      'id: c1\ndata: {"type":"run.status"}\n\nid: c2\ndata: {"type":"run.finished"}\n\n',
+    );
   });
-  expect(cursors).toEqual(["c1"]); expect(calls).toBe(1);
+  const cursors: string[] = [];
+  await subscribe(
+    client,
+    { subscription_id: randomUUID() },
+    signal(),
+    async (event) => {
+      if (event.type !== "stream_event") return true;
+      cursors.push(event.cursor);
+      return false;
+    },
+  );
+  expect(cursors).toEqual(["c1"]);
+  expect(calls).toBe(1);
 });
 
 async function directory() {
@@ -125,26 +294,81 @@ async function directory() {
   return root;
 }
 it("uploads actual bytes and multipart metadata through a streamed file", async () => {
-  const root = await directory(); const path = join(root, "sample.txt"); await writeFile(path, "actual file bytes");
-  let received = ""; let identity: unknown;
-  const client = await server((req, res) => { identity = req.headers["idempotency-key"]; req.setEncoding("utf8"); req.on("data", chunk => received += chunk); req.on("end", () => json(res, { id: "artifact" }, 201)); });
+  const root = await directory();
+  const path = join(root, "sample.txt");
+  await writeFile(path, "actual file bytes");
+  let received = "";
+  let identity: unknown;
+  const client = await server((req, res) => {
+    identity = req.headers["idempotency-key"];
+    req.setEncoding("utf8");
+    req.on("data", (chunk) => (received += chunk));
+    req.on("end", () => json(res, { id: "artifact" }, 201));
+  });
   const id = randomUUID();
-  const result = await upload(client, { id, path, purpose: "message", sessionId: "session" }, signal(), async () => true);
-  expect(result.status).toBe(201); expect(identity).toBe(id);
-  for (const value of ["actual file bytes", 'name="purpose"', "message", 'name="session_id"', "session", 'filename="sample.txt"']) expect(received).toContain(value);
+  const result = await upload(
+    client,
+    { id, path, purpose: "message", sessionId: "session" },
+    signal(),
+    async () => true,
+  );
+  expect(result.status).toBe(201);
+  expect(identity).toBe(id);
+  for (const value of [
+    "actual file bytes",
+    'name="purpose"',
+    "message",
+    'name="session_id"',
+    "session",
+    'filename="sample.txt"',
+  ])
+    expect(received).toContain(value);
 });
 
 it("keeps the original destination and removes temporary files after digest mismatch", async () => {
-  const root = await directory(); const destination = join(root, "artifact.txt"); await writeFile(destination, "original");
-  const client = await server((req, res) => req.url?.endsWith("/content") ? res.end("bad") : json(res, { status: "ready", byte_length: 3, digest: `sha256:${"0".repeat(64)}` }));
-  await expect(download(client, { id: randomUUID(), artifactId: "a1", destination }, signal(), async () => true)).rejects.toMatchObject({ detail: { code: "artifact_integrity" } });
-  expect(await readFile(destination, "utf8")).toBe("original"); expect(await readdir(root)).toEqual(["artifact.txt"]);
+  const root = await directory();
+  const destination = join(root, "artifact.txt");
+  await writeFile(destination, "original");
+  const client = await server((req, res) =>
+    req.url?.endsWith("/content")
+      ? res.end("bad")
+      : json(res, {
+          status: "ready",
+          byte_length: 3,
+          digest: `sha256:${"0".repeat(64)}`,
+        }),
+  );
+  await expect(
+    download(
+      client,
+      { id: randomUUID(), artifactId: "a1", destination },
+      signal(),
+      async () => true,
+    ),
+  ).rejects.toMatchObject({ detail: { code: "artifact_integrity" } });
+  expect(await readFile(destination, "utf8")).toBe("original");
+  expect(await readdir(root)).toEqual(["artifact.txt"]);
 });
 
 it("atomically replaces a verified download and retains the exact bytes", async () => {
-  const root = await directory(); const destination = join(root, "artifact.txt"); await writeFile(destination, "original");
-  const content = Buffer.from("downloaded\n"); const digest = `sha256:${createHash("sha256").update(content).digest("hex")}`;
-  const client = await server((req, res) => req.url?.endsWith("/content") ? res.end(content) : json(res, { status: "ready", byte_length: content.length, digest }));
-  expect(await download(client, { id: randomUUID(), artifactId: "a1", destination }, signal(), async () => true)).toBe(content.length);
-  expect(await readFile(destination)).toEqual(content); expect(await readdir(root)).toEqual(["artifact.txt"]);
+  const root = await directory();
+  const destination = join(root, "artifact.txt");
+  await writeFile(destination, "original");
+  const content = Buffer.from("downloaded\n");
+  const digest = `sha256:${createHash("sha256").update(content).digest("hex")}`;
+  const client = await server((req, res) =>
+    req.url?.endsWith("/content")
+      ? res.end(content)
+      : json(res, { status: "ready", byte_length: content.length, digest }),
+  );
+  expect(
+    await download(
+      client,
+      { id: randomUUID(), artifactId: "a1", destination },
+      signal(),
+      async () => true,
+    ),
+  ).toBe(content.length);
+  expect(await readFile(destination)).toEqual(content);
+  expect(await readdir(root)).toEqual(["artifact.txt"]);
 });

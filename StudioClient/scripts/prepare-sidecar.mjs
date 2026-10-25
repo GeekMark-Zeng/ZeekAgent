@@ -11,7 +11,10 @@ import {
 } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { prepareBrowserSdk } from "./prepare-browser-sdk.mjs";
-import { assertRuntimeStopped, replaceGeneratedDirectory } from "./generated-directory.mjs";
+import {
+  assertRuntimeStopped,
+  replaceGeneratedDirectory,
+} from "./generated-directory.mjs";
 
 const studio = resolve(import.meta.dirname, "..");
 const core = resolve(studio, "../CoreService");
@@ -67,7 +70,9 @@ function fingerprint() {
     join(core, "pyproject.toml"),
     join(core, "build_backend.py"),
     ...walk(join(core, "src")),
-    ...walk(join(studio, "sidecar")).filter((file) => file.endsWith(".py") && !file.includes(`${sep}tests${sep}`)),
+    ...walk(join(studio, "sidecar")).filter(
+      (file) => file.endsWith(".py") && !file.includes(`${sep}tests${sep}`),
+    ),
     import.meta.filename,
     join(studio, "scripts/prepare-browser-sdk.mjs"),
     join(studio, "scripts/prepare-webview2-host.mjs"),
@@ -80,11 +85,7 @@ function fingerprint() {
 }
 const marker = join(destination, "studio-runtime.json");
 const sourceHash = fingerprint();
-if (
-  !process.argv.includes("--force") &&
-  existsSync(marker)
-
-) {
+if (!process.argv.includes("--force") && existsSync(marker)) {
   const previous = JSON.parse(readFileSync(marker, "utf8"));
   if (
     previous.sourceHash === sourceHash &&
@@ -174,7 +175,12 @@ cpSync(
   join(studio, "sidecar/studio_provider_runtime.py"),
   join(staging, "studio_provider_runtime.py"),
 );
-for (const script of ["studio_supervisor.py", "studio_monitor.py", "studio_sdk_rebase.py"]) cpSync(join(studio, "sidecar", script), join(staging, script));
+for (const script of [
+  "studio_supervisor.py",
+  "studio_monitor.py",
+  "studio_sdk_rebase.py",
+])
+  cpSync(join(studio, "sidecar", script), join(staging, script));
 run(python, [
   "-I",
   "-c",
@@ -200,5 +206,9 @@ writeFileSync(
   ) + "\n",
 );
 mkdirSync(dirname(destination), { recursive: true });
-replaceGeneratedDirectory(staging, destination, join(studio, "desktop-resources"));
+replaceGeneratedDirectory(
+  staging,
+  destination,
+  join(studio, "desktop-resources"),
+);
 console.log(`Prepared bundled CoreService: ${destination}`);

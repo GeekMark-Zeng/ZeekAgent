@@ -17,7 +17,11 @@ for (const path of ["../build-resources/", "../public/"])
 await writeFile(new URL("../build-resources/source.svg", import.meta.url), svg);
 await writeFile(new URL("../public/brand.svg", import.meta.url), svg);
 const sizes = [16, 24, 32, 48, 64, 128, 256];
-const images = await Promise.all(sizes.map(size => sharp(Buffer.from(svg)).resize(size, size).png().toBuffer()));
+const images = await Promise.all(
+  sizes.map((size) =>
+    sharp(Buffer.from(svg)).resize(size, size).png().toBuffer(),
+  ),
+);
 const header = Buffer.alloc(6 + sizes.length * 16);
 header.writeUInt16LE(1, 2);
 header.writeUInt16LE(sizes.length, 4);
@@ -32,5 +36,11 @@ for (let index = 0; index < sizes.length; index++) {
   header.writeUInt32LE(offset, entry + 12);
   offset += images[index].length;
 }
-await writeFile(new URL("../build-resources/icon.ico", import.meta.url), Buffer.concat([header, ...images]));
-await writeFile(new URL("../build-resources/icon.png", import.meta.url), await sharp(Buffer.from(svg)).png().toBuffer());
+await writeFile(
+  new URL("../build-resources/icon.ico", import.meta.url),
+  Buffer.concat([header, ...images]),
+);
+await writeFile(
+  new URL("../build-resources/icon.png", import.meta.url),
+  await sharp(Buffer.from(svg)).png().toBuffer(),
+);

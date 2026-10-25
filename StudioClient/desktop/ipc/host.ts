@@ -1,4 +1,10 @@
-import { dialog, ipcMain, shell, type IpcMainInvokeEvent, type IpcMainEvent } from "electron";
+import {
+  dialog,
+  ipcMain,
+  shell,
+  type IpcMainInvokeEvent,
+  type IpcMainEvent,
+} from "electron";
 import type { StudioWindow } from "../main/window";
 import { basename } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -9,11 +15,23 @@ import { download, upload } from "../transport/files";
 import { validateIdentity } from "../transport/contract";
 import { ActivityRegistry } from "./activity";
 import { externalUrl, trustedAppUrl, validateCall } from "./validation";
-import { desktopProtocolVersion, type IpcCall, type IpcResult } from "../shared/bridge";
+import {
+  desktopProtocolVersion,
+  type IpcCall,
+  type IpcResult,
+} from "../shared/bridge";
 import { ServiceManager } from "../service/manager";
-import { providerRuntime, validateRuntimeRequest, type RuntimeRequest } from "../service/provider-runtime";
+import {
+  providerRuntime,
+  validateRuntimeRequest,
+  type RuntimeRequest,
+} from "../service/provider-runtime";
 import type { DiagnosticLog } from "../main/diagnostics";
-import type { BridgeEvent, ConnectionMode, ServiceRequest } from "../../src/bridge/protocol";
+import type {
+  BridgeEvent,
+  ConnectionMode,
+  ServiceRequest,
+} from "../../src/bridge/protocol";
 import { readTransferredState } from "../main/state-transfer";
 import { AcknowledgedDelivery } from "./delivery";
 
@@ -25,144 +43,354 @@ export class DesktopHost {
   private acks = new Map<string, (sequence: number, epoch: string) => void>();
   private documentEpoch = randomUUID();
   private closing = false;
-  constructor(private window: StudioWindow, private manager: ServiceManager,
-    private log: DiagnosticLog, private development: boolean, private statePath: string) {}
+  constructor(
+    private window: StudioWindow,
+    private manager: ServiceManager,
+    private log: DiagnosticLog,
+    private development: boolean,
+    private statePath: string,
+  ) {}
   private authorize(event: IpcMainEvent | IpcMainInvokeEvent) {
-    if (this.closing || this.window.isDestroyed() || event.sender !== this.window.studioContents
-      || event.senderFrame !== this.window.studioContents.mainFrame || !trustedAppUrl(event.senderFrame.url, this.development))
-      throw failure("ipc_forbidden", "This frame is not authorized to use desktop capabilities.");
+    if (
+      this.closing ||
+      this.window.isDestroyed() ||
+      event.sender !== this.window.studioContents ||
+      event.senderFrame !== this.window.studioContents.mainFrame ||
+      !trustedAppUrl(event.senderFrame.url, this.development)
+    )
+      throw failure(
+        "ipc_forbidden",
+        "This frame is not authorized to use desktop capabilities.",
+      );
   }
   install() {
     ipcMain.handle("studio:call", async (event, value): Promise<IpcResult> => {
-      try { this.authorize(event); return { ok: true, value: await this.call(validateCall(value)) }; }
-      catch (error) { this.log.record("desktop_request_failed", { code: errorDetail(error).code }); return { ok: false, error: errorDetail(error) }; }
-    });
-    ipcMain.handle("studio:cancel", (event, id) => { this.authorize(event); this.activity.cancel(id); });
-    ipcMain.handle("studio:subscribe", async (event, value): Promise<IpcResult> => {
       try {
         this.authorize(event);
-        this.startSubscription(value);
-        return { ok: true, value: null };
-      } catch (error) { return { ok: false, error: errorDetail(error) }; }
+        return { ok: true, value: await this.call(validateCall(value)) };
+      } catch (error) {
+        this.log.record("desktop_request_failed", {
+          code: errorDetail(error).code,
+        });
+        return { ok: false, error: errorDetail(error) };
+      }
     });
+    ipcMain.handle("studio:cancel", (event, id) => {
+      this.authorize(event);
+      this.activity.cancel(id);
+    });
+    ipcMain.handle(
+      "studio:subscribe",
+      async (event, value): Promise<IpcResult> => {
+        try {
+          this.authorize(event);
+          this.startSubscription(value);
+          return { ok: true, value: null };
+        } catch (error) {
+          return { ok: false, error: errorDetail(error) };
+        }
+      },
+    );
     ipcMain.on("studio:ack", (event, value) => {
       try {
         this.authorize(event);
-        if (!value || typeof value.id !== "string" || !Number.isSafeInteger(value.sequence) || typeof value.epoch !== "string") return;
+        if (
+          !value ||
+          typeof value.id !== "string" ||
+          !Number.isSafeInteger(value.sequence) ||
+          typeof value.epoch !== "string"
+        )
+          return;
         this.acks.get(value.id)?.(value.sequence, value.epoch);
-      } catch { /* Untrusted or stale acknowledgements cannot advance a stream. */ }
+      } catch {
+        /* Untrusted or stale acknowledgements cannot advance a stream. */
+      }
     });
-    this.window.studioContents.on("did-start-navigation", (_event, _url, sameDocument, mainFrame) => {
-      if (mainFrame && !sameDocument) { this.documentEpoch = randomUUID(); this.activity.reset(); }
+    this.window.studioContents.on(
+      "did-start-navigation",
+      (_event, _url, sameDocument, mainFrame) => {
+        if (mainFrame && !sameDocument) {
+          this.documentEpoch = randomUUID();
+          this.activity.reset();
+        }
+      },
+    );
+    this.window.on("resize", () => {
+      if (!this.window.isDestroyed())
+        this.window.studioContents.send("studio:resized");
     });
-    this.window.on("resize", () => { if (!this.window.isDestroyed()) this.window.studioContents.send("studio:resized"); });
     this.window.studioContents.on("destroyed", () => this.activity.reset());
   }
   private getClient() {
-    if (!this.client) throw failure("service_not_ready", "Connect to the background service before sending requests.");
+    if (!this.client)
+      throw failure(
+        "service_not_ready",
+        "Connect to the background service before sending requests.",
+      );
     return this.client;
   }
   private async call(input: IpcCall): Promise<unknown> {
     const { method, id, args } = input;
-    if (method === "handshake") return { version: desktopProtocolVersion, state: await readTransferredState(this.statePath) };
+    if (method === "handshake")
+      return {
+        version: desktopProtocolVersion,
+        state: await readTransferredState(this.statePath),
+      };
     if (method === "diagnostic") {
-      this.log.record(args.category === "HeapUsage" ? "frontend_memory" : "frontend_error", {
-        source: args.source, category: String(args.category).replace(/[^a-z0-9]/gi, ""), stack: args.stack,
-      }); return null;
+      this.log.record(
+        args.category === "HeapUsage" ? "frontend_memory" : "frontend_error",
+        {
+          source: args.source,
+          category: String(args.category).replace(/[^a-z0-9]/gi, ""),
+          stack: args.stack,
+        },
+      );
+      return null;
     }
     if (method === "window") {
       if (args.action === "isMaximized") return this.window.isMaximized();
       if (args.action === "minimize") this.window.minimize();
-      if (args.action === "toggleMaximize") this.window.isMaximized() ? this.window.unmaximize() : this.window.maximize();
+      if (args.action === "toggleMaximize")
+        this.window.isMaximized()
+          ? this.window.unmaximize()
+          : this.window.maximize();
       if (args.action === "close") this.window.close();
       return null;
     }
     if (method === "connection") {
       if (!this.connecting || args.mode != null || args.endpoint != null) {
-        const promise = this.connectionSerial.catch(() => {}).then(async () => {
-          this.activity.reset(); this.client = undefined;
-          const info = await this.manager.connect(args.endpoint as string | null, args.mode as ConnectionMode | null);
-          this.client = new CoreClient(info.endpoint);
-          return { type: "connection" as const, request_id: id, ...info };
-        });
-        this.connectionSerial = promise.then(() => {}, () => {});
+        const promise = this.connectionSerial
+          .catch(() => {})
+          .then(async () => {
+            this.activity.reset();
+            this.client = undefined;
+            const info = await this.manager.connect(
+              args.endpoint as string | null,
+              args.mode as ConnectionMode | null,
+            );
+            this.client = new CoreClient(info.endpoint);
+            return { type: "connection" as const, request_id: id, ...info };
+          });
+        this.connectionSerial = promise.then(
+          () => {},
+          () => {},
+        );
         this.connecting = promise;
-        void promise.finally(() => { if (this.connecting === promise) this.connecting = undefined; }).catch(() => {});
+        void promise
+          .finally(() => {
+            if (this.connecting === promise) this.connecting = undefined;
+          })
+          .catch(() => {});
       }
-      return { ...await this.connecting, request_id: id };
+      return { ...(await this.connecting), request_id: id };
     }
-    let acknowledgement: ((sequence: number, identity: string) => void) | undefined;
-    return this.activity.run(id, async (signal, epoch) => {
-      const assertCurrent = () => { if (signal.aborted || epoch !== this.activity.epoch) throw failure("client_cancelled", "Client request cancelled. Service execution is unchanged."); };
-      const delivery = new AcknowledgedDelivery(value => this.window.studioContents.send("studio:progress", value), () => {});
-      acknowledgement = (sequence, identity) => delivery.acknowledge(sequence, identity);
-      this.acks.set(id, acknowledgement);
-      const progress = async (event: BridgeEvent) => {
-        if (signal.aborted || epoch !== this.activity.epoch || this.window.isDestroyed()) return false;
-        return await delivery.send(event, signal);
-      };
-      if (method === "directory") {
-        const selected = await dialog.showOpenDialog(this.window, { properties: ["openDirectory"] });
-        assertCurrent(); return { type: "selection", request_id: id, path: selected.canceled ? null : selected.filePaths[0] ?? null };
-      }
-      if (method === "external") {
-        await shell.openExternal(externalUrl(String(args.url))); assertCurrent();
-        return { type: "response", request_id: id, response: { status: 204, headers: {}, data: null } };
-      }
-      const client = this.getClient();
-      if (method === "service") return { type: "response", request_id: id, response: await client.request(args.request as ServiceRequest, signal) };
-      if (method === "sdk") {
-        const request = args.request as RuntimeRequest;
-        validateRuntimeRequest(request);
-        const paths = this.manager.runtimePaths(client.endpoint.href);
-        const data = await providerRuntime(paths, request, signal);
-        assertCurrent(); return { type: "response", request_id: id, response: { status: 200, headers: {}, data } };
-      }
-      if (method === "upload") {
-        if (!["message", "import", "evidence"].includes(String(args.purpose))) throw failure("invalid_purpose", "Invalid artifact purpose.");
-        const selected = await dialog.showOpenDialog(this.window, { properties: ["openFile"] });
-        assertCurrent();
-        if (selected.canceled || !selected.filePaths[0]) throw failure("client_cancelled", "Client request cancelled. Service execution is unchanged.");
-        return { type: "response", request_id: id, response: await upload(client, {
-          id, path: selected.filePaths[0], purpose: String(args.purpose), sessionId: args.sessionId as string | null,
-        }, signal, progress) };
-      }
-      if (method === "download") {
-        const selected = await dialog.showSaveDialog(this.window, { defaultPath: basename(String(args.filename)) || "artifact" });
-        assertCurrent();
-        if (selected.canceled || !selected.filePath) throw failure("client_cancelled", "Client request cancelled. Service execution is unchanged.");
-        const bytes = await download(client, { id, artifactId: String(args.artifactId), destination: selected.filePath }, signal, progress);
-        return { type: "file_saved", request_id: id, path: selected.filePath, bytes };
-      }
-      throw failure("invalid_ipc", "Unsupported desktop operation.");
-    }).finally(() => { if (acknowledgement && this.acks.get(id) === acknowledgement) this.acks.delete(id); });
+    let acknowledgement:
+      ((sequence: number, identity: string) => void) | undefined;
+    return this.activity
+      .run(id, async (signal, epoch) => {
+        const assertCurrent = () => {
+          if (signal.aborted || epoch !== this.activity.epoch)
+            throw failure(
+              "client_cancelled",
+              "Client request cancelled. Service execution is unchanged.",
+            );
+        };
+        const delivery = new AcknowledgedDelivery(
+          (value) => this.window.studioContents.send("studio:progress", value),
+          () => {},
+        );
+        acknowledgement = (sequence, identity) =>
+          delivery.acknowledge(sequence, identity);
+        this.acks.set(id, acknowledgement);
+        const progress = async (event: BridgeEvent) => {
+          if (
+            signal.aborted ||
+            epoch !== this.activity.epoch ||
+            this.window.isDestroyed()
+          )
+            return false;
+          return await delivery.send(event, signal);
+        };
+        if (method === "directory") {
+          const selected = await dialog.showOpenDialog(this.window, {
+            properties: ["openDirectory"],
+          });
+          assertCurrent();
+          return {
+            type: "selection",
+            request_id: id,
+            path: selected.canceled ? null : (selected.filePaths[0] ?? null),
+          };
+        }
+        if (method === "external") {
+          await shell.openExternal(externalUrl(String(args.url)));
+          assertCurrent();
+          return {
+            type: "response",
+            request_id: id,
+            response: { status: 204, headers: {}, data: null },
+          };
+        }
+        const client = this.getClient();
+        if (method === "service")
+          return {
+            type: "response",
+            request_id: id,
+            response: await client.request(
+              args.request as ServiceRequest,
+              signal,
+            ),
+          };
+        if (method === "sdk") {
+          const request = args.request as RuntimeRequest;
+          validateRuntimeRequest(request);
+          const paths = this.manager.runtimePaths(client.endpoint.href);
+          const data = await providerRuntime(paths, request, signal);
+          assertCurrent();
+          return {
+            type: "response",
+            request_id: id,
+            response: { status: 200, headers: {}, data },
+          };
+        }
+        if (method === "upload") {
+          if (!["message", "import", "evidence"].includes(String(args.purpose)))
+            throw failure("invalid_purpose", "Invalid artifact purpose.");
+          const selected = await dialog.showOpenDialog(this.window, {
+            properties: ["openFile"],
+          });
+          assertCurrent();
+          if (selected.canceled || !selected.filePaths[0])
+            throw failure(
+              "client_cancelled",
+              "Client request cancelled. Service execution is unchanged.",
+            );
+          return {
+            type: "response",
+            request_id: id,
+            response: await upload(
+              client,
+              {
+                id,
+                path: selected.filePaths[0],
+                purpose: String(args.purpose),
+                sessionId: args.sessionId as string | null,
+              },
+              signal,
+              progress,
+            ),
+          };
+        }
+        if (method === "download") {
+          const selected = await dialog.showSaveDialog(this.window, {
+            defaultPath: basename(String(args.filename)) || "artifact",
+          });
+          assertCurrent();
+          if (selected.canceled || !selected.filePath)
+            throw failure(
+              "client_cancelled",
+              "Client request cancelled. Service execution is unchanged.",
+            );
+          const bytes = await download(
+            client,
+            {
+              id,
+              artifactId: String(args.artifactId),
+              destination: selected.filePath,
+            },
+            signal,
+            progress,
+          );
+          return {
+            type: "file_saved",
+            request_id: id,
+            path: selected.filePath,
+            bytes,
+          };
+        }
+        throw failure("invalid_ipc", "Unsupported desktop operation.");
+      })
+      .finally(() => {
+        if (acknowledgement && this.acks.get(id) === acknowledgement)
+          this.acks.delete(id);
+      });
   }
   private startSubscription(value: unknown) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) throw failure("invalid_ipc", "Invalid subscription.");
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      throw failure("invalid_ipc", "Invalid subscription.");
     const input = value as Subscription;
     validateIdentity(input.subscription_id);
-    if (Object.keys(input).some(key => !["subscription_id", "session_id", "run_id", "after", "exclude_deltas"].includes(key))
-      || [input.session_id, input.run_id, input.after].some(item => item != null && (typeof item !== "string" || item.length > 8192 || /[\r\n\0]/.test(item)))
-      || (input.exclude_deltas != null && typeof input.exclude_deltas !== "boolean")) throw failure("invalid_ipc", "Invalid subscription scope.");
+    if (
+      Object.keys(input).some(
+        (key) =>
+          ![
+            "subscription_id",
+            "session_id",
+            "run_id",
+            "after",
+            "exclude_deltas",
+          ].includes(key),
+      ) ||
+      [input.session_id, input.run_id, input.after].some(
+        (item) =>
+          item != null &&
+          (typeof item !== "string" ||
+            item.length > 8192 ||
+            /[\r\n\0]/.test(item)),
+      ) ||
+      (input.exclude_deltas != null &&
+        typeof input.exclude_deltas !== "boolean")
+    )
+      throw failure("invalid_ipc", "Invalid subscription scope.");
     const client = this.getClient();
     const registration = this.activity.begin(input.subscription_id);
     const epoch = this.documentEpoch;
     const signal = registration.controller.signal;
-    const delivery = new AcknowledgedDelivery(value => this.window.studioContents.send("studio:stream", value), () => {
-        if (!this.window.isDestroyed() && epoch === this.documentEpoch) this.window.studioContents.send("studio:stream", { epoch: delivery.epoch, sequence: -1,
-          event: { type: "stream_state", subscription_id: input.subscription_id, state: "reset_required",
-            error: { code: "stream_consumer_stalled", message: "Live updates could not be consumed. Restore the saved snapshot to continue.", retryable: true } } });
-    });
-    this.acks.set(input.subscription_id, (ack, generation) => delivery.acknowledge(ack, generation));
+    const delivery = new AcknowledgedDelivery(
+      (value) => this.window.studioContents.send("studio:stream", value),
+      () => {
+        if (!this.window.isDestroyed() && epoch === this.documentEpoch)
+          this.window.studioContents.send("studio:stream", {
+            epoch: delivery.epoch,
+            sequence: -1,
+            event: {
+              type: "stream_state",
+              subscription_id: input.subscription_id,
+              state: "reset_required",
+              error: {
+                code: "stream_consumer_stalled",
+                message:
+                  "Live updates could not be consumed. Restore the saved snapshot to continue.",
+                retryable: true,
+              },
+            },
+          });
+      },
+    );
+    this.acks.set(input.subscription_id, (ack, generation) =>
+      delivery.acknowledge(ack, generation),
+    );
     const send = async (event: BridgeEvent) => {
-      if (signal.aborted || epoch !== this.documentEpoch || this.window.isDestroyed()) return false;
+      if (
+        signal.aborted ||
+        epoch !== this.documentEpoch ||
+        this.window.isDestroyed()
+      )
+        return false;
       return await delivery.send(event, signal);
     };
-    void subscribe(client, input, signal, send).catch(error => this.log.record("stream_failed", { code: errorDetail(error).code }))
-      .finally(() => { this.acks.delete(input.subscription_id); this.activity.finish(input.subscription_id, registration.controller); });
+    void subscribe(client, input, signal, send)
+      .catch((error) =>
+        this.log.record("stream_failed", { code: errorDetail(error).code }),
+      )
+      .finally(() => {
+        this.acks.delete(input.subscription_id);
+        this.activity.finish(input.subscription_id, registration.controller);
+      });
   }
   async shutdown() {
-    this.closing = true; this.activity.reset();
+    this.closing = true;
+    this.activity.reset();
     await this.manager.shutdown();
     await this.log.flush();
   }

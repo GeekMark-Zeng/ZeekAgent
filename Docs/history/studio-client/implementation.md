@@ -2372,3 +2372,9 @@ Computer Use 在既有 ZeekTest 工作区的新目录启动三关轨道调度游
 增加微软 Python 和 Python Debugger 扩展推荐；Electron 使用内置 JavaScript Debugger。配置、端口、断点位置、preload 重载、后台任务关闭及 Python 连接步骤见[开发指南](../../guides/studio-development.md#vs-code-调试)。
 
 JSON、四个调试入口和四个任务的引用、运行时路径、已安装 JavaScript Debugger 选项及 main/preload 源码映射核对通过。实际运行时准备命中缓存，宿主构建通过；临时 Vite 启动验证就绪匹配、HTTP 和 React TypeScript sourcemap 后正常停止。没有在 VS Code 图形界面执行 F5 断点验收。此次只涉及调试配置和说明，不新增测试，也不运行前端或服务全量套件。
+
+## 2026-10-25 代码行宽与纯格式整理
+
+扫描全部 2,231 个受控代码文件，只整理其中 42 个可安全改善的宿主、桥接、脚本及测试文件，减少 256 行超过 120 列的写法。语法树、字符串值和 React 入口编译产物结构保持一致；生成契约、压缩校验器和不能安全断开的字面量保持原值。用户级 `C:\Users\84579\.codex\AGENTS.md` 增加尽量不超过 120 列的规则。
+
+69 项相关回归、9 项脚本测试、13 项真实服务测试、10 项随包／路径恢复测试通过；1 项联网安装测试按环境条件跳过。契约一致性与最终构建通过，正常客户端启动检查使用原开发数据。纯格式修改没有新增测试或运行全量套件，详见[等价与运行验证](../../verification/studio-client/source-line-width-2026-10-25.md)。

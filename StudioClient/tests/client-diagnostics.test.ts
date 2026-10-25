@@ -4,7 +4,13 @@ const native = vi.hoisted(() => ({
   invoke: vi.fn(async (..._args: unknown[]) => {}),
   available: vi.fn(() => true),
 }));
-vi.mock("../src/bridge/channel-client", () => ({ desktopAvailable: native.available, desktopBridge: () => ({ diagnostic: (report: unknown) => native.invoke("record_client_diagnostic", report) }) }));
+vi.mock("../src/bridge/channel-client", () => ({
+  desktopAvailable: native.available,
+  desktopBridge: () => ({
+    diagnostic: (report: unknown) =>
+      native.invoke("record_client_diagnostic", report),
+  }),
+}));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();

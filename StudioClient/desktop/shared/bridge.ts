@@ -1,31 +1,78 @@
-import type { BridgeEvent, ConnectionMode, ErrorDetail, ServiceRequest } from "../../src/bridge/protocol";
+import type {
+  BridgeEvent,
+  ConnectionMode,
+  ErrorDetail,
+  ServiceRequest,
+} from "../../src/bridge/protocol";
 import type { RuntimeRequest } from "../service/provider-runtime";
 import type { Subscription } from "../transport/sse";
 export const desktopProtocolVersion = 1;
-export type TerminalEvent = Extract<BridgeEvent, { type: "response" | "connection" | "selection" | "file_saved" | "error" }>;
-export type Progress = (event: Extract<BridgeEvent, { type: "transfer_progress" }>) => void;
-export interface Diagnostic { source: "window" | "promise" | "react"; category: string; stack: string }
+export type TerminalEvent = Extract<
+  BridgeEvent,
+  { type: "response" | "connection" | "selection" | "file_saved" | "error" }
+>;
+export type Progress = (
+  event: Extract<BridgeEvent, { type: "transfer_progress" }>,
+) => void;
+export interface Diagnostic {
+  source: "window" | "promise" | "react";
+  category: string;
+  stack: string;
+}
 export interface DesktopWindow {
-  minimize(): Promise<void>; toggleMaximize(): Promise<void>; close(): Promise<void>;
-  isMaximized(): Promise<boolean>; onResized(callback: () => void): Promise<() => void>;
+  minimize(): Promise<void>;
+  toggleMaximize(): Promise<void>;
+  close(): Promise<void>;
+  isMaximized(): Promise<boolean>;
+  onResized(callback: () => void): Promise<() => void>;
 }
 export interface DesktopBridge {
   readonly version: number;
-  handshake(): Promise<{ version: number; state?: { entries: Record<string, string>; identity: string } }>;
+  handshake(): Promise<{
+    version: number;
+    state?: { entries: Record<string, string>; identity: string };
+  }>;
   serviceRequest(request: ServiceRequest): Promise<TerminalEvent>;
-  configure(id: string, endpoint?: string | null, mode?: ConnectionMode | null): Promise<TerminalEvent>;
+  configure(
+    id: string,
+    endpoint?: string | null,
+    mode?: ConnectionMode | null,
+  ): Promise<TerminalEvent>;
   providerRuntime(id: string, request: RuntimeRequest): Promise<TerminalEvent>;
   chooseDirectory(id: string): Promise<TerminalEvent>;
-  uploadFile(id: string, purpose: string, sessionId: string | null, onProgress?: Progress): Promise<TerminalEvent>;
-  downloadFile(id: string, artifactId: string, filename: string, onProgress?: Progress): Promise<TerminalEvent>;
+  uploadFile(
+    id: string,
+    purpose: string,
+    sessionId: string | null,
+    onProgress?: Progress,
+  ): Promise<TerminalEvent>;
+  downloadFile(
+    id: string,
+    artifactId: string,
+    filename: string,
+    onProgress?: Progress,
+  ): Promise<TerminalEvent>;
   openExternal(id: string, url: string): Promise<TerminalEvent>;
   listSystemFonts(id: string): Promise<TerminalEvent>;
   cancel(id: string): Promise<void>;
-  subscribe(input: Subscription, callback: (event: BridgeEvent) => void): () => void;
+  subscribe(
+    input: Subscription,
+    callback: (event: BridgeEvent) => void,
+  ): () => void;
   diagnostic(report: Diagnostic): Promise<void>;
   readonly window: DesktopWindow;
 }
-export interface IpcCall { version: number; id: string; method: string; args: Record<string, unknown> }
-export type IpcResult = { ok: true; value: unknown } | { ok: false; error: ErrorDetail };
+export interface IpcCall {
+  version: number;
+  id: string;
+  method: string;
+  args: Record<string, unknown>;
+}
+export type IpcResult =
+  { ok: true; value: unknown } | { ok: false; error: ErrorDetail };
 
-declare global { interface Window { zeekDesktop?: DesktopBridge } }
+declare global {
+  interface Window {
+    zeekDesktop?: DesktopBridge;
+  }
+}

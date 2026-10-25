@@ -22,8 +22,11 @@ class RebaseTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.data = self.root / "data"
-        self.plan = SDKRuntimePlan.model_validate_json(files("zeekagent").joinpath(
-            "data/sdk-runtime-locks/chatdeepseek-win32-amd64.json").read_text(encoding="utf-8"))
+        self.plan = SDKRuntimePlan.model_validate_json(
+            files("zeekagent")
+            .joinpath("data/sdk-runtime-locks/chatdeepseek-win32-amd64.json")
+            .read_text(encoding="utf-8")
+        )
         self.target = self.data / "provider-runtimes" / self.plan.reference[:24]
         self.environment = self.target / "environment"
         venv.create(self.environment, with_pip=False)
@@ -44,8 +47,18 @@ class RebaseTests(unittest.TestCase):
         self.temp.cleanup()
 
     def probe(self):
-        return subprocess.run([str(self.environment / "Scripts/python.exe"), "-I", "-c", "import sys; print(sys.base_prefix)"],
-                              capture_output=True, text=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+        return subprocess.run(
+            [
+                str(self.environment / "Scripts/python.exe"),
+                "-I",
+                "-c",
+                "import sys; print(sys.base_prefix)",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
 
     def test_relocates_the_interpreter_without_reinstalling_or_changing_identity(self):
         self.assertNotEqual(self.probe().returncode, 0)
@@ -61,7 +74,9 @@ class RebaseTests(unittest.TestCase):
         self.assertEqual(self.config.read_bytes(), repaired)
 
     def test_does_not_touch_an_environment_owned_by_another_python_distribution(self):
-        self.config.write_text(self.config.read_text().replace(str(self.old), str(self.root / "custom-python")))
+        self.config.write_text(
+            self.config.read_text().replace(str(self.old), str(self.root / "custom-python"))
+        )
         original = self.config.read_bytes()
         self.assertEqual(rebase(self.data), 0)
         self.assertEqual(self.config.read_bytes(), original)

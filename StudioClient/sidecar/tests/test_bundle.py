@@ -33,7 +33,10 @@ print('Pinned SDK/WebView2 click and assertion verified inside native isolation.
         with tempfile.TemporaryDirectory() as directory:
             result = subprocess.run(
                 [str(RUNTIME / "python.exe"), "-I", "-c", probe, directory],
-                cwd=directory, capture_output=True, text=True, timeout=60,
+                cwd=directory,
+                capture_output=True,
+                text=True,
+                timeout=60,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -55,24 +58,37 @@ print(json.dumps({
 """
         result = subprocess.run(
             [str(RUNTIME / "python.exe"), "-I", "-c", probe],
-            cwd=RUNTIME, capture_output=True, text=True, timeout=30,
+            cwd=RUNTIME,
+            capture_output=True,
+            text=True,
+            timeout=30,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         actual = json.loads(result.stdout)
         source = STUDIO.parent / "CoreService"
-        expected = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+        expected = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))[
+            "project"
+        ]["version"]
         self.assertEqual(actual["version"], expected)
-        self.assertEqual(actual["skills"], {
-            path.parent.name: hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in (source / "src/builtin/skills").glob("*/SKILL.md")
-        })
+        self.assertEqual(
+            actual["skills"],
+            {
+                path.parent.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                for path in (source / "src/builtin/skills").glob("*/SKILL.md")
+            },
+        )
         self.assertGreaterEqual(len(actual["skills"]), 5)
         self.assertEqual(set(actual["roles"]), {"zeekagent"})
-        self.assertEqual(actual["modules"], {
-            path.relative_to(source / "src").as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in (source / "src").rglob("*.py")
-        })
+        self.assertEqual(
+            actual["modules"],
+            {
+                path.relative_to(source / "src").as_posix(): hashlib.sha256(
+                    path.read_bytes()
+                ).hexdigest()
+                for path in (source / "src").rglob("*.py")
+            },
+        )
 
     def test_interpreter_supports_plugin_venvs_native_processes_and_vendor_search(self) -> None:
         probe = """
@@ -103,23 +119,43 @@ os._exit(0)
         with tempfile.TemporaryDirectory() as directory:
             result = subprocess.run(
                 [str(RUNTIME / "python.exe"), "-I", "-c", probe, directory],
-                cwd=directory, capture_output=True, text=True, timeout=60,
+                cwd=directory,
+                capture_output=True,
+                text=True,
+                timeout=60,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("native processes, plugin venv, pip, and vendor search verified", result.stdout)
+            self.assertIn(
+                "native processes, plugin venv, pip, and vendor search verified", result.stdout
+            )
 
     def launch(self, directory: str) -> tuple[subprocess.Popen, dict]:
         process = subprocess.Popen(
-            [str(RUNTIME / "python.exe"), "-I", "-u", str(RUNTIME / "studio_supervisor.py"), "service", "--data-dir", directory, "--nonce", "bundle-test"],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            text=True, creationflags=subprocess.CREATE_NO_WINDOW,
+            [
+                str(RUNTIME / "python.exe"),
+                "-I",
+                "-u",
+                str(RUNTIME / "studio_supervisor.py"),
+                "service",
+                "--data-dir",
+                directory,
+                "--nonce",
+                "bundle-test",
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            creationflags=subprocess.CREATE_NO_WINDOW,
         )
         self.addCleanup(self.cleanup_process, process)
         output: queue.Queue[str] = queue.Queue()
+
         def read_output():
             for item in process.stdout:
                 output.put(item)
+
         threading.Thread(target=read_output, daemon=True).start()
         started = output.get(timeout=60)
         self.assertTrue(started.startswith("STUDIO_CHILD_STARTED "), started)
