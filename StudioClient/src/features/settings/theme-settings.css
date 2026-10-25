@@ -1,0 +1,56 @@
+.theme-settings {
+  container-type: inline-size;
+}
+.theme-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 28px;
+}
+.theme-choice {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 12px;
+  min-height: 78px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  text-align: left;
+}
+.theme-choice:hover {
+  background: var(--hover);
+}
+.theme-choice.selected {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+.theme-choice > svg {
+  color: var(--blue);
+}
+.theme-choice > span {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.theme-choice strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.theme-choice small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+@container (max-width: 700px) {
+  .theme-picker {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .theme-choice {
+    min-height: 68px;
+    padding: 12px 14px;
+  }
+}

@@ -107,9 +107,6 @@
   .breadcrumb > .slash {
     display: none;
   }
-  .theme-options span {
-    font-size: 9px;
-  }
 }
 @media (max-width: 1000px) {
   .app {
@@ -150,18 +147,6 @@
   }
   .settings-body {
     padding: 25px 20px;
-  }
-  .theme-options {
-    gap: 10px;
-  }
-  .theme-options button {
-    padding: 15px 10px;
-  }
-  .theme-options span {
-    display: none;
-  }
-  .theme-options button {
-    grid-template-rows: 1fr;
   }
   .library-filter {
     flex-wrap: wrap;
@@ -333,12 +318,6 @@
   }
   .memory-summary {
     margin: 0 20px 20px;
-  }
-  .theme-options {
-    grid-template-columns: 1fr;
-  }
-  .theme-options span {
-    display: block;
   }
   .data-selection {
     grid-template-columns: 1fr;

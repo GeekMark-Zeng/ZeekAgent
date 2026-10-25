@@ -7,7 +7,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { SettingsPage } from "../src/features/settings/SettingsPage";
+import { SettingsHarness } from "./helpers/settings-harness";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));
@@ -79,7 +79,7 @@ function show(
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <SettingsPage theme="dark" setTheme={() => {}} />
+        <SettingsHarness theme="dark" setTheme={() => {}} />
       </ClientTestContext>
     </PreferencesProvider>,
   );

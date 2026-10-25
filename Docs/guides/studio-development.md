@@ -7,6 +7,8 @@ reviewed: 2026-10-25
 
 当前宿主为 Electron / TypeScript，React 和 Python CoreService 保持分离。迁移完成度以[验收记录](../verification/studio-client/electron-migration-2026-10-25.md)为准。旧开发手册中的 Cargo/Tauri 命令不再适用。
 
+设置页采用常驻的纵向分类与本地内容搜索，默认主题跟随系统。侧栏、草稿保存、响应式布局及键盘规则见[设置导航与外观](../implementation/studio-client/settings-navigation.md)。
+
 ## 开发启动
 
 首轮支持 Windows x64。需要 Node.js 22.12 或以上、npm、uv；随包 WebView2 浏览器工具的构建仍需要 Windows 的 .NET/C++ 配套，客户端本身不再需要 Rust/Cargo。最终用户使用完整安装包，不需要自行安装 Python 或 Node。

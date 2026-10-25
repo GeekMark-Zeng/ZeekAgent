@@ -1,20 +1,26 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Glyph } from "../../ui";
 import { Localized } from "../../i18n";
 import type { RecordValue } from "../../state/records";
 import { SettingControl, type SettingSpec } from "./SettingControl";
 import { serviceSections } from "./service-settings-sections";
+import { matchesSettingsQuery } from "./settings-navigation";
 
 export function SettingsDisclosure({
   title,
   children,
   description,
+  reveal = false,
 }: {
   title: string;
   children: ReactNode;
   description?: string;
+  reveal?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(reveal);
+  useEffect(() => {
+    if (reveal) setOpen(true);
+  }, [reveal]);
   const id = useId();
   return (
     <Localized>
@@ -45,11 +51,18 @@ export function ServiceSettingsPanels({
   tab,
   value,
   onChange,
+  searchQuery = "",
 }: {
   tab: string;
   value: RecordValue;
   onChange: (value: RecordValue) => void;
+  searchQuery?: string;
 }) {
+  const matches = (title: string, specs: SettingSpec[] = []) =>
+    matchesSettingsQuery(searchQuery, [
+      title,
+      ...specs.flatMap((spec) => [spec.label, spec.hint ?? "", spec.path]),
+    ]);
   const controls = (specs: SettingSpec[] = []) => (
     <div className="settings-fields">
       {specs.map((spec) => (
@@ -103,6 +116,7 @@ export function ServiceSettingsPanels({
               <SettingsDisclosure
                 title={section.title}
                 description={section.description}
+                reveal={matches(section.title, section.fields)}
               >
                 {controls(section.fields)}
               </SettingsDisclosure>
@@ -119,6 +133,10 @@ export function ServiceSettingsPanels({
               {section.advanced && (
                 <SettingsDisclosure
                   title={section.advancedTitle ?? "Advanced settings"}
+                  reveal={matches(
+                    section.advancedTitle ?? "Advanced settings",
+                    section.advanced,
+                  )}
                 >
                   {controls(section.advanced)}
                 </SettingsDisclosure>

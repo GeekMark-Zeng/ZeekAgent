@@ -172,3 +172,7 @@ CoreService源码从src/zeekagent扁平化到src，通过构建映射保留逻�
 ## 2026-10-18：持续输出误杀、工作者 SDK 组合与全链路回归
 
 后续请求在持续输出时被本地 SDK 120 秒累计时限中止。改为无响应超时，修复工作者 JSON-object 与执行工具同时绑定、业务语义修复、收尾／恢复竞争、数据库写者顺序及子目录空快照等问题。最终 5,003 项服务清单合并为 4,995 通过、8 环境跳过；前端 689、Rust 桌面 35、实际服务集成 14 及 Sidecar 4 项通过。默认 current-8 普通客户端重建启动，原失败任务与检查点指纹不变。详细事故链、真实多 Agent 编码与未覆盖范围见[完整复核记录](../verification/core-service/runtime-audit-2026-10-18.md)。
+
+## 2026-10-25：设置导航与外观完善
+
+设置分类从顶部迁入固定展开的侧栏，并加入中英文内容搜索、默认跟随系统主题、居中正文和列表滚动条间距。32 项定向验证、一次完整前端套件及真实 Electron Computer Use 窄窗／宽屏验收通过；服务与工作区文件未变。当前行为及证据见[设置导航](../implementation/studio-client/settings-navigation.md)与[真实界面验收](../verification/studio-client/settings-navigation-2026-10-25.md)。

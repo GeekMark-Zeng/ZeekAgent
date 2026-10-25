@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { SettingsPage } from "../src/features/settings/SettingsPage";
+import { SettingsHarness } from "./helpers/settings-harness";
 import { PreferencesProvider } from "../src/preferences";
 import { request } from "../src/bridge/channel-client";
 import { ClientTestContext, clientContext } from "./client-test-context";
@@ -83,7 +83,7 @@ function setup() {
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <SettingsPage theme="dark" setTheme={vi.fn()} />
+        <SettingsHarness theme="dark" setTheme={vi.fn()} />
       </ClientTestContext>
     </PreferencesProvider>,
   );

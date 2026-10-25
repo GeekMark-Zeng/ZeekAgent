@@ -10,17 +10,22 @@ import {
   readExplorerWidth,
 } from "./explorer-width";
 
-export function useResponsiveExplorer() {
+export function useResponsiveExplorer({
+  fixedOpen = false,
+}: { fixedOpen?: boolean } = {}) {
   const [expanded, setExpanded] = useState(true);
   const [viewport, setViewport] = useState(() => window.innerWidth);
   const [width, setWidth] = useState(readExplorerWidth);
   const compact =
+    !fixedOpen &&
     viewport <=
-    Math.max(
-      explorerBreakpoint,
-      width + navigationRailReservation + inspectorBreakpoint,
-    );
-  const limit = clampExplorerWidth(viewport - 80);
+      Math.max(
+        explorerBreakpoint,
+        width + navigationRailReservation + inspectorBreakpoint,
+      );
+  const limit = clampExplorerWidth(
+    viewport - (fixedOpen ? navigationRailReservation + 280 : 80),
+  );
   const commit = useCallback((value: number) => {
     const next = clampExplorerWidth(value);
     setWidth(next);
@@ -47,10 +52,12 @@ export function useResponsiveExplorer() {
       commit,
     },
     compact,
-    overlay: compact && overlay,
-    visible: compact ? overlay : expanded,
+    overlay: !fixedOpen && compact && overlay,
+    visible: fixedOpen || (compact ? overlay : expanded),
     closeOverlay,
-    toggle: () =>
-      compact ? setOverlay((value) => !value) : setExpanded((value) => !value),
+    toggle: () => {
+      if (fixedOpen) return;
+      compact ? setOverlay((value) => !value) : setExpanded((value) => !value);
+    },
   };
 }

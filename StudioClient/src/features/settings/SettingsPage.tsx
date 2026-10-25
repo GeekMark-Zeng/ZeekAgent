@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppearanceSettings } from "../../AppearanceSettings";
-import { Button, Glyph, SectionTitle, Tabs } from "../../ui";
+import { Button, Glyph, SectionTitle } from "../../ui";
 import { Localized } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { OperationMenu } from "../shared/OperationMenu";
@@ -24,14 +24,24 @@ import {
   SettingsDisclosure,
 } from "./ServiceSettingsPanels";
 import "../../styles/settings.css";
+import { settingsPanelId, type SettingsCategory } from "./settings-navigation";
+import type { ThemePreference } from "../../use-theme";
+import { ThemeSettings } from "./ThemeSettings";
 export function SettingsPage({
   theme,
   setTheme,
+  category: tab,
+  searchQuery = "",
 }: {
-  theme: string;
-  setTheme: (value: string) => void;
+  theme: ThemePreference;
+  setTheme: (value: ThemePreference) => void;
+  category: SettingsCategory;
+  searchQuery?: string;
 }) {
-  const [tab, setTab] = useState("General");
+  const page = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (page.current) page.current.scrollTop = 0;
+  }, [tab]);
   const settings = useQuery("getServiceSettings");
   const { api, setShowConnection, notice, openAction } = useClient();
   const [base, setBase] = useState<RecordValue>({});
@@ -87,7 +97,13 @@ export function SettingsPage({
   };
   return (
     <Localized>
-      <section className="system-page settings-page">
+      <section
+        ref={page}
+        id={settingsPanelId}
+        className="system-page settings-page"
+        role="tabpanel"
+        aria-label={tab}
+      >
         <SectionTitle
           eyebrow="MAKE IT YOURS"
           title="Settings"
@@ -111,22 +127,6 @@ export function SettingsPage({
             </>
           }
         />
-        <Tabs
-          items={[
-            "General",
-            "Workspace",
-            "Archived sessions",
-            "Providers & models",
-            "Model assignments",
-            "Memory",
-            "Permissions",
-            "Execution",
-            "Retention",
-            "Data & recovery",
-          ]}
-          value={tab}
-          onChange={setTab}
-        />
         {error && (
           <p className="error-panel" role="alert">
             {error}
@@ -137,26 +137,7 @@ export function SettingsPage({
             {settings.error && (
               <p className="error-panel">{settings.error.message}</p>
             )}
-            <h3>Appearance</h3>
-            <p className="muted">One workspace. Two ways to see it.</p>
-            <div className="theme-options">
-              {["dark", "light"].map((value) => (
-                <button
-                  key={value}
-                  className={`theme-option ${theme === value ? "selected" : ""}`}
-                  onClick={() => setTheme(value)}
-                >
-                  <Glyph name={value === "dark" ? "moon" : "sun"} size={30} />
-                  <strong>{value === "dark" ? "Dark" : "Light"}</strong>
-                  <span>
-                    {value === "dark"
-                      ? "Graphite surfaces, cool blue accents"
-                      : "Clear surfaces, balanced contrast"}
-                  </span>
-                  {theme === value && <Glyph name="check" />}
-                </button>
-              ))}
-            </div>
+            <ThemeSettings value={theme} onChange={setTheme} />
             <AppearanceSettings />
             <h3>Local service</h3>
             <div className="setting-row">
@@ -212,6 +193,7 @@ export function SettingsPage({
                 <>
                   <ServiceSettingsPanels
                     tab={tab}
+                    searchQuery={searchQuery}
                     value={draft}
                     onChange={update}
                   />

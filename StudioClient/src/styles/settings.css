@@ -1,15 +1,15 @@
+.settings-page > .section-title,
 .settings-page .settings-body {
-  max-width: 1032px;
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+.settings-page .settings-body {
   padding: 26px 32px 40px;
 }
-.settings-page .provider-settings-body {
-  max-width: none;
-}
-.settings-page > .tabs {
-  scrollbar-width: none;
-}
-.settings-page > .tabs::-webkit-scrollbar {
-  display: none;
+.settings-page > .section-title {
+  flex-wrap: wrap;
+  row-gap: 14px;
 }
 .settings-form-content {
   min-width: 0;

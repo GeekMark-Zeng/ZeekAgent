@@ -175,5 +175,14 @@
   "Concurrent subagents per task": "\u6bcf\u4e2a\u4efb\u52a1\u7684\u5b50 Agent \u5e76\u53d1\u6570",
   "Developers and read-only specialists share this limit. The main agent is separate.": "\u5f00\u53d1\u5b50 Agent \u548c\u53ea\u8bfb\u4e13\u5bb6\u5171\u7528\u6b64\u4e0a\u9650\uff0c\u4e0d\u5305\u542b\u4e3b Agent\u3002",
   "Database backups": "\u6570\u636e\u5e93\u5907\u4efd\u4fdd\u7559\u6570",
-  "Read project files.": "\u8bfb\u53d6\u9879\u76ee\u6587\u4ef6\u3002"
+  "Read project files.": "\u8bfb\u53d6\u9879\u76ee\u6587\u4ef6\u3002",
+  "Settings categories": "\u8bbe\u7f6e\u5206\u7c7b",
+  "Search settings": "\u641c\u7d22\u8bbe\u7f6e",
+  "Search settings…": "\u641c\u7d22\u8bbe\u7f6e\u2026",
+  "Clear settings search": "\u6e05\u9664\u8bbe\u7f6e\u641c\u7d22",
+  "No matching settings. Try another keyword.": "\u672a\u627e\u5230\u76f8\u5173\u8bbe\u7f6e\uff0c\u8bf7\u5c1d\u8bd5\u5176\u4ed6\u5173\u952e\u8bcd\u3002",
+  "Follow system": "\u8ddf\u968f\u7cfb\u7edf",
+  "Match your device appearance.": "\u81ea\u52a8\u5339\u914d\u7cfb\u7edf\u5916\u89c2\u3002",
+  "Choose an appearance, or follow your system.": "\u9009\u62e9\u5916\u89c2\uff0c\u6216\u8ba9\u4e3b\u9898\u8ddf\u968f\u7cfb\u7edf\u53d8\u5316\u3002",
+  "Color theme": "\u5916\u89c2\u4e3b\u9898"
 }
