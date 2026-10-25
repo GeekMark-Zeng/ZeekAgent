@@ -27,6 +27,7 @@ import {
 } from "../shared/menu-control-icons";
 import { useFloatingDrag } from "./useFloatingDrag";
 import { useConversationHeader } from "./use-conversation-header";
+import { dockGap } from "./layout-serialization";
 import { PanelVisibility } from "./panel-visibility";
 import {
   ResponsiveInspector,
@@ -73,7 +74,7 @@ const components = { studio: Panel };
 const theme = {
   name: "studio",
   className: "dockview-theme-studio",
-  gap: 4,
+  gap: dockGap,
   dndPanelOverlay: "group" as const,
   dndTabIndicator: "line" as const,
 };

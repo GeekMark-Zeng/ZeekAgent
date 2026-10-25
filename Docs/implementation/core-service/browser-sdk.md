@@ -46,7 +46,7 @@ WebView2 的 COM CDP 接口已经附着于当前页面，而 SDK 期待浏览器
 - 原 `workspace_policy` 的网络、UI 和 DACL 策略未改变：外网、入站、宿主回环拒绝，剪贴板与宿主输入注入拒绝，禁止 DACL 回退，不增加 capability。
 - HTML、JS、CSS 和资源只能来自声明的固定快照；真正的工作区目录显式拒绝。SDK 路由只服务固定 `https://preview.zeek.invalid` 的常规文件，拒绝链接、越界、`.git`、非 GET／HEAD、外部请求及 WebSocket。
 - SDK／原生宿主是受信任的打包依赖。只增加所选系统 WebView2 版本目录的精确只读依赖路径，没有扩大项目读写范围。Runtime 只能从系统安装位置选择，不能由场景指定程序、参数、profile 或连接地址。
-- 每次场景使用新 scratch 和用户数据目录，不接触 Studio 主 WebView、Tauri IPC、现有浏览器状态或 Provider 凭据。Agent 只能传入准入的动作及页面内函数，不能执行任意 Node 脚本、上传文件或安装依赖。
+- 每次场景使用新 scratch 和用户数据目录，不接触 Studio 主 WebView、Electron preload、现有浏览器状态或 Provider 凭据。Agent 只能传入准入的动作及页面内函数，不能执行任意 Node 脚本、上传文件或安装依赖。
 - 原生宿主在缺少 AppContainer 或所属 Job 时拒绝启动。每个步骤继续前，父级用**自己的 Job 句柄**核对 Node、宿主、WebView2 浏览器及辅助进程；同时核对 AppContainer，以及渲染器受限令牌和 Win32k 限制。无法核实即终止，不能继续操作。
 - 本轮没有使用 `--no-sandbox`、沙箱关闭标志、ACL 修改、宿主回退、Electron 迁移或 Linux 容器。
 

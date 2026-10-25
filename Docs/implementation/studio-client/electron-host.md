@@ -63,6 +63,10 @@ HTTP 只连接回环 origin，不经过代理或跟随重定向。保留 5 秒�
 
 旧偏好导入只接受外观、主题、布局、工作流草稿和后台任务观察白名单，校验格式、大小与 SHA-256，冲突时保留已有值；同一导入身份只执行一次，失败回滚。它不复制 Provider 密钥或数据库。
 
+已有 SDK 虚拟环境可能仍引用旧桌面包中的 Python。服务启动前由桌面监督器在 `service.lock` 与 SDK 安装锁下校正 `pyvenv.cfg`：只接受已验证身份、普通路径、相同 Python 精确版本和桌面专属 `core-runtime`。不重装依赖、不改变 SDK 身份、不触碰任务检查点；原子替换后运行解释器探针，失败还原。其他 Python 发行环境、链接文件与版本变化不会被自动重写。该适配位于 `StudioClient/sidecar/studio_sdk_rebase.py`，服务端不感知桌面框架。
+
+Dockview 持久化尺寸扣除了间隙，但恢复接口使用分配尺寸。`layout-serialization.ts` 在恢复时还原间隙份额，避免重复打开逐次漂移；不修改间距、主题或组件布局。启动失败的脱敏原因先落盘，再显示阻塞的原生错误框，避免退出时丢失诊断。
+
 构建使用锁定的 Electron、esbuild 和 electron-builder NSIS。图标沿用原始二进制。随包 Python 在 `desktop-resources/core-runtime`，生成物在 `.dev/studio-client`。装配前检查活动运行时进程，完整复制到同级暂存目录后换名，失败回滚；不再先递归删除正在使用的运行时。安全 fuses 关闭 RunAsNode、NODE_OPTIONS 和命令行 inspect，仅从 ASAR 加载应用并启用完整性校验。
 
 使用方法见[开发指南](../../guides/studio-development.md)，完整 IPC 约束见[桌面协议](../../reference/studio-ipc.md)。

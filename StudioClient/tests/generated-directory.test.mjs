@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync, symlinkSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
@@ -31,4 +31,18 @@ test("a stopped runtime is replaced with the complete staged directory", () => {
     replaceGeneratedDirectory(source, destination, root);
     assert.equal(readFileSync(join(destination, "version"), "utf8"), "new");
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a parent link into a similarly named sibling cannot escape the allowed root", () => {
+  const temporary = mkdtempSync(join(tmpdir(), "studio-generated-"));
+  try {
+    const root = join(temporary, "allowed");
+    const outside = join(temporary, "allowed-sibling");
+    const source = join(temporary, "source");
+    mkdirSync(root); mkdirSync(outside); mkdirSync(source);
+    writeFileSync(join(source, "version"), "new");
+    symlinkSync(outside, join(root, "linked"), process.platform === "win32" ? "junction" : "dir");
+    assert.throws(() => replaceGeneratedDirectory(source, join(root, "linked/runtime"), root), /outside/);
+    assert.equal(existsSync(join(outside, "runtime")), false);
+  } finally { rmSync(temporary, { recursive: true, force: true }); }
 });

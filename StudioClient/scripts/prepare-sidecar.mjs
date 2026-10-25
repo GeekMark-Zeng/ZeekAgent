@@ -174,7 +174,7 @@ cpSync(
   join(studio, "sidecar/studio_provider_runtime.py"),
   join(staging, "studio_provider_runtime.py"),
 );
-for (const script of ["studio_supervisor.py", "studio_monitor.py"]) cpSync(join(studio, "sidecar", script), join(staging, script));
+for (const script of ["studio_supervisor.py", "studio_monitor.py", "studio_sdk_rebase.py"]) cpSync(join(studio, "sidecar", script), join(staging, script));
 run(python, [
   "-I",
   "-c",

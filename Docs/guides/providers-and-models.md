@@ -28,7 +28,7 @@ reviewed: 2026-10-23
 | 认证方式 | 行为 |
 |---|---|
 | 保留当前凭据 | 编辑时保留引用，已保存的 Key 不显示。 |
-| API Key | 使用密码输入框，经 Rust Channel 交 CoreService 的加密凭据存储，Provider 只记录引用。 |
+| API Key | 使用密码输入框，经 TypeScript 桌面桥接 交 CoreService 的加密凭据存储，Provider 只记录引用。 |
 | 环境变量 | 保存变量名，值由 CoreService 进程环境解析，不把值写入配置。 |
 | 已有凭据 | 输入已注册凭据的 ID；该值不是密钥本身，也不是任意系统密钥环名称。 |
 | 无认证 | 适用于明确不要求密钥的本机或其他接口，不是鉴权失败后的自动降级。 |
@@ -96,21 +96,21 @@ Ollama 需要已运行服务和已下载模型；Studio 不下载模型权重。
 
 ## SDK 安装
 
-CoreService 提供 SDK 安装 CLI，没有公共安装 HTTP API。Studio 通过专用 `provider_runtime` Tauri 命令调用随包入口，安装元数据按接入目录和真实平台锁生成。
+CoreService 提供 SDK 安装 CLI，没有公共安装 HTTP API。Studio 通过专用 `providerRuntime` preload 方法调用随包入口，安装元数据按接入目录和真实平台锁生成。
 
 ```mermaid
 sequenceDiagram
     participant UI as React
-    participant Rust as Tauri
+    participant Host as Electron Host
     participant Installer as Bundled SDK Installer
     participant Core as CoreService
-    UI->>Rust: provider_runtime / Channel
-    Rust->>Installer: Integration ID, Action, Managed Data Directory
+    UI->>Host: providerRuntime / IPC
+    Host->>Installer: Integration ID, Action, Managed Data Directory
     Installer->>Installer: Verify Lock and Install or Reuse
-    Installer-->>Rust: Runtime Reference and Installed State
-    Rust-->>UI: Channel Response
-    UI->>Rust: Create Credential / Save Provider
-    Rust->>Core: Public HTTP API
+    Installer-->>Host: Runtime Reference and Installed State
+    Host-->>UI: IPC Response
+    UI->>Host: Create Credential / Save Provider
+    Host->>Core: Public HTTP API
 ```
 
 命令仅接受随包元数据中的 ID、inspect/install 和代理环境变量名，不允许 UI 指定任意 Python、脚本、锁路径、数据目录或密钥。SDK 锁包含完整依赖/源码构建校验，平台不匹配明确拒绝。查到不可变环境引用不等于 `installed=true`。

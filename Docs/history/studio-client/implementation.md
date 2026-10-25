@@ -2336,3 +2336,7 @@ Computer Use 在既有 ZeekTest 工作区的新目录启动三关轨道调度游
 ## 2026-10-25 Electron 装配与恢复验收
 
 迁移资源/工作流真实协议测试，修复活动运行时被部分删除与组合窗口退出的两类缺陷。全量前端一次执行后仅复跑遗留宿主测试标记导致的失败项；结果与尚未通过的像素/安装门禁记录在 [迁移验收](../../verification/studio-client/electron-migration-2026-10-25.md)。新增 [宿主实现](../../implementation/studio-client/electron-host.md) 与 [开发指南](../../guides/studio-development.md)，服务源码与数据格式仍无改动。
+
+## 2026-10-25 旧宿主清理与 SDK 路径接续
+
+清理约 45 GB 项目专属旧 Rust 源码和产物。真实客户端发现 SDK venv 仍引用旧 Python，新增桌面侧受锁保护的原子路径接续，保留 SDK 身份、依赖与原检查点；Computer Use 恢复一次目录列举任务并完成最终交付。修复 Dockview 反复恢复尺寸漂移和启动失败诊断落盘。具体边界、测试及尚未执行的发布矩阵见 [验收记录](../../verification/studio-client/electron-migration-2026-10-25.md)。

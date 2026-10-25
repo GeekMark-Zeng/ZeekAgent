@@ -1,5 +1,6 @@
 import type { DockviewApi, SerializedDockview } from "dockview-react";
 import type { IconName } from "../../ui";
+import { restoreDockLayout } from "./layout-serialization";
 
 export const panelTitles = {
   conversation: "Conversation",
@@ -157,7 +158,7 @@ export function restoreLayout(
     const saved = decodeLayout(raw);
     if (raw && !saved) localStorage.removeItem(layoutStorageKey);
     if (saved) {
-      api.fromJSON(saved, { reuseExistingPanels: true });
+      restoreDockLayout(api, saved);
       const metadata = JSON.parse(raw!);
       if (metadata.version === 2) {
         for (const panel of [...api.panels])
@@ -167,10 +168,10 @@ export function restoreLayout(
       }
     }
   } catch {
-    api.fromJSON(fallback, { reuseExistingPanels: true });
+    restoreDockLayout(api, fallback);
   }
   if (!api.getPanel("conversation"))
-    api.fromJSON(fallback, { reuseExistingPanels: true });
+    restoreDockLayout(api, fallback);
   for (const panel of api.panels)
     panel.api.setTitle(t(panelTitles[panel.id as PanelId]));
 }

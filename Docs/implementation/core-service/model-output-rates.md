@@ -34,9 +34,9 @@ Studio 在底部上下文 Token 数右侧显示输出速率，单位为 `tok/s`�
 - 首个有效输出延迟和首个正文延迟分别记录，单调时钟用于时长，UTC 用于采样时间。
 - 模型调用结束、失败或取消时，将 `output_performance` 写入原有 Attempt 快照的同一次终结事务。没有新增流式日志表、逐片段测速事件或周期性写库。
 - 实时 GET 读取内存计数，只核对 Run 和 Invocation 身份；终态 GET 才读取持久 Attempt 汇总。服务重启后可以读取完整终态平均值，不从历史片段倒推速率。
-- 客户端经 Rust HTTP 桥每秒读取一次；终态停止轮询。切换会话、Agent 或连接后清除显示关联，过期实时样本不继续展示。
+- 客户端经 TypeScript HTTP 桥每秒读取一次；终态停止轮询。切换会话、Agent 或连接后清除显示关联，过期实时样本不继续展示。
 
-公开接口：`GET /api/v1/runs/{run_id}/output-rate?invocation_id=...`，返回 `Cache-Control: no-store`。`OutputRate` 的总量、总模型时长及调用次数用于终态平均；实时响应不扫描历史调用来填写这些汇总字段。接口加入 API `1.0.0-rc.84`，本功能引入时数据库仍为 `current-5`，当时无需重置数据；当前整体格式已为 `current-6`，见[开发环境说明](../../guides/development.md)；未测量的记录不补造统计。
+公开接口：`GET /api/v1/runs/{run_id}/output-rate?invocation_id=...`，返回 `Cache-Control: no-store`。`OutputRate` 的总量、总模型时长及调用次数用于终态平均；实时响应不扫描历史调用来填写这些汇总字段。接口加入 API `1.0.0-rc.84`，本功能引入时数据库仍为 `current-5`，当时无需重置数据；当前整体格式已为 `current-6`，见[开发环境说明](../../guides/studio-development.md)；未测量的记录不补造统计。
 
 ## 实现入口与验证
 

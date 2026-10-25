@@ -101,7 +101,6 @@
   "Reconcile unknown effects, inspect jobs, and revoke grants.": "\u6838\u5bf9\u672a\u77e5\u526f\u4f5c\u7528\u3001\u68c0\u67e5\u4efb\u52a1\u5e76\u64a4\u9500\u6388\u6743\u3002",
   "Make it yours": "\u4e2a\u6027\u5316\u8bbe\u7f6e",
   "Switch themes and explore memory, permissions, and retention.": "\u5207\u6362\u4e3b\u9898\uff0c\u5e76\u914d\u7f6e\u8bb0\u5fc6\u3001\u6743\u9650\u4e0e\u4fdd\u7559\u7b56\u7565\u3002",
-  "V1 is the design baseline. V2 features are marked separately. This is not yet the Tauri client.": "\u8bbe\u8ba1\u4ee5 V1 \u4e3a\u57fa\u51c6\uff0cV2 \u529f\u80fd\u5355\u72ec\u6807\u8bc6\uff1b\u5f53\u524d\u4ecd\u662f\u7f51\u9875\u539f\u578b\u3002",
   "Fork from a message": "\u4ece\u6d88\u606f\u5206\u53c9",
   "New session title": "\u65b0\u4f1a\u8bdd\u6807\u9898",
   "File boundary": "\u6587\u4ef6\u8fb9\u754c",

@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import threading
+import runpy
 
 
 def supervise(mode: str, data_dir: Path, nonce: str, action: str | None, integration: str | None,
@@ -23,6 +24,19 @@ def supervise(mode: str, data_dir: Path, nonce: str, action: str | None, integra
     control = os.fdopen(os.dup(sys.stdin.fileno()), "rb", buffering=0)
     os.set_inheritable(control.fileno(), False)
     runtime = Path(sys.executable).resolve().parent
+    if mode == "service":
+        from filelock import Timeout
+        try:
+            namespace = runpy.run_path(str(runtime / "studio_sdk_rebase.py"))
+            repaired = namespace["rebase_desktop_sdks"](data_dir)
+        except Timeout:
+            print("STUDIO_CORE_ERROR " + json.dumps({"nonce": nonce, "reason": "data_directory_busy"}), flush=True)
+            raise
+        except Exception:
+            print("STUDIO_CORE_ERROR " + json.dumps({"nonce": nonce, "reason": "sdk_runtime_unavailable"}), flush=True)
+            raise
+        if repaired:
+            print(f"Rebound {repaired} desktop SDK Python environment(s).", file=sys.stderr, flush=True)
     script = "studio_core.py" if mode == "service" else "studio_provider_runtime.py"
     command = [sys.executable, "-I", "-u", str(runtime / script)]
     if mode == "sdk":

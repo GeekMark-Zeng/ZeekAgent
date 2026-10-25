@@ -9,6 +9,7 @@ import { DesktopHost } from "../ipc/host";
 import { trustedAppUrl } from "../ipc/validation";
 import { serveResource, productionCsp } from "./resources";
 import { closeStudioContents, createStudioWindow, type StudioWindow } from "./window";
+import { reportStartupFailure } from "./startup-failure";
 
 app.setName("ZeekAgent Studio");
 app.setAppUserModelId("dev.zeekagent.studio");
@@ -46,7 +47,11 @@ else {
       // Service shutdown and storage flush are complete. Do not wait on the
       // independent observer that is itself waiting for this process to exit.
       app.exit(0);
-    })().catch(() => { quitReady = true; app.exit(1); });
+    })().catch(async error => {
+      diagnostic.record("desktop_shutdown_failed", { category: error instanceof Error ? error.name : "UnknownError" });
+      await diagnostic.flush();
+      quitReady = true; app.exit(1);
+    });
   });
   app.on("window-all-closed", () => app.quit());
   process.on("uncaughtException", error => {
@@ -94,9 +99,7 @@ else {
     main.show();
     diagnostic.record("window_ready", { bounds: main.getBounds(), content: main.getContentBounds(),
       views: main.contentView.children.map(view => view.getBounds()), zoom: main.studioContents.getZoomFactor() });
-  }).catch(async error => {
-    diagnostic.record("desktop_start_failed", { category: error instanceof Error ? error.name : "UnknownError" });
-    dialog.showErrorBox("ZeekAgent Studio", "Unable to start the desktop client. Check the client log and rebuild or reinstall Studio.");
-    app.quit();
-  });
+  }).catch(error => reportStartupFailure(error, diagnostic,
+    () => dialog.showErrorBox("ZeekAgent Studio", "Unable to start the desktop client. Check the client log and rebuild or reinstall Studio."),
+    () => app.quit()));
 }

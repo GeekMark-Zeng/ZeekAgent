@@ -29,7 +29,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 | [ZeekAgent 执行核心与 Deep Agents 能力复用改造方案](design/architecture/deepagents-harness-migration.md) | expired | 2026-10-20 | fb8e610be510 |
 | [StudioClient 当前架构](design/architecture/studio-client.md) | expired | 2026-10-18 | 15bb01f48da3 |
 | [ZeekAgent 当前总体架构](design/architecture/system.md) | expired | 2026-10-13 | 867ea81b4aee |
-| [当前技术栈与依赖边界](design/architecture/technical-stack.md) | expired | 2026-10-13 | b2de2dccda45 |
+| [当前技术栈与依赖边界](design/architecture/technical-stack.md) | expired | 2026-10-13 | 0006bf9e0782 |
 
 ## design/decisions
 
@@ -68,7 +68,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent 品牌标志](design/studio-client/brand.md) | current | 2026-10-13 | 69635d66948a |
+| [ZeekAgent 品牌标志](design/studio-client/brand.md) | current | 2026-10-13 | 880016428ddb |
 
 ## guides
 
@@ -77,7 +77,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-10-24 | 7bcc328fd6cd |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-13 | c46d38ddcab2 |
 | [Studio 开发、运行与故障处理](guides/development.md) | expired | 2026-10-18 | 5b695ba25bec |
-| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-23 | b0dd829883b0 |
+| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-23 | f700337244fd |
 | [Studio 使用指南](guides/studio-client.md) | expired | 2026-10-15 | 2d7fc214cad0 |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-10-25 | ffba74cbbd7c |
 
@@ -231,7 +231,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | cfb45e884b6f |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 9ea74efcf5fe |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -242,7 +242,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 | [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | expired | 2026-10-19 | f8a238ec243b |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-21 | 476b9b4d7054 |
 | [固定快照浏览器验证：官方 Playwright MCP](implementation/core-service/browser-mcp.md) | expired | 2026-10-24 | c60945d391ac |
-| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-25 | 006b98bc90de |
+| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-25 | 8c05475d91dc |
 | [UltraBuild 并行命令与 PowerShell 启动边界](implementation/core-service/concurrent-commands.md) | expired | 2026-10-16 | 5a8d5b44e626 |
 | [上下文、历史与存储：当前实现](implementation/core-service/context-and-storage.md) | expired | 2026-10-16 | f5b889e25497 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-23 | 1cb51c389fd9 |
@@ -250,13 +250,13 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-23 | ba7214560de6 |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-10-21 | a93d9f576ac2 |
 | [通用工作 Agent、私有变更与统一验证](implementation/core-service/generic-work-agents.md) | expired | 2026-10-18 | 239b6967224c |
-| [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-15 | d4faf7d80a0d |
+| [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-15 | 8dbf411a0466 |
 | [UltraBuild 架构协作与模块验证流水线](implementation/core-service/module-verification.md) | expired | 2026-10-18 | 012bd735676e |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-10-18 | efdf377453fd |
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-18 | ec6d9c07bcaf |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-13 | acf132410228 |
 | [首条消息创建会话](implementation/core-service/session-start.md) | current | 2026-10-13 | a91e153f4426 |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-23 | e21bf8de3c8b |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-23 | bc2199e950ac |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-23 | c8624c97494b |
 | [流式消息存储与搜索去重](implementation/core-service/stream-storage.md) | current | 2026-10-13 | a78f89a5fb4b |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-18 | 561aba949b47 |
@@ -272,9 +272,9 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-10-25 | 30f1441511df |
-| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-25 | 3a1bff56a9b1 |
-| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | 4183693ba38e |
+| [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-10-25 | 6355d3482b77 |
+| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-25 | 6d785842f8ef |
+| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | e1136980892c |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-10-25 | 9f04d590bf78 |
 
 ## overview
@@ -282,7 +282,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService 当前能力](overview/current-capabilities.md) | expired | 2026-10-17 | e039bdf62cb1 |
-| [项目结构与模块职责](overview/project-structure.md) | current | 2026-10-13 | 85978d179595 |
+| [项目结构与模块职责](overview/project-structure.md) | current | 2026-10-13 | c654a6ed3cdf |
 | [Studio 当前能力与入口](overview/studio-capabilities.md) | expired | 2026-10-15 | bb532449b64f |
 
 ## reference
@@ -299,7 +299,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-10-13 | 560ff904d7de |
 | [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-19 | 5d09f5aee661 |
 | [CoreService API 使用参考](reference/api/api-reference.md) | expired | 2026-10-16 | 5f55fe786722 |
-| [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-17 | 25f812d0bd9b |
+| [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-17 | bdcd3623ea77 |
 | [API 兼容性与破坏性变更记录](reference/api/breaking-changes.md) | expired | 2026-10-16 | 5b3c13c82646 |
 | [开发任务与安全模式切换（当前契约）](reference/api/build-modes.md) | expired | 2026-10-16 | 8ee99d4cdfc7 |
 | [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-19 | e61908896d7f |
@@ -324,7 +324,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [microVM 沙箱后续支持规划](roadmap/microvm-sandbox.md) | expired | 2026-10-13 | 84dd6370eef2 |
-| [StudioClient 迁移至 Electron 与 TypeScript 的技术方案](roadmap/studio-electron-typescript-migration.md) | planned | 2026-10-25 | 90c7bd8cc44e |
+| [StudioClient 迁移至 Electron 与 TypeScript 的技术方案](roadmap/studio-electron-typescript-migration.md) | planned | 2026-10-25 | 6151a51e620a |
 
 ## verification
 
@@ -408,7 +408,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 | [复杂长任务、压缩与 steer 实测](verification/studio-client/context-long-task-2026-10-23.md) | current | 2026-10-23 | 0ee1d32dd37a |
 | [会话窗口与复杂 Coding 产品交付验收](verification/studio-client/context-quality-2026-10-23.md) | current | 2026-10-23 | e0f7f4b68b49 |
 | [会话标题、加载与时间线验收](verification/studio-client/conversation-presentation-2026-10-25.md) | current | 2026-10-25 | 3409167e7730 |
-| [Electron 迁移实施与验收记录](verification/studio-client/electron-migration-2026-10-25.md) | planned | 2026-10-25 | cb9e71c1f819 |
+| [Electron 迁移实施与验收记录](verification/studio-client/electron-migration-2026-10-25.md) | planned | 2026-10-25 | bcd8a45398ba |
 | [任务交付展示验收记录](verification/studio-client/execution-delivery-2026-10-22.md) | historical | 2026-10-22 | 7f2bc9f0e669 |
 | [main 分支整体构建与运行验证](verification/studio-client/main-build-verification.md) | historical | 2026-10-13 | 15702c58debe |
 | [复杂平台游戏真实任务：2026-10-23](verification/studio-client/mario-1-1-2026-10-23.md) | current | 2026-10-23 | 01610aa9e359 |

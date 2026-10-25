@@ -29,7 +29,8 @@ export function assertRuntimeStopped(destination) {
 export function replaceGeneratedDirectory(source, destination, allowedRoot) {
   const target = resolve(destination);
   const root = realpathSync(allowedRoot);
-  if (!target.startsWith(resolve(allowedRoot) + sep) || !realpathSync(dirname(target)).startsWith(root))
+  const parent = realpathSync(dirname(target));
+  if (!target.startsWith(resolve(allowedRoot) + sep) || (parent !== root && !parent.startsWith(root + sep)))
     throw new Error("Generated destination is outside its allowed root.");
   if (existsSync(target) && realpathSync(target) !== target) throw new Error("Generated destination cannot be a linked directory.");
   assertRuntimeStopped(target);

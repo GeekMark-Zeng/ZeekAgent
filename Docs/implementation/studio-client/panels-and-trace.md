@@ -136,4 +136,4 @@ run_shell 和 run_validation 成功返回进程结果，不代表该进程退出
 | 进程和检查点 | `RunAuxiliaryPanel.tsx` |
 | 技能选择 | `SelectedSkills.tsx`、`use-composer-completions.ts` |
 
-表中非布局路径位于 `src/features/conversation/`。Rust Channel、服务版本/代次和原始历史保护保持为业务边界。前端改动可在开发模式热更新，服务/Rust 改动需要重建重启，安装包需要独立构建；操作见 [运行与调试](../../guides/development.md)。
+表中非布局路径位于 `src/features/conversation/`。TypeScript 桌面桥接、服务版本/代次和原始历史保护保持为业务边界。前端改动可在开发模式热更新，服务/宿主改动需要重建重启，安装包需要独立构建；操作见 [运行与调试](../../guides/studio-development.md)。

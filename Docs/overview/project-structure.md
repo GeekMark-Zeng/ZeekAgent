@@ -25,7 +25,7 @@ ZeekAgent/
 │   ├── verification/             日期限定的验收与事故证据
 │   └── history/                  最初设计及后续实施沿革
 ├── CoreService/                  Python核心服务
-├── StudioClient/                 Tauri桌面客户端
+├── StudioClient/                 Electron/TypeScript桌面客户端
 ├── .gitignore                    全仓通用忽略规则
 └── .dev/                         本机日志和临时产物，整体忽略
     ├── core-service/
@@ -65,7 +65,7 @@ CoreService/
 
 `src/` 直接包含模块，`pyproject.toml` 把它映射为逻辑包 `zeekagent`。导入、CLI和安装包仍使用该命名空间，不存在旧 `src/zeekagent/` 转发目录。通过包安装进入开发环境，避免用 `PYTHONPATH=src` 代替安装。内置Skill、SDK锁、原生工具与Python包一起分发。
 
-HTTP路由处理传输，业务事务在 `application`，执行策略在 `runtime`，数据库访问在 `persistence`。服务不依赖React或Rust内部代码。[独立服务手册](../guides/core-service.md)说明安装与验证；[总体架构](../design/architecture/system.md)说明请求和进程关系。
+HTTP路由处理传输，业务事务在 `application`，执行策略在 `runtime`，数据库访问在 `persistence`。服务不依赖React或Electron宿主内部代码。[独立服务手册](../guides/core-service.md)说明安装与验证；[总体架构](../design/architecture/system.md)说明请求和进程关系。
 
 ## StudioClient
 
@@ -73,20 +73,16 @@ HTTP路由处理传输，业务事务在 `application`，执行策略在 `runtim
 StudioClient/
 ├── src/
 │   ├── brand/                   品牌组件和资源
-│   ├── bridge/                  React到Tauri的IPC桥接
+│   ├── bridge/                  React到沙箱preload的具名桥接
 │   ├── contracts/               从公共契约生成的类型、校验器和支持清单
 │   ├── features/                按产品功能组织的界面
 │   ├── layout/                  布局约束
 │   ├── locales/                 英文与中文文案
 │   ├── state/                   选择、缓存和事件投影
 │   └── styles/                  主题与样式
-├── src-tauri/
-│   ├── src/                     原生入口、commands、transport和sidecar
-│   ├── tests/                   原生传输与真实服务联调
-│   ├── contract/                生成的原生操作清单
-│   ├── capabilities/            Tauri权限声明
-│   └── icons/                   应用图标与分发资源
-├── sidecar/                     Python启动入口、Rust launcher和包完整性测试
+├── desktop/                     TypeScript主进程、preload、IPC、传输和服务监督
+├── build-resources/             原图标与安装资源
+├── sidecar/                     Python监督器、控制入口和运行时完整性测试
 ├── scripts/                     契约、文档索引、资源与服务打包工具
 ├── tests/                       前端与生成工具测试
 ├── public/                      静态分发资源
@@ -95,14 +91,14 @@ StudioClient/
 └── package-lock.json            前端依赖精确锁
 ```
 
-React通过IPC使用Rust；HTTP、SSE与文件传输属于Rust；业务执行属于CoreService。`src/contracts/`、`src-tauri/contract/` 是应提交的生成源码，先修改[机器契约](../reference/api/openapi/README.md)，再运行生成脚本，不能手改产物。内置服务装配仍依赖两个项目的同仓相对位置，外部服务连接通过公开接口。
+React通过具名IPC使用受信任的TypeScript宿主；HTTP、SSE与文件传输属于宿主；业务执行属于CoreService。宿主和renderer共用 `src/contracts/` 中应提交的生成源码，先修改[机器契约](../reference/api/openapi/README.md)，再运行生成脚本，不能手改产物。内置服务装配仍依赖两个项目的同仓相对位置，外部服务连接通过公开接口。
 
 ## 正式资源与本机产物
 
 - 文档及正式视觉基线归 `Docs/`；API JSON/YAML与分片也在该目录，生成工具读取现行路径。
 - `StudioClient/AGENTS.md`、`CoreService/src/builtin/skills/*/SKILL.md`、`src/vendor/` 中许可/来源属于维护指令或运行时分发资源，保留其加载位置；不是分散的项目指南。
 - `.dev/<模块>/logs/`、`reports/`、`screenshots/`、`profiles/`、`tmp/` 保存日志、报告、截图、独立实例和临时夹具，见[开发产物规则](../guides/development-artifacts.md)。
-- `.venv/`、`node_modules/`、`.tools/`、`.sidecar-build/`、`target/`、`build/`、`dist/` 和旧本机缓存由工具管理并按规则忽略，不属于上面的正式源码树。
+- `.venv/`、`node_modules/`、`.tools/`、`desktop-resources/`、`dist-desktop/`、`build/`、`dist/` 和旧本机缓存由工具管理并按规则忽略，不属于上面的正式源码树。
 - 当前数据格式只约束应用数据，不表示自动删除用户文件；本轮文档整理不迁移真实AppData或项目工作区。
 
 新增源码按内聚职责进入现有模块；代码和注释使用英文，单个代码文件不超过1,500行。移动文件同步更新脚本、导入、资源清单和文档链接，不保留旧路径兼容层。

@@ -1,15 +1,8 @@
 node_modules/
 dist/
 .npm-cache/
-.cargo-home/
 .validation/
-src-tauri/target/
-src-tauri/gen/
 *.log
-.sidecar-build/
-src-tauri/binaries/
-src-tauri/resources/core-runtime/
-sidecar/launcher/target/
 
 dist-desktop/
 desktop-resources/

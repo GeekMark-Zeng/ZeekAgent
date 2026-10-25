@@ -5,6 +5,7 @@ import type {
   SerializedDockview,
 } from "dockview-react";
 import { inspectorBreakpoint } from "../../layout/layout-breakpoints";
+import { restoreDockLayout } from "./layout-serialization";
 import {
   addPanel,
   panelTitles,
@@ -122,7 +123,7 @@ export class ResponsiveInspector {
         this.snapshot = null;
         this.group = null;
         this.peeking = false;
-        this.api.fromJSON(saved, { reuseExistingPanels: true });
+        restoreDockLayout(this.api, saved);
         this.api.layout(this.width, this.height);
         for (const panel of [...this.api.panels])
           if (!ids.includes(panel.id as PanelId)) panel.api.close();
@@ -224,7 +225,7 @@ export class ResponsiveInspector {
     this.manualHidden = false;
     this.peeking = false;
     this.api.exitMaximizedGroup();
-    this.api.fromJSON(layout, { reuseExistingPanels: true });
+    restoreDockLayout(this.api, layout);
     this.api.layout(
       this.width || this.api.width,
       this.height || this.api.height,

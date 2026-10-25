@@ -19,7 +19,7 @@ export class OwnedService {
 
   static async start(paths: ServicePaths, stop: AbortSignal, diagnostic: DiagnosticLog, timeout = 60000) {
     const python = join(paths.runtime, "python.exe");
-    for (const path of [python, join(paths.runtime, "studio_supervisor.py"), join(paths.runtime, "studio_core.py")]) {
+    for (const path of [python, join(paths.runtime, "studio_supervisor.py"), join(paths.runtime, "studio_sdk_rebase.py"), join(paths.runtime, "studio_core.py")]) {
       if (!(await stat(path).catch(() => null))?.isFile()) throw failure("sidecar_missing", "Bundled CoreService is missing. Run npm run prepare:sidecar or reinstall Studio.");
     }
     await mkdir(paths.dataDir, { recursive: true });
@@ -70,8 +70,14 @@ export class OwnedService {
               if (!Number.isSafeInteger(value.pid) || value.pid <= 0) throw failure("sidecar_protocol", "Invalid sidecar process identity.");
               childPid = value.pid; return;
             }
-            if (kind === "STUDIO_CORE_ERROR") throw failure(value.reason === "database_incompatible" ? "sidecar_database_incompatible" : "sidecar_start_failed",
-              "This data directory cannot be opened by the current service. Existing files were preserved. Check the service log.");
+            if (kind === "STUDIO_CORE_ERROR") {
+              if (value.reason === "data_directory_busy") throw failure("sidecar_data_directory_busy",
+                "Another service owns this data directory. Close its client before starting Studio.");
+              if (value.reason === "sdk_runtime_unavailable") throw failure("sidecar_sdk_unavailable",
+                "An installed SDK environment cannot use this desktop Python. Its dependencies and task progress were preserved. Check the runtime version and path ownership.");
+              throw failure(value.reason === "database_incompatible" ? "sidecar_database_incompatible" : "sidecar_start_failed",
+                "This data directory cannot be opened by the current service. Existing files were preserved. Check the service log.");
+            }
             const url = new URL(value.endpoint);
             if (!childPid || value.pid !== childPid || url.protocol !== "http:" || url.hostname !== "127.0.0.1" || !url.port
               || url.pathname !== "/" || url.username || url.password || url.search || url.hash)

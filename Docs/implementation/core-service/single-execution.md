@@ -190,7 +190,7 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 `Composer`、`ComposerSettings`、`SessionFields` 和 `SettingsPage` 不再读取或提交模式，也不再轮询交接状态。工作流新节点的默认引用改为 `builtin:zeekagent`，上下文主 Agent 显示为 ZeekAgent。
 
-维护后的 OpenAPI 为 `1.0.0-rc.88`。JSON/YAML、TypeScript 模型、验证器、Rust 操作表和字段目录统一从当前契约更新。具体删除的操作与请求字段见[接口说明](../../reference/api/single-execution.md)。
+维护后的 OpenAPI 为 `1.0.0-rc.88`。JSON/YAML、TypeScript 模型、验证器、共享 TypeScript 操作表和字段目录统一从当前契约更新。具体删除的操作与请求字段见[接口说明](../../reference/api/single-execution.md)。
 
 ## 开发数据及验证
 

@@ -57,7 +57,7 @@ microVM是[后续必需且暂缓的能力](../../roadmap/microvm-sandbox.md)，�
 | 原生传输 | Rust、reqwest、tokio | HTTP、SSE和文件传输；React不直接连接CoreService |
 | 服务分发 | setuptools 84.0.0、uv、wheel、Sidecar装配 | Python包映射、运行时资源及桌面内置服务 |
 
-具体解析版本见[前端锁](../../../StudioClient/package-lock.json)、[Rust配置](../../../StudioClient/src-tauri/Cargo.toml)与[Rust锁](../../../StudioClient/src-tauri/Cargo.lock)。核心服务的wheel与桌面内置Python环境是不同交付物，不能由wheel可构建推定桌面离线安装和全部Provider运行时已验收。
+具体解析版本见[前端锁](../../../StudioClient/package-lock.json)、历史 `StudioClient/src-tauri/Cargo.toml`（基线 `813999d`）与历史 `StudioClient/src-tauri/Cargo.lock`（基线 `813999d`）。核心服务的wheel与桌面内置Python环境是不同交付物，不能由wheel可构建推定桌面离线安装和全部Provider运行时已验收。
 
 开发使用pytest/pytest-asyncio、Ruff、Mypy、TypeScript、Vitest和Rust测试；运行范围遵守仓库测试政策。`compatibility` 测试分类核对当前固定框架契约，与已经删除的软件旧数据兼容层不同。
 

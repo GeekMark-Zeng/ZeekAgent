@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, mkdir, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFile } from "node:child_process";
@@ -71,6 +71,17 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")("bundled service lifecyc
     expect(await readFile(database)).toEqual(original);
   }, 30000);
 
+  it("reports an invalid SDK installation before opening the database and preserves its files", async () => {
+    const { manager, paths } = await fixture();
+    const installation = join(paths.dataDir, "provider-runtimes/sdk_invalid");
+    await mkdir(installation, { recursive: true });
+    const manifest = join(installation, "manifest.json");
+    await writeFile(manifest, "{}");
+    await expect(manager.connect()).rejects.toMatchObject({ detail: { code: "sidecar_sdk_unavailable" } });
+    expect(await readFile(manifest, "utf8")).toBe("{}");
+    expect(await stat(join(paths.dataDir, "zeek.db")).catch(() => null)).toBeNull();
+  }, 30000);
+
   it("cleans up a timed-out startup so the data directory can be reopened", async () => {
     const { paths, log } = await fixture(); const manager = new ServiceManager(paths, log, 1); managers.push(manager);
     await expect(manager.connect()).rejects.toMatchObject({ detail: { code: "sidecar_timeout" } });
@@ -89,4 +100,14 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")("bundled service lifecyc
     }
     expect(references.size).toBeGreaterThan(0);
   }, 60000);
+
+  it.runIf(process.env.STUDIO_INSTALL_SDK === "1")("installs one locked SDK and reuses its verified runtime identity", async () => {
+    const { paths } = await fixture(); await mkdir(paths.dataDir);
+    const input = { integration_id: "chatai21", action: "install" as const };
+    const installed = await providerRuntime(paths, input, new AbortController().signal);
+    expect(installed.installed).toBe(true);
+    const inspected = await providerRuntime(paths, { ...input, action: "inspect" }, new AbortController().signal);
+    expect(inspected).toMatchObject({ installed: true, sdk_runtime_ref: installed.sdk_runtime_ref });
+    expect(Number(inspected.packages)).toBeGreaterThan(10);
+  }, 700000);
 });
