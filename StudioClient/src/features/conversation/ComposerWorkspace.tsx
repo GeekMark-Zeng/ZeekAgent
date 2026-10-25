@@ -131,6 +131,7 @@ export function ComposerWorkspace({
     <div className="composer-workspace-entry">
       <MenuSelect
         label="Select workspace"
+        className="composer-workspace-picker"
         value=""
         icon="folder"
         align="start"

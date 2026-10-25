@@ -230,7 +230,7 @@ Source documents: 265. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 6474b0b959a8 |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | ddcf1f85f0cd |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -273,7 +273,7 @@ Source documents: 265. SHA-256 values use LF-normalized content.
 |---|---|---|---|
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-25 | 4d3cb546a798 |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | 4183693ba38e |
-| [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-10-25 | f1b8f06e0f83 |
+| [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-10-25 | 6bb69781fce0 |
 
 ## overview
 
@@ -417,4 +417,4 @@ Source documents: 265. SHA-256 values use LF-normalized content.
 | [Steer 即时确认与任务整体折叠](verification/studio-client/steering-receipt-2026-10-23.md) | historical | 2026-10-23 | a012be4f8141 |
 | [NewTes 坦克大战实机冒烟测试](verification/studio-client/tank-battle-smoke.md) | expired | 2026-10-13 | 640b7f37dcc5 |
 | [S61：UI 与客户端／服务端通信检查](verification/studio-client/ui-communication-audit.md) | historical | 2026-10-13 | cfdf589896fd |
-| [工作区入口与答复恢复](verification/studio-client/workspace-entry-2026-10-25.md) | current | 2026-10-25 | 82f48d2589b1 |
+| [工作区入口与答复恢复](verification/studio-client/workspace-entry-2026-10-25.md) | current | 2026-10-25 | 9d4f055a11fd |

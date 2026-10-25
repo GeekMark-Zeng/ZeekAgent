@@ -95,11 +95,13 @@
   max-width: 125px;
   flex: 0 1 auto;
 }
-.permission-picker {
+.permission-picker,
+.composer-workspace-picker {
   max-width: 180px;
   flex: 0 1 auto;
 }
 .permission-picker,
+.composer-workspace-picker,
 .agent-picker,
 .execution-picker,
 .running-action-picker {
@@ -238,13 +240,16 @@
   .composer-toolbar {
     grid-template-columns: auto minmax(0, 1fr);
   }
-  .permission-picker {
+  .permission-picker,
+  .composer-workspace-picker {
     width: 29px;
     min-width: 29px;
     padding: 0;
   }
   .permission-picker .menu-select-value,
-  .permission-picker > svg:last-child {
+  .permission-picker > svg:last-child,
+  .composer-workspace-picker .menu-select-value,
+  .composer-workspace-picker > svg:last-child {
     display: none;
   }
 }
