@@ -77,6 +77,7 @@ import {
   Warning,
   X,
   type Icon,
+  type IconWeight,
 } from "@phosphor-icons/react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 export const icons = {
@@ -162,17 +163,19 @@ export function Glyph({
   name,
   size = 18,
   className = "",
+  weight = "regular",
 }: {
   name: IconName;
   size?: number;
   className?: string;
+  weight?: IconWeight;
 }) {
   const Component = icons[name];
   return (
     <Component
       size={size}
       className={className}
-      weight="regular"
+      weight={weight}
       aria-hidden="true"
     />
   );

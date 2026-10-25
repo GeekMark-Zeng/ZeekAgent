@@ -215,19 +215,6 @@
   .log-download {
     display: none;
   }
-  .statusbar {
-    gap: 10px;
-    font-size: calc(8rem / 14);
-  }
-  .statusbar button {
-    font-size: calc(8rem / 14);
-  }
-  .statusbar .badge {
-    font-size: calc(8rem / 14);
-  }
-  .statusbar > button:nth-child(2) {
-    display: none;
-  }
   .resource-grid {
     grid-template-columns: 1fr;
   }

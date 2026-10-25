@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import {
@@ -46,6 +46,7 @@ export function Composer({
   onPendingInput,
   onSteeringAccepted,
   toolbarTarget,
+  status,
 }: {
   session: RecordValue;
   run: RecordValue;
@@ -57,6 +58,7 @@ export function Composer({
   onPendingInput?: (input: RecordValue | null) => void;
   onSteeringAccepted?: (input: RecordValue) => void;
   toolbarTarget?: HTMLElement | null;
+  status?: ReactNode;
 }) {
   const { api, notice, openAction, endpoint, connected, navigate } =
     useClient();
@@ -632,17 +634,23 @@ export function Composer({
             new session to change its setup.
           </p>
         )}
-        <div className="composer-help">
-          <span>
-            <kbd>/</kbd> Commands and skills <kbd>@</kbd> Agents
-          </span>
-          {busy && run.status !== "paused" && connected && !steeringBlocked && (
-            <span className="composer-running-hint">
-              {busyAction === "steer"
-                ? "Press Enter to steer the running task"
-                : "Press Enter to queue the next turn"}
+        <div className="composer-footer">
+          <div className="composer-help">
+            <span>
+              <kbd>/</kbd> Commands and skills <kbd>@</kbd> Agents
             </span>
-          )}
+            {busy &&
+              run.status !== "paused" &&
+              connected &&
+              !steeringBlocked && (
+                <span className="composer-running-hint">
+                  {busyAction === "steer"
+                    ? "Press Enter to steer the running task"
+                    : "Press Enter to queue the next turn"}
+                </span>
+              )}
+          </div>
+          {status}
         </div>
         {choosingTask && taskRelation && (
           <TaskRelationControl

@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "../src/App";
@@ -27,7 +28,7 @@ vi.mock("../src/features/docking/DockLayout", () => ({
   ),
 }));
 vi.mock("../src/features/conversation/Composer", () => ({
-  Composer: () => <div>Composer</div>,
+  Composer: ({ status }: { status?: ReactNode }) => <div>Composer{status}</div>,
 }));
 vi.mock("../src/state/use-run-stream", () => ({
   useRunStream: (id: string) => ({
@@ -142,6 +143,21 @@ const openChild = (name = "tester") =>
     screen.getByRole("button", { name: `Open agent output: ${name}` }),
   );
 
+it("shows conversation metrics outside the global service footer", () => {
+  setup();
+  const metrics = screen.getByRole("group", { name: "Conversation metrics" });
+  expect(
+    within(metrics).getByRole("button", {
+      name: /^Conversation context window/,
+    }).textContent,
+  ).toBe("55.56K tokens");
+  expect(
+    within(screen.getByRole("contentinfo")).queryByRole("button", {
+      name: /^Conversation context window/,
+    }),
+  ).toBeNull();
+});
+
 it("keeps the conversation window stable across main and child output tabs", () => {
   const { client, refresh } = setup();
   expect(mainCounter().textContent).toBe("55.56K tokens");
@@ -217,7 +233,10 @@ it.each([
   [1234567, "1.23M"],
   [1000000000, "1000.00M"],
   [null, "—"],
-] as const)("formats %s tokens as %s in the footer", (tokens, expected) => {
-  setup(tokens);
-  expect(mainCounter().textContent).toBe(`${expected} tokens`);
-});
+] as const)(
+  "formats %s tokens as %s beside the composer",
+  (tokens, expected) => {
+    setup(tokens);
+    expect(mainCounter().textContent).toBe(`${expected} tokens`);
+  },
+);

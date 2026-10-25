@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -42,15 +41,14 @@ import { mergeRunInputs } from "../../state/run-inputs";
 import { ContextOwnerListError, useContextOwner } from "./ContextOwner";
 import { contextAgentName } from "./context-owners";
 import type { ContextStatusView } from "./ContextStatus";
+import { ConversationMetrics } from "./ConversationMetrics";
 
 export function ConversationPage({
   heading,
   draftKey = "initial",
-  onContextViewChange,
 }: {
   heading?: ReactNode;
   draftKey?: string;
-  onContextViewChange?: (view: ContextStatusView) => void;
 }) {
   const session = useCurrentSession();
   const {
@@ -103,7 +101,6 @@ export function ConversationPage({
       key={viewKey}
       draftKey={viewKey}
       session={session.row}
-      onContextViewChange={onContextViewChange}
       onWorkspaceSelected={(id) => {
         if (!selectedSessionId)
           setWorkspaceDraft((previous) => ({
@@ -127,14 +124,12 @@ function SessionConversation({
   session,
   draftKey,
   onSessionCreated,
-  onContextViewChange,
   onWorkspaceSelected,
 }: {
   heading?: ReactNode;
   session: RecordValue;
   draftKey: string;
   onSessionCreated: (session: RecordValue) => void;
-  onContextViewChange?: (view: ContextStatusView) => void;
   onWorkspaceSelected: (id: string) => void;
 }) {
   const {
@@ -220,29 +215,16 @@ function SessionConversation({
     (item) => item.id === contextOwner.displayId,
   );
   const agentName = currentAgent ? contextAgentName(currentAgent) : "";
-  useLayoutEffect(() => {
-    onContextViewChange?.({
-      endpoint,
-      sessionId: selectedSessionId,
-      invocationId: contextOwner.displayId,
-      runId: text(currentAgent?.run_id) || runId,
-      runStatus: run.status === undefined ? "" : text(run.status),
-      invocationStatus: text(currentAgent?.status),
-      agentName,
-      isMain: !contextOwner.selected,
-    });
-  }, [
-    onContextViewChange,
+  const contextView: ContextStatusView = {
     endpoint,
-    selectedSessionId,
-    contextOwner.displayId,
-    contextOwner.selected,
+    sessionId: selectedSessionId,
+    invocationId: contextOwner.displayId,
+    runId: text(currentAgent?.run_id) || runId,
+    runStatus: run.status === undefined ? "" : text(run.status),
+    invocationStatus: text(currentAgent?.status),
     agentName,
-    currentAgent?.run_id,
-    currentAgent?.status,
-    runId,
-    run.status,
-  ]);
+    isMain: !contextOwner.selected,
+  };
   const activeTools = useMemo(
     () => currentTools(run, view.activeTools || [], view.streamState),
     [run.id, run.generation, run.status, view.activeTools, view.streamState],
@@ -527,6 +509,11 @@ function SessionConversation({
                           )
                         }
                         toolbarTarget={toolbarTarget}
+                        status={
+                          !viewingAgent ? (
+                            <ConversationMetrics view={contextView} />
+                          ) : undefined
+                        }
                         onDraftChange={
                           !selectedSessionId ? setDraftSettings : undefined
                         }
@@ -534,6 +521,11 @@ function SessionConversation({
                       />
                     )}
                   </div>
+                  {!!viewingAgent && (
+                    <div className="agent-output-status">
+                      <ConversationMetrics view={contextView} />
+                    </div>
+                  )}
                 </section>
               </Localized>
             ),

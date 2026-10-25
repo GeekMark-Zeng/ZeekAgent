@@ -30,18 +30,19 @@ afterEach(() => {
 
 function show() {
   const context = clientContext({ connected: false, selectedSessionId: "" });
-  render(
+  const ui = () => (
     <PreferencesProvider>
       <ClientTestContext value={context}>
         <App />
       </ClientTestContext>
-    </PreferencesProvider>,
+    </PreferencesProvider>
   );
-  return context;
+  const view = render(ui());
+  return { context, refresh: () => view.rerender(ui()) };
 }
 
 it("keeps home and sidebar actions in the global header while navigation remains available", () => {
-  const context = show();
+  const { context } = show();
   const header = within(screen.getByRole("banner"));
   const home = header.getByRole("button", { name: "ZeekAgent home" });
   const toggle = header.getByRole("button", {
@@ -66,17 +67,40 @@ it("keeps home and sidebar actions in the global header while navigation remains
     expect(navigation.getByRole("button", { name })).toBeTruthy();
 });
 
-it("exposes status actions in the global footer without the removed explore card", () => {
-  const context = show();
+it("keeps only the service connection in the global footer", () => {
+  const { context } = show();
   const status = within(screen.getByRole("contentinfo"));
-  expect(status.getByRole("button", { name: "Workspace" })).toBeTruthy();
-  expect(
-    status.getByRole("button", { name: /^Conversation context window/ }),
-  ).toBeTruthy();
+  expect(status.getAllByRole("button")).toHaveLength(1);
   fireEvent.click(status.getByRole("button", { name: "Local service" }));
   expect(context.setShowConnection).toHaveBeenCalledWith(true);
   expect(
     screen.queryByRole("button", { name: /Explore ZeekAgent/ }),
   ).toBeNull();
   expect(screen.queryByText("CORE", { exact: true })).toBeNull();
+});
+
+it("marks the active navigation page and changes its icon artwork when selected", () => {
+  const { context, refresh } = show();
+  const navigation = within(
+    screen.getByRole("navigation", { name: "Main navigation" }),
+  );
+  const sessions = navigation.getByRole("button", { name: "Sessions" });
+  expect(sessions.getAttribute("aria-current")).toBe("page");
+  const activeArtwork = sessions.querySelector("svg")!.innerHTML;
+  context.page = "settings";
+  refresh();
+  expect(sessions.getAttribute("aria-current")).toBeNull();
+  expect(sessions.querySelector("svg")!.innerHTML).not.toBe(activeArtwork);
+  expect(
+    navigation
+      .getByRole("button", { name: "Settings" })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+  context.page = "skills";
+  refresh();
+  expect(
+    navigation
+      .getByRole("button", { name: "Library" })
+      .getAttribute("aria-current"),
+  ).toBe("page");
 });

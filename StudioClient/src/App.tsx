@@ -1,17 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useClient, type Page } from "./state/client-context";
 import { useCurrentSession } from "./state/queries";
-import { nameOf, record, text } from "./state/records";
+import { nameOf, text } from "./state/records";
 import { usePreferences } from "./preferences";
 import { Localized } from "./i18n";
 import { Button, Glyph, IconButton, type IconName } from "./ui";
 import { SessionNavigation } from "./features/conversation/SessionNavigation";
 import { ConversationPage } from "./features/conversation/ConversationPage";
-import {
-  ContextStatus,
-  type ContextStatusView,
-} from "./features/conversation/ContextStatus";
-import { OutputRateStatus } from "./features/conversation/OutputRateStatus";
 import { ResourceLibrary } from "./features/shared/ResourceLibrary";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { SettingsNavigation } from "./features/settings/SettingsNavigation";
@@ -22,7 +17,6 @@ import {
 import { ActivityPage } from "./features/activity/ActivityPage";
 import { ActionDialog } from "./features/shared/ActionDialog";
 import { ConnectionDialog } from "./features/shared/ConnectionDialog";
-import { OperationMenu } from "./features/shared/OperationMenu";
 import { OpenWorkspaceButton } from "./features/workspaces/OpenWorkspaceButton";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
 import { WorkspacePicker } from "./features/workspaces/WorkspacePicker";
@@ -57,7 +51,6 @@ const rail: [Page, IconName, string][] = [
 export default function App() {
   const client = useClient();
   const {
-    api,
     page,
     navigate,
     selectedSessionId,
@@ -79,7 +72,6 @@ export default function App() {
     useState<SettingsCategory>("General");
   const [settingsQuery, setSettingsQuery] = useState("");
   const [draftKey, setDraftKey] = useState(() => crypto.randomUUID());
-  const [contextView, setContextView] = useState<ContextStatusView>();
   useEffect(explorer.closeOverlay, [
     page,
     selectedSessionId,
@@ -170,18 +162,26 @@ export default function App() {
           <WindowControls onError={notice} />
         </header>
         <nav className="rail" aria-label="Main navigation">
-          {rail.map(([key, icon, label]) => (
-            <button
-              key={key}
-              className={`rail-link ${page === key || (key === "agents" && libraryActive) ? "active" : ""}`}
-              aria-label={label}
-              data-tooltip={label}
-              onClick={() => navigate(key)}
-            >
-              <Glyph name={icon} size={22} />
-              <span>{label}</span>
-            </button>
-          ))}
+          {rail.map(([key, icon, label]) => {
+            const active = page === key || (key === "agents" && libraryActive);
+            return (
+              <button
+                key={key}
+                className={`rail-link ${active ? "active" : ""}`}
+                aria-current={active ? "page" : undefined}
+                aria-label={label}
+                data-tooltip={label}
+                onClick={() => navigate(key)}
+              >
+                <Glyph
+                  name={icon}
+                  size={22}
+                  weight={active ? "fill" : "regular"}
+                />
+                <span>{label}</span>
+              </button>
+            );
+          })}
           <div className="rail-bottom">
             <IconButton
               icon="language"
@@ -203,11 +203,16 @@ export default function App() {
             />
             <button
               className={`rail-link ${page === "settings" ? "active" : ""}`}
+              aria-current={settingsActive ? "page" : undefined}
               aria-label="Settings"
               data-tooltip="Settings"
               onClick={() => navigate("settings")}
             >
-              <Glyph name="settings" size={22} />
+              <Glyph
+                name="settings"
+                size={22}
+                weight={settingsActive ? "fill" : "regular"}
+              />
               <span>Settings</span>
             </button>
           </div>
@@ -329,11 +334,7 @@ export default function App() {
                   resetKey={`${page}:${selectedSessionId}:${draftKey}`}
                 >
                   {page === "sessions" ? (
-                    <ConversationPage
-                      heading={heading}
-                      draftKey={draftKey}
-                      onContextViewChange={setContextView}
-                    />
+                    <ConversationPage heading={heading} draftKey={draftKey} />
                   ) : page === "settings" ? (
                     <SettingsPage
                       theme={themePreference}
@@ -363,30 +364,6 @@ export default function App() {
         </div>
         <footer className="statusbar">
           <button
-            onClick={() =>
-              openAction({
-                operation: "createGitOperation",
-                options: {
-                  path: {
-                    workspace_id: workspaceId || text(session.row.workspace_id),
-                  },
-                },
-              })
-            }
-          >
-            <Glyph name="branch" size={14} />
-            {text(record(session.row.working_copy).branch, "Workspace")}
-          </button>
-          <ContextStatus
-            key={`${client.endpoint}:${selectedSessionId}`}
-            view={contextView}
-          />
-          <OutputRateStatus
-            key={`rate:${client.endpoint}:${selectedSessionId}`}
-            view={contextView}
-          />
-          <span className="statusbar-spacer" />
-          <button
             className="service-status"
             aria-label="Local service"
             data-tooltip="Local service"
@@ -407,7 +384,6 @@ export default function App() {
               </span>
             </span>
           </button>
-          <OperationMenu groups={["Service", "Credentials", "Commands"]} />
         </footer>
         <ActionDialog />
         {client.showConnection && <ConnectionDialog />}

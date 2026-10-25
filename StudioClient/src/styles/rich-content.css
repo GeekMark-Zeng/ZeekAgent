@@ -17,9 +17,6 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
-.rail-link {
-  height: 58px;
-}
 .button.compact-action {
   width: 34px;
   min-width: 34px;

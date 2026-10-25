@@ -109,7 +109,7 @@ export function OutputRateStatus({ view }: { view?: ContextStatusView }) {
         );
   return (
     <span
-      className="statusbar-output-rate"
+      className="output-rate-status"
       aria-label={label}
       data-tooltip={`${label}. ${details}`}
       aria-describedby="zeek-tooltip"

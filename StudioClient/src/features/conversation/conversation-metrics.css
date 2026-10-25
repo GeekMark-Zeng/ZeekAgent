@@ -1,0 +1,51 @@
+.composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 4px 1px 0;
+}
+.composer-footer > .composer-help {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+}
+.conversation-metrics {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 10px;
+  min-height: 20px;
+  margin-left: auto;
+  color: var(--faint);
+  font-size: calc(10rem / 14);
+  white-space: nowrap;
+}
+.conversation-metrics > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.conversation-metrics > button:hover:not(:disabled) {
+  color: var(--text);
+}
+.output-rate-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.agent-output-status {
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  padding: 2px 12px 8px;
+}
