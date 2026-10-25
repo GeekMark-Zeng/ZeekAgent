@@ -1,0 +1,59 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Studio: Prepare runtime",
+      "type": "process",
+      "command": "node",
+      "args": ["scripts/prepare-sidecar.mjs"],
+      "options": { "cwd": "${workspaceFolder}/StudioClient" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Studio: Build host",
+      "type": "process",
+      "command": "node",
+      "args": ["scripts/build-desktop.mjs"],
+      "options": { "cwd": "${workspaceFolder}/StudioClient" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Studio: Vite",
+      "type": "process",
+      "command": "node",
+      "args": ["node_modules/vite/bin/vite.js"],
+      "options": {
+        "cwd": "${workspaceFolder}/StudioClient",
+        "env": { "NO_COLOR": "1" }
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "studio-vite",
+        "pattern": {
+          "regexp": "^(.*):(\\d+):(\\d+):\\s+(.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "message": 4
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "VITE\\s+v",
+          "endsPattern": "Local:\\s+http://localhost:1420/"
+        }
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "runOptions": { "instanceLimit": 1 }
+    },
+    {
+      "label": "Studio: Prepare debug",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Studio: Prepare runtime",
+        "Studio: Build host",
+        "Studio: Vite"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

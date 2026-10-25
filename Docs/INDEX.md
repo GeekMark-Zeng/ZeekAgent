@@ -79,13 +79,13 @@ Source documents: 273. SHA-256 values use LF-normalized content.
 | [Studio 开发、运行与故障处理](guides/development.md) | expired | 2026-10-18 | 5b695ba25bec |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-23 | f700337244fd |
 | [Studio 使用指南](guides/studio-client.md) | expired | 2026-10-15 | 2d7fc214cad0 |
-| [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-10-25 | 820249d81a6f |
+| [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-10-25 | c911c51a620d |
 
 ## history
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [从最初设计到当前实现的演进时间线](history/TIMELINE.md) | expired | 2026-10-18 | 40224b995efc |
+| [从最初设计到当前实现的演进时间线](history/TIMELINE.md) | expired | 2026-10-18 | 807995f36b35 |
 
 ## history/contracts
 
@@ -231,7 +231,7 @@ Source documents: 273. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | f86a47ff8c58 |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 1818c7b1d05a |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service

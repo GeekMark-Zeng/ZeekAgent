@@ -188,3 +188,7 @@ CoreService源码从src/zeekagent扁平化到src，通过构建映射保留逻�
 ## 2026-10-25：欢迎品牌与入口外观
 
 统一侧栏工作区和新会话入口圆角，放大欢迎 Logo 并增加尊重系统减少动态效果的呼吸动画；修正中文全角标点造成的视觉中轴偏差。21 项相关回归、类型、构建及中英文／双主题 Computer Use 检查通过，详见[补充验收](../verification/studio-client/ui-refinements-2026-10-25.md#后续统一圆角与欢迎品牌视觉对齐)。
+
+## 2026-10-25：仓库级 Electron 调试
+
+根 `.vscode/` 配置现有 Electron main/renderer 调试和可选 Python external 服务，补齐运行时准备、带源码映射的宿主构建与 Vite 就绪任务。配置引用、实际构建、开发服务启动和 TypeScript 源码映射验证通过；VS Code 图形界面 F5 尚未实测。使用方式与微软 Python 扩展说明见[开发指南](../guides/studio-development.md#vs-code-调试)，本次不改产品逻辑。

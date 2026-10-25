@@ -37,6 +37,38 @@ Electron 45 将运行时安装作为显式步骤。下载失败时检查网络/�
 
 发行目录在 `.dev/studio-client/releases/electron/win-unpacked`，安装包同目录。分发整个目录或安装包，不能只复制 exe。当前没有配置代码签名证书；不能把本地构建称为已签名发行。
 
+## VS Code 调试
+
+用 VS Code 打开仓库根目录 `ZeekAgent`，使用根 `.vscode/launch.json` 和 `.vscode/tasks.json`。不需要单独打开 `StudioClient`。Electron 调试使用 VS Code 自带的 JavaScript Debugger，无需安装旧的 Chrome Debugger、Electron 专用扩展或 Rust 调试扩展。
+
+先在 `StudioClient` 完成上面的 `npm ci` 和 `npm run setup:electron`，并关闭正在运行的普通客户端与 `desktop:dev`。默认调试继续使用正常的开发数据；现有单实例锁会阻止同一数据目录同时运行两个客户端，Vite 1420 和 renderer 调试端口 9222 也不能被其他进程占用。
+
+在“运行和调试”选择以下入口，然后按 F5：
+
+| 调试入口 | 用法 |
+|---|---|
+| `Studio: Electron (main + renderer)` | 默认推荐。先准备随包服务、构建 main/preload，再等待 Vite 就绪，启动 Electron 并自动附加界面调试器 |
+| `Studio: Electron (main only)` | 只调试 `desktop/` 的主进程、IPC、网络和生命周期；仍打开真实界面 |
+| `Studio: Attach renderer` | 附加上述 Electron 暴露的 9222 端口，调试 `src/` 和 preload；也用于界面重载后重新附加 |
+| `CoreService: Python (external)` | 可选，使用 `CoreService/.venv/Scripts/python.exe` 启动独立的 Python 服务，需下述微软扩展 |
+
+主进程断点可放在 `desktop/main/index.ts`、`desktop/ipc/host.ts`、`desktop/transport/`；React 断点放在 `src/bridge/`、`src/state/` 或对应组件。renderer 调试器按 `http://localhost:1420/*` 选择应用页面，避免附加到其他目标。`desktop/preload/index.ts` 属于界面进程；需要检查启动早期 preload 时，在界面调试器已连接后重载页面。
+
+React/CSS 修改由 Vite 热更新；main/preload 修改后结束主进程调试并重新 F5，前置任务会重建带 sourcemap 的输出。主进程停在创建窗口之前时，界面尚不存在；先继续主进程，若界面附加超时，再手动运行 `Studio: Attach renderer`。
+
+结束联合调试会同时结束附加的 renderer 会话。Vite 是独立后台任务，可在再次调试时复用；全部结束后，通过“终端 → 终止任务”选择 `Studio: Vite` 释放 1420 端口。需要让服务执行正常停服流程时，先关闭客户端窗口。
+
+### Python 服务断点与可选扩展
+
+仓库 `.vscode/extensions.json` 推荐微软官方 [Python](https://marketplace.visualstudio.com/items?itemName=ms-python.python) 和 [Python Debugger](https://marketplace.visualstudio.com/items?itemName=ms-python.debugpy)。只调试 Electron 时无需安装；需要进入服务端调用栈时，在扩展面板安装这两个扩展。
+
+1. 在 `CoreService` 执行 `uv sync --locked`，准备 `.venv`。
+2. 运行 `CoreService: Python (external)`，服务监听 `http://127.0.0.1:8766`，使用 `.dev/core-service/profiles/vscode/` 下独立的数据与用户配置，不自动复制当前开发库或凭据。
+3. 再启动 Electron 调试，在连接窗口选择 external 并填写该地址；在 `CoreService/src/` 设置断点。客户端不会自动附加到内置 Python 子进程。
+4. 结束后停止 Python 调试；下一次正常使用前按需要切回 managed。客户端会保存连接模式，调试器停止不等于连接设置自动恢复。
+
+调试配置依据 [Electron 的 VS Code 调试说明](https://www.electronjs.org/docs/latest/tutorial/debugging-vscode)和 [VS Code JavaScript Debugger 选项](https://github.com/microsoft/vscode-js-debug/blob/main/OPTIONS.md)。正常生产构建不开放这些调试端口。
+
 ## 数据、日志与恢复
 
 默认开发数据为 `%LOCALAPPDATA%\dev.zeekagent.studio\core-dev`，正式包为 `core`；连接配置在 `%APPDATA%\dev.zeekagent.studio\connection.json`。数据库格式由服务决定，客户端不升级、重置或删除不兼容的数据库。

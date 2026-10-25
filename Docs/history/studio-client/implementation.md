@@ -2364,3 +2364,11 @@ Computer Use 在既有 ZeekTest 工作区的新目录启动三关轨道调度游
 侧栏工作区筛选和新建会话统一为 9 px 圆角。欢迎 Logo 显示框增至 88 px，增加围绕中心的轻微呼吸与光晕，系统要求减少动态效果时不播放；中文标题和说明补偿全角标点留白，英文保持原有中轴。
 
 21 项定向交互回归、类型检查和生产构建通过，Computer Use 验证中英文及双主题实际效果；恢复用户原 15 px 字号、中文和跟随系统主题，客户端保持运行。纯样式不新增冗余测试，也不重复全量套件。服务、数据库和工作区项目文件均未修改，见[后续验收](../../verification/studio-client/ui-refinements-2026-10-25.md#后续统一圆角与欢迎品牌视觉对齐)。
+
+## 2026-10-25 仓库根目录 VS Code 调试配置
+
+在仓库根 `.vscode/` 增加 Electron 主进程、主进程与 renderer 联合调试、单独附加 renderer，以及可选 Python external 服务配置。前置任务按顺序复用运行时准备和宿主构建脚本，等待 Vite 1420 就绪；主进程使用 esbuild sourcemap，renderer 使用 Vite sourcemap，生产运行方式不变。
+
+增加微软 Python 和 Python Debugger 扩展推荐；Electron 使用内置 JavaScript Debugger。配置、端口、断点位置、preload 重载、后台任务关闭及 Python 连接步骤见[开发指南](../../guides/studio-development.md#vs-code-调试)。
+
+JSON、四个调试入口和四个任务的引用、运行时路径、已安装 JavaScript Debugger 选项及 main/preload 源码映射核对通过。实际运行时准备命中缓存，宿主构建通过；临时 Vite 启动验证就绪匹配、HTTP 和 React TypeScript sourcemap 后正常停止。没有在 VS Code 图形界面执行 F5 断点验收。此次只涉及调试配置和说明，不新增测试，也不运行前端或服务全量套件。

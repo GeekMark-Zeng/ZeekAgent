@@ -1,0 +1,91 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Studio: Electron (main + renderer)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/StudioClient",
+      "runtimeExecutable": "${workspaceFolder}/StudioClient/node_modules/.bin/electron",
+      "windows": {
+        "runtimeExecutable": "${workspaceFolder}/StudioClient/node_modules/electron/dist/electron.exe"
+      },
+      "args": [
+        "--remote-debugging-port=9222",
+        "${workspaceFolder}/StudioClient"
+      ],
+      "env": {
+        "STUDIO_DEV_SERVER": "1",
+        "ELECTRON_RUN_AS_NODE": null
+      },
+      "preLaunchTask": "Studio: Prepare debug",
+      "outFiles": ["${workspaceFolder}/StudioClient/dist-desktop/main.cjs"],
+      "sourceMaps": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"],
+      "outputCapture": "std",
+      "serverReadyAction": {
+        "pattern": "DevTools listening on ws://127\\.0\\.0\\.1:9222/",
+        "action": "startDebugging",
+        "name": "Studio: Attach renderer"
+      },
+      "cascadeTerminateToConfigurations": ["Studio: Attach renderer"],
+      "presentation": { "group": "Studio", "order": 1 }
+    },
+    {
+      "name": "Studio: Electron (main only)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/StudioClient",
+      "runtimeExecutable": "${workspaceFolder}/StudioClient/node_modules/.bin/electron",
+      "windows": {
+        "runtimeExecutable": "${workspaceFolder}/StudioClient/node_modules/electron/dist/electron.exe"
+      },
+      "args": [
+        "--remote-debugging-port=9222",
+        "${workspaceFolder}/StudioClient"
+      ],
+      "env": {
+        "STUDIO_DEV_SERVER": "1",
+        "ELECTRON_RUN_AS_NODE": null
+      },
+      "preLaunchTask": "Studio: Prepare debug",
+      "outFiles": ["${workspaceFolder}/StudioClient/dist-desktop/main.cjs"],
+      "sourceMaps": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"],
+      "outputCapture": "std",
+      "presentation": { "group": "Studio", "order": 2 }
+    },
+    {
+      "name": "Studio: Attach renderer",
+      "type": "chrome",
+      "request": "attach",
+      "address": "127.0.0.1",
+      "port": 9222,
+      "timeout": 60000,
+      "urlFilter": "http://localhost:1420/*",
+      "webRoot": "${workspaceFolder}/StudioClient",
+      "sourceMaps": true,
+      "skipFiles": ["**/node_modules/**"],
+      "presentation": { "group": "Studio", "order": 3 }
+    },
+    {
+      "name": "CoreService: Python (external)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "zeekagent",
+      "cwd": "${workspaceFolder}/CoreService",
+      "python": "${workspaceFolder}/CoreService/.venv/Scripts/python.exe",
+      "args": [
+        "--host", "127.0.0.1",
+        "--port", "8766",
+        "--data-dir", "${workspaceFolder}/.dev/core-service/profiles/vscode/core"
+      ],
+      "env": {
+        "ZEEK_USER_HOME": "${workspaceFolder}/.dev/core-service/profiles/vscode/user-home"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "presentation": { "group": "CoreService", "order": 1 }
+    }
+  ]
+}
