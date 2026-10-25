@@ -230,7 +230,7 @@ Source documents: 265. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | ddcf1f85f0cd |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | fa63e9a1a606 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -271,9 +271,9 @@ Source documents: 265. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-25 | 4d3cb546a798 |
+| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-25 | 3a1bff56a9b1 |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | 4183693ba38e |
-| [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-10-25 | 6bb69781fce0 |
+| [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-10-25 | 9f04d590bf78 |
 
 ## overview
 
@@ -405,7 +405,7 @@ Source documents: 265. SHA-256 values use LF-normalized content.
 | [MCP 浏览器与完整交付优化验收](verification/studio-client/browser-mcp-2026-10-24.md) | historical | 2026-10-24 | 550721fff9ee |
 | [复杂长任务、压缩与 steer 实测](verification/studio-client/context-long-task-2026-10-23.md) | current | 2026-10-23 | 0ee1d32dd37a |
 | [会话窗口与复杂 Coding 产品交付验收](verification/studio-client/context-quality-2026-10-23.md) | current | 2026-10-23 | e0f7f4b68b49 |
-| [会话标题、加载与时间线验收](verification/studio-client/conversation-presentation-2026-10-25.md) | current | 2026-10-25 | 054bb8fd89f8 |
+| [会话标题、加载与时间线验收](verification/studio-client/conversation-presentation-2026-10-25.md) | current | 2026-10-25 | 3409167e7730 |
 | [任务交付展示验收记录](verification/studio-client/execution-delivery-2026-10-22.md) | historical | 2026-10-22 | 7f2bc9f0e669 |
 | [main 分支整体构建与运行验证](verification/studio-client/main-build-verification.md) | historical | 2026-10-13 | 15702c58debe |
 | [复杂平台游戏真实任务：2026-10-23](verification/studio-client/mario-1-1-2026-10-23.md) | current | 2026-10-23 | 01610aa9e359 |
@@ -417,4 +417,4 @@ Source documents: 265. SHA-256 values use LF-normalized content.
 | [Steer 即时确认与任务整体折叠](verification/studio-client/steering-receipt-2026-10-23.md) | historical | 2026-10-23 | a012be4f8141 |
 | [NewTes 坦克大战实机冒烟测试](verification/studio-client/tank-battle-smoke.md) | expired | 2026-10-13 | 640b7f37dcc5 |
 | [S61：UI 与客户端／服务端通信检查](verification/studio-client/ui-communication-audit.md) | historical | 2026-10-13 | cfdf589896fd |
-| [工作区入口与答复恢复](verification/studio-client/workspace-entry-2026-10-25.md) | current | 2026-10-25 | 9d4f055a11fd |
+| [工作区入口与答复恢复](verification/studio-client/workspace-entry-2026-10-25.md) | current | 2026-10-25 | dc632ee55062 |

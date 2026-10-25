@@ -74,12 +74,12 @@
   height: 15px;
 }
 .session-item:hover .session-row-delete,
-.session-item:focus-within .session-row-delete {
+.session-item:has(:focus-visible) .session-row-delete {
   opacity: 1;
   pointer-events: auto;
 }
 .session-item:has(.session-row-delete):hover .session-open,
-.session-item:has(.session-row-delete):focus-within .session-open {
+.session-item:has(.session-row-delete):has(:focus-visible) .session-open {
   padding-right: 57px;
 }
 @media (hover: none) {

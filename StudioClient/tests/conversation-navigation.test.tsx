@@ -325,7 +325,9 @@ it("offers an immediate jump whenever the reader leaves the bottom", () => {
   const { area } = setup();
   area.scrollTop = 2560;
   fireEvent.scroll(area);
-  fireEvent.click(screen.getByRole("button", { name: "Jump to latest" }));
+  const jump = screen.getByRole("button", { name: "Jump to latest" });
+  expect(jump.textContent).toBe("");
+  fireEvent.click(jump);
   expect(area.scrollTop).toBe(2600);
   expect(screen.queryByRole("button", { name: "Jump to latest" })).toBeNull();
 });

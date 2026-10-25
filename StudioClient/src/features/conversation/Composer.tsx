@@ -452,6 +452,21 @@ export function Composer({
           </div>
         )}
         <ComposerCompletions completion={completion} />
+        {workspaceRequired && (
+          <ComposerWorkspace
+            session={session}
+            disabled={
+              sending ||
+              busy ||
+              updatingSettings ||
+              (!sessionId && creationStarted)
+            }
+            triggerRef={workspaceTrigger}
+            onDraftChange={onDraftChange}
+            onSelected={onWorkspaceSelected}
+            onBusyChange={setUpdatingSettings}
+          />
+        )}
         <div className="composer">
           <SelectedSkills
             skills={selectedSkills}
@@ -546,21 +561,6 @@ export function Composer({
                     onClick={() => void attach()}
                   />
                   {permissions}
-                  {workspaceRequired && (
-                    <ComposerWorkspace
-                      session={session}
-                      disabled={
-                        sending ||
-                        busy ||
-                        updatingSettings ||
-                        (!sessionId && creationStarted)
-                      }
-                      triggerRef={workspaceTrigger}
-                      onDraftChange={onDraftChange}
-                      onSelected={onWorkspaceSelected}
-                      onBusyChange={setUpdatingSettings}
-                    />
-                  )}
                 </div>
                 <div className="composer-actions">
                   {controls}

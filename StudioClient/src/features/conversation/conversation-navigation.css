@@ -25,17 +25,17 @@
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  max-width: calc(100% - 64px);
+  justify-content: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
   min-height: 32px;
-  padding: 6px 12px;
+  padding: 0;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 50%;
   background: var(--raised);
   color: var(--text);
   box-shadow: 0 4px 16px #0003;
-  font-size: 11px;
-  white-space: nowrap;
   z-index: 5;
 }
 .message-viewport .jump-latest:hover {

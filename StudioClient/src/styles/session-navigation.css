@@ -78,7 +78,7 @@
   height: 15px;
 }
 .session-item:hover .session-row-action,
-.session-item:focus-within .session-row-action {
+.session-item:has(:focus-visible) .session-row-action {
   opacity: 1;
   pointer-events: auto;
 }

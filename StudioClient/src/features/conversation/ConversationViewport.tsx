@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { text, type RecordValue } from "../../state/records";
-import { Glyph } from "../../ui";
+import { IconButton } from "../../ui";
 import { useConversationScroll } from "./use-conversation-scroll";
 import { MessageNavigation } from "./MessageNavigation";
 import "./conversation-navigation.css";
@@ -57,14 +57,12 @@ export function ConversationViewport({
         />
       )}
       {scroll.away && (
-        <button
-          type="button"
-          className="jump-latest"
+        <IconButton
+          icon="down"
+          label="Jump to latest"
+          className="icon-button jump-latest"
           onClick={scroll.jumpToLatest}
-        >
-          <Glyph name="down" size={15} />
-          {t("Jump to latest")}
-        </button>
+        />
       )}
     </div>
   );
