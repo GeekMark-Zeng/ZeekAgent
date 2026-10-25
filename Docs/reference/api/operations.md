@@ -5,7 +5,7 @@ reviewed: 2026-10-19
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.90; 162 operations, 122 paths, 345 models.
+Generated from OpenAPI 1.0.0-rc.91; 166 operations, 126 paths, 350 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](single-execution.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -173,3 +173,7 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="sendagenttaskmessage"></a>sendAgentTaskMessage | POST | `/api/v1/agent-tasks/{task_id}/messages` | Runs |
 | <a id="cancelagenttask"></a>cancelAgentTask | POST | `/api/v1/agent-tasks/{task_id}/cancel` | Runs |
 | <a id="listsessioncontexts"></a>listSessionContexts | GET | `/api/v1/sessions/{session_id}/contexts` | Context |
+| <a id="getworkspacegitchanges"></a>getWorkspaceGitChanges | GET | `/api/v1/workspaces/{workspace_id}/git-changes` | Changes |
+| <a id="getworkspacegitdiff"></a>getWorkspaceGitDiff | GET | `/api/v1/workspaces/{workspace_id}/git-diff` | Changes |
+| <a id="getrunchanges"></a>getRunChanges | GET | `/api/v1/runs/{run_id}/changes` | Changes |
+| <a id="getrunchangediff"></a>getRunChangeDiff | GET | `/api/v1/runs/{run_id}/change-diff` | Changes |

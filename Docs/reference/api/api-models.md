@@ -5,7 +5,7 @@ reviewed: 2026-10-19
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.90; 345 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.91; 350 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -4445,3 +4445,81 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | allow | yes | `Array<Schemas["FileScopeAllow"]>` | maxItems: 256 |
 | deny | yes | `Array<Schemas["FileScopeTarget"]>` | maxItems: 256 |
+
+## FileChangePreview
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| path | yes | `string` |  |
+| diff | no | `string` | default: "" |
+| added_lines | no | `(number \| null)` |  |
+| deleted_lines | no | `(number \| null)` |  |
+| binary | no | `boolean` | default: false |
+| truncated | no | `boolean` | default: false |
+| omitted_reason | no | `("binary" \| "size_limit" \| "line_limit" \| "comparison_limit" \| "metadata_only" \| "snapshot_unavailable" \| "intervening_changes" \| "conflict" \| null)` |  |
+| before_artifact_id | no | `(string \| null)` |  |
+| after_artifact_id | no | `(string \| null)` |  |
+
+## GitChangedFile
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| path | yes | `string` |  |
+| area | yes | `"staged" \| "unstaged" \| "untracked" \| "conflicted"` |  |
+| status | yes | `string` |  |
+| added_lines | no | `(number \| null)` |  |
+| deleted_lines | no | `(number \| null)` |  |
+| binary | no | `boolean` | default: false |
+
+## RecordedFileChange
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| path | yes | `string` |  |
+| kind | yes | `"add" \| "modify" \| "delete"` |  |
+| before_hash | no | `(string \| null)` |  |
+| after_hash | no | `(string \| null)` |  |
+| before_artifact_id | no | `(string \| null)` |  |
+| after_artifact_id | no | `(string \| null)` |  |
+| continuous | no | `boolean` | default: true |
+| added_lines | no | `(number \| null)` |  |
+| deleted_lines | no | `(number \| null)` |  |
+| line_stats_unavailable | no | `(string \| null)` |  |
+
+## RunChanges
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| run_id | yes | `string` |  |
+| session_id | yes | `string` |  |
+| status | yes | `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required"` |  |
+| revision | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| files | yes | `Array<Schemas["RecordedFileChange"]>` |  |
+| total | yes | `number` | minimum: 0 |
+| next_offset | no | `(number \| null)` |  |
+| unknown_operations | no | `number` | default: 0; minimum: 0 |
+| active_operations | no | `number` | default: 0; minimum: 0 |
+
+## WorkspaceGitChanges
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workspace_id | yes | `string` |  |
+| state | yes | `"ready" \| "not_repository"` |  |
+| branch | no | `(string \| null)` |  |
+| head | no | `(string \| null)` |  |
+| revision | no | `(string \| null)` |  |
+| files | no | `Array<Schemas["GitChangedFile"]>` |  |
+| total | no | `number` | default: 0; minimum: 0 |
+| next_offset | no | `(number \| null)` |  |
+| checked_at | yes | `string` | format: "date-time" |

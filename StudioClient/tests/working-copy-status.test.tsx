@@ -127,6 +127,7 @@ it("explains the failed preparation in the conversation and opens the exact job"
 
 it("does not offer change capture while the working copy is unavailable", () => {
   setup(<ChangesPanel session={session} />);
+  fireEvent.click(screen.getByRole("tab", { name: "Latest task" }));
   expect(screen.queryByText("No changes captured.")).toBeNull();
   expect(screen.queryByRole("button", { name: "Capture changes" })).toBeNull();
   expect(screen.getByRole("alert").textContent).toContain(

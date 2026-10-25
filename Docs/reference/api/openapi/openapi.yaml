@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.90
+  version: 1.0.0-rc.91
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -308,6 +308,14 @@ paths:
     $ref: paths/agent-tasks.yaml#/~1api~1v1~1agent-tasks~1{task_id}~1cancel
   /api/v1/sessions/{session_id}/contexts:
     $ref: ./paths/context.yaml#/~1api~1v1~1sessions~1{session_id}~1contexts
+  /api/v1/workspaces/{workspace_id}/git-changes:
+    $ref: ./paths/change-views.yaml#/~1api~1v1~1workspaces~1{workspace_id}~1git-changes
+  /api/v1/workspaces/{workspace_id}/git-diff:
+    $ref: ./paths/change-views.yaml#/~1api~1v1~1workspaces~1{workspace_id}~1git-diff
+  /api/v1/runs/{run_id}/changes:
+    $ref: ./paths/change-views.yaml#/~1api~1v1~1runs~1{run_id}~1changes
+  /api/v1/runs/{run_id}/change-diff:
+    $ref: ./paths/change-views.yaml#/~1api~1v1~1runs~1{run_id}~1change-diff
 components:
   schemas:
     Id:
@@ -1000,6 +1008,16 @@ components:
       $ref: ./schemas/agent-scopes.yaml#/FileScopeAllow
     AgentWriteScope:
       $ref: ./schemas/agent-scopes.yaml#/AgentWriteScope
+    FileChangePreview:
+      $ref: ./schemas/change-views.yaml#/FileChangePreview
+    GitChangedFile:
+      $ref: ./schemas/change-views.yaml#/GitChangedFile
+    RecordedFileChange:
+      $ref: ./schemas/change-views.yaml#/RecordedFileChange
+    RunChanges:
+      $ref: ./schemas/change-views.yaml#/RunChanges
+    WorkspaceGitChanges:
+      $ref: ./schemas/change-views.yaml#/WorkspaceGitChanges
   parameters:
     IfMatch:
       name: If-Match

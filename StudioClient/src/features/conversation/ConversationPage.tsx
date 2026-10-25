@@ -532,7 +532,13 @@ function SessionConversation({
             ),
             changes: (
               <div className="dock-changes-panel">
-                <ChangesPanel session={session} />
+                <ChangesPanel
+                  session={session}
+                  run={run}
+                  runId={runId}
+                  resolvingRun={!!selectedSessionId && !runResolved && !runId}
+                  runError={runLookupError}
+                />
               </div>
             ),
             context: (

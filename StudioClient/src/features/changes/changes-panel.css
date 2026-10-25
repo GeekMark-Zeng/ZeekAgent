@@ -1,9 +1,42 @@
-.changes-panel {
+.changes-panel,
+.change-source-panel {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+.change-source-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.change-source-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 7px;
+  padding: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: calc(12rem / 14);
+}
+.change-source-tabs button:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+.change-source-tabs button[aria-selected="true"] {
+  background: var(--blue-soft);
+  border-color: color-mix(in srgb, var(--blue) 30%, transparent);
+  color: var(--blue);
+}
+.change-source-panel {
+  overflow: auto;
+  scrollbar-gutter: stable;
 }
 .changes-panel-header {
   display: flex;
@@ -38,25 +71,139 @@
 .changes-panel-heading > p {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: calc(11rem / 14);
+  font-size: calc(12rem / 14);
   line-height: 1.6;
 }
-.changes-panel-actions {
+.change-branch {
   display: flex;
   align-items: center;
-  gap: 4px;
-  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow-wrap: anywhere;
 }
-.changes-panel-history {
-  width: auto;
-  margin: 12px 16px 0;
+.change-branch span {
+  color: var(--faint);
+}
+.change-refresh-loading svg {
+  animation: change-refresh-spin 1s linear infinite;
+}
+@keyframes change-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .change-refresh-loading svg {
+    animation: none;
+  }
+}
+.change-file-list {
+  flex-shrink: 0;
+  padding: 8px 12px 16px;
+  max-height: 40%;
+  min-height: 110px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.change-file-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 8px 6px;
+  color: var(--muted);
+  font-size: calc(11rem / 14);
+  font-weight: 500;
+}
+.change-file-group h4 span {
+  color: var(--faint);
+}
+.change-file-group > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: calc(12rem / 14);
+}
+.change-file-group > button:hover {
+  background: var(--surface);
+}
+.change-file-group > button[aria-pressed="true"] {
+  background: var(--blue-soft);
+  border-color: color-mix(in srgb, var(--blue) 30%, transparent);
+}
+.change-file-group > button > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.change-file-path {
+  flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
 }
-.changes-panel > .change-list {
-  padding: 10px 12px 12px;
+.change-line-stats {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  font-family: var(--code-font, Consolas, monospace);
+  font-size: calc(11rem / 14);
+  color: var(--faint);
 }
-.changes-panel > .change-list:empty {
-  display: none;
+.change-line-stats em,
+.change-line-stats b {
+  font-style: normal;
+  font-weight: 400;
+}
+.change-line-stats em {
+  color: var(--green);
+}
+.change-line-stats b {
+  color: var(--red);
+}
+.change-state-notice,
+.change-preview-notice {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--muted);
+  font-size: calc(12rem / 14);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.change-state-notice[role="alert"] {
+  color: var(--red);
+}
+.change-state-notice[role="status"] {
+  background: var(--surface);
+}
+.change-details {
+  min-width: 0;
+  flex: 1;
+}
+.change-details .diff-header {
+  font-size: calc(12rem / 14);
+}
+.change-details .diff-header > span:first-of-type {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.change-details .diff-header .button {
+  flex-shrink: 0;
+}
+.change-details .diff-code {
+  max-height: none;
+}
+.change-details .code-line {
+  font-size: calc(12rem / 14);
+}
+.change-details > .button {
+  margin: 12px 16px;
 }
 .changes-panel-empty {
   display: flex;
@@ -93,7 +240,4 @@
   color: var(--muted);
   font-size: calc(12rem / 14);
   line-height: 1.6;
-}
-.changes-panel-empty .button {
-  margin-top: 8px;
 }

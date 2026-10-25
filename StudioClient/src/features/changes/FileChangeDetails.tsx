@@ -1,0 +1,204 @@
+import { useEffect, useMemo, useState } from "react";
+import type { RequestOptions } from "../../bridge/channel-client";
+import { highlightCode, languageForPath } from "../../code-format";
+import { useTranslation } from "../../i18n";
+import { useClient } from "../../state/client-context";
+import { useQuery } from "../../state/queries";
+import { text, type RecordValue } from "../../state/records";
+import { Button, Glyph } from "../../ui";
+import { DeliveredFilePreview } from "../conversation/DeliveredFilePreview";
+import { usePanelVisible } from "../docking/panel-visibility";
+import { unifiedDiffLines } from "./unified-diff";
+import type { ChangeSource } from "./use-change-overview";
+import "../conversation/execution-delivery.css";
+
+const omissions: Record<string, string> = {
+  binary: "Binary content has no text diff.",
+  size_limit: "This file is too large for an inline diff.",
+  line_limit: "This file has too many lines for an inline diff.",
+  comparison_limit: "This comparison is too large for an inline diff.",
+  metadata_only: "Only file metadata changed; there is no text diff.",
+  snapshot_unavailable:
+    "The recorded snapshot is unavailable. The change is still listed.",
+  intervening_changes:
+    "Other edits occurred between recorded writes. Compare the saved snapshots separately.",
+  conflict:
+    "This file has unresolved Git conflicts. Resolve them in your Git tools.",
+};
+
+export function FileChangeDetails({
+  source,
+  identifier,
+  file,
+  revision,
+  observation,
+  refreshing,
+  onRefresh,
+}: {
+  source: ChangeSource;
+  identifier: string;
+  file: RecordValue;
+  revision: string;
+  observation: unknown;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  const { api, connected, endpoint } = useClient();
+  const visible = usePanelVisible();
+  const t = useTranslation();
+  const path = text(file.path);
+  const area = text(file.area);
+  const operation =
+    source === "git" ? "getWorkspaceGitDiff" : "getRunChangeDiff";
+  const options = useMemo<RequestOptions>(
+    () => ({
+      path: { [source === "git" ? "workspace_id" : "run_id"]: identifier },
+      query: { path, revision, ...(source === "git" ? { area } : {}) },
+    }),
+    [source, identifier, path, revision, area],
+  );
+  const key = `${endpoint}:${api.key(operation, options)}`;
+  const [result, setResult] = useState<{
+    key: string;
+    observation: unknown;
+    data?: RecordValue;
+    error?: string;
+  }>();
+  const [lineLimit, setLineLimit] = useState(400);
+  const [snapshots, setSnapshots] = useState(false);
+  const query = useQuery(
+    operation,
+    options,
+    visible && connected && !refreshing,
+  );
+  useEffect(() => {
+    if (!visible || !connected || refreshing) return;
+    let disposed = false;
+    setLineLimit(400);
+    void api
+      .read(
+        operation,
+        options,
+        api.snapshot(api.key(operation, options)).loaded,
+      )
+      .then((value) => {
+        if (
+          !disposed &&
+          api.snapshot(api.key(operation, options)).data === value
+        ) {
+          setResult({ key, observation });
+        }
+      })
+      .catch((failure) => {
+        if (!disposed)
+          setResult({
+            key,
+            observation,
+            error: failure instanceof Error ? failure.message : String(failure),
+          });
+      })
+      .finally(() => {
+        if (disposed && !api.snapshot(api.key(operation, options)).loading)
+          api.evict(operation, options);
+      });
+    return () => {
+      disposed = true;
+      if (!api.snapshot(api.key(operation, options)).loading)
+        api.evict(operation, options);
+    };
+  }, [
+    api,
+    connected,
+    visible,
+    key,
+    operation,
+    options,
+    observation,
+    refreshing,
+  ]);
+  const current =
+    result?.key === key && result.observation === observation
+      ? result
+      : undefined;
+  const data =
+    current && query.loaded && !query.loading && !refreshing
+      ? query.row
+      : undefined;
+  const error = current && (query.error?.message || current.error);
+  const diff = text(data?.diff);
+  const lines = unifiedDiffLines(diff);
+  const reason = text(data?.omitted_reason) || (data?.binary ? "binary" : "");
+  return (
+    <section className="change-details" aria-label={t("File diff")}>
+      <header className="diff-header">
+        <Glyph name="file" size={15} />
+        <span data-no-i18n>{path}</span>
+        {source === "agent" &&
+          (!!file.before_artifact_id || !!file.after_artifact_id) && (
+            <Button onClick={() => setSnapshots(true)}>
+              {t("View snapshots")}
+            </Button>
+          )}
+      </header>
+      {error ? (
+        <div className="change-preview-notice" role="alert">
+          <p>{t(error)}</p>
+          <Button onClick={onRefresh}>{t("Reload change list")}</Button>
+        </div>
+      ) : !data ? (
+        <p className="change-preview-notice" role="status">
+          {t("Loading diff…")}
+        </p>
+      ) : (
+        <>
+          {reason && (
+            <p className="change-preview-notice" role="status">
+              {t(omissions[reason] || "No text preview available.")}
+            </p>
+          )}
+          {diff ? (
+            <div className="diff-code" data-no-i18n>
+              {lines
+                .slice(0, lineLimit)
+                .map(({ content, kind, number }, index) => (
+                  <div className={`code-line ${kind}`} key={index}>
+                    <span className="line-number">{number ?? ""}</span>
+                    <code
+                      className="hljs"
+                      dangerouslySetInnerHTML={{
+                        __html: highlightCode(
+                          content,
+                          kind === "context"
+                            ? "plaintext"
+                            : languageForPath(path),
+                        ),
+                      }}
+                    />
+                  </div>
+                ))}
+            </div>
+          ) : (
+            !reason && (
+              <p className="change-preview-notice">
+                {t("No text preview available.")}
+              </p>
+            )
+          )}
+          {lines.length > lineLimit && (
+            <Button onClick={() => setLineLimit((value) => value + 400)}>
+              {t("Show more diff lines")}
+            </Button>
+          )}
+          {!!data.truncated && (
+            <p className="change-preview-notice">
+              {t("The diff preview is truncated.")}
+            </p>
+          )}
+        </>
+      )}
+      {snapshots && (
+        <DeliveredFilePreview file={file} onClose={() => setSnapshots(false)} />
+      )}
+    </section>
+  );
+}

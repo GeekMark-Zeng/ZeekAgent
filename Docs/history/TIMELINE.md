@@ -200,3 +200,7 @@ CoreService源码从src/zeekagent扁平化到src，通过构建映射保留逻�
 ## 2026-10-25：修复 VS Code 开发白屏
 
 真实 Electron 开发回归确认 React 内联初始化与 CSP 冲突。将 HTML 注入前置，交由 Vite 内置外部模块代理，保留安全策略和既有启动配置。真实渲染、沙箱／无 Node 及 11 项边界回归通过，生产构建通过，详见[开发入口验证](../verification/studio-client/vscode-development-startup-2026-10-25.md)。
+
+## 2026-10-25：Git 与最近任务双来源变更
+
+变更面板接入工作区 Git 状态和会话最近一次运行的确认回执，提供文件统计、差异和历史快照。保留隔离与未知效果边界，不修改数据库格式。受影响回归、契约、构建及真实客户端验收通过；补齐 Git 本地规则和界面加载竞态，见[验收记录](../verification/studio-client/change-views-2026-10-25.md)。

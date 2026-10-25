@@ -163,5 +163,9 @@ export interface Operations {
   sendAgentTaskMessage: { path: { "task_id": string }; query: {  }; body: Schemas["AgentTaskMessageCreate"]; response: Schemas["AgentTaskMessage"] };
   cancelAgentTask: { path: { "task_id": string }; query: {  }; body: Schemas["AgentTaskCancel"]; response: Schemas["AgentTask"] };
   listSessionContexts: { path: { "session_id": string }; query: { "after_version"?: number; "limit"?: number }; body: never; response: Schemas["ContextHistoryPage"] };
+  getWorkspaceGitChanges: { path: { "workspace_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: Schemas["WorkspaceGitChanges"] };
+  getWorkspaceGitDiff: { path: { "workspace_id": string }; query: { "path": string; "area": "staged" | "unstaged" | "untracked" | "conflicted"; "revision"?: (string | null) }; body: never; response: Schemas["FileChangePreview"] };
+  getRunChanges: { path: { "run_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: Schemas["RunChanges"] };
+  getRunChangeDiff: { path: { "run_id": string }; query: { "path": string; "revision"?: (string | null) }; body: never; response: Schemas["FileChangePreview"] };
 }
 export type OperationId = keyof Operations;

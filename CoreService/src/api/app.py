@@ -17,6 +17,7 @@ from zeekagent.api.agents import router as agents_router
 from zeekagent.api.approvals import router as approvals_router
 from zeekagent.api.artifacts import router as artifacts_router
 from zeekagent.api.authorizations import router as authorizations_router
+from zeekagent.api.change_views import router as change_views_router
 from zeekagent.api.changesets import router as changesets_router
 from zeekagent.api.commands import router as commands_router
 from zeekagent.api.contexts import router as contexts_router
@@ -611,6 +612,7 @@ def create_app(
     app.include_router(workflow_debug_router)
     app.include_router(working_copies_router)
     app.include_router(changesets_router)
+    app.include_router(change_views_router)
     app.include_router(processes_router)
     app.include_router(agents_router)
     app.include_router(agent_tasks_router)

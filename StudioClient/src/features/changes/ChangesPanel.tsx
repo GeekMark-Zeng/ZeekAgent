@@ -1,233 +1,291 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "../../state/queries";
+import { useId, useState } from "react";
+import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import {
-  text,
-  record,
-  versionHeaders,
-  type RecordValue,
-} from "../../state/records";
-import { request, downloadFile } from "../../bridge/channel-client";
+import { useQuery } from "../../state/queries";
+import { number, text, type RecordValue } from "../../state/records";
 import { Badge, Button, Glyph, IconButton } from "../../ui";
-import { highlightCode, languageForPath } from "../../code-format";
-import { Localized } from "../../i18n";
-import { unifiedDiffLines } from "./unified-diff";
+import { usePanelVisible } from "../docking/panel-visibility";
+import { FileChangeDetails } from "./FileChangeDetails";
 import { WorkingCopyNotice } from "./WorkingCopyNotice";
+import {
+  changeFileKey,
+  useChangeOverview,
+  type ChangeSource,
+} from "./use-change-overview";
 import "./changes-panel.css";
-export function ChangesPanel({ session }: { session: RecordValue }) {
+
+const groups = [
+  { area: "conflicted", label: "Conflicts" },
+  { area: "staged", label: "Staged" },
+  { area: "unstaged", label: "Unstaged" },
+  { area: "untracked", label: "Untracked" },
+];
+
+export function ChangesPanel({
+  session,
+  run = {},
+  runId = "",
+  resolvingRun = false,
+  runError = "",
+}: {
+  session: RecordValue;
+  run?: RecordValue;
+  runId?: string;
+  resolvingRun?: boolean;
+  runError?: string;
+}) {
+  const t = useTranslation();
+  const context = useClient();
+  const visible = usePanelVisible();
+  const id = useId();
+  const [source, setSource] = useState<ChangeSource>("git");
+  const [selection, setSelection] = useState("");
+  const workspace =
+    text(session.workspace_id) || (!session.id ? context.workspaceId : "");
+  const latestRun = runId || text(run.id) || text(session.active_run_id);
+  const identifier = source === "git" ? workspace : latestRun;
+  const overview = useChangeOverview(source, identifier, text(run.status));
   const copyId = text(session.working_copy_id);
-  const { api, notice, openAction } = useClient();
   const copy = useQuery(
     "getWorkingCopy",
     { path: { copy_id: copyId } },
-    !!copyId,
-  );
-  const proposals = useQuery(
-    "listChangeSets",
-    { path: { copy_id: copyId } },
-    !!copyId && copy.row.status === "ready",
-  );
-  const [selection, setSelection] = useState("");
-  const [fileId, setFileId] = useState("");
-  const [diff, setDiff] = useState("");
-  const latest = proposals.rows.at(-1);
-  const proposalId = selection || text(latest?.id);
-  const files = useQuery(
-    "listChangeFiles",
-    { path: { changeset_id: proposalId } },
-    !!proposalId,
+    source === "agent" && !!copyId && visible,
   );
   const selected =
-    files.rows.find((file) => file.id === fileId) || files.rows[0];
-  useEffect(() => {
-    setSelection("");
-    setFileId("");
-  }, [copyId]);
-  useEffect(() => {
-    setDiff("");
-    const artifactId = text(selected?.diff_artifact_id);
-    if (!artifactId) return;
-    let disposed = false;
-    void request("getArtifactContent", { path: { artifact_id: artifactId } })
-      .then((response) => {
-        if (!disposed && response.body_base64) {
-          const bytes = Uint8Array.from(atob(response.body_base64), (c) =>
-            c.charCodeAt(0),
-          );
-          setDiff(new TextDecoder().decode(bytes));
-        }
-      })
-      .catch((error) => notice(error.message));
-    return () => {
-      disposed = true;
-    };
-  }, [selected?.diff_artifact_id]);
-  const capture = () =>
-    openAction({
-      operation: "createChangeSet",
-      options: {
-        path: { copy_id: copyId },
-        headers: versionHeaders(copy.row, copy.response?.headers.etag),
-      },
-      initial: {},
-    });
-  if (!copyId)
-    return (
-      <Localized>
-        <div className="inspector-scroll">
-          <h3>No workspace</h3>
-          <p className="muted small">
-            This session has no workspace or file changes.
-          </p>
-        </div>
-      </Localized>
-    );
-  if (copy.row.status !== "ready" || copy.error)
-    return (
-      <div className="inspector-scroll">
-        <WorkingCopyNotice copyId={copyId} copy={copy.row} error={copy.error} />
+    overview.files.find(
+      (file) => `${source}:${identifier}:${changeFileKey(file)}` === selection,
+    ) ?? overview.files[0];
+  const waiting = source === "agent" && resolvingRun;
+  const error = overview.error?.message || (source === "agent" ? runError : "");
+  const empty = (title: string, description?: string) => (
+    <div className="changes-panel-empty">
+      <div className="changes-panel-empty-icon" aria-hidden="true">
+        <Glyph name="diff" size={26} />
       </div>
-    );
+      <h3>{t(title)}</h3>
+      {description && <p>{t(description)}</p>}
+    </div>
+  );
+
   return (
-    <Localized>
-      <section className="changes-panel">
+    <section className="changes-panel">
+      <div
+        className="change-source-tabs"
+        role="tablist"
+        aria-label={t("Change source")}
+      >
+        {(["git", "agent"] as const).map((value, index) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            id={`${id}-${value}`}
+            aria-controls={`${id}-panel`}
+            aria-selected={source === value}
+            tabIndex={source === value ? 0 : -1}
+            onClick={() => setSource(value)}
+            onKeyDown={(event) => {
+              if (
+                !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
+              )
+                return;
+              event.preventDefault();
+              const next =
+                event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - index;
+              setSource(next === 0 ? "git" : "agent");
+              const buttons =
+                event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                  "[role=tab]",
+                );
+              buttons?.[next]?.focus();
+            }}
+          >
+            <Glyph name={value === "git" ? "branch" : "files"} size={15} />
+            {t(value === "git" ? "Git workspace" : "Latest task")}
+          </button>
+        ))}
+      </div>
+      <div
+        className="change-source-panel"
+        role="tabpanel"
+        id={`${id}-panel`}
+        aria-labelledby={`${id}-${source}`}
+      >
         <header className="changes-panel-header">
           <div className="changes-panel-heading">
             <div className="changes-panel-title">
-              <h3>Workspace changes</h3>
-              <Badge>{files.rows.length}</Badge>
+              <h3>
+                {t(
+                  source === "git"
+                    ? "Uncommitted changes"
+                    : "Confirmed task changes",
+                )}
+              </h3>
+              {overview.loaded && <Badge>{number(overview.row.total)}</Badge>}
             </div>
-            <p>Files are saved directly to the workspace.</p>
+            <p>
+              {t(
+                source === "git"
+                  ? "Current workspace, including staged and untracked files."
+                  : "Recorded changes from this conversation's latest run.",
+              )}
+            </p>
+            {source === "git" && overview.row.state === "ready" && (
+              <p className="change-branch" data-no-i18n>
+                <Glyph name="branch" size={13} />
+                {text(overview.row.branch) || t("Detached HEAD")}
+                {!overview.row.head && <span>{t("No commits yet")}</span>}
+              </p>
+            )}
+            {source === "agent" && !!overview.row.status && (
+              <Badge>{t(text(overview.row.status))}</Badge>
+            )}
           </div>
-          <div className="changes-panel-actions">
-            <IconButton
-              icon="refresh"
-              label="Capture changes"
-              disabled={!copy.loaded}
-              onClick={capture}
-            />
-
-          </div>
+          <IconButton
+            icon="refresh"
+            label={t("Refresh changes")}
+            disabled={!context.connected || !identifier || overview.loading}
+            className={overview.loading ? "change-refresh-loading" : ""}
+            onClick={overview.refresh}
+          />
         </header>
-        {proposals.rows.length > 1 && (
-          <select
-            className="changes-panel-history"
-            aria-label="Change proposal"
-            value={proposalId}
-            onChange={(e) => {
-              setSelection(e.target.value);
-              setFileId("");
-            }}
-          >
-            {proposals.rows.map((p) => (
-              <option key={text(p.id)} value={text(p.id)}>
-                {text(p.created_at)} · {text(p.status)}
-              </option>
-            ))}
-          </select>
+        {source === "agent" && (
+          <WorkingCopyNotice
+            copyId={copyId}
+            copy={copy.row}
+            error={copy.error}
+          />
         )}
-        <div className="change-list">
-          {files.rows.map((file) => (
-            <button
-              key={text(file.id)}
-              className={selected?.id === file.id ? "selected" : ""}
-              onClick={() => setFileId(text(file.id))}
-            >
-              <Glyph name="file" size={16} />
-              <span>{text(file.path).split("/").pop()}</span>
-              <Badge>Recorded</Badge>
-            </button>
-          ))}
-        </div>
-        {selected ? (
+        {source === "agent" && number(overview.row.unknown_operations) > 0 && (
+          <p className="change-state-notice" role="status">
+            {t(
+              "Some operations have an unknown result. Only confirmed changes are listed.",
+            )}
+          </p>
+        )}
+        {source === "agent" && number(overview.row.active_operations) > 0 && (
+          <p className="change-state-notice" role="status">
+            {t(
+              "File operations are still running. Refresh to see newly confirmed changes.",
+            )}
+          </p>
+        )}
+        {!context.connected ? (
+          empty("Connect to CoreService to view changes.")
+        ) : waiting ? (
+          empty("Finding the latest task…")
+        ) : error ? (
+          <div className="change-state-notice" role="alert">
+            <p>{t(error)}</p>
+            <Button onClick={overview.refresh}>{t("Refresh changes")}</Button>
+          </div>
+        ) : !identifier ? (
+          empty(
+            source === "git"
+              ? "Select a workspace to view Git changes."
+              : "No task in this conversation yet.",
+          )
+        ) : !overview.loaded ? (
+          empty("Loading changes…")
+        ) : source === "git" && overview.row.state === "not_repository" ? (
+          empty(
+            "This workspace is not in a Git repository.",
+            "Task changes remain available without Git.",
+          )
+        ) : overview.files.length === 0 ? (
+          empty(
+            source === "git"
+              ? "Your working tree is clean."
+              : "No confirmed file changes in this task.",
+          )
+        ) : (
           <>
-            <div className="diff-header">
-              <Glyph name="file" size={15} />
-              <span>{text(selected.path)}</span>
-              <Badge>{text(selected.kind)}</Badge>
-            </div>
-            <div className="diff-code" aria-label="File diff">
-              {diff ? (
-                unifiedDiffLines(diff).map(
-                  ({ content: line, kind, number: lineNumber }, index) => {
-                    return (
-                      <div className={`code-line ${kind}`} key={index}>
-                        <span className="line-number">{lineNumber ?? ""}</span>
-                        <code
-                          className="hljs"
-                          dangerouslySetInnerHTML={{
-                            __html: highlightCode(
-                              line,
-                              kind === "context"
-                                ? "plaintext"
-                                : languageForPath(text(selected.path)),
-                            ),
-                          }}
-                        />
-                      </div>
-                    );
-                  },
-                )
-              ) : (
-                <div className="empty">
-                  <p>
-                    {selected.binary
-                      ? "Binary file"
-                      : "No text preview available."}
-                  </p>
-                  <p>{text(selected.diff_omitted_reason)}</p>
-                  {[selected.before_artifact_id, selected.after_artifact_id]
-                    .filter(Boolean)
-                    .map((id, index) => (
-                      <Button
-                        key={String(id)}
-                        icon="download"
-                        onClick={() =>
-                          void downloadFile(
-                            String(id),
-                            text(selected.path).split("/").pop() || "file",
-                          ).catch((error) => notice(error.message))
-                        }
-                      >
-                        {index === 0 ? "Download before" : "Download after"}
-                      </Button>
-                    ))}
-                </div>
+            <div className="change-file-list">
+              {(source === "git" ? groups : [{ area: "", label: "Files" }]).map(
+                (group) => {
+                  const files = overview.files.filter(
+                    (file) => source === "agent" || file.area === group.area,
+                  );
+                  if (!files.length) return null;
+                  return (
+                    <section
+                      className="change-file-group"
+                      key={group.area}
+                      aria-label={t(group.label)}
+                    >
+                      <h4>
+                        {t(group.label)}
+                        <span>{files.length}</span>
+                      </h4>
+                      {files.map((file) => (
+                        <button
+                          key={changeFileKey(file)}
+                          type="button"
+                          aria-label={
+                            source === "git"
+                              ? `${t(group.label)}: ${text(file.path)}`
+                              : text(file.path)
+                          }
+                          aria-pressed={
+                            selected &&
+                            changeFileKey(selected) === changeFileKey(file)
+                          }
+                          onClick={() =>
+                            setSelection(
+                              `${source}:${identifier}:${changeFileKey(file)}`,
+                            )
+                          }
+                        >
+                          <Glyph name="file" size={15} />
+                          <span className="change-file-path" data-no-i18n>
+                            {text(file.path)}
+                          </span>
+                          <span className="change-line-stats" data-no-i18n>
+                            {typeof file.added_lines === "number" &&
+                            typeof file.deleted_lines === "number" ? (
+                              <>
+                                <em>+{file.added_lines}</em>
+                                <b>-{file.deleted_lines}</b>
+                              </>
+                            ) : (
+                              <span>—</span>
+                            )}
+                          </span>
+                        </button>
+                      ))}
+                    </section>
+                  );
+                },
+              )}
+              {overview.moreError && (
+                <p className="change-state-notice" role="alert">
+                  {t(overview.moreError)}
+                </p>
+              )}
+              {overview.next !== undefined && (
+                <Button
+                  disabled={overview.moreLoading || overview.loading}
+                  onClick={() => void overview.loadMore()}
+                >
+                  {t(overview.moreLoading ? "Loading…" : "Load more changes")}
+                </Button>
               )}
             </div>
+            {selected && (
+              <FileChangeDetails
+                key={`${source}:${identifier}:${changeFileKey(selected)}`}
+                source={source}
+                identifier={identifier}
+                file={selected}
+                revision={text(overview.row.revision)}
+                observation={overview.data}
+                refreshing={overview.loading}
+                onRefresh={overview.refresh}
+              />
+            )}
           </>
-        ) : (
-          <div className="changes-panel-empty">
-            <div className="changes-panel-empty-icon" aria-hidden="true">
-              <Glyph name="diff" size={26} />
-            </div>
-            <h3>No changes captured.</h3>
-            <p>Capture a snapshot to review file differences.</p>
-            <Button primary icon="diff" onClick={capture}>
-              Capture changes
-            </Button>
-          </div>
         )}
-        {!!files.row.next_cursor && (
-          <Button
-            onClick={() =>
-              void api
-                .list("listChangeFiles", { path: { changeset_id: proposalId } })
-                .then((rows) =>
-                  api.set(
-                    "listChangeFiles",
-                    { path: { changeset_id: proposalId } },
-                    { ...files.row, items: rows, next_cursor: null },
-                  ),
-                )
-                .catch((error) => notice(error.message))
-            }
-          >
-            Load more
-          </Button>
-        )}
-
-      </section>
-    </Localized>
+      </div>
+    </section>
   );
 }

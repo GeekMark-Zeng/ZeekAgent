@@ -7,6 +7,8 @@ import stat
 import subprocess
 import tempfile
 from collections.abc import Callable, Iterator
+from configparser import ConfigParser
+from configparser import Error as ConfigError
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +21,34 @@ from zeekagent.persistence.workspace_capture import identity
 from zeekagent.persistence.workspace_git import CaptureControl
 
 MAX_OUTPUT_BYTES = 4 * 1024 * 1024
+
+
+def safe_core_settings(configuration: ConfigParser) -> str:
+    """Keep local text/stat semantics without enabling executable Git configuration."""
+    options = {
+        "autocrlf": {"true", "false", "input"},
+        "eol": {"lf", "crlf", "native"},
+        "filemode": {"true", "false"},
+        "ignorecase": {"true", "false"},
+    }
+    lines = ["[core]"]
+    for key, allowed in options.items():
+        if not configuration.has_option("core", key):
+            continue
+        raw = configuration.get("core", key)
+        value = "true" if raw is None else raw.strip().strip('"').lower()
+        value = {
+            "yes": "true",
+            "on": "true",
+            "1": "true",
+            "no": "false",
+            "off": "false",
+            "0": "false",
+        }.get(value, value)
+        if value not in allowed:
+            raise unavailable("A local Git text or file setting is unsupported.")
+        lines.append(f"{key} = {value}")
+    return "\n".join(lines) + "\n"
 
 
 def unavailable(message: str) -> ServiceError:
@@ -115,7 +145,12 @@ class GitReadView:
 
 
 def resolve_head(
-    directory: Path, common: Path, read: Callable[[Path, int], bytes], *, workspace: bool
+    directory: Path,
+    common: Path,
+    read: Callable[[Path, int], bytes],
+    *,
+    workspace: bool,
+    allow_unborn: bool = False,
 ) -> tuple[str, str]:
     value = read(directory / "HEAD", 1024).strip().decode("utf-8")
     branch = (
@@ -133,6 +168,8 @@ def resolve_head(
             continue
         packed = common / "packed-refs"
         if not packed.exists():
+            if allow_unborn and reference.startswith("refs/heads/"):
+                return "", branch
             raise unavailable("The Git branch has no available local commit.")
         value = next(
             (
@@ -142,12 +179,19 @@ def resolve_head(
             ),
             "",
         )
+        if not value and allow_unborn and reference.startswith("refs/heads/"):
+            return "", branch
     raise unavailable("Git symbolic references could not be resolved.")
 
 
 @contextmanager
 def isolated_view(
-    files: ReadOnlyFiles, control: CaptureControl, *, workspace: bool = False
+    files: ReadOnlyFiles,
+    control: CaptureControl,
+    *,
+    workspace: bool = False,
+    allow_unborn: bool = False,
+    preserve_local_settings: bool = False,
 ) -> Iterator[GitReadView]:
     control.check()
     files.target(".")
@@ -174,24 +218,56 @@ def isolated_view(
             raise unavailable("The Git worktree backlink does not match the directory.")
         common_data = observe(directory / "commondir", 4096)
         common = (directory / os.fsdecode(common_data.rstrip(b"\r\n"))).resolve()
-    head, branch = resolve_head(directory, common, observe, workspace=workspace)
-    index = observe(directory / "index", 32 * 1024 * 1024)
+    head, branch = resolve_head(
+        directory, common, observe, workspace=workspace, allow_unborn=allow_unborn
+    )
+    object_format = "sha256" if len(head) == 64 else "sha1"
+    configuration = ConfigParser(
+        interpolation=None, strict=False, allow_no_value=True, inline_comment_prefixes=("#", ";")
+    )
+    if not head or preserve_local_settings:
+        try:
+            configuration.read_string(observe(common / "config", 1024 * 1024).decode("utf-8"))
+        except (ConfigError, UnicodeError, AttributeError) as error:
+            raise unavailable("Local Git configuration could not be read.") from error
+    if not head:
+        object_format = configuration.get("extensions", "objectformat", fallback="sha1")
+        object_format = object_format.strip().strip('"').lower()
+        if object_format not in {"sha1", "sha256"}:
+            raise unavailable("Git object format is unsupported.")
+    try:
+        index = observe(directory / "index", 32 * 1024 * 1024)
+    except FileNotFoundError:
+        if not allow_unborn:
+            raise
+        index = None
     binary = resolve_git(control)
     with tempfile.TemporaryDirectory(prefix="zeek-git-read-") as temporary:
         private = Path(temporary)
         (private / "objects").mkdir()
         (private / "refs").mkdir()
-        (private / "HEAD").write_text(head + "\n", encoding="ascii")
-        (private / "index").write_bytes(index)
+        (private / "HEAD").write_text(
+            head + "\n" if head else "ref: refs/heads/unborn\n", encoding="ascii"
+        )
+        if index is not None:
+            (private / "index").write_bytes(index)
         config = (
-            "[core]\nrepositoryFormatVersion = " + ("1" if len(head) == 64 else "0") + "\n"
+            "[core]\nrepositoryFormatVersion = "
+            + ("1" if object_format == "sha256" else "0")
+            + "\n"
             "bare = false\nfileMode = " + ("false" if os.name == "nt" else "true") + "\n"
             "fsmonitor = false\nautocrlf = false\nattributesFile = " + json.dumps(os.devnull) + "\n"
             "[diff]\nrenames = false\n[log]\nshowSignature = false\n"
             "[protocol]\nallow = never\n"
         )
-        if len(head) == 64:
+        if object_format == "sha256":
             config += "[extensions]\nobjectFormat = sha256\n"
+        if preserve_local_settings:
+            config += safe_core_settings(configuration)
+            exclude = common / "info" / "exclude"
+            if exclude.exists():
+                (private / "info").mkdir()
+                (private / "info" / "exclude").write_bytes(observe(exclude, 1024 * 1024))
         (private / "config").write_text(config, encoding="utf-8")
         if (common / "shallow").exists():
             (private / "shallow").write_bytes(metadata_bytes(common / "shallow", 1024 * 1024))
@@ -216,10 +292,17 @@ def isolated_view(
         )
         yield GitReadView(files.root, private, head, environment, binary, branch)
         files.target(".")
-        if resolve_head(directory, common, metadata_bytes, workspace=workspace) != (
-            head,
-            branch,
-        ) or any(metadata_bytes(path, limit) != data for path, (data, limit) in observed.items()):
+        if (
+            resolve_head(
+                directory, common, metadata_bytes, workspace=workspace, allow_unborn=allow_unborn
+            )
+            != (
+                head,
+                branch,
+            )
+            or any(metadata_bytes(path, limit) != data for path, (data, limit) in observed.items())
+            or (index is None and (directory / "index").exists())
+        ):
             raise ServiceError(
                 ErrorCode.MERGE_CONFLICT, "Git metadata changed during the read; retry.", 409
             )
