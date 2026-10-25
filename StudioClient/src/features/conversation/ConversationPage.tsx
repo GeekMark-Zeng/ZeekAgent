@@ -14,7 +14,6 @@ import { record, text, number, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
 import { Localized, useTranslation } from "../../i18n";
-import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
 import { Composer } from "./Composer";
 import { ConversationTranscript } from "./ConversationTranscript";
 import { ConversationViewport } from "./ConversationViewport";
@@ -421,9 +420,7 @@ function SessionConversation({
                               Give your agent a task. Follow the work and review
                               every change.
                             </p>
-                            {(connecting ||
-                              !connected ||
-                              !selectedSessionId) && (
+                            {(connecting || !connected) && (
                               <div className="welcome-actions">
                                 {connecting ? (
                                   <div
@@ -434,8 +431,6 @@ function SessionConversation({
                                     <ActivityIndicator />
                                     <span>Connecting…</span>
                                   </div>
-                                ) : connected ? (
-                                  <OpenWorkspaceButton primary />
                                 ) : (
                                   <Button
                                     primary

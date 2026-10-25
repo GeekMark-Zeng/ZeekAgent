@@ -12,7 +12,7 @@ export function TextSizeSettings() {
         <div className="text-size-heading">
           <label htmlFor={id}>UI text size</label>
           <output htmlFor={id} data-no-i18n>
-            {Number(preferences.uiFontSize.toFixed(2))} px
+            {preferences.uiFontSize} px
           </output>
           <button
             type="button"
@@ -29,12 +29,12 @@ export function TextSizeSettings() {
           type="range"
           min={uiTextSize.min}
           max={uiTextSize.max}
-          step="any"
+          step="1"
           value={preferences.uiFontSize}
           onChange={(event) =>
             updatePreferences({ uiFontSize: event.target.valueAsNumber })
           }
-          aria-valuetext={`${Number(preferences.uiFontSize.toFixed(2))} px`}
+          aria-valuetext={`${preferences.uiFontSize} px`}
         />
         <div className="text-size-limits" aria-hidden="true" data-no-i18n>
           <span>{uiTextSize.min} px</span>

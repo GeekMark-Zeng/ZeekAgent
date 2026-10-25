@@ -1,16 +1,9 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ConversationPage } from "../src/features/conversation/ConversationPage";
 import { PreferencesProvider } from "../src/preferences";
-import { openWorkspace } from "../src/features/workspaces/open-workspace";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
 vi.mock("../src/bridge/channel-client", () => ({
@@ -19,9 +12,6 @@ vi.mock("../src/bridge/channel-client", () => ({
     headers: {},
     data: { items: [] },
   })),
-}));
-vi.mock("../src/features/workspaces/open-workspace", () => ({
-  openWorkspace: vi.fn(),
 }));
 vi.mock("../src/features/docking/DockLayout", () => ({
   DockLayout: ({ panels }: { panels: { conversation: ReactNode } }) =>
@@ -102,17 +92,19 @@ it("opens connection settings when disconnected", () => {
   expect(context.setShowConnection).toHaveBeenCalledWith(true);
 });
 
-it("replaces connection progress with the working folder action once ready", async () => {
-  const { context, update } = setup({ connecting: true });
-  expect(screen.getByRole("status")).toBeTruthy();
-  update({ connected: true, connecting: false });
-  expect(screen.queryByRole("status")).toBeNull();
-  vi.mocked(openWorkspace).mockResolvedValue({ id: "opened-workspace" });
-  fireEvent.click(screen.getByRole("button", { name: "Open folder" }));
-  await waitFor(() =>
-    expect(context.selectWorkspace).toHaveBeenCalledWith("opened-workspace"),
-  );
-});
+it.each(["", "workspace-1"])(
+  "shows only the welcome content once connected (workspace: %s)",
+  (workspaceId) => {
+    const { update } = setup({ connecting: true, workspaceId });
+    expect(screen.getByRole("status")).toBeTruthy();
+    update({ connected: true, connecting: false });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "What are we building?" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open folder" })).toBeNull();
+  },
+);
 
 it("restores connection settings after connection failure", () => {
   const { context, update } = setup({ connecting: true });

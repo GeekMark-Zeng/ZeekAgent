@@ -190,18 +190,18 @@ it("rejects malformed saved system font identifiers while preserving legacy pres
   });
 });
 
-it("applies and restores a continuously adjustable UI text size without changing font families", () => {
+it("adjusts and restores the UI text size in whole pixels without changing font families", () => {
   const view = show();
   const slider = screen.getByRole("slider", { name: "UI text size" });
-  expect(slider.getAttribute("step")).toBe("any");
-  fireEvent.change(slider, { target: { value: "17.35" } });
+  expect(slider.getAttribute("step")).toBe("1");
+  fireEvent.change(slider, { target: { value: "17" } });
   expect(
     document.documentElement.style.getPropertyValue("--ui-font-size"),
-  ).toBe("17.35px");
+  ).toBe("17px");
   expect(
     JSON.parse(localStorage.getItem("zeek-studio-appearance")!),
   ).toMatchObject({
-    uiFontSize: 17.35,
+    uiFontSize: 17,
     uiFont: "system",
     codeFont: "jetbrains",
   });
@@ -210,11 +210,29 @@ it("applies and restores a continuously adjustable UI text size without changing
   expect(
     (screen.getByRole("slider", { name: "UI text size" }) as HTMLInputElement)
       .value,
-  ).toBe("17.35");
+  ).toBe("17");
   fireEvent.click(screen.getByRole("button", { name: "Reset text size" }));
   expect(
     document.documentElement.style.getPropertyValue("--ui-font-size"),
   ).toBe("14px");
+});
+
+it("rounds a previously saved fractional text size before displaying and persisting it", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en", uiFontSize: 17.65 }),
+  );
+  show();
+  expect(
+    (screen.getByRole("slider", { name: "UI text size" }) as HTMLInputElement)
+      .value,
+  ).toBe("18");
+  expect(
+    document.documentElement.style.getPropertyValue("--ui-font-size"),
+  ).toBe("18px");
+  expect(
+    JSON.parse(localStorage.getItem("zeek-studio-appearance")!).uiFontSize,
+  ).toBe(18);
 });
 
 it("normalizes invalid saved text sizes and clamps finite values to the accessible range", () => {

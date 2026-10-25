@@ -698,6 +698,11 @@ details p {
   gap: 8px;
 }
 .welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  width: 100%;
   padding: 50px 22px;
   max-width: 560px;
   margin: auto;
@@ -710,7 +715,7 @@ details p {
   font-size: calc(25rem / 14);
 }
 .welcome p {
-  margin: 17px 0 30px;
+  margin: 17px 0 0;
   font-size: calc(13rem / 14);
   color: var(--muted);
 }

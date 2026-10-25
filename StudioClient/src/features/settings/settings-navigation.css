@@ -13,7 +13,7 @@
   padding: 8px 0 20px;
 }
 .settings-search {
-  margin-inline-end: calc(var(--scrollbar-width) + var(--list-scroll-gap));
+  margin-inline: calc(var(--scrollbar-width) + var(--list-scroll-gap));
   display: flex;
   align-items: center;
   gap: 8px;
@@ -64,6 +64,8 @@
   overflow: auto;
   overscroll-behavior: contain;
   gap: 4px;
+  scrollbar-gutter: stable both-edges;
+  padding-inline-start: var(--list-scroll-gap);
 }
 .settings-category {
   display: flex;

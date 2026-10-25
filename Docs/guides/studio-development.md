@@ -9,7 +9,7 @@ reviewed: 2026-10-25
 
 设置页采用常驻的纵向分类与本地内容搜索，默认主题跟随系统。侧栏、草稿保存、响应式布局及键盘规则见[设置导航与外观](../implementation/studio-client/settings-navigation.md)。
 
-会话列表上方的搜索按钮统一查询标题和消息内容，字号可在常规设置中连续调整；入口、分页与取消保护见[会话搜索与整体字号](../implementation/studio-client/conversation-search-and-typography.md)。
+会话列表上方的搜索按钮统一查询标题和消息内容，字号可在常规设置中拖动滑杆按整数像素调整；入口、分页与取消保护见[会话搜索与整体字号](../implementation/studio-client/conversation-search-and-typography.md)。
 
 ## 开发启动
 

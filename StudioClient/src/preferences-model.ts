@@ -69,7 +69,10 @@ export function normalizePreferences(
     language: value?.language === "en" ? "en" : "zh-CN",
     uiFontSize:
       typeof value?.uiFontSize === "number" && Number.isFinite(value.uiFontSize)
-        ? Math.min(uiTextSize.max, Math.max(uiTextSize.min, value.uiFontSize))
+        ? Math.min(
+            uiTextSize.max,
+            Math.max(uiTextSize.min, Math.round(value.uiFontSize)),
+          )
         : uiTextSize.default,
     uiFont:
       value?.uiFont &&
