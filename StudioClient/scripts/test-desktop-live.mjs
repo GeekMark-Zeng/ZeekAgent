@@ -13,6 +13,7 @@ const child = spawn(
     ...(files.length
       ? files
       : [
+          "tests/desktop-development-live.test.ts",
           "tests/desktop-service-live.test.ts",
           "tests/desktop-monitor.test.ts",
           "tests/desktop-workflows-live.test.ts",

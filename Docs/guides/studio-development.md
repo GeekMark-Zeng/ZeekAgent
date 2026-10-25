@@ -56,6 +56,8 @@ Electron 45 将运行时安装作为显式步骤。下载失败时检查网络/�
 
 React/CSS 修改由 Vite 热更新；main/preload 修改后结束主进程调试并重新 F5，前置任务会重建带 sourcemap 的输出。主进程停在创建窗口之前时，界面尚不存在；先继续主进程，若界面附加超时，再手动运行 `Studio: Attach renderer`。
 
+开发页面沿用宿主 CSP，禁止任意内联脚本。React 的 HTML 注入钩子安排在 Vite 内置处理之前，使 Fast Refresh 初始化脚本被 Vite 代理为同源外部模块，避免出现 `@vitejs/plugin-react can't detect preamble` 和白屏；不增加脚本 `unsafe-inline`，不关闭沙箱。修改 Vite 配置后重新启动调试；若仍保留旧后台任务，先终止 `Studio: Vite` 再 F5。
+
 结束联合调试会同时结束附加的 renderer 会话。Vite 是独立后台任务，可在再次调试时复用；全部结束后，通过“终端 → 终止任务”选择 `Studio: Vite` 释放 1420 端口。需要让服务执行正常停服流程时，先关闭客户端窗口。
 
 ### Python 服务断点与可选扩展
@@ -103,7 +105,7 @@ npm run docs:index
 npm run check:docs
 ```
 
-`test:desktop-live` 使用临时 profile 和本机协议模型，检查真实服务/工作流/恢复；不等于外部 Provider 质量验收。实际 Provider、SDK 联网安装、原生对话框、像素与安装升级需要单独记录。`test:windows-icon` 需要先生成发行目录。
+`test:desktop-live` 使用临时 profile 和本机协议模型，检查真实服务/工作流/恢复；同时验证实际开发入口在 CSP 下能够渲染，确保渲染进程仍处于 OS 沙箱且页面不能访问 Node。仅运行该项可用 `npm run test:desktop-live -- tests/desktop-development-live.test.ts`。已有的本项目 Vite 服务会复用，测试只关闭自己启动的服务，不等于外部 Provider 质量验收。实际 Provider、SDK 联网安装、原生对话框、像素与安装升级需要单独记录。`test:windows-icon` 需要先生成发行目录。
 
 Windows 安装器通过 `build-resources/installer.nsh` 声明长路径支持，避免随包浏览器资源超过 260 字符时覆盖升级失败；不修改 Windows 系统策略。自定义很长的安装目录仍需所在系统已允许 Win32 长路径，否则选用较短目录。该行为与 NSIS 的 [ManifestLongPathAware](https://nsis.sourceforge.io/Docs/Chapter4.html) 和 Windows 的[长路径条件](https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation)一致。设置 `ELECTRON_BUILDER_NSIS_DIR` 为官方 NSIS bundle 根目录后，可运行 `npm run test:installer` 验证含中文的长路径重命名；未配置编译器时该用例显式跳过。
 

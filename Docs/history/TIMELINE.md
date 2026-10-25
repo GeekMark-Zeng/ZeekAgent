@@ -196,3 +196,7 @@ CoreService源码从src/zeekagent扁平化到src，通过构建映射保留逻�
 ## 2026-10-25：代码行宽整理
 
 在用户级 AGENTS.md 写入尽量 120 列的要求，对扫描发现的 42 个文件作纯格式整理，消除 256 行超宽写法，保留程序结构、字面量与生成一致性。共 101 项相关测试通过、1 项按环境跳过，构建和真实客户端启动检查通过，不运行无关全量套件，见[验证记录](../verification/studio-client/source-line-width-2026-10-25.md)。
+
+## 2026-10-25：修复 VS Code 开发白屏
+
+真实 Electron 开发回归确认 React 内联初始化与 CSP 冲突。将 HTML 注入前置，交由 Vite 内置外部模块代理，保留安全策略和既有启动配置。真实渲染、沙箱／无 Node 及 11 项边界回归通过，生产构建通过，详见[开发入口验证](../verification/studio-client/vscode-development-startup-2026-10-25.md)。

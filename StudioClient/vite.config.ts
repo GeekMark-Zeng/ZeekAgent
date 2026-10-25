@@ -2,15 +2,33 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import operations from "./src/contracts/operations.json";
 
+const reactPlugins = react();
+for (const plugin of reactPlugins) {
+  const transform = plugin.transformIndexHtml;
+  if (!transform) continue;
+  const handler =
+    typeof transform === "function"
+      ? transform
+      : "handler" in transform
+        ? transform.handler
+        : transform.transform;
+  // Let Vite externalize the refresh preamble before the desktop CSP applies.
+  plugin.transformIndexHtml = { order: "pre", handler };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: reactPlugins,
   clearScreen: false,
   server: {
     host: "localhost",
     port: 1420,
     strictPort: true,
     watch: {
-      ignored: ["**/desktop/**", "**/dist-desktop/**", "**/desktop-resources/**"],
+      ignored: [
+        "**/desktop/**",
+        "**/dist-desktop/**",
+        "**/desktop-resources/**",
+      ],
     },
   },
   envPrefix: ["VITE_"],
