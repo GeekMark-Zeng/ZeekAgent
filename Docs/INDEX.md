@@ -79,7 +79,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 | [Studio 开发、运行与故障处理](guides/development.md) | expired | 2026-10-18 | 5b695ba25bec |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-23 | f700337244fd |
 | [Studio 使用指南](guides/studio-client.md) | expired | 2026-10-15 | 2d7fc214cad0 |
-| [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-10-25 | ffba74cbbd7c |
+| [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-10-25 | c7a61305ce8d |
 
 ## history
 
@@ -408,7 +408,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 | [复杂长任务、压缩与 steer 实测](verification/studio-client/context-long-task-2026-10-23.md) | current | 2026-10-23 | 0ee1d32dd37a |
 | [会话窗口与复杂 Coding 产品交付验收](verification/studio-client/context-quality-2026-10-23.md) | current | 2026-10-23 | e0f7f4b68b49 |
 | [会话标题、加载与时间线验收](verification/studio-client/conversation-presentation-2026-10-25.md) | current | 2026-10-25 | 3409167e7730 |
-| [Electron 迁移实施与验收记录](verification/studio-client/electron-migration-2026-10-25.md) | planned | 2026-10-25 | bcd8a45398ba |
+| [Electron 迁移实施与验收记录](verification/studio-client/electron-migration-2026-10-25.md) | planned | 2026-10-25 | b37318691c34 |
 | [任务交付展示验收记录](verification/studio-client/execution-delivery-2026-10-22.md) | historical | 2026-10-22 | 7f2bc9f0e669 |
 | [main 分支整体构建与运行验证](verification/studio-client/main-build-verification.md) | historical | 2026-10-13 | 15702c58debe |
 | [复杂平台游戏真实任务：2026-10-23](verification/studio-client/mario-1-1-2026-10-23.md) | current | 2026-10-23 | 01610aa9e359 |
