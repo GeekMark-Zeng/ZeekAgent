@@ -63,16 +63,20 @@ export function ConversationPage({
     workspaceId: string;
     key: string;
     scope: string;
+    revision: number;
   }>();
   useSessionTitleJob(selectedSessionId, true);
   // Preserve the composer while a draft becomes a session, but never reuse
   // that session's component state when returning to an empty conversation.
   const draftScope = `${endpoint}:${draftKey}:${promoted?.id || ""}`;
+  // Leaving an explicitly bound draft must not recreate its original key.
+  const workspaceRevision =
+    workspaceDraft?.scope === draftScope ? workspaceDraft.revision : 0;
   const blankKey =
     workspaceDraft?.scope === draftScope &&
     workspaceDraft.workspaceId === workspaceId
       ? workspaceDraft.key
-      : `draft:${endpoint}:${workspaceId}:${draftKey}:${promoted?.id || ""}`;
+      : `draft:${endpoint}:${workspaceId}:${draftKey}:${promoted?.id || ""}:${workspaceRevision}`;
   const viewKey = selectedSessionId
     ? promoted?.id === selectedSessionId
       ? promoted.key
@@ -99,11 +103,13 @@ export function ConversationPage({
       onContextViewChange={onContextViewChange}
       onWorkspaceSelected={(id) => {
         if (!selectedSessionId)
-          setWorkspaceDraft({
+          setWorkspaceDraft((previous) => ({
             workspaceId: id,
             key: viewKey,
             scope: draftScope,
-          });
+            revision:
+              previous?.scope === draftScope ? previous.revision + 1 : 1,
+          }));
         selectWorkspace(id);
       }}
       onSessionCreated={(created) => {

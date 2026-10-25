@@ -152,6 +152,9 @@ async function setup(
           </button>
           <output>{id || "blank"}</output>
           <button onClick={() => setId("")}>Return to blank</button>
+          <button onClick={() => setWorkspaceId("")}>
+            Show all workspaces
+          </button>
           <ConversationPage draftKey={draft} />
         </ClientTestContext>
       </PreferencesProvider>
@@ -195,6 +198,39 @@ it("preserves selected draft permissions and the composer when choosing its firs
     permission_level: "full",
     input: { content_blocks: [{ type: "text", text: "Fix the build" }] },
   });
+});
+
+it("clears the draft workspace when the sidebar returns to all workspaces", async () => {
+  await setup(undefined, "");
+  const input = screen.getByRole("textbox", {
+    name: "Message",
+  }) as HTMLTextAreaElement;
+  fireEvent.click(input);
+  const choice = await screen.findByRole("option", { name: /ZeekTest/ });
+  await waitFor(() =>
+    expect((choice as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(choice);
+  await waitFor(() => expect(input.readOnly).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "Show all workspaces" }));
+  const current = screen.getByRole("textbox", {
+    name: "Message",
+  }) as HTMLTextAreaElement;
+  expect(current.readOnly).toBe(true);
+  expect(current.placeholder).toBe("Select a workspace to start…");
+  fireEvent.click(current);
+  const nextChoice = await screen.findByRole("option", { name: /ZeekTest/ });
+  await waitFor(() =>
+    expect((nextChoice as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(nextChoice);
+  await waitFor(() => expect(current.readOnly).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "Show all workspaces" }));
+  expect(
+    (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)
+      .readOnly,
+  ).toBe(true);
+  expect(calls("createSessionFromMessage")).toHaveLength(0);
 });
 
 it("shows the first message and animated submission state while session admission is pending", async () => {
