@@ -324,7 +324,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [microVM 沙箱后续支持规划](roadmap/microvm-sandbox.md) | expired | 2026-10-13 | 84dd6370eef2 |
-| [StudioClient 迁移至 Electron 与 TypeScript 的技术方案](roadmap/studio-electron-typescript-migration.md) | planned | 2026-10-25 | 6151a51e620a |
+| [StudioClient 迁移至 Electron 与 TypeScript 的技术方案](roadmap/studio-electron-typescript-migration.md) | planned | 2026-10-25 | ae5ee13eb602 |
 
 ## verification
 
@@ -408,7 +408,7 @@ Source documents: 268. SHA-256 values use LF-normalized content.
 | [复杂长任务、压缩与 steer 实测](verification/studio-client/context-long-task-2026-10-23.md) | current | 2026-10-23 | 0ee1d32dd37a |
 | [会话窗口与复杂 Coding 产品交付验收](verification/studio-client/context-quality-2026-10-23.md) | current | 2026-10-23 | e0f7f4b68b49 |
 | [会话标题、加载与时间线验收](verification/studio-client/conversation-presentation-2026-10-25.md) | current | 2026-10-25 | 3409167e7730 |
-| [Electron 迁移实施与验收记录](verification/studio-client/electron-migration-2026-10-25.md) | planned | 2026-10-25 | b37318691c34 |
+| [Electron 迁移实施与验收记录](verification/studio-client/electron-migration-2026-10-25.md) | planned | 2026-10-25 | 88c2c52ca2bd |
 | [任务交付展示验收记录](verification/studio-client/execution-delivery-2026-10-22.md) | historical | 2026-10-22 | 7f2bc9f0e669 |
 | [main 分支整体构建与运行验证](verification/studio-client/main-build-verification.md) | historical | 2026-10-13 | 15702c58debe |
 | [复杂平台游戏真实任务：2026-10-23](verification/studio-client/mario-1-1-2026-10-23.md) | current | 2026-10-23 | 01610aa9e359 |
