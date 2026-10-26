@@ -29,6 +29,7 @@ import {
   CaretRight,
   Check,
   CheckCircle,
+  ChatCircle,
   ChatCircleText,
   ChatsCircle,
   Clock,
@@ -77,9 +78,27 @@ import {
   Warning,
   X,
   type Icon,
+  type IconProps,
   type IconWeight,
 } from "@phosphor-icons/react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+
+const NewSessionIcon = forwardRef<SVGSVGElement, IconProps>(
+  function NewSessionIcon(props, ref) {
+    return (
+      <ChatCircle {...props} ref={ref} weight="regular">
+        <path
+          d="M96 128h64m-32-32v64"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={16}
+          strokeLinecap="round"
+        />
+      </ChatCircle>
+    );
+  },
+);
+
 export const icons = {
   archive: Archive,
   unarchive: ArrowUUpLeft,
@@ -110,6 +129,7 @@ export const icons = {
   check: Check,
   success: CheckCircle,
   chat: ChatCircleText,
+  newSession: NewSessionIcon,
   sessions: ChatsCircle,
   clock: Clock,
   history: ClockCounterClockwise,

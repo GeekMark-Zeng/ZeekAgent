@@ -266,10 +266,24 @@ button svg {
   font-size: calc(12rem / 14);
   color: var(--muted);
 }
-.new-session {
-  justify-content: center;
+.button.new-session {
+  justify-content: flex-start;
+  gap: 9px;
   margin: 12px 0;
   height: 37px;
+  padding: 7px 11px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.button.new-session:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--hover);
+  color: var(--text);
+}
+.button.new-session:active:not(:disabled) {
+  background: var(--blue-soft);
+  color: var(--blue);
 }
 kbd {
   font-size: calc(10rem / 14);
@@ -390,13 +404,6 @@ kbd {
   margin-left: auto;
   color: var(--faint);
   font-size: calc(10rem / 14);
-}
-.tree-link {
-  margin-top: 20px;
-  color: var(--muted);
-}
-.tree-link > svg:last-child {
-  margin-left: auto;
 }
 .explorer-note {
   font-size: calc(11rem / 14);

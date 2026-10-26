@@ -48,10 +48,15 @@ it("keeps home and sidebar actions in the global header while navigation remains
   const toggle = header.getByRole("button", {
     name: "Toggle session explorer",
   });
+  const expandedArtwork = toggle.querySelector("svg")!.innerHTML;
   fireEvent.click(toggle);
   expect(screen.queryByRole("complementary")).toBeNull();
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(toggle.querySelector("svg")!.innerHTML).not.toBe(expandedArtwork);
   fireEvent.click(toggle);
   expect(screen.getByRole("complementary")).toBeTruthy();
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(toggle.querySelector("svg")!.innerHTML).toBe(expandedArtwork);
   fireEvent.click(home);
   expect(context.navigate).toHaveBeenCalledWith("sessions");
   const navigation = within(
@@ -82,6 +87,30 @@ it("keeps the bottom frame free of service status controls", () => {
   expect(
     screen.queryByText(/Closing Studio stops its built-in service\./),
   ).toBeNull();
+});
+
+it("does not offer the session tree in workspace navigation", () => {
+  show();
+  expect(screen.queryByRole("button", { name: "Session tree" })).toBeNull();
+});
+
+it("labels the sidebar workspace list as workspaces", () => {
+  show();
+  const explorer = within(screen.getByRole("complementary"));
+  expect(explorer.getByText("Workspaces", { exact: true })).toBeTruthy();
+});
+
+it("keeps search available without displaying its keyboard shortcut", () => {
+  const { context } = show();
+  const explorer = within(screen.getByRole("complementary"));
+  const search = explorer.getByRole("button", { name: "Search conversations" });
+  expect(search.textContent).toBe("Search");
+  fireEvent.click(search);
+  expect(context.openAction).toHaveBeenLastCalledWith({
+    operation: "searchMessages",
+  });
+  fireEvent.keyDown(window, { ctrlKey: true, key: "k" });
+  expect(context.openAction).toHaveBeenCalledTimes(2);
 });
 
 it("marks the active navigation page and changes its icon artwork when selected", () => {

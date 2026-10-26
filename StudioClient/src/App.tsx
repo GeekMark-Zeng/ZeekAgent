@@ -151,6 +151,7 @@ export default function App() {
                 icon="sidebar"
                 label="Toggle session explorer"
                 aria-expanded={explorer.visible}
+                iconWeight={explorer.visible ? "fill" : "regular"}
                 aria-controls="session-explorer"
                 onClick={explorer.toggle}
               />
@@ -269,8 +270,8 @@ export default function App() {
                   <LoadMore operation="listWorkspaces" data={workspaces.data} />
                 </div>
                 <Button
-                  primary
-                  icon="plus"
+                  icon="newSession"
+                  iconOnly={false}
                   className="new-session"
                   onClick={() => startSessionDraft(recentWorkspaceId)}
                   disabled={
@@ -302,22 +303,7 @@ export default function App() {
                     </div>
                   </>
                 ) : (
-                  <>
-                    <SessionNavigation workspaces={workspaces.rows} />
-                    <button
-                      className="explorer-nav tree-link"
-                      onClick={() =>
-                        openAction({
-                          operation: "getSessionTree",
-                          options: { path: { session_id: selectedSessionId } },
-                        })
-                      }
-                    >
-                      <Glyph name="fork" />
-                      Session tree
-                      <Glyph name="chevron" size={14} />
-                    </button>
-                  </>
+                  <SessionNavigation workspaces={workspaces.rows} />
                 )}
               </>
             )}

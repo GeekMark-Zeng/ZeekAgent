@@ -105,7 +105,7 @@ export function SessionNavigation({
     <Localized>
       {!archived && (
         <div className="session-navigation-heading">
-          <span>Sessions</span>
+          <span>Workspaces</span>
           <button
             type="button"
             aria-label="Search conversations"
@@ -113,7 +113,6 @@ export function SessionNavigation({
           >
             <Glyph name="search" size={15} />
             <span>Search</span>
-            <kbd>Ctrl K</kbd>
           </button>
         </div>
       )}

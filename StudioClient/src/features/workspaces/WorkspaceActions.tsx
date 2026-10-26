@@ -76,7 +76,7 @@ export function WorkspaceActions({
   return (
     <div className={className} aria-busy={pending}>
       <IconButton
-        icon="plus"
+        icon="newSession"
         label="New session in workspace"
         disabled={unavailable || !!workspace.archived || !!workspace.deleted_at}
         onClick={() => client.startSessionDraft(path.workspace_id)}
