@@ -220,3 +220,7 @@ CoreService源码从src/zeekagent扁平化到src，通过构建映射保留逻�
 ## 2026-10-26：新建会话默认工作区
 
 新建会话默认使用当前／最近有效工作区，两个入口共用独立草稿身份。工作区行只保留新建、归档／恢复及更多，重命名和删除收进菜单。54 项定向、完整前端 866 项及真实客户端验证通过，未修改服务端、开发数据库或 ZeekTest 文件，见[验收](../verification/studio-client/workspace-session-controls-2026-10-26.md)。
+
+## 2026-10-26：圆角面板标签
+
+对话、工具与子 Agent 页签改为默认融合、悬停圆角描边、选中与内容区连通的外观。仅修改 CSS，保留全部原交互。构建及深浅主题、键盘和窄窗 Computer Use 通过，未重复运行同批完整套件，见[验收](../verification/studio-client/rounded-panel-tabs-2026-10-26.md)。

@@ -10,11 +10,11 @@
   height: 100%;
   --dv-overlay-z-index: 999;
   --dv-group-view-background-color: var(--base);
-  --dv-tabs-and-actions-container-background-color: var(--base);
-  --dv-activegroup-visiblepanel-tab-background-color: var(--surface);
-  --dv-activegroup-hiddenpanel-tab-background-color: var(--base);
-  --dv-inactivegroup-visiblepanel-tab-background-color: var(--surface);
-  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--base);
+  --dv-tabs-and-actions-container-background-color: var(--surface);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--base);
+  --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--base);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
   --dv-activegroup-visiblepanel-tab-color: var(--blue);
   --dv-inactivegroup-visiblepanel-tab-color: var(--blue);
   --dv-activegroup-hiddenpanel-tab-color: var(--muted);
@@ -43,10 +43,11 @@
   --dv-border-radius: 8px;
 }
 .dockview-theme-studio .dv-tabs-and-actions-container {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 0;
+  box-shadow: inset 0 -1px var(--line);
 }
 .dockview-theme-studio .dv-tabs-and-actions-container .dv-scrollbar-horizontal {
-  /* The overflow menu exposes hidden tabs without covering the active underline. */
+  /* Hidden tabs remain accessible through the overflow menu. */
   display: none;
 }
 .dockview-theme-studio .dv-right-actions-container > .dv-react-part {
@@ -55,6 +56,22 @@
 }
 .dockview-theme-studio .dv-tabs-container .dv-tab {
   padding: 0;
+  margin: 4px 2px 3px;
+  height: calc(100% - 7px);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.dockview-theme-studio .dv-tabs-container .dv-tab:hover {
+  border-color: var(--line);
+}
+.dockview-theme-studio
+  .dv-tabs-container
+  .dv-active-tab:not(:has([data-main-selected="false"])) {
+  height: calc(100% - 4px);
+  margin-bottom: 0;
+  border-color: var(--line);
+  border-bottom-color: transparent;
+  border-radius: 8px 8px 0 0;
 }
 .dockview-theme-studio .dv-tabs-container .studio-dock-tab {
   min-width: 120px;
@@ -106,7 +123,7 @@
   height: 12px;
 }
 .dockview-theme-studio .dv-active-tab {
-  box-shadow: inset 0 -2px var(--blue);
+  box-shadow: none;
 }
 .dockview-theme-studio .dv-tab:focus-visible {
   outline: 1px solid var(--blue);
