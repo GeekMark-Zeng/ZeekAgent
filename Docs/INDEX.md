@@ -85,7 +85,7 @@ Source documents: 287. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [从最初设计到当前实现的演进时间线](history/TIMELINE.md) | expired | 2026-10-18 | d0212dee5b0d |
+| [从最初设计到当前实现的演进时间线](history/TIMELINE.md) | expired | 2026-10-18 | 9ef04b4d5fea |
 
 ## history/contracts
 
@@ -231,7 +231,7 @@ Source documents: 287. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 7f5062c2a6ef |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 579a23ba602f |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -275,7 +275,7 @@ Source documents: 287. SHA-256 values use LF-normalized content.
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | df34cac17131 |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-10-26 | 4535070013b8 |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-25 | 6d785842f8ef |
-| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | 25d15d159374 |
+| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | c21e5f6c208a |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-10-26 | d7cc36ef22e7 |
 | [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-10-26 | d344a5a1fb57 |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-10-26 | a228850a2c21 |
@@ -429,7 +429,7 @@ Source documents: 287. SHA-256 values use LF-normalized content.
 | [设置侧栏、主题与列表间距验收](verification/studio-client/settings-navigation-2026-10-25.md) | current | 2026-10-25 | 0561d520b20f |
 | [侧栏与标签细节验收](verification/studio-client/sidebar-and-tab-details-2026-10-26.md) | current | 2026-10-26 | ece89261072e |
 | [侧栏品牌头部与工作区入口验收](verification/studio-client/sidebar-brand-header-2026-10-26.md) | current | 2026-10-26 | 86c943d1ab21 |
-| [侧栏文字层次与标签栏接缝验收](verification/studio-client/sidebar-typography-and-dock-seam-2026-10-26.md) | current | 2026-10-26 | e69d3b55214b |
+| [侧栏文字层次与标签栏接缝验收](verification/studio-client/sidebar-typography-and-dock-seam-2026-10-26.md) | current | 2026-10-26 | d5245ab12093 |
 | [代码行宽整理与等价验证](verification/studio-client/source-line-width-2026-10-25.md) | current | 2026-10-25 | ce07f74c47e6 |
 | [同次运行追加要求的阶段回应](verification/studio-client/steering-delivery-2026-10-23.md) | historical | 2026-10-23 | f858ad2fbeaf |
 | [Steer 即时确认与任务整体折叠](verification/studio-client/steering-receipt-2026-10-23.md) | historical | 2026-10-23 | a012be4f8141 |

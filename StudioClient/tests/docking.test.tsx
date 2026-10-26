@@ -157,6 +157,23 @@ function mount(onConversationHeader?: (target: HTMLDivElement | null) => void) {
   return { ...result, api: controller.current! };
 }
 
+it.each(["columns", "rows"] as const)(
+  "lays out adjacent %s without reserving a visible gutter",
+  (arrangement) => {
+    const { api } = mount();
+    if (arrangement === "rows")
+      act(() => movePanel(api, "conversation", "bottom"));
+    expect(api.groups).toHaveLength(2);
+    const extent = api.groups.reduce(
+      (total, group) =>
+        total +
+        (arrangement === "columns" ? group.api.width : group.api.height),
+      0,
+    );
+    expect(extent).toBe(arrangement === "columns" ? api.width : api.height);
+  },
+);
+
 it.each(["columns", "nested"])(
   "keeps exact panel sizes across repeated %s restoration at the same viewport",
   (arrangement) => {
@@ -181,6 +198,32 @@ it.each(["columns", "nested"])(
     }
   },
 );
+
+it("restores an existing gapped layout without losing panels or the selected inspector", () => {
+  const first = mount();
+  act(() => {
+    first.api.updateOptions({
+      theme: {
+        name: "studio",
+        className: "dockview-theme-studio",
+        gap: 4,
+      },
+    });
+    first.api.getPanel("changes")!.api.setSize({ width: 297 });
+    first.api.getPanel("trace")!.api.setActive();
+    window.dispatchEvent(new Event("pagehide"));
+  });
+  first.unmount();
+  const { api } = mount();
+  expect(api.panels.map((panel) => panel.id).sort()).toEqual(
+    [...panelIds].sort(),
+  );
+  expect(api.getPanel("trace")!.api.isVisible).toBe(true);
+  expect(api.groups.reduce((total, group) => total + group.api.width, 0)).toBe(
+    api.width,
+  );
+  expect(api.getPanel("trace")!.api.width).toBeCloseTo(297, -1);
+});
 
 it("offers the detailed Trace panel instead of the old Output panel", () => {
   mount();

@@ -8,7 +8,6 @@
 }
 .dockview-theme-studio {
   height: 100%;
-  background: var(--surface);
   --dv-overlay-z-index: 999;
   --dv-group-view-background-color: var(--base);
   --dv-tabs-and-actions-container-background-color: var(--surface);
