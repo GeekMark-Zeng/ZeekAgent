@@ -39,12 +39,16 @@ const sessions = [
     workspace_id: null,
   },
 ];
-function setup(rows = sessions, projects = workspaces) {
+function setup(rows = sessions, projects = workspaces, workspaceId = "") {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
   );
-  const context = clientContext({ selectedSessionId: "z1", connected: false });
+  const context = clientContext({
+    selectedSessionId: "z1",
+    connected: false,
+    workspaceId,
+  });
   context.api.set("listSessions", { query: {} }, { items: rows });
   const content = (archived: boolean) => (
     <PreferencesProvider>
@@ -180,6 +184,13 @@ it("keeps workspace-free sessions in their own group", () => {
   expect(within(group).queryByRole("button", { name: "Fix tabs" })).toBeNull();
 });
 
+it("keeps every workspace group visible while a workspace is selected for the current task", () => {
+  setup(sessions, workspaces, "zeek");
+  expect(screen.getByRole("button", { name: "Fix tabs" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Design editor" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Quick question" })).toBeTruthy();
+});
+
 it("keeps active workspaces manageable before they have any conversations", () => {
   setup([]);
   for (const name of ["ZeekAgent", "CoffeePI"]) {
@@ -196,16 +207,18 @@ it("keeps active workspaces manageable before they have any conversations", () =
   }
 });
 
-it("opens unified search above the list without an inline session filter", () => {
-  const context = setup();
+it("offers an icon-only folder action above the workspace list", () => {
+  setup();
   expect(screen.queryByRole("textbox", { name: "Filter sessions" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Search conversations" }));
-  expect(context.openAction).toHaveBeenCalledWith({
-    operation: "searchMessages",
-  });
+  expect(
+    screen.queryByRole("button", { name: "Search conversations" }),
+  ).toBeNull();
+  expect(screen.getByRole("button", { name: "Open folder" }).textContent).toBe(
+    "",
+  );
 });
 
-it("opens a grouped session while retaining selection and workspace filtering semantics", () => {
+it("opens a grouped session without replacing the current draft workspace", () => {
   const context = setup();
   expect(
     screen

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useClient, type Page } from "./state/client-context";
 import { useCurrentSession } from "./state/queries";
-import { nameOf, text } from "./state/records";
+import { nameOf } from "./state/records";
 import { usePreferences } from "./preferences";
 import { Localized } from "./i18n";
 import { Button, Glyph, IconButton, type IconName } from "./ui";
@@ -17,12 +17,9 @@ import {
 import { ActivityPage } from "./features/activity/ActivityPage";
 import { ActionDialog } from "./features/shared/ActionDialog";
 import { ConnectionDialog } from "./features/shared/ConnectionDialog";
-import { OpenWorkspaceButton } from "./features/workspaces/OpenWorkspaceButton";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
 import { useRecentWorkspace } from "./features/workspaces/use-recent-workspace";
-import { WorkspacePicker } from "./features/workspaces/WorkspacePicker";
 import { CurrentWorkspace } from "./features/workspaces/CurrentWorkspace";
-import { directoryLabel } from "./features/workspaces/use-workspace-availability";
 import { LoadMore } from "./features/shared/LoadMore";
 import { WindowControls } from "./WindowControls";
 import { desktopAvailable } from "./bridge/channel-client";
@@ -55,7 +52,6 @@ export default function App() {
     page,
     navigate,
     selectedSessionId,
-    selectSession,
     workspaceId,
     selectWorkspace,
     draftKey,
@@ -238,37 +234,15 @@ export default function App() {
               />
             ) : (
               <>
-                <div className="workspace-label">
-                  <div className="workspace-heading">
-                    <span>Workspace</span>
-                    <div className="actions">
-                      <OpenWorkspaceButton compact />
-                    </div>
-                  </div>
-                  <WorkspacePicker
-                    value={workspaceId}
-                    workspaces={workspaces.rows}
-                    availability={workspaces.availability}
-                    onOpen={workspaces.refreshAvailability}
-                    onChange={(id) => {
-                      selectWorkspace(id);
-                      selectSession("");
-                    }}
+                <div className="explorer-heading">
+                  <span data-no-i18n>ZeekAgent</span>
+                  <IconButton
+                    icon="search"
+                    label="Search conversations"
+                    onClick={() => openAction({ operation: "searchMessages" })}
                   />
-                  {workspaceId && (
-                    <p className="workspace-path" data-no-i18n>
-                      {text(workspaces.selected?.root_path)}
-                    </p>
-                  )}
-                  {workspaces.availability[workspaceId] &&
-                    workspaces.availability[workspaceId] !== "available" && (
-                      <p className="workspace-availability" role="status">
-                        <Glyph name="warning" size={14} />
-                        {directoryLabel(workspaces.availability[workspaceId])}
-                      </p>
-                    )}
-                  <LoadMore operation="listWorkspaces" data={workspaces.data} />
                 </div>
+                <LoadMore operation="listWorkspaces" data={workspaces.data} />
                 <Button
                   icon="newSession"
                   iconOnly={false}

@@ -8,21 +8,6 @@
   padding-right: calc(var(--scrollbar-width) + var(--list-scroll-gap));
   font-size: calc(11rem / 14);
 }
-.session-navigation-heading button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 6px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
-  font-size: calc(11rem / 14);
-}
-.session-navigation-heading button:hover {
-  background: var(--hover);
-  color: var(--text);
-}
 .session-item {
   position: relative;
   align-items: center;

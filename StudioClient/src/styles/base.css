@@ -259,12 +259,15 @@ button svg {
   border-right: 1px solid var(--line);
   padding: 0 13px;
 }
-.workspace-label {
+.explorer-heading {
   display: flex;
-  flex-direction: column;
-  gap: 7px;
-  font-size: calc(12rem / 14);
-  color: var(--muted);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: calc(var(--scrollbar-width) + var(--list-scroll-gap));
+  font-size: calc(13rem / 14);
+  font-weight: 600;
+  color: var(--text);
 }
 .button.new-session {
   justify-content: flex-start;

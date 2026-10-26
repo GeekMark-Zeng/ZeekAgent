@@ -28,8 +28,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function show() {
-  const context = clientContext({ connected: false, selectedSessionId: "" });
+function show(
+  context = clientContext({ connected: false, selectedSessionId: "" }),
+) {
   const ui = () => (
     <PreferencesProvider>
       <ClientTestContext value={context}>
@@ -100,11 +101,43 @@ it("labels the sidebar workspace list as workspaces", () => {
   expect(explorer.getByText("Workspaces", { exact: true })).toBeTruthy();
 });
 
+it("omits the retired workspace filter and directory path", () => {
+  const context = clientContext({
+    connected: false,
+    selectedSessionId: "",
+    workspaceId: "project",
+  });
+  context.api.set(
+    "listWorkspaces",
+    {},
+    {
+      items: [{ id: "project", name: "Project", root_path: "C:/Project" }],
+    },
+  );
+  show(context);
+  const explorer = within(screen.getByRole("complementary"));
+  expect(
+    explorer.queryByRole("button", { name: "Workspace filter" }),
+  ).toBeNull();
+  expect(explorer.queryByText("C:/Project", { exact: true })).toBeNull();
+});
+
+it("places the icon-only folder action beside the workspace list title", () => {
+  show();
+  const explorer = within(screen.getByRole("complementary"));
+  const row = explorer.getByText("Workspaces", { exact: true }).parentElement!;
+  expect(
+    within(row).getByRole("button", { name: "Open folder" }).textContent,
+  ).toBe("");
+  expect(row.textContent).toBe("Workspaces");
+});
+
 it("keeps search available without displaying its keyboard shortcut", () => {
   const { context } = show();
   const explorer = within(screen.getByRole("complementary"));
   const search = explorer.getByRole("button", { name: "Search conversations" });
-  expect(search.textContent).toBe("Search");
+  expect(search.textContent).toBe("");
+  expect(search.parentElement?.textContent).toBe("ZeekAgent");
   fireEvent.click(search);
   expect(context.openAction).toHaveBeenLastCalledWith({
     operation: "searchMessages",

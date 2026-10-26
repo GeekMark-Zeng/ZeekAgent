@@ -14,6 +14,7 @@ import { Button, Glyph, IconButton } from "../../ui";
 import { LoadMore } from "../shared/LoadMore";
 import { WorkspaceSessionGroup } from "./WorkspaceSessionGroup";
 import { useSessionWorkspaces } from "./use-session-workspaces";
+import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
 
 export function SessionNavigation({
   workspaces,
@@ -23,19 +24,17 @@ export function SessionNavigation({
   archived?: boolean;
 }) {
   const client = useClient();
-  const { api, workspaceId, selectedSessionId, page, connected } = client;
+  const { api, selectedSessionId, page, connected } = client;
   const current = useRef(client);
   current.current = client;
   const [busy, setBusy] = useState<string[]>([]);
-  const options = {
-    query: workspaceId && !archived ? { workspace_id: workspaceId } : {},
-  };
+  const options = { query: {} };
   const sessions = useQuery("listSessions", options);
   const projects = useSessionWorkspaces(sessions.rows, workspaces);
   // Workspace archives affect presentation without rewriting each session's archive flag.
   useEffect(() => {
     if (connected) void api.read("listSessions", options, true).catch(() => {});
-  }, [api, workspaceId, connected, archived]);
+  }, [api, connected, archived]);
   const rows = sessions.rows.filter((row) => {
     const workspace = projects.get(text(row.workspace_id));
     return (
@@ -57,7 +56,6 @@ export function SessionNavigation({
       id &&
       Boolean(workspace.archived) === archived &&
       !workspace.deleted_at &&
-      (archived || !workspaceId || workspaceId === id) &&
       !groups.has(id)
     )
       groups.set(id, []);
@@ -106,14 +104,7 @@ export function SessionNavigation({
       {!archived && (
         <div className="session-navigation-heading">
           <span>Workspaces</span>
-          <button
-            type="button"
-            aria-label="Search conversations"
-            onClick={() => client.openAction({ operation: "searchMessages" })}
-          >
-            <Glyph name="search" size={15} />
-            <span>Search</span>
-          </button>
+          <OpenWorkspaceButton compact />
         </div>
       )}
       <div className="session-list" aria-label="Sessions">
