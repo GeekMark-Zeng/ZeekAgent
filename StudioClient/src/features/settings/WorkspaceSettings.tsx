@@ -89,7 +89,6 @@ export function WorkspaceSettings() {
                 icon="folder"
                 searchLabel="Search workspaces"
                 panelWidth="trigger"
-                align="start"
                 className="settings-picker"
               />
             </Field>

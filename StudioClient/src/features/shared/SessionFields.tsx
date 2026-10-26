@@ -1,4 +1,3 @@
-import { useId } from "react";
 import { useQuery } from "../../state/queries";
 import {
   nameOf,
@@ -13,6 +12,8 @@ import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
 import { useWorkspaceChoices } from "../workspaces/use-workspace-choices";
 import { SchemaFields } from "./SchemaFields";
 import { LoadMore } from "./LoadMore";
+import { SchemaSelect } from "./SchemaSelect";
+import { MenuSelect } from "./MenuSelect";
 
 export function SessionFields({
   value,
@@ -27,7 +28,6 @@ export function SessionFields({
   const workspaces = useWorkspaceChoices(workspaceId);
   const options = workspaceId ? { query: { workspace_id: workspaceId } } : {};
   const providers = useQuery("listProviders", options);
-  const id = useId();
   const change = (key: string, next: unknown) =>
     onChange({ ...value, [key]: next });
   const optional = (key: string, next: string) => {
@@ -44,29 +44,23 @@ export function SessionFields({
         </p>
         <div className="session-workspace-row">
           <Field label="Workspace">
-            <select
+            <SchemaSelect
+              label="Workspace"
               value={workspaceId}
-              onChange={(event) =>
-                change("workspace_id", event.target.value || null)
-              }
-            >
-              <option value="">No workspace</option>
-              {workspaces.rows.map((row) => (
-                <option
-                  data-no-i18n
-                  key={text(row.id)}
-                  value={text(row.id)}
-                  disabled={
+              onChange={(value) => change("workspace_id", value || null)}
+              options={[
+                { value: "", label: "No workspace" },
+                ...workspaces.rows.map((row) => ({
+                  value: text(row.id),
+                  label: nameOf(row),
+                  disabled:
                     !!row.archived ||
                     !!row.deleted_at ||
                     (!!workspaces.availability[text(row.id)] &&
-                      workspaces.availability[text(row.id)] !== "available")
-                  }
-                >
-                  {nameOf(row)}
-                </option>
-              ))}
-            </select>
+                      workspaces.availability[text(row.id)] !== "available"),
+                })),
+              ]}
+            />
           </Field>
           <OpenWorkspaceButton
             onSelected={(row) => change("workspace_id", row.id)}
@@ -118,41 +112,50 @@ export function SessionFields({
           />
         </details>
         <Field label="Execution environment">
-          <select
+          <SchemaSelect
+            label="Execution environment"
             value={text(value.execution_mode, "trusted_local")}
-            onChange={(event) => change("execution_mode", event.target.value)}
-          >
-            <option value="trusted_local">Trusted local</option>
-            <option value="isolated">Isolated</option>
-          </select>
+            onChange={(value) => change("execution_mode", value)}
+            options={[
+              { value: "trusted_local", label: "Trusted local" },
+              { value: "isolated", label: "Isolated" },
+            ]}
+          />
         </Field>
         <details className="session-advanced">
           <summary>Model</summary>
           <div className="form-grid">
             <Field label="Model" hint="Leave blank to use the default model.">
-              <input
-                list={`${id}-models`}
-                value={text(value.model_ref)}
-                placeholder="Use default model"
-                onChange={(event) => optional("model_ref", event.target.value)}
-              />
-              <datalist id={`${id}-models`}>
-                {providers.rows
-                  .filter((row) => row.enabled !== false)
-                  .flatMap((provider) =>
-                    records(record(provider.definition).model_profiles).map(
-                      (model) => (
-                        <option
-                          data-no-i18n
-                          key={`${provider.id}/${model.name}`}
-                          value={`${provider.id}/${model.name}`}
-                        >
-                          {nameOf(provider)}
-                        </option>
+              <div className="model-reference-input">
+                <input
+                  value={text(value.model_ref)}
+                  placeholder="Use default model"
+                  autoComplete="off"
+                  onChange={(event) =>
+                    optional("model_ref", event.target.value)
+                  }
+                />
+                <MenuSelect
+                  label="Configured models"
+                  icon="caret"
+                  className="dock-icon-menu model-reference-menu"
+                  panelWidth={320}
+                  searchLabel="Search models"
+                  value={text(value.model_ref)}
+                  onChange={(value) => optional("model_ref", value)}
+                  options={providers.rows
+                    .filter((row) => row.enabled !== false)
+                    .flatMap((provider) =>
+                      records(record(provider.definition).model_profiles).map(
+                        (model) => ({
+                          value: `${provider.id}/${model.name}`,
+                          label: text(model.name),
+                          description: nameOf(provider),
+                        }),
                       ),
-                    ),
-                  )}
-              </datalist>
+                    )}
+                />
+              </div>
             </Field>
           </div>
         </details>

@@ -1,7 +1,6 @@
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -13,6 +12,8 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "../../i18n";
 import { Glyph, type IconName } from "../../ui";
 import { MenuGlyph, uniqueMenuIcons, type MenuIcon } from "./MenuGlyph";
+import { useMenuSurface } from "./use-menu-surface";
+import { TooltipLayer } from "../../TooltipLayer";
 
 export interface MenuOption {
   value: string;
@@ -41,7 +42,6 @@ export function MenuSelect({
   className = "",
   footer,
   variant = "select",
-  align = "end",
   showHeading = true,
 }: {
   label: string;
@@ -61,7 +61,6 @@ export function MenuSelect({
   className?: string;
   footer?: ReactNode;
   variant?: "select" | "action";
-  align?: "start" | "end";
   showHeading?: boolean;
 }) {
   const t = useTranslation();
@@ -74,13 +73,6 @@ export function MenuSelect({
   const search = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [position, setPosition] = useState<{
-    left: number;
-    top: number;
-    width: number;
-    maxHeight: number;
-  } | null>(null);
-  const positioned = position !== null;
   const preferredWidth =
     typeof panelWidth === "number" ? panelWidth : searchLabel ? 320 : 260;
   const selected = options.find((option) => option.value === value);
@@ -103,9 +95,16 @@ export function MenuSelect({
   );
   const close = (restoreFocus = false) => {
     setOpen(false);
-    setPosition(null);
     if (restoreFocus) trigger.current?.focus();
   };
+  const surface = useMenuSurface({
+    open,
+    anchor: trigger,
+    panel,
+    width: panelWidth === "trigger" ? "trigger" : preferredWidth,
+    closeOnBlur: closeOnWindowBlur,
+    onClose: () => close(),
+  });
   const show = () => {
     if (!disabled) {
       if (!open) onOpen?.();
@@ -118,46 +117,8 @@ export function MenuSelect({
     if (closeOnSelect) close(true);
     if (option.value !== value) onChange(option.value);
   };
-  useLayoutEffect(() => {
-    if (!open || !trigger.current || !panel.current) return;
-    const anchor = trigger.current.getBoundingClientRect();
-    const width = Math.min(
-      panelWidth === "trigger" ? anchor.width : preferredWidth,
-      window.innerWidth - 16,
-    );
-    // Measure wrapped content at its final width before positioning the panel.
-    panel.current.style.width = `${width}px`;
-    const height = panel.current.getBoundingClientRect().height;
-    const above = Math.max(0, anchor.top - 16);
-    const below = Math.max(0, window.innerHeight - anchor.bottom - 16);
-    const upward = above >= Math.min(height, 240) || above >= below;
-    const maxHeight = Math.min(380, upward ? above : below);
-    const next = {
-      width,
-      maxHeight,
-      left: Math.max(
-        8,
-        Math.min(
-          align === "start" ? anchor.left : anchor.right - width,
-          window.innerWidth - width - 8,
-        ),
-      ),
-      top: upward
-        ? Math.max(8, anchor.top - 8 - Math.min(height, maxHeight))
-        : anchor.bottom + 8,
-    };
-    setPosition((previous) =>
-      previous &&
-      Object.keys(next).every(
-        (key) =>
-          previous[key as keyof typeof next] === next[key as keyof typeof next],
-      )
-        ? previous
-        : next,
-    );
-  }, [open, filtered, preferredWidth, panelWidth, footer, align]);
   useEffect(() => {
-    if (!open || !positioned) return;
+    if (!open || !surface.ready) return;
     if (search.current) search.current.focus();
     else {
       const target =
@@ -169,14 +130,17 @@ export function MenuSelect({
     }
     const outside = (event: Event) => {
       if (
-        event.target instanceof Node &&
-        !panel.current?.contains(event.target) &&
-        !trigger.current?.contains(event.target)
+        (event.target as Node)?.nodeType &&
+        !panel.current?.contains(event.target as Node) &&
+        !trigger.current?.contains(event.target as Node)
       )
         close();
     };
     const scroll = (event: Event) => {
-      if (event.target instanceof Node && panel.current?.contains(event.target))
+      if (
+        (event.target as Node)?.nodeType &&
+        panel.current?.contains(event.target as Node)
+      )
         return;
       close();
     };
@@ -184,19 +148,27 @@ export function MenuSelect({
     const blur = () => {
       if (blurPolicy.current) close();
     };
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("focusin", outside);
-    window.addEventListener("scroll", scroll, true);
+    const documents = new Set([
+      trigger.current?.ownerDocument,
+      panel.current?.ownerDocument,
+    ]);
+    for (const owner of documents) {
+      owner?.addEventListener("pointerdown", outside, true);
+      owner?.addEventListener("focusin", outside);
+      owner?.defaultView?.addEventListener("scroll", scroll, true);
+    }
     window.addEventListener("resize", resize);
-    window.addEventListener("blur", blur);
+    if (!surface.native) window.addEventListener("blur", blur);
     return () => {
-      document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("focusin", outside);
-      window.removeEventListener("scroll", scroll, true);
+      for (const owner of documents) {
+        owner?.removeEventListener("pointerdown", outside, true);
+        owner?.removeEventListener("focusin", outside);
+        owner?.defaultView?.removeEventListener("scroll", scroll, true);
+      }
       window.removeEventListener("resize", resize);
       window.removeEventListener("blur", blur);
     };
-  }, [open, positioned, itemSelector]);
+  }, [open, surface.ready, surface.target, surface.native, itemSelector]);
   useEffect(() => {
     if (disabled && open) close();
   }, [disabled, open]);
@@ -208,11 +180,8 @@ export function MenuSelect({
       close(true);
       return;
     }
-    if (
-      event.target instanceof HTMLElement &&
-      event.target.closest(".menu-select-footer")
-    )
-      return;
+    const target = event.target as HTMLElement;
+    if (target.closest?.(".menu-select-footer")) return;
     const inSearch = event.target === search.current;
     const targets = [
       ...(panel.current?.querySelectorAll<HTMLButtonElement>(itemSelector) ||
@@ -221,11 +190,11 @@ export function MenuSelect({
     if (
       !inSearch &&
       ["Enter", " "].includes(event.key) &&
-      event.target instanceof HTMLButtonElement &&
-      event.target.getAttribute("role") === itemRole
+      target.tagName === "BUTTON" &&
+      target.getAttribute("role") === itemRole
     ) {
       event.preventDefault();
-      event.target.click();
+      target.click();
       return;
     }
     if (inSearch && event.key === "Enter") {
@@ -241,7 +210,7 @@ export function MenuSelect({
     event.preventDefault();
     if (!targets.length) return;
     const current = targets.indexOf(
-      document.activeElement as HTMLButtonElement,
+      panel.current?.ownerDocument.activeElement as HTMLButtonElement,
     );
     const next =
       event.key === "Home"
@@ -296,17 +265,7 @@ export function MenuSelect({
             data-menu-trigger={className}
             aria-busy={busy || undefined}
             onKeyDown={keyDown}
-            style={
-              position
-                ? { ...position, visibility: "visible" }
-                : {
-                    left: 0,
-                    top: 0,
-                    width: Math.min(preferredWidth, window.innerWidth - 16),
-                    maxHeight: 380,
-                    visibility: "hidden",
-                  }
-            }
+            style={surface.style}
           >
             {showHeading && (
               <div className="menu-select-heading">
@@ -392,8 +351,11 @@ export function MenuSelect({
               </div>
             )}
           </div>,
-          document.body,
+          surface.target,
         )}
+      {open && surface.native && surface.ready && (
+        <TooltipLayer ownerDocument={surface.target.ownerDocument} />
+      )}
     </>
   );
 }

@@ -13,6 +13,10 @@ import type { Delivery } from "../ipc/delivery";
 const streams = new Map<string, (event: BridgeEvent) => void>();
 const progress = new Map<string, Progress>();
 const resized = new Set<() => void>();
+const menuClosed = new Set<(popupId: string) => void>();
+ipcRenderer.on("studio:menu-closed", (_event, id: unknown) => {
+  if (typeof id === "string") for (const callback of menuClosed) callback(id);
+});
 async function call<T>(
   method: string,
   id: string,
@@ -87,6 +91,23 @@ ipcRenderer.on("studio:resized", () => {
   for (const callback of resized) callback();
 });
 const bridge: DesktopBridge = {
+  menus: {
+    configure: (request) => call("menu", crypto.randomUUID(), { request }),
+    show: (popupId) =>
+      call("menu", crypto.randomUUID(), {
+        request: { action: "show", popupId },
+      }),
+    close: (popupId) =>
+      call("menu", crypto.randomUUID(), {
+        request: { action: "close", popupId },
+      }),
+    onClosed: (callback) => {
+      menuClosed.add(callback);
+      return () => {
+        menuClosed.delete(callback);
+      };
+    },
+  },
   version: desktopProtocolVersion,
   handshake: () => call("handshake", crypto.randomUUID(), {}),
   serviceRequest: (request) =>

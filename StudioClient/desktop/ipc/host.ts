@@ -34,8 +34,11 @@ import type {
 } from "../../src/bridge/protocol";
 import { readTransferredState } from "../main/state-transfer";
 import { AcknowledgedDelivery } from "./delivery";
+import { MenuWindows } from "../main/menus";
+import { validateMenuRequest } from "./menu-validation";
 
 export class DesktopHost {
+  readonly menus: MenuWindows;
   readonly activity = new ActivityRegistry();
   private client?: CoreClient;
   private connecting?: Promise<BridgeEvent>;
@@ -49,7 +52,9 @@ export class DesktopHost {
     private log: DiagnosticLog,
     private development: boolean,
     private statePath: string,
-  ) {}
+  ) {
+    this.menus = new MenuWindows(window, development);
+  }
   private authorize(event: IpcMainEvent | IpcMainInvokeEvent) {
     if (
       this.closing ||
@@ -64,6 +69,7 @@ export class DesktopHost {
       );
   }
   install() {
+    this.menus.install();
     ipcMain.handle("studio:call", async (event, value): Promise<IpcResult> => {
       try {
         this.authorize(event);
@@ -131,6 +137,13 @@ export class DesktopHost {
   }
   private async call(input: IpcCall): Promise<unknown> {
     const { method, id, args } = input;
+    if (method === "menu") {
+      const request = validateMenuRequest(args.request);
+      if (request.action === "configure") return this.menus.configure(request);
+      if (request.action === "show") this.menus.show(request.popupId);
+      else this.menus.close(request.popupId);
+      return null;
+    }
     if (method === "handshake")
       return {
         version: desktopProtocolVersion,
@@ -396,6 +409,7 @@ export class DesktopHost {
   }
   async shutdown() {
     this.closing = true;
+    this.menus.closeAll();
     this.activity.reset();
     await this.manager.shutdown();
     await this.log.flush();

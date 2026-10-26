@@ -144,7 +144,6 @@ export function ComposerSettings({
       label="Session permissions"
       icon="shield"
       className="permission-picker"
-      align="start"
       value={text(
         session.permission_level,
         onDraftChange ? "workspace_full" : "",

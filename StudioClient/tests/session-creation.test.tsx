@@ -14,6 +14,7 @@ import {
   clientContext as baseContext,
 } from "./client-test-context";
 import { ServiceError } from "../src/bridge/protocol";
+import { SessionFields } from "../src/features/shared/SessionFields";
 
 function clientContext(...args: Parameters<typeof baseContext>) {
   const context = baseContext(...args);
@@ -30,6 +31,45 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.restoreAllMocks();
+});
+it("uses the shared menu for configured models while preserving arbitrary model references", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const context = clientContext({ connected: false });
+  context.api.set(
+    "listProviders",
+    {},
+    {
+      items: [
+        {
+          id: "provider_alpha",
+          name: "Alpha",
+          enabled: true,
+          definition: { model_profiles: [{ name: "review-model" }] },
+        },
+      ],
+    },
+  );
+  const change = vi.fn();
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <SessionFields value={{}} onChange={change} onBusyChange={vi.fn()} />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(screen.getByText("Model", { selector: "summary" }));
+  fireEvent.click(screen.getByRole("button", { name: "Configured models" }));
+  fireEvent.click(screen.getByRole("option", { name: "review-model" }));
+  expect(change).toHaveBeenLastCalledWith({
+    model_ref: "provider_alpha/review-model",
+  });
+  fireEvent.change(screen.getByPlaceholderText("Use default model"), {
+    target: { value: "custom/model" },
+  });
+  expect(change).toHaveBeenLastCalledWith({ model_ref: "custom/model" });
 });
 it("offers named workspaces and carries the selected folder into the new session", async () => {
   localStorage.setItem(
@@ -76,11 +116,16 @@ it("offers named workspaces and carries the selected folder into the new session
       </ClientTestContext>
     </PreferencesProvider>,
   );
-  expect(
-    (screen.getByRole("combobox", { name: "Workspace" }) as HTMLSelectElement)
-      .value,
-  ).toBe("ws_alpha");
+  fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
   expect(screen.getByRole("option", { name: "Alpha project" })).toBeTruthy();
+  expect(
+    screen
+      .getByRole("option", { name: "Alpha project" })
+      .getAttribute("aria-selected"),
+  ).toBe("true");
+  fireEvent.keyDown(screen.getByRole("option", { name: "Alpha project" }), {
+    key: "Escape",
+  });
   expect(screen.queryByRole("textbox", { name: "Workspace id" })).toBeNull();
   fireEvent.change(screen.getByRole("textbox", { name: "First message" }), {
     target: { value: "Review this project" },
@@ -134,15 +179,12 @@ it("allows a workspace-free isolated session with explicit model", async () => {
       </ClientTestContext>
     </PreferencesProvider>,
   );
-  fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
-    target: { value: "" },
-  });
-  fireEvent.change(
-    screen.getByRole("combobox", { name: "Execution environment" }),
-    {
-      target: { value: "isolated" },
-    },
+  fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
+  fireEvent.click(screen.getByRole("option", { name: "No workspace" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Execution environment" }),
   );
+  fireEvent.click(screen.getByRole("option", { name: "Isolated" }));
   expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
   fireEvent.change(screen.getByRole("textbox", { name: "First message" }), {
     target: { value: "Inspect this module" },

@@ -6,6 +6,7 @@ import type {
 } from "../../src/bridge/protocol";
 import type { RuntimeRequest } from "../service/provider-runtime";
 import type { Subscription } from "../transport/sse";
+import type { DesktopMenus } from "./menus";
 export const desktopProtocolVersion = 1;
 export type TerminalEvent = Extract<
   BridgeEvent,
@@ -27,6 +28,7 @@ export interface DesktopWindow {
   onResized(callback: () => void): Promise<() => void>;
 }
 export interface DesktopBridge {
+  readonly menus?: DesktopMenus;
   readonly version: number;
   handshake(): Promise<{
     version: number;

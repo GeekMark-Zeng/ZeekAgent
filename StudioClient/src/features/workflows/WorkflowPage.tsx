@@ -19,6 +19,7 @@ import {
 import { Badge, Button, Glyph, SectionTitle, Tabs } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
 import { SchemaFields } from "../shared/SchemaFields";
+import { SchemaSelect } from "../shared/SchemaSelect";
 import { DataView } from "../shared/DataView";
 import { JobMonitor } from "../shared/JobMonitor";
 import { Localized } from "../../i18n";
@@ -82,21 +83,21 @@ export function WorkflowPage() {
           }
         />
         <div className="workflow-picker">
-          <select
-            aria-label="Workflow"
+          <SchemaSelect
+            label="Workflow"
             value={selected}
-            onChange={(event) => setSelected(event.target.value)}
-          >
-            <option value="">Choose workflow</option>
-            {selected.startsWith("new:") && (
-              <option value={selected}>New workflow</option>
-            )}
-            {rows.map((row) => (
-              <option key={text(row.id)} value={text(row.id)}>
-                {nameOf(row)}
-              </option>
-            ))}
-          </select>
+            onChange={setSelected}
+            options={[
+              { value: "", label: "Choose workflow" },
+              ...(selected.startsWith("new:")
+                ? [{ value: selected, label: "New workflow" }]
+                : []),
+              ...rows.map((row) => ({
+                value: text(row.id),
+                label: nameOf(row),
+              })),
+            ]}
+          />
           {!!list.row.next_cursor && (
             <Button
               icon="down"
@@ -373,11 +374,10 @@ function WorkflowEditor({
           }
         />
         <Badge>Draft</Badge>
-        <select
-          aria-label="Workflow version"
+        <SchemaSelect
+          label="Workflow version"
           value={versionId}
-          onChange={(event) => {
-            const next = event.target.value;
+          onChange={(next) => {
             setVersionId(next);
             if (next)
               void work(async () => {
@@ -390,18 +390,14 @@ function WorkflowEditor({
                 setTab("Canvas");
               });
           }}
-        >
-          <option value="">Current draft</option>
-          {versions.rows.map((version) => (
-            <option
-              key={text(version.id)}
-              value={text(version.id)}
-              data-no-i18n
-            >
-              {text(record(version.document).version) || text(version.id)}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: "Current draft" },
+            ...versions.rows.map((version) => ({
+              value: text(version.id),
+              label: text(record(version.document).version) || text(version.id),
+            })),
+          ]}
+        />
         <div className="spacer" />
         <Button
           icon="success"

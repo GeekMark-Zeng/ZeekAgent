@@ -264,7 +264,6 @@ button svg {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-right: calc(var(--scrollbar-width) + var(--list-scroll-gap));
   font-size: calc(17rem / 14);
   font-weight: 600;
   color: var(--text);

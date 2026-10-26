@@ -6,41 +6,30 @@ export function SchemaSelect({
   value,
   options,
   onChange,
-  menu = false,
+  disabled = false,
 }: {
   label: string;
   value: string | number;
-  options: { value: string | number; label: string }[];
+  options: { value: string | number; label: string; disabled?: boolean }[];
   onChange: (value: string) => void;
-  menu?: boolean;
+  disabled?: boolean;
 }) {
   const t = useTranslation();
-  return menu ? (
+  return (
     <MenuSelect
       label={label}
       icon="settings"
       className="settings-picker"
-      align="start"
       panelWidth="trigger"
       value={String(value)}
+      disabled={disabled}
       onChange={onChange}
       options={options.map((option) => ({
         value: String(option.value),
         label: t(option.label),
+        disabled: option.disabled,
         icon: null,
       }))}
     />
-  ) : (
-    <select
-      aria-label={t(label)}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {t(option.label)}
-        </option>
-      ))}
-    </select>
   );
 }

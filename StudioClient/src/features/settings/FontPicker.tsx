@@ -56,7 +56,6 @@ export function FontPicker({
       icon={label === "Code font" ? "code" : "typography"}
       searchLabel="Search fonts"
       className="appearance-picker"
-      align="start"
       panelWidth="trigger"
     />
   );

@@ -340,19 +340,24 @@ input[type="checkbox"] {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 .toast-dismiss .icon-button {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
+}
+.toast-dismiss .icon-button > svg {
+  width: 12px;
+  height: 12px;
 }
 .toast-countdown {
   position: absolute;
-  inset: 0;
-  width: 32px;
-  height: 32px;
+  inset: 2px;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
   fill: none;
   stroke-width: 1.5;
   transform: rotate(-90deg);

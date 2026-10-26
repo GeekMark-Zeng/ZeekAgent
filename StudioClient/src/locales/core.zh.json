@@ -356,5 +356,7 @@
   "Reset text size": "\u6062\u590d\u9ed8\u8ba4",
   "Adjust all interface text continuously. Changes apply immediately.": "\u8fde\u7eed\u8c03\u8282\u6574\u4f53\u754c\u9762\u6587\u5b57\u5927\u5c0f\uff0c\u8c03\u6574\u540e\u5373\u65f6\u751f\u6548\u3002",
   "CoreService repeated a search cursor. Refresh the search to continue.": "\u641c\u7d22\u5206\u9875\u6e38\u6807\u91cd\u590d\uff0c\u8bf7\u5237\u65b0\u641c\u7d22\u540e\u7ee7\u7eed\u3002",
-  "The search snapshot changed. Refresh the search to continue.": "\u641c\u7d22\u7ed3\u679c\u5feb\u7167\u5df2\u53d8\u5316\uff0c\u8bf7\u5237\u65b0\u641c\u7d22\u540e\u7ee7\u7eed\u3002"
+  "The search snapshot changed. Refresh the search to continue.": "\u641c\u7d22\u7ed3\u679c\u5feb\u7167\u5df2\u53d8\u5316\uff0c\u8bf7\u5237\u65b0\u641c\u7d22\u540e\u7ee7\u7eed\u3002",
+  "Unable to open menu. Please try again.": "\u65e0\u6cd5\u6253\u5f00\u83dc\u5355\uff0c\u8bf7\u91cd\u8bd5\u3002",
+  "Configured models": "\u5df2\u914d\u7f6e\u6a21\u578b"
 }

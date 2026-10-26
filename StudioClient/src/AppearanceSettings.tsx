@@ -34,7 +34,6 @@ export function AppearanceSettings() {
               label="Interface language"
               icon="language"
               className="appearance-picker"
-              align="start"
               panelWidth="trigger"
               value={preferences.language}
               onChange={(value) =>

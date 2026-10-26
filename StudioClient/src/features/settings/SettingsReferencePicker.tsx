@@ -41,7 +41,6 @@ export function SettingsReferencePicker({
       icon={icon}
       searchLabel={searchLabel}
       panelWidth="trigger"
-      align="start"
       className="settings-picker"
     />
   );

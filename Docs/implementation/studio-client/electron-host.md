@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-26
+reviewed: 2026-10-27
 ---
 
 # Electron 桌面宿主的实现与边界
@@ -59,7 +59,9 @@ Toast 使用[右上角三条队列](notifications-and-feedback.md)，保留独�
 
 ## 安全与事件交付
 
-应用固定使用 `studio://app/`，资源解析校验实际路径，拒绝穿越与越界链接。开启 `sandbox`、`contextIsolation` 和 `webSecurity`，关闭 Node integration、webview、任意导航及弹窗；生产构建关闭 DevTools。开发模式仅允许固定 Vite 来源。
+应用固定使用 `studio://app/`，资源解析校验实际路径，拒绝穿越与越界链接。开启 `sandbox`、`contextIsolation` 和 `webSecurity`，关闭 Node integration、webview、任意导航及任意弹窗；生产构建关闭 DevTools。开发模式仅允许固定 Vite 来源。
+
+应用菜单使用[受控的同源桌面子窗口](screen-space-menus.md)，允许超出主窗口，按显示器可用区域决定方向。宿主只放行提前登记的 UUID、固定 `menu-shell.html` URL 与窗口名；子窗口无 preload、Node 或服务 bridge，不能继续创建窗口。既有主窗口 IPC 的 sender／主 frame 校验不变。
 
 每次 IPC 检查指定窗口、主 frame、来源、方法、字段、大小和 UUID。活动请求最多 128 个；连接或文档切换取消旧请求并拒绝迟到反馈。进度和 SSE 每次只允许一个未确认事件，确认包含独立代际与序号。消费超时会明确要求恢复快照，不静默丢消息或积压无界队列。
 

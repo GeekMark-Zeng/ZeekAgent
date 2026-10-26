@@ -38,9 +38,8 @@ it("starts the bundled service without submitting a manually selected URL", () =
 });
 it("lets the user explicitly select an external service and submit its address", () => {
   const context = setup();
-  fireEvent.change(screen.getByRole("combobox"), {
-    target: { value: "external" },
-  });
+  fireEvent.click(screen.getByRole("button", { name: "Service mode" }));
+  fireEvent.click(screen.getByRole("option", { name: "External service" }));
   fireEvent.change(screen.getByRole("textbox"), {
     target: { value: "http://127.0.0.1:9123" },
   });

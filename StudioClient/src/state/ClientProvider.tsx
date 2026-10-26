@@ -16,6 +16,7 @@ import { EventRefresh } from "./event-refresh";
 import { Context, type Page, type ActionDialog } from "./client-context";
 import { ToastRegion } from "../features/notifications/ToastRegion";
 import { useNotifications } from "../features/notifications/use-notifications";
+import { reportClientError } from "../bridge/diagnostics";
 import type { ConnectionInfo, ConnectionMode } from "../bridge/protocol";
 
 export function ClientProvider({ children }: { children: ReactNode }) {
@@ -33,6 +34,14 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const [dialog, openAction] = useState<ActionDialog | null>(null);
   const [showConnection, setShowConnection] = useState(false);
   const { notifications, notice, dismiss } = useNotifications();
+  useEffect(() => {
+    const failed = (event: Event) => {
+      reportClientError("window", (event as CustomEvent).detail);
+      notice("Unable to open menu. Please try again.");
+    };
+    window.addEventListener("studio:menu-error", failed);
+    return () => window.removeEventListener("studio:menu-error", failed);
+  }, [notice]);
   const cleanup = useRef<() => void>(() => {});
   const recover = useRef<() => void>(() => {});
   const activeEndpoint = useRef("");

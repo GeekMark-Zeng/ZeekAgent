@@ -11,7 +11,6 @@ it("supports themed nested setting choices while preserving enum value types", (
   const change = vi.fn();
   render(
     <SchemaFields
-      menuSelects
       schema={{
         type: "object",
         properties: { level: { type: "integer", enum: [1, 2] } },
@@ -68,11 +67,14 @@ it("names connection variants by their transport and preserves the selected payl
     );
   }
   render(<Editor />);
+  fireEvent.click(screen.getByRole("button", { name: t("Connection") }));
   expect(screen.getByRole("option", { name: "stdio" })).toBeTruthy();
   expect(
     screen.getByRole("option", { name: "streamable_http / sse" }),
   ).toBeTruthy();
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
+  fireEvent.click(
+    screen.getByRole("option", { name: "streamable_http / sse" }),
+  );
   expect(JSON.parse(screen.getByRole("status").textContent!)).toEqual({
     transport: "streamable_http",
     url: "",
@@ -136,9 +138,8 @@ it("reveals the workspace identity when a conditional write scope requires it", 
     );
   }
   render(<Editor />);
-  fireEvent.change(screen.getByRole("combobox"), {
-    target: { value: '"workspace"' },
-  });
+  fireEvent.click(screen.getByRole("button", { name: t("Scope") }));
+  fireEvent.click(screen.getByRole("option", { name: t("workspace") }));
   expect(screen.getByRole("textbox", { name: t("Workspace id") })).toBeTruthy();
 });
 it("marks invalid JSON so containing forms can block stale-value submission", () => {

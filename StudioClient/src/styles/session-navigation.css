@@ -5,7 +5,6 @@
   color: var(--faint);
   gap: 12px;
   margin: 8px 0 10px;
-  padding-right: calc(var(--scrollbar-width) + var(--list-scroll-gap));
   font-size: calc(11rem / 14);
 }
 .session-item {

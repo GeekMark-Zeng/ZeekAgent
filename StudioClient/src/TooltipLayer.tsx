@@ -22,15 +22,16 @@ function AnchoredTooltip({
     const tip = ref.current;
     if (!tip) return;
     const box = anchor.getBoundingClientRect();
+    const viewport = anchor.ownerDocument.defaultView ?? window;
     const { width, height } = tip.getBoundingClientRect();
     let left = box.left + (box.width - width) / 2;
     let top = box.bottom + TOOLTIP_GAP;
     if (anchor.closest(".rail")) {
       left = box.right + TOOLTIP_GAP;
       top = box.top + (box.height - height) / 2;
-      if (left + width > window.innerWidth - VIEWPORT_PADDING)
+      if (left + width > viewport.innerWidth - VIEWPORT_PADDING)
         left = box.left - width - TOOLTIP_GAP;
-    } else if (top + height > window.innerHeight - VIEWPORT_PADDING) {
+    } else if (top + height > viewport.innerHeight - VIEWPORT_PADDING) {
       top = box.top - height - TOOLTIP_GAP;
     }
     const clamp = (value: number, extent: number, viewport: number) =>
@@ -39,8 +40,8 @@ function AnchoredTooltip({
         Math.min(value, viewport - extent - VIEWPORT_PADDING),
       );
     setPosition({
-      left: clamp(left, width, window.innerWidth),
-      top: clamp(top, height, window.innerHeight),
+      left: clamp(left, width, viewport.innerWidth),
+      top: clamp(top, height, viewport.innerHeight),
     });
   }, [anchor, text]);
   return (
@@ -56,7 +57,11 @@ function AnchoredTooltip({
   );
 }
 
-export function TooltipLayer() {
+export function TooltipLayer({
+  ownerDocument = document,
+}: {
+  ownerDocument?: Document;
+}) {
   const { preferences } = usePreferences();
   const [tooltip, setTooltip] = useState<{
     text: string;
@@ -72,8 +77,8 @@ export function TooltipLayer() {
     };
     const show = (event: Event) => {
       const next =
-        event.target instanceof Element
-          ? event.target.closest<HTMLElement>("[data-tooltip]")
+        (event.target as Element)?.nodeType === 1
+          ? (event.target as Element).closest<HTMLElement>("[data-tooltip]")
           : null;
       if (next === target) return;
       hide();
@@ -89,18 +94,21 @@ export function TooltipLayer() {
     };
     const leave = (event: Event) => {
       const related = (event as MouseEvent).relatedTarget;
-      if (!(related instanceof Node) || !target?.contains(related)) hide();
+      if (!(related as Node)?.nodeType || !target?.contains(related as Node))
+        hide();
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") hide();
     };
+    const document = ownerDocument;
+    const viewport = document.defaultView;
     document.addEventListener("pointerover", show);
     document.addEventListener("pointerout", leave);
     document.addEventListener("focusin", show);
     document.addEventListener("focusout", hide);
     document.addEventListener("scroll", hide, true);
     document.addEventListener("keydown", key);
-    window.addEventListener("resize", hide);
+    viewport?.addEventListener("resize", hide);
     return () => {
       hide();
       document.removeEventListener("pointerover", show);
@@ -109,10 +117,10 @@ export function TooltipLayer() {
       document.removeEventListener("focusout", hide);
       document.removeEventListener("scroll", hide, true);
       document.removeEventListener("keydown", key);
-      window.removeEventListener("resize", hide);
+      viewport?.removeEventListener("resize", hide);
     };
-  }, [preferences.language]);
+  }, [preferences.language, ownerDocument]);
   return tooltip
-    ? createPortal(<AnchoredTooltip {...tooltip} />, document.body)
+    ? createPortal(<AnchoredTooltip {...tooltip} />, ownerDocument.body)
     : null;
 }

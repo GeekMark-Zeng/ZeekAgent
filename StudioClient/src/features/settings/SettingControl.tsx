@@ -102,7 +102,6 @@ export function SettingControl({
               label={spec.label}
               icon="shield"
               className="settings-picker"
-              align="start"
               panelWidth="trigger"
               value={Array.isArray(current) ? "listed" : "all"}
               options={[
@@ -140,7 +139,6 @@ export function SettingControl({
     return (
       <div className="settings-control settings-control-wide">
         <SchemaFields
-          menuSelects
           schema={source}
           value={current}
           label={spec.label}
@@ -167,7 +165,6 @@ export function SettingControl({
         label={spec.label}
         icon="settings"
         className="settings-picker"
-        align="start"
         panelWidth="trigger"
         value={text(current)}
         options={options}

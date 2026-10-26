@@ -26,6 +26,7 @@ import {
   mergePanelIcon,
 } from "../shared/menu-control-icons";
 import { useFloatingDrag } from "./useFloatingDrag";
+import { useOverflowMenuSurface } from "./use-overflow-menu-surface";
 import { useConversationHeader } from "./use-conversation-header";
 import { PanelVisibility } from "./panel-visibility";
 import {
@@ -235,6 +236,7 @@ export function DockLayout({
   const t = useTranslation();
   const { preferences } = usePreferences();
   const root = useRef<HTMLDivElement>(null);
+  useOverflowMenuSurface(root);
   useConversationHeader(root, onConversationHeader);
   const [api, setApi] = useState<DockviewApi | null>(null);
   const responsive = useRef<ResponsiveInspector | null>(null);

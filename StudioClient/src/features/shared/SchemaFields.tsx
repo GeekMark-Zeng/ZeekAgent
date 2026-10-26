@@ -73,7 +73,6 @@ export function SchemaFields({
   depth = 0,
   sensitive = false,
   nullableHandled = false,
-  menuSelects = false,
 }: {
   schema: unknown;
   value: unknown;
@@ -82,7 +81,6 @@ export function SchemaFields({
   depth?: number;
   sensitive?: boolean;
   nullableHandled?: boolean;
-  menuSelects?: boolean;
 }) {
   const schema = conditionalSchema(editableSchema(raw), value);
   const choices = variants(schema);
@@ -133,7 +131,6 @@ export function SchemaFields({
           ) : (
             <>
               <SchemaFields
-                menuSelects={menuSelects}
                 schema={inner}
                 value={value}
                 onChange={onChange}
@@ -176,7 +173,6 @@ export function SchemaFields({
           <Field label={label}>
             <SchemaSelect
               label={label}
-              menu={menuSelects}
               value={index}
               onChange={(value) => {
                 setChoice(Number(value));
@@ -207,7 +203,6 @@ export function SchemaFields({
             />
           </Field>
           <SchemaFields
-            menuSelects={menuSelects}
             schema={choices[index] || choices[0]}
             value={value}
             onChange={onChange}
@@ -271,7 +266,6 @@ export function SchemaFields({
                   ) : (
                     <>
                       <SchemaFields
-                        menuSelects={menuSelects}
                         schema={field}
                         value={current[key]}
                         label={humanize(key)}
@@ -329,7 +323,6 @@ export function SchemaFields({
           {values.map((item, index) => (
             <div className="schema-array-item" key={index}>
               <SchemaFields
-                menuSelects={menuSelects}
                 schema={schema.items}
                 value={item}
                 label={`${label} ${index + 1}`}
@@ -354,7 +347,6 @@ export function SchemaFields({
       <Field label={label}>
         <SchemaSelect
           label={label}
-          menu={menuSelects}
           value={
             schema.enum.includes(value) ? JSON.stringify(value) : "__unset"
           }
@@ -384,7 +376,6 @@ export function SchemaFields({
       <Field label={label}>
         <SchemaSelect
           label={label}
-          menu={menuSelects}
           value={String(value === true)}
           onChange={(value) => onChange(value === "true")}
           options={[

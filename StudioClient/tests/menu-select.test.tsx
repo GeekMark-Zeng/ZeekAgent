@@ -87,6 +87,21 @@ it("closes on outside interaction without making a selection", () => {
   expect(screen.queryByRole("listbox")).toBeNull();
   expect(select).not.toHaveBeenCalled();
 });
+
+it("opens to the bottom right of the anchor when that space is available", () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: HTMLElement) {
+      return this.classList.contains("menu-select-trigger")
+        ? new DOMRect(100, 200, 24, 24)
+        : new DOMRect(0, 0, 260, 80);
+    },
+  );
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  const popover = screen.getByRole("listbox").parentElement!;
+  expect(popover.style.left).toBe("132px");
+  expect(popover.style.top).toBe("232px");
+});
 it("does not select an option when Enter is part of IME composition", () => {
   const { select } = show(true);
   fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
@@ -147,7 +162,7 @@ it("uses a plain tooltip label when an action trigger has no selection", () => {
   ).toBe("Panel actions");
 });
 
-it("aligns a sidebar menu to the beginning of its trigger", () => {
+it("uses the same bottom-right policy for wide sidebar selectors", () => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {
       return this.classList.contains("menu-select-trigger")
@@ -184,7 +199,6 @@ it("aligns a sidebar menu to the beginning of its trigger", () => {
       <MenuSelect
         label="Workspace filter"
         icon="folder"
-        align="start"
         searchLabel="Search workspaces"
         value="build"
         options={options}
@@ -195,6 +209,6 @@ it("aligns a sidebar menu to the beginning of its trigger", () => {
   fireEvent.click(screen.getByRole("button", { name: "Workspace filter" }));
   const popover = screen.getByRole("listbox").parentElement!;
   expect(popover.style.width).toBe("320px");
-  expect(popover.style.left).toBe("82px");
+  expect(popover.style.left).toBe("283px");
   expect(popover.style.top).toBe("144px");
 });

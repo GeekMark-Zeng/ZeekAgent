@@ -8,6 +8,7 @@ import { DataView } from "../shared/DataView";
 import { JobMonitor } from "../shared/JobMonitor";
 import { LoadMore } from "../shared/LoadMore";
 import { Localized } from "../../i18n";
+import { SchemaSelect } from "../shared/SchemaSelect";
 export function ApprovalList() {
   const [filter, setFilter] = useState("pending");
   const options = { query: filter ? { status: filter } : {} };
@@ -15,18 +16,22 @@ export function ApprovalList() {
   return (
     <Localized>
       <Field label="Approval status">
-        <select
+        <SchemaSelect
+          label="Approval status"
           value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-        >
-          {["pending", "approved", "rejected", "superseded", "expired", ""].map(
-            (status) => (
-              <option value={status} key={status}>
-                {status || "All approvals"}
-              </option>
-            ),
-          )}
-        </select>
+          onChange={setFilter}
+          options={[
+            "pending",
+            "approved",
+            "rejected",
+            "superseded",
+            "expired",
+            "",
+          ].map((status) => ({
+            value: status,
+            label: status || "All approvals",
+          }))}
+        />
       </Field>
       {approvals.error && (
         <p className="error-panel">{approvals.error.message}</p>

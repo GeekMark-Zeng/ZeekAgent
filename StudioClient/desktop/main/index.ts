@@ -155,7 +155,6 @@ else {
         development,
       );
       const main = window;
-      main.studioContents.setWindowOpenHandler(() => ({ action: "deny" }));
       main.studioContents.on("will-navigate", (event, url) => {
         if (!trustedAppUrl(url, development)) event.preventDefault();
       });

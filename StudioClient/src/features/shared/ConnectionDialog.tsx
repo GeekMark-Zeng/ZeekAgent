@@ -4,6 +4,7 @@ import { desktopAvailable } from "../../bridge/channel-client";
 import { Button, Field, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
 import { useModalFocus } from "./use-modal-focus";
+import { SchemaSelect } from "./SchemaSelect";
 import { ServiceError, type ConnectionMode } from "../../bridge/protocol";
 export function ConnectionDialog() {
   const {
@@ -60,16 +61,16 @@ export function ConnectionDialog() {
           </header>
           <div className="modal-body">
             <Field label="Service mode">
-              <select
+              <SchemaSelect
+                label="Service mode"
                 value={mode}
-                onChange={(event) =>
-                  setMode(event.target.value as ConnectionMode)
-                }
+                onChange={(value) => setMode(value as ConnectionMode)}
                 disabled={connecting}
-              >
-                <option value="managed">Built-in service</option>
-                <option value="external">External service</option>
-              </select>
+                options={[
+                  { value: "managed", label: "Built-in service" },
+                  { value: "external", label: "External service" },
+                ]}
+              />
             </Field>
             {mode === "external" && (
               <Field label="Service URL">

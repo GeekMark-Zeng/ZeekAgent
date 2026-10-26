@@ -39,7 +39,6 @@ export function TaskRelationControl({
       <MenuSelect
         label="Task relationship"
         icon="branch"
-        align="start"
         value={
           value.development_action === "continue"
             ? `continue:${value.development_id}`

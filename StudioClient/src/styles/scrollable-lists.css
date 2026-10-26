@@ -1,4 +1,10 @@
-.session-list,
+.session-list {
+  scrollbar-gutter: stable both-edges;
+  padding-inline: var(--list-scroll-gap);
+}
+.explorer > .session-list {
+  margin-inline: calc(-1 * (var(--scrollbar-width) + var(--list-scroll-gap)));
+}
 .menu-select-options {
   scrollbar-gutter: stable;
   padding-inline-end: var(--list-scroll-gap);

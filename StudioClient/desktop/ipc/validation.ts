@@ -1,6 +1,7 @@
 import { desktopProtocolVersion, type IpcCall } from "../shared/bridge";
 import { failure } from "../transport/errors";
 import { validateIdentity } from "../transport/contract";
+import { validateMenuRequest } from "./menu-validation";
 const methods: Record<string, readonly string[]> = {
   handshake: [],
   service: ["request"],
@@ -12,6 +13,7 @@ const methods: Record<string, readonly string[]> = {
   external: ["url"],
   diagnostic: ["source", "category", "stack"],
   window: ["action"],
+  menu: ["request"],
 };
 export function validateCall(value: unknown): IpcCall {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -82,6 +84,7 @@ export function validateCall(value: unknown): IpcCall {
     string("filename", 512);
   }
   if (call.method === "external") string("url", 8192);
+  if (call.method === "menu") validateMenuRequest(call.args.request);
   if (
     call.method === "window" &&
     !["minimize", "toggleMaximize", "close", "isMaximized"].includes(

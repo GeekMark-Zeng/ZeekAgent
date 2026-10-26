@@ -453,7 +453,7 @@ export function Composer({
             )}
           </div>
         )}
-        <ComposerCompletions completion={completion} />
+        <ComposerCompletions completion={completion} anchor={input} />
         {workspaceRequired && (
           <ComposerWorkspace
             session={session}

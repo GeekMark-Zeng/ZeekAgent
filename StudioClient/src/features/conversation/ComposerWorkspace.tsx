@@ -134,7 +134,6 @@ export function ComposerWorkspace({
         className="composer-workspace-picker"
         value=""
         icon="folder"
-        align="start"
         searchLabel="Search workspaces"
         triggerRef={triggerRef}
         disabled={disabled || busy || !connected}
