@@ -4,7 +4,7 @@
   justify-content: space-between;
   color: var(--faint);
   gap: 12px;
-  margin: 24px 0 10px;
+  margin: 8px 0 10px;
   padding-right: calc(var(--scrollbar-width) + var(--list-scroll-gap));
   font-size: calc(11rem / 14);
 }
@@ -92,7 +92,7 @@
   margin: 0;
   padding: 4px 8px;
   border-radius: 8px;
-  font-size: calc(12rem / 14);
+  font-size: calc(13rem / 14);
   font-weight: 600;
   color: var(--muted);
   transition:

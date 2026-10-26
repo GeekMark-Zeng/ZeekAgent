@@ -8,6 +8,7 @@
 }
 .dockview-theme-studio {
   height: 100%;
+  background: var(--surface);
   --dv-overlay-z-index: 999;
   --dv-group-view-background-color: var(--base);
   --dv-tabs-and-actions-container-background-color: var(--surface);
@@ -22,7 +23,6 @@
   --dv-tab-divider-color: transparent;
   --dv-separator-border: var(--line);
   --dv-active-sash-color: var(--blue);
-  --dv-background-color: var(--line);
   --dv-tabs-and-actions-container-height: 38px;
   --dv-tabs-and-actions-container-font-size: calc(12rem / 14);
   --dv-drag-over-background-color: color-mix(
