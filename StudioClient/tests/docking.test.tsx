@@ -70,6 +70,8 @@ it.each(["manual", "responsive"] as const)(
       screen.queryAllByRole("paragraph").map((element) => element.textContent);
     await waitFor(() => expect(visibleContent()).toEqual(["Context content"]));
     const context = screen.getByText("Context content");
+    const toggle = screen.getByRole("button", { name: "Toggle inspector" });
+    const expandedArtwork = toggle.querySelector("svg")!.innerHTML;
     if (collapse === "manual")
       fireEvent.click(screen.getByRole("button", { name: "Toggle inspector" }));
     else act(() => api.layout(760, 600));
@@ -80,9 +82,12 @@ it.each(["manual", "responsive"] as const)(
     });
     expect(visibleContent()).toEqual([]);
     expect(screen.queryByRole("tab", { name: "Context" })).toBeNull();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.querySelector("svg")!.innerHTML).not.toBe(expandedArtwork);
     fireEvent.click(screen.getByRole("button", { name: "Toggle inspector" }));
     await waitFor(() => expect(visibleContent()).toEqual(["Context content"]));
     expect(screen.getByText("Context content")).toBe(context);
+    expect(toggle.querySelector("svg")!.innerHTML).toBe(expandedArtwork);
     fireEvent.pointerDown(context);
     expect(
       screen

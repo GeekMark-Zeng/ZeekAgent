@@ -237,10 +237,12 @@ export function IconButton({
   icon,
   label,
   className = "",
+  iconWeight = "regular",
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   icon: IconName;
   label: string;
+  iconWeight?: IconWeight;
 }) {
   return (
     <Localized>
@@ -252,7 +254,7 @@ export function IconButton({
         {...props}
         title={undefined}
       >
-        <Glyph name={icon} />
+        <Glyph name={icon} weight={iconWeight} />
       </button>
     </Localized>
   );

@@ -77,6 +77,10 @@ it("keeps only the service connection in the global footer", () => {
     screen.queryByRole("button", { name: /Explore ZeekAgent/ }),
   ).toBeNull();
   expect(screen.queryByText("CORE", { exact: true })).toBeNull();
+  expect(screen.queryByText(/Your tasks stay local\./)).toBeNull();
+  expect(
+    screen.queryByText(/Closing Studio stops its built-in service\./),
+  ).toBeNull();
 });
 
 it("marks the active navigation page and changes its icon artwork when selected", () => {

@@ -28,6 +28,10 @@
   color: var(--blue);
   border-bottom-color: var(--blue);
 }
+.agent-tabs [role="tab"],
+.agent-tab .icon-button {
+  cursor: default;
+}
 .agent-tab {
   display: flex;
   align-items: center;
@@ -143,8 +147,8 @@
   align-items: stretch;
 }
 .conversation-tabs-slot .agent-tab {
-  height: calc(100% - 7px);
-  margin: 4px 2px 3px;
+  height: calc(100% - 4px);
+  margin: 2px;
   border: 1px solid transparent;
   border-radius: 8px;
   flex-shrink: 0;
@@ -178,7 +182,7 @@
   background: transparent;
 }
 .conversation-header-actions .agent-tab:has([aria-selected="true"]) {
-  height: calc(100% - 4px);
+  height: calc(100% - 2px);
   margin-bottom: 0;
   border-color: var(--line);
   border-bottom-color: transparent;

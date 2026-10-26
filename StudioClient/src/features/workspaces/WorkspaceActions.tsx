@@ -92,6 +92,7 @@ export function WorkspaceActions({
         value=""
         icon="more"
         variant="action"
+        showHeading={false}
         className="menu-icon-trigger icon-button"
         panelWidth={220}
         options={[

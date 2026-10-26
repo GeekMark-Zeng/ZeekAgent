@@ -123,6 +123,9 @@ it("keeps rename and deletion behind a keyboard-dismissable workspace menu", asy
   expect(screen.queryByRole("button", { name: "Delete workspace" })).toBeNull();
   fireEvent.click(trigger);
   const menu = screen.getByRole("menu", { name: "More workspace actions" });
+  expect(menu.parentElement?.textContent).toBe(
+    "Rename workspaceDelete workspace",
+  );
   expect(
     within(menu)
       .getAllByRole("menuitem")

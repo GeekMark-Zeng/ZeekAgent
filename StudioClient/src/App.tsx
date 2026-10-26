@@ -317,12 +317,6 @@ export default function App() {
                       Session tree
                       <Glyph name="chevron" size={14} />
                     </button>
-                    <div className="explorer-note">
-                      <Glyph name="database" />
-                      Your tasks stay local.
-                      <br />
-                      Closing Studio stops its built-in service.
-                    </div>
                   </>
                 )}
               </>

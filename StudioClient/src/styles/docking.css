@@ -56,10 +56,13 @@
 }
 .dockview-theme-studio .dv-tabs-container .dv-tab {
   padding: 0;
-  margin: 4px 2px 3px;
-  height: calc(100% - 7px);
+  margin: 2px;
+  height: calc(100% - 4px);
   border: 1px solid transparent;
   border-radius: 8px;
+}
+.dockview-theme-studio .dv-tab {
+  cursor: default;
 }
 .dockview-theme-studio .dv-tabs-container .dv-tab:hover {
   border-color: var(--line);
@@ -67,7 +70,7 @@
 .dockview-theme-studio
   .dv-tabs-container
   .dv-active-tab:not(:has([data-main-selected="false"])) {
-  height: calc(100% - 4px);
+  height: calc(100% - 2px);
   margin-bottom: 0;
   border-color: var(--line);
   border-bottom-color: transparent;
@@ -85,7 +88,7 @@
   padding: 0 8px 0 13px;
   font-size: calc(12rem / 14);
   white-space: nowrap;
-  cursor: grab;
+  cursor: default;
 }
 .studio-dock-tab > span {
   flex: 1;
@@ -101,10 +104,8 @@
 .dv-active-tab .studio-dock-tab-icon {
   color: inherit;
 }
-.studio-dock-tab:active {
-  cursor: grabbing;
-}
 .studio-dock-tab .icon-button {
+  cursor: default;
   width: 22px;
   height: 22px;
   min-width: 22px;
@@ -149,7 +150,7 @@
   height: 34px;
   padding: 0 8px;
   gap: 6px;
-  cursor: pointer;
+  cursor: default;
 }
 .dockview-theme-studio .dv-tabs-overflow-container .icon-button {
   order: 2;

@@ -42,6 +42,7 @@ export function MenuSelect({
   footer,
   variant = "select",
   align = "end",
+  showHeading = true,
 }: {
   label: string;
   value: string;
@@ -61,6 +62,7 @@ export function MenuSelect({
   footer?: ReactNode;
   variant?: "select" | "action";
   align?: "start" | "end";
+  showHeading?: boolean;
 }) {
   const t = useTranslation();
   const id = useId();
@@ -306,10 +308,12 @@ export function MenuSelect({
                   }
             }
           >
-            <div className="menu-select-heading">
-              <span>{t(label)}</span>
-              <kbd>Esc</kbd>
-            </div>
+            {showHeading && (
+              <div className="menu-select-heading">
+                <span>{t(label)}</span>
+                <kbd>Esc</kbd>
+              </div>
+            )}
             {searchLabel && (
               <div className="menu-select-search">
                 <Glyph name="search" size={15} />

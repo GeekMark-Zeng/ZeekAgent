@@ -6,6 +6,7 @@
   color-scheme: dark;
   --base: #161b20;
   --surface: #1b2127;
+  --sidebar: #202830;
   --raised: #20272e;
   --hover: #252e36;
   --line: #303942;
@@ -29,6 +30,7 @@
   color-scheme: light;
   --base: #f8fafc;
   --surface: #f0f3f6;
+  --sidebar: #e7edf2;
   --raised: #fff;
   --hover: #e9eef3;
   --line: #d3dce5;
@@ -245,7 +247,7 @@ button svg {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--surface);
+  background: var(--sidebar);
   border-right: 1px solid var(--line);
   padding: 0 13px;
 }

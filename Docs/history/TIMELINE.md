@@ -224,3 +224,7 @@ CoreService源码从src/zeekagent扁平化到src，通过构建映射保留逻�
 ## 2026-10-26：圆角面板标签
 
 对话、工具与子 Agent 页签改为默认融合、悬停圆角描边、选中与内容区连通的外观。仅修改 CSS，保留全部原交互。构建及深浅主题、键盘和窄窗 Computer Use 通过，未重复运行同批完整套件，见[验收](../verification/studio-client/rounded-panel-tabs-2026-10-26.md)。
+
+## 2026-10-26：侧栏与标签细节
+
+精简工作区菜单及侧栏底部说明，区分侧栏色阶，收紧标签上下留白并使用普通箭头；检查器随展开状态切换实心／空心图标，补充会话树用途。45 项定向、完整前端 866 项及真实深浅主题窗口检查通过，见[验收](../verification/studio-client/sidebar-and-tab-details-2026-10-26.md)。

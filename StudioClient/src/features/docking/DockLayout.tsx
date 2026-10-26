@@ -327,6 +327,7 @@ export function DockLayout({
               icon="sidebar"
               label="Toggle inspector"
               aria-expanded={inspector.open}
+              iconWeight={inspector.open ? "fill" : "regular"}
               disabled={!api}
               onClick={() => responsive.current?.toggle()}
             />
