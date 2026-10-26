@@ -114,7 +114,8 @@
     background-color 120ms ease,
     color 120ms ease;
 }
-.session-workspace-heading:hover {
+.session-workspace-heading:hover,
+.session-workspace-heading:has([aria-expanded="true"]) {
   background: var(--hover);
   color: var(--text);
 }
@@ -166,7 +167,8 @@
   height: 15px;
 }
 .session-workspace-heading:hover .session-workspace-actions,
-.session-workspace-heading:has(:focus-visible) .session-workspace-actions {
+.session-workspace-heading:has(:focus-visible) .session-workspace-actions,
+.session-workspace-actions:has([aria-expanded="true"]) {
   opacity: 1;
   pointer-events: auto;
 }

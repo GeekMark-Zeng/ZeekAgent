@@ -13,6 +13,8 @@ export function clientContext(
     selectSession: vi.fn(),
     workspaceId: "",
     selectWorkspace: vi.fn(),
+    draftKey: "initial",
+    startSessionDraft: vi.fn(),
     endpoint: "http://127.0.0.1:8765",
     serviceConnection: null,
     connected: true,

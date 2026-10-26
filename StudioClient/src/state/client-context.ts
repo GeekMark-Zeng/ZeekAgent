@@ -32,6 +32,8 @@ export interface ClientContext {
   selectSession: (id: string) => void;
   workspaceId: string;
   selectWorkspace: (id: string) => void;
+  draftKey: string;
+  startSessionDraft: (workspaceId: string) => void;
   endpoint: string;
   serviceConnection: ConnectionInfo | null;
   connected: boolean;

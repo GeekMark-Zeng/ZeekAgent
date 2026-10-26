@@ -185,13 +185,13 @@ it("keeps active workspaces manageable before they have any conversations", () =
   for (const name of ["ZeekAgent", "CoffeePI"]) {
     const group = screen.getByRole("group", { name });
     expect(
-      within(group).getByRole("button", { name: "Rename workspace" }),
+      within(group).getByRole("button", { name: "New session in workspace" }),
     ).toBeTruthy();
     expect(
       within(group).getByRole("button", { name: "Archive workspace" }),
     ).toBeTruthy();
     expect(
-      within(group).getByRole("button", { name: "Delete workspace" }),
+      within(group).getByRole("button", { name: "More workspace actions" }),
     ).toBeTruthy();
   }
 });

@@ -7,6 +7,8 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { IconButton } from "../../ui";
+import { useTranslation } from "../../i18n";
+import { MenuSelect } from "../shared/MenuSelect";
 
 export function WorkspaceActions({
   workspace,
@@ -24,6 +26,7 @@ export function WorkspaceActions({
   onError?: (message: string) => void;
 }) {
   const client = useClient();
+  const t = useTranslation();
   const latest = useRef(client);
   latest.current = client;
   const inFlight = useRef(false);
@@ -73,12 +76,10 @@ export function WorkspaceActions({
   return (
     <div className={className} aria-busy={pending}>
       <IconButton
-        icon="edit"
-        label="Rename workspace"
-        disabled={unavailable}
-        onClick={() =>
-          client.openAction({ operation: "patchWorkspace", options: { path } })
-        }
+        icon="plus"
+        label="New session in workspace"
+        disabled={unavailable || !!workspace.archived || !!workspace.deleted_at}
+        onClick={() => client.startSessionDraft(path.workspace_id)}
       />
       <IconButton
         icon={workspace.archived ? "unarchive" : "archive"}
@@ -86,12 +87,24 @@ export function WorkspaceActions({
         disabled={unavailable}
         onClick={() => void archive()}
       />
-      <IconButton
-        icon="trash"
-        label="Delete workspace"
+      <MenuSelect
+        label="More workspace actions"
+        value=""
+        icon="more"
+        variant="action"
+        className="menu-icon-trigger icon-button"
+        panelWidth={220}
+        options={[
+          { value: "rename", label: t("Rename workspace"), icon: "edit" },
+          { value: "delete", label: t("Delete workspace"), icon: "trash" },
+        ]}
         disabled={unavailable}
-        onClick={() =>
-          client.openAction({ operation: "deleteWorkspace", options: { path } })
+        onChange={(action) =>
+          client.openAction({
+            operation:
+              action === "rename" ? "patchWorkspace" : "deleteWorkspace",
+            options: { path },
+          })
         }
       />
     </div>

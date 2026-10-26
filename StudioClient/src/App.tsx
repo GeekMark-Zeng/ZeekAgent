@@ -19,6 +19,7 @@ import { ActionDialog } from "./features/shared/ActionDialog";
 import { ConnectionDialog } from "./features/shared/ConnectionDialog";
 import { OpenWorkspaceButton } from "./features/workspaces/OpenWorkspaceButton";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
+import { useRecentWorkspace } from "./features/workspaces/use-recent-workspace";
 import { WorkspacePicker } from "./features/workspaces/WorkspacePicker";
 import { CurrentWorkspace } from "./features/workspaces/CurrentWorkspace";
 import { directoryLabel } from "./features/workspaces/use-workspace-availability";
@@ -57,6 +58,8 @@ export default function App() {
     selectSession,
     workspaceId,
     selectWorkspace,
+    draftKey,
+    startSessionDraft,
     openAction,
     notice,
   } = client;
@@ -71,7 +74,6 @@ export default function App() {
   const [settingsCategory, setSettingsCategory] =
     useState<SettingsCategory>("General");
   const [settingsQuery, setSettingsQuery] = useState("");
-  const [draftKey, setDraftKey] = useState(() => crypto.randomUUID());
   useEffect(explorer.closeOverlay, [
     page,
     selectedSessionId,
@@ -79,6 +81,7 @@ export default function App() {
     explorer.closeOverlay,
   ]);
   const workspaces = useWorkspaceChoices(workspaceId);
+  const recentWorkspaceId = useRecentWorkspace(workspaces.rows);
   useEffect(() => {
     if (workspaceId && resourceUnavailable(workspaces.selectedError))
       selectWorkspace("");
@@ -104,11 +107,6 @@ export default function App() {
     window.addEventListener("keydown", handle);
     return () => window.removeEventListener("keydown", handle);
   }, [workspaceId, page]);
-  const newSession = () => {
-    setDraftKey(crypto.randomUUID());
-    selectSession("");
-    navigate("sessions");
-  };
   const heading = (
     <div className="breadcrumb">
       <CurrentWorkspace workspaces={workspaces.rows} />
@@ -274,7 +272,13 @@ export default function App() {
                   primary
                   icon="plus"
                   className="new-session"
-                  onClick={newSession}
+                  onClick={() => startSessionDraft(recentWorkspaceId)}
+                  disabled={
+                    client.connected &&
+                    !workspaces.loaded &&
+                    !workspaces.error &&
+                    !workspaces.rows.length
+                  }
                 >
                   New session
                 </Button>

@@ -23,6 +23,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const [page, setPage] = useState<Page>("sessions");
   const [selectedSessionId, selectSession] = useState("");
   const [workspaceId, selectWorkspace] = useState("");
+  const [draftKey, setDraftKey] = useState(() => crypto.randomUUID());
   const [endpoint, setEndpoint] = useState("http://127.0.0.1:8765/");
   const [serviceConnection, setServiceConnection] =
     useState<ConnectionInfo | null>(null);
@@ -143,6 +144,13 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     setPage(target);
     openAction(null);
   };
+  const startSessionDraft = (id: string) => {
+    selectWorkspace(id);
+    selectSession("");
+    setDraftKey(crypto.randomUUID());
+    setPage("sessions");
+    openAction(null);
+  };
   return (
     <Context.Provider
       value={{
@@ -156,6 +164,8 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         },
         workspaceId,
         selectWorkspace,
+        draftKey,
+        startSessionDraft,
         endpoint,
         serviceConnection,
         connected,
