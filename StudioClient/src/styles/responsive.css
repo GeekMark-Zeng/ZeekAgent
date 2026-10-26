@@ -142,9 +142,6 @@
   .job-row > div {
     min-width: 200px;
   }
-  .footer-note {
-    display: none;
-  }
   .section-title {
     flex-wrap: wrap;
     gap: 18px;

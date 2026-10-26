@@ -6,7 +6,11 @@
   color-scheme: dark;
   --base: #161b20;
   --surface: #1b2127;
-  --sidebar: #202830;
+  --frame-background: #202830;
+  --sidebar: #1b2127;
+  --tab-background: #29333c;
+  --tab-border: #42505e;
+  --tab-shadow: 0 2px 5px #0002;
   --raised: #20272e;
   --hover: #252e36;
   --line: #303942;
@@ -30,7 +34,11 @@
   color-scheme: light;
   --base: #f8fafc;
   --surface: #f0f3f6;
-  --sidebar: #e7edf2;
+  --frame-background: #e7edf2;
+  --sidebar: #f0f3f6;
+  --tab-background: #fff;
+  --tab-border: #c5d0dc;
+  --tab-shadow: 0 2px 5px #21354918;
   --raised: #fff;
   --hover: #e9eef3;
   --line: #d3dce5;
@@ -438,54 +446,8 @@ kbd {
   min-height: 31px;
   max-width: 145px;
 }
-.service-status {
-  border: 0;
-  background: none;
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  font-size: calc(11rem / 14);
-  text-align: left;
-  margin-left: 10px;
-  padding: 3px 0 3px 10px;
-}
-.service-status .status-dot {
-  margin-top: 3px;
-  width: 10px;
-  height: 10px;
-}
-.service-status small {
-  display: block;
-  color: var(--faint);
-  font-size: calc(10rem / 14);
-  margin-top: 2px;
-}
-.statusbar {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 0 13px;
-  font-size: calc(10rem / 14);
-  color: var(--muted);
-}
-.statusbar button {
-  border: 0;
-  background: none;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0;
-  font-size: calc(10rem / 14);
-  color: var(--muted);
-}
 .spacer {
   flex: 1;
-}
-.statusbar .badge {
-  font-size: calc(9rem / 14);
-  background: none;
-  border: 0;
-  padding: 0;
 }
 .button {
   display: inline-flex;

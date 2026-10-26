@@ -143,7 +143,7 @@ const openChild = (name = "tester") =>
     screen.getByRole("button", { name: `Open agent output: ${name}` }),
   );
 
-it("shows conversation metrics outside the global service footer", () => {
+it("shows conversation metrics once in their composer group", () => {
   setup();
   const metrics = screen.getByRole("group", { name: "Conversation metrics" });
   expect(
@@ -152,10 +152,10 @@ it("shows conversation metrics outside the global service footer", () => {
     }).textContent,
   ).toBe("55.56K tokens");
   expect(
-    within(screen.getByRole("contentinfo")).queryByRole("button", {
+    screen.getAllByRole("button", {
       name: /^Conversation context window/,
     }),
-  ).toBeNull();
+  ).toHaveLength(1);
 });
 
 it("keeps the conversation window stable across main and child output tabs", () => {

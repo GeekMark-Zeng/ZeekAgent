@@ -1,13 +1,10 @@
 .app {
   --frame-size: 44px;
   --frame-edge: 6px;
-  --frame-status-height: 28px;
   --rail-width: var(--frame-size);
   grid-template-columns: var(--frame-size) minmax(0, 1fr) var(--frame-edge);
-  grid-template-rows: var(--frame-size) minmax(0, 1fr) var(
-      --frame-status-height
-    );
-  background: var(--surface);
+  grid-template-rows: var(--frame-size) minmax(0, 1fr) var(--frame-edge);
+  background: var(--frame-background);
 }
 .topbar {
   grid-area: 1 / 1 / 2 / -1;
@@ -128,36 +125,4 @@
 .session-toolbar > .breadcrumb {
   flex: 1;
   min-width: 0;
-}
-.statusbar {
-  grid-area: 3 / 2 / 4 / -1;
-  justify-content: flex-end;
-  min-width: 0;
-  height: var(--frame-status-height);
-  padding: 0 8px;
-}
-.statusbar > .service-status {
-  display: inline-flex;
-  align-items: center;
-  width: auto;
-  height: 100%;
-  padding: 0 7px;
-  margin: 0;
-  gap: 6px;
-  flex-shrink: 0;
-  color: var(--muted);
-  font-size: inherit;
-}
-.statusbar > .service-status .status-dot {
-  width: 7px;
-  height: 7px;
-  margin: 0;
-}
-.statusbar > .service-status > span:last-child {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.connection-state {
-  color: var(--faint);
 }

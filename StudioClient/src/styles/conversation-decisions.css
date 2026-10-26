@@ -26,7 +26,10 @@
 }
 .agent-tabs [role="tab"][aria-selected="true"] {
   color: var(--blue);
-  border-bottom-color: var(--blue);
+  border-color: var(--tab-border);
+  border-radius: 8px;
+  background: var(--tab-background);
+  box-shadow: var(--tab-shadow);
 }
 .agent-tabs [role="tab"],
 .agent-tab .icon-button {
@@ -154,7 +157,11 @@
   flex-shrink: 0;
 }
 .conversation-tabs-slot .agent-tab:hover {
-  border-color: var(--line);
+  background: var(--tab-background);
+  box-shadow: var(--tab-shadow);
+}
+.conversation-tabs-slot .agent-tab:hover [role="tab"] {
+  color: var(--blue);
 }
 .conversation-tabs-slot [role="tab"] {
   padding: 0 10px;
@@ -180,17 +187,12 @@
   border: 0;
   border-radius: inherit;
   background: transparent;
+  box-shadow: none;
 }
 .conversation-header-actions .agent-tab:has([aria-selected="true"]) {
-  height: calc(100% - 2px);
-  margin-bottom: 0;
-  border-color: var(--line);
-  border-bottom-color: transparent;
-  border-radius: 8px 8px 0 0;
-  background: var(--base);
-}
-.studio-dock-tab[data-main-selected="false"] {
-  color: var(--muted);
+  border-color: var(--tab-border);
+  background: var(--tab-background);
+  box-shadow: var(--tab-shadow);
 }
 .studio-dock
   .dv-right-actions-container:has(.conversation-header-actions)
@@ -200,14 +202,11 @@
 }
 .dockview-theme-studio
   .dv-tabs-container
-  .dv-tab:has([data-main-selected="false"]) {
+  .dv-tab:has([data-main-selected="false"]):not(:hover) {
   --dv-activegroup-visiblepanel-tab-background-color: transparent;
   --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
   --dv-activegroup-visiblepanel-tab-color: var(--muted);
   --dv-inactivegroup-visiblepanel-tab-color: var(--muted);
-  box-shadow: none;
-  color: var(--muted);
-  background: transparent;
 }
 @keyframes agent-spin {
   to {

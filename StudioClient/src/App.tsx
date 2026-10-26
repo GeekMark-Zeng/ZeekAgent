@@ -360,29 +360,6 @@ export default function App() {
             </div>
           </main>
         </div>
-        <footer className="statusbar">
-          <button
-            className="service-status"
-            aria-label="Local service"
-            data-tooltip="Local service"
-            aria-describedby="zeek-tooltip"
-            onClick={() => client.setShowConnection(true)}
-          >
-            <span
-              className={`status-dot ${client.connected ? "completed" : "paused"}`}
-            />
-            <span>
-              <span className="service-name">Local service</span>
-              <span className="connection-state">
-                {client.connecting
-                  ? "Connecting…"
-                  : client.connected
-                    ? "Connected"
-                    : "Disconnected"}
-              </span>
-            </span>
-          </button>
-        </footer>
         <ActionDialog />
         {client.showConnection && <ConnectionDialog />}
       </div>

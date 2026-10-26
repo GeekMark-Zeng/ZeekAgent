@@ -67,12 +67,13 @@ it("keeps home and sidebar actions in the global header while navigation remains
     expect(navigation.getByRole("button", { name })).toBeTruthy();
 });
 
-it("keeps only the service connection in the global footer", () => {
-  const { context } = show();
-  const status = within(screen.getByRole("contentinfo"));
-  expect(status.getAllByRole("button")).toHaveLength(1);
-  fireEvent.click(status.getByRole("button", { name: "Local service" }));
-  expect(context.setShowConnection).toHaveBeenCalledWith(true);
+it("keeps the bottom frame free of service status controls", () => {
+  const { context, refresh } = show();
+  expect(screen.queryByRole("contentinfo")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Local service" })).toBeNull();
+  context.connected = true;
+  refresh();
+  expect(screen.queryByRole("button", { name: "Local service" })).toBeNull();
   expect(
     screen.queryByRole("button", { name: /Explore ZeekAgent/ }),
   ).toBeNull();

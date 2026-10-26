@@ -36,8 +36,14 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const cleanup = useRef<() => void>(() => {});
   const recover = useRef<() => void>(() => {});
   const activeEndpoint = useRef("");
+  const connectionNotified = useRef(false);
   const connect = useCallback(
     async (endpoint?: string, mode?: ConnectionMode) => {
+      const notifyConnectionFailure = (message: string) => {
+        if (connectionNotified.current) return;
+        connectionNotified.current = true;
+        notice(message);
+      };
       cleanup.current();
       api.clear();
       setConnected(false);
@@ -72,6 +78,8 @@ export function ClientProvider({ children }: { children: ReactNode }) {
             if (event.type === "stream_state") {
               if (event.state === "connected") {
                 setConnected(true);
+                setConnectionError(null);
+                connectionNotified.current = false;
                 if (!opened) {
                   opened = true;
                   clearTimeout(deadline);
@@ -87,13 +95,25 @@ export function ClientProvider({ children }: { children: ReactNode }) {
                 );
                 setConnectionError(error);
                 setConnected(false);
+                notifyConnectionFailure(
+                  "Service connection interrupted. Check the connection in Settings.",
+                );
                 clearTimeout(deadline);
                 if (!opened) reject(error);
                 else if (event.state === "reset_required")
                   queueMicrotask(() => recover.current());
-                else notice(error.message);
               }
-              if (event.state === "reconnecting") setConnected(false);
+              if (event.state === "reconnecting") {
+                setConnected(false);
+                setConnectionError(
+                  new Error(
+                    event.error?.message || "Event stream requires recovery.",
+                  ),
+                );
+                notifyConnectionFailure(
+                  "Service connection interrupted. Check the connection in Settings.",
+                );
+              }
             }
             if (
               event.type === "stream_event" &&
@@ -124,6 +144,9 @@ export function ClientProvider({ children }: { children: ReactNode }) {
           error instanceof Error ? error : new Error(String(error)),
         );
         setConnected(false);
+        notifyConnectionFailure(
+          "Unable to connect to the service. Check the connection in Settings.",
+        );
       } finally {
         setConnecting(false);
       }

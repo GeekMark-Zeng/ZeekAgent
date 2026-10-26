@@ -11,9 +11,9 @@
   --dv-overlay-z-index: 999;
   --dv-group-view-background-color: var(--base);
   --dv-tabs-and-actions-container-background-color: var(--surface);
-  --dv-activegroup-visiblepanel-tab-background-color: var(--base);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--tab-background);
   --dv-activegroup-hiddenpanel-tab-background-color: transparent;
-  --dv-inactivegroup-visiblepanel-tab-background-color: var(--base);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--tab-background);
   --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
   --dv-activegroup-visiblepanel-tab-color: var(--blue);
   --dv-inactivegroup-visiblepanel-tab-color: var(--blue);
@@ -65,16 +65,20 @@
   cursor: default;
 }
 .dockview-theme-studio .dv-tabs-container .dv-tab:hover {
-  border-color: var(--line);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--tab-background);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--tab-background);
+  --dv-activegroup-hiddenpanel-tab-color: var(--blue);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--blue);
+  background: var(--tab-background);
+  color: var(--blue);
+  box-shadow: var(--tab-shadow);
 }
 .dockview-theme-studio
   .dv-tabs-container
   .dv-active-tab:not(:has([data-main-selected="false"])) {
-  height: calc(100% - 2px);
-  margin-bottom: 0;
-  border-color: var(--line);
-  border-bottom-color: transparent;
-  border-radius: 8px 8px 0 0;
+  border-color: var(--tab-border);
+  background: var(--tab-background);
+  box-shadow: var(--tab-shadow);
 }
 .dockview-theme-studio .dv-tabs-container .studio-dock-tab {
   min-width: 120px;
@@ -123,14 +127,26 @@
   width: 12px;
   height: 12px;
 }
-.dockview-theme-studio .dv-active-tab {
-  box-shadow: none;
-}
 .dockview-theme-studio .dv-tab:focus-visible {
   outline: 1px solid var(--blue);
   outline-offset: -2px;
 }
 .dockview-theme-studio .dv-resize-container {
+  border-radius: 8px;
+}
+.dv-tab-ghost-drag {
+  border: 1px solid var(--tab-border) !important;
+  border-radius: 8px !important;
+  background: var(--tab-background) !important;
+  box-shadow: var(--tab-shadow) !important;
+  overflow: hidden;
+}
+.dv-tab-ghost-drag::after {
+  display: none;
+}
+.dockview-theme-studio .dv-drop-target-anchor,
+.dockview-theme-studio .dv-drop-target-selection,
+.dockview-theme-studio .dv-dnd-compass-edge-preview {
   border-radius: 8px;
 }
 .dockview-theme-studio .dv-tabs-overflow-container {
