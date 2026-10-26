@@ -14,8 +14,8 @@ import {
 import { CoreApi } from "./api";
 import { EventRefresh } from "./event-refresh";
 import { Context, type Page, type ActionDialog } from "./client-context";
-import { Localized } from "../i18n";
-import { IconButton } from "../ui";
+import { ToastRegion } from "../features/notifications/ToastRegion";
+import { useNotifications } from "../features/notifications/use-notifications";
 import type { ConnectionInfo, ConnectionMode } from "../bridge/protocol";
 
 export function ClientProvider({ children }: { children: ReactNode }) {
@@ -32,7 +32,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const [connectionError, setConnectionError] = useState<Error | null>(null);
   const [dialog, openAction] = useState<ActionDialog | null>(null);
   const [showConnection, setShowConnection] = useState(false);
-  const [message, notice] = useState("");
+  const { notifications, notice, dismiss } = useNotifications();
   const cleanup = useRef<() => void>(() => {});
   const recover = useRef<() => void>(() => {});
   const activeEndpoint = useRef("");
@@ -151,18 +151,13 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         setConnecting(false);
       }
     },
-    [api],
+    [api, notice],
   );
   recover.current = () => void connect();
   useEffect(() => {
     if (desktopAvailable()) void connect();
     return () => cleanup.current();
   }, [connect]);
-  useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => notice(""), 5000);
-    return () => clearTimeout(timer);
-  }, [message]);
   const navigate = (target: Page) => {
     setPage(target);
     openAction(null);
@@ -204,18 +199,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      {message && (
-        <div className="toast" role="status">
-          <span>
-            <Localized>{message}</Localized>
-          </span>
-          <IconButton
-            icon="close"
-            label="Dismiss notification"
-            onClick={() => notice("")}
-          />
-        </div>
-      )}
+      <ToastRegion notifications={notifications} dismiss={dismiss} />
     </Context.Provider>
   );
 }

@@ -281,31 +281,132 @@ input[type="checkbox"] {
 .session-tree button > span:first-of-type {
   flex: 1;
 }
+.toast-region {
+  position: fixed;
+  top: calc(var(--frame-size, 44px) + 12px);
+  right: 16px;
+  z-index: 70;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.toast-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-bottom: 8px;
+  opacity: 1;
+  transform: translateY(0);
+  filter: drop-shadow(0 6px 12px #0003);
+  animation: toast-enter 220ms ease-out;
+  transition:
+    grid-template-rows var(--toast-exit-duration) ease,
+    margin-bottom var(--toast-exit-duration) ease,
+    opacity 140ms ease,
+    transform var(--toast-exit-duration) ease;
+}
+.toast-slot[data-state="leaving"] {
+  grid-template-rows: 0fr;
+  margin-bottom: 0;
+  opacity: 0;
+  transform: translateY(-6px);
+  animation: none;
+  pointer-events: none;
+}
+.toast-clip {
+  min-height: 0;
+  overflow: hidden;
+}
 .toast {
   display: flex;
   align-items: center;
   gap: 12px;
-  pointer-events: none;
-  position: fixed;
-  bottom: 47px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 70;
+  pointer-events: auto;
   background: var(--raised);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  border-radius: 7px;
+  border-radius: 9px;
   padding: 10px 12px 10px 16px;
   font-size: calc(12rem / 14);
-  max-width: min(600px, 90vw);
   text-align: left;
   line-height: 1.6;
 }
-.toast > span {
+.toast-message {
+  flex: 1;
   min-width: 0;
+  max-height: min(180px, calc((100dvh - 180px) / 3));
+  overflow: auto;
   overflow-wrap: anywhere;
 }
-.toast .icon-button {
-  pointer-events: auto;
+.toast-dismiss {
+  position: relative;
   flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+.toast-dismiss .icon-button {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+.toast-countdown {
+  position: absolute;
+  inset: 0;
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke-width: 1.5;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.toast-countdown-track {
+  stroke: var(--line);
+}
+.toast-countdown-progress {
+  stroke: var(--blue);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation: toast-countdown var(--toast-lifetime) linear forwards;
+}
+.toast-slot[data-state="leaving"] .toast {
+  pointer-events: none;
+}
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes toast-countdown {
+  to {
+    stroke-dashoffset: 100;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Keep functional timing and opacity feedback without spatial motion. */
+  .toast-slot {
+    animation: toast-appear 160ms ease-out !important;
+    transition: opacity 140ms ease !important;
+  }
+  .toast-slot[data-state="leaving"] {
+    grid-template-rows: 1fr;
+    margin-bottom: 8px;
+    transform: none;
+    animation: none !important;
+  }
+  .toast-countdown-progress {
+    animation: toast-countdown var(--toast-lifetime) linear forwards !important;
+  }
+}
+@keyframes toast-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
