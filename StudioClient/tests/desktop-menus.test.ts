@@ -130,7 +130,7 @@ it("places a popup beyond its owner bounds using the screen work area", () => {
   const { owner, menus, request, open } = setup();
   const { child } = open(request());
   expect(child.bounds).toMatchObject({
-    x: 700,
+    x: 672,
     y: 601,
     width: 276,
     height: 116,
@@ -150,7 +150,7 @@ it("converts web-view offsets and zoom to native display coordinates", () => {
     request({ anchor: { x: 200, y: 200, width: 20, height: 20 } }),
   );
   expect(child.bounds).toMatchObject({
-    x: 375,
+    x: 340,
     y: 376,
     width: 345,
     height: 145,

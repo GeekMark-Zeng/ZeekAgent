@@ -21,9 +21,10 @@ export function placeMenu(
 ): MenuPlacement {
   const width = Math.max(1, Math.min(size.width, area.width - padding * 2));
   const height = Math.max(1, Math.min(size.height, area.height - padding * 2));
-  const right = anchor.x + anchor.width + gap;
+  const startX = anchor.x;
+  const endX = anchor.x + anchor.width - width;
   const bottom = anchor.y + anchor.height + gap;
-  const fitsRight = right + width <= area.x + area.width - padding;
+  const fitsRight = startX + width <= area.x + area.width - padding;
   const fitsBelow = bottom + height <= area.y + area.height - padding;
   const clamp = (
     value: number,
@@ -36,12 +37,7 @@ export function placeMenu(
       Math.min(value, start + extent - padding - length),
     );
   return {
-    x: clamp(
-      fitsRight ? right : anchor.x - gap - width,
-      area.x,
-      area.width,
-      width,
-    ),
+    x: clamp(fitsRight ? startX : endX, area.x, area.width, width),
     y: clamp(
       fitsBelow ? bottom : anchor.y - gap - height,
       area.y,

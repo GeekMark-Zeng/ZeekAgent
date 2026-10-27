@@ -99,7 +99,7 @@ it("opens to the bottom right of the anchor when that space is available", () =>
   show();
   fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
   const popover = screen.getByRole("listbox").parentElement!;
-  expect(popover.style.left).toBe("132px");
+  expect(popover.style.left).toBe("100px");
   expect(popover.style.top).toBe("232px");
 });
 it("does not select an option when Enter is part of IME composition", () => {
@@ -209,6 +209,6 @@ it("uses the same bottom-right policy for wide sidebar selectors", () => {
   fireEvent.click(screen.getByRole("button", { name: "Workspace filter" }));
   const popover = screen.getByRole("listbox").parentElement!;
   expect(popover.style.width).toBe("320px");
-  expect(popover.style.left).toBe("283px");
+  expect(popover.style.left).toBe("82px");
   expect(popover.style.top).toBe("144px");
 });
