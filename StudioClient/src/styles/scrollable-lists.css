@@ -5,10 +5,6 @@
 .explorer > .session-list {
   margin-inline: calc(-1 * (var(--scrollbar-width) + var(--list-scroll-gap)));
 }
-.menu-select-options {
-  scrollbar-gutter: stable;
-  padding-inline-end: var(--list-scroll-gap);
-}
 .settings-category-list {
   padding-inline-end: var(--list-scroll-gap);
 }

@@ -310,8 +310,12 @@
 .menu-select-options {
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: auto;
   overscroll-behavior: contain;
   padding: 0 6px 6px;
+}
+.menu-select-popover > .menu-select-options:first-child {
+  padding: 6px;
 }
 .menu-select-group {
   color: var(--faint);
@@ -385,14 +389,17 @@
   color: var(--text);
 }
 .menu-select-option:hover .menu-glyph-badge,
-.menu-select-option:focus-visible .menu-glyph-badge {
+.menu-select-popover[data-input-modality="keyboard"]
+  .menu-select-option:focus:not([aria-selected="true"])
+  .menu-glyph-badge {
   background: var(--hover);
 }
 .menu-select-option[aria-selected="true"] .menu-glyph-badge {
   background: var(--blue-soft);
 }
 .menu-select-option:hover:not(:disabled),
-.menu-select-option:focus-visible {
+.menu-select-popover[data-input-modality="keyboard"]
+  .menu-select-option:focus:not([aria-selected="true"]) {
   background: var(--hover);
 }
 .menu-select-popover[data-input-modality="pointer"] .menu-select-option:focus {

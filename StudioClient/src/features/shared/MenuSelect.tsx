@@ -277,6 +277,7 @@ export function MenuSelect({
             aria-busy={busy || undefined}
             onKeyDown={keyDown}
             onPointerDownCapture={() => setInputModality("pointer")}
+            onPointerMoveCapture={() => setInputModality("pointer")}
             style={surface.style}
           >
             {showHeading && (

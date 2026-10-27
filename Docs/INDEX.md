@@ -85,7 +85,7 @@ Source documents: 291. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [从最初设计到当前实现的演进时间线](history/TIMELINE.md) | expired | 2026-10-18 | fccfbca376f2 |
+| [从最初设计到当前实现的演进时间线](history/TIMELINE.md) | expired | 2026-10-18 | 3c30a469276e |
 
 ## history/contracts
 
@@ -231,7 +231,7 @@ Source documents: 291. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 3f80d836177e |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 2e57d81c2933 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -277,7 +277,7 @@ Source documents: 291. SHA-256 values use LF-normalized content.
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-25 | 6d785842f8ef |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4c60b34a8821 |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | c21e5f6c208a |
-| [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-27 | 7c0a8b4e1577 |
+| [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-27 | c6fb86f63e9a |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-10-26 | d7cc36ef22e7 |
 | [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-10-26 | d344a5a1fb57 |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-10-27 | 250b0559c263 |
@@ -426,7 +426,7 @@ Source documents: 291. SHA-256 values use LF-normalized content.
 | [Windows 交付产物](verification/studio-client/release-artifacts.md) | expired | 2026-10-13 | bbaf95f9aba7 |
 | [圆角面板标签验收](verification/studio-client/rounded-panel-tabs-2026-10-26.md) | current | 2026-10-26 | 1b3c65766410 |
 | [运行界面与失败诊断（2026-09-19）](verification/studio-client/runtime-ui-diagnostics.md) | expired | 2026-10-13 | 3792f325369a |
-| [屏幕菜单、侧栏留白与通知按钮验收](verification/studio-client/screen-space-menus-2026-10-27.md) | current | 2026-10-27 | cd9154730b2e |
+| [屏幕菜单、侧栏留白与通知按钮验收](verification/studio-client/screen-space-menus-2026-10-27.md) | current | 2026-10-27 | 9c933e3b494e |
 | [会话搜索与界面字号验收](verification/studio-client/search-typography-2026-10-25.md) | current | 2026-10-25 | 772bf3b049e5 |
 | [CoreService 兼容性与能力接入核对](verification/studio-client/service-compatibility-audit.md) | expired | 2026-10-13 | 05be3a2a0462 |
 | [设置侧栏、主题与列表间距验收](verification/studio-client/settings-navigation-2026-10-25.md) | current | 2026-10-25 | 0561d520b20f |
