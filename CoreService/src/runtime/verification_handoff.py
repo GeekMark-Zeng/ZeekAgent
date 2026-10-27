@@ -32,7 +32,10 @@ def verification_handoff(messages: Sequence[BaseMessage]) -> str:
 
 
 async def receipt_catalog_context(
-    parent: "FileToolMiddleware", reusable: dict[str, dict[str, Any]]
+    parent: "FileToolMiddleware",
+    reusable: dict[str, dict[str, Any]],
+    *,
+    artifact_inputs: set[str] | None = None,
 ) -> str:
     """Separate prompt presentation size from durable receipt eligibility."""
     encoded = canonical_json(list(reusable.values()))
@@ -53,6 +56,8 @@ async def receipt_catalog_context(
             content.encode("utf-8"),
             "tool_output",
         )
+        if artifact_inputs is not None:
+            artifact_inputs.add(artifact.id)
         arguments = canonical_json(candidate.get("arguments", {}))
         browser = candidate.get("browser")
         entries.append(

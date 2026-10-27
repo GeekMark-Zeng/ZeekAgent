@@ -142,6 +142,8 @@ async def test_recovery_stops_active_model_io_and_preserves_the_failure(
             await runs.finish(
                 accepted.id, accepted.generation, "recovery_required", "Saved recovery reason."
             )
+        else:
+            await driver.task_scheduler.notify(accepted.id)
         async with asyncio.timeout(6):
             while True:
                 changed = runs.database.events_committed

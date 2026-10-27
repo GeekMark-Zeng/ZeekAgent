@@ -11,6 +11,48 @@ from zeekagent.domain.errors import ServiceError
 from zeekagent.runtime.agent_task_tools import register_task_blocker
 
 
+async def test_delivery_report_repair_exposes_reuse_guidance_without_accepting_it(repository):
+    from zeekagent.runtime.agent_task_tools import task_view
+
+    task = await repository.create(
+        "report-only",
+        AgentTaskContract(
+            task="Implement a checked parser.",
+            acceptance_criteria=["Reject invalid input."],
+            title="Parser",
+            purpose="implementation",
+            writable_paths=["parser.py"],
+        ),
+        "run-current",
+        1,
+    )
+    task = await repository.change(
+        task.id,
+        task.revision,
+        status="blocked",
+        result={
+            "status": "blocked",
+            "summary": "Ready delivery cannot rely on an unsuccessful test process.",
+            "structured_result": {
+                "status": "ready",
+                "criteria": [
+                    {
+                        "criterion_id": "criterion-1",
+                        "status": "passed",
+                        "evidence": ["Observed output."],
+                    }
+                ],
+                "process_ids": ["process-failed", "process-success"],
+            },
+        },
+    )
+    view = task_view(task)
+    assert view["failure"]["recovery"] == "review_existing_receipts"
+    assert "not require a fresh execution" in view["failure"]["next_step"]
+    assert view["status"] == "blocked"
+    assert "accept" not in view["allowed_actions"]
+
+
 @pytest.mark.parametrize(
     "quotes",
     [

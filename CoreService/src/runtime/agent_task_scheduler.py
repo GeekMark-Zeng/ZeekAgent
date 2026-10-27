@@ -14,6 +14,7 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import PhaseSummary
 from zeekagent.domain.serialization import new_id
 from zeekagent.persistence.agent_task_leases import TaskLeaseStore
+from zeekagent.persistence.agent_task_tables import agent_tasks
 from zeekagent.persistence.run_tables import runs as run_table
 from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic
 
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 MAX_COORDINATION_FAILURES = 3
+RECONCILE_INTERVAL_SECONDS = 10
 
 
 class AgentTaskScheduler:
@@ -38,6 +40,8 @@ class AgentTaskScheduler:
         self.controllers: dict[str, asyncio.Task[None]] = {}
         self.last_accounted: dict[str, float] = {}
         self.coordination_failures: dict[str, int] = {}
+        self.dirty: set[str] = set()
+        self.next_reconcile: dict[str, float] = {}
 
     def attach(self, tools: "AgentTaskTools") -> None:
         existing = self.entries.get(tools.parent.run.id)
@@ -67,6 +71,7 @@ class AgentTaskScheduler:
             self.worker = asyncio.create_task(
                 self._loop(), name="agent-task-scheduler", context=Context()
             )
+        self.dirty.add(tools.parent.run.id)
         self.wake.set()
 
     def has_workers(self, run_id: str) -> bool:
@@ -76,7 +81,16 @@ class AgentTaskScheduler:
         )
 
     async def notify(self, run_id: str) -> None:
+        self.dirty.add(run_id)
         self.wake.set()
+
+    async def notify_task(self, task_id: str) -> None:
+        async with self.driver.runs.database.engine.connect() as connection:
+            run_id = await connection.scalar(
+                select(agent_tasks.c.run_id).where(agent_tasks.c.id == task_id)
+            )
+        if run_id is not None:
+            await self.notify(run_id)
 
     async def cancel(self, task_id: str, revision: int) -> AgentTask:
         for entry in self.entries.values():
@@ -105,6 +119,8 @@ class AgentTaskScheduler:
             self.entries.pop(run_id, None)
             self.last_accounted.pop(run_id, None)
             self.coordination_failures.pop(run_id, None)
+            self.dirty.discard(run_id)
+            self.next_reconcile.pop(run_id, None)
             self.wake.set()
 
     async def recover(self) -> None:
@@ -138,6 +154,15 @@ class AgentTaskScheduler:
                 if current.status == "cancelling":
                     previous.cancel()
             if previous is None or previous.done():
+                now = asyncio.get_running_loop().time()
+                if run_id not in self.dirty and now < self.next_reconcile.get(run_id, 0):
+                    # Keep cancellation responsive even if its event was missed. Expensive
+                    # task, mailbox and module reconciliation is event-driven with a fallback.
+                    current = await self.driver.runs.get(run_id)
+                    if current.status == "running":
+                        continue
+                self.dirty.discard(run_id)
+                self.next_reconcile[run_id] = now + RECONCILE_INTERVAL_SECONDS
                 self.controllers[run_id] = asyncio.create_task(
                     self._control(run_id, entry), name="task-control:" + run_id, context=Context()
                 )
@@ -160,6 +185,7 @@ class AgentTaskScheduler:
         )
         if not unknown and failures < MAX_COORDINATION_FAILURES:
             logger.exception("Background task coordination will retry its saved boundary.")
+            await self.notify(run_id)
             return
         await self.suspend(run_id, reason="coordination_recovery_required")
         await self.driver.processes.stop_run(run_id)

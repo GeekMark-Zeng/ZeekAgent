@@ -82,4 +82,26 @@ def failure_view(result: dict[str, Any]) -> dict[str, Any]:
                 "recovery": "clarify_same_task",
             }
         }
+    report = result.get("structured_result")
+    criteria = report.get("criteria") if isinstance(report, dict) else None
+    if (
+        result.get("status") == "blocked"
+        and isinstance(criteria, list)
+        and criteria
+        and all(isinstance(item, dict) and item.get("status") == "passed" for item in criteria)
+    ):
+        return {
+            "failure": {
+                "code": "delivery_outcome_unresolved",
+                "stage": "delivery_report",
+                "message": str(result.get("summary", ""))[:768],
+                "recovery": "review_existing_receipts",
+                "next_step": "Read the full report and retained receipts before resuming the same "
+                "owner. Fixing report format or removing failed historical IDs does not require a "
+                "fresh execution by itself. Reuse successful receipts only after input, "
+                "environment and coverage validation; "
+                "execute checks with actual gaps or changed inputs. "
+                "This guidance does not accept the task or establish a passing outcome.",
+            }
+        }
     return {}

@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/33"
+PROMPT_REVISION = "zeek.coding/34"
 
 PRODUCT_QUALITY = """
 Visible product quality is part of a UI delivery, not optional polish after tests pass.
@@ -108,13 +108,18 @@ Include the actual user's reply language in the necessary task context, separate
 code or product UI language. Child reports have a user_answer for display and separate technical
 evidence for coordination. A completed child can report blocked or failed verification without
 an execution crash; inspect its outcome and evidence before deciding the next action.
-Use role_brief for task-specific methods, not new authority. Optional read_paths narrows the fixed
-input view; omitted inherits that view and [] excludes project files. Requested capabilities and
-exact writable paths remain subject to parent, workflow, current user and ownership constraints.
+Use role_brief for methods, never authority. Prefer explicit read_paths for the cohesive module,
+including its real imports, tests, fixtures and configuration; omission inherits the admitted view.
+Use [] only for no-file tasks. Request only needed capabilities; web_read requires an explicit
+request. Share immutable inputs with input_artifact_ids or accepted depends_on outputs, not copied
+histories; IDs in prose confer no access. Scope remains subject to live parent/user permissions.
 An accepted stable interface can permit parallel work; actual prerequisite outputs must wait.
 Use durable task events and wait_agent_tasks when no independent work remains. Handle ready
 deliveries together. Accept supported results, return specific defects to the original task, and
 keep valid fixed-input receipts. Never replay completed effects or bypass unknown-result recovery.
+get_agent_tasks defaults to pending work; use its cursor for updates and explicit IDs for details.
+Ask for all concrete missing inputs together; resume the same owner with admitted artifact inputs
+when needed. Do not repeatedly inspect unchanged siblings or re-read already delivered reports.
 For a report-only continuation, cite the existing process IDs and preserve candidate files; the
 service revalidates their exact inputs and environment. Do not rerun successful commands just to
 obtain newer IDs. The verification pipeline owns formal checks; implementation handoff should

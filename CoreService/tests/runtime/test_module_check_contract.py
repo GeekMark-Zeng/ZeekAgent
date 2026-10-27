@@ -52,6 +52,16 @@ def test_module_contract_keeps_only_the_relevant_requirement_and_module_facts():
     assert context["relationships"] == []
 
 
+def test_service_delta_artifact_is_an_explicit_verifier_input():
+    current = state()
+    contract = build_check_contract(
+        current,
+        current.plan.scopes[0],
+        review_context={"details_artifact_id": "artifact-delta", "summary": "artifact-untrusted"},
+    )
+    assert contract.input_artifact_ids == ["artifact-delta"]
+
+
 def test_maximum_instructions_are_not_extended_past_the_task_limit():
     current = state()
     scope = current.plan.scopes[0]

@@ -52,3 +52,9 @@ class TaskContractUpdate(StrictModel):
     task: Text
     acceptance_criteria: list[Text] = Field(min_length=1, max_length=64)
     non_goals: list[Text] = Field(max_length=64)
+    input_artifact_ids: list[str] = Field(
+        default_factory=list,
+        max_length=256,
+        description="Replace explicit artifact inputs only when supplied. The parent must be "
+        "authorized to read each artifact; omitted inputs retain the existing grant.",
+    )

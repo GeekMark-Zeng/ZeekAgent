@@ -277,9 +277,21 @@ async def publish_task_changes(
                 retained.append((await project_snapshot(tools, reference, [path]), [path]))
             before = await compose_file_sources(tools, retained)
     before = await project_snapshot(tools, before, paths)
-    source = {"source_task_id": task.id, "source_epoch": task.execution_epoch}
+    source: dict[str, Any] = {"source_task_id": task.id, "source_epoch": task.execution_epoch}
     if intent:
         source["decision"] = intent
+
+    async def authorize_file(path: str) -> None:
+        await require_decision(tools, task, intent)
+        # Parent directories are structural consequences of an already admitted exact file.
+        if path not in paths:
+            return
+        entry = next((entry for entry in after_manifest.files if entry.path == path), None)
+        await tools.authorize(
+            "write_file" if entry is not None else "delete_file",
+            {"path": path},
+            publication_owner=task.model_dump(mode="json"),
+        )
 
     async def authorize() -> None:
         from zeekagent.runtime.command_publication import _require_module_inputs
@@ -297,12 +309,7 @@ async def publish_task_changes(
         await require_dependency_inputs(tools, task, after_manifest)
         await _require_module_inputs(tools, after_manifest, paths)
         for path in paths:
-            entry = next((entry for entry in after_manifest.files if entry.path == path), None)
-            await tools.authorize(
-                "write_file" if entry is not None else "delete_file",
-                {"path": path},
-                publication_owner=task.model_dump(mode="json"),
-            )
+            await authorize_file(path)
 
     result = await publish_frozen_changes(
         tools,
@@ -314,6 +321,7 @@ async def publish_task_changes(
         key,
         authorize,
         publication_tool="apply_task_changes",
+        authorize_item=authorize_file,
         execution_context=ExecutionContext(
             mode=tools.configuration.execution_mode, working_copy_id=copy.id
         ),

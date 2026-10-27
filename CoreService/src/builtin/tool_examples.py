@@ -93,6 +93,7 @@ BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
             "title": "Implement parser",
             "role_brief": "Implement the agreed parsing behavior with focused error cases.",
             "purpose": "implementation",
+            "requested_capabilities": ["file_read", "file_edit", "validation"],
             "task": "Implement the agreed parser interface.",
             "acceptance_criteria": ["Valid input parses and malformed input is rejected."],
             "writable_paths": ["src/parser.py", "tests/test_parser.py"],
@@ -102,7 +103,7 @@ BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
             ],
         }
     ],
-    "get_agent_tasks": [{}],
+    "get_agent_tasks": [{"limit": 16}, {"after_cursor": 42, "limit": 16}],
     "wait_agent_tasks": [{"after_cursor": 0, "timeout_seconds": 0}],
     "reply_agent_task": [{"task_id": "task_example", "expected_revision": 1, "action": "accept"}],
     "cancel_agent_task": [{"task_id": "task_example", "expected_revision": 1}],

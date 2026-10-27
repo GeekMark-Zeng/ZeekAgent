@@ -54,6 +54,14 @@ class AgentTaskContract(StrictModel):
     writable_paths: Annotated[list[str], Field(max_length=256)] = Field(default_factory=list)
     owner_key: PlanId | None = None
     depends_on: Annotated[list[str], Field(max_length=64)] = Field(default_factory=list)
+    input_artifact_ids: list[str] = Field(
+        default_factory=list,
+        max_length=256,
+        exclude_if=lambda value: not value,
+        description="Explicit immutable artifact inputs admitted from the parent's scope. "
+        "An ID in prose does not grant access. Own outputs and accepted declared dependency "
+        "outputs remain readable without copying their contents into the task prompt.",
+    )
     images: Annotated[list[InputImageBlock], Field(max_length=16)] = Field(default_factory=list)
 
     @property

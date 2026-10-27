@@ -185,8 +185,11 @@ async def test_public_reply_cannot_mutate_a_pipeline_owned_check(repository, act
         managed_by="verification",
     )
     worker = await repository.change(worker.id, worker.revision, status="succeeded")
-    coordinator = SimpleNamespace(scheduling_enabled=True, reply=AsyncMock(return_value=worker))
-    tools = SimpleNamespace(repository=repository, coordinator=coordinator)
+    coordinator = AgentTaskCoordinator(repository, AsyncMock(), run_id="run-1", generation=1)
+    coordinator.reply = AsyncMock(return_value=worker)
+    tools = object.__new__(AgentTaskTools)
+    tools.repository = repository
+    tools.coordinator = coordinator
     with pytest.raises(ServiceError) as error:
         await AgentTaskTools.reply(
             tools,

@@ -47,15 +47,13 @@ async def registered_process_output(
         )
 
 
-async def read_artifact(
+async def require_artifact_access(
     service: ArtifactService,
     session_id: str,
-    arguments: dict[str, Any],
+    artifact: Artifact,
     *,
     invocation_id: str | None = None,
-) -> dict[str, JsonValue]:
-    request = ReadArtifactInput.model_validate(arguments)
-    artifact = await service.get(request.artifact_id)
+) -> bool:
     if artifact.origin.get("purpose") == "task_history":
         async with service.database.engine.connect() as connection:
             caller = await get_invocation(connection, invocation_id) if invocation_id else None
@@ -95,6 +93,24 @@ async def read_artifact(
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "The artifact belongs to another scope.", 403
         )
+    from zeekagent.runtime.task_artifact_scope import require_task_artifact
+
+    await require_task_artifact(service, artifact, invocation_id)
+    return process_output
+
+
+async def read_artifact(
+    service: ArtifactService,
+    session_id: str,
+    arguments: dict[str, Any],
+    *,
+    invocation_id: str | None = None,
+) -> dict[str, JsonValue]:
+    request = ReadArtifactInput.model_validate(arguments)
+    artifact = await service.get(request.artifact_id)
+    process_output = await require_artifact_access(
+        service, session_id, artifact, invocation_id=invocation_id
+    )
     if not (
         artifact.media_type.startswith("text/")
         or artifact.media_type == "application/json"

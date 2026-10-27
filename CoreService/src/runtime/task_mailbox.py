@@ -3,7 +3,7 @@
 from typing import Any, NotRequired
 
 from langchain.agents.middleware import AgentMiddleware, AgentState
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.runtime import Runtime
 
 from zeekagent.domain.agent_tasks import AgentTaskMessage
@@ -30,10 +30,56 @@ class TaskEventsMiddleware(AgentMiddleware[TaskEventsState, Any, Any]):
         self, state: TaskEventsState, runtime: Runtime[Any]
     ) -> dict[str, Any] | None:
         previous = state.get("task_event_cursor", 0)
-        page = await task_events(self.repository, previous)
+        cursor = previous
+        delivered = set()
+        ranges = []
+        for message in state.get("messages", []):
+            if not isinstance(message, ToolMessage) or message.status != "success":
+                continue
+            receipt = message.additional_kwargs.get("zeek_task_event_delivery")
+            if (
+                not isinstance(receipt, dict)
+                or receipt.get("development_id") != self.repository.development_id
+                or receipt.get("parent_id") != getattr(self.repository, "parent_id", None)
+            ):
+                continue
+            ranges.append((receipt["after_cursor"], receipt["cursor"]))
+            delivered.update(receipt["event_cursors"])
+        for start, end in sorted(ranges):
+            if start <= cursor <= end:
+                cursor = end
+        page = await task_events(self.repository, cursor)
         if page["cursor"] == previous:
             return None
-        return {"messages": page["messages"], "task_event_cursor": page["cursor"]}
+        messages = [
+            message
+            for event, message in zip(page["events"], page["messages"], strict=True)
+            if event["cursor"] not in delivered
+        ]
+        return {"messages": messages, "task_event_cursor": page["cursor"]}
+
+
+def waited_event_message(
+    repository: AgentTaskRepository,
+    call_id: str,
+    arguments: dict[str, Any],
+    result: dict[str, Any],
+) -> ToolMessage:
+    """The service stamps delivery; neither report text nor model arguments can forge it."""
+    return ToolMessage(
+        content=canonical_json(result),
+        tool_call_id=call_id,
+        name="wait_agent_tasks",
+        additional_kwargs={
+            "zeek_task_event_delivery": {
+                "development_id": repository.development_id,
+                "parent_id": getattr(repository, "parent_id", None),
+                "after_cursor": arguments.get("after_cursor", 0),
+                "cursor": result["cursor"],
+                "event_cursors": [event["cursor"] for event in result["events"]],
+            }
+        },
+    )
 
 
 class TaskMailboxMiddleware(AgentMiddleware[TaskMailboxState, Any, Any]):

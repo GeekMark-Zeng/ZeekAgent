@@ -22,18 +22,21 @@ async def test_receipt_catalog_retains_the_complete_result_without_another_execu
 
     from zeekagent.runtime.verification_handoff import receipt_catalog_context
 
-    context = await receipt_catalog_context(parent, candidates)
+    artifact_inputs = set()
+    context = await receipt_catalog_context(parent, candidates, artifact_inputs=artifact_inputs)
     catalog = json.loads(context)
     assert len(context) < 12000
     if large:
         entry = catalog["receipts"][0]
         assert entry["id"] == identifier
         assert entry["exit_code"] == 0
+        assert artifact_inputs == {entry["evidence_artifact_id"]}
         artifact, content = await parent.processes.artifacts.content(entry["evidence_artifact_id"])
         assert artifact.origin["run_id"] == parent.run.id
         assert json.loads(content) == candidate
     else:
         assert catalog == [candidate]
+        assert artifact_inputs == set()
     assert await receipt_catalog_context(parent, candidates) == context
     processes = await parent.processes.list_run(
         parent.run.id, limit=50, cursor=None, snapshot_cursor=None
@@ -51,3 +54,40 @@ async def test_more_than_eight_matching_receipts_remain_available_to_the_verifie
     assert {item["arguments"]["command"] for item in candidates.values()} == {
         f"check {index}" for index in range(9)
     }
+
+
+async def test_reusable_receipt_inputs_include_registered_browser_outputs_only(
+    execution, tmp_path, monkeypatch
+):
+    from sqlalchemy import insert
+
+    from zeekagent.domain.artifacts import ArtifactUploadMetadata
+    from zeekagent.persistence.operation_tables import retention_pins
+    from zeekagent.runtime.task_artifact_scope import receipt_artifact_inputs
+
+    parent, snapshot = await validation_run(execution, tmp_path, monkeypatch, command="check")
+    candidates = await reusable_processes(parent, snapshot)
+    identifier = next(iter(candidates))
+    process = await parent.processes.get(identifier)
+    uploaded = await parent.processes.artifacts.upload(
+        b"[]",
+        "text/plain",
+        ArtifactUploadMetadata(
+            purpose="evidence", session_id=parent.run.session_id, filename="console.jsonl"
+        ),
+        "browser-console",
+    )
+    async with parent.journal.database.transaction() as transaction:
+        await transaction.connection.execute(
+            insert(retention_pins).values(
+                target_kind="artifact",
+                target_id=uploaded.body["id"],
+                owner_kind="operation",
+                owner_id=process.operation_id,
+                reason="Fixed browser SDK evidence",
+            )
+        )
+    inputs = await receipt_artifact_inputs(parent.journal.database, [identifier])
+    assert uploaded.body["id"] in inputs
+    assert process.stdout_artifact_id in inputs
+    assert await receipt_artifact_inputs(parent.journal.database, ["unregistered-process"]) == set()

@@ -41,6 +41,13 @@ from zeekagent.runtime.tool_contracts import create_runtime_tool
 
 class TaskListInput(StrictModel):
     task_ids: list[str] = Field(default_factory=list, max_length=64)
+    after_cursor: int = Field(
+        default=0, ge=0, description="Return tasks changed after the last status cursor."
+    )
+    include_completed: bool = Field(
+        default=False, description="Include accepted and historical tasks in the initial page."
+    )
+    limit: int = Field(default=32, ge=1, le=64)
 
 
 class TaskWaitInput(StrictModel):
@@ -144,6 +151,21 @@ def task_view(task: AgentTask, *, details: bool = False) -> dict[str, Any]:
             }
         ),
     }
+
+
+async def list_task_views(
+    repository: AgentTaskRepository, arguments: dict[str, Any]
+) -> dict[str, Any]:
+    request = TaskListInput.model_validate(arguments)
+    if request.task_ids:
+        tasks = [await repository.get(identifier) for identifier in request.task_ids]
+        return {"tasks": [task_view(task, details=True) for task in tasks]}
+    page = await repository.status_page(
+        after_cursor=request.after_cursor,
+        include_completed=request.include_completed,
+        limit=request.limit,
+    )
+    return {**page, "tasks": [task_view(task) for task in page["tasks"]]}
 
 
 def register_task_blocker(tools: FileToolMiddleware) -> None:
@@ -421,7 +443,8 @@ class AgentTaskTools:
                 "List compact durable task status without copying child histories. "
                 "After user steering, inspect outdated assignments before accepting them. "
                 "Supply task_ids to read complete contracts and delivery evidence before "
-                "accepting results; omit task_ids for a bounded summary of each task.",
+                "accepting results; omit task_ids for active or unresolved tasks. Use after_cursor "
+                "for changes, include_completed for history, and follow has_more without polling.",
             ),
             (
                 "wait_agent_tasks",
@@ -652,13 +675,7 @@ class AgentTaskTools:
         return task_view(task)
 
     async def get(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
-        request = TaskListInput.model_validate(arguments)
-        tasks = (
-            [await self.repository.get(identifier) for identifier in request.task_ids]
-            if request.task_ids
-            else await self.repository.list()
-        )
-        return {"tasks": [task_view(task, details=bool(request.task_ids)) for task in tasks]}
+        return await list_task_views(self.repository, arguments)
 
     async def send_message(
         self, call: FileMutationCall, arguments: dict[str, Any]
@@ -674,6 +691,7 @@ class AgentTaskTools:
             expected_revision=request.expected_revision,
             expected_generation=self.parent.run.generation,
         )
+        await self.delegation.driver.task_scheduler.notify(self.parent.run.id)
         return message.model_dump(mode="json")
 
     async def wait(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -720,6 +738,10 @@ class AgentTaskTools:
                 409,
                 details={"task_id": current.id, "revision": current.revision},
             )
+        if request.contract_update and request.contract_update.input_artifact_ids:
+            from zeekagent.runtime.task_bindings import admit_artifact_inputs
+
+            await admit_artifact_inputs(self.parent, request.contract_update.input_artifact_ids)
         if current.managed_by == "verification":
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,

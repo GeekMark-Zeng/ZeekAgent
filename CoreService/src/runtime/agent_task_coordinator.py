@@ -412,7 +412,7 @@ class AgentTaskCoordinator:
             contract = AgentTaskContract.model_validate(
                 {
                     **task.contract.model_dump(),
-                    **(contract_update.model_dump() if contract_update else {}),
+                    **(contract_update.model_dump(exclude_unset=True) if contract_update else {}),
                     "writable_paths": list(
                         dict.fromkeys(
                             [

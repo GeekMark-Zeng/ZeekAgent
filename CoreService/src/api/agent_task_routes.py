@@ -62,11 +62,16 @@ async def list_messages(
 async def send_message(
     task_id: str,
     body: AgentTaskMessageCreate,
+    request: Request,
     store: Store,
     key: IdempotencyKey,
     version: ResourceVersion,
 ) -> JSONResponse:
-    return mutation_response(await AgentTaskService(store).send(task_id, body, key, version))
+    result = await AgentTaskService(store).send(task_id, body, key, version)
+    scheduler = getattr(request.app.state, "task_scheduler", None)
+    if scheduler is not None:
+        await scheduler.notify_task(task_id)
+    return mutation_response(result)
 
 
 @router.post(

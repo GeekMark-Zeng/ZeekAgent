@@ -101,5 +101,8 @@ def build_check_contract(
         template_ref=scope.check.template_ref,
         task=scope.check.instructions,
         context=encoded,
+        input_artifact_ids=[review_context["details_artifact_id"]]
+        if review_context and isinstance(review_context.get("details_artifact_id"), str)
+        else [],
         acceptance_criteria=criteria,
     )

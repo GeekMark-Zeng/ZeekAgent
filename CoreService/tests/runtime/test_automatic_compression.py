@@ -33,7 +33,9 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
         profile = configuration["providers"]["test"]["definition"]["model_profiles"][0]
         profile.update(context_window_tokens=32768, max_output_tokens=16384)
     path.write_text(json.dumps(configuration), encoding="utf-8")
-    blocks = [{"type": "text", "text": "Original requirement " * 400}]
+    # Leave room for the tool catalog on the first turn; the inserted history below
+    # deliberately exceeds the frozen input capacity and exercises actual compression.
+    blocks = [{"type": "text", "text": "Original requirement " * 200}]
 
     async def initial(payload):
         return (

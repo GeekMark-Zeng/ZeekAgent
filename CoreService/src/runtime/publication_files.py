@@ -79,7 +79,7 @@ async def apply_items(
     planned: list[ChangeFile],
     saved: dict[str, Operation],
     control: CaptureControl,
-    authorize: Callable[[], Awaitable[None]],
+    authorize: Callable[[str], Awaitable[None]],
 ) -> None:
     assert tools.files is not None and tools.mutations is not None
     files, store = tools.files, tools.mutations.writes.store
@@ -91,7 +91,7 @@ async def apply_items(
         if previous is not None and previous.status == "succeeded":
             continue
         # Recheck live authority between effects; completed receipts are never replayed.
-        await authorize()
+        await authorize(item.path)
         if previous is None:
             previous = await service.register(
                 str(parent.normalized_action["publication_key"]) + ":item:" + key,

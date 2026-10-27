@@ -607,6 +607,16 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 active = self.active_call.get()
                 assert active is not None
                 result = await self.external[name](active, arguments)
+                if name == "wait_agent_tasks" and isinstance(result, dict):
+                    from zeekagent.runtime.task_mailbox import waited_event_message
+
+                    repository = getattr(
+                        getattr(self.external[name], "__self__", None), "repository", None
+                    )
+                    if repository is not None:
+                        return waited_event_message(
+                            repository, active.tool_call_id, arguments, result
+                        )
                 return result if isinstance(result, ToolMessage) else canonical_json(result)
             if name == "read_artifact":
                 return canonical_json(

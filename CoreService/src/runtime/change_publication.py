@@ -73,6 +73,7 @@ async def publish_frozen_changes(
     *,
     publication_tool: str,
     execution_context: ExecutionContext,
+    authorize_item: Callable[[str], Awaitable[None]] | None = None,
 ) -> dict[str, JsonValue]:
     from zeekagent.runtime.command_publication import _differences, _require_module_inputs
     from zeekagent.runtime.publication_files import apply_items, remaining_preflight, retained_items
@@ -84,6 +85,12 @@ async def publish_frozen_changes(
     service = tools.processes.operations
     request_digest = publication_request_digest(source, before, after, write_paths)
     logical_key = publication_key
+
+    async def authorize_file(path: str) -> None:
+        if authorize_item is not None:
+            await authorize_item(path)
+        else:
+            await authorize()
 
     def reused(previous: Operation | None) -> dict[str, JsonValue] | None:
         if previous is None:
@@ -285,7 +292,7 @@ async def publish_frozen_changes(
                 ],
             ):
                 await authorize()
-                await apply_items(tools, previous, planned, saved_items, control, authorize)
+                await apply_items(tools, previous, planned, saved_items, control, authorize_file)
                 lease = await service.record_start(previous.id, previous.version)
             result = publication_fields(lease.operation)
             await service.record_result(lease, "succeeded", result)

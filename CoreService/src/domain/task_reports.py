@@ -27,7 +27,9 @@ class DeliveryReport(AgentReport):
         list[ReportText],
         Field(
             max_length=128,
-            description="Owned validation receipts. A completed failure may be retained as "
+            description="Owned current successful validation receipts supporting the criteria. "
+            "Describe exploratory failures in the summary rather than citing them as passing "
+            "evidence. A completed failure may be retained here as "
             "history only when a later matching successful rerun proves the repaired inputs. "
             "Unresolved, unrelated or unknown results cannot support ready delivery.",
         ),

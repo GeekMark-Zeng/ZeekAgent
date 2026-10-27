@@ -9,11 +9,14 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel
 
-from zeekagent.runtime.verification_output import VerificationOutputFormat
+from zeekagent.runtime.verification_output import (
+    VerificationOutputFormat,
+    VerificationReportFailure,
+)
 
 
 @pytest.mark.parametrize("invalid_receipt", [False, True])
-async def test_unescaped_quotes_in_report_code_spans_do_not_repeat_verification(invalid_receipt):
+async def test_report_format_repairs_quotes_but_preserves_receipt_attribution(invalid_receipt):
     report = {
         "status": "passed",
         "summary": 'Observed `verify_text("Completed")` on the real page.',
@@ -45,20 +48,23 @@ async def test_unescaped_quotes_in_report_code_spans_do_not_repeat_verification(
             anchors = evidence["original_report"]["unchanged_fields"]
             assert anchors["status"] == "passed"
             assert anchors["process_ids"] == ["process-existing"]
+            assert anchors["acceptance_items"] == original["acceptance_items"]
             return ModelResponse(result=[AIMessage(content=json.dumps(report))])
         return ModelResponse(result=[AIMessage(content=malformed)])
 
-    output = await VerificationOutputFormat().awrap_model_call(
-        ModelRequest(
-            model=FakeListChatModel(responses=[], profile={"tool_calling": True}),
-            messages=[HumanMessage(content="Report the already verified page.")],
-        ),
-        handle,
+    request = ModelRequest(
+        model=FakeListChatModel(responses=[], profile={"tool_calling": True}),
+        messages=[HumanMessage(content="Report the already verified page.")],
     )
-    assert len(calls) == (2 if invalid_receipt else 1)
+    if invalid_receipt:
+        with pytest.raises(VerificationReportFailure):
+            await VerificationOutputFormat().awrap_model_call(request, handle)
+        assert len(calls) == 3
+        return
+    output = await VerificationOutputFormat().awrap_model_call(request, handle)
+    assert len(calls) == 1
     assert output.structured_response == report
-    if not invalid_receipt:
-        assert output.result[0].content == malformed
+    assert output.result[0].content == malformed
 
 
 @pytest.mark.parametrize(

@@ -72,7 +72,8 @@ async def assignment(execution, tmp_path):
 @pytest.mark.parametrize("defect", ["missing", "tampered", "ancestor", "epoch", "parent_disabled"])
 async def test_frozen_identity_and_live_source_reductions_are_enforced(assignment, defect):
     runs, driver, child = assignment
-    allowed = await AgentPolicy(runs.database, driver.settings, child).current_limit("read_file")
+    policy = AgentPolicy(runs.database, driver.settings, child)
+    allowed = await policy.current_limit("read_file")
     assert allowed.permission == "workspace_readonly"
     assert "write_file" not in allowed.allowed_tools
     if defect == "missing":
@@ -88,5 +89,5 @@ async def test_frozen_identity_and_live_source_reductions_are_enforced(assignmen
         parent = await service.get(child.parent_agent_binding.id)
         await service.change(parent.id, AgentPatch(enabled=False), parent.version)
     with pytest.raises(ServiceError) as caught:
-        await AgentPolicy(runs.database, driver.settings, child).current_limit("read_file")
+        await policy.current_limit("read_file")
     assert caught.value.status_code == 403

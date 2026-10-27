@@ -39,6 +39,7 @@ class ProviderProbe:
         self.started = asyncio.Queue()
         self.hold = False
         self.outputs = []
+        self.title_output = None
 
     async def handle(self, request):
         payload = json.loads(request.content)
@@ -50,10 +51,21 @@ class ProviderProbe:
                 200,
                 headers={"Content-Type": "text/event-stream"},
                 content=chat_stream()
-                .replace('"Hello"', json.dumps(json.dumps(with_steering(payload, decision("question")))))
+                .replace(
+                    '"Hello"', json.dumps(json.dumps(with_steering(payload, decision("question"))))
+                )
                 .encode(),
             )
         self.requests.append(payload)
+        if self.title_output is not None and "Generate a concise conversation title" in json.dumps(
+            payload.get("messages", [])
+        ):
+            await self.started.put(len(self.requests))
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                content=self.title_output.encode(),
+            )
         if self.outputs:
             await self.started.put(len(self.requests))
             return httpx2.Response(

@@ -24,7 +24,7 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence.approval_repository import supersede_approvals
 from zeekagent.persistence.change_repository import sync_change_job
-from zeekagent.persistence.execution_tables import attempts
+from zeekagent.persistence.execution_tables import attempts, invocations, message_streams
 from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.run_tables import runs
@@ -278,6 +278,8 @@ class JobService:
         self, supported: set[JobKind], *, exclude_ids: set[str] | None = None
     ) -> JobLease | None:
         async with self.database.transaction() as transaction:
+            # Private intent/summary calls must not release the first-reply priority.
+            # Only a completed main output stream admits a title into a single model slot.
             row = (
                 (
                     await transaction.connection.execute(
@@ -302,10 +304,13 @@ class JobService:
                             )
                             .exists()
                             | select(attempts.c.id)
+                            .join(message_streams, message_streams.c.attempt_id == attempts.c.id)
+                            .join(invocations, invocations.c.id == attempts.c.invocation_id)
                             .where(
                                 attempts.c.run_id == jobs.c.run_id,
                                 attempts.c.kind == "model",
                                 attempts.c.status == "succeeded",
+                                invocations.c.parent_id.is_(None),
                             )
                             .exists()
                         )

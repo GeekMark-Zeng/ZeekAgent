@@ -107,6 +107,7 @@ async def prepare_binding(
     ).current_limit()
     if current is None or "start_agent_task" not in (current.allowed_tools or []):
         raise ServiceError(ErrorCode.PERMISSION_DENIED, "The parent cannot start tasks.", 403)
+    await admit_artifact_inputs(parent, contract.input_artifact_ids)
     template = None
     model = configuration.model_binding
     fallbacks = list(configuration.fallback_bindings)
@@ -167,7 +168,7 @@ async def prepare_binding(
             if contract.purpose == "implementation"
             else ["validation"]
             if contract.purpose == "verification"
-            else ["web_read"]
+            else []
         )
     tools = {"report_agent_blocked"}
     for capability in capabilities:
@@ -258,3 +259,25 @@ async def prepare_binding(
             "template": template.model_dump(mode="json") if template else None,
         }
     )
+
+
+async def admit_artifact_inputs(parent: "FileToolMiddleware", identifiers: list[str]) -> None:
+    if not identifiers:
+        return
+    from zeekagent.application.artifacts import ArtifactService
+    from zeekagent.runtime.artifact_tools import require_artifact_access
+
+    artifacts = ArtifactService(parent.journal.database, parent.settings)
+    for identifier in identifiers:
+        artifact = await artifacts.get(identifier)
+        if artifact.origin.get("purpose") == "task_history":
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Main task history cannot be delegated. "
+                "Share only the relevant facts in the contract.",
+                403,
+            )
+        await parent.authorize("read_artifact", {"artifact_id": identifier})
+        await require_artifact_access(
+            artifacts, parent.run.session_id, artifact, invocation_id=parent.observer.invocation_id
+        )

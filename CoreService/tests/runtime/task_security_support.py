@@ -12,7 +12,7 @@ from zeekagent.runtime.task_publication import freeze_delivery
 from zeekagent.runtime.task_workspace import TaskWorkspace
 
 
-async def candidate(pipeline, path):
+async def candidate(pipeline, path, **contract_updates):
     parent = pipeline.parent
     contract = AgentTaskContract(
         title="Update one assigned file",
@@ -21,6 +21,7 @@ async def candidate(pipeline, path):
         acceptance_criteria=["Preserve other owners' files."],
         writable_paths=[path],
         read_paths=[{"kind": "file", "path": path}],
+        **contract_updates,
     )
     baseline = await PipelineSnapshots(parent).capture(include_paths=(path,))
     binding = await prepare_binding(parent, contract)

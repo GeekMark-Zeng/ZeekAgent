@@ -757,7 +757,17 @@ class ModulePipeline:
             input_paths=record.snapshot.get("input_paths"),
             max_inline_chars=max(4000, 30000 - len(base.context)),
         )
-        return build_check_contract(state, scope, record, review_context=json.loads(context))
+        from zeekagent.runtime.task_artifact_scope import receipt_artifact_inputs
+
+        contract = build_check_contract(state, scope, record, review_context=json.loads(context))
+        inputs = await receipt_artifact_inputs(
+            self.parent.journal.database, record.retained_process_ids
+        )
+        return contract.model_copy(
+            update={
+                "input_artifact_ids": sorted(set(contract.input_artifact_ids) | inputs),
+            }
+        )
 
     async def repair(
         self,

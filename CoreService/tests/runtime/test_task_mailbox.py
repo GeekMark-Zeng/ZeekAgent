@@ -21,6 +21,7 @@ from zeekagent.runtime.task_mailbox import (
     TaskEventsMiddleware,
     TaskMailboxMiddleware,
     TaskMailboxState,
+    waited_event_message,
 )
 
 
@@ -220,3 +221,28 @@ async def test_stale_message_cannot_enter_a_new_execution(repository, field, val
         await mailbox.send(task.id, "stale", "Old advice", **{field: value})
     assert error.value.code == code
     assert not (await mailbox.poll(task.id)).items
+
+
+async def test_wait_cursor_preserves_unread_gaps_and_later_events(repository):
+    first = await assignment(repository)
+    first = await repository.change(first.id, first.revision, status="succeeded")
+    first_page = await repository.events(0, actionable=True)
+    second = await assignment(repository, "second")
+    await repository.change(second.id, second.revision, status="succeeded")
+    second_page = await repository.events(first_page["cursor"], actionable=True)
+    waited = waited_event_message(
+        repository, "wait", {"after_cursor": first_page["cursor"]}, second_page
+    )
+    third = await assignment(repository, "third")
+    await repository.change(third.id, third.revision, status="blocked")
+    middleware = TaskEventsMiddleware(repository)
+    update = await middleware.abefore_model({"messages": [waited]}, Runtime())
+    assert len(update["messages"]) == 2
+    assert first.id in update["messages"][0].content
+    assert third.id in update["messages"][1].content
+    # A persisted checkpoint has both the wait receipt and the advanced delivery cursor.
+    restored = {
+        "messages": [waited, *update["messages"]],
+        "task_event_cursor": update["task_event_cursor"],
+    }
+    assert await middleware.abefore_model(restored, Runtime()) is None

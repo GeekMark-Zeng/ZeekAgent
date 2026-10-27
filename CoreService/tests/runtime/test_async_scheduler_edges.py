@@ -21,6 +21,34 @@ from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.runtime.agent_task_scheduler import AgentTaskScheduler
 
 
+async def test_unchanged_runs_skip_expensive_reconciliation_but_notifications_are_immediate(
+    monkeypatch,
+):
+    driver = SimpleNamespace(
+        runs=SimpleNamespace(
+            database=object(), get=AsyncMock(return_value=SimpleNamespace(status="running"))
+        )
+    )
+    scheduler = AgentTaskScheduler(driver)
+    scheduler.entries = {"one": object(), "two": object()}
+    reconcile = AsyncMock()
+    monkeypatch.setattr(scheduler, "_tick_run", reconcile)
+    await scheduler.tick()
+    await asyncio.gather(*scheduler.controllers.values())
+    assert reconcile.await_count == 2
+    await scheduler.tick()
+    assert reconcile.await_count == 2
+    await scheduler.notify("one")
+    await scheduler.tick()
+    await asyncio.gather(*scheduler.controllers.values())
+    assert [call.args[0] for call in reconcile.await_args_list] == ["one", "two", "one"]
+    # A missed event is recovered by the slow reconciliation fallback.
+    scheduler.next_reconcile["two"] = 0
+    await scheduler.tick()
+    await asyncio.gather(*scheduler.controllers.values())
+    assert reconcile.await_args_list[-1].args[0] == "two"
+
+
 @pytest.mark.parametrize("cancel_during_drain", [False, True])
 async def test_draining_one_run_does_not_delay_another_runs_completion(
     monkeypatch, cancel_during_drain

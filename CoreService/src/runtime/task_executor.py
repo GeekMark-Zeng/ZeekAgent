@@ -91,6 +91,7 @@ class TaskExecutor(ObservedAgentInvocation):
                 "template_ref": arguments.get("template_ref"),
                 "task": arguments["task"],
                 "context": arguments.get("context", ""),
+                "input_artifact_ids": arguments.get("input_artifact_ids", []),
                 "acceptance_criteria": [
                     "Return supported findings and actual verification evidence."
                 ],

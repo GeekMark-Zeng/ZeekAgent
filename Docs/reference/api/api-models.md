@@ -4151,6 +4151,7 @@ Additional properties: false. Conditional definitions: none.
 | writable_paths | no | `Array<string>` | maxItems: 256 |
 | owner_key | no | `(string \| null)` | default: null |
 | depends_on | no | `Array<string>` | maxItems: 64 |
+| input_artifact_ids | no | `Array<string>` | Explicit immutable artifact inputs admitted from the parent scope. An ID in prose grants no access.; maxItems: 256 |
 | images | no | `Array<Schemas["InputImageBlock"]>` | maxItems: 16 |
 | role_brief | no | `string` | Task guidance only. It cannot grant authority or change policy.; default: ""; maxLength: 4096 |
 | read_paths | no | `(Array<Schemas["FileScopeTarget"]> \| null)` | Restrict the fixed input view. Omit to inherit it; [] grants no file reads.; default: null |

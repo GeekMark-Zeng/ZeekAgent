@@ -8,7 +8,12 @@ from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.agent_tasks import AgentTask, needs_task_acceptance
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.runtime.agent_task_tools import AgentTaskTools, TaskWaitInput, task_view
+from zeekagent.runtime.agent_task_tools import (
+    AgentTaskTools,
+    TaskWaitInput,
+    list_task_views,
+    task_view,
+)
 from zeekagent.runtime.file_tools import FileToolMiddleware
 
 
@@ -70,13 +75,7 @@ class AgentTaskScope:
         return await self.source.start(call, arguments, execution_parent=self.parent, **kwargs)
 
     async def get(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
-        identifiers = arguments.get("task_ids", [])
-        tasks = (
-            [await self.repository.get(identifier) for identifier in identifiers]
-            if identifiers
-            else await self.repository.list()
-        )
-        return {"tasks": [task_view(task, details=bool(identifiers)) for task in tasks]}
+        return await list_task_views(self.repository, arguments)
 
     async def wait(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
         request = TaskWaitInput.model_validate(arguments)
@@ -102,8 +101,13 @@ class AgentTaskScope:
 
     async def reply(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
         await self.repository.get(arguments["task_id"])
+        from zeekagent.runtime.agent_task_tools import TaskReplyInput
+        from zeekagent.runtime.task_bindings import admit_artifact_inputs
         from zeekagent.runtime.workflow_scope import require_node_path
 
+        request = TaskReplyInput.model_validate(arguments)
+        if request.contract_update is not None:
+            await admit_artifact_inputs(self.parent, request.contract_update.input_artifact_ids)
         for path in arguments.get("writable_paths", []):
             require_node_path(
                 self.parent,

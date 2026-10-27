@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, Literal
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import and_, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract
@@ -85,6 +85,68 @@ class AgentTaskRepository:
                 .order_by(created.c.creation_sequence, agent_tasks.c.id)
             )
             return [AgentTask.model_validate(value) for value in values]
+
+    async def status_page(
+        self, *, after_cursor: int = 0, include_completed: bool = False, limit: int = 32
+    ) -> dict[str, Any]:
+        latest = (
+            select(
+                agent_task_events.c.task_id, func.max(agent_task_events.c.sequence).label("cursor")
+            )
+            .where(agent_task_events.c.development_id == self.development_id)
+            .group_by(agent_task_events.c.task_id)
+            .subquery()
+        )
+        scope = [agent_tasks.c.development_id == self.development_id]
+        parent_id = getattr(self, "parent_id", None)
+        if parent_id is not None:
+            scope.append(
+                agent_tasks.c.snapshot_json["execution_binding"]["parent_invocation_id"].as_string()
+                == parent_id
+            )
+        query = select(agent_tasks.c.snapshot_json, latest.c.cursor).join(
+            latest, latest.c.task_id == agent_tasks.c.id
+        )
+        async with self.database.engine.connect() as connection:
+            watermark = (
+                await connection.scalar(
+                    select(func.max(latest.c.cursor))
+                    .select_from(agent_tasks)
+                    .join(latest, latest.c.task_id == agent_tasks.c.id)
+                    .where(*scope)
+                )
+                or 0
+            )
+            scope.extend([latest.c.cursor > after_cursor, latest.c.cursor <= watermark])
+            if not include_completed and after_cursor == 0:
+                state = agent_tasks.c.snapshot_json
+                scope.append(
+                    or_(
+                        state["status"]
+                        .as_string()
+                        .in_(["queued", "running", "blocked", "cancelling", "unknown"]),
+                        and_(
+                            func.coalesce(state["managed_by"].as_string(), "coordinator")
+                            == "coordinator",
+                            state["status"].as_string() != "accepted",
+                            func.coalesce(
+                                state["result"]["steering_retired"].as_boolean(), False
+                            ).is_(False),
+                        ),
+                    )
+                )
+            rows = list(
+                await connection.execute(
+                    query.where(*scope).order_by(latest.c.cursor).limit(limit + 1)
+                )
+            )
+        more = len(rows) > limit
+        selected = rows[:limit]
+        return {
+            "tasks": [AgentTask.model_validate(row.snapshot_json) for row in selected],
+            "cursor": selected[-1].cursor if more else max(after_cursor, watermark),
+            "has_more": more,
+        }
 
     async def create(
         self,

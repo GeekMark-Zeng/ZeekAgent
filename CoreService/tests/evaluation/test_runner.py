@@ -17,7 +17,9 @@ from zeekagent.evaluation.runner import Runner, local_url, run_suite
 
 async def test_real_service_greeting_is_graded_and_context_is_recorded(running_service, tmp_path):
     _, client, probe, _ = running_service
-    probe.outputs.extend([chat_stream(), json_stream({"title": "Greeting"})])
+    # The title may run concurrently; route its fixture by purpose, not arrival order.
+    probe.outputs.append(chat_stream())
+    probe.title_output = json_stream({"title": "Greeting"})
     report = await run_suite(
         Runner(client, "test/test-model", 30),
         tmp_path / "eval",

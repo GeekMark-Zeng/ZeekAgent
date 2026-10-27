@@ -1,6 +1,7 @@
 """Apply the frozen agent identity and current source's reductions at every dispatch boundary."""
 
 from collections.abc import Awaitable, Callable
+from copy import deepcopy
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
@@ -162,7 +163,14 @@ class AgentPolicy:
 
     async def task_limit(self, tool: str | None) -> AgentToolLimit:
         try:
-            binding = TaskExecutionBinding.model_validate(self.configuration.task_binding)
+            # Cache only the immutable parsed envelope, never a live authorization decision.
+            payload = self.configuration.task_binding
+            if getattr(self, "_task_payload", None) != payload or not hasattr(
+                self, "_task_binding"
+            ):
+                self._task_binding = TaskExecutionBinding.model_validate(payload)
+                self._task_payload = deepcopy(payload)
+            binding = self._task_binding
         except ValidationError:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The task execution binding is invalid.", 403
@@ -188,19 +196,31 @@ class AgentPolicy:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The task identity or frozen contract changed.", 403
             )
-        if self.parent != binding.parent or self.ancestors != binding.ancestors:
+        if (
+            self.parent != binding.parent
+            or self.ancestors != binding.ancestors
+            or self.configuration.parent_agent_binding != binding.parent
+            or self.configuration.ancestor_agent_bindings != binding.ancestors
+        ):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The task's original permission ancestry changed.", 403
             )
         tools = set(binding.tools)
         levels = ["workspace_readonly", "workspace_full", "full"]
         permission = binding.permission
+        refreshed = set()
+        sources = {}
         for index, source in enumerate(
             [self.parent, *self.ancestors, *([binding.template] if binding.template else [])]
         ):
-            if source.source.scope != "builtin":
+            if source.source.scope != "builtin" and source.source.scope_id not in refreshed:
                 await self.catalog.refresh(source.source.scope_id)
-            current = Agent.model_validate((await self.catalog.row(source.id))["snapshot_json"])
+                refreshed.add(source.source.scope_id)
+            if source.id not in sources:
+                sources[source.id] = Agent.model_validate(
+                    (await self.catalog.row(source.id))["snapshot_json"]
+                )
+            current = sources[source.id]
             definition = resolve_definition(current.definition)
             if not current.enabled or definition.type != source.definition.type:
                 raise ServiceError(

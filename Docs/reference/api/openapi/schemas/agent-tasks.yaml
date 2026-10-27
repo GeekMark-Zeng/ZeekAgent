@@ -201,6 +201,13 @@ AgentTaskContract:
       maxItems: 64
       title: Depends On
       type: array
+    input_artifact_ids:
+      items:
+        type: string
+      maxItems: 256
+      description: Explicit immutable artifact inputs admitted from the parent scope. An ID in prose grants no access.
+      title: Input Artifact Ids
+      type: array
     images:
       items:
         $ref: ../openapi.yaml#/components/schemas/InputImageBlock
