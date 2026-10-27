@@ -3,7 +3,6 @@ import type { RecordValue } from "../../state/records";
 import { CompactActivityGroup } from "./CompactActivityGroup";
 import { conversationEntries } from "./conversation-activity";
 import { MessageView } from "./MessageView";
-import { ReasoningActivity } from "./ReasoningActivity";
 import { messageActivityPending } from "./tool-presentation";
 
 export function CompactConversationMessages({
@@ -33,24 +32,6 @@ export function CompactConversationMessages({
             streamState,
             activeTools,
           )
-        }
-      />
-    ) : entry.kind === "reasoning" ? (
-      <ReasoningActivity
-        key={entry.key}
-        message={entry.message}
-        block={entry.block}
-        active={
-          entry.message.status === "streaming" &&
-          messageActivityPending(
-            entry.message,
-            run,
-            invocations[String(entry.message.invocation_id)] || {},
-            streamState,
-            activeTools,
-          ) &&
-          (entry.message.content_blocks as RecordValue[]).at(-1)?.block_id ===
-            entry.block.block_id
         }
       />
     ) : entry.kind === "message" ? (

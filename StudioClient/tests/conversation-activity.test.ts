@@ -36,9 +36,9 @@ function activities(messages: RecordValue[]) {
   );
 }
 
-it("bounds groups from their first operation instead of extending the window indefinitely", () => {
+it("groups uninterrupted activity until a reply regardless of elapsed time", () => {
   const groups = activities([call("a", 0), call("b", 29), call("c", 31)]);
-  expect(groups.map((group) => group.operations.length)).toEqual([2, 1]);
+  expect(groups.map((group) => group.operations.length)).toEqual([3]);
 });
 
 it.each(["session_id", "turn_id", "invocation_id"])(
@@ -150,7 +150,7 @@ it("pairs a late result with its original call without adding a duplicate operat
     ],
   });
   const groups = activities([call("a", 0), call("b", 35), result, result]);
-  expect(groups.map((group) => group.operations.length)).toEqual([1, 1]);
+  expect(groups.map((group) => group.operations.length)).toEqual([2]);
   expect(groups[0].operations[0]).toMatchObject({
     call: { message: { id: "a" } },
     result: { block: { text: "Original result" } },
@@ -175,17 +175,17 @@ it("preserves orphan results without inventing a matching request", () => {
   expect(groups[0].operations[0].result?.block.text).toBe("Available output");
 });
 
-it("does not infer ownership or timing when required metadata is absent", () => {
+it("does not infer missing ownership but does not require timestamps to group a known owner", () => {
   const groups = activities([
     call("a", 0, { invocation_id: null }),
     call("b", 1, { invocation_id: null }),
     call("c", 2, { created_at: null }),
     call("d", 3),
   ]);
-  expect(groups).toHaveLength(4);
+  expect(groups).toHaveLength(3);
 });
 
-it("keeps reasoning in order as a separate activity between tool groups", () => {
+it("keeps reasoning in order inside the same activity interval", () => {
   const entries = conversationEntries([
     call("a", 0),
     {
@@ -196,10 +196,11 @@ it("keeps reasoning in order as a separate activity between tool groups", () => 
     },
     call("b", 2),
   ]);
-  expect(entries.map((entry) => entry.kind)).toEqual([
-    "activity",
+  expect(entries.map((entry) => entry.kind)).toEqual(["activity"]);
+  expect((entries[0] as ActivityGroup).items.map((item) => item.kind)).toEqual([
+    "tool",
     "reasoning",
-    "activity",
+    "tool",
   ]);
 });
 

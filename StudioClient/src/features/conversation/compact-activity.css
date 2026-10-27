@@ -42,27 +42,6 @@
 .compact-activity .activity-indicator {
   flex: 0 0 auto;
 }
-.compact-activity-count {
-  flex: 0 0 auto;
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-}
-.compact-activity-failures {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: 0 0 auto;
-}
-.compact-activity-failures,
-.compact-operation.failed .compact-operation-status {
-  color: var(--red);
-}
-.compact-operation-status {
-  margin-left: auto;
-  flex: 0 0 auto;
-  font-size: calc(11rem / 14);
-  color: var(--faint);
-}
 .compact-activity-body {
   margin: 3px 0 0 12px;
   padding-left: 10px;

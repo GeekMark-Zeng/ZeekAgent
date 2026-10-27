@@ -1,5 +1,4 @@
 import { record, records, text, type RecordValue } from "../../state/records";
-import { toolResultStatus } from "./tool-result-status";
 
 export type ActivitySource = { message: RecordValue; block: RecordValue };
 export type ToolActivity = {
@@ -7,12 +6,16 @@ export type ToolActivity = {
   call?: ActivitySource;
   result?: ActivitySource;
 };
+export type ReasoningStep = ActivitySource & { kind: "reasoning"; key: string };
+export type ActivityStep =
+  ReasoningStep | { kind: "tool"; key: string; operation: ToolActivity };
 export type ActivityGroup = {
   kind: "activity";
   key: string;
   owner: string;
-  startedAt: number;
+  closed: boolean;
   operations: ToolActivity[];
+  items: ActivityStep[];
 };
 export type ConversationEntry =
   | ActivityGroup
@@ -22,7 +25,6 @@ export type ConversationEntry =
       message: RecordValue;
       blocks: RecordValue[];
     }
-  | { kind: "reasoning"; key: string; message: RecordValue; block: RecordValue }
   | { kind: "boundary"; key: string; messageId: string };
 
 type GroupedOperation = { operation: ToolActivity; group: ActivityGroup };
@@ -34,11 +36,9 @@ export function conversationBlocks(message: RecordValue) {
       !(
         message.role === "assistant" &&
         record(block.data).kind === "verification_summary"
-      ),
+      ) && !(block.type === "artifact" && !text(block.artifact_id)),
   );
 }
-
-const groupWindowMs = 30_000;
 
 function ownership(message: RecordValue) {
   const turn = text(message.turn_id);
@@ -52,15 +52,6 @@ function ownership(message: RecordValue) {
   ]);
 }
 
-export function activityFailed(activity: ToolActivity) {
-  return [activity.call, activity.result].some(
-    (source) =>
-      !!source &&
-      (source.message.status === "failed" ||
-        ["error", "failed"].includes(toolResultStatus(source.block))),
-  );
-}
-
 /** Project canonical messages without changing their content or durable identities. */
 export function conversationEntries(
   messages: RecordValue[],
@@ -71,8 +62,12 @@ export function conversationEntries(
   let segmentOwner = "";
   const calls = new Map<string, GroupedOperation[]>();
   const canonical = new Map<string, GroupedOperation>();
-  const reset = () => {
+  const closeGroup = () => {
+    if (group) group.closed = true;
     group = undefined;
+  };
+  const reset = () => {
+    closeGroup();
     segmentOwner = "";
     calls.clear();
     canonical.clear();
@@ -81,7 +76,7 @@ export function conversationEntries(
   for (const message of messages) {
     const id = text(message.id);
     const blocks = conversationBlocks(message);
-    const visible = conversationBlocks(message).filter(
+    const visible = blocks.filter(
       (block) =>
         !["tool_call", "tool_result", "reasoning"].includes(text(block.type)) &&
         (block.type !== "text" || text(block.text).trim().length > 0),
@@ -101,13 +96,28 @@ export function conversationEntries(
       reset();
       segmentOwner = owner;
     }
-    const timestamp = Date.parse(text(message.created_at));
     let body: RecordValue[] = [];
     let segment = 0;
     let toolSegments = 0;
+    const currentGroup = (index: number, block: RecordValue): ActivityGroup => {
+      if (!group) {
+        group = {
+          kind: "activity",
+          key: toolSegments++
+            ? `activity:${id}:${text(block.block_id) || index}`
+            : `activity:${id}`,
+          owner,
+          closed: false,
+          operations: [],
+          items: [],
+        };
+        entries.push(group);
+      }
+      return group;
+    };
     const flush = () => {
       if (!body.length) return;
-      group = undefined;
+      closeGroup();
       entries.push({
         kind: "message",
         key: segment++ ? `${id}:${text(body[0].block_id) || segment}` : id,
@@ -119,8 +129,7 @@ export function conversationEntries(
     for (const [index, block] of blocks.entries()) {
       if (block.type === "reasoning") {
         flush();
-        group = undefined;
-        entries.push({
+        currentGroup(index, block).items.push({
           kind: "reasoning",
           key: `reasoning:${id}:${text(block.block_id) || index}`,
           message,
@@ -147,27 +156,14 @@ export function conversationEntries(
           }
         }
         if (!matched) {
-          if (
-            !group ||
-            (group.key !== `activity:${id}` &&
-              (!Number.isFinite(timestamp) ||
-                !Number.isFinite(group.startedAt) ||
-                timestamp < group.startedAt ||
-                timestamp - group.startedAt > groupWindowMs))
-          ) {
-            group = {
-              kind: "activity",
-              key: toolSegments++
-                ? `activity:${id}:${text(block.block_id) || index}`
-                : `activity:${id}`,
-              owner,
-              startedAt: timestamp,
-              operations: [],
-            };
-            entries.push(group);
-          }
-          matched = { operation: { key: identity }, group };
-          group.operations.push(matched.operation);
+          const target = currentGroup(index, block);
+          matched = { operation: { key: identity }, group: target };
+          target.operations.push(matched.operation);
+          target.items.push({
+            kind: "tool",
+            key: identity,
+            operation: matched.operation,
+          });
         }
         canonical.set(identity, matched);
         if (block.type === "tool_call") {
@@ -183,7 +179,7 @@ export function conversationEntries(
       }
     }
     flush();
-    if (protectedMessage) group = undefined;
+    if (protectedMessage) closeGroup();
 
     if (boundaryAfter.has(id)) {
       entries.push({ kind: "boundary", key: `boundary:${id}`, messageId: id });

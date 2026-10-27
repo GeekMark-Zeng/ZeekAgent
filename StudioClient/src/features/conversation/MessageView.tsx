@@ -82,7 +82,8 @@ export const MessageView = memo(function MessageView({
         data-message-id={text(message.id)}
       >
         <div className="message-content">
-          {message.role !== "user" &&
+          {!toolDetails &&
+            message.role !== "user" &&
             ["failed", "superseded"].includes(text(message.status)) && (
               <header>
                 <Badge>{text(message.status)}</Badge>

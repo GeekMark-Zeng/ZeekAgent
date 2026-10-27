@@ -11,6 +11,10 @@ export function ArtifactPreview({
   id: string;
   image?: boolean;
 }) {
+  return id ? <ArtifactContent id={id} image={image} /> : null;
+}
+
+function ArtifactContent({ id, image }: { id: string; image: boolean }) {
   const metadata = useQuery("getArtifact", { path: { artifact_id: id } }, !!id);
   const [url, setUrl] = useState("");
   const { notice } = useClient();
