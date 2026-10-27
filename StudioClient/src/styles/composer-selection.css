@@ -395,6 +395,13 @@
 .menu-select-option:focus-visible {
   background: var(--hover);
 }
+.menu-select-popover[data-input-modality="pointer"] .menu-select-option:focus {
+  outline: none;
+}
+.menu-select-popover[data-input-modality="keyboard"] .menu-select-option:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
 .menu-select-option[aria-selected="true"] {
   background: var(--blue-soft);
 }

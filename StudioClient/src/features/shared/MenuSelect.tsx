@@ -73,6 +73,9 @@ export function MenuSelect({
   const search = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [inputModality, setInputModality] = useState<"pointer" | "keyboard">(
+    "pointer",
+  );
   const preferredWidth =
     typeof panelWidth === "number" ? panelWidth : searchLabel ? 320 : 260;
   const selected = options.find((option) => option.value === value);
@@ -105,9 +108,10 @@ export function MenuSelect({
     closeOnBlur: closeOnWindowBlur,
     onClose: () => close(),
   });
-  const show = () => {
+  const show = (keyboard = false) => {
     if (!disabled) {
       if (!open) onOpen?.();
+      setInputModality(keyboard ? "keyboard" : "pointer");
       setQuery("");
       setOpen(true);
     }
@@ -174,6 +178,12 @@ export function MenuSelect({
   }, [disabled, open]);
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing) return;
+    if (
+      ["ArrowDown", "ArrowUp", "Home", "End", "Tab", "Enter", " "].includes(
+        event.key,
+      )
+    )
+      setInputModality("keyboard");
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -240,11 +250,11 @@ export function MenuSelect({
             : `${t(label)}${selected?.label || value ? `: ${selected?.label || value}` : ""}`
         }
         aria-describedby="zeek-tooltip"
-        onClick={() => (open ? close() : show())}
+        onClick={(event) => (open ? close() : show(event.detail === 0))}
         onKeyDown={(event) => {
           if (["ArrowDown", "ArrowUp"].includes(event.key)) {
             event.preventDefault();
-            show();
+            show(true);
           }
         }}
       >
@@ -263,8 +273,10 @@ export function MenuSelect({
             ref={panel}
             className={`menu-select-popover ${variant === "action" ? "menu-select-action-menu" : ""}`}
             data-menu-trigger={className}
+            data-input-modality={inputModality}
             aria-busy={busy || undefined}
             onKeyDown={keyDown}
+            onPointerDownCapture={() => setInputModality("pointer")}
             style={surface.style}
           >
             {showHeading && (
