@@ -19,6 +19,7 @@ def coalesce_files(effects: list[Operation], copy_id: str | None) -> list[dict[s
             effect.status != "succeeded"
             or not copy_id
             or effect.execution_context.working_copy_id != copy_id
+            or effect.normalized_action.get("task_candidate") is True
             or effect.normalized_action.get("kind") == "external_file"
             or effect.id in published
         ):

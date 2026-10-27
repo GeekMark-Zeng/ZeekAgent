@@ -2,8 +2,7 @@
 
 import difflib
 
-from zeekagent.application.change_diffs import binary_content
-from zeekagent.application.delivery_line_stats import count_lines
+from zeekagent.application.delivery_line_stats import count_lines, text_lines
 from zeekagent.domain.change_views import FileChangePreview
 
 MAX_PREVIEW_BYTES = 256 * 1024
@@ -16,10 +15,11 @@ def text_preview(path: str, before: bytes, after: bytes) -> FileChangePreview:
     if len(before) + len(after) > MAX_INPUT_BYTES:
         result.omitted_reason = "size_limit"
         return result
-    if binary_content(before) or binary_content(after):
+    try:
+        left, right = [text_lines(value) for value in (before, after)]
+    except (UnicodeError, ValueError):
         result.binary, result.omitted_reason = True, "binary"
         return result
-    left, right = [value.decode("utf-8").splitlines(keepends=True) for value in (before, after)]
     if len(left) + len(right) > MAX_INPUT_LINES:
         result.omitted_reason = "line_limit"
         return result

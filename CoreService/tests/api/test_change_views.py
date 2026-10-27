@@ -214,7 +214,9 @@ async def saved_file(client, session, value, key):
     return response.json()
 
 
-async def record_effect(app, session, run_id, identifier, before, after, **overrides):
+async def record_effect(
+    app, session, run_id, identifier, before, after, *, candidate=False, **overrides
+):
     def state(artifact):
         return (
             {
@@ -237,6 +239,7 @@ async def record_effect(app, session, run_id, identifier, before, after, **overr
         action_digest="sha256:" + "f" * 64,
         normalized_action={
             "tool": "write_file",
+            **({"task_candidate": True} if candidate else {}),
             "changes": [
                 {"path": "game.js", "before_state": state(before), "after_state": state(after)}
             ],
@@ -283,6 +286,81 @@ async def test_task_view_coalesces_confirmed_writes_and_uses_recorded_bytes(app,
     assert preview.status_code == 200, preview.text
     assert "+last\n+extra\n" in preview.json()["diff"]
     assert "later manual edit" not in preview.text
+
+
+async def test_candidate_writes_do_not_break_the_official_publication_line_counts(
+    app, client, tmp_path
+):
+    _, session, run_id = await task(app, client, tmp_path)
+    draft = await saved_file(client, session, b"draft\n", "candidate-draft")
+    final = await saved_file(client, session, b"first\nsecond\n", "published-final")
+    await record_effect(app, session, run_id, "candidate-1", None, draft, candidate=True)
+    await record_effect(app, session, run_id, "candidate-2", draft, final, candidate=True)
+    pending = await client.get(f"/api/v1/runs/{run_id}/changes")
+    assert pending.json()["files"] == []
+    await record_effect(app, session, run_id, "publication", None, final)
+    response = await client.get(f"/api/v1/runs/{run_id}/changes")
+    assert response.status_code == 200, response.text
+    (file,) = response.json()["files"]
+    assert file["continuous"] is True
+    assert (file["added_lines"], file["deleted_lines"]) == (2, 0)
+    preview = await client.get(f"/api/v1/runs/{run_id}/change-diff", params={"path": "game.js"})
+    assert "+first\n+second\n" in preview.json()["diff"]
+
+
+@pytest.mark.parametrize(
+    "boundary", ["matching", "changed_endpoint", "unknown_effect", "invalid_path"]
+)
+async def test_legacy_delivery_line_counts_repair_only_the_unchanged_confirmed_endpoints(
+    app, client, tmp_path, boundary
+):
+    from zeekagent.application.artifacts import ArtifactService
+    from zeekagent.application.delivery_line_stats import enrich_run
+    from zeekagent.domain.runs import PhaseSummary
+
+    root, session, run_id = await task(app, client, tmp_path)
+    final = await saved_file(client, session, b"first\nsecond\n", "legacy-final")
+    await record_effect(app, session, run_id, "publication", None, final)
+    if boundary == "unknown_effect":
+        await record_effect(app, session, run_id, "unknown", final, None, status="unknown")
+    legacy_file = {
+        "path": "game.js",
+        "kind": "add",
+        "continuous": False,
+        "before_hash": None,
+        "after_hash": final["digest"],
+        "before_artifact_id": None,
+        "after_artifact_id": final["id"],
+        "line_stats_unavailable": "intervening_changes",
+    }
+    if boundary == "changed_endpoint":
+        legacy_file["after_hash"] = "sha256:" + "f" * 64
+    if boundary == "invalid_path":
+        legacy_file["path"] = ["game.js"]
+    original = (await app.state.runs.get(run_id)).model_copy(
+        update={
+            "phases": [
+                PhaseSummary(
+                    phase="response",
+                    status="completed",
+                    details={"delivery": {"files": [legacy_file]}},
+                )
+            ]
+        }
+    )
+    (root / "game.js").write_text("later\nmanual\ncontent\n")
+    projected = await enrich_run(
+        ArtifactService(app.state.connections.business, app.state.settings), original
+    )
+    (file,) = projected.phases[0].details["delivery"]["files"]
+    if boundary == "matching":
+        assert (file["added_lines"], file["deleted_lines"]) == (2, 0)
+        assert "line_stats_unavailable" not in file
+    else:
+        assert file["line_stats_unavailable"] == "intervening_changes"
+        assert "added_lines" not in file and "deleted_lines" not in file
+    assert original.phases[0].details["delivery"]["files"][0] == legacy_file
+    assert projected.version == original.version
 
 
 async def test_task_diff_reports_intervening_edits_instead_of_attributing_them(

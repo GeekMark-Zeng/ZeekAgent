@@ -84,6 +84,7 @@ class RunChangeViews:
                 for effect in effects
                 if copy_id
                 and effect.execution_context.working_copy_id == copy_id
+                and effect.normalized_action.get("task_candidate") is not True
                 and effect.normalized_action.get("kind") != "external_file"
                 and effect.normalized_action.get("changes")
             ]

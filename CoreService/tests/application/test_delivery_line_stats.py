@@ -23,10 +23,50 @@ def test_text_line_counts(before, after, added, deleted):
     assert count_lines(before, after) == {"added_lines": added, "deleted_lines": deleted}
 
 
-@pytest.mark.parametrize("data", [b"a\x00b", b"\xff\xfe"])
+@pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16", "utf-32"])
+def test_unicode_text_line_counts_are_not_limited_by_file_extensions_or_bom(encoding):
+    assert count_lines(b"", "first\nsecond\n".encode(encoding)) == {
+        "added_lines": 2,
+        "deleted_lines": 0,
+    }
+
+
+@pytest.mark.parametrize("encoding", ["utf-16", "utf-32"])
+def test_unicode_file_preview_uses_the_same_decoding_as_line_counts(encoding):
+    from zeekagent.application.change_view_diffs import text_preview
+
+    preview = text_preview("script.ps1", b"", "first\nsecond\n".encode(encoding))
+    assert (preview.added_lines, preview.deleted_lines) == (2, 0)
+    assert "+first\n+second\n" in preview.diff
+    assert preview.binary is False
+
+
+@pytest.mark.parametrize("data", [b"a\x00b", b"\xff\xfe\x00"])
 def test_binary_content_does_not_invent_zero_line_changes(data):
     result = count_lines(b"", data)
     assert result == {"line_stats_unavailable": "binary_or_non_utf8"}
+
+
+async def test_legacy_unknown_encoding_is_retried_without_rewriting_the_saved_receipt(execution):
+    runs, _, session, *_ = execution
+    artifacts = ArtifactService(runs.database, runs.settings)
+    saved = await artifacts.upload(
+        "first\nsecond\n".encode("utf-16"),
+        "application/octet-stream",
+        ArtifactUploadMetadata(purpose="evidence", session_id=session, filename="script.ps1"),
+        "unicode-legacy",
+    )
+    original = {
+        "path": "script.ps1",
+        "kind": "add",
+        "after_artifact_id": saved.body["id"],
+        "after_hash": saved.body["digest"],
+        "line_stats_unavailable": "binary_or_non_utf8",
+    }
+    (file,) = await enrich_files(artifacts, [original])
+    assert (file["added_lines"], file["deleted_lines"]) == (2, 0)
+    assert "line_stats_unavailable" not in file
+    assert original["line_stats_unavailable"] == "binary_or_non_utf8"
 
 
 @pytest.mark.parametrize(
