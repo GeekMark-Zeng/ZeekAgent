@@ -614,12 +614,12 @@ export function Composer({
         </div>
         {!sessionId && sending && creationStarted && !onPendingInput && (
           <p className="composer-retry-note" role="status">
-            Starting your conversation…
+            Starting your session…
           </p>
         )}
         {retired && (
           <p className="composer-retry-note" role="status">
-            This conversation was deleted. Choose New session to start again.
+            This session was deleted. Choose New session to start again.
           </p>
         )}
         {archiveBlocked && (

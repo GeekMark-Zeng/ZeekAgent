@@ -69,7 +69,7 @@ export function ContextDetail({ context }: { context: RecordValue }) {
     ["Model", context.model_ref],
     ["Estimated input tokens", context.estimated_input_tokens],
     ["System instruction tokens", estimate.system_tokens],
-    ["Conversation tokens", estimate.conversation_tokens],
+    ["Session tokens", estimate.conversation_tokens],
     ["Tool definition tokens", estimate.tool_tokens],
     ["Response format tokens", estimate.response_format_tokens],
     ["Request output limit", context.max_output_tokens],

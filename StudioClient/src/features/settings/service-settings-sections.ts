@@ -50,7 +50,7 @@ export const serviceSections: Record<string, SettingsSection[]> = {
       fields: [
         field(
           "pipeline.enabled",
-          "Conversation pipeline",
+          "Session pipeline",
           "Classify tasks, execute work, and verify the results.",
         ),
         {
@@ -80,7 +80,7 @@ export const serviceSections: Record<string, SettingsSection[]> = {
       ],
     },
     {
-      title: "Conversation context",
+      title: "Session context",
       description: "Keep useful context while making room for new messages.",
       fields: [
         field(
@@ -165,7 +165,7 @@ export const serviceSections: Record<string, SettingsSection[]> = {
         field(
           "limits.checkpoints_per_thread",
           "Checkpoints per thread",
-          "Saved recovery points retained per conversation.",
+          "Saved recovery points retained per session.",
         ),
         field(
           "limits.database_backups",
@@ -176,7 +176,7 @@ export const serviceSections: Record<string, SettingsSection[]> = {
     },
     {
       title: "Fork previews",
-      description: "Temporary data used when previewing conversation branches.",
+      description: "Temporary data used when previewing session branches.",
       fields: [minutes("forks.preview_ttl_seconds", "Fork preview lifetime")],
       advancedTitle: "Advanced fork settings",
       advanced: [
@@ -189,8 +189,7 @@ export const serviceSections: Record<string, SettingsSection[]> = {
   "Data & recovery": [
     {
       title: "Export & sharing",
-      description:
-        "Set sizes and preview lifetimes for exported conversations.",
+      description: "Set sizes and preview lifetimes for exported sessions.",
       fields: [
         mib("exports.max_bytes", "Maximum export size"),
         minutes("exports.preview_ttl_seconds", "Export preview lifetime"),

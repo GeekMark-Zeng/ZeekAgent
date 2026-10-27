@@ -7,7 +7,10 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ConversationTranscript } from "../src/features/conversation/ConversationTranscript";
+import {
+  SessionTranscript as ConversationTranscript,
+  selectSessionAgent,
+} from "./session-agent-helpers";
 import { PreferencesProvider } from "../src/preferences";
 import type { RecordValue } from "../src/state/records";
 import { ClientTestContext, clientContext } from "./client-test-context";
@@ -441,7 +444,7 @@ it("does not use a prior generation's delivery receipt to fold a resumed task", 
   ).toBeTruthy();
 });
 
-it("keeps technical child-agent activity inside the completed process with a readable result", () => {
+it("opens a readable child result from the agent list while the completed process stays folded", () => {
   setup(
     run,
     [user, progress, final],
@@ -458,14 +461,11 @@ it("keeps technical child-agent activity inside the completed process with a rea
     ],
   );
   expect(
-    screen.queryByRole("button", {
-      name: "Open agent output: Keyboard review",
-    }),
-  ).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Execution process" }));
-  fireEvent.click(
-    screen.getByRole("button", { name: "Open agent output: Keyboard review" }),
-  );
+    screen
+      .getByRole("button", { name: "Execution process" })
+      .getAttribute("aria-expanded"),
+  ).toBe("false");
+  selectSessionAgent("Keyboard review");
   expect(screen.getByText("Keyboard navigation passed.")).toBeTruthy();
   expect(
     bridge.request.mock.calls.some(

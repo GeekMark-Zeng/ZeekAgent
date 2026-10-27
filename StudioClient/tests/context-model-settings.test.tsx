@@ -49,7 +49,7 @@ it("shows actual compression capacity rather than the full model window as usabl
 it("does not invent capacity before a model is resolved", () => {
   show({ status: "unavailable" });
   expect(
-    screen.getByText("The conversation window is not available yet."),
+    screen.getByText("The session window is not available yet."),
   ).toBeTruthy();
   expect(screen.queryByRole("meter")).toBeNull();
 });

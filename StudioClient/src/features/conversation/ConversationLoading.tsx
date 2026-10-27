@@ -14,14 +14,12 @@ export function ConversationLoading({
     <div
       className="conversation-loading"
       role={error ? "alert" : "status"}
-      aria-label={t("Loading conversation")}
+      aria-label={t("Loading session")}
     >
       <div className="conversation-loading-heading">
         {error ? <Glyph name="warning" size={16} /> : <ActivityIndicator />}
         <span>
-          {t(
-            error ? "Unable to load the conversation." : "Loading conversation",
-          )}
+          {t(error ? "Unable to load the session." : "Loading session")}
         </span>
       </div>
       {error ? (

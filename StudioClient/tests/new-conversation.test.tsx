@@ -288,7 +288,7 @@ it("requires an explicit new conversation after its original creation was delete
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   expect(
     await screen.findByText(
-      "This conversation was deleted. Choose New session to start again.",
+      "This session was deleted. Choose New session to start again.",
     ),
   ).toBeTruthy();
   expect(

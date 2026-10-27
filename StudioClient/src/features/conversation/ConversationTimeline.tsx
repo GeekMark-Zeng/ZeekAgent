@@ -1,6 +1,6 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
 import { useTranslation } from "../../i18n";
-import { text, type RecordValue } from "../../state/records";
+import type { RecordValue } from "../../state/records";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { RunCompletion } from "./RunDuration";
 import { useConversationRuns } from "./use-conversation-runs";
@@ -18,8 +18,6 @@ export function ConversationTimeline({
   session,
   activeTools,
   streamState,
-  renderAgents,
-  renderUnassignedAgents,
 }: {
   messages: RecordValue[];
   invocations: Record<string, RecordValue>;
@@ -27,8 +25,6 @@ export function ConversationTimeline({
   session: RecordValue;
   activeTools: ServiceEvent[];
   streamState?: string;
-  renderAgents?: (runId: string) => ReactNode;
-  renderUnassignedAgents?: (knownRuns: ReadonlySet<string>) => ReactNode;
 }) {
   const t = useTranslation();
   const { runs, failed, retry, ready } = useConversationRuns(
@@ -44,13 +40,6 @@ export function ConversationTimeline({
       />
     );
   const sections = executionSections(messages, runs, invocations);
-  const folded = new Map(
-    sections.flatMap((section) =>
-      section.kind === "process"
-        ? [[text(section.run.id), section.key] as const]
-        : [],
-    ),
-  );
   return (
     <>
       {sections.map((entry) =>
@@ -71,10 +60,7 @@ export function ConversationTimeline({
             run={entry.run}
             last={entry.last}
             activeTools={activeTools}
-          >
-            {folded.get(text(entry.run.id)) === entry.key &&
-              renderAgents?.(text(entry.run.id))}
-          </ExecutionProcess>
+          />
         ) : (
           <Fragment key={entry.key}>
             {entry.delivery && <DeliveredFiles delivery={entry.delivery} />}
@@ -83,14 +69,6 @@ export function ConversationTimeline({
           </Fragment>
         ),
       )}
-      {runs
-        .filter((item) => !folded.has(text(item.id)))
-        .map((item) => (
-          <Fragment key={`agents:${item.id}`}>
-            {renderAgents?.(text(item.id))}
-          </Fragment>
-        ))}
-      {renderUnassignedAgents?.(new Set(runs.map((item) => text(item.id))))}
       {failed && (
         <button className="link-button" onClick={retry}>
           {t("Retry loading run history")}

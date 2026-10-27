@@ -187,7 +187,7 @@ export function SessionNavigation({
           <p className="session-list-empty">
             {archived
               ? "No archived sessions."
-              : "Your conversations will appear here."}
+              : "Your sessions will appear here."}
           </p>
         )}
         {!sessions.loaded && !sessions.error && (

@@ -16,10 +16,10 @@ const assignments: {
   {
     key: "default_model_ref",
     parent: "",
-    label: "Default conversation model",
-    title: "Conversation default",
+    label: "Default session model",
+    title: "Session default",
     description:
-      "Used when a conversation, agent, or workspace has not selected a model.",
+      "Used when a session, agent, or workspace has not selected a model.",
     icon: "chat",
   },
   {
@@ -34,8 +34,8 @@ const assignments: {
     key: "summary_model_ref",
     parent: "context",
     label: "Summary model",
-    title: "Summarize conversations",
-    description: "Condenses earlier messages when conversation context grows.",
+    title: "Summarize sessions",
+    description: "Condenses earlier messages when session context grows.",
     icon: "text",
   },
 ];
@@ -72,7 +72,7 @@ export function ModelAssignments({
                 value={text(parent ? record(value[parent])[key] : value[key])}
                 options={options}
                 defaultLabel={
-                  parent ? "Use conversation model" : "No service default"
+                  parent ? "Use session model" : "No service default"
                 }
                 searchLabel="Search models"
                 icon="cpu"

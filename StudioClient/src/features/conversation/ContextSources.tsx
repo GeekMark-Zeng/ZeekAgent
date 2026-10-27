@@ -33,8 +33,8 @@ const groups: Group[] = [
   },
   {
     key: "message_sources",
-    label: "Conversation",
-    description: "Messages selected from this conversation",
+    label: "Session",
+    description: "Messages selected from this session",
     icon: "text",
     operation: "getMessage",
     parameter: "message_id",

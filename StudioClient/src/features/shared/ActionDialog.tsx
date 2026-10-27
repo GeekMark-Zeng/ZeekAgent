@@ -352,7 +352,7 @@ function ActionForm() {
                     {sessionAttempted && (
                       <p className="muted small" role="status">
                         {busy
-                          ? "Starting your conversation…"
+                          ? "Starting your session…"
                           : "Retry the first message to finish creating this session, or start a new session to change its setup."}
                       </p>
                     )}
@@ -465,7 +465,7 @@ function ActionForm() {
                 {spec.id === "createSessionFromMessage" &&
                   sessionCreation.current.retired && (
                     <p>
-                      This conversation was deleted. Choose New session to start
+                      This session was deleted. Choose New session to start
                       again.
                     </p>
                   )}
@@ -501,7 +501,7 @@ function ActionForm() {
                   : spec.method === "GET"
                     ? "Load"
                     : spec.id === "createSessionFromMessage"
-                      ? "Start conversation"
+                      ? "Start session"
                       : "Confirm"}
               </Button>
             ) : (

@@ -134,12 +134,11 @@ function Draft() {
     />
   );
 }
-function mount(onConversationHeader?: (target: HTMLDivElement | null) => void) {
+function mount() {
   const controller = createRef<DockviewApi>();
   const result = render(
     <PreferencesProvider>
       <DockLayout
-        onConversationHeader={onConversationHeader}
         controller={controller}
         toolbar={<span>Tools</span>}
         panels={{
@@ -157,12 +156,71 @@ function mount(onConversationHeader?: (target: HTMLDivElement | null) => void) {
   return { ...result, api: controller.current! };
 }
 
+it("keeps the main session as a fixed heading without tab or panel actions", async () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(0, 0, 1100, 750),
+  );
+  const { api } = mount();
+  const main = api.getPanel("conversation")!;
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { name: "Main session" })).toBeTruthy(),
+  );
+  expect(within(main.group.element).queryByRole("tab")).toBeNull();
+  expect(
+    within(main.group.element).queryByRole("button", { name: "Panel actions" }),
+  ).toBeNull();
+  expect(main.group.api.locked).toBe("no-drop-target");
+  const original = main.group;
+  act(() => movePanel(api, "conversation", "float"));
+  expect(main.group).toBe(original);
+  expect(main.api.location.type).toBe("grid");
+});
+
+it("never offers the main session as a merge target", () => {
+  const { api } = mount();
+  const inspector = api.getPanel("changes")!.group.element;
+  fireEvent.click(
+    within(inspector).getByRole("button", { name: "Panel actions" }),
+  );
+  expect(
+    screen.queryByRole("option", {
+      name: /Merge with: (Main session|Conversation)/,
+    }),
+  ).toBeNull();
+});
+
+it("separates legacy inspection tabs from the main session when restoring", () => {
+  const first = mount();
+  act(() => {
+    first.api
+      .getPanel("trace")!
+      .api.moveTo({ group: first.api.getPanel("conversation")!.group });
+    saveLayout(first.api);
+  });
+  first.unmount();
+  const { api } = mount();
+  expect(
+    api.getPanel("conversation")!.group.panels.map((panel) => panel.id),
+  ).toEqual(["conversation"]);
+  expect(api.getPanel("trace")!.group).not.toBe(
+    api.getPanel("conversation")!.group,
+  );
+  expect(api.panels.map((panel) => panel.id).sort()).toEqual(
+    [...panelIds].sort(),
+  );
+});
+
 it.each(["columns", "rows"] as const)(
   "lays out adjacent %s without reserving a visible gutter",
   (arrangement) => {
     const { api } = mount();
     if (arrangement === "rows")
-      act(() => movePanel(api, "conversation", "bottom"));
+      act(() => {
+        for (const panel of [...api.getPanel("changes")!.group.panels]) {
+          if (panel.id !== "changes") panel.api.close();
+        }
+        movePanel(api, "changes", "bottom");
+      });
     expect(api.groups).toHaveLength(2);
     const extent = api.groups.reduce(
       (total, group) =>
@@ -246,19 +304,6 @@ it("does not offer or restore the removed execution details panel", () => {
       }),
     ),
   ).toBeNull();
-});
-
-it("updates the conversation tab target when the dock header is replaced", async () => {
-  let target: HTMLDivElement | null = null;
-  mount((value) => {
-    target = value;
-  });
-  await waitFor(() => expect(target?.isConnected).toBe(true));
-  const original = target!;
-  const replacement = original.cloneNode(false) as HTMLDivElement;
-  act(() => original.replaceWith(replacement));
-  await waitFor(() => expect(target?.isConnected).toBe(true));
-  expect(target).toBe(replacement);
 });
 
 function mountOverflowMenu() {
@@ -402,7 +447,7 @@ it("preserves an unsent draft during moves and reset, and reopens a closed tool 
   const draft = screen.getByLabelText("Draft") as HTMLTextAreaElement;
   fireEvent.change(draft, { target: { value: "Keep this unsent message" } });
   act(() => {
-    movePanel(api, "conversation", "bottom");
+    movePanel(api, "changes", "bottom");
     movePanel(api, "trace", "float");
   });
   fireEvent.click(
@@ -443,11 +488,12 @@ it("offers keyboard-operable placement, grouping and floating actions for each a
   fireEvent.click(screen.getByRole("option", { name: "Float panel" }));
   expect(api.getPanel("trace")!.api.location.type).toBe("floating");
   menu();
-  fireEvent.click(
-    screen.getByRole("option", { name: "Merge with: Conversation" }),
-  );
+  expect(
+    screen.queryByRole("option", { name: "Merge with: Main session" }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: /Merge with: Changes/ }));
   expect(api.getPanel("trace")!.group.id).toBe(
-    api.getPanel("conversation")!.group.id,
+    api.getPanel("changes")!.group.id,
   );
 });
 

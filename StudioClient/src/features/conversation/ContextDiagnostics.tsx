@@ -17,7 +17,7 @@ function InputEstimate({ details }: { details: RecordValue }) {
   const categories = split
     ? [
         ["system_tokens", "System instructions"],
-        ["conversation_tokens", "Conversation messages"],
+        ["conversation_tokens", "Session messages"],
       ]
     : [["message_tokens", "Message tokens"]];
   const names = Array.isArray(details.tool_names)

@@ -74,7 +74,7 @@ function SessionReference({
       <strong data-no-i18n>{nameOf(session.row) || id}</strong>
       <p className="muted small">
         This session still selects this provider. Clearing the selection keeps
-        its conversation history.
+        its session history.
       </p>
       <Button
         disabled={disabled || !session.row.id || !connected}
@@ -201,7 +201,7 @@ export function ProviderDeleteDialog() {
           <div className="modal-body">
             <h3 data-no-i18n>{nameOf(query.row)}</h3>
             <p>
-              Remove this provider connection. Existing conversation history and
+              Remove this provider connection. Existing session history and
               saved results are kept.
             </p>
             {endpoint !== origin && (

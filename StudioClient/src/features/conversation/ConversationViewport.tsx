@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { text, type RecordValue } from "../../state/records";
 import { IconButton } from "../../ui";
@@ -11,12 +11,14 @@ export function ConversationViewport({
   revision,
   data,
   onViewChange,
+  registerViewSelect,
   children,
 }: {
   messages: RecordValue[];
   revision: number;
   data: unknown;
   onViewChange: (id: string) => void;
+  registerViewSelect?: (select: ((id: string) => void) | null) => void;
   children: (changeView: (id: string) => void) => ReactNode;
 }) {
   const t = useTranslation();
@@ -28,6 +30,10 @@ export function ConversationViewport({
     },
     [scroll.switchView, onViewChange],
   );
+  useEffect(() => {
+    registerViewSelect?.(changeView);
+    return () => registerViewSelect?.(null);
+  }, [changeView, registerViewSelect]);
   const byId = new Map(messages.map((message) => [text(message.id), message]));
   const users = scroll.userIds
     .map((id) => byId.get(id))

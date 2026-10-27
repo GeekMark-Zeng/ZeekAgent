@@ -72,28 +72,27 @@ export function ContextPanel({ sessionId }: ContextPanelProps) {
         {!sessionId ? (
           <section
             className="context-empty"
-            aria-label="Conversation context window"
+            aria-label="Session context window"
           >
             <div className="context-empty-icon">
               <Glyph name="graph" size={24} />
             </div>
-            <h3>Conversation context window</h3>
-            <p>Start a conversation to view its context window.</p>
+            <h3>Session context window</h3>
+            <p>Start a session to view its context window.</p>
             <div className="context-empty-preview" aria-hidden="true">
               <i />
               <i />
               <i />
             </div>
             <p className="small muted">
-              Track retained context and available space as your conversation
-              grows.
+              Track retained context and available space as your session grows.
             </p>
           </section>
         ) : (
           <>
             <section className="context-overview">
               <div className="context-heading">
-                <h3>Conversation context window</h3>
+                <h3>Session context window</h3>
                 <Badge>Estimated</Badge>
               </div>
               {!!row.model_ref && (
@@ -108,12 +107,12 @@ export function ContextPanel({ sessionId }: ContextPanelProps) {
                 >
                   <p>
                     {!sessionId
-                      ? "Start a conversation to view its context window."
+                      ? "Start a session to view its context window."
                       : context.error
-                        ? "Unable to load the conversation window."
+                        ? "Unable to load the session window."
                         : context.loaded
-                          ? "The conversation window is not available yet."
-                          : "Loading conversation window..."}
+                          ? "The session window is not available yet."
+                          : "Loading session window..."}
                   </p>
                   {!!sessionId && (
                     <Button
@@ -131,12 +130,12 @@ export function ContextPanel({ sessionId }: ContextPanelProps) {
                     <span> / {amount(row.context_window_tokens)} tokens</span>
                   </div>
                   <p className="muted small">
-                    Retained conversation, instructions and tools
+                    Retained session, instructions and tools
                   </p>
                   <div
                     className="context-meter"
                     role="meter"
-                    aria-label="Conversation context window"
+                    aria-label="Session context window"
                     aria-valuemin={0}
                     aria-valuemax={total}
                     aria-valuenow={Math.min(used, total)}
@@ -211,7 +210,7 @@ export function ContextPanel({ sessionId }: ContextPanelProps) {
                 <h4>Window composition</h4>
                 <dl className="context-facts">
                   {[
-                    ["conversation_tokens", "Conversation and summaries"],
+                    ["conversation_tokens", "Session and summaries"],
                     ["system_tokens", "System instructions"],
                     ["tool_tokens", "Tool definitions"],
                     ["error_margin_tokens", "Counting uncertainty"],

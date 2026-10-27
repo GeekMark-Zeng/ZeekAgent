@@ -85,8 +85,8 @@ export function ServiceSettingsPanels({
               <h3>Session permissions</h3>
             </div>
             <p className="settings-section-description">
-              Set permissions in the conversation composer. Each session has its
-              own choice, which applies immediately to subsequent tool calls.
+              Set permissions in the session composer. Each session has its own
+              choice, which applies immediately to subsequent tool calls.
             </p>
             <div className="settings-permission-options">
               <div>

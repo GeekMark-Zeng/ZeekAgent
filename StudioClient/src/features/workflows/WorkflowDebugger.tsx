@@ -231,7 +231,7 @@ export function WorkflowDebugger({
             disabled={!run.session_id}
             onClick={() => selectSession(text(run.session_id))}
           >
-            Open conversation
+            Open session
           </Button>
         </div>
       </div>

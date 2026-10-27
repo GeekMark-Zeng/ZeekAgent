@@ -65,7 +65,7 @@ it("shows observed token categories separately from provider usage", () => {
   for (const value of [
     "System instructions",
     "120",
-    "Conversation messages",
+    "Session messages",
     "80",
     "Tool definitions",
     "90",
@@ -216,7 +216,7 @@ it.each([true, false])(
         </ClientTestContext>
       </PreferencesProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Conversation.*1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Session.*1/ }));
     if (matches) {
       expect(screen.getByText("Implement the agreed plan.")).toBeTruthy();
       expect(screen.getByText("You")).toBeTruthy();
@@ -226,6 +226,6 @@ it.each([true, false])(
         screen.getByText(/This source has changed since capture/),
       ).toBeTruthy();
     }
-    expect(screen.queryByText("Conversation · msg_opaque")).toBeNull();
+    expect(screen.queryByText("Session · msg_opaque")).toBeNull();
   },
 );

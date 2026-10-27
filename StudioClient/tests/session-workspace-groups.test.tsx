@@ -210,9 +210,7 @@ it("keeps active workspaces manageable before they have any conversations", () =
 it("offers an icon-only folder action above the workspace list", () => {
   setup();
   expect(screen.queryByRole("textbox", { name: "Filter sessions" })).toBeNull();
-  expect(
-    screen.queryByRole("button", { name: "Search conversations" }),
-  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Search sessions" })).toBeNull();
   expect(screen.getByRole("button", { name: "Open folder" }).textContent).toBe(
     "",
   );

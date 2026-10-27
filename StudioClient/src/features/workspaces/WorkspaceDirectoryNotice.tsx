@@ -216,9 +216,8 @@ function RelinkWorkspace({
           </header>
           <div className="modal-body">
             <p>
-              All conversations in this workspace will use the selected
-              directory. History is retained; files are not moved or
-              overwritten.
+              All sessions in this workspace will use the selected directory.
+              History is retained; files are not moved or overwritten.
             </p>
             <Field label="Current directory">
               <div className="workspace-directory-path" data-no-i18n>

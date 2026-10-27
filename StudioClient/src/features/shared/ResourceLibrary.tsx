@@ -99,7 +99,7 @@ export const catalogs: Record<string, CatalogConfig> = {
     patch: "patchMemory",
     remove: "deleteMemory",
     parameter: "memory_id",
-    description: "Useful knowledge that carries across conversations.",
+    description: "Useful knowledge that carries across sessions.",
   },
 };
 export function ResourceLibrary({ kind }: { kind: string }) {

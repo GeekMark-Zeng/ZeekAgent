@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
+import { selectSessionAgent } from "./session-agent-helpers";
 import {
   act,
   cleanup,
@@ -18,10 +19,13 @@ const layout = vi.hoisted(() => ({ contextVisible: true }));
 vi.mock("../src/features/docking/DockLayout", () => ({
   DockLayout: ({
     panels,
+    sessionHeader,
   }: {
     panels: { conversation: ReactNode; context: ReactNode };
+    sessionHeader: ReactNode;
   }) => (
     <>
+      <header>{sessionHeader}</header>
       {panels.conversation}
       {layout.contextVisible && panels.context}
     </>
@@ -135,25 +139,22 @@ function setup(tokens: number | null = 55555, kind?: string) {
   return { client, refresh: () => view.rerender(ui()) };
 }
 const mainCounter = () =>
-  screen.getByRole("button", { name: /^Conversation context window/ });
+  screen.getByRole("button", { name: /^Session context window/ });
 const childCounter = () =>
-  screen.getByRole("button", { name: /^Conversation context window/ });
-const openChild = (name = "tester") =>
-  fireEvent.click(
-    screen.getByRole("button", { name: `Open agent output: ${name}` }),
-  );
+  screen.getByRole("button", { name: /^Session context window/ });
+const openChild = (name = "tester") => selectSessionAgent(name);
 
 it("shows conversation metrics once in their composer group", () => {
   setup();
-  const metrics = screen.getByRole("group", { name: "Conversation metrics" });
+  const metrics = screen.getByRole("group", { name: "Session metrics" });
   expect(
     within(metrics).getByRole("button", {
-      name: /^Conversation context window/,
+      name: /^Session context window/,
     }).textContent,
   ).toBe("55.56K tokens");
   expect(
     screen.getAllByRole("button", {
-      name: /^Conversation context window/,
+      name: /^Session context window/,
     }),
   ).toHaveLength(1);
 });

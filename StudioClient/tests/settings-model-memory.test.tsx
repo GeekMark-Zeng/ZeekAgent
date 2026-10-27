@@ -88,19 +88,18 @@ function choose(label: string, option: string) {
 it("distinguishes an unset service default from auxiliary model inheritance", () => {
   show("models");
   expect(
-    screen.getByRole("button", { name: "Default conversation model" })
-      .textContent,
+    screen.getByRole("button", { name: "Default session model" }).textContent,
   ).toContain("No service default");
   expect(
     screen.getByRole("button", { name: "Intent classification model" })
       .textContent,
-  ).toContain("Use conversation model");
+  ).toContain("Use session model");
   expect(
     screen.getByRole("button", { name: "Summary model" }).textContent,
-  ).toContain("Use conversation model");
+  ).toContain("Use session model");
   expect(
     screen.getByText(
-      "Used when a conversation, agent, or workspace has not selected a model.",
+      "Used when a session, agent, or workspace has not selected a model.",
     ),
   ).toBeTruthy();
 });
@@ -113,7 +112,7 @@ it("searches model choices and preserves all other draft settings", () => {
   };
   const { change } = show("models", initial);
   fireEvent.click(
-    screen.getByRole("button", { name: "Default conversation model" }),
+    screen.getByRole("button", { name: "Default session model" }),
   );
   fireEvent.change(screen.getByRole("textbox", { name: "Search models" }), {
     target: { value: "fast" },
@@ -138,7 +137,7 @@ it("updates and clears a nested role without dropping sibling settings", () => {
     ...initial,
     pipeline: { ...initial.pipeline, intent_model_ref: "provider-a/fast" },
   });
-  choose("Intent classification model", "Use conversation model");
+  choose("Intent classification model", "Use session model");
   expect(change).toHaveBeenLastCalledWith(initial);
 });
 

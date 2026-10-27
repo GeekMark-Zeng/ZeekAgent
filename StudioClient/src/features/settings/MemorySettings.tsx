@@ -36,7 +36,7 @@ export function MemorySettings({
           <h3>Long-term memory</h3>
           <p className="settings-section-description">
             Choose what the agent remembers and when it brings that knowledge
-            into a conversation.
+            into a session.
           </p>
         </div>
         <section className="settings-section-card">
@@ -44,10 +44,10 @@ export function MemorySettings({
             <div>
               <div className="settings-section-heading">
                 <Glyph name="brain" size={18} />
-                <h4>Learn from conversations</h4>
+                <h4>Learn from sessions</h4>
               </div>
               <p className="settings-section-description">
-                Extract useful knowledge after conversations.
+                Extract useful knowledge after sessions.
               </p>
             </div>
             <Toggle
@@ -63,7 +63,7 @@ export function MemorySettings({
               label="Memory extraction model"
               value={text(value.extraction_model_ref)}
               options={options}
-              defaultLabel="Use conversation model"
+              defaultLabel="Use session model"
               searchLabel="Search models"
               icon="cpu"
               onChange={(next) => update("extraction_model_ref", next)}

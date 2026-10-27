@@ -40,7 +40,7 @@ export function SessionFields({
     <Localized>
       <div className="session-fields">
         <p className="muted session-intro">
-          Choose a project folder, or start a conversation without a workspace.
+          Choose a project folder, or start a session without a workspace.
         </p>
         <div className="session-workspace-row">
           <Field label="Workspace">
@@ -80,7 +80,7 @@ export function SessionFields({
         <LoadMore operation="listWorkspaces" data={workspaces.data} />
         <Field
           label="First message"
-          hint="The conversation starts immediately. Its title will update in the background."
+          hint="The session starts immediately. Its title will update in the background."
         >
           <textarea
             aria-label="First message"

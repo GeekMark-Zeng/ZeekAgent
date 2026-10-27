@@ -85,7 +85,7 @@ afterEach(() => {
 
 it("replaces the generic message search form with an autofocus conversation search", async () => {
   show();
-  const input = screen.getByRole("combobox", { name: "Search conversations" });
+  const input = screen.getByRole("combobox", { name: "Search sessions" });
   expect(document.activeElement).toBe(input);
   expect(
     await screen.findByRole("option", { name: /Night garden/ }),

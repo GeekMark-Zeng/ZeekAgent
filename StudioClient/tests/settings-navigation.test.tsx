@@ -24,7 +24,7 @@ vi.mock("../src/bridge/channel-client", async (load) => ({
   desktopAvailable: () => false,
 }));
 vi.mock("../src/features/conversation/ConversationPage", () => ({
-  ConversationPage: () => <div>Conversation</div>,
+  ConversationPage: () => <div>Session</div>,
 }));
 const settings = {
   version: 1,

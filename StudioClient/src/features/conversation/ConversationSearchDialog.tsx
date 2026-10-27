@@ -58,14 +58,14 @@ export function ConversationSearchDialog() {
           className="conversation-search"
           role="dialog"
           aria-modal="true"
-          aria-label="Search conversations"
+          aria-label="Search sessions"
         >
           <header className="conversation-search-heading">
             <Glyph name="search" size={20} />
             <input
               data-autofocus
               role="combobox"
-              aria-label="Search conversations"
+              aria-label="Search sessions"
               placeholder="Search titles and messages…"
               aria-autocomplete="list"
               aria-expanded="true"
@@ -95,9 +95,7 @@ export function ConversationSearchDialog() {
             <IconButton icon="close" label="Close" onClick={closeDialog} />
           </header>
           <div className="conversation-search-section">
-            <span>
-              {query.trim() ? "Search results" : "Recent conversations"}
-            </span>
+            <span>{query.trim() ? "Search results" : "Recent sessions"}</span>
             {search.loading && (
               <span
                 className="conversation-search-loading"
@@ -109,7 +107,7 @@ export function ConversationSearchDialog() {
             id={listId}
             className="conversation-search-results"
             role="listbox"
-            aria-label="Conversations"
+            aria-label="Sessions"
             aria-busy={search.loading}
           >
             {search.results.map(({ session, snippet }, index) => {
@@ -145,16 +143,16 @@ export function ConversationSearchDialog() {
             })}
             {!connected && (
               <p className="conversation-search-empty">
-                Connect to CoreService to search conversations.
+                Connect to CoreService to search sessions.
               </p>
             )}
             {connected && !search.results.length && (
               <p className="conversation-search-empty" role="status">
                 {search.loading
-                  ? "Searching conversations…"
+                  ? "Searching sessions…"
                   : query.trim()
-                    ? "No matching conversations."
-                    : "No conversations yet."}
+                    ? "No matching sessions."
+                    : "No sessions yet."}
               </p>
             )}
           </div>

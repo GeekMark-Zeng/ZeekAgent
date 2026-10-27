@@ -27,9 +27,7 @@ export function ConversationRuntimeControls({
         className="execution-environment-control"
         data-tooltip={
           !draft
-            ? t(
-                "The execution environment is fixed when a conversation is created.",
-              )
+            ? t("The execution environment is fixed when a session is created.")
             : undefined
         }
       >

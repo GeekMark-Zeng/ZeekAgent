@@ -1,9 +1,10 @@
 import type { DockviewApi, SerializedDockview } from "dockview-react";
 import type { IconName } from "../../ui";
 import { restoreDockLayout } from "./layout-serialization";
+import { fixSessionGroup } from "./fixed-session";
 
 export const panelTitles = {
-  conversation: "Conversation",
+  conversation: "Main session",
   changes: "Changes",
   context: "Context",
   trace: "Trace",
@@ -60,6 +61,7 @@ export function defaultLayout(
   api.getPanel("changes")!.api.setActive();
   api.getPanel("changes")!.api.setSize({ width: 360 });
   api.getPanel("conversation")!.api.setActive();
+  fixSessionGroup(api);
   return api.toJSON();
 }
 
@@ -76,7 +78,7 @@ export function movePanel(
   destination: DockDestination,
 ) {
   const panel = api.getPanel(id);
-  if (!panel) return;
+  if (!panel || id === "conversation") return;
   api.exitMaximizedGroup();
   if (destination === "float") {
     api.addFloatingGroup(panel, {
@@ -170,8 +172,7 @@ export function restoreLayout(
   } catch {
     restoreDockLayout(api, fallback);
   }
-  if (!api.getPanel("conversation"))
-    restoreDockLayout(api, fallback);
+  if (!api.getPanel("conversation")) restoreDockLayout(api, fallback);
   for (const panel of api.panels)
     panel.api.setTitle(t(panelTitles[panel.id as PanelId]));
 }

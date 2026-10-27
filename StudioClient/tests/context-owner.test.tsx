@@ -95,7 +95,7 @@ it("shows a retry without presenting a stale window as current", () => {
     client.api.set("getSessionContext", { path: { session_id: "s" } }, {}),
   );
   expect(screen.getByRole("alert").textContent).toContain(
-    "Unable to load the conversation window.",
+    "Unable to load the session window.",
   );
   expect(screen.queryByText("99,999")).toBeNull();
   expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();

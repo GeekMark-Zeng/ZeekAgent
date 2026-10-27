@@ -21,6 +21,7 @@ export interface MenuOption {
   description?: string;
   group?: string;
   icon?: MenuIcon | null;
+  leading?: ReactNode;
   disabled?: boolean;
 }
 
@@ -43,6 +44,7 @@ export function MenuSelect({
   footer,
   variant = "select",
   showHeading = true,
+  triggerLabel,
 }: {
   label: string;
   value: string;
@@ -62,6 +64,7 @@ export function MenuSelect({
   footer?: ReactNode;
   variant?: "select" | "action";
   showHeading?: boolean;
+  triggerLabel?: string;
 }) {
   const t = useTranslation();
   const id = useId();
@@ -263,7 +266,9 @@ export function MenuSelect({
           size={14}
         />
         <span className="menu-select-value" data-no-i18n>
-          {selected?.label || value || t(label)}
+          {triggerLabel
+            ? t(triggerLabel)
+            : selected?.label || value || t(label)}
         </span>
         <Glyph name="caret" size={11} />
       </button>
@@ -330,11 +335,12 @@ export function MenuSelect({
                     className="menu-select-option"
                     onClick={() => choose(option)}
                   >
-                    {iconsByValue.get(option.value) ? (
-                      <MenuGlyph icon={iconsByValue.get(option.value)!} />
-                    ) : (
-                      <span className="menu-glyph" aria-hidden="true" />
-                    )}
+                    {option.leading ||
+                      (iconsByValue.get(option.value) ? (
+                        <MenuGlyph icon={iconsByValue.get(option.value)!} />
+                      ) : (
+                        <span className="menu-glyph" aria-hidden="true" />
+                      ))}
                     <span className="menu-select-option-copy" data-no-i18n>
                       <strong>{option.label}</strong>
                       {option.description && (

@@ -42,6 +42,7 @@ import { ContextOwnerListError, useContextOwner } from "./ContextOwner";
 import { contextAgentName } from "./context-owners";
 import type { ContextStatusView } from "./ContextStatus";
 import { ConversationMetrics } from "./ConversationMetrics";
+import { SessionAgentHeader } from "./SessionAgentHeader";
 
 export function ConversationPage({
   heading,
@@ -87,7 +88,7 @@ export function ConversationPage({
       <Localized>
         <div className="empty">
           <Glyph name="archive" size={28} />
-          <h3>Conversation unavailable</h3>
+          <h3>Session unavailable</h3>
           <p>The session was deleted or is no longer accessible.</p>
           <Button primary icon="plus" onClick={() => selectSession("")}>
             New session
@@ -150,12 +151,13 @@ function SessionConversation({
   const [pendingInput, setPendingInput] = useState<RecordValue | null>(null);
   const [acceptedSteering, setAcceptedSteering] = useState<RecordValue[]>([]);
   const [viewingAgent, setViewingAgent] = useState("");
-  const [conversationHeader, setConversationHeader] =
-    useState<HTMLDivElement | null>(null);
-  const selectMain = useRef<(() => void) | null>(null);
-  const registerMainSelect = useCallback((select: (() => void) | null) => {
-    selectMain.current = select;
-  }, []);
+  const selectView = useRef<((id: string) => void) | null>(null);
+  const registerViewSelect = useCallback(
+    (select: ((id: string) => void) | null) => {
+      selectView.current = select;
+    },
+    [],
+  );
   const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
     null,
   );
@@ -316,9 +318,17 @@ function SessionConversation({
     <Localized>
       <div className="conversation-layout">
         <DockLayout
-          onConversationHeader={setConversationHeader}
-          onSelectConversation={() => selectMain.current?.()}
-          conversationSelected={!viewingAgent}
+          sessionHeader={
+            <SessionAgentHeader
+              invocations={contextOwner.known}
+              selected={viewingAgent}
+              tasks={tasks.rows}
+              run={run}
+              connected={connected}
+              streamState={view.streamState}
+              onSelect={(id) => selectView.current?.(id)}
+            />
+          }
           controller={dock}
           toolbar={
             <Localized>
@@ -373,14 +383,15 @@ function SessionConversation({
             conversation: (
               <Localized>
                 {" "}
-                <section className="chat-pane" aria-label="Conversation">
+                <section className="chat-pane" aria-label="Session">
                   <ConversationViewport
                     messages={history}
                     revision={view.revision}
                     data={messages.data}
                     onViewChange={setViewingAgent}
+                    registerViewSelect={registerViewSelect}
                   >
-                    {(changeView) => (
+                    {() => (
                       <>
                         {!selectedSessionId && pendingInput ? (
                           <PendingConversation input={pendingInput} />
@@ -389,7 +400,7 @@ function SessionConversation({
                             error={
                               runLookupError ||
                               (view.streamState === "failed"
-                                ? t("Unable to load the conversation.")
+                                ? t("Unable to load the session.")
                                 : messages.error?.message)
                             }
                             onRetry={() => {
@@ -436,12 +447,10 @@ function SessionConversation({
                             streamState={view.streamState}
                             key={selectedSessionId}
                             messages={history}
-                            invocations={view.invocations}
+                            invocations={contextOwner.known}
                             activeTools={activeTools}
                             run={run}
-                            onViewChange={changeView}
-                            tabsTarget={conversationHeader}
-                            registerMainSelect={registerMainSelect}
+                            selectedInvocationId={viewingAgent}
                             tasks={tasks.rows}
                             session={session}
                             onRun={setRunId}

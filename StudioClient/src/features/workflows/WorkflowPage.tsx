@@ -77,7 +77,7 @@ export function WorkflowPage() {
                   })
                 }
               >
-                From conversation
+                From session
               </Button>
             </>
           }

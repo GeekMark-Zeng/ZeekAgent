@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ConversationTranscript } from "../src/features/conversation/ConversationTranscript";
+import {
+  SessionTranscript as ConversationTranscript,
+  selectSessionAgent,
+} from "./session-agent-helpers";
 import { PreferencesProvider } from "../src/preferences";
 import type { RecordValue } from "../src/state/records";
 import { ClientTestContext, clientContext } from "./client-test-context";
@@ -72,9 +75,7 @@ function setup(
       </ClientTestContext>
     </PreferencesProvider>,
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Open agent output: Review controls" }),
-  );
+  selectSessionAgent("Review controls");
   return view;
 }
 

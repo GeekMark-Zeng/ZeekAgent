@@ -17,7 +17,7 @@ import { request } from "../src/bridge/channel-client";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
 vi.mock("../src/features/conversation/ConversationPage", () => ({
-  ConversationPage: () => <div>Conversation</div>,
+  ConversationPage: () => <div>Session</div>,
 }));
 vi.mock("../src/bridge/channel-client", async (load) => ({
   ...(await load<object>()),

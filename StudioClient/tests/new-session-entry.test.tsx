@@ -7,7 +7,7 @@ import { ClientTestContext, clientContext } from "./client-test-context";
 import type { ClientContext } from "../src/state/client-context";
 import type { RecordValue } from "../src/state/records";
 vi.mock("../src/features/conversation/ConversationPage", () => ({
-  ConversationPage: () => <div>Conversation</div>,
+  ConversationPage: () => <div>Session</div>,
 }));
 beforeEach(() => vi.stubGlobal("innerWidth", 1440));
 afterEach(() => {

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { selectSessionAgent } from "./session-agent-helpers";
 import type { ReactNode } from "react";
 import {
   cleanup,
@@ -30,12 +31,15 @@ vi.mock("../src/features/docking/DockLayout", () => ({
   DockLayout: ({
     panels,
     toolbar,
+    sessionHeader,
   }: {
     panels: { conversation: ReactNode; trace: ReactNode };
     toolbar: ReactNode;
+    sessionHeader: ReactNode;
   }) => (
     <>
       <section aria-label="Session controls">{toolbar}</section>
+      <header>{sessionHeader}</header>
       {panels.conversation}
       <section aria-label="Trace inspector">{panels.trace}</section>
     </>
@@ -142,10 +146,8 @@ it("follows the visible Agent in the trace and returns to main on child close", 
   mount();
   const trace = within(screen.getByRole("region", { name: "Trace inspector" }));
   expect(trace.getByText("Main Agent trace")).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Open agent output: tester" }),
-  );
+  selectSessionAgent("tester");
   expect(trace.getByText("child")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Close panel: tester" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to main session" }));
   expect(trace.getByText("Main Agent trace")).toBeTruthy();
 });

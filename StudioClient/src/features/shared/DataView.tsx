@@ -42,7 +42,7 @@ export function DataView({ value }: { value: unknown }) {
               )
             }
           >
-            Open shared conversation
+            Open shared session
           </Button>
         )}
         {artifactIds.map((id) => (

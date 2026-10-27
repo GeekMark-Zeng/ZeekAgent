@@ -265,7 +265,7 @@ it.each([
     name: String(label),
   }).parentElement!;
   expect(panel.style.width).toBe(`${width}px`);
-  expect(panel.style.left).toBe(`${80 + Number(width) + 8}px`);
+  expect(panel.style.left).toBe("80px");
 });
 
 it("remeasures the font menu after resizing and keeps it within the viewport", () => {
@@ -284,5 +284,5 @@ it("remeasures the font menu after resizing and keeps it within the viewport", (
   fireEvent.click(trigger);
   panel = screen.getByRole("listbox", { name: "Code font" }).parentElement!;
   expect(panel.style.width).toBe("280px");
-  expect(panel.style.left).toBe("368px");
+  expect(panel.style.left).toBe("80px");
 });

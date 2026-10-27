@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { selectSessionAgent } from "./session-agent-helpers";
 import type { ReactNode } from "react";
 import {
   act,
@@ -64,10 +65,13 @@ const messages = [
 vi.mock("../src/features/docking/DockLayout", () => ({
   DockLayout: ({
     panels,
+    sessionHeader,
   }: {
     panels: { conversation: ReactNode; context: ReactNode };
+    sessionHeader: ReactNode;
   }) => (
     <>
+      <header>{sessionHeader}</header>
       {panels.conversation}
       {panels.context}
     </>
@@ -259,9 +263,7 @@ function setup() {
   };
 }
 function openChild() {
-  fireEvent.click(
-    screen.getByRole("button", { name: "Open agent output: tester" }),
-  );
+  selectSessionAgent("tester");
 }
 function resize() {
   act(() =>
@@ -277,11 +279,11 @@ it("follows the visible conversation when opening, switching and closing a child
   expect(screen.getByText("session-context-model")).toBeTruthy();
   expect(screen.queryByText("child-context-model")).toBeNull();
   expect(screen.queryByRole("group", { name: "Context owner" })).toBeNull();
-  fireEvent.click(screen.getByRole("tab", { name: "Conversation" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to main session" }));
   expect(screen.getByText("session-context-model")).toBeTruthy();
-  fireEvent.click(screen.getByRole("tab", { name: "tester" }));
+  selectSessionAgent("tester");
   expect(screen.getByText("session-context-model")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Close panel: tester" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to main session" }));
   expect(screen.getByText("session-context-model")).toBeTruthy();
   expect(screen.queryByText("child-context-model")).toBeNull();
   expect(screen.queryByRole("tablist", { name: "Context owner" })).toBeNull();
@@ -296,7 +298,7 @@ it("returns to the newest main output after closing a child panel even when the 
   mainHeight = 3400;
   stream.revision++;
   refresh();
-  fireEvent.click(screen.getByRole("button", { name: "Close panel: tester" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to main session" }));
   expect(area.scrollTop).toBe(3000);
   expect(screen.queryByRole("button", { name: "Jump to latest" })).toBeNull();
 });
@@ -311,13 +313,13 @@ it("preserves independent reading positions when switching between main and chil
   openChild();
   area.scrollTop = 60;
   fireEvent.scroll(area);
-  fireEvent.click(screen.getByRole("tab", { name: "Conversation" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to main session" }));
   expect(
     container
       .querySelector<HTMLElement>('[data-message-id="a1"]')!
       .getBoundingClientRect().top,
   ).toBe(original);
-  fireEvent.click(screen.getByRole("tab", { name: "tester" }));
+  selectSessionAgent("tester");
   expect(area.scrollTop).toBe(60);
 });
 

@@ -121,7 +121,7 @@ it("saves the single child concurrency limit independently of model capacity", a
   });
   fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
   expect(
-    screen.queryByRole("textbox", { name: "Default for new conversations" }),
+    screen.queryByRole("textbox", { name: "Default for new sessions" }),
   ).toBeNull();
   fireEvent.change(
     screen.getByRole("spinbutton", { name: "Concurrent subagents per task" }),

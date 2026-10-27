@@ -255,9 +255,7 @@ it("refreshes task changes after a confirmed file effect", async () => {
   const { update, context } = setup();
   update("w1", "r1", "running");
   fireEvent.click(screen.getByRole("tab", { name: "Latest task" }));
-  await screen.findByText(
-    "No task in this conversation has changed files yet.",
-  );
+  await screen.findByText("No task in this session has changed files yet.");
   complete = true;
   act(() =>
     new EventRefresh(context.api).accept({
@@ -305,7 +303,7 @@ it("marks unknown operations and unavailable previews without claiming there are
     await screen.findByText("Binary content has no text diff."),
   ).toBeTruthy();
   expect(
-    screen.queryByText("No task in this conversation has changed files yet."),
+    screen.queryByText("No task in this session has changed files yet."),
   ).toBeNull();
 });
 

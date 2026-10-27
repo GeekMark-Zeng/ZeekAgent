@@ -57,7 +57,7 @@
   "No tool definitions in this request.": "\u672c\u6b21\u8bf7\u6c42\u672a\u5305\u542b\u5de5\u5177\u5b9a\u4e49\u3002",
   "Context diagnostics": "\u4e0a\u4e0b\u6587\u8bca\u65ad",
   "System instruction tokens": "\u7cfb\u7edf\u6307\u4ee4 Token",
-  "Conversation tokens": "\u4f1a\u8bdd\u5185\u5bb9 Token",
+  "Session tokens": "\u4f1a\u8bdd\u5185\u5bb9 Token",
   "Tool definition tokens": "\u5de5\u5177\u5b9a\u4e49 Token",
   "Response format tokens": "\u54cd\u5e94\u683c\u5f0f Token",
   "Stage timings": "\u9636\u6bb5\u8017\u65f6",

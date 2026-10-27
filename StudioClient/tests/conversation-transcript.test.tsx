@@ -7,7 +7,10 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { ConversationTranscript } from "../src/features/conversation/ConversationTranscript";
+import {
+  SessionTranscript as ConversationTranscript,
+  sessionAgentOption,
+} from "./session-agent-helpers";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import type { RecordValue } from "../src/state/records";
@@ -93,6 +96,21 @@ function setup(
   };
 }
 
+it("uses an agent list instead of child chips and keeps the main agent available", () => {
+  const { container } = setup();
+  expect(container.querySelector(".delegation-chip")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Main session" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Agent list" }));
+  expect(screen.getByRole("option", { name: "Main Agent" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("option", { name: "tester" }));
+  expect(screen.getByRole("heading", { name: "tester" })).toBeTruthy();
+  expect(screen.getByText("Private tester output")).toBeTruthy();
+  expect(screen.queryByText("I will check the project")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Back to main session" }));
+  expect(screen.getByRole("heading", { name: "Main session" })).toBeTruthy();
+  expect(screen.getByText("I will check the project")).toBeTruthy();
+});
+
 it.each([
   ["passed", "Check passed", "agent-finished"],
   ["blocked", "Check blocked", "agent-warning"],
@@ -130,9 +148,7 @@ it.each([
         ],
       },
     );
-    const chip = screen.getByRole("button", {
-      name: "Open agent output: tester",
-    });
+    const chip = sessionAgentOption("tester");
     expect(chip.querySelector(`.${indicator}`)).not.toBeNull();
     expect(chip.querySelector(".agent-spinner")).toBeNull();
     fireEvent.click(chip);
@@ -155,9 +171,7 @@ it("keeps a passed coordinator verification awaiting explicit acceptance", () =>
       },
     ],
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Open agent output: tester" }),
-  );
+  fireEvent.click(sessionAgentOption("tester"));
   expect(screen.getByText("Awaiting acceptance")).toBeTruthy();
 });
 
@@ -172,9 +186,7 @@ it("keeps an active verification running even when an older report was passed", 
       result: { structured_result: { status: "passed" } },
     },
   ]);
-  const chip = screen.getByRole("button", {
-    name: "Open agent output: tester",
-  });
+  const chip = sessionAgentOption("tester");
   expect(chip.querySelector(".agent-spinner")).not.toBeNull();
   fireEvent.click(chip);
   expect(screen.getByText("Running")).toBeTruthy();
@@ -212,9 +224,7 @@ it("shows the service rejection instead of the model's passing report", () => {
       ],
     },
   );
-  const chip = screen.getByRole("button", {
-    name: "Open agent output: tester",
-  });
+  const chip = sessionAgentOption("tester");
   expect(chip.querySelector(".agent-warning")).not.toBeNull();
   fireEvent.click(chip);
   expect(screen.getByText("Check blocked")).toBeTruthy();
@@ -236,9 +246,7 @@ it("does not mark a model report passed before the pipeline has collected it", (
       },
     ],
   );
-  const chip = screen.getByRole("button", {
-    name: "Open agent output: tester",
-  });
+  const chip = sessionAgentOption("tester");
   expect(chip.querySelector(".agent-finished")).toBeNull();
   fireEvent.click(chip);
   expect(screen.getByText("Check submitted")).toBeTruthy();
@@ -282,63 +290,24 @@ it.each([
         ],
       },
     );
-    const chip = screen.getByRole("button", {
-      name: "Open agent output: tester",
-    });
+    const chip = sessionAgentOption("tester");
     expect(chip.querySelector(`.${indicator}`)).not.toBeNull();
     fireEvent.click(chip);
     expect(screen.getByText(label)).toBeTruthy();
   },
 );
 
-it("places open agent tabs in the supplied top header without a duplicate conversation row", () => {
-  const header = document.createElement("div");
-  header.setAttribute("aria-label", "Top conversation tabs");
-  document.body.append(header);
-  const context = clientContext();
-  localStorage.setItem(
-    "zeek-studio-appearance",
-    JSON.stringify({ language: "en" }),
-  );
-  const { container, unmount } = render(
-    <PreferencesProvider>
-      <ClientTestContext value={context}>
-        <ConversationTranscript
-          messages={messages}
-          invocations={invocations}
-          run={{ id: "r1", status: "running" }}
-          tabsTarget={header}
-        />
-      </ClientTestContext>
-    </PreferencesProvider>,
-  );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Open agent output: tester" }),
-  );
-  expect(header.querySelector('[role="tab"]')?.textContent).toContain("tester");
-  expect(
-    container.querySelector('[aria-label="Conversation tabs"]'),
-  ).toBeNull();
-  expect(screen.getByText("Private tester output")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Close panel: tester" }));
-  expect(screen.getByText("I will check the project")).toBeTruthy();
-  unmount();
-  header.remove();
-});
-
-it("keeps child messages out of the main conversation and opens a streaming agent tab", () => {
+it("keeps child messages out of the main conversation and opens a streaming agent session", () => {
   const view = setup();
   expect(screen.getByText("I will check the project")).toBeTruthy();
   expect(screen.queryByText("Private tester output")).toBeNull();
-  const chip = screen.getByRole("button", {
-    name: "Open agent output: tester",
-  });
-  expect(chip.textContent).toBe("tester");
+  const chip = sessionAgentOption("tester");
+  expect(chip.getAttribute("aria-label")).toBe("tester");
   expect(chip.querySelector(".agent-spinner")).not.toBeNull();
   fireEvent.click(chip);
-  expect(
-    screen.getByRole("tab", { name: "tester" }).getAttribute("aria-selected"),
-  ).toBe("true");
+  expect(screen.getByRole("heading", { name: "tester" }).textContent).toBe(
+    "tester",
+  );
   expect(screen.getByText("Private tester output")).toBeTruthy();
   expect(screen.queryByText("I will check the project")).toBeNull();
   view.update(
@@ -348,13 +317,14 @@ it("keeps child messages out of the main conversation and opens a streaming agen
   );
   expect(screen.getByText("Finished")).toBeTruthy();
   expect(
-    screen.getByRole("tab", { name: "tester" }).querySelector(".agent-spinner"),
+    screen
+      .getByRole("heading", { name: "tester" })
+      .querySelector(".agent-spinner"),
   ).toBeNull();
-  fireEvent.click(screen.getByRole("tab", { name: "Conversation" }));
-  expect(
-    screen.getByRole("button", { name: "Open agent output: tester" })
-      .textContent,
-  ).toBe("tester");
+  fireEvent.click(screen.getByRole("button", { name: "Back to main session" }));
+  expect(sessionAgentOption("tester").getAttribute("aria-label")).toBe(
+    "tester",
+  );
 });
 
 it("does not add clock timestamps or a second streaming label to agent actions", () => {
@@ -389,8 +359,6 @@ it("resolves historical invocation ownership before showing agent messages", asy
     expect(screen.getByText("I will check the project")).toBeTruthy(),
   );
   expect(screen.queryByText("Private tester output")).toBeNull();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Open agent output: tester" }),
-  );
+  fireEvent.click(sessionAgentOption("tester"));
   expect(screen.getByText("Private tester output")).toBeTruthy();
 });

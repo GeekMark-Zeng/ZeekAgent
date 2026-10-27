@@ -130,7 +130,7 @@ it("offers named workspaces and carries the selected folder into the new session
   fireEvent.change(screen.getByRole("textbox", { name: "First message" }), {
     target: { value: "Review this project" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start session" }));
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith(
       "createSessionFromMessage",
@@ -193,7 +193,7 @@ it("allows a workspace-free isolated session with explicit model", async () => {
   fireEvent.change(screen.getByLabelText(/Model/), {
     target: { value: "provider_alpha/custom-model" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start session" }));
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith(
       "createSessionFromMessage",
@@ -246,7 +246,7 @@ it("retries the advanced first-message form with the original body and identity"
   fireEvent.change(screen.getByRole("textbox", { name: "First message" }), {
     target: { value: "Inspect the project" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start session" }));
   await waitFor(() =>
     expect(screen.getByText("Response not confirmed")).toBeTruthy(),
   );
@@ -255,7 +255,7 @@ it("retries the advanced first-message form with the original body and identity"
       ?.disabled,
   ).toBe(true);
   expect(context.selectSession).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start session" }));
   await waitFor(() =>
     expect(context.selectSession).toHaveBeenCalledWith("retried"),
   );
@@ -296,7 +296,7 @@ it("allows correction of the advanced form after a validation rejection", async 
   fireEvent.change(screen.getByRole("textbox", { name: "First message" }), {
     target: { value: "Original task" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start session" }));
   await waitFor(() =>
     expect(screen.getByText("Choose a supported model")).toBeTruthy(),
   );
@@ -306,7 +306,7 @@ it("allows correction of the advanced form after a validation rejection", async 
   fireEvent.change(screen.getByLabelText(/^Model/), {
     target: { value: "provider/model" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start session" }));
   await waitFor(() =>
     expect(context.selectSession).toHaveBeenCalledWith("corrected"),
   );

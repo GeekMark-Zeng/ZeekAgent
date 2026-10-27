@@ -173,13 +173,11 @@ export function useConversationScroll(revision: number, data: unknown) {
         element &&
         messageElements(element).find((node) => node.dataset.messageId === id);
       if (!element || !target) return;
-      const tabs = element.querySelector<HTMLElement>(".agent-tabs");
-      const inset = (tabs?.getBoundingClientRect().height || 0) + 12;
       writeTop(
         element.scrollTop +
           target.getBoundingClientRect().top -
           element.getBoundingClientRect().top -
-          inset,
+          12,
       );
       capture();
       measure();

@@ -27,7 +27,7 @@ import {
 } from "../shared/menu-control-icons";
 import { useFloatingDrag } from "./useFloatingDrag";
 import { useOverflowMenuSurface } from "./use-overflow-menu-surface";
-import { useConversationHeader } from "./use-conversation-header";
+import { protectSessionGroup } from "./fixed-session";
 import { PanelVisibility } from "./panel-visibility";
 import {
   ResponsiveInspector,
@@ -48,12 +48,11 @@ import {
 
 const ContentContext = createContext<Partial<Record<PanelId, ReactNode>>>({});
 const InspectorContext = createContext({ transient: false, close: () => {} });
-const ConversationHeaderContext = createContext<{
-  selectMain?: () => void;
-  mainSelected: boolean;
-}>({ mainSelected: true });
+const SessionHeaderContext = createContext<ReactNode>(null);
 function Panel({ api }: IDockviewPanelProps) {
   const content = useContext(ContentContext);
+  const header = useContext(SessionHeaderContext);
+  const t = useTranslation();
   const [visible, setVisible] = useState(api.isVisible);
   useEffect(() => {
     setVisible(api.isVisible);
@@ -65,6 +64,11 @@ function Panel({ api }: IDockviewPanelProps) {
   return (
     <PanelVisibility.Provider value={visible}>
       <div className="studio-dock-content" data-panel={api.id}>
+        {api.id === "conversation" && (
+          <header className="session-panel-header">
+            {header || <h2>{t("Main session")}</h2>}
+          </header>
+        )}
         {content[api.id as PanelId]}
       </div>
     </PanelVisibility.Provider>
@@ -83,16 +87,12 @@ const theme = {
 function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
   const t = useTranslation();
   const { transient } = useContext(InspectorContext);
-  const conversation = useContext(ConversationHeaderContext);
+  if (api.id === "conversation") return null;
   const title = t(panelTitles[api.id as PanelId]);
   return (
     <div
       className="studio-dock-tab"
       data-dock-tab={api.id}
-      data-main-selected={
-        api.id === "conversation" ? conversation.mainSelected : undefined
-      }
-      onClick={api.id === "conversation" ? conversation.selectMain : undefined}
       data-tooltip={
         tabLocation === "header"
           ? t("Drag to dock. Shift-drag to float.")
@@ -102,7 +102,6 @@ function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
         if (event.target !== event.currentTarget) return;
         if (event.key === "Enter" || event.key === " ") {
           api.setActive();
-          if (api.id === "conversation") conversation.selectMain?.();
         }
       }}
     >
@@ -112,7 +111,7 @@ function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
         className="studio-dock-tab-icon"
       />
       <span>{title}</span>
-      {api.id !== "conversation" && !transient && (
+      {!transient && (
         <IconButton
           icon="close"
           label={`${t("Close panel")}: ${title}`}
@@ -142,7 +141,7 @@ function HeaderActions({
 }: IDockviewHeaderActionsProps) {
   const t = useTranslation();
   const inspector = useContext(InspectorContext);
-  if (!activePanel) return null;
+  if (!activePanel || activePanel.id === "conversation") return null;
   if (inspector.transient && activePanel.id !== "conversation")
     return (
       <IconButton
@@ -153,10 +152,7 @@ function HeaderActions({
     );
   const id = activePanel.id as PanelId;
   return (
-    <div
-      className={`dock-header-actions ${id === "conversation" ? "conversation-header-actions" : ""}`}
-    >
-      {id === "conversation" && <div className="conversation-tabs-slot" />}
+    <div className="dock-header-actions">
       <MenuSelect
         label="Panel actions"
         value=""
@@ -186,7 +182,10 @@ function HeaderActions({
           },
           ...api.groups
             .filter(
-              (target) => target.id !== group.id && target.panels.length > 0,
+              (target) =>
+                target.id !== group.id &&
+                target.panels.length > 0 &&
+                !target.panels.some((panel) => panel.id === "conversation"),
             )
             .map((target) => ({
               value: `merge:${target.id}`,
@@ -197,7 +196,6 @@ function HeaderActions({
             value: "close",
             label: t("Close panel"),
             icon: menuControlIcons.close,
-            disabled: id === "conversation",
           },
         ]}
         onChange={(value) => {
@@ -210,7 +208,11 @@ function HeaderActions({
               (item) => item.id === value.slice(6),
             );
             api.exitMaximizedGroup();
-            if (target) activePanel.api.moveTo({ group: target });
+            if (
+              target &&
+              !target.panels.some((panel) => panel.id === "conversation")
+            )
+              activePanel.api.moveTo({ group: target });
           } else movePanel(api, id, value as DockDestination);
         }}
       />
@@ -222,22 +224,17 @@ export function DockLayout({
   panels,
   toolbar,
   controller,
-  onConversationHeader,
-  onSelectConversation,
-  conversationSelected = true,
+  sessionHeader,
 }: {
   panels: Record<PanelId, ReactNode>;
   toolbar: ReactNode;
   controller: RefObject<DockviewApi | null>;
-  onConversationHeader?: (target: HTMLDivElement | null) => void;
-  onSelectConversation?: () => void;
-  conversationSelected?: boolean;
+  sessionHeader?: ReactNode;
 }) {
   const t = useTranslation();
   const { preferences } = usePreferences();
   const root = useRef<HTMLDivElement>(null);
   useOverflowMenuSurface(root);
-  useConversationHeader(root, onConversationHeader);
   const [api, setApi] = useState<DockviewApi | null>(null);
   const responsive = useRef<ResponsiveInspector | null>(null);
   const translator = useRef(t);
@@ -254,6 +251,7 @@ export function DockLayout({
     controller.current = next;
     defaults.current = defaultLayout(next, t);
     restoreLayout(next, defaults.current, t);
+    const releaseSession = protectSessionGroup(next);
     const sidebar = new ResponsiveInspector(
       next,
       (value) => translator.current(value),
@@ -268,6 +266,7 @@ export function DockLayout({
     window.addEventListener("pagehide", save);
     cleanup.current = () => {
       listener.dispose();
+      releaseSession();
       sidebar.dispose();
       window.removeEventListener("pagehide", save);
       controller.current = null;
@@ -309,12 +308,7 @@ export function DockLayout({
     };
   }, [inspector.compact, inspector.open]);
   return (
-    <ConversationHeaderContext.Provider
-      value={{
-        selectMain: onSelectConversation,
-        mainSelected: conversationSelected,
-      }}
-    >
+    <SessionHeaderContext.Provider value={sessionHeader}>
       <ContentContext.Provider value={panels}>
         <InspectorContext.Provider
           value={{
@@ -394,6 +388,6 @@ export function DockLayout({
           </div>
         </InspectorContext.Provider>
       </ContentContext.Provider>
-    </ConversationHeaderContext.Provider>
+    </SessionHeaderContext.Provider>
   );
 }

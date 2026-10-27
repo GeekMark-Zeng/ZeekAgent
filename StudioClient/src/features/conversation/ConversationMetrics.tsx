@@ -10,7 +10,7 @@ export function ConversationMetrics({ view }: { view: ContextStatusView }) {
     <div
       className="conversation-metrics"
       role="group"
-      aria-label={t("Conversation metrics")}
+      aria-label={t("Session metrics")}
     >
       <ContextStatus key={scope} view={view} />
       <OutputRateStatus key={`rate:${scope}`} view={view} />

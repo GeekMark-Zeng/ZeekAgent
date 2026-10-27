@@ -238,7 +238,7 @@ export default function App() {
                   <span data-no-i18n>ZeekAgent</span>
                   <IconButton
                     icon="search"
-                    label="Search conversations"
+                    label="Search sessions"
                     onClick={() => openAction({ operation: "searchMessages" })}
                   />
                 </div>

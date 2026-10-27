@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ConversationTranscript } from "../src/features/conversation/ConversationTranscript";
+import {
+  SessionTranscript as ConversationTranscript,
+  selectSessionAgent,
+} from "./session-agent-helpers";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));
@@ -61,9 +64,7 @@ it.each([
         </ClientTestContext>
       </PreferencesProvider>,
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Open agent output: Implement controls" }),
-    );
+    selectSessionAgent("Implement controls");
     expect(screen.getByText(label)).toBeTruthy();
     expect(container.querySelector(".agent-spinner")).toBeNull();
   },
@@ -106,9 +107,7 @@ it.each([
         </ClientTestContext>
       </PreferencesProvider>,
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Open agent output: Implement controls" }),
-    );
+    selectSessionAgent("Implement controls");
     expect(screen.getByText(label)).toBeTruthy();
     expect(screen.queryByText("Running")).toBeNull();
   },

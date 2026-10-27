@@ -120,7 +120,7 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
               {t(
                 source === "git"
                   ? "Current workspace, including staged and untracked files."
-                  : "The most recent task in this conversation that changed files.",
+                  : "The most recent task in this session that changed files.",
               )}
             </p>
             {source === "git" && overview.row.state === "ready" && (
@@ -181,7 +181,7 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
           empty(
             source === "git"
               ? "Select a workspace to view Git changes."
-              : "No task in this conversation yet.",
+              : "No task in this session yet.",
           )
         ) : !overview.loaded ? (
           empty("Loading changes…")
@@ -194,7 +194,7 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
           empty(
             source === "git"
               ? "Your working tree is clean."
-              : "No task in this conversation has changed files yet.",
+              : "No task in this session has changed files yet.",
           )
         ) : (
           <div className="change-review-layout">

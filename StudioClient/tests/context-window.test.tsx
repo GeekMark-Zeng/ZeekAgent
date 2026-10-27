@@ -26,12 +26,12 @@ it("shows an empty session state without a perpetual loading indicator", () => {
     </PreferencesProvider>,
   );
   expect(
-    screen.getByText("Start a conversation to view its context window."),
+    screen.getByText("Start a session to view its context window."),
   ).toBeTruthy();
   expect(screen.queryByText("Estimated")).toBeNull();
   expect(document.querySelector(".context-panel .actions")).toBeNull();
   const button = screen.getByRole("button", {
-    name: /Conversation context window/,
+    name: /Session context window/,
   });
   expect(button.getAttribute("aria-label")).not.toContain("\uFFFD");
 });
@@ -101,7 +101,7 @@ it("shows retained conversation occupancy and compression headroom after a small
     </PreferencesProvider>,
   );
   expect(
-    screen.getByRole("heading", { name: "Conversation context window" }),
+    screen.getByRole("heading", { name: "Session context window" }),
   ).toBeTruthy();
   expect(screen.getByText("70,000")).toBeTruthy();
   expect(screen.getByText(/583,260/)).toBeTruthy();
@@ -133,8 +133,7 @@ it("keeps the session window in the footer when reading a child Agent output", (
     </PreferencesProvider>,
   );
   expect(
-    screen.getByRole("button", { name: /Conversation context window/ })
-      .textContent,
+    screen.getByRole("button", { name: /Session context window/ }).textContent,
   ).toContain("70.00K");
   expect(screen.queryByText("9.00K tokens")).toBeNull();
 });

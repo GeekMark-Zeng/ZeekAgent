@@ -84,15 +84,15 @@ const pageTerms: Partial<Record<SettingsCategory, string[]>> = {
     "Thinking effort",
   ],
   "Model assignments": [
-    "Default conversation model",
+    "Default session model",
     "Intent classification model",
     "Summary model",
     "Understand requests",
-    "Summarize conversations",
+    "Summarize sessions",
   ],
   Memory: [
     "Long-term memory",
-    "Learn from conversations",
+    "Learn from sessions",
     "Automatic extraction",
     "Memory extraction model",
     "Recall relevant knowledge",
@@ -106,7 +106,7 @@ const pageTerms: Partial<Record<SettingsCategory, string[]>> = {
     "Read only",
     "Workspace access",
     "Full access",
-    "Set permissions in the conversation composer. Each session has its own choice, which applies immediately to subsequent tool calls.",
+    "Set permissions in the session composer. Each session has its own choice, which applies immediately to subsequent tool calls.",
   ],
   "Data & recovery": [
     "Recovery & diagnostics",

@@ -110,9 +110,7 @@ it("does not expose a cached partial transcript while its complete snapshot is l
   );
   render(shell(<ConversationPage />, client));
   expect(screen.queryByText("Stale partial process")).toBeNull();
-  expect(
-    screen.getByRole("status", { name: "Loading conversation" }),
-  ).toBeTruthy();
+  expect(screen.getByRole("status", { name: "Loading session" })).toBeTruthy();
 });
 
 it("waits for prior run delivery metadata before revealing historical process messages", async () => {
@@ -147,9 +145,7 @@ it("waits for prior run delivery metadata before revealing historical process me
     ),
   );
   expect(screen.queryByText("Historical implementation notes")).toBeNull();
-  expect(
-    screen.getByRole("status", { name: "Loading conversation" }),
-  ).toBeTruthy();
+  expect(screen.getByRole("status", { name: "Loading session" })).toBeTruthy();
   await act(async () => {
     release({
       status: 200,

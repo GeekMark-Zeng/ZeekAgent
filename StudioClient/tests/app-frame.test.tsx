@@ -12,7 +12,7 @@ import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
 vi.mock("../src/features/conversation/ConversationPage", () => ({
-  ConversationPage: () => <div>Conversation</div>,
+  ConversationPage: () => <div>Session</div>,
 }));
 
 beforeEach(() => {
@@ -135,7 +135,7 @@ it("places the icon-only folder action beside the workspace list title", () => {
 it("keeps search available without displaying its keyboard shortcut", () => {
   const { context } = show();
   const explorer = within(screen.getByRole("complementary"));
-  const search = explorer.getByRole("button", { name: "Search conversations" });
+  const search = explorer.getByRole("button", { name: "Search sessions" });
   expect(search.textContent).toBe("");
   expect(search.parentElement?.textContent).toBe("ZeekAgent");
   fireEvent.click(search);

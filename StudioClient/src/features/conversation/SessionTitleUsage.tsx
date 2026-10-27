@@ -38,7 +38,7 @@ export function SessionTitleUsage({ sessionId }: { sessionId: string }) {
         )}
       {failed && (
         <p className="error-panel">
-          Title generation failed. Your conversation is unaffected.
+          Title generation failed. Your session is unaffected.
         </p>
       )}
       {records(job.row.diagnostics).map((diagnostic, index) => (

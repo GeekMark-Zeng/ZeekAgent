@@ -190,9 +190,7 @@ it("shows title failure without failing or resending the conversation", async ()
   }));
   await act(async () => {});
   expect(
-    screen.getByText(
-      "Title generation failed. Your conversation is unaffected.",
-    ),
+    screen.getByText("Title generation failed. Your session is unaffected."),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "View title job" }));
   expect(context.openAction).toHaveBeenCalledWith(

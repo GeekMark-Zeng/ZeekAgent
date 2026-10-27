@@ -52,7 +52,7 @@ function setup(operation: "deleteWorkspace" | "deleteSession") {
           : {
               id: workspace ? "w1" : "s1",
               name: "Project",
-              title: "Conversation",
+              title: "Session",
               version: 7,
               workspace_id: "w1",
             },

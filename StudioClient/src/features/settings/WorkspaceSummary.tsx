@@ -75,7 +75,7 @@ export function WorkspaceSummary({
           ))}
         </dl>
         <p className="settings-section-description">
-          Permissions are set in each conversation.
+          Permissions are set in each session.
         </p>
       </section>
       <section className="settings-section-card">
@@ -83,7 +83,7 @@ export function WorkspaceSummary({
           <div>
             <h3>Context and memory</h3>
             <p className="settings-section-description">
-              How conversation history and saved knowledge are used.
+              How session history and saved knowledge are used.
             </p>
           </div>
         </div>
