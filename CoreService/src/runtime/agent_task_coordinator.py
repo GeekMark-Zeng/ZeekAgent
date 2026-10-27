@@ -54,6 +54,7 @@ class AgentTaskCoordinator:
         self.workers: dict[str, asyncio.Task[None]] = {}
         self.changed = asyncio.Event()
         self.lock = asyncio.Lock()
+        self.decision_lock = asyncio.Lock()
         self.closed = False
         self.scheduling_enabled = True
         self.allow_verification = False

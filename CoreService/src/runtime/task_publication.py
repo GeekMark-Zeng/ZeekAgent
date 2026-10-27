@@ -178,7 +178,14 @@ async def publish_task_changes(
     task: AgentTask,
     snapshot: dict[str, Any],
     paths: list[str],
+    *,
+    expected_revision: int | None = None,
+    decision: str | None = None,
 ) -> dict[str, Any]:
+    from zeekagent.runtime.task_publication_fence import publication_decision, require_decision
+
+    intent = publication_decision(task, snapshot, expected_revision, decision)
+    await require_decision(tools, task, intent)
     if (
         tools.configuration.parent_agent_binding is not None
         or task.contract.purpose != "implementation"
@@ -207,7 +214,13 @@ async def publish_task_changes(
         "task-publication:"
         + task.id
         + ":"
-        + content_digest({"snapshot": after["snapshot_id"], "paths": [path for path in paths]})
+        + content_digest(
+            {
+                "snapshot": after["snapshot_id"],
+                "paths": list(paths),
+                **({"decision": intent} if intent else {}),
+            }
+        )
     )
     async with tools.journal.database.engine.connect() as connection:
         previous = await connection.scalar(
@@ -220,6 +233,7 @@ async def publish_task_changes(
         if previous is not None:
             operation = Operation.model_validate(previous)
             if operation.status == "succeeded":
+                await require_decision(tools, task, intent)
                 await record_published_files(tools, task, after_manifest, paths)
                 return publication_receipt(operation.result, operation)
             if operation.status in {"running", "unknown"}:
@@ -264,11 +278,14 @@ async def publish_task_changes(
             before = await compose_file_sources(tools, retained)
     before = await project_snapshot(tools, before, paths)
     source = {"source_task_id": task.id, "source_epoch": task.execution_epoch}
+    if intent:
+        source["decision"] = intent
 
     async def authorize() -> None:
         from zeekagent.runtime.command_publication import _require_module_inputs
         from zeekagent.runtime.steering_tasks import require_current_assignment
 
+        await require_decision(tools, task, intent)
         async with tools.journal.database.engine.connect() as connection:
             from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 

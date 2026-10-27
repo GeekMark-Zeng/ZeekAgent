@@ -1,6 +1,7 @@
 """Journal each publication item so a resumed batch never repeats completed writes."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -78,6 +79,7 @@ async def apply_items(
     planned: list[ChangeFile],
     saved: dict[str, Operation],
     control: CaptureControl,
+    authorize: Callable[[], Awaitable[None]],
 ) -> None:
     assert tools.files is not None and tools.mutations is not None
     files, store = tools.files, tools.mutations.writes.store
@@ -88,6 +90,8 @@ async def apply_items(
         previous = saved.get(key)
         if previous is not None and previous.status == "succeeded":
             continue
+        # Recheck live authority between effects; completed receipts are never replayed.
+        await authorize()
         if previous is None:
             previous = await service.register(
                 str(parent.normalized_action["publication_key"]) + ":item:" + key,

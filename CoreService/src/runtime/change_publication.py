@@ -285,7 +285,7 @@ async def publish_frozen_changes(
                 ],
             ):
                 await authorize()
-                await apply_items(tools, previous, planned, saved_items, control)
+                await apply_items(tools, previous, planned, saved_items, control, authorize)
                 lease = await service.record_start(previous.id, previous.version)
             result = publication_fields(lease.operation)
             await service.record_result(lease, "succeeded", result)

@@ -707,7 +707,19 @@ class AgentTaskTools:
 
     async def reply(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
         request = TaskReplyInput.model_validate(arguments)
+        async with self.coordinator.decision_lock:
+            return await AgentTaskTools._reply(self, call, request)
+
+    async def _reply(self, call: FileMutationCall, request: TaskReplyInput) -> dict[str, Any]:
         current = await self.repository.get(request.task_id)
+        if current.revision != request.expected_revision:
+            raise ServiceError(
+                ErrorCode.VERSION_CONFLICT,
+                "The assignment changed. Read its current revision before deciding; "
+                "no candidate files were published by this request.",
+                409,
+                details={"task_id": current.id, "revision": current.revision},
+            )
         if current.managed_by == "verification":
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
@@ -827,7 +839,12 @@ class AgentTaskTools:
 
                 retained = await freeze_delivery(self.parent, current)
                 await publish_task_changes(
-                    self.parent, current, retained, current.contract.writable_paths
+                    self.parent,
+                    current,
+                    retained,
+                    current.contract.writable_paths,
+                    expected_revision=request.expected_revision,
+                    decision=request.action,
                 )
             async with self.parent.file_lock, self.coordinator.lock:
                 current = await self.repository.get(request.task_id)
@@ -939,7 +956,12 @@ class AgentTaskTools:
                         ErrorCode.DEPENDENCY_CONFLICT, "The task has no frozen delivery.", 409
                     )
                 await publish_task_changes(
-                    self.parent, current, snapshot, current.contract.writable_paths
+                    self.parent,
+                    current,
+                    snapshot,
+                    current.contract.writable_paths,
+                    expected_revision=request.expected_revision,
+                    decision=request.action,
                 )
             async with self.parent.file_lock:
                 task = await self.coordinator.reply(
