@@ -24,6 +24,7 @@ from zeekagent.runtime.model_contract_diagnostics import observe_output_contract
 from zeekagent.runtime.output_budget import output_truncated
 from zeekagent.runtime.report_context import report_context
 from zeekagent.runtime.report_json import read_report_json
+from zeekagent.runtime.report_references import complete_verification_references
 from zeekagent.runtime.structured_output import StructuredOutputFormat
 from zeekagent.runtime.tool_argument_recovery import recover_tool_arguments
 from zeekagent.runtime.tool_validation import tool_validation_message
@@ -83,6 +84,9 @@ class ReportOutputFormat(StructuredOutputFormat):
                 + "\n```"
             )
 
+    def validate_report(self, candidate: Any) -> BaseModel:
+        return self.report_model.model_validate(candidate)
+
     async def awrap_model_call(
         self,
         request: ModelRequest[Any],
@@ -139,7 +143,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                         candidate = report_data(output, self.report_name)
                         if candidate is None and self.report_model is AnalysisReport:
                             candidate = analysis_report(output.text)
-                    validated = self.report_model.model_validate(candidate)
+                    validated = self.validate_report(candidate)
                 except ValidationError as error:
                     raise InvalidVerificationReport(
                         "The report failed schema validation."
@@ -188,7 +192,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                     if candidate is None and self.report_model is AnalysisReport:
                         candidate = analysis_report(output.text)
                     try:
-                        validated = self.report_model.model_validate(candidate)
+                        validated = self.validate_report(candidate)
                     except ValidationError:
                         pass
                     else:
@@ -207,7 +211,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                             structured_response=validated.model_dump(mode="json"),
                         )
                 try:
-                    self.report_model.model_validate(report_data(output, self.report_name))
+                    self.validate_report(report_data(output, self.report_name))
                 except ValidationError as invalid:
                     feedback = tool_validation_message(invalid)
             except InvalidVerificationReport as error:
@@ -277,6 +281,9 @@ class ReportOutputFormat(StructuredOutputFormat):
 
 
 class VerificationOutputFormat(ReportOutputFormat):
+    def validate_report(self, candidate: Any) -> VerificationReport:
+        return VerificationReport.model_validate(complete_verification_references(candidate))
+
     def __init__(self) -> None:
         super().__init__(
             VerificationReport,

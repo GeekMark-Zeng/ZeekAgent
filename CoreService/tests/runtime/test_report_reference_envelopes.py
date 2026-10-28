@@ -1,0 +1,96 @@
+"""Aggregate already declared item references without another generation or execution."""
+
+import copy
+import json
+
+import pytest
+from langchain.agents.middleware import ModelRequest, ModelResponse
+from langchain.agents.structured_output import StructuredOutputValidationError
+from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+from langchain_core.messages import AIMessage, HumanMessage
+
+from tests.runtime.test_verification_graph import report
+from zeekagent.runtime.verification_output import (
+    VerificationOutputFormat,
+    VerificationReportFailure,
+)
+
+
+@pytest.mark.parametrize("native_rejection", [False, True])
+async def test_item_references_complete_the_report_without_regenerating_facts(native_rejection):
+    payload = {
+        **report("blocked", dependencies=["main.py"]),
+        "user_answer": "The required check remains blocked.",
+        "process_ids": ["process-original"],
+        "acceptance_items": [
+            {
+                "requirement": "Exercise the actual entry point.",
+                "status": "blocked",
+                "evidence": "The existing check records the unresolved environment prerequisite.",
+                "dependency_paths": ["main.py", "tests/entry.py"],
+                "process_ids": ["process-original", "process-entry"],
+            }
+        ],
+    }
+    payload["dependency_paths"] = ["main.py", "tests/entry.py"]
+    payload["process_ids"] = ["process-original", "process-entry"]
+    payload["dependency_paths"].pop()
+    original = copy.deepcopy(payload)
+    calls = 0
+
+    async def handler(actual):
+        nonlocal calls
+        calls += 1
+        assert calls == 1, "Already declared references must not require another model call."
+        output = AIMessage(content=json.dumps(payload))
+        if native_rejection:
+            raise StructuredOutputValidationError(
+                "VerificationReport", ValueError("Native report validation failed."), output
+            )
+        return ModelResponse(result=[output])
+
+    request = ModelRequest(
+        model=FakeMessagesListChatModel(responses=[], profile={"tool_calling": True}),
+        messages=[HumanMessage(content="Return the recorded check result.")],
+    )
+    response = await VerificationOutputFormat().awrap_model_call(request, handler)
+    expected = {
+        **original,
+        "dependency_paths": ["main.py", "tests/entry.py"],
+        "process_ids": ["process-original", "process-entry"],
+    }
+    assert response.structured_response == expected
+    assert payload == original
+    assert calls == 1
+
+
+@pytest.mark.parametrize("invalid", ["outside_path", "passing_blocked_item"])
+async def test_reference_completion_preserves_invalid_evidence_and_the_retry_bound(invalid):
+    payload = {
+        **report("passed", dependencies=["main.py"]),
+        "acceptance_items": [
+            {
+                "requirement": "Required entry behavior.",
+                "status": "blocked" if invalid == "passing_blocked_item" else "passed",
+                "evidence": "The observed result must be preserved.",
+                "dependency_paths": ["../outside.py"] if invalid == "outside_path" else ["main.py"],
+                "process_ids": [],
+            }
+        ],
+    }
+    calls = 0
+
+    async def handler(actual):
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            assert actual.tools == []
+        return ModelResponse(result=[AIMessage(content=json.dumps(payload))])
+
+    request = ModelRequest(
+        model=FakeMessagesListChatModel(responses=[], profile={"tool_calling": True}),
+        messages=[HumanMessage(content="Report the existing evidence.")],
+    )
+    with pytest.raises(VerificationReportFailure):
+        await VerificationOutputFormat().awrap_model_call(request, handler)
+    assert calls == 3
