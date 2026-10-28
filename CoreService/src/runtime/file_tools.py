@@ -438,7 +438,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         "unless that edit sets replace_all=true. Use a one-element edits "
                         "array for a single replacement. Use the digest "
                         "from the latest read or successful write/edit receipt. Never send "
-                        "separate edits to the same file with the same stale digest."
+                        "separate edits to the same file with the same stale digest. Include "
+                        "enough exact surrounding text to make each target unique; a conflict "
+                        "reports match positions and leaves the file and digest unchanged."
                     ),
                     (BatchedEditFileInput),
                 ),

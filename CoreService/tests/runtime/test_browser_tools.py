@@ -13,6 +13,18 @@ from zeekagent.domain.browser_tools import BrowserScenario
 from zeekagent.integrations.native_process import ProcessResult
 
 
+def test_browser_path_mismatch_identifies_input_field_and_shared_workspace_root():
+    with pytest.raises(ValidationError) as failure:
+        BrowserScenario.model_validate(
+            {"entry_path": "index.html", "input_paths": ["game/index.html", "game/styles.css"]}
+        )
+    (error,) = failure.value.errors(include_input=False)
+    assert error["loc"] == ("input_paths",)
+    assert "workspace-root-relative" in error["msg"]
+    assert "game/index.html" in error["msg"]
+    assert 'input_paths=["game"]' in error["msg"]
+
+
 @pytest.mark.parametrize("scale", [None, "device"])
 def test_browser_screenshot_applies_only_the_official_missing_scale_default(scale):
     scenario = BrowserScenario.model_validate(

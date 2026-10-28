@@ -4,7 +4,7 @@ from pathlib import PureWindowsPath
 from typing import Annotated, Any, Literal, Self
 from urllib.parse import quote
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.models import StrictModel
@@ -92,9 +92,13 @@ class BrowserCall(StrictModel):
 
 class BrowserScenario(StrictModel):
     engine: Literal["webview2", "webkit"] = "webview2"
-    entry_path: Annotated[str, Field(min_length=1, max_length=4096)]
+    entry_path: Annotated[str, Field(min_length=1, max_length=4096)] = Field(
+        description="Workspace-root-relative entry file, in the same namespace as input_paths.",
+        examples=["game/index.html"],
+    )
     input_paths: Annotated[list[str], Field(min_length=1, max_length=256)] = Field(
-        description="Exact snapshot files/subtrees including all page dependencies. "
+        description="Workspace-root-relative snapshot files/subtrees including entry_path and "
+        "all page dependencies. For entry_path='game/index.html', use ['game'] or its exact files. "
         "The browser cannot borrow missing files from the live workspace."
     )
     calls: Annotated[list[BrowserCall], Field(max_length=128)] = Field(default_factory=list)
@@ -108,16 +112,21 @@ class BrowserScenario(StrictModel):
 
     @field_validator("input_paths")
     @classmethod
-    def exact_input_paths(cls, paths: list[str]) -> list[str]:
-        return CommandInput.exact_input_paths(paths)
+    def exact_input_paths(cls, paths: list[str], info: ValidationInfo) -> list[str]:
+        paths = CommandInput.exact_input_paths(paths)
+        entry = info.data.get("entry_path")
+        if isinstance(entry, str) and not any(
+            path == "." or entry == path or entry.startswith(path + "/") for path in paths
+        ):
+            raise ValueError(
+                "Use the same workspace-root-relative paths for entry_path and input_paths. "
+                'For example, entry_path="game/index.html" with input_paths=["game"] or its '
+                "exact page and resource files. Keep the declared input scope minimal."
+            )
+        return paths
 
     @model_validator(mode="after")
-    def entry_is_declared(self) -> Self:
-        if not any(
-            path == "." or self.entry_path == path or self.entry_path.startswith(path + "/")
-            for path in self.input_paths
-        ):
-            raise ValueError("Include entry_path and its resources in input_paths.")
+    def fixed_entry_actions(self) -> Self:
         entry_url = ORIGIN + "/" + quote(self.entry_path, safe="/")
         for index, call in enumerate(self.calls):
             if call.tool == "browser_navigate" and call.arguments.get("url") != entry_url:

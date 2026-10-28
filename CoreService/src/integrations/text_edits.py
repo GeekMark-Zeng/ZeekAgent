@@ -7,6 +7,20 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_tools import BatchedEditFileInput
 
 
+def _match_positions(content: str, needle: str) -> str:
+    positions = []
+    offset = 0
+    for _ in range(5):
+        start = content.find(needle, offset)
+        if start < 0:
+            break
+        line = content.count("\n", 0, start) + 1
+        column = start - content.rfind("\n", 0, start)
+        positions.append(f"{line}:{column}")
+        offset = start + len(needle)
+    return ", ".join(positions)
+
+
 def apply_text_edits(
     content: str,
     arguments: dict[str, Any],
@@ -20,10 +34,22 @@ def apply_text_edits(
             check()
         count = content.count(edit.old_text)
         if count == 0 or (count != 1 and not edit.replace_all):
+            if count:
+                hint = (
+                    "Matching starts at 1-based line:column "
+                    f"{_match_positions(content, edit.old_text)}"
+                    + (" (first 5). " if count > 5 else ". ")
+                    + "Use surrounding text for one unique match, or replace_all only when "
+                    "every occurrence should change. "
+                )
+            else:
+                hint = "Check exact whitespace and the text produced by earlier edits in memory. "
+            if index > 1 and count:
+                hint += "Positions refer to the text after earlier edits in memory. "
             raise ServiceError(
                 ErrorCode.MERGE_CONFLICT,
                 f"Edit {index} matches {count} locations; it must match once unless replace_all "
-                "is true. No changes were written. Check the current text and resubmit the batch.",
+                "is true. No changes were written; expected_digest is unchanged. " + hint,
                 409,
                 details={
                     "reason": "edit_match_conflict",

@@ -72,6 +72,62 @@ def test_batch_rejects_ambiguous_match_without_changing_file(writes):
     assert (writes.files.root / "file.txt").read_bytes() == b"one one"
 
 
+def test_ambiguous_edit_reports_match_positions_without_returning_file_contents(writes):
+    original = b"secret\nsecret"
+    (writes.files.root / "file.txt").write_bytes(original)
+    with pytest.raises(ServiceError) as failure:
+        writes.prepare(
+            "edit_file",
+            {
+                **arguments(edits=[{"old_text": "secret", "new_text": "safe"}]),
+                "expected_digest": content_digest(original),
+            },
+            CaptureControl(10),
+        )
+    assert "line:column" in failure.value.message
+    assert "1:1, 2:1" in failure.value.message
+    assert "surrounding text" in failure.value.message
+    assert "secret" not in failure.value.message
+    assert (writes.files.root / "file.txt").read_bytes() == original
+
+
+def test_match_position_feedback_is_bounded_for_many_occurrences(writes):
+    original = b"a\na\na\na\na\na\na\na"
+    (writes.files.root / "file.txt").write_bytes(original)
+    with pytest.raises(ServiceError) as failure:
+        writes.prepare(
+            "edit_file",
+            {
+                **arguments(edits=[{"old_text": "a", "new_text": "b"}]),
+                "expected_digest": content_digest(original),
+            },
+            CaptureControl(10),
+        )
+    assert "matches 8 locations" in failure.value.message
+    assert "1:1, 2:1, 3:1, 4:1, 5:1" in failure.value.message
+    assert "6:1" not in failure.value.message
+    assert "first 5" in failure.value.message
+    assert (writes.files.root / "file.txt").read_bytes() == original
+
+
+def test_missing_later_match_explains_in_memory_edit_order_and_retains_original(writes):
+    with pytest.raises(ServiceError) as failure:
+        writes.prepare(
+            "edit_file",
+            arguments(
+                edits=[
+                    {"old_text": "one one", "new_text": "new"},
+                    {"old_text": "one", "new_text": "two"},
+                ]
+            ),
+            CaptureControl(10),
+        )
+    assert "Edit 2 matches 0 locations" in failure.value.message
+    assert "earlier edits in memory" in failure.value.message
+    assert "expected_digest is unchanged" in failure.value.message
+    assert (writes.files.root / "file.txt").read_bytes() == b"one one"
+
+
 def test_intermediate_edit_is_checked_against_utf8_byte_limit(writes):
     with pytest.raises(ServiceError) as failure:
         writes.prepare(
