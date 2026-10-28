@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-13
+reviewed: 2026-10-28
 ---
 
 # CoreService SSE 事件参考
@@ -11,7 +11,7 @@ reviewed: 2026-10-13
 
 ## 子任务事件的三个分支
 
-API rc.82 的 `SubagentEventPayload` 使用必填 `kind` 区分三个严格载荷，不再让任务消息事件套用调用事件字段：
+`SubagentEventPayload` 使用必填 `kind` 区分三个严格载荷，不再让任务消息事件套用调用事件字段：
 
 | kind | 内容 | 约束 |
 |---|---|---|
@@ -19,7 +19,7 @@ API rc.82 的 `SubagentEventPayload` 使用必填 `kind` 区分三个严格载�
 | `task` | `cancel_requested`、task/development 身份、任务状态及修订号 | 这一分支表示任务取消请求；普通任务状态流转保留在持久任务协调日志中。 |
 | `message` | `message_queued` 或 `message_delivered`、task/development 身份及消息游标 | 排队含具体 message_id；送达确认的 message_id 为 null，游标表示检查点确认后的累计进度。 |
 
-生产者使用严格模型，三个分支均拒绝无关字段。消息幂等、事件排序、检查点确认和重放语义保持不变；没有新增重复通知。客户端根据通知刷新相关资源，任务身份与调用身份分别处理，不把 TaskStatus 当作 RunStatus。字段细节见[生成模型](api-models.md#subagenteventpayload)，变更经过见[rc.82 记录](breaking-changes.md)。
+生产者使用严格模型，三个分支均拒绝无关字段。消息幂等、事件排序、检查点确认和重放语义保持不变；没有新增重复通知。客户端根据通知刷新相关资源，任务身份与调用身份分别处理，不把 TaskStatus 当作 RunStatus。字段细节见[生成模型](api-models.md#subagenteventpayload)，变更经过见[rc.82 记录](../../archive/reference/api/breaking-changes.md)。
 
 ## 事件信封与类别
 
@@ -65,6 +65,7 @@ data: {"schema_version":"1.0","event_id":"evt_01","sequence":1042,"session_id":"
 | `process.output` | [ProcessOutputEventPayload](api-models.md#processoutputeventpayload) | [ProcessOutputEvent](api-models.md#processoutputevent) |
 | `mcp.status` | [McpStatusEventPayload](api-models.md#mcpstatuseventpayload) | [McpStatusEvent](api-models.md#mcpstatusevent) |
 | `configuration.changed` | [ConfigurationEventPayload](api-models.md#configurationeventpayload) | [ConfigurationEvent](api-models.md#configurationevent) |
+| `files.changed` | [FileChangeEventPayload](api-models.md#filechangeeventpayload) | [FileChangeEvent](api-models.md#filechangeevent) |
 
 ## 消息增量 envelope 示例
 
@@ -137,6 +138,8 @@ sequenceDiagram
 
 `run.status` 的 `awaiting_children=true` 表示主运行正在等待后台子任务；其 RunStatus 仍为 `running`，这不是新增状态枚举，也不代表等待用户答复或任务已经完成。子任务的消息排队和送达继续按[异步任务接口](async-agent-tasks.md)判断。
 
+`files.changed` 在操作账本事务中持久保存，只通知操作身份、工作区和成功／未知／失败状态；客户端据此重新读取相关变更，不从通知猜测完整差异。工作区文件监听的 `workspace.watch_ready`、`workspace.files_changed` 属于独立 `/file-events` 轻量流，不进入此业务日志，也不能复用本节签名游标；重连后读取最新视图，见[变更视图](../../implementation/studio-client/workspace-changes.md)。
+
 ## 可观察信息与兼容性
 
 ### 工具参数流与快照
@@ -156,21 +159,3 @@ sequenceDiagram
 reasoning 只包含 Provider 实际公开的内容；没有该能力时事件缺省，不补造内部思维过程。上下文事件说明实际注入来源，不声称证明模型内部因果依赖。用量区分实际值、估算值和未知值，未知不能当零。
 
 客户端应保留游标并跳过可忽略的新事件类型，不能因不认识展示性扩展就重复执行操作。影响业务的未知状态应重新读取资源并提示升级客户端。当前支持的全部事件形状以 `ServerEvent` 联合模型为准。
-
-
-
-## 历史事件演进附录（rc.13 起）
-
-> 下列内容保留当时事件设计与实施经过。rc.13 的变更接受、合入和放弃流程已随直接工作区模式退役，不能作为当前调用说明；后续仍适用的事件以本文现行部分、当前机器契约和源码为准。
-
-changeset.changed 可由无 Run 的会话审核或后台 Job 产生，run_id 与 generation 允许 null；session_id 仍标明所属会话。payload 保留 changeset_id/version/digest/status，并可带 working_copy_id/file_count。按版本读回提案和文件分页，不能将旧事件中的审核状态套用到新提案。job.status 同步报告采集、合入和显式放弃后的结算任务。
-
-2026-09-07 rc.14：只读文件工具发出 `tool.execution` 和持久 `message.completed`。无副作用的只读调用没有 Operation，`operation_id` 为 null；有副作用工具继续关联真实 Operation。Attempt 为 cancelled 的读取使用 failed 工具状态事件，详情可读取对应 Attempt。
-
-I10b 增补：文件写工具登记 Operation 后发出真实 operation_id；登记前拒绝的调用仍可为 null。写入或写后快照结果不确定时工具事件为 unknown，Run 保留 recovery_required。成功目标文件通过工具结果关联到 Run 产物列表。
-
-2026-09-08 rc.15：`phase.change` 增加可空 `intent` 和 `details`。意图阶段的结构化分类与 Provider 公开输出通过这两个字段读回，不作为普通助手消息发布；用量仍由真实模型 Attempt 和 `token.usage` 记录。阶段 skipped 必须带原因，`needs_verification=true` 表示待验证的决策，不能视为测试已通过。Run 快照的 PhaseSummary 保留相同字段和累计用量。
-
-2026-09-08 rc.16：阶段 payload 增加 generation，与 iteration 分别表示目标代次和该代次中的检查/修复轮次。details.reports 附带快照、配置摘要、子调用、真实进程收据与 stale；新一轮验证不覆盖旧失败。原生结构化工具确认通过 message.completed 保存为实际公开工具消息，不制造 tool.execution/Operation。最终汇总保留用户对未完成项的实际答复。
-
-2026-09-09 rc.26：新增 workflow.node。事件直接投影 LangGraph 原生 tasks；execute 与 complete 分别对应已保存结果和逻辑完成步骤，completed 不等于整条工作流已成功。根工作流和显式子图使用 graph_path/node_id 定位，工具包装 Agent 的内部模型步骤不冒充工作流节点。相同任务恢复时对同一状态去重，等待之后仍会产生实际完成事件。SSE 游标继续使用签名 cursor，不能将 event_id 当作 after。公开事件不附带节点原始输入或输出，状态内容经 debug/state 读取。

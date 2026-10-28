@@ -38,19 +38,22 @@ async function document(root, path, title, status = "current", body = "") {
   return target;
 }
 
-test("expired design documents stay indexed with a current replacement", async (t) => {
+test("expired documents appear only in the separate archive catalog", async (t) => {
   const root = await fixture(t);
   await document(root, "execution.md", "Execution policy");
   await document(
     root,
-    "history/modes.md",
+    "archive/history/modes.md",
     "Retired modes",
     "expired",
-    "Expired. Read [execution](../execution.md).",
+    "Expired. Read [execution](../../execution.md).",
   );
   const result = await runDocumentationIndex(root);
-  assert.match(result.content, /\[Retired modes\].*expired/);
-  assert.equal((await runDocumentationIndex(root, { check: true })).count, 2);
+  assert.doesNotMatch(result.content, /Retired modes/);
+  const archive = await readFile(join(root, "Docs/archive/INDEX.md"), "utf8");
+  assert.match(archive, /\[Retired modes\].*expired/);
+  assert.equal(result.archiveCount, 1);
+  assert.equal((await runDocumentationIndex(root, { check: true })).count, 1);
 });
 
 test("catalog groups every nested document with its title, status and review date", async (t) => {
@@ -58,24 +61,62 @@ test("catalog groups every nested document with its title, status and review dat
   await document(root, "README.md", "Entry");
   await document(
     root,
-    "history/decisions.md",
+    "archive/history/decisions.md",
     "Original choices",
     "historical",
   );
   await document(root, "roadmap/sandbox.md", "Sandbox plan", "planned");
 
   const result = await runDocumentationIndex(root);
-  assert.equal(result.count, 3);
+  assert.equal(result.count, 2);
   const catalog = await readFile(join(root, "Docs/INDEX.md"), "utf8");
-  assert.match(catalog, /## history/);
+  assert.doesNotMatch(catalog, /Original choices/);
   assert.match(catalog, /## roadmap/);
   assert.match(
-    catalog,
+    await readFile(join(root, "Docs/archive/INDEX.md"), "utf8"),
     /\[Original choices\]\(history\/decisions\.md\).*historical.*2026-10-13.*[a-f0-9]{12}/,
   );
   assert.match(catalog, /\[Sandbox plan\]\(roadmap\/sandbox\.md\).*planned/);
   assert.doesNotMatch(catalog, /\]\(INDEX\.md\)/);
-  assert.equal((await runDocumentationIndex(root, { check: true })).count, 3);
+  assert.equal((await runDocumentationIndex(root, { check: true })).count, 2);
+});
+
+test("retired content cannot remain among current documentation", async (t) => {
+  const root = await fixture(t);
+  await document(
+    root,
+    "implementation/retired.md",
+    "Old implementation",
+    "expired",
+  );
+  await assert.rejects(runDocumentationIndex(root), /retired\.md.*archive/);
+});
+
+test("current implementation cannot be accidentally filed as archive evidence", async (t) => {
+  const root = await fixture(t);
+  await document(root, "archive/active.md", "Active implementation");
+  await assert.rejects(runDocumentationIndex(root), /active\.md.*current/);
+});
+
+test("check also detects drift in archived sources", async (t) => {
+  const root = await fixture(t);
+  await document(root, "guide.md", "Guide");
+  const path = await document(
+    root,
+    "archive/report.md",
+    "Report",
+    "historical",
+    "Recorded result.",
+  );
+  await runDocumentationIndex(root);
+  await writeFile(
+    path,
+    (await readFile(path, "utf8")).replace("Recorded", "Corrected"),
+  );
+  await assert.rejects(
+    runDocumentationIndex(root, { check: true }),
+    /index drift/,
+  );
 });
 
 test("check reports changed source content and newly added documents", async (t) => {
@@ -202,4 +243,21 @@ test("directory symlinks are not traversed during inventory", async (t) => {
   );
   await document(root, "guide.md", "Guide");
   assert.equal((await runDocumentationIndex(root)).count, 1);
+});
+
+test("the generated archive catalog cannot follow a directory symlink", async (t) => {
+  const root = await fixture(t);
+  const target = join(root, "archive-target");
+  await mkdir(target);
+  await document(root, "guide.md", "Guide");
+  await symlink(
+    target,
+    join(root, "Docs/archive"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  await assert.rejects(
+    runDocumentationIndex(root),
+    /archive.*real repository directory/,
+  );
+  await assert.rejects(readFile(join(target, "INDEX.md")), { code: "ENOENT" });
 });

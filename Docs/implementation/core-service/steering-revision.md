@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-23
+reviewed: 2026-10-28
 ---
 
 # 运行内补充要求：理解、回应与目标修订
@@ -38,7 +38,7 @@ reviewed: 2026-10-23
 主 Agent 使用原有控制工具处理：
 
 - 活动任务先在既有取消/结算边界停稳；未知操作必须先核对。
-- `reply_agent_task(action=resume, contract_update=...)` 更新任务内容、验收条件及非目标，沿用原任务、精确文件归属、候选工作和已有回执。该参数不能修改角色权限、能力、文件范围或依赖关系；扩展文件仍需走原有显式授权规则。
+- `reply_agent_task(action=resume, contract_update=...)` 更新任务内容、验收条件及非目标，沿用原任务、精确文件归属、候选工作和已有回执。显式产物输入可按当前准入规则修订；该参数不能修改角色权限、能力、文件范围或依赖关系；扩展文件仍需走原有显式授权规则。
 - `takeover` 可让主 Agent 接续已停稳的工作。受影响任务的旧候选不会因接管而自动合入；主 Agent 在原权限下重新实现，修订合同并通过版本确认和后续验证后才能接受。
 - `retire` 仅用于新要求已取代的任务，保留历史及候选证据，取消其作为当前交付要求的资格。它不删除项目文件，不把取消伪装成通过，也不合入旧候选。
 
@@ -68,4 +68,4 @@ reviewed: 2026-10-23
 | `runtime/task_publication.py` | 候选合入前重新核对任务有效性 |
 | `runtime/verification_stage.py`、`run_delivery_context.py` | 当前目标下验收及最终交付 |
 
-复用现有任务约束快照、任务结果元数据和对话历史，不新增数据库表，不更改 HTTP 接口或开发数据库版本。当前开发数据、检查点、凭据以及工作区项目文件均保留。验证证据见[本轮验收记录](../../verification/core-service/steering-understanding-2026-10-23.md)。
+复用现有任务约束快照、任务结果元数据和对话历史，不新增数据库表，不更改 HTTP 接口或开发数据库版本。当前开发数据、检查点、凭据以及工作区项目文件均保留。验证证据见[本轮验收记录](../../archive/verification/core-service/steering-understanding-2026-10-23.md)。

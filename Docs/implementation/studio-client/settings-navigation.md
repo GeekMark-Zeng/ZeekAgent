@@ -37,4 +37,4 @@ Ctrl/Cmd+K 在设置页聚焦设置搜索；其他页面继续使用会话搜索
 
 应用壳接线位于 `StudioClient/src/App.tsx`；设置分类和索引位于 `features/settings/settings-navigation.ts`，纵向导航位于 `SettingsNavigation.tsx`，主题状态位于 `src/use-theme.ts`。设置业务、版本保存、权限和服务协议继续由原模块负责。
 
-相关测试：`settings-navigation.test.tsx`、`settings-groups.test.tsx`、`archived-sessions.test.tsx`、`sidebar-actions.test.tsx`。实际界面验证与本批结果见[验收记录](../../verification/studio-client/settings-navigation-2026-10-25.md)。
+相关测试：`settings-navigation.test.tsx`、`settings-groups.test.tsx`、`archived-sessions.test.tsx`、`sidebar-actions.test.tsx`。实际界面验证与本批结果见[验收记录](../../archive/verification/studio-client/settings-navigation-2026-10-25.md)。

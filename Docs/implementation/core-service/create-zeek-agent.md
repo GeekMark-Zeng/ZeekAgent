@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-21
+reviewed: 2026-10-28
 ---
 
 # 可复用完整 Agent：实际接口、作用域与恢复
 
-ZeekAgent 直接使用 LangChain/LangGraph，实现自己的 `create_zeek_agent`，没有引入 Deep Agents SDK。会话和 workflow Agent 节点共用完整执行图；内部工作 Agent 仍执行有边界的叶子任务，不递归开启另一套验收流程。设计理由见[设计合同](../../design/architecture/create-zeek-agent.md)。
+ZeekAgent 直接使用 LangChain/LangGraph，实现自己的 `create_zeek_agent`，没有引入 Deep Agents SDK。会话和 workflow Agent 节点共用完整执行图；内部工作 Agent 仍执行有边界的叶子任务，不递归开启另一套验收流程。设计边界见[执行设计](../../design/architecture/agent-execution.md)。
 
 子任务的用户回答与技术交接分开保存：同一次完成请求提供 `user_answer`，客户端只展示用户回答，协调与恢复继续使用内部事实报告；成功返回受阻报告与执行崩溃明确区分。参见[子 Agent 输出通道](agent-output-channels.md)。
 
@@ -141,10 +141,8 @@ Agent 节点可声明 `write_scope`，复用任务约束中的文件/子树允�
 
 workflow 在编译时挂载可发现的完整 Agent 图，通过原生父 checkpointer 继承执行状态。节点循环沿原有逻辑 Invocation 身份区分新迭代；同一迭代恢复仍使用原操作与输入快照。后台任务等待走同一个事件唤醒机制；回答问题后回到原节点。已经完成的操作和结构化结果复用原回执，未知结果先核对。动态内部模型图的消息恢复只读取同一 Invocation 在各原生命名空间中的最新检查点，补齐原工具所有权而不重新创建工具调用。节点已通过门禁的答复保存到自己的轨迹，不作为整场会话的完成消息。
 
-## 版本与开发数据
+## 版本与数据边界
 
-本次格式为 `current-10`，会话图版本 `zeek-agent-v2`，workflow 编译器版本 `zeek.workflow.compiler/2`，API 文档 `1.0.0-rc.89`。不保留旧图或旧数据库的兼容执行入口。
+当前数据库为 `current-10`，完整图身份由源码定义，不保留不兼容旧图或旧数据库的执行入口。公开 API 版本和字段以[机器契约](../../reference/api/openapi/openapi.json)为准。正常客户端不依赖独立 profile；初始化或恢复属于明确维护操作，不由调用工厂自动触发。
 
-用户已授权直接清理旧默认开发数据，完成验证后使用正常客户端入口初始化新库。清理范围只包括应用默认开发数据目录；不修改或删除 ZeekTest 等工作区项目文件。新库需要重新配置 Provider、凭据及默认模型。
-
-实现验证和已知限制记录在[验证记录](../../verification/core-service/create-zeek-agent-2026-10-20.md)。
+当前验证方法见[验收要求](../../verification/README.md)，历史实现证据见[工厂验收记录](../../archive/verification/core-service/create-zeek-agent-2026-10-20.md)。

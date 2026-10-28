@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-27
+reviewed: 2026-10-28
 ---
 
 # Electron 桌面宿主的实现与边界
 
-本页描述新的 Electron / TypeScript 实现。迁移验收进度另见[验收记录](../../verification/studio-client/electron-migration-2026-10-25.md)，实现存在不代表全部交付门禁已经通过。旧 Tauri 文档仅用于追溯。
+本页描述当前 Electron / TypeScript 实现。历史迁移证据另见[归档验收记录](../../archive/verification/studio-client/electron-migration-2026-10-25.md)，实现存在不代表全部交付门禁已经通过。旧 Tauri 文档仅用于追溯。
 
 ## 前后端分离
 

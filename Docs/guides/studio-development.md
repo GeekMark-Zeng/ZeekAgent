@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-25
+reviewed: 2026-10-28
 ---
 
 # Studio 桌面开发与分发
 
-当前宿主为 Electron / TypeScript，React 和 Python CoreService 保持分离。迁移完成度以[验收记录](../verification/studio-client/electron-migration-2026-10-25.md)为准。旧开发手册中的 Cargo/Tauri 命令不再适用。
+当前宿主为 Electron / TypeScript，React 和 Python CoreService 保持分离。历史迁移证据见[归档验收记录](../archive/verification/studio-client/electron-migration-2026-10-25.md)为准。旧开发手册中的 Cargo/Tauri 命令不再适用。
 
 设置页采用常驻的纵向分类与本地内容搜索，默认主题跟随系统。侧栏、草稿保存、响应式布局及键盘规则见[设置导航与外观](../implementation/studio-client/settings-navigation.md)。
 
@@ -109,6 +109,6 @@ npm run check:docs
 
 Windows 安装器通过 `build-resources/installer.nsh` 声明长路径支持，避免随包浏览器资源超过 260 字符时覆盖升级失败；不修改 Windows 系统策略。自定义很长的安装目录仍需所在系统已允许 Win32 长路径，否则选用较短目录。该行为与 NSIS 的 [ManifestLongPathAware](https://nsis.sourceforge.io/Docs/Chapter4.html) 和 Windows 的[长路径条件](https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation)一致。设置 `ELECTRON_BUILDER_NSIS_DIR` 为官方 NSIS bundle 根目录后，可运行 `npm run test:installer` 验证含中文的长路径重命名；未配置编译器时该用例显式跳过。
 
-开发时运行受影响测试；共享模块整批交付可运行一次完整前端套件，修复后仅重跑失败项。CoreService 未修改时不因宿主迁移重复执行整个服务测试套件。
+开发时运行受影响测试；共享模块整批交付可运行一次完整前端套件，修复后仅重跑失败项。CoreService 未修改时不重复执行整个服务测试套件。
 
 开发模式可使用 Ctrl+Shift+I 打开 DevTools，正式构建禁止。React Network 面板不代表宿主全部 HTTP/SSE 流量；桥接断点放在 `src/bridge`，传输断点放在 `desktop/transport`。

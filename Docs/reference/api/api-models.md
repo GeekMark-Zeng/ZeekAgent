@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-19
+reviewed: 2026-10-28
 ---
 
 # CoreService API model reference
@@ -9,7 +9,7 @@ Generated from OpenAPI 1.0.0-rc.92; 352 models. Do not edit this generated refer
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
-Usage rules: [API reference](api-reference.md), [operations](operations.md), [SSE](api-events.md), [single execution policy](single-execution.md). The earlier annotated field guide is preserved as [historical evidence](../../history/contracts/api-models-annotated.md).
+Usage rules: [API reference](api-reference.md), [operations](operations.md), [SSE](api-events.md), [single execution policy](single-execution.md). The earlier annotated field guide is preserved as [historical evidence](../../archive/history/contracts/api-models-annotated.md).
 
 ## Id
 

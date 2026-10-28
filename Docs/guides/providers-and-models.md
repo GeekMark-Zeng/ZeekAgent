@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-23
+reviewed: 2026-10-28
 ---
 
 # Provider、模型与 SDK
 
-状态：当前实现说明，模型容量语义于 2026-10-23 更新。合并连接、内置目录、模型参数和 Provider 管理说明。DeepSeek 容量曾按官方资料重新核对，并在真实任务中观察到旧 16K 声明引起的截断；厂商预设没有在本次上下文改造中逐一重新联网或付费验证。
+本文区分接入目录、模型声明、SDK 环境、凭据与真实模型验证。预设来自当前客户端源码，不保证等于服务商实时最大能力；配置改变后需要明确验证所用组合。
 
 ## 三种对象
 
@@ -28,7 +28,7 @@ reviewed: 2026-10-23
 | 认证方式 | 行为 |
 |---|---|
 | 保留当前凭据 | 编辑时保留引用，已保存的 Key 不显示。 |
-| API Key | 使用密码输入框，经 TypeScript 桌面桥接 交 CoreService 的加密凭据存储，Provider 只记录引用。 |
+| API Key | 使用密码输入框，经 TypeScript 桌面桥接交 CoreService 的加密凭据存储，Provider 只记录引用。 |
 | 环境变量 | 保存变量名，值由 CoreService 进程环境解析，不把值写入配置。 |
 | 已有凭据 | 输入已注册凭据的 ID；该值不是密钥本身，也不是任意系统密钥环名称。 |
 | 无认证 | 适用于明确不要求密钥的本机或其他接口，不是鉴权失败后的自动降级。 |
@@ -53,13 +53,13 @@ reviewed: 2026-10-23
 | `reasoning_effort_levels` | 用户声明支持的档位，空列表表示未知。有声明时强度必须属于列表，档位不可重复。 |
 | `capability_source` | 区分 declared/discovered/tested 来源；客户端手工修改模型保存为 declared。 |
 
-当前可用性验证阶段已删除应用层 Token 额度。请求直接使用模型声明的最大输出能力；例如共享总窗口 1,000,000、最大输出 384,000，本阶段输入容量为 616,000。阶段、思考强度和摘要不再分配单独额度。完整列表及保留的容量校验见[Token 预算移除记录](../implementation/core-service/token-budget-removal.md)。明确独立输入／输出的模型使用 `context_window_kind=input`，不要直接拼成共享窗口；既有模型默认共享，不自动改变配置。
+当前可用性验证阶段已删除应用层 Token 额度。请求直接使用模型声明的最大输出能力；例如共享总窗口 1,000,000、最大输出 384,000，本阶段输入容量为 616,000。阶段、思考强度和摘要不再分配单独额度。完整列表及保留的容量校验见[历史 Token 预算移除记录](../archive/implementation/core-service/token-budget-removal.md)。明确独立输入／输出的模型使用 `context_window_kind=input`，不要直接拼成共享窗口；既有模型默认共享，不自动改变配置。
 
 思考强度采用小写字母开头、长度 1–32 的字母/数字/下划线/连字符。配置强度或档位需要开启思考能力；关闭能力同时清除强度设置。SDK 与厂商实际支持的档位仍需单独确认，UI 的常用选项不是在线探测结果。
 
 会话模型菜单可覆盖 `reasoning_effort`，选择默认表示继承该模型。切换模型时清除原会话强度，避免把一家的值带给另一模型。模型与强度变更用于后续轮次，已发出的请求继续使用冻结配置。
 
-「使用默认模型」清除会话 `model_ref`，由服务继承解析 Agent、工作区和全局配置。全局对话/意图/摘要模型在「模型用途」配置；记忆提取和 embedding 有单独用途。没有可用配置时明确失败，不自动选择列表第一项。
+「使用默认模型」清除会话 `model_ref`，由服务继承解析 Agent、工作区和全局配置。全局会话/意图/摘要模型在「模型用途」配置；记忆提取和 embedding 有单独用途。没有可用配置时明确失败，不自动选择列表第一项。
 
 ## 发现、测试与上下文用量
 
@@ -69,13 +69,13 @@ reviewed: 2026-10-23
 
 运行、模型尝试、连接测试和发现共用安全错误分类。本地凭据缺失可能被 SDK 包装成连接异常，服务保留实际本地原因；远端错误分类不公开原始响应、请求或密钥。
 
-上下文面板展示当前会话有效窗口、输入容量、预测整理点、输出能力及本地估算，Provider usage 单独记录。整理点由输入误差与近期增长决定，区别于物理容量；只读查询不会触发摘要，最后一次简短交付请求不代表整个工作窗口。实际 observed Context 也不证明远端收到请求或推理成功。null/缺失值保持未知，不补零、不推测默认档位；工具参数未被观测时，不能把空名字列表当成实际没有工具。面板与底栏 Token 跟随当前打开的主/子 Agent 会话，估算不是账单。详见[当前上下文实现](../implementation/core-service/context-compression.md)。
+上下文面板展示当前会话有效窗口、输入容量、预测整理点、输出能力及本地估算，Provider usage 单独记录。整理点由输入误差与近期增长决定，区别于物理容量；只读查询不会触发摘要，最后一次简短交付请求不代表整个工作窗口。实际 observed Context 也不证明远端收到请求或推理成功。null/缺失值保持未知，不补零、不推测默认档位；工具参数未被观测时，不能把空名字列表当成实际没有工具。上下文窗口保持当前会话归属，不随智能体列表切换；输出速度按所选 Agent 查询，估算不是账单。详见[当前上下文实现](../implementation/core-service/context-compression.md)。
 
 ## 内置目录与客户端预设
 
 目录状态、修订号和 SDK 条件来自服务，UI 不固定写死可用类型数量。提供预设的接入先填入可查看/编辑的声明，用户连接后仍可以修改；尚待适配的类型不生成可执行连接。
 
-以下记录 `src/features/providers/builtin-presets.ts` 中的客户端预设。DeepSeek 于 2026-10-18 重新核对并修正；其他行保留 2026-10-13 的起始值，不保证等于提供方当前最大输出。价格和当前账号权限不在本表维护。
+以下表格对应 `src/features/providers/builtin-presets.ts` 的当前声明，不是服务商在线探测结果。修改预设时同步核对源码；实际能力和价格仍以所用目标为准。
 
 | 预设接入 | 模型 ID | 总窗口 | 默认输出 |
 |---|---|---:|---:|
@@ -177,7 +177,7 @@ Provider 健康状态和依赖引用是不同问题。一次运行失败不会�
 | 参数/结构化响应拒绝 | 核对该接入支持的参数和模型能力；不自动伪造能力或切换协议。 |
 | 版本冲突 | 刷新 Provider，再审核保存。 |
 
-相关代码位于 `src/features/providers/`、`src/features/conversation/ComposerSettings.tsx`、`CoreService/src/domain/providers.py` 和 `CoreService/src/integrations/provider_failures.py`。使用入口见 [用户指南](studio-client.md)，SDK/运行时调试见 [运行与调试](development.md)。历史 S108 凭据事故及历次厂商接入验收应放历史栏目，不作为本次真实推理通过证明。
+相关代码位于 `src/features/providers/`、`src/features/conversation/ComposerSettings.tsx`、`CoreService/src/domain/providers.py` 和 `CoreService/src/integrations/provider_failures.py`。使用入口见 [用户指南](studio-client.md)，SDK/运行时调试见 [运行与调试](studio-development.md)。历史 S108 凭据事故及历次厂商接入验收应放历史栏目，不作为本次真实推理通过证明。
 
 ## 能力组合验证与 SDK 更新
 

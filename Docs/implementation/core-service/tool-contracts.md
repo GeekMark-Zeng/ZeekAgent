@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-17
+reviewed: 2026-10-28
 ---
 
 # 模型工具参数、示例与校验反馈
 
-本页说明 Agent 实际收到的工具合同。范围覆盖当前固定内置操作工具、动态 `run_workflow` 入口、MCP 工具以及开发和验证报告。内部意图分类、摘要等模型输出协议不是 Agent 可选择的操作工具，其恢复规则见[Agent 执行与协作](agent-execution.md)。本次检查与验证范围见[验收记录](../../verification/core-service/tool-contracts-2026-10-17.md)。
+本页说明 Agent 实际收到的工具合同。范围覆盖当前固定内置操作工具、动态 `run_workflow` 入口、MCP 工具以及开发和验证报告。内部意图分类、摘要等模型输出协议不是 Agent 可选择的操作工具，其恢复规则见[Agent 执行与协作](single-execution.md)。本次检查与验证范围见[验收记录](../../archive/verification/core-service/tool-contracts-2026-10-17.md)。
 
 ## 工具目录
 
@@ -14,7 +14,7 @@ reviewed: 2026-10-17
 | 文件读取 | `read_file`、`list_directory`、`search_files`、`search_content` |
 | 文件修改 | `write_file`、`edit_file`、`delete_file`、`delete_directory` |
 | Git | `git_status`、`git_diff`、`git_log`、`git_commit`、`git_push`、`git_pull` |
-| 命令、验证与进程 | `run_shell`、`run_validation`、`get_process`、`stop_process` |
+| 命令、验证与进程 | `run_shell`、`run_validation`、`get_process`、`stop_process`、`run_browser` |
 | 产物和网络 | `read_artifact`、`web_fetch`、`web_search` |
 | 用户、技能和记忆 | `ask_user`、`use_skill`、`remember_memory` |
 | 子 Agent | `start_agent_task`、`get_agent_tasks`、`wait_agent_tasks`、`reply_agent_task`、`cancel_agent_task`、`send_agent_task_message`、`report_agent_blocked` |
@@ -23,13 +23,13 @@ reviewed: 2026-10-17
 | 动态 MCP | 本次获准且冻结的 MCP 工具名和输入 Schema |
 | 结构化交付 | `DeliveryReport`、`VerificationReport`；由报告输出策略绑定，不作为普通操作派发 |
 
-当前权限、模式、主／子 Agent 身份决定可见子集，表格不表示每次会同时暴露全部工具。同名工具还可能有工作区、外部绝对路径、任务协调和回复／审核等变体。
+当前权限、任务合同、主／子 Agent 身份决定可见子集，表格不表示每次会同时暴露全部工具。同名工具还可能有工作区、外部绝对路径、任务协调和回复／审核等变体。
 
 ## 示例如何到达模型
 
-通用任务由 title、purpose、验收条件及精确文件表达职责，不提供旧角色选择器或同步 delegate_task。可选模板须由主 Agent 明确允许。详见[通用任务实现](generic-work-agents.md)。
+通用任务由 title、purpose、验收条件及精确文件表达职责，不提供旧角色选择器或同步 delegate_task。可选模板须由主 Agent 明确允许。详见[通用任务实现](create-zeek-agent.md)。
 
-普通工具通过 `runtime/tool_contracts.py` 中的统一工厂注册。固定示例维护在 `builtin/tool_examples.py`，使用实际参数模型验证后写入工具说明中的 JSON 代码块；新增固定工具缺少示例时会拒绝注册。模块配置完整示例复用 `builtin/module_pipeline_example.py`，填写规则见[模块验证指南](module-verification.md#配置参数与有效示例)。
+普通工具通过 `runtime/tool_contracts.py` 中的统一工厂注册。固定示例维护在 `builtin/tool_examples.py`，使用实际参数模型验证后写入工具说明中的 JSON 代码块；新增固定工具缺少示例时会拒绝注册。模块配置使用[当前参数示例](../../../CoreService/src/builtin/module_pipeline_example.py)，依赖、归属和验证规则见[执行实现](single-execution.md#模块验证回执和恢复)。
 
 不能只在 Pydantic 的顶层 `Field(examples=...)` 中放示例：LangChain 构造 `StructuredTool.tool_call_schema` 时可能重建模型并丢弃这一层元数据。回归测试针对最终绑定并导出的工具检查示例，而不是只检查原始模型 Schema。
 

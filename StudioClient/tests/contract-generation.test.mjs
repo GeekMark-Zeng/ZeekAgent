@@ -10,7 +10,7 @@ import {
   rm,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 
 async function fixture(t) {
@@ -54,6 +54,24 @@ test("contract generation writes the operation catalog into centralized document
   await assert.rejects(access(join(studio, "docs")));
   const checked = run("--check");
   assert.equal(checked.status, 0, checked.stderr);
+});
+
+test("generated model references resolve annotations in the separate archive", async (t) => {
+  const { docs } = await fixture(t);
+  const archived = resolve(
+    docs,
+    "../../archive/history/contracts/api-models-annotated.md",
+  );
+  await mkdir(dirname(archived), { recursive: true });
+  await writeFile(archived, "# Historical annotations\n");
+  const body = await readFile(join(docs, "api-models.md"), "utf8");
+  const target = body.match(/\[historical evidence\]\(([^)]+)\)/)?.[1];
+  assert.ok(
+    target,
+    "The generated reference must identify its archived evidence.",
+  );
+  assert.equal(resolve(docs, target), archived);
+  await access(resolve(docs, target));
 });
 
 test("contract generation still detects changes in the authoritative API contract", async (t) => {

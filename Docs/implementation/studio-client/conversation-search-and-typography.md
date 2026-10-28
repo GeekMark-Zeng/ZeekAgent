@@ -37,4 +37,4 @@ reviewed: 2026-10-26
 
 专用弹窗和可取消查询分别位于 `features/conversation/ConversationSearchDialog.tsx` 与 `use-conversation-search.ts`，入口分派复用 `ActionDialog`。字号状态复用 `preferences-model.ts`／`preferences.tsx`，设置控件为 `features/settings/TextSizeSettings.tsx`。没有新增依赖、服务端实现或数据库格式。
 
-自动化与真实窗口范围见[验收记录](../../verification/studio-client/search-typography-2026-10-25.md)。
+自动化与真实窗口范围见[验收记录](../../archive/verification/studio-client/search-typography-2026-10-25.md)。

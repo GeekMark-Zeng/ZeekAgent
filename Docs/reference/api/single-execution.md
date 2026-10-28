@@ -1,45 +1,21 @@
 ---
 status: current
-reviewed: 2026-10-23
+reviewed: 2026-10-28
 ---
 
-# 唯一执行体系的 API 与数据变更
+# 单一执行体系的接口约束
 
-适用版本：OpenAPI `1.0.0-rc.90`、开发数据库 `current-10`。ZeekAgent 使用唯一主 Agent，不再接收或返回 Build/UltraBuild 模式配置。
+会话使用唯一内置主 Agent 与自适应执行体系。公开接口不提供产品模式选择、默认模式或模式交接；模型、权限、执行环境及任务关系是相互独立的配置和准入概念。
 
-## 2026-10-23 上下文契约调整
+## 执行与恢复
 
-`ContextSettings` 删除 `recent_turns` 和 `fact_boundary_turns`；公开修改请求拒绝这两个旧字段，已保存配置与冻结快照在读取时忽略退休字段。新增 `ModelProfile.context_window_kind`，默认 `shared`，只有明确独立输入容量才使用 `input`。`SessionContextWindow` 新增输入容量、误差余量、预计增长、整理建议和窗口类型；整理点与物理容量分开，不表示账单或任务额度。本次不变更数据库表结构。详见[实现说明](../../implementation/core-service/context-compression.md)及生成字段目录。
+`execution_mode` 表示 `trusted_local` 或 `isolated` 执行环境，不决定 Agent 的协作策略。`agent_ref` 仍用于工作流节点等确需引用 Agent 的位置，不构成会话模式选择。
 
-## 删除的操作
-
-| 旧操作 | 处理 |
-|---|---|
-| `POST /api/v1/runs/{run_id}/switch-mode` | 删除 |
-| `GET /api/v1/runs/{run_id}/mode-switch` | 删除 |
-| `/build` 命令 | 从命令类型、目录与执行器删除 |
-
-继续原任务使用原有检查点继续入口；重新执行仍是另一种操作。不存在通过模式切换恢复任务的路径。
-
-## 删除的字段和模型
-
-| 资源/请求 | 删除字段 |
-|---|---|
-| 会话、会话创建/修改、首条消息创建 | `mode` |
-| 回合创建、回合重新执行、运行 | `mode` |
-| 运行 | `handoff_source_run_id` |
-| 主 Agent 定义 | `collaboration_mode` |
-| 服务设置、设置修改、工作区配置修改 | `default_agent` |
-| 开发目标 | `mode` |
-| 内部冻结配置 | `mode`、`collaboration_mode`、`handoff_source_run_id`、`handoff_context` |
-
-`RunModeSwitch`、`ModeSwitch` 模型删除。旧字段不是弃用别名，严格请求模型将其当作额外字段拒绝。
-
-`execution_mode` 保留：它指定 `trusted_local` 或 `isolated` 执行环境。`agent_ref` 保留在工作流节点和任务来源等确实需要引用 Agent 的地方，不构成会话模式选择。
+新会话接收首条输入，后续使用 Turn、运行内引导或明确的检查点继续。继续与新建运行不同，不能为解除待核对状态重发完整任务。旧字段不是弃用别名，严格请求模型拒绝未知字段；字段全集由当前机器契约维护。
 
 ## 普通请求
 
-新建会话并接收第一条消息：
+下面的请求继承已配置默认模型；没有可用模型仍返回具体配置错误：
 
 ```json
 {
@@ -53,6 +29,6 @@ reviewed: 2026-10-23
 }
 ```
 
-这表示使用已配置的默认模型；没有可用模型时仍返回模型配置错误，不伪造可运行状态。新任务的关系判断、队列动作、权限与版本前置条件按原接口保留。
+关系判断、文件权限、版本、幂等与恢复条件按各自接口校验，不因只有一种执行体系而放宽。
 
-完整字段及 HTTP 约束以[机器契约](openapi/openapi.json)、[操作目录](operations.md)和[模型目录](api-models.md)为准。[架构设计](../../design/architecture/agent-execution.md)和[实现说明](../../implementation/core-service/single-execution.md)说明安全与恢复边界。
+完整定义见[机器契约](openapi/openapi.json)、[操作目录](operations.md)和[字段目录](api-models.md)。设计与安全边界见[执行架构](../../design/architecture/agent-execution.md)，已删除字段的清单只在[历史归档](../../archive/maintenance/retired-current-sections-2026-10-28.md)追溯。

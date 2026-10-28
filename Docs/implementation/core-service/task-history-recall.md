@@ -85,4 +85,4 @@ flowchart TD
 - 不建立独立长期记忆库，不把 B、C、D 全部塞回 A，也不赋予子 Agent 整段会话读取能力。
 - 重放、workflow 显式输入及子 Agent 任务合同继续原有路径；本轮真实客户端验收以普通会话为主，不把模拟回归当作所有模型的准确率证明。
 
-回归和复杂 Computer Use 场景的实际结果见[验收记录](../../verification/core-service/task-history-recall-2026-10-22.md)。
+回归和复杂 Computer Use 场景的实际结果见[验收记录](../../archive/verification/core-service/task-history-recall-2026-10-22.md)。

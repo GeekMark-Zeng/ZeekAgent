@@ -1,0 +1,34 @@
+---
+status: current
+reviewed: 2026-10-28
+---
+
+# 当前存储、缓存与恢复边界
+
+## 数据组成
+
+CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store、操作日志和内容寻址存储。业务状态、执行代次、检查点、消息流、产物与保留引用共同构成恢复依据，不是只保留聊天文本。
+
+当前数据库格式为 `current-10`，来源是 `persistence/database_schema.py`。不匹配的旧格式会拒绝启动，没有静默升级、自动清空或旧图兼容执行。正常客户端使用默认数据目录，独立服务使用显式目录或 `~/.zeek`；详细路径见[开发指南](../../guides/studio-development.md)和[服务指南](../../guides/core-service.md)。
+
+开发库初始化、删除凭据及恢复备份是不同维护操作。历史用户授权只属于当次操作，不能从旧文档推导当前仍允许清理数据。项目文件、外部服务与系统凭据状态不能由数据库快照自动回滚。
+
+## 消息和检查点
+
+消息流保存稳定来源、版本和发布身份。最终答复发布核对 Run、代次、配置及待处理输入；已有同一来源的发布复用，冲突结果不能追加为第二次交付。SSE 是带游标的投影，客户端通过一致快照补齐缺失事件。
+
+恢复沿用原生检查点和已保存工具回执，保留权限、任务合同、文件归属及冻结输入。已完成操作不会重放；运行中、已失败、被取消和结果未知分别处理。恢复前需核对现有配置、文件与外部效果，不能因为检查点存在就跳过这些条件。
+
+## 缓存与持久引用
+
+`task-workspaces/<task_id>` 是可重建候选缓存。回收器核对任务状态、占用、发布回执、恢复字节、路径与链接安全后清理；活动或结果未知的目录保留。持久快照和仍被引用产物不适用候选软容量淘汰，具体规则见[缓存保留](task-cache-retention.md)。
+
+验证 scratch 在所属进程收束、证据导入后清理。无引用字节由独立回收器检查持久引用和并发变化后回收；不是按文件年龄直接删除。缓存空间目标不等于整个数据库或历史总量的硬上限。
+
+## 显式离线维护
+
+先停止服务，再使用 `zeekagent database --data-dir PATH` 的 `backup`、`validate`、`restore`、`status`、`activate`、`recover` 子命令。参数以 `database_cli.py` 或 CLI 帮助为准。备份产生一致 SQLite 副本与清单；恢复校验格式和摘要，通过恢复日志管理替换中断。
+
+恢复后先审核报告，再用明确的 restore ID 和 review digest 启用。待处理任务仍需显式恢复；数据库替换不自动重跑任务，也不替代文件、凭据、配置和外部效果对账。中断替换通过 `recover finish|rollback` 处理，不能手工拼接 WAL 或把未知状态当成空库重建。
+
+主要实现：`application/database_maintenance.py`、`persistence/backups.py`、`application/checkpoint_retention.py`、`application/blob_retention.py`、`runtime/delivery_publication.py`。会话清理只处理应用拥有的私有数据，不删除工作区项目目录。

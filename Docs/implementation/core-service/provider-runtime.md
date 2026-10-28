@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-18
+reviewed: 2026-10-28
 ---
 
 # Provider、模型与 SDK：当前实现
 
-状态：当前实现。核对日期：2026-10-18。此页区分目录登记、依赖安装、配置授权、凭据可用和真实模型验证；各Provider接入阶段的旧目录计数不代表当前目录。
+本页区分目录登记、依赖安装、配置授权、凭据可用和真实模型验证。接入与平台版本从随包目录及锁读取，不把旧环境安装结果当作当前可用性。
 
 ## 目录、配置与可调用状态
 
@@ -31,9 +31,9 @@ Run接受时解析并冻结具体主/子/辅助/备用模型、Provider目标、
 
 ## 执行模型和发现候选
 
-执行用 `ModelProfile`必须明确名称、共享 `context_window_tokens`、`max_output_tokens`以及工具/结构化/图片等能力。窗口必须大于输出预留；服务输入额度为差值。可选思考强度与档位须符合声明，服务商是否支持仍由实际协议确认。
+执行用 `ModelProfile` 明确名称、`context_window_tokens`、`context_window_kind`、`max_output_tokens` 和工具／结构化／图片等能力。默认共享窗口从总容量扣除请求输出预留；明确声明独立输入容量时使用 `context_window_kind=input`，不能为扩大数字自行切换。物理容量规则见[上下文压缩](context-compression.md)。
 
-`ModelProfile`不接受旧 `max_input_tokens`配置。实际 `Context.max_input_tokens`表示该次调用可用输入额度；`DiscoveredModel`/候选中的同名字段是供应商已知元数据，保留其未知/null语义。不能把未知发现字段填成猜测值或自动改写执行Profile。
+`ModelProfile`不接受旧 `max_input_tokens`配置。实际 `Context.max_input_tokens`表示该次调用可用的物理输入容量；`DiscoveredModel`/候选中的同名字段是供应商已知元数据，保留其未知/null语义。不能把未知发现字段填成猜测值或自动改写执行Profile。
 
 能力按具体模型而非Provider名称判断。目录静态multimodal说明和SDK过时profile不能覆盖用户对某模型的声明。新图片按当前能力校验；历史图片可仅在本次输入投影中省略并记录，原始历史/产物保留。
 
@@ -70,7 +70,7 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 
 缺少目标平台锁时可在实际目标机器显式 `provider-runtime resolve`生成哈希计划，审阅后安装。锁1.0仅wheel；1.1的源码构建须显式source_builds和完整构建工具锁，不能缺哈希或自动补装未核验工具。代理须显式选择环境引用，代理值不写入计划/命令参数。
 
-依赖、源码构建、CLI参数和逐Provider特殊配置见[SDK指南](../../history/providers/sdk-runtimes.md)、[目标解析](../../history/providers/sdk-resolution.md)、[源码构建](../../history/core-service/features/source-builds.md)及具体接入文档；它们的历史版本数字只适用于所记录发行包，不自动保证今日供应商服务行为。
+依赖、源码构建、CLI参数和逐Provider特殊配置见[用户配置指南](../../guides/providers-and-models.md)、[目标解析](../../archive/history/providers/sdk-resolution.md)、[源码构建](../../archive/history/core-service/features/source-builds.md)及具体接入文档；它们的历史版本数字只适用于所记录发行包，不自动保证今日供应商服务行为。
 
 ## 凭据、诊断与删除
 
@@ -102,8 +102,8 @@ Provider删除检查当前配置默认值、会话模型引用、Agent绑定、�
 | [provider_dependencies.py](../../../CoreService/src/application/provider_dependencies.py) | 删除引用检查 |
 | [provider_failures.py](../../../CoreService/src/integrations/provider_failures.py) | 安全错误分类 |
 
-真实SDK进程加模拟HTTP只证明适配链，不能写成供应商真实账号通过。Apple需受支持macOS/AppleSilicon/系统模型；Windows成功也不等于所有Linux/macOS锁、云身份、Docker或包装sidecar实机通过。真实端点、部署、费用/配额和模型版本见[账号验收矩阵](../../verification/provider-acceptance.md)、[人工验收](../../verification/core-service/user-acceptance.md)。本次文档整理没有调用真实付费模型。
+真实SDK进程加模拟HTTP只证明适配链，不能写成供应商真实账号通过。Apple需受支持macOS/AppleSilicon/系统模型；Windows成功也不等于所有Linux/macOS锁、云身份、Docker或包装sidecar实机通过。真实端点、部署、费用/配额和模型版本见[账号验收矩阵](../../archive/verification/provider-acceptance.md)、[人工验收](../../archive/verification/core-service/user-acceptance.md)。本次文档整理没有调用真实付费模型。
 
-## 2026-10-18 能力组合与 SDK 更新
+## 能力组合与 SDK 更新
 
-全部内置接入使用统一的保守能力策略，服务商测试覆盖工具续轮和结构化校验；70 份 SDK 锁及主服务 SDK 已刷新，冻结环境保留。策略、版本清单、错误字段及验证边界见[能力组合与 SDK 升级](provider-capability-compatibility.md)。
+统一策略根据已声明协议组合选择结构化方式，真实执行仍接受本地校验、权限与恢复约束。升级使用新锁和新环境，不重绑定已有检查点。详见[能力组合及恢复边界](provider-capability-compatibility.md)，当前方法见[Provider 验收](../../verification/provider-acceptance.md)。

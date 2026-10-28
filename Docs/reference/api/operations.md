@@ -1,13 +1,13 @@
 ---
 status: current
-reviewed: 2026-10-19
+reviewed: 2026-10-28
 ---
 
 # CoreService HTTP operation inventory
 
 Generated from OpenAPI 1.0.0-rc.92; 168 operations, 128 paths, 352 models.
 
-This catalog lists contract operations. Usage and recovery rules are in [API reference](single-execution.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
+This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
 | Operation | Method | Path | Group |
 |---|---|---|---|

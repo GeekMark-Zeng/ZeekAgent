@@ -57,4 +57,4 @@ React 菜单内容和业务回调继续由原主树拥有；不序列化成第�
 
 同源开窗及宿主选项优先级参考 [Electron 官方说明](https://www.electronjs.org/docs/latest/api/window-open)。固定壳避免了 `about:blank` 继承 preload 且不能覆盖其 Web Preferences 的特殊行为。
 
-测试与实窗证据见[验收记录](../../verification/studio-client/screen-space-menus-2026-10-27.md)。
+测试与实窗证据见[验收记录](../../archive/verification/studio-client/screen-space-menus-2026-10-27.md)。

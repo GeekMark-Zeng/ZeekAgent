@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-13
+reviewed: 2026-10-28
 ---
 
 # 项目结构与模块职责
 
-本页描述维护中的正式目录。文档集中在仓库根 `Docs/`；模块目录不再放独立项目指南。分类和完整索引见[文档结构](../STRUCTURE.md)、[完整目录](../INDEX.md)，早期规划目录见[历史架构](../history/design/architecture-design.md)。
+本页描述维护中的正式目录。文档集中在仓库根 `Docs/`；模块目录不再放独立项目指南。分类和完整索引见[文档结构](../STRUCTURE.md)、[完整目录](../INDEX.md)，早期规划目录见[历史架构](../archive/history/design/architecture-design.md)。
 
 ## 仓库入口
 
@@ -14,16 +14,15 @@ ZeekAgent/
 ├── README.md                     文档中心入口
 ├── Docs/                         全项目正式文档、契约和设计证据
 │   ├── README.md                 按阅读目的导航
-│   ├── INDEX.md                  自动生成的完整文章目录
+│   ├── INDEX.md                  自动生成的当前文章与计划目录
 │   ├── STRUCTURE.md              分类、状态和维护规则
 │   ├── overview/                 当前能力与项目结构
-│   ├── design/                   需求、架构、决策、讨论与品牌
+│   ├── design/                   当前架构、执行边界与品牌
 │   ├── guides/                   使用、开发、运维与模型配置
 │   ├── implementation/           当前模块实现说明
 │   ├── reference/                HTTP/SSE、OpenAPI、IPC与接入依据
-│   ├── roadmap/                  已确认未来需求
-│   ├── verification/             日期限定的验收与事故证据
-│   └── history/                  最初设计及后续实施沿革
+│   ├── verification/             当前验证方法与验收要求
+│   └── archive/                  独立索引、旧设计、阶段报告和历史资源
 ├── CoreService/                  Python核心服务
 ├── StudioClient/                 Electron/TypeScript桌面客户端
 ├── .gitignore                    全仓通用忽略规则
@@ -33,7 +32,7 @@ ZeekAgent/
     └── shared/
 ```
 
-正式文档按用途分类，不以原来属于哪个项目划分总索引。[演进时间线](../history/TIMELINE.md)连接最初需求、讨论、决定和实施。`historical` 文章保留当时事实，当前行为看维护中的说明和代码。
+正式文档按用途分类，不以原来属于哪个项目划分总索引。[演进时间线](../archive/history/TIMELINE.md)连接最初需求、讨论、决定和实施。`historical` 文章保留当时事实，当前行为看维护中的说明和代码。
 
 ## CoreService
 
@@ -99,6 +98,6 @@ React通过具名IPC使用受信任的TypeScript宿主；HTTP、SSE与文件传�
 - `StudioClient/AGENTS.md`、`CoreService/src/builtin/skills/*/SKILL.md`、`src/vendor/` 中许可/来源属于维护指令或运行时分发资源，保留其加载位置；不是分散的项目指南。
 - `.dev/<模块>/logs/`、`reports/`、`screenshots/`、`profiles/`、`tmp/` 保存日志、报告、截图、独立实例和临时夹具，见[开发产物规则](../guides/development-artifacts.md)。
 - `.venv/`、`node_modules/`、`.tools/`、`desktop-resources/`、`dist-desktop/`、`build/`、`dist/` 和旧本机缓存由工具管理并按规则忽略，不属于上面的正式源码树。
-- 当前数据格式只约束应用数据，不表示自动删除用户文件；本轮文档整理不迁移真实AppData或项目工作区。
+- 当前数据格式只约束应用数据，不表示自动删除用户文件；文档与应用数据维护是不同操作。
 
 新增源码按内聚职责进入现有模块；代码和注释使用英文，单个代码文件不超过1,500行。移动文件同步更新脚本、导入、资源清单和文档链接，不保留旧路径兼容层。

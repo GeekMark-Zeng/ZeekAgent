@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-15
+reviewed: 2026-10-28
 ---
 
 # 本地模型输出速率
@@ -36,7 +36,7 @@ Studio 在底部上下文 Token 数右侧显示输出速率，单位为 `tok/s`�
 - 实时 GET 读取内存计数，只核对 Run 和 Invocation 身份；终态 GET 才读取持久 Attempt 汇总。服务重启后可以读取完整终态平均值，不从历史片段倒推速率。
 - 客户端经 TypeScript HTTP 桥每秒读取一次；终态停止轮询。切换会话、Agent 或连接后清除显示关联，过期实时样本不继续展示。
 
-公开接口：`GET /api/v1/runs/{run_id}/output-rate?invocation_id=...`，返回 `Cache-Control: no-store`。`OutputRate` 的总量、总模型时长及调用次数用于终态平均；实时响应不扫描历史调用来填写这些汇总字段。接口加入 API `1.0.0-rc.84`，本功能引入时数据库仍为 `current-5`，当时无需重置数据；当前整体格式已为 `current-6`，见[开发环境说明](../../guides/studio-development.md)；未测量的记录不补造统计。
+公开接口：`GET /api/v1/runs/{run_id}/output-rate?invocation_id=...`，返回 `Cache-Control: no-store`。`OutputRate` 的总量、总模型时长及调用次数用于终态平均；实时响应不扫描历史调用来填写这些汇总字段。完整字段以[当前机器契约](../../reference/api/openapi/openapi.json)为准；输出速度不等于上下文窗口或累计计费用量。
 
 ## 实现入口与验证
 

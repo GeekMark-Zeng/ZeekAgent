@@ -1,81 +1,74 @@
 ---
 status: current
-reviewed: 2026-10-19
+reviewed: 2026-10-28
 ---
 
-# 文档目录结构与维护规则
+# 文档目录与维护规则
 
-正式设计、讨论、说明、实现和验收材料统一放在仓库根目录 `Docs/`。一级目录按阅读目的组织，二级目录在需要时区分核心服务、客户端或专题；读者无需先知道文档过去属于哪个项目。
+正式项目说明统一放在根目录 `Docs/`。现行正文解释源码已有行为，计划只说明尚未实现的事项；被替代内容和日期限定的证据集中放入一个归档目录。
 
 ```text
 Docs/
-├── START_HERE.md               当前设计、实现、接口及验收入口
-├── README.md                   已过期的旧阶段导航，保留追溯
-├── INDEX.md                    自动生成的完整文章目录、状态、日期及内容指纹
-├── STRUCTURE.md                分类、状态和维护规则
-├── overview/                   当前能力、客户端入口、实际项目结构
-├── design/
-│   ├── architecture/           当前架构、技术栈、唯一执行体系设计
-│   ├── requirements/           最初需求与稳定 Rxx 追踪
-│   ├── decisions/              原 Dxx 台账和后续替代决定
-│   ├── discussions/            原始协作讨论及后来决定
-│   ├── research/               有日期和验证边界的框架调查
-│   └── studio-client/          品牌规范及 assets/ 中的正式视觉证据
-├── guides/                     使用、独立服务、开发运维和模型配置
-├── implementation/
-│   ├── core-service/           当前执行、工具、上下文、存储及模块专题
-│   └── studio-client/          当前会话、面板和轨迹呈现
-├── reference/
-│   ├── api/                    HTTP/SSE、自动生成字段与操作目录和 OpenAPI
-│   │   └── openapi/            JSON/YAML 及 paths/schemas 分片
-│   ├── providers/              接入来源证据（标明审查时点）
-│   ├── studio-ipc.md           原生桥接协议
-│   └── third-party.md          分发依赖与许可说明
-├── roadmap/                    已确认未来必需、暂缓或尚未定型的能力
-├── verification/               验收要求、日期限定报告和事故记录
-└── history/
-    ├── TIMELINE.md             需求→讨论→决定→实施的时间导航
-    ├── design/                 已部分过期的最初架构和契约
-    ├── contracts/              原人工字段注释与已过期约束说明
-    ├── core-service/           服务实施台账及专题演进
-    ├── studio-client/          客户端实施/测试/视觉验收合并记录
-    ├── providers/              SDK 接入阶段的独有构造和验证记录
-    ├── releases/               日期限定候选包、哈希及发布边界
-    └── maintenance/            历史盘点和提交索引
+├── README.md                   文档中心
+├── START_HERE.md               按阅读目的组织的当前入口
+├── INDEX.md                    自动生成的现行文档与计划目录
+├── STRUCTURE.md                本规则
+├── overview/                   当前能力与项目结构
+├── design/                     当前架构、执行边界和品牌规范
+├── guides/                     使用、开发、部署和运维
+├── implementation/             当前源码机制，按服务和客户端分类
+├── reference/                  API、IPC、第三方依赖及机器契约
+├── verification/               当前验收方法与要求，不存放阶段结果
+└── archive/
+    ├── INDEX.md                独立的历史与过期文档目录
+    ├── legacy-documentation-home.md
+    ├── design/                 已替代的设计、讨论和调查
+    ├── guides/                 旧使用说明
+    ├── implementation/         已替代的实现说明
+    ├── reference/              旧契约解说与证据
+    ├── roadmap/                已完成或被替代的计划
+    ├── verification/           有日期边界的验收、事故和截图
+    └── history/                原时间线、实施日志和历史台账
 ```
 
-## 权威性与历史保留
+## 状态与权威性
 
-运行中的服务与当前源码是实际行为依据。`reference/api/openapi/` 是可维护的机器契约，受契约测试核对；当前指南解释用法和安全边界，字段全集以模型和机器规范为准。
+每篇文章必须带 `status`、`reviewed: YYYY-MM-DD` front matter 和一级标题。`reviewed` 是本页内容最后核对的日期，不是所有功能重新测试的日期。
 
-历史页面原文的“当前”“已实现”“待确认”只属于该阶段，不能覆盖新的决定。原始 Rxx/Dxx 编号不重排；后来的替代决定由[当前决策索引](design/decisions/current-decisions.md)说明。合并时保留章节来源、独有事实、实验数和产物身份，删去完全相同的重复段落。
+| 状态 | 允许位置 | 含义 |
+|---|---|---|
+| `current` | `archive/` 以外 | 与当前源码一致、持续维护的说明 |
+| `planned` | `archive/` 以外 | 尚未实施的明确计划，正文不得当作当前能力 |
+| `historical` | 仅 `archive/` | 某时点的讨论、调查、实施或测试证据 |
+| `expired` | 仅 `archive/` | 已被替代的行为说明、设计或计划 |
 
-`planned` 代表未来需求，例如 microVM 已被要求后续支持，但当前尚未实施或确定全部平台方案。
+源码决定实际行为；`reference/api/openapi/` 的机器规范与源码通过契约检查核对。操作目录与字段参考从该规范生成，不人工维护第二套字段全集。历史文档的“当前”“待实施”只代表其形成时点，不能覆盖现行指南。历史验收不能自动转化为新版本或不同机器的验收通过结论。
 
-`expired` 表示该说明已被明确替代，必须在页首说明替代原因和当前入口。旧模式相关设计、功能和实验说明统一采用此状态；保留原文便于追溯，不再作为当前执行规则。新的阅读入口是 [START_HERE](START_HERE.md)。
+## 修改和归档
 
-## 新增与修改
+- 功能变更直接更新相应现行正文，不向使用手册追加带日期的实施流水账。
+- 被替代的文章迁入 `archive/`，保留可追溯内容，修正相对链接，注明归档身份；不能只改状态却留在当前目录。
+- 阶段验收、事故、性能对比和实施日志放在 `archive/verification/` 或 `archive/history/`。当前 `verification/` 只维护可重复使用的验收方法。
+- 当前入口只能把现行文章当作操作依据。确需引用旧证据时，链接必须明确写为历史记录；不把归档方案作为待实施路线。
+- 计划完成后归档原计划，当前设计和实现另行维护；保留计划状态的旧文章不能掩盖已经实现或撤回的事实。
+- 正式资源跟随所属文档归档。临时截图、日志、测试数据库和一次性脚本放在被忽略的 `.dev/`；不提交本机敏感数据。
+- 使用仓库相对链接，文本按 LF 保存。移动文档后同时修正根入口、目录指令和受影响链接。
 
-- 普通文章使用 Markdown，页首带 `status: current|historical|planned|expired`、`reviewed: YYYY-MM-DD` front matter 和一个一级标题。
-- 功能改动更新维护中的当前正文；讨论理由进入 decisions/discussions，实验和事故进入 verification/history。新实施日志不继续附加到使用手册。
-- 使用仓库内相对链接。正式视觉基线进入 `design/studio-client/assets/`；本机原始截图、日志、JUnit、脚本和测试数据库放在被忽略的 `.dev/`。
-- `Docs/` 文本统一 LF，正式 PNG 保持二进制。根 `.gitattributes` 固定换行，避免 Windows 检出后生成契约或内容指纹产生无意义漂移。
-- API 操作表和字段参考由机器契约生成。完整文章目录只维护一份，不保留按客户端/服务分裂的重复总索引。
+## 自动检查
 
-在 `StudioClient` 中执行：
+在 `StudioClient/` 中运行：
 
 ```sh
-npm run contracts
-npm run check:contracts
 npm run docs:index
 npm run check:docs
 npm run test:docs
+npm run check:contracts
 ```
 
-`docs:index` 检查状态、日期和相对链接并生成 `INDEX.md`；`check:docs` 检测新增文章、内容漂移和失效链接，CRLF/LF 不会误报。内容指纹用于索引一致性，不代表功能测试覆盖。
+`docs:index` 检查所有源文档的状态、日期、目录归属与仓库内相对链接，同时生成当前和归档两个目录。`check:docs` 检查两个目录的文章集合和 LF 归一化内容指纹，任何一侧漂移都失败。符号链接不能用作目录写入目标，链接也不能越出仓库。
 
-## 位置例外
+目录检查不能自动证明正文与源码语义一致。维护者仍须核对真实入口、参数、阶段、版本、安全与恢复边界。指纹只保证索引和正文同步，不代表功能已经验收。
 
-根 `README.md` 仅链接文档中心。`StudioClient/AGENTS.md` 是工具按目录加载的维护指令；`CoreService/src/builtin/skills/*/SKILL.md` 是运行时技能；`CoreService/src/vendor/` 的许可证和来源文件是分发资源。这些文件保留其加载或法律用途的位置，不作为分散的项目指南。依赖锁、测试夹具中的 Markdown、应用 HTML 和生成源码也不是说明文档。
+## 保留在原位置的文件
 
-CoreService 包元数据使用简短内联介绍，源码包不依赖项目外说明文件；完整服务指南只在 `guides/core-service.md` 维护。
+根 `README.md` 仅作简短入口。`AGENTS.md` 是按目录加载的维护指令，内置 `SKILL.md` 是运行时资源，供应商许可、依赖锁及测试夹具具有加载或法律用途；这些保留在代码要求的位置，不作为分散的项目指南。

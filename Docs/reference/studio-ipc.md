@@ -50,4 +50,4 @@ SDK 操作只接受内置 catalog 的 integration ID、inspect/install 和代理
 
 内置服务由桌面专属 Python 监督器及 Windows Job 持有；external 服务不归客户端。关闭先收束客户端活动和内置服务，日志/存储落盘后结束窗口。独立监视器记录真实宿主退出，详细机制见[宿主实现](../implementation/studio-client/electron-host.md)。
 
-验证命令见[开发指南](../guides/studio-development.md)。迁移中的实测、尚未通过项和服务端变更账本见[验收记录](../verification/studio-client/electron-migration-2026-10-25.md)，历史测试数量不作为本轮证明。
+验证命令见[开发指南](../guides/studio-development.md)。迁移中的实测、尚未通过项和服务端变更账本见[验收记录](../archive/verification/studio-client/electron-migration-2026-10-25.md)，历史测试数量不作为本轮证明。

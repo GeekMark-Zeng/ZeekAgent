@@ -31,4 +31,4 @@ reviewed: 2026-10-27
 
 连接故障仍由原连接逻辑按持续故障去重，恢复后允许新的独立故障提示；通知队列不自行重试服务操作。没有新增宿主能力、网络请求、权限、持久化或数据库字段。
 
-测试与实窗证据见[通知队列验收](../../verification/studio-client/toast-queue-2026-10-26.md)。
+测试与实窗证据见[通知队列验收](../../archive/verification/studio-client/toast-queue-2026-10-26.md)。

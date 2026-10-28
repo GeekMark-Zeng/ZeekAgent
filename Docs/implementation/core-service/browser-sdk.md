@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-25
+reviewed: 2026-10-28
 ---
 
 # 固定快照浏览器验证：Playwright SDK 与 WebView2
@@ -11,7 +11,7 @@ reviewed: 2026-10-25
 
 浏览器专用的 `@playwright/mcp` 预设、启动器、MCP 执行器及其构建脚本已在 SDK 完整链路验证通过后删除。通用 MCP 的设置、协议、权限、提问恢复、网络传输及隔离后端仍保留。SDK 自身的发行包不做内部裁剪或修改；产品不通过其中的 MCP 服务器执行浏览器场景。
 
-数据库保持 current-10；没有修改模式、角色、Token 策略或默认开发数据。
+浏览器沿用现有任务合同、权限、操作账本与检查点，不接触用户主浏览器状态。数据库与维护边界见[存储与恢复](storage-and-recovery.md)。
 
 ## 控制链路
 
@@ -48,7 +48,7 @@ WebView2 的 COM CDP 接口已经附着于当前页面，而 SDK 期待浏览器
 - SDK／原生宿主是受信任的打包依赖。只增加所选系统 WebView2 版本目录的精确只读依赖路径，没有扩大项目读写范围。Runtime 只能从系统安装位置选择，不能由场景指定程序、参数、profile 或连接地址。
 - 每次场景使用新 scratch 和用户数据目录，不接触 Studio 主 WebView、Electron preload、现有浏览器状态或 Provider 凭据。Agent 只能传入准入的动作及页面内函数，不能执行任意 Node 脚本、上传文件或安装依赖。
 - 原生宿主在缺少 AppContainer 或所属 Job 时拒绝启动。每个步骤继续前，父级用**自己的 Job 句柄**核对 Node、宿主、WebView2 浏览器及辅助进程；同时核对 AppContainer，以及渲染器受限令牌和 Win32k 限制。无法核实即终止，不能继续操作。
-- 本轮没有使用 `--no-sandbox`、沙箱关闭标志、ACL 修改、宿主回退、Electron 迁移或 Linux 容器。
+- 实现不使用 `--no-sandbox`、沙箱关闭标志、ACL 修改、宿主回退、Electron 迁移或 Linux 容器。
 
 WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，它仍受外层 AppContainer／PSEC 和所属 Job 约束。渲染器内部沙箱由令牌和缓解策略单独核实，不能用渲染器结果代替其他进程的核对。
 
@@ -78,7 +78,7 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 
 `browser_evaluate.arguments.function` 接受零参数函数或页面表达式，例如 `() => document.title`、`async () => { return document.title; }`、`(() => document.title)()`。允许末尾分号。固定包装函数通过 SDK 在页面里解析一次：函数调用一次，已执行表达式直接返回其结果；不再给结果盲目拼接 `()`。不会在 Node 中执行用户源码，也不会捕获错误后换一种包装重新执行。语法错误、运行错误、单次超时继续产生失败回执，不能因函数返回而伪造 `browser_verify_*` 断言。
 
-输入保持原来的 32 个动作、600 秒单次工具超时及字节边界，不增加任务总时限或模型 Token 预算。动作顺序执行，首错停止。只有 `browser_verify_*` 的真实成功断言才计入执行验证；打开页面、求值和截图不能独自通过必需的执行质量门禁。
+场景最多 128 个动作，单次场景最长 600 秒，并保留输出字节边界，不增加任务总时限或模型 Token 预算。动作顺序执行，首错停止。只有 `browser_verify_*` 的真实成功断言才计入执行验证；打开页面、求值和截图不能独自通过必需的执行质量门禁。
 
 页面树由真实 SDK 可访问性快照生成，截图由真实浏览器生成。完整文本、图片及长求值结果作为有操作归属的产物保留，模型预览沿用已有精确页面树差分。图片能力模型继续收到原生图片块；纯文本模型不能声称看过图片。
 
@@ -113,9 +113,9 @@ SDK worker 返回一个完整步骤后等待父级确认，父级检查停止请
 
 桌面构建固定 `Microsoft.Web.WebView2 1.0.3650.58`，校验官方 NuGet 包 SHA256，使用 Windows SDK／MSVC 编译 x64 宿主并生成源／二进制摘要。打包 Node、SDK、匹配的 WebKit 和许可；复用本机已安装的 Microsoft WebView2 Runtime。任务运行时不编译、不下载安装，独立 CoreService 部署也需要准备同样的浏览器运行时。
 
-此实现缩减了 MCP 初始化和目录查询，没有增加模型调用。但 SDK 连接 WebView2 属于 CDP 路线，不能据此承诺所有浏览器级 SDK 功能或其他 Runtime 版本都兼容，也不能将小场景耗时外推为整轮 Coding 任务加速。完整证据及边界见[本轮验收](../../verification/core-service/playwright-webview2-2026-10-24.md)。
+此实现缩减了 MCP 初始化和目录查询，没有增加模型调用。但 SDK 连接 WebView2 属于 CDP 路线，不能据此承诺所有浏览器级 SDK 功能或其他 Runtime 版本都兼容，也不能将小场景耗时外推为整轮 Coding 任务加速。完整证据及边界见[本轮验收](../../archive/verification/core-service/playwright-webview2-2026-10-24.md)。
 
-后续 [Computer Use 真实长任务](../../verification/core-service/browser-sdk-long-task-2026-10-24.md)累计执行 31 个正式 WebView2 场景，覆盖三关轨道调度、真实碰撞、三星结算、存档恢复和窄屏。外层复核修正了游戏逻辑及测试覆盖遗漏，也修复浏览器失败状态、有效回执被展示筛选隐藏、目录误触发文件保护的问题。浏览器稳定不代表模型生成或整轮交付成本已达标，完整耗时与限制单独记录。
+已有[历史长任务实测](../../archive/verification/core-service/browser-sdk-long-task-2026-10-24.md)保留当时的场景、修复和耗时。它不能证明当前环境或所有 Runtime 版本已通过，新的真实验证按[当前验收方法](../../verification/README.md)记录。
 
 ## 官方参考
 
