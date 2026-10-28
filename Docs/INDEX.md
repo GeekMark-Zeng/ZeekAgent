@@ -53,10 +53,10 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-28 | ff50fc46cbf0 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-28 | 819f90a7cdab |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-28 | f2bb36a2e6ef |
-| [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-28 | 5c7840223b5f |
+| [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-29 | 42501e6e91ca |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-10-28 | 662ab0d2281b |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-28 | 836c6897f553 |
-| [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-29 | cf7553d26634 |
+| [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-29 | b917ce76b79d |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-10-28 | 07e683c437aa |
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-28 | bb0982c7364c |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-28 | 4e0de6a37c7a |

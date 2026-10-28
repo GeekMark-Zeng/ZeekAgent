@@ -17,6 +17,19 @@ def test_verification_guidance_focuses_on_evidence_without_implementation_workfl
     assert len(prompt) < len(coding_prompts.task_prompt())
 
 
+def test_engineering_guidance_preserves_data_boundaries_and_the_required_stack():
+    for prompt in (
+        coding_prompts.main_prompt(),
+        coding_prompts.task_prompt(),
+        coding_prompts.task_prompt(verification=True),
+    ):
+        assert "equal sort keys" in prompt
+        assert "shared controllable clock" in prompt
+        assert "existing-data migration assertion" in prompt
+        assert "do not add unrelated edge cases or another testing layer" in prompt
+        assert "home-grown compatible subset" in prompt
+
+
 async def test_builtin_guidance_and_input_breakdown_reach_the_observed_model_call(execution):
     runs, driver, session, requests, _, _ = execution
     run = await accept(runs, session)

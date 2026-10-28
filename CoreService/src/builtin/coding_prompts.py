@@ -1,6 +1,18 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/34"
+PROMPT_REVISION = "zeek.coding/35"
+
+ENGINEERING_QUALITY = """
+For stateful data or concurrent services, check the claimed invariants at supported boundaries,
+not only a happy-path example. Exercise equal sort keys and reordered or duplicate events when
+claiming stable ordering or idempotency; a sleep that removes the race does not verify it.
+When time affects correctness, use a shared controllable clock for relevant ties and clock movement.
+For persisted schema changes, retain an existing-data migration assertion. Reuse focused checks;
+do not add unrelated edge cases or another testing layer solely for this guidance.
+An explicitly required framework or protocol is part of acceptance. Do not replace it with a
+home-grown compatible subset when its dependency is unavailable. Preserve independent progress
+and report the missing prerequisite; a different stack requires the user's agreement.
+"""
 
 PRODUCT_QUALITY = """
 Visible product quality is part of a UI delivery, not optional polish after tests pass.
@@ -239,12 +251,13 @@ restating code or inventorying every positive observation. Source bodies belong 
 def main_prompt() -> str:
     return (
         f"Operating guidance revision: {PROMPT_REVISION}\n{COMMON.strip()}\n\n"
-        f"{PRODUCT_QUALITY.strip()}\n\n{MAIN.strip()}"
+        f"{PRODUCT_QUALITY.strip()}\n\n{ENGINEERING_QUALITY.strip()}\n\n{MAIN.strip()}"
     )
 
 
 def task_prompt(*, verification: bool = False) -> str:
     guidance = VERIFIER.strip() if verification else f"{COMMON.strip()}\n\n{WORKER.strip()}"
     return (
-        f"Operating guidance revision: {PROMPT_REVISION}\n{guidance}\n\n{PRODUCT_QUALITY.strip()}"
+        f"Operating guidance revision: {PROMPT_REVISION}\n{guidance}\n\n"
+        f"{PRODUCT_QUALITY.strip()}\n\n{ENGINEERING_QUALITY.strip()}"
     )
