@@ -266,7 +266,11 @@ class ObservedAgentInvocation:
                     from zeekagent.runtime.agent_task_tools import register_task_blocker
 
                     register_task_blocker(tools)
-                    if configuration.delegated_write_paths and hasattr(self, "owner"):
+                    if (
+                        configuration.delegated_write_paths
+                        and self.task_record.contract.owner_key is not None
+                        and hasattr(self, "owner")
+                    ):
                         from zeekagent.runtime.module_pipeline_tools import register_module_tools
 
                         register_module_tools(tools, self.owner.module_pipeline, child=True)

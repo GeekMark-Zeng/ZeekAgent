@@ -88,11 +88,13 @@ async def test_implementation_does_not_publish_before_explicit_acceptance(execut
     accepted = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, accepted.development_id)
     parent_calls = child_calls = 0
+    child_tools = set()
 
     async def respond(payload):
         nonlocal parent_calls, child_calls
         if "Complete this one admitted assignment" in json.dumps(payload["messages"][0]):
             child_calls += 1
+            child_tools.update(tool["function"]["name"] for tool in payload.get("tools", []))
             if child_calls == 1:
                 return tool_stream(
                     [("write_file", {"path": "logic.py", "content": "value = 42\n"})]
@@ -144,6 +146,8 @@ async def test_implementation_does_not_publish_before_explicit_acceptance(execut
     assert (await runs.get(accepted.id)).status == "succeeded"
     assert (root / "logic.py").read_text() == "value = 42\n"
     assert (await repository.list())[0].status == "accepted"
+    assert "write_file" in child_tools
+    assert "publish_module_delivery" not in child_tools
     from zeekagent.persistence.blobs import content_digest
     from zeekagent.persistence.file_ownership import records
 

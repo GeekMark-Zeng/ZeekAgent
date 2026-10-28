@@ -1,11 +1,16 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-29
 ---
 
 # 多 Agent 通信与权限边界
 
 ## 接收与集中落盘
+
+普通开发子任务的候选结果经 `DeliveryReport` 返回，父 Agent 再显式接收。
+只有持有已准入模块 `owner_key` 和写范围的子任务才看到 `publish_module_delivery`；
+普通文件归属不等于模块流水线归属。模块发布仍执行原流水线、版本和所有者校验，
+不能通过工具可见性推导额外权限。
 
 `reply_agent_task` 在接收、接管或恢复前检查 `expected_revision`。同一协调器的决策串行执行；
 工作任务的并行开发不受这个决策锁影响。过期请求不能先发布候选文件再返回版本冲突。
