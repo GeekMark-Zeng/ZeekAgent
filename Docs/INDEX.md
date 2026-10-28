@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-29
 ---
 
 # Current Documentation Catalog
@@ -78,7 +78,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-10-28 | 29200cdef506 |
-| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-28 | e5e3ff49c175 |
+| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-29 | f77fb8902404 |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-28 | b28fc4ade06a |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-27 | 86b423d60ab7 |

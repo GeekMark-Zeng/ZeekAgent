@@ -46,6 +46,37 @@ export function RunDuration({
   );
 }
 
+export function QueueDuration({
+  run,
+  ticking,
+}: {
+  run: RecordValue;
+  ticking: boolean;
+}) {
+  const t = useTranslation();
+  const queuedAt = [run.updated_at, run.created_at]
+    .map((value) => Date.parse(text(value)))
+    .find(Number.isFinite);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    if (!ticking || queuedAt === undefined) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [run.id, queuedAt, ticking]);
+  if (queuedAt === undefined) return null;
+  return (
+    <span
+      className="run-duration"
+      aria-label={t("Queue wait time")}
+      aria-live="off"
+      data-no-i18n
+    >
+      {formatRuntime(now - queuedAt)}
+    </span>
+  );
+}
+
 export function RunCompletion({ run }: { run: RecordValue }) {
   const t = useTranslation();
   if (

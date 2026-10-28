@@ -78,6 +78,7 @@
   "Current workspace": "\u5f53\u524d\u5de5\u4f5c\u533a",
   "Workspace unavailable": "\u5de5\u4f5c\u533a\u4e0d\u53ef\u7528",
   "Active runtime": "\u8fd0\u884c\u8017\u65f6",
+  "Queue wait time": "\u6392\u961f\u7b49\u5f85\u65f6\u95f4",
   "Completed runtime": "\u672c\u6b21\u8fd0\u884c\u8017\u65f6",
   "Retry loading run history": "\u91cd\u65b0\u52a0\u8f7d\u8fd0\u884c\u8bb0\u5f55",
   "Client diagnostic log": "\u5ba2\u6237\u7aef\u8bca\u65ad\u65e5\u5fd7",

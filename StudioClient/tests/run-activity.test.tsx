@@ -36,6 +36,57 @@ it("keeps a parent waiting for background subagents active without asking for an
   expect(screen.getByLabelText("Active runtime")).toBeTruthy();
 });
 
+it("shows queue waiting separately and starts active runtime only when execution begins", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-29T03:00:00Z"));
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const queued = {
+    id: "queued",
+    status: "queued",
+    created_at: "2026-10-28T03:00:00Z",
+    updated_at: "2026-10-29T02:58:30Z",
+    elapsed_ms: 0,
+  };
+  const view = (run: typeof queued) => (
+    <PreferencesProvider>
+      <RunActivity run={run} messages={[]} streamState="live" />
+    </PreferencesProvider>
+  );
+  const { rerender } = render(view(queued));
+  expect(screen.getByText("Waiting to start")).toBeTruthy();
+  expect(screen.getByLabelText("Queue wait time").textContent).toBe("1m 30s");
+  expect(screen.queryByLabelText("Active runtime")).toBeNull();
+  act(() => vi.advanceTimersByTime(2000));
+  expect(screen.getByLabelText("Queue wait time").textContent).toBe("1m 32s");
+  rerender(view({ ...queued, status: "running" }));
+  expect(screen.queryByLabelText("Queue wait time")).toBeNull();
+  expect(screen.getByLabelText("Active runtime").textContent).toBe("0s");
+  act(() => vi.advanceTimersByTime(2000));
+  expect(screen.getByLabelText("Active runtime").textContent).toBe("2s");
+});
+
+it("does not invent queue duration when the enqueue timestamp is unavailable", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  render(
+    <PreferencesProvider>
+      <RunActivity
+        run={{ id: "unknown-time", status: "queued", elapsed_ms: 0 }}
+        messages={[]}
+        streamState="live"
+      />
+    </PreferencesProvider>,
+  );
+  expect(screen.getByText("Waiting to start")).toBeTruthy();
+  expect(screen.queryByLabelText("Queue wait time")).toBeNull();
+  expect(screen.queryByLabelText("Active runtime")).toBeNull();
+});
+
 it("preserves accumulated runtime when a mode handoff creates a new execution segment", () => {
   vi.useFakeTimers();
   localStorage.setItem(
