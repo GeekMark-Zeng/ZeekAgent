@@ -76,6 +76,105 @@ async def test_report_adapter_does_not_return_empty_completion_for_invalid_execu
     assert response.structured_response is None
 
 
+async def test_argument_repair_retains_long_pending_arguments_and_json_error_position():
+    import json
+
+    raw = '{"path": "' + "segment/" * 300 + 'target.js", "missing": }'
+    with pytest.raises(json.JSONDecodeError) as original_error:
+        json.loads(raw)
+    request = ModelRequest(
+        model=FakeMessagesListChatModel(responses=[], profile={"tool_calling": True}),
+        messages=[HumanMessage(content="Continue the pending read.")],
+        tools=[read_file],
+    )
+    calls = 0
+
+    async def handler(actual):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return ModelResponse(
+                result=[
+                    AIMessage(
+                        content="",
+                        invalid_tool_calls=[
+                            {"name": "read_file", "args": raw, "id": "long-pending"}
+                        ],
+                    )
+                ]
+            )
+        feedback = str(actual.messages[-1].content)
+        (pending,) = json.loads(feedback.split("\n", 1)[1])
+        assert pending["arguments"] == raw
+        assert pending["parse_error"] == {
+            "message": original_error.value.msg,
+            "line": original_error.value.lineno,
+            "column": original_error.value.colno,
+        }
+        assert actual.tools == [read_file]
+        return ModelResponse(
+            result=[
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {"name": "read_file", "args": {"path": "target.js"}, "id": "corrected"}
+                    ],
+                )
+            ]
+        )
+
+    response = await ReportOutputFormat(DeliveryReport).awrap_model_call(request, handler)
+    assert calls == 2
+    assert response.result[-1].tool_calls[0]["args"] == {"path": "target.js"}
+
+
+@pytest.mark.parametrize(
+    "raw,reason",
+    [
+        ('{"path":"file.js"}', "provider marked this call invalid"),
+        ("1" * 5000, "parser safety boundary"),
+    ],
+    ids=["provider_invalid_object", "parser_safety"],
+)
+async def test_unexpected_provider_arguments_still_reach_bounded_repair(raw, reason):
+    import json
+
+    request = ModelRequest(
+        model=FakeMessagesListChatModel(responses=[], profile={"tool_calling": True}),
+        messages=[HumanMessage(content="Continue the pending read.")],
+        tools=[read_file],
+    )
+    calls = 0
+
+    async def handler(actual):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return ModelResponse(
+                result=[
+                    AIMessage(content="", invalid_tool_calls=[{"name": "read_file", "args": raw}])
+                ]
+            )
+        (pending,) = json.loads(str(actual.messages[-1].content).split("\n", 1)[1])
+        assert pending["arguments"] == raw
+        assert reason in pending["parse_error"]["message"]
+        assert actual.tools == [read_file]
+        return ModelResponse(
+            result=[
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {"name": "read_file", "args": {"path": "file.js"}, "id": "corrected"}
+                    ],
+                )
+            ]
+        )
+
+    response = await ReportOutputFormat(DeliveryReport).awrap_model_call(request, handler)
+    assert calls == 2
+    assert response.result[-1].tool_calls[0]["args"] == {"path": "file.js"}
+
+
 async def test_repair_retains_completed_tool_receipts_without_reissuing_them():
     written = AIMessage(
         content="",

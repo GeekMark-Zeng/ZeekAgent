@@ -1,7 +1,8 @@
 """Repair non-executable tool arguments before an agent mistakes them for completion."""
 
+import json
 from collections import Counter
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, cast
 
 from langchain.agents.middleware import ModelRequest, ModelResponse
@@ -39,6 +40,26 @@ def invalid_execution_only(response: ModelResponse[Any], report_name: str) -> AI
     ):
         return output
     return None
+
+
+def argument_feedback(call: Mapping[str, Any]) -> dict[str, Any]:
+    raw = str(call.get("args") or "")
+    result = {"name": call.get("name"), "arguments": raw}
+    try:
+        json.loads(raw)
+    except json.JSONDecodeError as error:
+        result["parse_error"] = {
+            "message": error.msg,
+            "line": error.lineno,
+            "column": error.colno,
+        }
+    except (ValueError, RecursionError):
+        result["parse_error"] = {"message": "JSON arguments exceed the parser safety boundary."}
+    else:
+        result["parse_error"] = {
+            "message": "The provider marked this call invalid; follow the registered object schema."
+        }
+    return result
 
 
 async def recover_tool_arguments(
@@ -111,10 +132,7 @@ async def recover_tool_arguments(
                     },
                 )
             )
-        invalid = [
-            {"name": call.get("name"), "arguments": str(call.get("args") or "")[:2048]}
-            for call in output.invalid_tool_calls[:8]
-        ]
+        invalid = [argument_feedback(call) for call in output.invalid_tool_calls[:8]]
 
         current = request.override(
             tools=[value for value in request.tools if tool_name(value) in pending],
