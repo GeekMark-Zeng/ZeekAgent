@@ -24,7 +24,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-10-28 | f8f3e828a55f |
-| [CoreService 模块边界与通信约定草案](design/architecture/core-service-modules.md) | planned | 2026-10-29 | 72c2ab897646 |
+| [CoreService 模块边界与通信约定草案](design/architecture/core-service-modules.md) | planned | 2026-10-29 | 1f5f066493d4 |
 | [当前客户端架构](design/architecture/studio-client.md) | current | 2026-10-28 | 9005745939c8 |
 | [当前系统架构](design/architecture/system.md) | current | 2026-10-28 | 82bd676cd852 |
 | [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-10-28 | b172cd4099cc |
