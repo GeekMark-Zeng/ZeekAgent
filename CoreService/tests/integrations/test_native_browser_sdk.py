@@ -164,6 +164,95 @@ async def test_sdk_validates_the_entire_batch_before_any_navigation(tmp_path):
     assert "calls[1]" in report["error"] and "target" in report["error"]
 
 
+async def test_sdk_discovery_exposes_supported_native_pointer_actions(tmp_path):
+    result, report, _ = await execute(tmp_path, [])
+    assert result.exit_code == 0, report
+    schemas = report["tool_schemas"]
+    assert "browser_mouse_move_xy" in schemas
+    assert schemas["browser_mouse_move_xy"]["required"] == ["x", "y"]
+    assert "browser_mouse_drag_xy" in schemas
+    assert set(schemas["browser_mouse_drag_xy"]["required"]) == {
+        "startX",
+        "startY",
+        "endX",
+        "endY",
+    }
+
+
+@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+async def test_sdk_native_drag_dispatches_trusted_pointer_events(tmp_path, engine):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {
+                "tool": "browser_evaluate",
+                "arguments": {
+                    "function": "() => {const area=document.createElement('div');"
+                    "area.style.cssText='position:fixed;left:20px;top:100px;width:200px;"
+                    "height:160px;background:blue';document.body.append(area);"
+                    "window.dragEvents=[];for(const name of ['pointerdown','pointermove',"
+                    "'pointerup'])area.addEventListener(name,e=>dragEvents.push({"
+                    "type:e.type,trusted:e.isTrusted,x:e.clientX,y:e.clientY}));}"
+                },
+            },
+            {
+                "tool": "browser_mouse_drag_xy",
+                "arguments": {"startX": 50, "startY": 130, "endX": 170, "endY": 230},
+            },
+            {
+                "tool": "browser_verify_expression",
+                "arguments": {
+                    "function": "() => {const d=dragEvents.find(e=>e.type==='pointerdown');"
+                    "const u=dragEvents.find(e=>e.type==='pointerup');return Boolean(d&&u"
+                    "&&d.x===50&&d.y===130&&u.x===170&&u.y===230"
+                    "&&dragEvents.filter(e=>e.type==='pointermove').length>1"
+                    "&&dragEvents.every(e=>e.trusted));}"
+                },
+                "requirement": "Native dragging reaches the page as trusted pointer input",
+            },
+        ],
+        engine=engine,
+    )
+    assert result.exit_code == 0, report
+    assert report["assertions"] == 1
+    if engine == "webview2":
+        assert all(report["security"].values())
+
+
+async def test_full_page_screenshot_preserves_the_visible_right_edge(tmp_path):
+    result, report, blobs = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_resize", "arguments": {"width": 390, "height": 844}},
+            {
+                "tool": "browser_evaluate",
+                "arguments": {
+                    "function": "() => {document.body.style.cssText='margin:0';"
+                    "const meta=document.createElement('meta');meta.name='viewport';"
+                    "meta.content='width=device-width, initial-scale=1.0';"
+                    "document.head.append(meta);"
+                    "const frame=document.createElement('main');"
+                    "frame.style.cssText='box-sizing:border-box;width:100%;padding:12px';"
+                    "const marker=document.createElement('div');"
+                    "marker.style.cssText='width:100%;height:1800px;background:red';"
+                    "frame.append(marker);document.body.append(frame);"
+                    "return {right:marker.getBoundingClientRect().right,"
+                    "viewport:innerWidth,client:document.documentElement.clientWidth};}"
+                },
+            },
+            {"tool": "browser_take_screenshot", "arguments": {"fullPage": True}},
+        ],
+    )
+    assert result.exit_code == 0, report
+    geometry = json.loads(report["steps"][2]["text"])
+    image = next(
+        item for item in report["steps"][-1]["artifacts"] if item["media_type"] == "image/png"
+    )
+    data = blobs[image["artifact_id"]]
+    width = int.from_bytes(data[16:20], "big")
+    assert width >= geometry["right"], (width, geometry)
+
+
 async def test_sdk_cancel_retains_the_observed_step_and_stops_before_next_action(tmp_path):
     stop = asyncio.Event()
 

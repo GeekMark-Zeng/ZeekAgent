@@ -263,18 +263,9 @@ class BrowserSdkExecutor:
                     "tool_schemas": {
                         name: schemas[name]
                         for name in (
-                            {call.tool for call in scenario.calls}
+                            sorted({call.tool for call in scenario.calls})
                             if scenario.calls
-                            else {
-                                "browser_navigate",
-                                "browser_click",
-                                "browser_press_key",
-                                "browser_evaluate",
-                                "browser_resize",
-                                "browser_take_screenshot",
-                                "browser_verify_text_visible",
-                                "browser_verify_expression",
-                            }
+                            else schemas
                         )
                     }
                 }

@@ -40,7 +40,7 @@ BROWSER_DESCRIPTION = (
     "downloads and host access are denied. Each scenario starts with empty browser storage; "
     "reopen the same entry with browser_navigate inside one scenario to check persistence. "
     "Navigation URL: https://preview.zeek.invalid/ plus the URL-encoded entry_path. "
-    "A scenario accepts up to 128 actions, including native keyboard moves for a long journey. "
+    "A scenario accepts up to 128 actions, including native keyboard and mouse input. "
     "The complete batch is schema-checked before page actions. Calls run in order "
     "and stop at the first error; snapshots, screenshots and assertions are retained as "
     "managed process evidence. entry_path and input_paths both use workspace-root-relative "
