@@ -270,7 +270,7 @@
       "function": {
         "type": "string",
         "minLength": 1,
-        "description": "A zero-argument function or JavaScript expression evaluated once by page.evaluate in the browser page, never in Node. Prefer () => document.title; async functions and already-invoked expressions are also supported. Return observed evidence or throw on a failed check; do not rewrite app state to manufacture a pass.",
+        "description": "A zero-argument function or JavaScript expression evaluated once by page.evaluate in the browser page, never in Node. Prefer () => document.title; async functions and already-invoked expressions are also supported. This action records observations, not formal assertion credit; use browser_verify_expression for a required page condition. Do not rewrite app state to manufacture a pass.",
         "examples": [
           "() => document.title",
           "async () => { await Promise.resolve(); return document.title; }",
@@ -386,6 +386,22 @@
       }
     },
     "required": ["target", "value"],
+    "additionalProperties": false
+  },
+  "browser_verify_expression": {
+    "type": "object",
+    "properties": {
+      "function": {
+        "type": "string",
+        "minLength": 1,
+        "description": "A zero-argument function or expression evaluated exactly once in the isolated browser page. It must return boolean true, including after an awaited promise. False, truthy non-booleans, undefined, exceptions and timeout fail the scenario. Check observed application behavior or layout; never manufacture passing state.",
+        "examples": [
+          "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth",
+          "() => getComputedStyle(document.querySelector('h1')).fontSize === '21px'"
+        ]
+      }
+    },
+    "required": ["function"],
     "additionalProperties": false
   }
 }

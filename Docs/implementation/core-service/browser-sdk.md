@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-30
 ---
 
 # 固定快照浏览器验证：Playwright SDK 与 WebView2
@@ -82,6 +82,8 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 动作名称继续使用 `browser_*`，属于 ZeekAgent 场景合同，不代表 MCP 调用。精确参数在 `builtin/browser_sdk/schemas.json` 中维护；整批在启动浏览器之前校验。使用观察到的唯一 CSS 或 role selector，不接受其他工具产生的临时 ref。错误给出具体 `calls[n].arguments` 字段与相应 schema。空 `calls` 返回初始观察及常用动作 schema；失败只返回涉及的 schema，避免重复注入全部无关工具说明。
 
 `browser_evaluate.arguments.function` 接受零参数函数或页面表达式，例如 `() => document.title`、`async () => { return document.title; }`、`(() => document.title)()`。允许末尾分号。固定包装函数通过 SDK 在页面里解析一次：函数调用一次，已执行表达式直接返回其结果；不再给结果盲目拼接 `()`。不会在 Node 中执行用户源码，也不会捕获错误后换一种包装重新执行。语法错误、运行错误、单次超时继续产生失败回执，不能因函数返回而伪造 `browser_verify_*` 断言。
+
+计算样式、页面几何或复杂状态条件使用 `browser_verify_expression`，参数同为 `function`，例如 `() => document.documentElement.scrollWidth <= document.documentElement.clientWidth`。页面内只执行一次，异步结果必须严格为布尔 `true`；`false`、数字 `1` 等非布尔值、异常和超时均失败，并停止后续动作。只有实际成功的该动作计入断言数。普通 `browser_evaluate` 即使包含自定义 `throw` 仍是观察动作，不静态猜测源码中是否包含断言，也不把旧观察回执追认为正式断言。该动作没有新增 Node 执行、宿主访问或文件权限。
 
 场景最多 128 个动作，单次场景最长 600 秒，并保留输出字节边界，不增加任务总时限或模型 Token 预算。动作顺序执行，首错停止。只有 `browser_verify_*` 的真实成功断言才计入执行验证；打开页面、求值和截图不能独自通过必需的执行质量门禁。
 

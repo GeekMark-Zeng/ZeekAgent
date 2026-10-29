@@ -104,11 +104,14 @@ exports.perform = async function perform(
       break;
     }
     case "browser_evaluate":
+    case "browser_verify_expression":
       // Parse and invoke only in the page. Never retry an expression after it has executed.
       value = await page.evaluate((source) => {
         const result = (0, eval)("(" + source.trim().replace(/;+$/, "") + "\n)");
         return typeof result === "function" ? result() : result;
       }, args.function);
+      if (tool === "browser_verify_expression")
+        assert.equal(value, true, "The page condition must return boolean true.");
       break;
     case "browser_console_messages":
       value = {

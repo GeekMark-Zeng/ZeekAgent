@@ -17,6 +17,7 @@ ASSERTION_TOOLS = frozenset(
         "browser_verify_list_visible",
         "browser_verify_text_visible",
         "browser_verify_value",
+        "browser_verify_expression",
     }
 )
 ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(

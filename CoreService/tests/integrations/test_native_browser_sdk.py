@@ -200,6 +200,35 @@ async def test_sdk_failed_assertion_keeps_cause_and_does_not_run_later_actions(t
     assert [step["status"] for step in report["steps"]] == ["success", "error"]
 
 
+@pytest.mark.parametrize(
+    "expression,passed", [("() => true", True), ("() => false", False), ("() => 1", False)]
+)
+async def test_sdk_expression_assertion_requires_boolean_true_and_stops_on_failure(
+    tmp_path, expression, passed
+):
+    result, report, blobs = await execute(
+        tmp_path,
+        [
+            {
+                "tool": "browser_verify_expression",
+                "arguments": {"function": expression},
+                "requirement": "The observed page condition holds",
+            },
+            {"tool": "browser_click", "arguments": {"target": "button"}},
+        ],
+    )
+    assert result.exit_code == (0 if passed else 1), report
+    assert report["assertions"] == int(passed)
+    assert report["completed_calls"] == (3 if passed else 2)
+    if passed:
+        snapshot = report["steps"][-1]["snapshots"][0]
+        assert "passed" in blobs[snapshot["artifact_id"]].decode()
+    else:
+        assert "browser_verify_expression" in report["error"]
+        assert report["steps"][-1]["status"] == "error"
+        assert not any(step["tool"] == "browser_click" for step in report["steps"])
+
+
 async def test_reusing_a_screenshot_name_preserves_each_observed_page_state(tmp_path):
     result, report, blobs = await execute(
         tmp_path,

@@ -273,6 +273,7 @@ class BrowserSdkExecutor:
                                 "browser_resize",
                                 "browser_take_screenshot",
                                 "browser_verify_text_visible",
+                                "browser_verify_expression",
                             }
                         )
                     }
