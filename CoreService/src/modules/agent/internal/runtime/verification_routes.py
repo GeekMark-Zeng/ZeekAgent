@@ -88,12 +88,8 @@ def independent_reasons(
     changed: list[str],
 ) -> list[str]:
     reasons = required_independent_reasons(intent, before, after, changed)
-    if submission.executor == "independent":
-        reasons.append("main_requested_independent")
     if submission.risks:
         reasons.append("sensitive_behavior")
-    if submission.change_scope in {"feature", "architecture", "sensitive"}:
-        reasons.append("independent_perspective_needed")
     if submission.remaining_uncertainties:
         reasons.append("unresolved_uncertainty")
     original = {item.path for item in before.files}

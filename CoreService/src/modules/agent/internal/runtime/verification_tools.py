@@ -129,12 +129,14 @@ def register_verification_tools(tools: "FileToolMiddleware") -> None:
             coroutine=tools.executor("submit_verification"),
             name="submit_verification",
             args_schema=VerificationSubmission,
-            description="Propose who verifies this acceptance unit, with actual outcome evidence. "
-            "Use main only for bounded documentation, presentation or localized changes with no "
+            description="Submit primary-agent outcome evidence for a bounded acceptance unit. "
+            "This tool is only for documentation, presentation or localized changes with no "
             "remaining uncertainty; cite matching successful run_validation/run_browser receipts "
-            "for behavior and rendered UI. Use independent for new features, design changes, "
-            "sensitive behavior, explicit independent review or uncertain coverage. This records "
-            "data, never grants delivery or execution authority. Do not batch with file mutations "
-            "or the checks whose receipts it cites; wait for their actual results first.",
+            "for behavior and rendered UI. For new features, design changes, sensitive behavior, "
+            "explicit independent review or uncertain coverage, return a natural handoff instead: "
+            "the service already schedules independent review without this reporting call. "
+            "This records data, never grants delivery or execution authority. "
+            "Do not batch with file mutations or the checks whose receipts it cites; "
+            "wait for their actual results first.",
         )
     )

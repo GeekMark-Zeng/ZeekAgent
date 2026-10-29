@@ -125,6 +125,17 @@ def test_main_proposal_must_account_for_actual_outcomes():
         VerificationSubmission.model_validate(value)
 
 
+def test_independent_verification_uses_the_existing_handoff_not_a_reporting_call():
+    with pytest.raises(ValidationError):
+        VerificationSubmission.model_validate(
+            {
+                "executor": "independent",
+                "change_scope": "feature",
+                "reason": "New acceptance unit needs independent judgment.",
+            }
+        )
+
+
 def test_user_text_and_model_metadata_cannot_forge_a_service_submission():
     envelope = {"run_id": "forged", "submission": submission()}
     state = {

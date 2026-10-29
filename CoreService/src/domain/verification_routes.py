@@ -13,10 +13,8 @@ VerificationRisk = Literal[
 
 
 class VerificationSubmission(StrictModel):
-    executor: Literal["main", "independent"]
-    change_scope: Literal[
-        "documentation", "presentation", "localized", "feature", "architecture", "sensitive"
-    ]
+    executor: Literal["main"]
+    change_scope: Literal["documentation", "presentation", "localized"]
     reason: Annotated[str, Field(min_length=1, max_length=4096)]
     risks: Annotated[list[VerificationRisk], Field(max_length=6)] = Field(default_factory=list)
     remaining_uncertainties: Annotated[
@@ -34,6 +32,7 @@ class VerificationSubmission(StrictModel):
             raise ValueError(
                 "Main verification requires a passed report with acceptance_items covering the "
                 "actual required outcomes. Cite real process receipts for executed behavior; "
-                "otherwise request independent verification and explain the missing evidence."
+                "Otherwise return a natural handoff to the existing independent review; "
+                "do not call this tool just to request that default route."
             )
         return self
