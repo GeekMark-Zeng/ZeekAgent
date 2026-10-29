@@ -138,7 +138,10 @@ def create_zeek_agent(
         "prepare_response",
         lambda state: (
             "response"
-            if state.get("verification_performed") or state.get("zeek_replay_delivery")
+            if (
+                state.get("verification_performed")
+                and not state.get("verification_reply_reusable")
+            ) or state.get("zeek_replay_delivery")
             else "release_reply"
         ),
         ["response", "release_reply"],

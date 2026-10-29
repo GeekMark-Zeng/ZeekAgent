@@ -103,7 +103,7 @@ async def test_main_agent_is_told_when_the_service_owns_followup_verification(
     assert "Chinese request for English source code still needs Chinese replies" in tail
     assert ("This call is an intermediate execution stage" in tail) is enabled
     assert (
-        "The user's final-delivery instructions apply to the later final-response call" in tail
+        "After submitting complete primary verification evidence" in tail
     ) is enabled
     assert "Internal progress request" not in str(payload["messages"])
     assert "Authoritative workflow state" in prompt

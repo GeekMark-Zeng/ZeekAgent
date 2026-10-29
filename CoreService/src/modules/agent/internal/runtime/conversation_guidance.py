@@ -18,8 +18,10 @@ LANGUAGE_GUIDANCE = (
 STAGE_HANDOFF_GUIDANCE = (
     "This call is an intermediate execution stage. The workflow decides applicable verification "
     "after work settles; it does not prescribe an implementation plan. "
-    "The work is not a final delivery yet. The user's final-delivery instructions apply to the "
-    "later final-response call, not this one. Use a natural conversational progress update "
+    "The work is not a final delivery yet. After submitting complete primary verification "
+    "evidence, draft the requested final answer; the workflow can publish that saved reply "
+    "after its gates settle. If independent checks remain, give a natural handoff and leave "
+    "final delivery to the later final-response call. Use a conversational progress update "
     "when it helps explain an action or change of approach; no fixed update template is required. "
     "Returning without tools hands your result and existing evidence to the workflow. Keep real "
     "blockers visible and distinguish implementation progress from an accepted delivery. "

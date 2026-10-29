@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-29
+reviewed: 2026-10-30
 ---
 
 # 模型工具参数、示例与校验反馈
@@ -21,6 +21,7 @@ reviewed: 2026-10-29
 | 模块协作 | `configure_module_pipeline`、`get_module_pipeline`、`publish_module_delivery`、`accept_module_delivery`、`repair_module_deliveries` |
 | 动态工作流 | `run_workflow`，使用本次冻结目录中的工作流身份和输入格式 |
 | 动态 MCP | 本次获准且冻结的 MCP 工具名和输入 Schema |
+| 验证提案 | `submit_verification`；符合准入条件的主 Agent 在有实际检查证据后可见，记录提案而非授权，见[自适应验证](adaptive-verification.md) |
 | 结构化交付 | `DeliveryReport`、`VerificationReport`；由报告输出策略绑定，不作为普通操作派发 |
 
 当前权限、任务合同、主／子 Agent 身份决定可见子集，表格不表示每次会同时暴露全部工具。同名工具还可能有工作区、外部绝对路径、任务协调和回复／审核等变体。

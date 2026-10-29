@@ -1,0 +1,39 @@
+"""Primary verification is an evidence proposal, never a grant of delivery authority."""
+
+from typing import Annotated, Literal, Self
+
+from pydantic import Field, model_validator
+
+from zeekagent.domain.models import StrictModel
+from zeekagent.domain.verification import VerificationReport
+
+VerificationRisk = Literal[
+    "permissions", "credentials", "isolation", "data_integrity", "recovery", "destructive_effects"
+]
+
+
+class VerificationSubmission(StrictModel):
+    executor: Literal["main", "independent"]
+    change_scope: Literal[
+        "documentation", "presentation", "localized", "feature", "architecture", "sensitive"
+    ]
+    reason: Annotated[str, Field(min_length=1, max_length=4096)]
+    risks: Annotated[list[VerificationRisk], Field(max_length=6)] = Field(default_factory=list)
+    remaining_uncertainties: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=1024)]], Field(max_length=16)
+    ] = Field(default_factory=list)
+    report: VerificationReport | None = None
+
+    @model_validator(mode="after")
+    def main_requires_outcome_evidence(self) -> Self:
+        if self.executor == "main" and (
+            self.report is None
+            or self.report.status != "passed"
+            or not self.report.acceptance_items
+        ):
+            raise ValueError(
+                "Main verification requires a passed report with acceptance_items covering the "
+                "actual required outcomes. Cite real process receipts for executed behavior; "
+                "otherwise request independent verification and explain the missing evidence."
+            )
+        return self

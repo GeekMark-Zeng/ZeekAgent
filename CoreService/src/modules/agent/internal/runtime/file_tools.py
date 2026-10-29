@@ -58,6 +58,11 @@ from zeekagent.modules.agent.internal.runtime.task_file_policy import (
     authorize_task_tool,
     prepare_read_view,
 )
+from zeekagent.modules.agent.internal.runtime.tool_observations import bind_tool_observation
+from zeekagent.modules.agent.internal.runtime.verification_tools import (
+    advertise_verification_tools,
+    register_verification_tools,
+)
 from zeekagent.modules.agent.internal.runtime.web_tools import WebTools
 from zeekagent.modules.agent.internal.runtime.workflow_guidance import guard_proposal
 from zeekagent.modules.capabilities.files.api.content_search import ContentSearch
@@ -354,6 +359,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             execution_mode=self.configuration.execution_mode,
         )
         self.read_view = await prepare_read_view(self)
+        register_verification_tools(self)
         if self.configuration.task_binding is not None and self.read_view is not None:
             self.mutations = FileMutationService(
                 self.mutations.operations,
@@ -1040,6 +1046,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 ]
             )
         request = await self.execution_preflight.apply(self, request)
+        request = advertise_verification_tools(request, self)
         if self.read_view is None:
             request = await append_project_context(self, request)
         else:
@@ -1306,6 +1313,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         finally:
             if result is not None:
                 result = reviewed_result(result)
+                bind_tool_observation(result, call["name"], self.run, self.observer.invocation_id)
             review_context = editable_review.get()
             edited_from = review_context.edited_from if review_context else None
             status: Literal["succeeded", "failed", "cancelled"] = (

@@ -149,10 +149,12 @@ async def test_one_compiled_graph_keeps_concurrent_results_and_scopes_separate(e
         await graph.ainvoke(admissions[0].input, context=admissions[0].context)
 
 
-async def test_quality_interrupt_resumes_without_repeating_implementation(execution):
+@pytest.mark.parametrize("primary", [False, True])
+async def test_quality_interrupt_resumes_without_repeating_implementation(execution, primary):
     bound = await admitted_execution(execution)
-    counts = {"implementation": 0, "verification": 0}
+    counts = {"implementation": 0, "verification": 0, "final_model": 0}
     implementation = bound.nodes["agent"]
+    response = bound.nodes["response"]
 
     async def implement(state):
         counts["implementation"] += 1
@@ -162,9 +164,18 @@ async def test_quality_interrupt_resumes_without_repeating_implementation(execut
         answer = interrupt({"kind": "quality_evidence", "scope": bound.scope_id})
         assert answer == "confirmed"
         counts["verification"] += 1
-        return {"verification_performed": True, "verification_status": "completed"}
+        return {
+            "verification_performed": True,
+            "verification_status": "completed",
+            "verification_reply_reusable": primary,
+        }
+
+    async def respond(state):
+        counts["final_model"] += 1
+        return await response.ainvoke(state)
 
     bound.nodes["agent"], bound.nodes["verify"] = implement, verify
+    bound.nodes["response"] = respond
     runtime = ZeekRuntime()
     admitted = await runtime.admit(bound)
     graph = create_zeek_agent(
@@ -179,4 +190,4 @@ async def test_quality_interrupt_resumes_without_repeating_implementation(execut
         Command(resume="confirmed"), admitted.config, context=admitted.context
     )
     assert resumed["status"] == "completed"
-    assert counts == {"implementation": 1, "verification": 1}
+    assert counts == {"implementation": 1, "verification": 1, "final_model": int(not primary)}

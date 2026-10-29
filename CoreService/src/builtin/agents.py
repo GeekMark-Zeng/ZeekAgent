@@ -52,6 +52,7 @@ def definitions() -> dict[str, AgentDefinition]:
         "mcp:*",
         "run_validation",
         "run_browser",
+        "submit_verification",
         "report_agent_blocked",
         *COORDINATION_TOOLS,
     ]

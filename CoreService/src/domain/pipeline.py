@@ -6,6 +6,7 @@ from pydantic import Field, StrictBool
 
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.verification import VerificationSettings
+from zeekagent.domain.verification_routes import VerificationRisk
 
 
 class PipelineSettings(StrictModel):
@@ -20,4 +21,8 @@ class IntentDecision(StrictModel):
     complexity: Literal["simple", "moderate", "complex"]
     estimated_files: Annotated[int, Field(strict=True, ge=0, le=100000)]
     needs_verification: StrictBool
+    independent_verification: StrictBool = Field(default=False, exclude_if=lambda value: not value)
+    verification_risks: Annotated[list[VerificationRisk], Field(max_length=6)] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
     reason: Annotated[str, Field(min_length=1, max_length=2048)]

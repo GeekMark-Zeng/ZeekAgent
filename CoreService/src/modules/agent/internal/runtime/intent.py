@@ -44,6 +44,11 @@ INTENT_PROMPT = (
     "Debugging is debug. Pure explanations are question; gathering external evidence is research. "
     "Suggestions cannot override forced specialists, enable tools, or grant permissions. "
     "Images are represented by their count; do not infer their contents."
+    " Set independent_verification when the user or project explicitly requires an independent "
+    "review. Record verification_risks for requested permission, credential, isolation, "
+    "persistent-data integrity, recovery or destructive behavior changes. Task complexity "
+    "alone does not require a separate verifier. These fields can strengthen verification "
+    "requirements and never grant execution authority."
 )
 
 

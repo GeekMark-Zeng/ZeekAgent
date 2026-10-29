@@ -175,6 +175,13 @@ class PipelineSnapshots:
         )
 
     async def changed(self, before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+        paths, _, _ = await self.difference(before, after)
+        return paths
+
+    async def difference(
+        self, before: dict[str, Any], after: dict[str, Any]
+    ) -> tuple[list[str], FileManifest, FileManifest]:
         left, right = await self.manifest(before), await self.manifest(after)
         old, new = ({item.path: item for item in manifest.files} for manifest in (left, right))
-        return sorted(path for path in old.keys() | new.keys() if old.get(path) != new.get(path))
+        paths = sorted(path for path in old.keys() | new.keys() if old.get(path) != new.get(path))
+        return paths, left, right

@@ -80,6 +80,7 @@ class VerificationStage:
         self.coordinated_requests: list[str] = []
         self.recovery_round = 0
         self.recovered_failures: list[str] = []
+        self.verification_route: dict[str, Any] = {}
 
     async def baseline(self) -> dict[str, Any] | None:
         if not self.settings.enabled:
@@ -122,6 +123,10 @@ class VerificationStage:
                     "original_paths": state["original_paths"],
                     "changed_paths": state["changed_paths"],
                     "verification_selection": state.get("verification_selection", {}),
+                    "verification_executor": "command"
+                    if all(check.get("executor") == "command" for check in state["checks"])
+                    else "independent",
+                    "verification_route": self.verification_route,
                     "reports": state["reports"],
                     "required_checks": [
                         check["name"] for check in state["checks"] if check.get("required", True)
@@ -534,10 +539,73 @@ class VerificationStage:
         if baseline is None or not self.settings.enabled:
             return {"verification_performed": False}
         snapshot = await self.capture()
-        changed = await self.changed(baseline, snapshot)
-        checks = select_checks(self.settings, changed, requested=intent.needs_verification)
+        changed, before, after = await PipelineSnapshots(self.parent).difference(baseline, snapshot)
+        from zeekagent.modules.agent.internal.runtime.verification_routes import (
+            enforce_independent_check,
+            required_independent_reasons,
+        )
+
+        required_reasons = required_independent_reasons(intent, before, after, changed)
+        checks = select_checks(
+            self.settings,
+            changed,
+            requested=intent.needs_verification or intent.independent_verification,
+        )
+        if self.settings.automatic or intent.independent_verification:
+            checks = enforce_independent_check(checks, changed, required_reasons)
         if not checks:
             return {"verification_performed": False}
+        self.verification_route = {
+            "executor": "configured",
+            "reasons": ["project_checks"],
+            "snapshot_digest": snapshot["digest"],
+        }
+        if self.settings.automatic and not self.settings.checks:
+            from zeekagent.modules.agent.internal.runtime.primary_verification import (
+                primary_evidence,
+            )
+
+            evidence, reasons = await primary_evidence(
+                self.parent, state, snapshot, changed, (before, after)
+            )
+            self.verification_route = {
+                "executor": "independent" if evidence is None else "main",
+                "reasons": reasons or ["supported_bounded_change"],
+                "snapshot_digest": snapshot["digest"],
+            }
+            if evidence is not None:
+                reports = {"acceptance": evidence}
+                summary = PhaseSummary(
+                    phase="verify",
+                    status="completed",
+                    details=cast(
+                        dict[str, JsonValue],
+                        {
+                            "snapshot": snapshot,
+                            "original_paths": changed,
+                            "changed_paths": changed,
+                            "required_checks": ["acceptance"],
+                            "reports": reports,
+                            "verification_executor": "main",
+                            "verification_route": self.verification_route,
+                        },
+                    ),
+                )
+                scope_id = self.parent.configuration.execution_scope_id
+                if scope_id is None:
+                    await self.parent.journal.phase(
+                        self.parent.run.id, self.parent.run.generation, summary
+                    )
+                else:
+                    await self.parent.journal.invocation_phase(
+                        scope_id, self.parent.run.id, self.parent.run.generation, summary
+                    )
+                return {
+                    "verification_performed": True,
+                    "verification_status": "completed",
+                    "verification_reply_reusable": True,
+                    "verification_evidence": {"snapshot": snapshot, "checks": reports},
+                }
         if self.parent.configuration.development_id is not None:
             from zeekagent.modules.storage.api.development_repository import get_development
 

@@ -68,6 +68,7 @@ class MainState(CoordinationProgressState):
     intent: NotRequired[dict[str, Any]]
     verification_baseline: NotRequired[dict[str, Any] | None]
     verification_performed: NotRequired[bool]
+    verification_reply_reusable: NotRequired[bool]
     execution_finished: NotRequired[bool]
     verification_status: NotRequired[str]
     verification_evidence: NotRequired[dict[str, Any]]
@@ -206,6 +207,7 @@ def prepare_agent_execution(
             "execution_scope_id": scope,
             "execution_finished": False,
             "verification_performed": False,
+            "verification_reply_reusable": False,
             "verification_baseline": (
                 (initial or {}).get("verification_baseline") or await verification_stage.baseline()
             )
@@ -373,6 +375,12 @@ def prepare_agent_execution(
             "that boundary. Specific investigations and useful independent assignments "
             "remain available. Reuse supported evidence instead of duplicating the pipeline's "
             "formal checks. Report unavailable evidence honestly. "
+            "For bounded documentation, presentation or localized work, use "
+            "submit_verification when advertised, with supported evidence after the actual checks. "
+            "This can reuse your final answer without a separate verifier or final model call; "
+            "the service still checks risk, scope, snapshot and receipts before delivery. "
+            "New features, architecture changes, sensitive behavior and unresolved uncertainty "
+            "need independent review. Explicitly configured checks remain binding. "
             if verification_stage is not None and verification_stage.settings.enabled
             else ""
         ),

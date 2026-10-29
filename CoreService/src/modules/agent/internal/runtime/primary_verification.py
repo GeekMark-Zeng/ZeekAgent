@@ -1,0 +1,199 @@
+"""Validate primary-agent evidence with the same immutable receipt and scope rules."""
+
+import json
+from typing import TYPE_CHECKING, Any
+
+from langchain_core.messages import ToolMessage
+
+from zeekagent.domain.file_snapshots import FileManifest
+from zeekagent.domain.pipeline import IntentDecision
+from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.verification import VerificationCheck
+from zeekagent.domain.verification_routes import VerificationSubmission
+from zeekagent.modules.agent.internal.runtime.receipt_inputs import (
+    closed_manifest,
+    process_input_digests,
+)
+from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
+from zeekagent.modules.agent.internal.runtime.verification_evidence import (
+    observed_dependencies,
+    validate_receipts,
+)
+from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.runtime.verification_routes import (
+    independent_reasons,
+    requires_execution,
+    requires_rendered_evidence,
+)
+
+if TYPE_CHECKING:
+    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+
+
+def latest_submission(state: dict[str, Any]) -> dict[str, Any] | None:
+    for message in reversed(state.get("messages", [])):
+        if not isinstance(message, ToolMessage):
+            continue
+        observation = message.additional_kwargs.get("zeek_tool_observation")
+        if (
+            message.name == "submit_verification"
+            and message.status == "success"
+            and isinstance(observation, dict)
+            and observation.get("tool") == "submit_verification"
+        ):
+            envelope = message.additional_kwargs.get("zeek_verification_submission")
+            return envelope if isinstance(envelope, dict) else None
+    return None
+
+
+def observation_risks(messages: list[Any], owner: dict[str, Any], mcp_names: set[str]) -> list[str]:
+    failures: dict[str, bool] = {}
+    reasons = []
+    for name, arguments, message in observed_calls(messages, owner):
+        if message.status == "success" and (
+            name in mcp_names
+            or name in {"git_push", "git_pull", "remember_memory", "run_workflow"}
+            or name == "run_shell"
+            and (arguments.get("write_paths") != [] or arguments.get("network_targets"))
+        ):
+            reasons.append("nonlocal_execution_effects")
+        if name not in {"run_validation", "run_browser"}:
+            continue
+        try:
+            result = json.loads(message.text)
+        except ValueError:
+            continue
+        if not isinstance(result, dict) or not result.get("process_id"):
+            continue
+        key = content_digest(
+            {key: value for key, value in arguments.items() if key != "input_paths"}
+        )
+        failures[key] = (
+            result.get("exit_code") != 0 or result.get("termination_reason") != "completed"
+        )
+    if any(failures.values()):
+        reasons.append("unresolved_validation_failure")
+    return list(dict.fromkeys(reasons))
+
+
+async def primary_evidence(
+    parent: "FileToolMiddleware",
+    state: dict[str, Any],
+    snapshot: dict[str, Any],
+    changed: list[str],
+    manifests: tuple[FileManifest, FileManifest],
+) -> tuple[dict[str, Any] | None, list[str]]:
+    envelope = latest_submission(state)
+    if envelope is None:
+        return None, ["no_main_submission"]
+    expected = {
+        "run_id": parent.run.id,
+        "generation": parent.run.generation,
+        "config_digest": parent.run.config_digest,
+        "invocation_id": parent.observer.invocation_id,
+        "acceptance_revision": await acceptance_revision(parent),
+    }
+    if any(envelope.get(key) != value for key, value in expected.items()):
+        return None, ["submission_scope_changed"]
+    observed_risks = observation_risks(
+        state.get("messages", []),
+        {key: expected[key] for key in ("run_id", "generation", "invocation_id")},
+        set(parent.mcp_bindings),
+    )
+    if observed_risks:
+        return None, observed_risks
+    recorded = envelope.get("snapshot")
+    if not isinstance(recorded, dict) or any(
+        recorded.get(key) != snapshot.get(key)
+        for key in ("digest", "capture_config_digest", "input_paths")
+    ):
+        return None, ["submission_inputs_changed"]
+    try:
+        submission = VerificationSubmission.model_validate(envelope.get("submission"))
+    except ValueError:
+        return None, ["invalid_main_submission"]
+    before, after = manifests
+    intent = IntentDecision.model_validate(state["intent"])
+    reasons = independent_reasons(submission, intent, before, after, changed)
+    if reasons:
+        return None, reasons
+    report = submission.report
+    if report is None:
+        return None, ["missing_main_report"]
+    current_paths = {item.path for item in after.files}
+    declared = set(report.dependency_paths) | set(report.affected_paths)
+    covered = set().union(*(set(item.dependency_paths) for item in report.acceptance_items))
+    if not declared <= current_paths or not set(changed) <= covered:
+        return None, ["uncovered_changed_inputs"]
+    check = VerificationCheck(
+        name="acceptance",
+        stage="review",
+        requires_process=requires_execution(changed),
+        instructions="Verify the required outcomes using actual scoped primary-agent evidence.",
+    )
+    candidates = await reusable_processes(
+        parent, snapshot, identifiers=frozenset(report.process_ids)
+    )
+    if report.process_ids and any(
+        identifier not in candidates
+        or candidates[identifier].get("execution_scope") != "readonly_snapshot"
+        for identifier in report.process_ids
+    ):
+        return None, ["missing_scoped_process_evidence"]
+    report, receipts = await validate_receipts(
+        parent.journal.database,
+        report,
+        check,
+        run_id=parent.run.id,
+        generation=parent.run.generation,
+        invocation_id=parent.observer.invocation_id,
+        reusable_process_ids=frozenset(candidates),
+        expected_snapshot_digest=snapshot["digest"],
+        expected_capture_config_digest=snapshot["capture_config_digest"],
+        reusable_process_snapshots=await process_input_digests(
+            parent, snapshot, report.process_ids
+        ),
+    )
+    if report.status != "passed":
+        return None, ["main_receipts_invalid"]
+    executed_paths: set[str] = set()
+    for candidate in candidates.values():
+        paths = candidate.get("input_paths")
+        manifest = closed_manifest(after, paths) if isinstance(paths, list) else after
+        if manifest is not None:
+            executed_paths.update(item.path for item in manifest.files)
+    if check.requires_process and not set(changed) <= executed_paths:
+        return None, ["unexecuted_changed_inputs"]
+    if requires_rendered_evidence(submission, changed) and not any(
+        isinstance(item.get("browser"), dict)
+        and not item["browser"].get("error")
+        and item["browser"].get("assertions", 0) > 0
+        and any(
+            str(artifact.get("media_type", "")).startswith("image/")
+            for step in item["browser"].get("steps", [])
+            for artifact in step.get("artifacts", [])
+        )
+        for item in candidates.values()
+    ):
+        return None, ["missing_rendered_evidence"]
+    observed, _ = await observed_dependencies(
+        parent.journal.database, parent.run.session_id, parent.observer.invocation_id
+    )
+    if not observed and not receipts:
+        return None, ["missing_direct_evidence"]
+    if check.requires_process and any(not item.process_ids for item in report.acceptance_items):
+        return None, ["outcome_without_execution_evidence"]
+    for receipt in receipts:
+        if receipt["execution_origin"] == "verification":
+            receipt["execution_origin"] = "implementation"
+    return {
+        "name": check.name,
+        "required": True,
+        "report": report.model_dump(mode="json"),
+        "snapshot": snapshot,
+        "configuration_digest": parent.run.config_digest,
+        "invocation_id": parent.observer.invocation_id,
+        "receipts": receipts,
+        "verification_executor": "main",
+    }, []

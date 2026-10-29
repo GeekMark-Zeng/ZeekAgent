@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-10-29
+reviewed: 2026-10-30
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
@@ -9,6 +9,10 @@ reviewed: 2026-10-29
 
 > Archived document: this page preserves a past design or dated evidence and does not define current behavior. See [current documentation](../../../START_HERE.md).
 
+
+## 2026-10-30：显示主 Agent 的验证证据提交
+
+工具展示目录增加 `submit_verification` 的中英文名称，继续沿用回答间活动折叠、实际工具状态和轨迹。没有增加用户模式选择、验证确认框或新的执行权限。服务按风险与证据选择主验证或独立检查，客户端不参与放行。当前机制见[自适应验证](../../../implementation/core-service/adaptive-verification.md)，类型、语言及契约检查通过。
 
 ## 2026-10-29：对接 CoreService 模块公开入口
 

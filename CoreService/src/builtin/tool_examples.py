@@ -64,6 +64,30 @@ BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
         },
     ],
     "get_process": [{"process_id": "process_example", "wait_seconds": 0}],
+    "submit_verification": [
+        {
+            "executor": "main",
+            "change_scope": "documentation",
+            "reason": "A focused wording correction checked against its authoritative source.",
+            "report": {
+                "status": "passed",
+                "summary": "The changed wording matches the observed source.",
+                "findings": [],
+                "affected_paths": ["README.md"],
+                "dependency_paths": ["README.md", "src/example.py"],
+                "process_ids": [],
+                "acceptance_items": [
+                    {
+                        "requirement": "The guide accurately describes the current behavior.",
+                        "status": "passed",
+                        "evidence": "Compared the changed text with the actual entry point.",
+                        "dependency_paths": ["README.md", "src/example.py"],
+                        "process_ids": [],
+                    }
+                ],
+            },
+        }
+    ],
     "run_browser": [
         {
             "entry_path": "game/index.html",

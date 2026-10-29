@@ -29,6 +29,7 @@ from zeekagent.domain.git_tools import (
 )
 from zeekagent.domain.memory_tools import RememberMemoryInput
 from zeekagent.domain.processes import GetProcessInput, ScopedShellInput, StopProcessInput
+from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.domain.web_tools import ReadArtifactInput, WebFetchInput, WebSearchInput
 from zeekagent.modules.agent.internal.runtime.agent_task_tools import (
     TaskBlockedInput,
@@ -78,6 +79,7 @@ NATIVE = {
     "git_pull": GitPullInput,
     "run_shell": ScopedShellInput,
     "run_validation": ValidationInput,
+    "submit_verification": VerificationSubmission,
     "get_process": GetProcessInput,
     "stop_process": StopProcessInput,
     "read_artifact": ReadArtifactInput,

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-29
+reviewed: 2026-10-30
 ---
 
 # ZeekAgent 唯一执行体系：代码实现
@@ -60,14 +60,14 @@ DeepSeek 的原生适配将系统文本块完整合并为该接口要求的字�
 
 `runtime/delivery_stage.py` 定义工作阶段和交付授权。共享完整图的执行、验证、`prepare_response`、答复／原答复提交、`conclude` 节点负责真实状态转移；修复调用明确使用 `repair` 阶段。主执行和最终答复仍由同一主 Agent 承担职责，不增加内置角色、模式或协调模型。
 
-当前流程为：
+验证执行者按实际风险与证据选择，不是每轮必启子 Agent；已有配置检查、敏感变更和明确独立审查要求保持约束。工具、身份绑定及复用条件见[自适应验证](adaptive-verification.md)。当前流程为：
 
 ```text
 implementation → 子任务结算 → verification
 verification ↔ 原归属范围内的有界 repair
 verification 明确结束 → prepare_response 签发本次交付授权
-  有验收结果 → 原有 final_response 调用 → conclude
-  无适用检查 → 提交保存的原答复 → conclude
+  主 Agent 验证证据通过或无适用检查 → 提交保存的原答复 → conclude
+  独立验证或配置检查结束 → 原有 final_response 调用 → conclude
 ```
 
 每次实际主模型调用得到服务生成的阶段数据：`stage`、`delivery_allowed`、`verification_status`、`strategy_owner=main_agent` 和下一服务边界。这些字段描述流程状态，不是强制开发步骤，也不是模型可以申请的新权限。交付授权另外绑定当前 `run_id`、`generation` 和 `config_digest`；未完成执行、子任务未结算、验证无明确结果或授权身份不符时，最终模型和结束节点返回 `delivery_not_authorized`，保留进度，不退回实现节点重做文件操作。

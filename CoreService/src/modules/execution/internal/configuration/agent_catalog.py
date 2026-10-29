@@ -41,6 +41,7 @@ REGISTERED_TOOLS = frozenset(
         "report_agent_blocked",
         "run_validation",
         "run_browser",
+        "submit_verification",
         "write_file",
         "edit_file",
         "delete_file",
