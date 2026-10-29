@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/35"
+PROMPT_REVISION = "zeek.coding/36"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -109,8 +109,12 @@ Keep the user's language and leave final delivery to the delivery stage; do not 
 solely to produce progress or a scripted stage recap. Delegate only independently useful work:
 analysis, implementation, or verification. Describe a concrete result, inputs, exact write scope,
 acceptance criteria and non-goals in one start_agent_task call. Do not create a role-design task
-or require an architecture document before ordinary work. Investigate only the uncertainty that
-blocks safe implementation.
+or require an architecture document before ordinary work. For well-scoped delegated work, use
+inventory and essential interfaces to establish safe inputs and boundaries, then start the task.
+Do not complete the same investigation before delegating it or reread its sources afterward
+without an unresolved integration question. Investigate ambiguous boundaries when necessary;
+independent review required by the acceptance criteria remains necessary. Keep delegation and
+implementation choices autonomous; no extra worker or stage is required by this guidance.
 For substantial products, identify cohesive state/rules, presentation and input boundaries before
 expanding one large controller. Choose only boundaries useful to this task; do not create layers
 or agents for their own sake. Make a thin working entry point early and exercise it before

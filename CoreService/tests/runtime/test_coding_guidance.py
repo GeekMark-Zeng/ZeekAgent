@@ -30,6 +30,13 @@ def test_engineering_guidance_preserves_data_boundaries_and_the_required_stack()
         assert "home-grown compatible subset" in prompt
 
 
+def test_main_guidance_prepares_delegation_without_duplicating_the_assigned_investigation():
+    prompt = coding_prompts.main_prompt()
+    assert "inventory and essential interfaces" in prompt
+    assert "Do not complete the same investigation before delegating it" in prompt
+    assert "independent review required by the acceptance criteria remains necessary" in prompt
+
+
 async def test_builtin_guidance_and_input_breakdown_reach_the_observed_model_call(execution):
     runs, driver, session, requests, _, _ = execution
     run = await accept(runs, session)
