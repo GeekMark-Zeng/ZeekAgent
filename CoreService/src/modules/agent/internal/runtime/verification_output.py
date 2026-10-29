@@ -22,6 +22,7 @@ from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.agent.internal.runtime.report_json import read_report_json
 from zeekagent.modules.agent.internal.runtime.report_references import (
     complete_verification_references,
+    contradictory_pass,
 )
 from zeekagent.modules.context.api.report_context import report_context
 from zeekagent.modules.execution.api.failure_diagnostics import StructuredStageFailure
@@ -237,6 +238,15 @@ class ReportOutputFormat(StructuredOutputFormat):
                         {"$defs": self.schema.get("$defs", {}), **self.schema["properties"][key]}
                     ).is_valid(data[key])
                 }
+                if self.report_model is VerificationReport and contradictory_pass(data):
+                    # Preserve every requirement and receipt; never freeze a false aggregate pass.
+                    anchors["status"] = "blocked"
+                    feedback = (
+                        "The original passed verdict contradicts its own unmet acceptance items. "
+                        "Return status blocked and reflect this limitation in user_answer. "
+                        "Preserve every acceptance item and the other unchanged fields; "
+                        "do not remove an unmet requirement to claim success.\n" + feedback
+                    )
             evidence: dict[str, Any] = {
                 "previous_report": output.text,
                 "proposed_tool_calls": output.tool_calls,
@@ -260,7 +270,8 @@ class ReportOutputFormat(StructuredOutputFormat):
                 content=f"Correct only the final {self.report_name} format using the assignment "
                 "and existing evidence above. No execution tools are available; do not rerun "
                 "commands, read or write files, or delegate work. Return exactly one report via "
-                "the required schema. Do not invent results, remove findings, or change outcomes. "
+                "the required schema. Do not invent results or remove findings. Preserve recorded "
+                "outcomes except a conservative blocked correction explicitly required below. "
                 "The unchanged_fields below must remain identical. "
                 + outcome_guidance
                 + "Validation feedback:\n"

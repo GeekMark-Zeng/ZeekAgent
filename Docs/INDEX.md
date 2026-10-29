@@ -49,7 +49,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-10-30 | e80f427ac766 |
+| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-10-30 | 64a69748a052 |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-28 | 09cc20d02368 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-28 | de166c8049cc |
 | [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-28 | ff50fc46cbf0 |
@@ -108,7 +108,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-10-28 | 6b8baf62709d |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 8cf6b57ca98e |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 12325a40acb7 |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-10-28 | ffb45dbf05fe |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
 | [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | eae4556e375d |

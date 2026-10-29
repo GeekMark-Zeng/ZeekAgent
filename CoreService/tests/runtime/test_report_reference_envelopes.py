@@ -16,6 +16,44 @@ from zeekagent.modules.agent.internal.runtime.verification_output import (
 )
 
 
+async def test_format_repair_can_conservatively_block_a_self_contradictory_pass():
+    original = {
+        **report(dependencies=["main.py"]),
+        "acceptance_items": [
+            {
+                "requirement": "Verify the required rendered result.",
+                "status": "blocked",
+                "evidence": "The required visual observation is unavailable.",
+                "dependency_paths": ["main.py"],
+                "process_ids": [],
+            }
+        ],
+    }
+    calls = 0
+
+    async def handler(actual):
+        nonlocal calls
+        calls += 1
+        assert calls <= 2, "A contradictory pass must not create an impossible formatting loop."
+        if calls == 1:
+            value = {**original, "findings_placeholder": None}
+        else:
+            assert not actual.tools
+            assert '"status":"blocked"' in actual.messages[-1].text
+            value = {**original, "status": "blocked"}
+        return ModelResponse(result=[AIMessage(content=json.dumps(value))])
+
+    request = ModelRequest(
+        model=FakeMessagesListChatModel(responses=[], profile={"tool_calling": True}),
+        messages=[HumanMessage(content="Return the recorded check result.")],
+    )
+    response = await VerificationOutputFormat().awrap_model_call(request, handler)
+    assert calls == 2
+    assert response.structured_response["status"] == "blocked"
+    assert response.structured_response["acceptance_items"] == original["acceptance_items"]
+    assert response.structured_response["summary"] == original["summary"]
+
+
 @pytest.mark.parametrize("native_rejection", [False, True])
 async def test_item_references_complete_the_report_without_regenerating_facts(native_rejection):
     payload = {

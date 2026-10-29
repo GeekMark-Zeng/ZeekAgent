@@ -7,6 +7,19 @@ from pydantic import ValidationError
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
 
 
+def contradictory_pass(candidate: Any) -> bool:
+    """An unmet, validated requirement cannot support an aggregate passing verdict."""
+    if not isinstance(candidate, dict) or candidate.get("status") != "passed":
+        return False
+    if not isinstance(candidate.get("acceptance_items"), list):
+        return False
+    try:
+        items = [AcceptanceEvidence.model_validate(item) for item in candidate["acceptance_items"]]
+    except ValidationError:
+        return False
+    return any(item.status != "passed" for item in items)
+
+
 def complete_verification_references(candidate: Any) -> Any:
     if not isinstance(candidate, dict) or not isinstance(candidate.get("acceptance_items"), list):
         return candidate

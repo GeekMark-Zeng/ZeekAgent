@@ -21,8 +21,9 @@ from zeekagent.modules.service.bootstrap import create_app
 @pytest.fixture
 async def web_service(tmp_path):
     definition = binding("openai_chat").provider.model_dump(mode="json")
+    # These cases exercise approvals and artifact ownership, not input-capacity thresholds.
     definition["model_profiles"][0]["context_window_tokens"] = (
-        16384 + definition["model_profiles"][0]["max_output_tokens"]
+        32768 + definition["model_profiles"][0]["max_output_tokens"]
     )
     document = {
         "settings": {"default_model_ref": "test/test-model"},

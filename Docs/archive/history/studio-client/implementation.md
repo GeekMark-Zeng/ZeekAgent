@@ -14,6 +14,8 @@ reviewed: 2026-10-30
 
 工具展示目录增加 `submit_verification` 的中英文名称，继续沿用回答间活动折叠、实际工具状态和轨迹。没有增加用户模式选择、验证确认框或新的执行权限。服务按风险与证据选择主验证或独立检查，客户端不参与放行。当前机制见[自适应验证](../../../implementation/core-service/adaptive-verification.md)，类型、语言及契约检查通过。
 
+API 规范补齐意图决定的可选独立审查要求及风险列表，客户端重新生成对应类型和 schema；未改变页面交互或 HTTP 操作目录。
+
 ## 2026-10-29：对接 CoreService 模块公开入口
 
 服务端按功能模块迁移后，内置服务和打包检查改为导入 `zeekagent.modules.service.api.app`，数据库格式错误使用 `storage/api` 的公开类型。监督器、SDK 安装和路径迁移使用 `capabilities` 的公开接口。只调整 Python 导入和打包检查路径，未改变 Electron、React、HTTP/SSE、进程归属或 UI 行为。服务端模块职责与保留的事务适配边界见[模块说明](../../../design/architecture/core-service-modules.md)。

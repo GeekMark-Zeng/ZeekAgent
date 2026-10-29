@@ -1152,6 +1152,8 @@ Additional properties: false. Conditional definitions: none.
 | complexity | yes | `"simple" \| "moderate" \| "complex"` |  |
 | estimated_files | yes | `number` | minimum: 0; maximum: 100000 |
 | needs_verification | yes | `boolean` |  |
+| independent_verification | no | `boolean` | An explicit user or project requirement for independent review; never an execution grant.; default: false |
+| verification_risks | no | `Array<"permissions" \| "credentials" \| "isolation" \| "data_integrity" \| "recovery" \| "destructive_effects">` | Requested sensitive behavior changes that strengthen verification requirements.; default: [] |
 | reason | yes | `string` | minLength: 1; maxLength: 2048 |
 
 ## Operation

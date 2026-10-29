@@ -375,12 +375,11 @@ def prepare_agent_execution(
             "that boundary. Specific investigations and useful independent assignments "
             "remain available. Reuse supported evidence instead of duplicating the pipeline's "
             "formal checks. Report unavailable evidence honestly. "
-            "For bounded documentation, presentation or localized work, use "
-            "submit_verification when advertised, with supported evidence after the actual checks. "
-            "This can reuse your final answer without a separate verifier or final model call; "
-            "the service still checks risk, scope, snapshot and receipts before delivery. "
-            "New features, architecture changes, sensitive behavior and unresolved uncertainty "
-            "need independent review. Explicitly configured checks remain binding. "
+            "For bounded documentation, presentation or localized work, submit actual evidence "
+            "with advertised submit_verification to reuse your saved reply. New features, "
+            "design changes, sensitive behavior, required independent review or uncertainty "
+            "use existing independent review; return a handoff without this reporting tool "
+            "or a separate routing call. Configured checks and delivery gates remain binding. "
             if verification_stage is not None and verification_stage.settings.enabled
             else ""
         ),

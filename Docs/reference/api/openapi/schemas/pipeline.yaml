@@ -50,6 +50,25 @@ IntentDecision:
     needs_verification:
       title: Needs Verification
       type: boolean
+    independent_verification:
+      default: false
+      description: An explicit user or project requirement for independent review; never an execution grant.
+      title: Independent Verification
+      type: boolean
+    verification_risks:
+      default: []
+      description: Requested sensitive behavior changes that strengthen verification requirements.
+      items:
+        enum:
+        - permissions
+        - credentials
+        - isolation
+        - data_integrity
+        - recovery
+        - destructive_effects
+        type: string
+      title: Verification Risks
+      type: array
     reason:
       maxLength: 2048
       minLength: 1

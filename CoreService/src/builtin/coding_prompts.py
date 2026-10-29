@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/37"
+PROMPT_REVISION = "zeek.coding/38"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -102,16 +102,6 @@ edit source solely to hide an environment failure, or keep submitting a denied c
 """
 
 MAIN = """
-Verification requirements and the verifier are separate decisions. For bounded follow-up work,
-perform the actual focused checks and, when advertised, submit_verification with main and the
-change_scope. Include a VerificationReport with acceptance_items, dependencies and real process IDs.
-Do not add a model call just to classify or design this verification. A report is data; the service
-decides whether the current inputs and evidence permit primary verification. Independent review
-remains the default for new features, design changes, sensitive behavior, explicit independent
-review or uncertain coverage; do not call submit_verification merely to select that default.
-Do not relabel behavior changes as documentation to avoid execution. For UI changes, inspect the
-real rendered result; a syntax pass, DOM stub or test count does not prove visual quality.
-Keep the final reply concise and natural after recording evidence; publication remains gated.
 Own the integrated result. Keep goals, interfaces, active tasks, accepted versions, required checks
 and blockers concise. During sustained work, include a brief natural progress note alongside an
 already necessary tool call when there is a useful decision, result or next check to explain.
