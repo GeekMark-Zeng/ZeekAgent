@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-29
 ---
 
 # ZeekAgent 唯一执行体系：代码实现
@@ -166,6 +166,14 @@ verification 明确结束 → prepare_response 签发本次交付授权
 读取既有 stdout／stderr 时，`artifact_tools.registered_process_output()` 核对产物的完整标识、实际进程记录、该记录登记的对应输出 ID，以及运行所属会话。只凭产物 `origin` 声称某个进程或只有进程保留引用均不能获得读取权。登记的完整命令输出虽按原始字节保存为 `application/octet-stream`，仍可在严格 UTF-8 解码后分段读取；其他二进制产物、非法 UTF-8、导入产物和其他会话仍按原规则拒绝。这也支持已有输出，不修改其不可变元数据、不重跑命令，不将日志可读性当成当前回执有效性。
 
 `runtime/implementation_progress.py` 保护重复观察循环，`runtime/workflow_capabilities.py` 校验受控工作流边界；保护条件保留明确失败原因与进度。
+
+`runtime/review_progress.py` 不按累计模型调用次数或 Token 数终止正常取证。
+只有工具观察持续重复、参数与结果没有新信息时才进入已有的有界报告收敛；
+相同文件仅增大 `max_lines`、返回内容不变，也属于重复观察。
+实际起始行、路径或结果变化仍保留在判断依据中，不改写原工具消息或检查点。
+格式纠正、无响应超时、取消及未知操作保护继续独立执行。
+旧记录中的 `evidence_call_budget` 诊断保留为历史，不再作为恢复后停掉有效取证的理由；
+这不豁免实际循环保护，也不把未完成验收改为通过。
 
 操作的逻辑身份及结果由 `application/operations.py` 管理。审批、中断后原工具继续、已完成结果复用和未知结果拦截共用该账本。
 

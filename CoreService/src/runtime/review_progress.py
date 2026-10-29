@@ -17,8 +17,7 @@ from zeekagent.persistence.transactions import Database
 from zeekagent.runtime.implementation_progress import repeated_observations
 from zeekagent.runtime.task_failures import TaskModelFailure
 
-# These trigger report synthesis, not failure or truncation of a model response.
-REVIEW_EVIDENCE_CALLS = 12
+# Repeated unchanged evidence triggers synthesis; productive calls have no count quota.
 REVIEW_REPEATED_CYCLES = 6
 
 
@@ -81,7 +80,7 @@ def progress_diagnostic(reason: str, facts: ReviewFacts, invocation_id: str) -> 
 
 
 class ReviewProgressMiddleware(AgentMiddleware[AgentState[Any], Any]):
-    """Keep one bounded report-only opportunity after a productive evidence pass."""
+    """Conclude demonstrably stalled evidence loops without limiting productive review."""
 
     def __init__(
         self,
@@ -135,6 +134,10 @@ class ReviewProgressMiddleware(AgentMiddleware[AgentState[Any], Any]):
             for diagnostic in diagnostics or []:
                 if diagnostic.get("code") == "review_synthesis_boundary":
                     details = diagnostic["details"]
+                    if details.get("reason") == "evidence_call_budget":
+                        # Old count-only boundaries do not prove a stalled review. Keep their
+                        # history intact while allowing the original checkpoint to continue.
+                        continue
                     return str(details["reason"]), int(details["model_calls"])
         if not reason:
             return None
@@ -167,14 +170,30 @@ class ReviewProgressMiddleware(AgentMiddleware[AgentState[Any], Any]):
     ) -> ModelResponse[Any]:
         identifiers = await self.owners()
         facts = await review_facts(self.database, identifiers, run_id=self.run_id)
-        cycles, _ = repeated_observations(request.messages)
-        reason = (
-            "repeated_unchanged_observations"
-            if cycles >= REVIEW_REPEATED_CYCLES
-            else "evidence_call_budget"
-            if facts.model_calls >= REVIEW_EVIDENCE_CALLS
-            else ""
-        )
+        observations = [
+            message.model_copy(
+                update={
+                    "tool_calls": [
+                        {
+                            **call,
+                            "args": {
+                                key: value
+                                for key, value in call["args"].items()
+                                if call["name"] != "read_file" or key != "max_lines"
+                            },
+                        }
+                        for call in message.tool_calls
+                    ]
+                }
+            )
+            if isinstance(message, AIMessage)
+            else message
+            for message in request.messages
+        ]
+        # A larger requested page that returns identical evidence is not progress.
+        # Keep paths, starting lines and actual results in the unchanged-cycle key.
+        cycles, _ = repeated_observations(observations)
+        reason = "repeated_unchanged_observations" if cycles >= REVIEW_REPEATED_CYCLES else ""
         boundary = await self.boundary(identifiers, facts, reason)
         if boundary is None:
             return await handler(request)

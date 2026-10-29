@@ -26,7 +26,7 @@ from zeekagent.domain.output_rates import ModelOutputPerformance
 from zeekagent.domain.runs import Usage
 from zeekagent.domain.serialization import content_digest
 from zeekagent.runtime.review_progress import (
-    REVIEW_EVIDENCE_CALLS,
+    REVIEW_REPEATED_CYCLES,
     ReviewProgressMiddleware,
     review_facts,
 )
@@ -67,7 +67,7 @@ async def test_formal_reviewer_can_complete_supported_report_at_synthesis_bounda
     run = await start(execution, session)
     assert run.status == "succeeded"
     assert len(boundaries) == 1
-    assert calls <= 13
+    assert calls == REVIEW_REPEATED_CYCLES + 1
     evidence = next(phase for phase in run.phases if phase.phase == "verify").details["reports"][
         "review"
     ]
@@ -108,7 +108,27 @@ async def record_output(driver, invocation, key, output_tokens=1, *, failed=Fals
 
 async def test_large_token_usage_does_not_close_a_productive_review(execution):
     runs, driver, invocation = await reviewer_journal(execution)
-    await record_output(driver, invocation, "productive-evidence", 200_000)
+    messages = [HumanMessage(content="Check the implementation and affected caller.")]
+    for index in range(18):
+        await record_output(driver, invocation, f"productive-evidence-{index}", 200_000)
+        messages.extend(
+            [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "id": str(index),
+                            "name": "read_file",
+                            "args": {"path": "caller.py", "max_lines": index + 1},
+                        }
+                    ],
+                ),
+                ToolMessage(
+                    content=f"New source evidence through line {index + 1}.",
+                    tool_call_id=str(index),
+                ),
+            ]
+        )
     tools = [{"name": "read_file"}]
     middleware = ReviewProgressMiddleware(runs.database, invocation.id)
 
@@ -120,7 +140,7 @@ async def test_large_token_usage_does_not_close_a_productive_review(execution):
     result = await middleware.awrap_model_call(
         ModelRequest(
             model=FakeListChatModel(responses=[]),
-            messages=[HumanMessage(content="Check the implementation and affected caller.")],
+            messages=messages,
             tools=tools,
         ),
         handler,
@@ -128,10 +148,26 @@ async def test_large_token_usage_does_not_close_a_productive_review(execution):
     assert result.result[0].text == "Continue checking the affected caller."
 
 
-async def test_native_checkpoint_recovery_does_not_refresh_review_synthesis_budget(execution):
+def repeated_read_messages():
+    messages = [HumanMessage(content="Review the fixed input.")]
+    for index in range(REVIEW_REPEATED_CYCLES):
+        messages.extend(
+            [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {"id": str(index), "name": "read_file", "args": {"path": "source.py"}}
+                    ],
+                ),
+                ToolMessage(content="Unchanged source.", tool_call_id=str(index)),
+            ]
+        )
+    return messages
+
+
+async def test_native_checkpoint_recovery_does_not_restart_stalled_review_synthesis(execution):
     runs, driver, invocation = await reviewer_journal(execution)
-    for index in range(REVIEW_EVIDENCE_CALLS):
-        await record_output(driver, invocation, f"evidence-{index}")
+    await record_output(driver, invocation, "retained-evidence")
     attempts = 0
 
     def build():
@@ -166,9 +202,7 @@ async def test_native_checkpoint_recovery_does_not_refresh_review_synthesis_budg
     config = {"configurable": {"thread_id": "review-convergence-checkpoint"}}
     first = build()
     with pytest.raises(TaskModelFailure, match="Interrupted report stream"):
-        await first.ainvoke(
-            {"messages": [HumanMessage(content="Compacted retained evidence.")]}, config
-        )
+        await first.ainvoke({"messages": repeated_read_messages()}, config)
     checkpoint = await first.aget_state(config)
     assert checkpoint.next == ("conclude",)
     context = await ContextService(runs.database).get(invocation_id=invocation.id)
@@ -179,24 +213,18 @@ async def test_native_checkpoint_recovery_does_not_refresh_review_synthesis_budg
     assert failure.value.diagnostic.code == "review_progress_exhausted"
     assert failure.value.diagnostic.details["review_complete"] is False
     assert attempts == 1
-    assert (
-        await review_facts(runs.database, [invocation.id])
-    ).model_calls == REVIEW_EVIDENCE_CALLS + 1
+    assert (await review_facts(runs.database, [invocation.id])).model_calls == 2
     assert (await restored.aget_state(config)).values["messages"] == checkpoint.values["messages"]
 
 
 async def test_call_synthesis_preserves_blocked_report_and_bounded_format_repair(execution):
     runs, driver, invocation = await reviewer_journal(execution)
-    for index in range(REVIEW_EVIDENCE_CALLS):
-        await record_output(driver, invocation, f"evidence-{index}")
+    await record_output(driver, invocation, "retained-evidence")
     original_context = await ContextService(runs.database).get(invocation_id=invocation.id)
     middleware = ReviewProgressMiddleware(
         runs.database, invocation.id, report_name="VerificationReport"
     )
-    retained = [
-        HumanMessage(content="Review source.py."),
-        AIMessage(content="Confirmed defect at source.py:7."),
-    ]
+    retained = [*repeated_read_messages(), AIMessage(content="Confirmed defect at source.py:7.")]
     state = {"messages": retained}
     value = {
         **report("blocked", dependencies=["source.py"]),
@@ -209,7 +237,7 @@ async def test_call_synthesis_preserves_blocked_report_and_bounded_format_repair
         nonlocal calls
         calls += 1
         assert request.tools == []
-        assert "evidence_call_budget" in str(request.system_message)
+        assert "repeated_unchanged_observations" in str(request.system_message)
         assert request.model_settings == {"max_tokens": 8192}
         assert "Confirmed defect" in str(request.messages)
         return ModelResponse(
@@ -246,22 +274,10 @@ async def test_call_synthesis_preserves_blocked_report_and_bounded_format_repair
     assert marked_context.diagnostics[-1].code == "review_synthesis_boundary"
 
 
-async def test_identical_evidence_cycles_trigger_synthesis_before_general_call_budget(execution):
+async def test_identical_evidence_cycles_trigger_bounded_report_synthesis(execution):
     runs, driver, invocation = await reviewer_journal(execution)
     await record_output(driver, invocation, "retained-read")
-    messages = [HumanMessage(content="Review the fixed input.")]
-    for index in range(6):
-        messages.extend(
-            [
-                AIMessage(
-                    content="",
-                    tool_calls=[
-                        {"id": str(index), "name": "read_file", "args": {"path": "source.py"}}
-                    ],
-                ),
-                ToolMessage(content="Unchanged source.", tool_call_id=str(index)),
-            ]
-        )
+    messages = repeated_read_messages()
     middleware = ReviewProgressMiddleware(runs.database, invocation.id)
 
     async def handler(request):
@@ -278,12 +294,25 @@ async def test_identical_evidence_cycles_trigger_synthesis_before_general_call_b
 
 
 @pytest.mark.parametrize("after_tool", [True, False])
-async def test_old_native_agent_checkpoint_accepts_guard_without_replaying_tools(
+async def test_old_native_agent_checkpoint_ignores_count_only_guard_without_replaying_tools(
     execution, after_tool
 ):
     runs, driver, invocation = await reviewer_journal(execution)
-    for index in range(REVIEW_EVIDENCE_CALLS):
+    for index in range(18):
         await record_output(driver, invocation, f"old-evidence-{index}")
+    context = await ContextService(runs.database).get(invocation_id=invocation.id)
+    await ContextService(runs.database).usage(
+        context.attempt_id,
+        context.usage,
+        diagnostics=[
+            Diagnostic(
+                code="review_synthesis_boundary",
+                severity="info",
+                message="An old count-only review boundary.",
+                details={"reason": "evidence_call_budget", "model_calls": 12},
+            )
+        ],
+    )
     effects = []
 
     async def read_evidence():
@@ -328,7 +357,7 @@ async def test_old_native_agent_checkpoint_accepts_guard_without_replaying_tools
     assert result["messages"][-1].text == "Concluded the retained review. Missing areas: none."
     assert effects == (["observed"] if after_tool else [])
     assert len(model.calls) == prior_model_calls + 1
-    assert "Review synthesis boundary" in str(model.calls[-1])
+    assert "Review synthesis boundary" not in str(model.calls[-1])
     if after_tool:
         retained = [message for message in result["messages"] if isinstance(message, ToolMessage)]
         assert len(retained) == 1 and retained[0].tool_call_id == "original-tool"
