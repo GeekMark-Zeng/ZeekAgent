@@ -11,13 +11,13 @@ import httpx2
 from fastmcp.client import Client
 from fastmcp.client.transports import SSETransport, StdioTransport, StreamableHttpTransport
 
-from zeekagent.application.credentials import CredentialService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import ENV_REFERENCE, HttpConnectionConfig, McpConnectionConfig
 from zeekagent.integrations.container_mcp import ContainerMcpSpec
 from zeekagent.integrations.mcp_notifications import CatalogNotifications
 from zeekagent.integrations.mcp_rounds import ManagedMcpClient
 from zeekagent.integrations.oauth_http import OAuthTransport
+from zeekagent.modules.contracts.api.credentials import CredentialReader
 
 Authorize = Callable[[], Awaitable[None]]
 
@@ -51,7 +51,7 @@ class McpRequestAuth(httpx2.Auth):
     def __init__(
         self,
         definition: HttpConnectionConfig,
-        credentials: CredentialService,
+        credentials: CredentialReader,
         workspace_id: str | None,
         authorize: Authorize,
         oauth: httpx2.Auth | None = None,
@@ -122,7 +122,7 @@ class McpRequestAuth(httpx2.Auth):
 
 async def native_client(
     definition: McpConnectionConfig,
-    credentials: CredentialService,
+    credentials: CredentialReader,
     workspace_id: str | None,
     authorize: Authorize,
     *,

@@ -13,11 +13,11 @@ import httpx2
 import openai
 from anyio import CancelScope
 
-from zeekagent.application.credentials import CredentialService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
 from zeekagent.integrations.ibm_iam import IbmIAMToken
 from zeekagent.integrations.threads import joined_thread
+from zeekagent.modules.contracts.api.credentials import CredentialReader
 
 
 class RejectSynchronousTransport(httpx2.BaseTransport):
@@ -94,7 +94,7 @@ class SDKClients:
 async def provider_clients(
     definition: ProviderDefinition,
     workspace_id: str | None,
-    credentials: CredentialService,
+    credentials: CredentialReader,
     authorize: Callable[[], Awaitable[None]],
     *,
     transport: httpx2.AsyncBaseTransport | None = None,

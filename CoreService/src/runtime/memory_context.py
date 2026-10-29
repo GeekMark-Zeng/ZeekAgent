@@ -1,8 +1,6 @@
 """Inject freshly retrieved Store facts using native model middleware, without editing history."""
 
 from collections.abc import Awaitable, Callable
-from contextvars import ContextVar
-from dataclasses import dataclass, field
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
@@ -17,21 +15,12 @@ from zeekagent.domain.models import Diagnostic, MemorySettings
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.modules.contracts.api.observations import MemoryInjection as MemoryInjection
+from zeekagent.modules.contracts.api.observations import current_memory as current_memory
 from zeekagent.persistence.conversation_tables import messages
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.runtime.policy import SteeringBoundary
-
-
-@dataclass
-class MemoryInjection:
-    sources: list[ContextSource] = field(default_factory=list)
-    diagnostics: list[Diagnostic] = field(default_factory=list)
-
-
-current_memory: ContextVar[MemoryInjection | None] = ContextVar(
-    "zeek_memory_injection", default=None
-)
 
 
 def memory_block(memories: list[Memory]) -> str:

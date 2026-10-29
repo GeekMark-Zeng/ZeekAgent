@@ -9,11 +9,11 @@ from typing import Any
 import httpx2
 from langchain_openai import OpenAIEmbeddings
 
-from zeekagent.application.credentials import CredentialService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import Provider, ProviderDefinition
 from zeekagent.domain.runs import Usage
 from zeekagent.integrations.provider_clients import provider_clients
+from zeekagent.modules.contracts.api.credentials import CredentialReader
 
 
 def token_count(value: Any) -> int | None:
@@ -92,7 +92,7 @@ class EmbeddingSession:
 class EmbeddingFactory:
     def __init__(
         self,
-        credentials: CredentialService,
+        credentials: CredentialReader,
         authorize: Callable[[Provider], Awaitable[None]],
         *,
         max_response_bytes: int,

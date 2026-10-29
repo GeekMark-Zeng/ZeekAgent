@@ -19,7 +19,6 @@ from langchain_core.outputs import ChatGenerationChunk
 from langchain_openai import AzureChatOpenAI, ChatOpenAI
 from pydantic import Field, SecretStr
 
-from zeekagent.application.credentials import CredentialService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.provider_integrations import validate_integration_protocol
@@ -27,6 +26,7 @@ from zeekagent.domain.providers import ModelBinding
 from zeekagent.integrations.model_capabilities import managed_model_metadata
 from zeekagent.integrations.provider_clients import provider_clients
 from zeekagent.integrations.threads import joined_thread
+from zeekagent.modules.contracts.api.credentials import CredentialReader
 
 ModelAuthorizer = Callable[[ModelBinding], Awaitable[None]]
 _initial_anthropic_usage: ContextVar[dict[str, Any] | None] = ContextVar(
@@ -127,7 +127,7 @@ def model_retry_middleware() -> ModelRetryMiddleware:
 class ModelFactory:
     def __init__(
         self,
-        credentials: CredentialService,
+        credentials: CredentialReader,
         authorize: ModelAuthorizer,
         *,
         transport: httpx2.AsyncBaseTransport | None = None,

@@ -1,8 +1,6 @@
 """Bind model output publication to checkpointed workflow delivery authority."""
 
 from collections.abc import Awaitable, Callable
-from contextvars import ContextVar
-from dataclasses import dataclass
 from typing import Any, Literal, NotRequired
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
@@ -11,22 +9,10 @@ from langchain_core.messages import AIMessage, SystemMessage
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.modules.contracts.api.observations import ModelStage as ModelStage
+from zeekagent.modules.contracts.api.observations import WorkflowStage as WorkflowStage
+from zeekagent.modules.contracts.api.observations import current_model_stage as current_model_stage
 from zeekagent.runtime.conversation_guidance import STRATEGY_GUIDANCE
-
-WorkflowStage = Literal["implementation", "verification", "repair", "delivery", "complete"]
-
-
-@dataclass(frozen=True)
-class ModelStage:
-    stage: WorkflowStage
-    run_id: str
-    generation: int
-    delivery_allowed: bool = False
-
-
-current_model_stage: ContextVar[ModelStage | None] = ContextVar(
-    "workflow_model_stage", default=None
-)
 
 
 class WorkflowStageState(AgentState[Any]):

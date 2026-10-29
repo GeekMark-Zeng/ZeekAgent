@@ -22,9 +22,12 @@ from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import CheckpointRef, Usage
 from zeekagent.domain.serialization import content_digest
 from zeekagent.integrations.provider_failures import provider_failure_diagnostic
+from zeekagent.modules.contracts.api.observations import (
+    ModelStage,
+    current_memory,
+    current_model_stage,
+)
 from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
-from zeekagent.runtime.delivery_stage import ModelStage, current_model_stage
-from zeekagent.runtime.memory_context import current_memory
 from zeekagent.runtime.model_contract_diagnostics import (
     output_completion_diagnostic,
     output_contract_diagnostic,

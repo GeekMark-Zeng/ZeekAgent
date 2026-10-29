@@ -15,9 +15,9 @@ from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import new_id
 from zeekagent.integrations.models import model_retry_middleware
+from zeekagent.modules.contracts.api.observations import current_memory
 from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.runtime.cleanup import complete_cleanup
-from zeekagent.runtime.memory_context import current_memory
 from zeekagent.runtime.model_fallback import open_run_models
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
