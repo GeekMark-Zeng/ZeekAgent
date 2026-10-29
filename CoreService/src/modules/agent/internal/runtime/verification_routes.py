@@ -90,8 +90,6 @@ def independent_reasons(
     reasons = required_independent_reasons(intent, before, after, changed)
     if submission.risks:
         reasons.append("sensitive_behavior")
-    if submission.remaining_uncertainties:
-        reasons.append("unresolved_uncertainty")
     original = {item.path for item in before.files}
     runtime = [path for path in changed if PurePosixPath(path).suffix.lower() not in PROSE_SUFFIXES]
     if runtime and not any(path in original for path in runtime):

@@ -22,20 +22,17 @@ class VerificationSubmission(StrictModel):
         "preserve existing required guarantees. Do not classify an unchanged historical "
         "coverage limitation as a new effect.",
     )
-    remaining_uncertainties: Annotated[
-        list[Annotated[str, Field(min_length=1, max_length=1024)]], Field(max_length=16)
-    ] = Field(
-        default_factory=list,
-        description="Unresolved evidence gaps for the current required outcome or affected "
-        "dependencies. Do not add unrequested browsers, devices or hypothetical future risks. "
-        "Record unchanged coverage limits in report.summary instead. Never omit a gap in an "
-        "actual user/project requirement to request primary verification.",
+    report: VerificationReport | None = Field(
+        default=None,
+        description="The single outcome contract: acceptance_items account for the current "
+        "required outcomes and affected dependencies. Actual missing evidence is blocked, never "
+        "passed; use the existing independent handoff instead of this tool in that case. "
+        "Unrequested, unchanged platform coverage limits belong in summary, not new requirements.",
     )
-    report: VerificationReport | None = None
 
     @model_validator(mode="after")
     def main_requires_outcome_evidence(self) -> Self:
-        if self.executor == "main" and (
+        if (
             self.report is None
             or self.report.status != "passed"
             or not self.report.acceptance_items

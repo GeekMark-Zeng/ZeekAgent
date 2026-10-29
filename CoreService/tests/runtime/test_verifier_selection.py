@@ -125,6 +125,21 @@ def test_main_proposal_must_account_for_actual_outcomes():
         VerificationSubmission.model_validate(value)
 
 
+def test_primary_evidence_has_one_outcome_contract_instead_of_a_second_free_text_verdict():
+    value = submission()
+    value["remaining_uncertainties"] = ["Other unrequested devices were not exercised."]
+    with pytest.raises(ValidationError, match="remaining_uncertainties"):
+        VerificationSubmission.model_validate(value)
+
+
+@pytest.mark.parametrize("status", ["failed", "blocked"])
+def test_unmet_required_outcomes_cannot_be_submitted_as_primary_evidence(status):
+    value = submission()
+    value["report"]["acceptance_items"][0]["status"] = status
+    with pytest.raises(ValidationError, match="passing report"):
+        VerificationSubmission.model_validate(value)
+
+
 def test_independent_verification_uses_the_existing_handoff_not_a_reporting_call():
     with pytest.raises(ValidationError):
         VerificationSubmission.model_validate(

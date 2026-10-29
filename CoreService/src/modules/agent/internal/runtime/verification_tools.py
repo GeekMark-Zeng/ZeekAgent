@@ -130,10 +130,10 @@ def register_verification_tools(tools: "FileToolMiddleware") -> None:
             name="submit_verification",
             args_schema=VerificationSubmission,
             description="Submit primary-agent outcome evidence for a bounded acceptance unit. "
-            "This tool is only for documentation, presentation or localized changes with no "
-            "remaining uncertainty; cite matching successful run_validation/run_browser receipts "
-            "for behavior. Rendered UI needs a passing browser assertion and screenshot in "
-            "the cited receipt. Judge uncertainty against the requested changed scope; "
+            "This tool is only for documentation, presentation or localized changes with all "
+            "required current outcomes verified; cite successful run_validation/run_browser "
+            "receipts for behavior. Rendered UI needs a passing browser assertion "
+            "and screenshot in the cited receipt. Judge uncertainty against the requested scope; "
             "unchanged, unrequested platform limits are coverage notes, not new blockers. "
             "For new features, design changes, sensitive behavior, "
             "explicit independent review or uncertain coverage, return a natural handoff instead: "
