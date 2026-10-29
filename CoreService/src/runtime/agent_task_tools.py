@@ -36,6 +36,7 @@ from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.task_executor import AgentAssignment, TaskExecutor
 from zeekagent.runtime.task_file_policy import helper_baseline, task_baseline
+from zeekagent.runtime.task_input_admission import require_selected_inputs
 from zeekagent.runtime.tool_contracts import create_runtime_tool
 
 
@@ -664,6 +665,7 @@ class AgentTaskTools:
                 if self.parent.files and not text_only_analysis(request)
                 else None
             )
+            await require_selected_inputs(self.parent, request, baseline)
             task = await self.coordinator.start(
                 call.logical_key,
                 request,
@@ -1025,6 +1027,7 @@ class AgentTaskTools:
         ):
             async with self.parent.file_lock:
                 baseline = await helper_baseline(self.parent)
+                await require_selected_inputs(self.parent, current.contract, baseline)
                 task = await self.coordinator.reply(
                     request.task_id,
                     request.expected_revision,

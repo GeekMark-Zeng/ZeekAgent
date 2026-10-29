@@ -23,6 +23,114 @@ from zeekagent.runtime.task_publication import (
 )
 
 
+@pytest.mark.parametrize("action", ["start", "resume"])
+@pytest.mark.parametrize("kind", ["file", "subtree"])
+async def test_readonly_task_rejects_an_empty_selected_snapshot_before_scheduling(
+    pipeline, action, kind
+):
+    parent = pipeline.parent
+    async with parent.journal.database.transaction() as transaction:
+        await reserve_paths(
+            transaction.connection, "paused-foreign-goal", parent.files.root, ["a.py"], "main"
+        )
+    async with parent.file_lock:
+        baseline = await task_baseline(parent)
+    tools = AgentTaskTools(
+        SimpleNamespace(
+            parent=parent,
+            configuration=parent.configuration,
+            driver=pipeline.driver,
+            capacity=asyncio.Semaphore(0),
+            event=AsyncMock(),
+        )
+    )
+    tools.coordinator.scheduling_enabled = False
+    tools.coordinator.allow_verification = True
+    contract = {
+        "title": "Inspect the protected input",
+        "purpose": "verification",
+        "task": "Review the selected immutable source without changing it.",
+        "read_paths": [{"kind": kind, "path": "a.py"}],
+        "acceptance_criteria": ["Return findings supported by the selected source."],
+    }
+    previous = None
+    if action == "resume":
+        previous = await tools.repository.create(
+            "existing-review",
+            AgentTaskContract.model_validate(contract),
+            parent.run.id,
+            parent.run.generation,
+            baseline_snapshot_id=baseline,
+        )
+        previous = await tools.repository.change(previous.id, previous.revision, status="cancelled")
+    try:
+        with pytest.raises(ServiceError) as failure:
+            if previous is None:
+                await tools.start(FileMutationCall("missing-input-review"), contract)
+            else:
+                await tools.reply(
+                    FileMutationCall("resume-missing-input-review"),
+                    {
+                        "task_id": previous.id,
+                        "expected_revision": previous.revision,
+                        "action": "resume",
+                    },
+                )
+        assert failure.value.code == ErrorCode.DEPENDENCY_CONFLICT
+        assert failure.value.details["reason"] == "task_read_inputs_unavailable"
+        assert failure.value.details["read_paths"] == contract["read_paths"]
+        assert failure.value.details["baseline_snapshot_id"]
+        if previous is None:
+            assert not await tools.repository.list()
+        else:
+            assert await tools.repository.get(previous.id) == previous
+        assert (parent.files.root / "a.py").read_bytes() == b"a = 0\n"
+    finally:
+        await tools.coordinator.close(cancelled=True)
+
+
+@pytest.mark.parametrize("selection", ["partial", "empty_directory"])
+async def test_readonly_task_retains_valid_partial_or_empty_directory_read_scopes(
+    pipeline, selection
+):
+    parent = pipeline.parent
+    (parent.files.root / "empty").mkdir()
+    targets = (
+        [{"kind": "subtree", "path": "empty"}]
+        if selection == "empty_directory"
+        else [{"kind": "file", "path": path} for path in ["a.py", "optional.txt"]]
+    )
+    tools = AgentTaskTools(
+        SimpleNamespace(
+            parent=parent,
+            configuration=parent.configuration,
+            driver=pipeline.driver,
+            capacity=asyncio.Semaphore(0),
+            event=AsyncMock(),
+        )
+    )
+    tools.coordinator.scheduling_enabled = False
+    tools.coordinator.allow_verification = True
+    try:
+        started = await tools.start(
+            FileMutationCall("valid-read-scope"),
+            {
+                "title": "Inspect available inputs",
+                "purpose": "verification",
+                "task": "Inspect the selected inputs and report any limits.",
+                "read_paths": targets,
+                "acceptance_criteria": ["Return observations of the available input scope."],
+            },
+        )
+        task = await tools.repository.get(started["task_id"])
+        assert task.status == "queued"
+        assert task.contract.read_paths is not None
+        assert [target.model_dump() for target in task.contract.read_paths] == targets
+        assert (parent.files.root / "a.py").read_bytes() == b"a = 0\n"
+    finally:
+        await tools.coordinator.close(cancelled=True)
+
+
 @pytest.mark.parametrize("capabilities", [[], ["file_read"]])
 async def test_text_only_task_can_start_and_resume_without_an_unrelated_file_baseline(
     pipeline, capabilities
