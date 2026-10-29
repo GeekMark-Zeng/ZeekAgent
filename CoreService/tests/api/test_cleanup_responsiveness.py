@@ -8,8 +8,11 @@ from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
 from tests.api.test_forks import record
 from tests.api.test_resource_lifecycle import finish_delete, remove, seed
-from zeekagent.persistence.conversation_tables import message_versions, messages
-from zeekagent.persistence.search import search_tokens
+from zeekagent.modules.storage.internal.persistence.conversation_tables import (
+    message_versions,
+    messages,
+)
+from zeekagent.modules.storage.internal.persistence.search import search_tokens
 
 
 async def test_cleanup_status_and_health_remain_readable_during_reclamation(app, client):

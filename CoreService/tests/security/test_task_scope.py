@@ -10,7 +10,10 @@ from zeekagent.domain.task_constraints import (
     TaskRestriction,
     WriteScope,
 )
-from zeekagent.persistence.task_scope_admission import TaskScopeDenied, check_file
+from zeekagent.modules.storage.internal.persistence.task_scope_admission import (
+    TaskScopeDenied,
+    check_file,
+)
 
 
 def restricted():

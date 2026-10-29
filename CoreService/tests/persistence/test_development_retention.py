@@ -4,11 +4,11 @@ from langgraph.checkpoint.base import empty_checkpoint
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.checkpoint_retention import CheckpointRetention
 from zeekagent.domain.agent_tasks import AgentTaskContract
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.checkpoint_retention import pin_task_checkpoint
-from zeekagent.persistence.development_repository import (
+from zeekagent.modules.service.internal.application.checkpoint_retention import CheckpointRetention
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.checkpoint_retention import pin_task_checkpoint
+from zeekagent.modules.storage.internal.persistence.development_repository import (
     finish_development,
 )
 

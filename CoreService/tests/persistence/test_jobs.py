@@ -7,11 +7,11 @@ from pydantic import ValidationError
 
 from tests.api.contracts import assert_design_schema
 from tests.persistence import test_transactions as fixtures
-from zeekagent.application.jobs import JobService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import ModelDiscoveryJobResult, ProviderTestJobResult
-from zeekagent.persistence.event_log import EventLog, EventScope
-from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
+from zeekagent.modules.service.internal.runtime.job_dispatcher import JobDispatcher, JobHandler
+from zeekagent.modules.storage.internal.application.jobs import JobService
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
 
 connections = fixtures.connections
 database = fixtures.database

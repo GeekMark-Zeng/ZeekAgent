@@ -9,16 +9,16 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import install_transport, workspace_session
-from zeekagent.application.agents import AgentService
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.fork_previews import ForkPreviewService
-from zeekagent.application.forks import ForkService
-from zeekagent.application.history import HistoryService
-from zeekagent.application.jobs import JobService
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.forks import ForkCreate, ForkPreviewCreate
 from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.application.workspace_files import WorkspaceFileService
+from zeekagent.modules.service.internal.application.fork_previews import ForkPreviewService
+from zeekagent.modules.service.internal.application.forks import ForkService
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.application.jobs import JobService
 
 
 @pytest.mark.parametrize("git", [False, True])

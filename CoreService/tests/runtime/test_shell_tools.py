@@ -14,15 +14,15 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, tool_stream, workspace_session
-from zeekagent.application.agents import AgentService
-from zeekagent.application.approvals import ApprovalService
-from zeekagent.application.memories import MemoryService
-from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.domain.agents import AgentCreate
 from zeekagent.domain.approvals import ApprovalDecision
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import RunCancel
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.execution.internal.application.approvals import ApprovalService
+from zeekagent.modules.memory.internal.application.memories import MemoryService
 
 
 def python_command(code):

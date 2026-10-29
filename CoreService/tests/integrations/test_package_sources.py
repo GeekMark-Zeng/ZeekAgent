@@ -11,8 +11,10 @@ from zeekagent.domain.installations import (
     InstallationSettings,
     LocalSource,
 )
-from zeekagent.integrations.package_files import archive_files
-from zeekagent.integrations.package_sources import capture_source
+from zeekagent.modules.capabilities.files.internal.integrations.package_files import archive_files
+from zeekagent.modules.capabilities.files.internal.integrations.package_sources import (
+    capture_source,
+)
 
 
 async def no_artifact(identifier):

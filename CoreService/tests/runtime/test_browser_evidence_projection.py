@@ -3,7 +3,7 @@
 import copy
 import json
 
-from zeekagent.runtime.browser_evidence import project_browser_report
+from zeekagent.modules.execution.internal.runtime.browser_evidence import project_browser_report
 
 
 def report():

@@ -12,13 +12,16 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import messages, tool_stream, workspace_session
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.run_continuations import RunContinuationService
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.run_resume import RunResume
 from zeekagent.domain.runs import RunInputCreate
-from zeekagent.integrations.models import ModelFactory, transient_model_error
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.capabilities.models.internal.integrations.models import (
+    ModelFactory,
+    transient_model_error,
+)
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 def fail_then_resume(execution, monkeypatch, *, write=False):
@@ -53,7 +56,7 @@ def fail_then_resume(execution, monkeypatch, *, write=False):
         credentials, authorize, transport=httpx2.MockTransport(respond)
     )
     monkeypatch.setattr(
-        "zeekagent.runtime.driver.model_retry_middleware",
+        "zeekagent.modules.agent.internal.runtime.driver.model_retry_middleware",
         lambda: ModelRetryMiddleware(
             max_retries=0, retry_on=transient_model_error, on_failure="error"
         ),
@@ -71,7 +74,7 @@ def continuation(run):
 
 
 async def test_resumed_failure_retains_latest_reason_in_run_and_snapshot(execution, monkeypatch):
-    from zeekagent.application.run_snapshots import RunSnapshotService
+    from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
 
     runs, driver, session, *_ = execution
     state = fail_then_resume(execution, monkeypatch)

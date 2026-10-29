@@ -9,11 +9,11 @@ import pytest
 from tests.api.contracts import assert_design_schema
 from tests.api.test_events import app as app
 from tests.api.test_events import request, seed_run
-from zeekagent.application.run_inputs import RunInputService
-from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.domain.resources import UserInput
 from zeekagent.domain.runs import RunInputCreate
 from zeekagent.domain.serialization import utc_now
+from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
 
 def input_text(value="Please use the public API."):
@@ -164,7 +164,8 @@ async def test_steering_uses_acceptance_order_after_clock_reversal_and_event_exp
     for index, text in enumerate(["First instruction", "Second instruction"]):
         instant = now - timedelta(hours=index)
         monkeypatch.setattr(
-            "zeekagent.application.run_inputs.utc_now", lambda instant=instant: instant
+            "zeekagent.modules.execution.internal.application.run_inputs.utc_now",
+            lambda instant=instant: instant,
         )
         current = await app.state.runs.get(run.id)
         item = await inputs.submit(

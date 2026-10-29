@@ -5,7 +5,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from zeekagent.application.evaluation_metrics import evaluate_run
+from zeekagent.modules.storage.internal.application.evaluation_metrics import evaluate_run
 
 
 def main() -> None:

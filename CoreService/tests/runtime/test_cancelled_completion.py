@@ -14,11 +14,11 @@ from tests.runtime.test_file_mutations import effect_rows
 from tests.runtime.test_file_tools import messages, tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_run_continuation import continuation
-from zeekagent.application.run_collections import RunCollectionService
-from zeekagent.application.run_continuations import RunContinuationService
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import RunCancel, RunInputCreate
+from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
 
 async def cancelled_answer(execution, monkeypatch, tmp_path, answer):
@@ -49,11 +49,12 @@ async def cancelled_answer(execution, monkeypatch, tmp_path, answer):
     # Reproduce a retained checkpoint from before explicit completion enforcement.
     with monkeypatch.context() as original_runtime:
         original_runtime.setattr(
-            "zeekagent.runtime.user_decisions.UserDecisionMiddleware",
+            "zeekagent.modules.execution.api.user_decisions.UserDecisionMiddleware",
             lambda *args: AgentMiddleware(),
         )
         original_runtime.setattr(
-            "zeekagent.runtime.user_decisions.latest_completion", no_completion
+            "zeekagent.modules.execution.api.user_decisions.latest_completion",
+            no_completion,
         )
         initial = await accept(runs, session)
         await driver.execute(await runs.claim("ask"))

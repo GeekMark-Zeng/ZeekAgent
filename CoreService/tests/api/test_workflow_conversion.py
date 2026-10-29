@@ -13,8 +13,8 @@ from sqlalchemy import func, select
 from tests.api.contracts import assert_design_schema
 from tests.api.test_events import app as app
 from zeekagent.config import AppSettings
-from zeekagent.persistence.job_tables import jobs
-from zeekagent.persistence.run_tables import runs
+from zeekagent.modules.storage.internal.persistence.job_tables import jobs
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
 
 
 @pytest.fixture
@@ -174,7 +174,9 @@ async def test_conversation_inference_is_not_faked(client):
 
 
 async def test_document_parsing_does_not_block_health_requests(client, document, monkeypatch):
-    from zeekagent.application import workflow_conversion
+    from zeekagent.modules.execution.internal.application import (
+        workflow_conversion as workflow_conversion,
+    )
 
     started, release = Event(), Event()
     original = workflow_conversion.parse_yaml

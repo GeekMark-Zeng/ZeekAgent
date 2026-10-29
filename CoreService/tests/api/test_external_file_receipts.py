@@ -14,10 +14,10 @@ from tests.api.test_external_writes import write_turn
 from tests.api.test_operation_receipts import resolve_receipt
 from tests.api.test_operations import evidence
 from tests.api.test_run_execution import wait_status
-from zeekagent.application.operations import OperationService
-from zeekagent.persistence.artifact_tables import artifacts
-from zeekagent.persistence.blobs import content_digest
-from zeekagent.persistence.operation_tables import retention_pins
+from zeekagent.modules.execution.internal.application.operations import OperationService
+from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
 
 @pytest.fixture

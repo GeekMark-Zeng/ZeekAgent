@@ -5,9 +5,9 @@ from sqlalchemy import insert
 
 from tests.api.test_memories import remember
 from tests.api.test_semantic_memories import semantic as semantic
-from zeekagent.application.semantic_writes import PREFIX
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.persistence.tables import service_meta
+from zeekagent.modules.storage.internal.application.semantic_writes import PREFIX
+from zeekagent.modules.storage.internal.persistence.tables import service_meta
 
 
 async def test_corrupted_index_recovery_metadata_cannot_delete_authoritative_memory(semantic):

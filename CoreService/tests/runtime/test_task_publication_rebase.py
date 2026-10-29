@@ -6,10 +6,13 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import architecture
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from zeekagent.domain.errors import ServiceError
-from zeekagent.persistence.workspace_git import CaptureControl
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.runtime.task_publication import freeze_delivery, publish_task_changes
-from zeekagent.runtime.task_workspace import prepare_task_workspace
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.task_publication import (
+    freeze_delivery,
+    publish_task_changes,
+)
+from zeekagent.modules.agent.internal.runtime.task_workspace import prepare_task_workspace
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
 
 
 async def test_rebased_candidate_requires_its_original_owner_to_resolve_changed_inputs(pipeline):

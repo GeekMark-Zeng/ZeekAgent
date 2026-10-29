@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from tests.integrations.test_models import binding
 from zeekagent.domain.model_budgets import OutputBudgetPolicy
-from zeekagent.runtime.output_budget import OutputBudgetMiddleware
+from zeekagent.modules.execution.internal.runtime.output_budget import OutputBudgetMiddleware
 
 
 @pytest.mark.parametrize("tool", ["get_agent_tasks", "reply_agent_task", "accept_module_delivery"])

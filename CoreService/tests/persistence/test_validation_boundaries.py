@@ -8,7 +8,9 @@ import pytest
 from zeekagent.domain.operations import ExecutionContext, Operation
 from zeekagent.domain.processes import Process
 from zeekagent.domain.serialization import content_digest, utc_now
-from zeekagent.persistence.validation_boundaries import isolated_workspace_operations
+from zeekagent.modules.storage.internal.persistence.validation_boundaries import (
+    isolated_workspace_operations,
+)
 
 
 @pytest.mark.parametrize(

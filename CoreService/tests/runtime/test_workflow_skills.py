@@ -10,12 +10,12 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_workflow_agents import ResultState, prepare
-from zeekagent.application.agents import AgentService
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.skills import SkillService
-from zeekagent.application.workflow_skills import freeze_skill
 from zeekagent.domain.agents import AgentCreate
 from zeekagent.domain.skills import SkillCreate, SkillPatch
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.execution.internal.application.skills import SkillService
+from zeekagent.modules.execution.internal.application.workflow_skills import freeze_skill
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
 
 
 @pytest.mark.parametrize("disabled", [False, True])

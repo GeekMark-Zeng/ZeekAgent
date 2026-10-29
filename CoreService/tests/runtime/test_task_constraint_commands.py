@@ -10,9 +10,11 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import json_stream, with_steering
 from tests.runtime.test_task_constraints import is_scope_request, scope_decision
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.runs import RunInputCreate, TurnCreate
-from zeekagent.integrations.native_process import ProcessResult
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    ProcessResult,
+)
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
 
 @pytest.mark.parametrize("tighten_before_publication", [False, True])
@@ -22,7 +24,7 @@ async def test_partial_scope_requires_isolation_and_checks_latest_publication_sc
     monkeypatch,
     tighten_before_publication,
 ):
-    import zeekagent.runtime.scoped_commands as module
+    import zeekagent.modules.agent.internal.runtime.scoped_commands as module
 
     runs, driver, *_ = execution
     root = tmp_path / "project"
@@ -75,7 +77,9 @@ async def test_partial_scope_requires_isolation_and_checks_latest_publication_sc
                     )
                 )
                 if analyses == 1
-                else json_stream(with_steering(payload, scope_decision(evidence="Do not modify files.")))
+                else json_stream(
+                    with_steering(payload, scope_decision(evidence="Do not modify files."))
+                )
             )
         calls += 1
         if calls == 1:

@@ -4,12 +4,16 @@ import asyncio
 from types import SimpleNamespace
 
 from zeekagent.domain.agent_tasks import AgentTaskContract
-from zeekagent.persistence.file_ownership import activate_files, claim_files, settle_files
-from zeekagent.persistence.workspace_git import CaptureControl
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.runtime.task_bindings import prepare_binding
-from zeekagent.runtime.task_publication import freeze_delivery
-from zeekagent.runtime.task_workspace import TaskWorkspace
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.task_bindings import prepare_binding
+from zeekagent.modules.agent.internal.runtime.task_publication import freeze_delivery
+from zeekagent.modules.agent.internal.runtime.task_workspace import TaskWorkspace
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.storage.internal.persistence.file_ownership import (
+    activate_files,
+    claim_files,
+    settle_files,
+)
 
 
 async def candidate(pipeline, path, **contract_updates):

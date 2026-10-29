@@ -97,10 +97,10 @@ Provider删除检查当前配置默认值、会话模型引用、Agent绑定、�
 |---|---|
 | [provider_integrations.json](../../../CoreService/src/data/provider_integrations.json) | 83项权威接入目录 |
 | [providers.py](../../../CoreService/src/domain/providers.py) | 执行Profile与发现资料 |
-| [runtime.py](../../../CoreService/src/configuration/runtime.py) | Run模型及依赖冻结 |
-| [credentials.py](../../../CoreService/src/application/credentials.py) | 凭据解析、缺失与撤销 |
-| [provider_dependencies.py](../../../CoreService/src/application/provider_dependencies.py) | 删除引用检查 |
-| [provider_failures.py](../../../CoreService/src/integrations/provider_failures.py) | 安全错误分类 |
+| [runtime.py](../../../CoreService/src/modules/execution/internal/configuration/runtime.py) | Run模型及依赖冻结 |
+| [credentials.py](../../../CoreService/src/modules/execution/internal/application/credentials.py) | 凭据解析、缺失与撤销 |
+| [provider_dependencies.py](../../../CoreService/src/modules/execution/internal/application/provider_dependencies.py) | 删除引用检查 |
+| [provider_failures.py](../../../CoreService/src/modules/capabilities/models/internal/integrations/provider_failures.py) | 安全错误分类 |
 
 真实SDK进程加模拟HTTP只证明适配链，不能写成供应商真实账号通过。Apple需受支持macOS/AppleSilicon/系统模型；Windows成功也不等于所有Linux/macOS锁、云身份、Docker或包装sidecar实机通过。真实端点、部署、费用/配额和模型版本见[账号验收矩阵](../../archive/verification/provider-acceptance.md)、[人工验收](../../archive/verification/core-service/user-acceptance.md)。本次文档整理没有调用真实付费模型。
 

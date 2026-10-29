@@ -8,7 +8,9 @@ from tests.integrations.test_container_process import FakeEngine
 from zeekagent.domain.container_network import NetworkTarget
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.sandbox import SandboxSettings
-from zeekagent.integrations.container_process import ContainerExecutor
+from zeekagent.modules.capabilities.processes.internal.integrations.container_process import (
+    ContainerExecutor,
+)
 
 
 @pytest.mark.parametrize("running", [False, True])
@@ -32,7 +34,10 @@ async def test_proxy_eof_fails_only_a_still_running_container(tmp_path, monkeypa
         async def close(self):
             self.closed = True
 
-    monkeypatch.setattr("zeekagent.integrations.container_process.EgressBridge", EndedProxy)
+    monkeypatch.setattr(
+        "zeekagent.modules.capabilities.processes.internal.integrations.container_process.EgressBridge",
+        EndedProxy,
+    )
     settings = SandboxSettings(enabled=True, image="sha256:" + "a" * 64)
 
     async def authorize(target):

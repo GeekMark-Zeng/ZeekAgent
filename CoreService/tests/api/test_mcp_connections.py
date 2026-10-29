@@ -10,9 +10,9 @@ from fastmcp import FastMCP
 from tests.api.contracts import assert_design_schema
 from tests.api.test_approvals import decide
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
-from zeekagent.application.job_approvals import JobSuspended
 from zeekagent.config import AppSettings
+from zeekagent.modules.execution.internal.application.job_approvals import JobSuspended
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @pytest.fixture

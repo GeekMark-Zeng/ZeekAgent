@@ -13,9 +13,9 @@ from zeekagent.domain.verification import (
     VerificationReport,
     VerificationSettings,
 )
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.runtime.verification_reuse import reusable_processes
-from zeekagent.runtime.verification_stage import VerificationStage
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
 
 
 async def reviewed_task(execution, tmp_path, monkeypatch):
@@ -95,7 +95,9 @@ async def test_final_assignment_keeps_prior_coverage_separate_from_its_own_outco
 async def test_retained_verification_does_not_offer_unproven_or_truncated_judgments(
     execution, tmp_path, monkeypatch, invalid
 ):
-    from zeekagent.runtime.verification_handoff import retained_verification_reports
+    from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+        retained_verification_reports,
+    )
 
     parent, snapshot, identifier, repository, task, report = await reviewed_task(
         execution, tmp_path, monkeypatch

@@ -11,8 +11,8 @@ from tests.api.test_workflow_conversion import document as document
 from tests.api.test_workflows import create
 from tests.persistence.test_workflow_versions import approval_document as approval_document
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @pytest.fixture

@@ -214,11 +214,11 @@ SDK 仍由随包 Python 入口执行，宿主只接受目录中的 integration I
 | SDK Python 入口 | 安装业务尽量原样复用 | 纳入新监督入口的取消、父进程退出和日志处理 |
 | 运行时装配与测试 | 必须适配 | 资源路径、入口、启动协议及安装后运行时完整性验证 |
 
-现有 `LocalAccessMiddleware` 接受符合本机规则且没有非法 Origin 的宿主请求。新宿主不透传 renderer 提供的任意 Origin/Host；无需把 `allowed_origins` 改为通配符，也无需新增公开停服或执行命令 API。相关源码见 [middleware.py](../../../CoreService/src/api/middleware.py)。
+现有 `LocalAccessMiddleware` 接受符合本机规则且没有非法 Origin 的宿主请求。新宿主不透传 renderer 提供的任意 Origin/Host；无需把 `allowed_origins` 改为通配符，也无需新增公开停服或执行命令 API。相关源码见 [middleware.py](../../../CoreService/src/modules/service/internal/api/middleware.py)。
 
 ### 6.2 替代 Rust 启动器的进程监督
 
-目标采用随包 Python 监督入口，由 Electron 通过固定路径和参数启动。监督入口只允许服务启动或已声明 SDK 操作，不接收任意脚本路径。Python 依赖现有 `pywin32`；[WindowsJob](../../../CoreService/src/integrations/windows_job.py) 可作为基础，但不能仅复用类名就认定生命周期等价。
+目标采用随包 Python 监督入口，由 Electron 通过固定路径和参数启动。监督入口只允许服务启动或已声明 SDK 操作，不接收任意脚本路径。Python 依赖现有 `pywin32`；[WindowsJob](../../../CoreService/src/modules/capabilities/processes/internal/integrations/windows_job.py) 可作为基础，但不能仅复用类名就认定生命周期等价。
 
 Windows 监督入口持有不可继承的 Job Object 句柄，并在目标进程开始执行实际服务或安装逻辑前，将其纳入受控 Job。实施时验证挂起启动、绑定再恢复或具有同等保证的顺序，消除子进程在加入 Job 前派生失控进程的窗口。监督进程异常退出时，最后一个 Job 句柄关闭必须收束所属进程树。[Windows Job Object 语义](https://learn.microsoft.com/windows/win32/procthread/job-objects)
 
@@ -246,7 +246,7 @@ Electron 与监督入口之间保持私有控制通道。服务控制与 SDK 模
 
 继续沿用同一 CoreService 数据库和锁定 Python 依赖。单独启动 CoreService、external 连接、CLI 和 SDK 管理不应依赖 Electron 已安装。监督入口可以保留在 `StudioClient/sidecar/`，必要的通用 Job 支持才进入 CoreService；不要把桌面协议加入服务业务模型。
 
-服务主密钥仍通过系统 keyring 的 `ZeekAgent.CoreService` 身份访问，保留数据库中的密钥引用；不转存到 Electron localStorage 或以明文导出。迁移验收应确认已有凭据可用，而不记录实际密钥内容。[系统密钥实现](../../../CoreService/src/security/keyring.py)
+服务主密钥仍通过系统 keyring 的 `ZeekAgent.CoreService` 身份访问，保留数据库中的密钥引用；不转存到 Electron localStorage 或以明文导出。迁移验收应确认已有凭据可用，而不记录实际密钥内容。[系统密钥实现](../../../CoreService/src/modules/execution/internal/security/keyring.py)
 
 ## 7 数据目录与客户端状态接续
 

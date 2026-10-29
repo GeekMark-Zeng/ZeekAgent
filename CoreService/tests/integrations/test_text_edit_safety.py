@@ -5,11 +5,11 @@ from pydantic import ValidationError
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_tools import BatchedEditFileInput
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.integrations.file_writes import FileWrites
-from zeekagent.persistence.blobs import BlobStore, content_digest
-from zeekagent.persistence.file_snapshots import SnapshotContentStore
-from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.files.internal.integrations.file_writes import FileWrites
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.storage.internal.persistence.blobs import BlobStore, content_digest
+from zeekagent.modules.storage.internal.persistence.file_snapshots import SnapshotContentStore
 
 
 @pytest.fixture

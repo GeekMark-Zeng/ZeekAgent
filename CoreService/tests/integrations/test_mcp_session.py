@@ -17,7 +17,7 @@ from langgraph.types import Command
 from mcp.types import ElicitRequest, ElicitRequestFormParams, InputRequiredResult
 
 from zeekagent.domain.errors import ServiceError
-from zeekagent.integrations.mcp_session import McpSession
+from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_session import McpSession
 
 
 async def test_owned_adapter_handles_calls_from_distinct_tasks_without_reopening():

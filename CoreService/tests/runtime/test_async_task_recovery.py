@@ -12,12 +12,12 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from zeekagent.domain.runs import RunCancel
-from zeekagent.persistence.agent_task_leases import TaskLeaseStore
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.execution_repository import get_invocation
-from zeekagent.persistence.operation_tables import operations
-from zeekagent.runtime.dispatcher import RunDispatcher
-from zeekagent.runtime.driver import RunDriver
+from zeekagent.modules.agent.internal.runtime.driver import RunDriver
+from zeekagent.modules.service.internal.runtime.dispatcher import RunDispatcher
+from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.execution_repository import get_invocation
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 
 
 async def test_restart_retains_child_write_then_resumed_main_dispatches_another_original_task(

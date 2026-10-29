@@ -7,8 +7,12 @@ import openai
 import pytest
 from langchain_core.exceptions import ModelAPIError
 
-from zeekagent.integrations.provider_failures import provider_failure_diagnostic
-from zeekagent.integrations.sdk_error_details import safe_error_details
+from zeekagent.modules.capabilities.models.internal.integrations.provider_failures import (
+    provider_failure_diagnostic,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_error_details import (
+    safe_error_details,
+)
 
 
 def rejected(body):

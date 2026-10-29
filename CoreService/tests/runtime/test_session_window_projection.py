@@ -4,13 +4,15 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.context_window import SessionContextWindowService
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.serialization import content_digest
-from zeekagent.runtime.context_limits import estimate_input
+from zeekagent.modules.context.internal.application.context_window import (
+    SessionContextWindowService,
+)
+from zeekagent.modules.contracts.internal.runtime.context_limits import estimate_input
+from zeekagent.modules.storage.internal.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 async def test_final_request_and_child_history_do_not_shrink_or_inflate_window(execution):

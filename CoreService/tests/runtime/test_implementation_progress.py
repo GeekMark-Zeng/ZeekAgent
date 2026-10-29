@@ -12,8 +12,8 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream
-from zeekagent.application.run_collections import RunCollectionService
 from zeekagent.domain.runs import TurnCreate
+from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
 
 
 async def test_unchanged_read_loop_warns_then_waits_for_guidance_instead_of_claiming_completion(
@@ -51,9 +51,11 @@ async def test_unchanged_read_loop_warns_then_waits_for_guidance_instead_of_clai
     )
     assert "same tool calls" in questions.items[0]["prompt"]
     assert not any(phase.phase == "execute" and phase.status == "completed" for phase in run.phases)
-    from zeekagent.application.run_continuations import RunContinuationService
-    from zeekagent.application.run_inputs import RunInputService
     from zeekagent.domain.runs import RunInputCreate
+    from zeekagent.modules.agent.internal.application.run_continuations import (
+        RunContinuationService,
+    )
+    from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
     await RunInputService(runs.database).submit(
         run.id,
@@ -85,7 +87,9 @@ async def test_unchanged_read_loop_warns_then_waits_for_guidance_instead_of_clai
 async def test_progress_checkpoint_does_not_interrupt_new_evidence_effects_or_process_polling(
     progress,
 ):
-    from zeekagent.runtime.implementation_progress import ImplementationProgressMiddleware
+    from zeekagent.modules.agent.internal.runtime.implementation_progress import (
+        ImplementationProgressMiddleware,
+    )
 
     messages = [HumanMessage(content="Implement the task.")]
     for index in range(15):
@@ -127,7 +131,9 @@ async def test_progress_checkpoint_does_not_interrupt_new_evidence_effects_or_pr
 
 @pytest.mark.parametrize("period", [1, 2, 3])
 async def test_repeating_failed_edit_cycles_trigger_a_recovery_checkpoint(period):
-    from zeekagent.runtime.implementation_progress import ImplementationProgressMiddleware
+    from zeekagent.modules.agent.internal.runtime.implementation_progress import (
+        ImplementationProgressMiddleware,
+    )
 
     messages = [HumanMessage(content="Fix the implementation.")]
     for index in range(6 * period):

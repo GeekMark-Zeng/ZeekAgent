@@ -5,7 +5,7 @@ import json
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
-from zeekagent.runtime.tool_previews import project_tool_previews
+from zeekagent.modules.execution.internal.runtime.tool_previews import project_tool_previews
 
 
 async def test_long_tool_output_is_projected_with_exact_prefix_and_complete_artifact():

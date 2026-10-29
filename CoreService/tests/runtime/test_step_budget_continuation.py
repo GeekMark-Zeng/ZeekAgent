@@ -10,15 +10,17 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_run_continuation import continuation
-from zeekagent.application.execution_reads import ExecutionReads
-from zeekagent.application.run_continuations import RunContinuationService
-from zeekagent.persistence.event_log import EventLog, EventScope
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
 
 
 async def test_step_fuse_pauses_with_a_reason_and_resume_does_not_repeat_a_write(
     execution, tmp_path, monkeypatch
 ):
-    monkeypatch.setattr("zeekagent.runtime.graph_budgets.AGENT_STEP_LIMIT", 16)
+    monkeypatch.setattr(
+        "zeekagent.modules.execution.internal.runtime.graph_budgets.AGENT_STEP_LIMIT", 16
+    )
     runs, driver, *_ = execution
     root = tmp_path / "project"
     session = await workspace_session(execution, root)
@@ -82,10 +84,10 @@ async def test_step_fuse_pauses_with_a_reason_and_resume_does_not_repeat_a_write
 
 
 async def test_specialist_step_exhaustion_returns_saved_error_to_the_parent(execution, monkeypatch):
-    import zeekagent.runtime.graph_budgets as budgets
+    import zeekagent.modules.execution.internal.runtime.graph_budgets as budgets
 
     monkeypatch.setattr(
-        "zeekagent.runtime.agent_invocation.agent_config",
+        "zeekagent.modules.agent.internal.runtime.agent_invocation.agent_config",
         lambda config=None: {**budgets.agent_config(config), "recursion_limit": 16},
     )
     runs, driver, session, *_ = execution

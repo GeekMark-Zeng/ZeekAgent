@@ -22,6 +22,6 @@ CoreService 是 Python 3.12 的本机单用户服务，以 HTTP/SSE 提供工作
 
 只有明确完成的阶段才能签发最终交付授权。无法完成必要验证时，最终结果简述限制及原因，不伪造成功，也不因单纯耗时过长自动暂停。单次工具超时、有界恢复和防止无限循环的保护仍保留。
 
-数据库格式由 `CoreService/src/persistence/database_schema.py` 定义，当前为 `current-10`；API 字段以[机器契约](../reference/api/openapi/openapi.json)为准。支持某项配置不代表所有服务商、操作系统和外部环境均已实测通过，验收方法见[验证要求](../verification/README.md)。
+数据库格式由 `CoreService/src/modules/storage/internal/persistence/database_schema.py` 定义，当前为 `current-10`；API 字段以[机器契约](../reference/api/openapi/openapi.json)为准。支持某项配置不代表所有服务商、操作系统和外部环境均已实测通过，验收方法见[验证要求](../verification/README.md)。
 
 进一步阅读：[执行设计](../design/architecture/agent-execution.md)、[执行实现](../implementation/core-service/single-execution.md)、[权限边界](../implementation/core-service/multi-agent-boundaries.md)。

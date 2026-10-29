@@ -3,7 +3,7 @@
 from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.resources import ContentBlock, Message
 from zeekagent.domain.serialization import content_digest, utc_now
-from zeekagent.runtime.context import ContextAssembler
+from zeekagent.modules.context.internal.runtime.context import ContextAssembler
 
 
 def message(identifier, role, turn, text="text", blocks=None):

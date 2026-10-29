@@ -13,12 +13,12 @@ from tests.api.test_agent_task_controls import assigned as assigned
 from tests.api.test_agent_task_controls import client as client
 from tests.api.test_agent_task_controls import headers, message
 from tests.compatibility.test_openapi_bundle import ENTRY, bundle, document
-from zeekagent.application.execution import ExecutionJournal
 from zeekagent.domain.subagent_events import SubagentEventPayload
-from zeekagent.persistence.agent_task_mailbox import AgentTaskMailbox
-from zeekagent.persistence.event_log import EventScope
-from zeekagent.persistence.tables import events
-from zeekagent.runtime.task_executor import TaskExecutor
+from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.persistence.agent_task_mailbox import AgentTaskMailbox
+from zeekagent.modules.storage.internal.persistence.event_log import EventScope
+from zeekagent.modules.storage.internal.persistence.tables import events
 
 
 def validator():

@@ -11,7 +11,9 @@ from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.serialization import utc_now
 from zeekagent.domain.workflow_resources import WorkflowDependencies, WorkflowVersion
 from zeekagent.domain.workflows import WorkflowDocument
-from zeekagent.runtime.workflow_capabilities import validate_workflow_capabilities
+from zeekagent.modules.execution.internal.runtime.workflow_capabilities import (
+    validate_workflow_capabilities,
+)
 
 
 async def test_deterministic_workflow_keeps_its_user_decision_boundary(approval_document):

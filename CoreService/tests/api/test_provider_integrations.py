@@ -13,13 +13,13 @@ from tests.api.contracts import assert_design_schema
 from tests.api.test_providers import create, definition, register_workspace, resolve
 from tests.api.test_providers import provider_service as provider_service
 from tests.integrations.test_models import STREAMS, binding
-from zeekagent.configuration.provider_identity import activation_digest
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.provider_integrations import builtin_integrations
 from zeekagent.domain.providers import ProviderDefinition
 from zeekagent.domain.serialization import content_digest
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.runtime.policy import ModelTargetPolicy
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.contracts.internal.configuration.provider_identity import activation_digest
+from zeekagent.modules.execution.internal.runtime.policy import ModelTargetPolicy
 from zeekagent.sdk_catalog import SDK_ADAPTERS
 
 AVAILABLE = [
@@ -48,7 +48,8 @@ async def test_builtin_catalog_covers_the_official_evidence_without_enabling_opt
     body = response.json()
     assert_design_schema("ProviderIntegrationCatalog", body)
     items = body["items"]
-    evidence = Path(__file__).parents[3] / "Docs/reference/providers"
+    # Archived discovery evidence remains the original provider coverage baseline.
+    evidence = Path(__file__).parents[3] / "Docs/archive/reference/providers"
     native = json.loads(
         re.search(
             r"```json\s*(.*?)\s*```",

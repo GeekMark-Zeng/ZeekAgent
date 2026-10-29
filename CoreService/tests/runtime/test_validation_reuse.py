@@ -5,15 +5,17 @@ from types import SimpleNamespace
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import install_transport, workspace_session
-from zeekagent.integrations.native_process import ProcessResult
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    ProcessResult,
+)
 
 
 async def validation_run(
     execution, tmp_path, monkeypatch, *, input_paths=None, command="check", commands=None
 ):
-    import zeekagent.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.runtime.validation_tools as module
 
     runs, driver, *_ = execution
     # Keep the explicit fixture input when the test base is inside an ignored checkout path.
@@ -91,7 +93,8 @@ async def test_main_validation_is_offered_without_rerunning_the_fixed_input(
     assert candidate["snapshot_digest"] == snapshot["digest"]
     assert candidate["exit_code"] == 0
     monkeypatch.setattr(
-        "zeekagent.runtime.verification_reuse.environment_digest", lambda argv: "changed-runtime"
+        "zeekagent.modules.agent.internal.runtime.verification_reuse.environment_digest",
+        lambda argv: "changed-runtime",
     )
     assert await reusable_processes(parent, snapshot) == {}
 

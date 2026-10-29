@@ -8,12 +8,12 @@ from fastapi.testclient import TestClient
 
 from tests.api.contracts import assert_design_schema
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
-from zeekagent.application.history import HistoryService
-from zeekagent.application.resources import ResourceService
 from zeekagent.config import AppSettings
 from zeekagent.domain.resources import ContentBlock, InputTextBlock, SessionCreate, UserInput
-from zeekagent.persistence.connections import Connections
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.connections import Connections
 
 
 def create_session(client: TestClient, key: str = "create-session", **overrides):

@@ -10,13 +10,15 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, resolve_file_scope, services
 from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_session_permissions import set_permission
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.file_mutations import FileMutationCall
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.processes import ShellInput
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.integrations.native_process import NativeExecutor
-from zeekagent.runtime.shell_tools import ShellTools, container_command
+from zeekagent.modules.agent.internal.runtime.shell_tools import ShellTools, container_command
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    NativeExecutor,
+)
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
 
 
 def test_container_program_uses_argv_without_host_resolution_or_shell():
@@ -28,7 +30,7 @@ def test_container_program_uses_argv_without_host_resolution_or_shell():
 async def test_selected_runtime_is_pinned_for_retry_and_receipt_replay(
     execution, tmp_path, monkeypatch, interrupt
 ):
-    import zeekagent.runtime.shell_tools as module
+    import zeekagent.modules.agent.internal.runtime.shell_tools as module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")

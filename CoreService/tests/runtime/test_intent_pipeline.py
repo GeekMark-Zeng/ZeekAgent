@@ -10,8 +10,8 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.runs import TurnCreate
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 def decision(intent="code_change", complexity="simple"):
@@ -220,9 +220,9 @@ async def test_zeekagent_rejects_unavailable_writer_before_intent(execution, tmp
 async def test_intent_model_configuration_and_frozen_run_protect_provider(execution):
     import yaml
 
-    from zeekagent.application.providers import ProviderService
     from zeekagent.domain.errors import ServiceError
     from zeekagent.domain.providers import ProviderCreate
+    from zeekagent.modules.execution.internal.application.providers import ProviderService
 
     runs, driver, session, _, path, document = execution
     providers = ProviderService(runs.database, driver.settings, driver.credentials)
@@ -272,10 +272,12 @@ async def test_disabling_pipeline_still_validates_the_scope_model(execution):
 
 
 async def test_discussion_answer_checks_new_scope_without_repeating_work(execution, tmp_path):
-    from zeekagent.application.run_collections import RunCollectionService
-    from zeekagent.application.run_continuations import RunContinuationService
-    from zeekagent.application.run_inputs import RunInputService
     from zeekagent.domain.runs import RunInputCreate
+    from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
+    from zeekagent.modules.agent.internal.application.run_continuations import (
+        RunContinuationService,
+    )
+    from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
     runs, driver, _, requests, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")

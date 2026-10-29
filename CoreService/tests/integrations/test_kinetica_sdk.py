@@ -13,7 +13,7 @@ from tests.integrations.test_contextual_sdk import selected_contextual
 from tests.integrations.test_models import credentials as credentials
 from tests.integrations.test_models import key_reference
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 
 pytestmark = pytest.mark.parametrize("common_sdk", ["chatkinetica"], indirect=True)
 

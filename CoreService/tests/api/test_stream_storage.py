@@ -6,13 +6,13 @@ from tests.api.test_events import seed_run
 from tests.api.test_execution import app as app
 from tests.api.test_execution import execution as execution
 from tests.api.test_execution import fragment
-from zeekagent.api.app import create_app
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.execution_recovery import ExecutionRecovery
-from zeekagent.application.history import HistoryService
-from zeekagent.application.message_streams import MessageStreams
-from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.config import AppSettings
+from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.service.internal.application.execution_recovery import ExecutionRecovery
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.application.message_streams import MessageStreams
 
 
 async def test_streaming_prefix_storage_is_bounded_by_the_final_message(execution):

@@ -7,25 +7,28 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.steering import TaskContractUpdate
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.agent_task_tables import agent_task_events, agent_tasks
-from zeekagent.persistence.development_tables import (
+from zeekagent.modules.agent.internal.runtime.agent_task_coordinator import AgentTaskCoordinator
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
+    agent_task_events,
+    agent_tasks,
+)
+from zeekagent.modules.storage.internal.persistence.development_tables import (
     development_file_reservations,
     developments,
 )
-from zeekagent.persistence.file_ownership import claim_files, records
-from zeekagent.persistence.file_ownership_tables import file_ownership
-from zeekagent.persistence.operation_tables import operations
-from zeekagent.persistence.process_tables import processes
-from zeekagent.persistence.transactions import Database
-from zeekagent.persistence.working_copy_tables import working_copies
-from zeekagent.runtime.agent_task_coordinator import AgentTaskCoordinator
-from zeekagent.runtime.agent_task_tools import AgentTaskTools
+from zeekagent.modules.storage.internal.persistence.file_ownership import claim_files, records
+from zeekagent.modules.storage.internal.persistence.file_ownership_tables import file_ownership
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
+from zeekagent.modules.storage.internal.persistence.process_tables import processes
+from zeekagent.modules.storage.internal.persistence.transactions import Database
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
 
 
 @pytest.fixture
@@ -235,7 +238,7 @@ async def test_service_verification_admission_accepts_readonly_contracts_and_den
     admission = AsyncMock(return_value=saved)
     monkeypatch.setattr(tools.coordinator, "start", admission)
     monkeypatch.setattr(
-        "zeekagent.runtime.task_bindings.prepare_binding",
+        "zeekagent.modules.agent.internal.runtime.task_bindings.prepare_binding",
         AsyncMock(return_value=SimpleNamespace(model_dump=lambda **kwargs: {})),
     )
     if allowed:
@@ -320,7 +323,7 @@ async def test_task_handle_replay_does_not_repeat_workspace_admission(
         ),
     )
     monkeypatch.setattr(
-        "zeekagent.runtime.task_bindings.prepare_binding",
+        "zeekagent.modules.agent.internal.runtime.task_bindings.prepare_binding",
         AsyncMock(return_value=SimpleNamespace(model_dump=lambda **kwargs: {})),
     )
     tools = AgentTaskTools(delegation)
@@ -329,8 +332,13 @@ async def test_task_handle_replay_does_not_repeat_workspace_admission(
             ErrorCode.OPERATION_RESULT_UNKNOWN, "An unrelated process needs reconciliation.", 409
         )
     )
-    monkeypatch.setattr("zeekagent.runtime.agent_task_tools.task_baseline", blocked_admission)
-    monkeypatch.setattr("zeekagent.runtime.agent_task_tools.helper_baseline", blocked_admission)
+    monkeypatch.setattr(
+        "zeekagent.modules.agent.internal.runtime.agent_task_tools.task_baseline", blocked_admission
+    )
+    monkeypatch.setattr(
+        "zeekagent.modules.agent.internal.runtime.agent_task_tools.helper_baseline",
+        blocked_admission,
+    )
     requested = original if request_kind != "mismatch" else contract("changed")
     call = FileMutationCall(logical_key="new-call" if request_kind == "new" else "same-call")
     if request_kind == "replay":
@@ -432,7 +440,8 @@ async def test_task_listing_preserves_creation_order_instead_of_random_identifie
 ):
     identifiers = iter(["task-z", "task-a", "task-m"])
     monkeypatch.setattr(
-        "zeekagent.persistence.agent_task_repository.new_id", lambda _: next(identifiers)
+        "zeekagent.modules.storage.internal.persistence.agent_task_repository.new_id",
+        lambda _: next(identifiers),
     )
     for name in ("oldest", "middle", "newest"):
         await repository.create(name, contract(name), "run-1", 1)

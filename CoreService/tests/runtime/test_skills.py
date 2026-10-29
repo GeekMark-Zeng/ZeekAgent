@@ -9,11 +9,11 @@ from tests.runtime.task_responses import settle_tasks
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import install_transport, messages
-from zeekagent.application.context_clear import ContextClearService
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.skills import SkillService
 from zeekagent.domain.contexts import ContextClear
 from zeekagent.domain.skills import SkillCreate, SkillPatch
+from zeekagent.modules.context.internal.application.context_clear import ContextClearService
+from zeekagent.modules.execution.internal.application.skills import SkillService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 async def create_skill(driver, name="example"):

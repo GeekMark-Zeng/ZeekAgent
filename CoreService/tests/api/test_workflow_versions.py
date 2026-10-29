@@ -15,7 +15,7 @@ from tests.api.test_workflow_conversion import document as document
 from tests.api.test_workflows import create
 from tests.persistence.test_workflow_versions import approval_document as approval_document
 from zeekagent.domain.workflow_resources import WorkflowVersionCreate
-from zeekagent.persistence.workflow_tables import workflow_versions
+from zeekagent.modules.storage.internal.persistence.workflow_tables import workflow_versions
 
 
 async def publish(client, resource, document, key="version", **fields):

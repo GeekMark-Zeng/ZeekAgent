@@ -14,10 +14,10 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from zeekagent.application.agents import AgentService
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.agents import AgentCreate
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 
 
 @pytest.mark.parametrize("previous_status", ["succeeded", "blocked", "cancelled"])

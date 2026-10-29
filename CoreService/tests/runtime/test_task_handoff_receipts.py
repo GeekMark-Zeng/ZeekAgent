@@ -10,10 +10,12 @@ from langgraph.types import interrupt
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.resources import ContentBlock
-from zeekagent.runtime.task_checkpoint_handoff import discard_pending_dispatch
+from zeekagent.modules.agent.internal.runtime.task_checkpoint_handoff import (
+    discard_pending_dispatch,
+)
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 class ReceiptState(TypedDict):

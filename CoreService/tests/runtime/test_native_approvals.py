@@ -11,8 +11,8 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_working_copies import create_session
 from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_file_tools import tool_stream
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @asynccontextmanager

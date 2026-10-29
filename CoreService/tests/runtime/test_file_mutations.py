@@ -10,22 +10,29 @@ from sqlalchemy import select
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import install_transport, messages, workspace_session
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.changesets import ChangeSetService
-from zeekagent.application.file_mutations import FileMutationService
-from zeekagent.application.jobs import JobService
-from zeekagent.application.operations import OperationService
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.changes import ChangeSetCreate
 from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.runs import RunCancel
 from zeekagent.domain.task_constraints import TaskConstraintProposal
-from zeekagent.integrations.file_writes import FileWrites
-from zeekagent.persistence.blobs import content_digest
-from zeekagent.persistence.operation_tables import operations, retention_pins
-from zeekagent.persistence.task_constraints import apply_proposal, read_scope, scope_id
-from zeekagent.persistence.working_copy_tables import file_snapshots
+from zeekagent.modules.capabilities.files.internal.integrations.file_writes import FileWrites
+from zeekagent.modules.execution.internal.application.changesets import ChangeSetService
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationService
+from zeekagent.modules.execution.internal.application.operations import OperationService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.application.workspace_files import WorkspaceFileService
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.jobs import JobService
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
+from zeekagent.modules.storage.internal.persistence.operation_tables import (
+    operations,
+    retention_pins,
+)
+from zeekagent.modules.storage.internal.persistence.task_constraints import (
+    apply_proposal,
+    read_scope,
+    scope_id,
+)
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
 
 async def services(execution, session):
@@ -62,7 +69,7 @@ async def effect_rows(runs, run_id):
         )
 
 
-@pytest.mark.parametrize("path", ['src/new.txt', '.plan/task.md'])
+@pytest.mark.parametrize("path", ["src/new.txt", ".plan/task.md"])
 async def test_native_write_saves_snapshots_and_updates_the_workspace(execution, tmp_path, path):
     runs, driver, *_ = execution
     original = tmp_path / "project"
@@ -205,8 +212,13 @@ async def test_file_effect_failure_is_quarantined_without_followup_model(
     assert row["status"] == "unknown"
     assert len(requests) == 1
     copy, _, _ = await services(execution, session)
-    assert (Path(copy.root_path) / "new.txt").read_text() == "written"
-    assert not (Path(copy.root_path) / "later.txt").exists()
+    expected = {"new.txt": "written", "later.txt": "must not run"}
+    started = row["normalized_action"]["arguments"]["path"]
+    assert started in expected
+    # Independent native tool calls may acquire the file lock in either order.
+    # Exactly the recorded unknown effect may exist; no other write may follow it.
+    assert (Path(copy.root_path) / started).read_text() == expected[started]
+    assert all(not (Path(copy.root_path) / name).exists() for name in expected if name != started)
 
 
 async def test_revocation_after_snapshot_still_prevents_dispatch(execution, tmp_path, monkeypatch):
@@ -217,7 +229,7 @@ async def test_revocation_after_snapshot_still_prevents_dispatch(execution, tmp_
     async def revoke(self, *args):
         value = await publish(self, *args)
         from tests.runtime.test_session_permissions import set_permission
-        from zeekagent.application.resources import ResourceService
+        from zeekagent.modules.execution.internal.application.resources import ResourceService
 
         await set_permission(ResourceService(runs.database), session, "workspace_readonly")
         return value
@@ -247,7 +259,7 @@ async def test_generated_ignored_file_remains_reviewable(execution, tmp_path, pa
     result = await changes.execute(lease)
     await jobs.finish(lease, "succeeded", result=result)
     async with runs.database.engine.connect() as connection:
-        from zeekagent.persistence.change_tables import change_files
+        from zeekagent.modules.storage.internal.persistence.change_tables import change_files
 
         files = list((await connection.execute(select(change_files.c.snapshot_json))).scalars())
     assert any(item["path"] == path and item["kind"] == "add" for item in files)
@@ -325,7 +337,7 @@ async def test_session_readonly_ceiling_applies_to_all_workspace_directories(exe
     runs, driver, _, _, path, config = execution
     session = await workspace_session(execution, tmp_path / "project")
     from tests.runtime.test_session_permissions import set_permission
-    from zeekagent.application.resources import ResourceService
+    from zeekagent.modules.execution.internal.application.resources import ResourceService
 
     await set_permission(ResourceService(runs.database), session, "workspace_readonly")
     install_transport(execution, [("write_file", {"path": ".plan/task.md", "content": "denied"})])

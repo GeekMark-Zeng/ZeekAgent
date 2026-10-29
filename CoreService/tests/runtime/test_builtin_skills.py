@@ -7,8 +7,11 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import install_transport
 from tests.runtime.test_skills import system_text
-from zeekagent.application.contexts import ContextService
-from zeekagent.configuration.skill_discovery import SkillRoot, discover_skills
+from zeekagent.modules.execution.internal.configuration.skill_discovery import (
+    SkillRoot,
+    discover_skills,
+)
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 NAMES = {
     "zeek-debugging",

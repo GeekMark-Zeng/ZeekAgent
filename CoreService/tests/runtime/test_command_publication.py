@@ -9,20 +9,23 @@ from sqlalchemy import select
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.file_mutations import FileMutationCall
-from zeekagent.application.file_snapshot_records import publish_snapshot
-from zeekagent.application.operations import OperationService
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.processes import Process
 from zeekagent.domain.resources import WorkspaceCreate
 from zeekagent.domain.serialization import utc_now
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.persistence.file_ownership import activate_files, claim_files
-from zeekagent.persistence.file_snapshots import SnapshotContentStore
-from zeekagent.persistence.operation_tables import operations
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
+from zeekagent.modules.execution.internal.application.operations import OperationService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.file_snapshot_records import publish_snapshot
+from zeekagent.modules.storage.internal.persistence.file_ownership import (
+    activate_files,
+    claim_files,
+)
+from zeekagent.modules.storage.internal.persistence.file_snapshots import SnapshotContentStore
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 
 
 @pytest.fixture
@@ -33,7 +36,11 @@ async def publication(execution, tmp_path):
     assert run.id == accepted.id
     database = runs.database
     from zeekagent.domain.task_constraints import TaskConstraintProposal
-    from zeekagent.persistence.task_constraints import apply_proposal, read_scope, scope_id
+    from zeekagent.modules.storage.internal.persistence.task_constraints import (
+        apply_proposal,
+        read_scope,
+        scope_id,
+    )
 
     # This fixture begins at command publication, after the initial user scope was resolved.
     async with database.transaction() as transaction:
@@ -169,7 +176,7 @@ async def publication(execution, tmp_path):
 
 
 async def publish(fixture, command, before, after, paths):
-    from zeekagent.runtime.command_publication import publish_command_changes
+    from zeekagent.modules.agent.internal.runtime.command_publication import publish_command_changes
 
     return await publish_command_changes(
         fixture.tools, fixture.call, fixture.copy, command, before, after, paths, fixture.authorize
@@ -272,7 +279,7 @@ async def test_completed_publication_reuses_receipt_without_overwriting_later_ch
 
 
 async def test_partial_apply_is_quarantined_and_never_blindly_replayed(publication, monkeypatch):
-    from zeekagent.runtime import publication_files
+    from zeekagent.modules.agent.internal.runtime import publication_files as publication_files
 
     f = publication
     operation, before, after = await f.command(

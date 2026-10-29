@@ -10,9 +10,9 @@ from tests.api.contracts import assert_design_schema
 from tests.api.test_workflow_conversion import app as app
 from tests.api.test_workflow_conversion import client as client
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @pytest.mark.parametrize(

@@ -22,7 +22,7 @@ from zeekagent.domain.resources import (
     Resource,
     _nonnullable_schema,
 )
-from zeekagent.security.permissions import PermissionLevel
+from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 
 class DelegationPolicy(StrictModel):

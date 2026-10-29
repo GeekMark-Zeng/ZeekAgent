@@ -6,14 +6,17 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from zeekagent.application.resources import ResourceService
 from zeekagent.config import AppSettings
-from zeekagent.configuration.files import read_document
-from zeekagent.configuration.model_selection import ModelPreference, ModelResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
 from zeekagent.domain.resources import WorkspaceCreate
-from zeekagent.persistence.connections import Connections
+from zeekagent.modules.capabilities.files.internal.configuration.files import read_document
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.configuration.model_selection import (
+    ModelPreference,
+    ModelResolver,
+)
+from zeekagent.modules.storage.internal.persistence.connections import Connections
 
 
 @pytest.mark.parametrize(

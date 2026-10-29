@@ -10,7 +10,7 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_run_execution import running_service as running_service
 from tests.api.test_session_delete_admission import paused_development, request_delete
 from zeekagent.domain.operations import ExecutionContext
-from zeekagent.persistence.development_repository import (
+from zeekagent.modules.storage.internal.persistence.development_repository import (
     activate_development_execution,
     admit_development,
 )
@@ -120,7 +120,7 @@ async def test_stop_is_idempotent_and_cancels_queued_session_jobs_only(app, clie
 
 
 async def test_running_job_remains_visible_until_its_worker_has_released(app, client):
-    from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
+    from zeekagent.modules.service.internal.runtime.job_dispatcher import JobDispatcher, JobHandler
 
     run = await pause(app)
     started, stopping, released = asyncio.Event(), asyncio.Event(), asyncio.Event()
@@ -213,7 +213,7 @@ async def test_stop_cancels_a_blocked_child_without_erasing_its_owned_files(app,
 
 
 async def test_stop_does_not_claim_a_leased_child_has_finished(app, client, tmp_path):
-    from zeekagent.persistence.agent_task_leases import TaskLeaseStore
+    from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
 
     run, repository, task, _ = await paused_development(app, tmp_path)
     task = await repository.change(task.id, task.revision, status="running")

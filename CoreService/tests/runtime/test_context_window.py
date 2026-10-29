@@ -15,11 +15,11 @@ from tests.runtime.test_context_overflow_fallback import fallback_service as fal
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ServiceError
-from zeekagent.runtime.context_limits import estimate_input
-from zeekagent.runtime.job_models import JobModelObserver
+from zeekagent.modules.contracts.internal.runtime.context_limits import estimate_input
+from zeekagent.modules.execution.internal.runtime.job_models import JobModelObserver
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @pytest.mark.parametrize("compatible", [True, False])
@@ -30,8 +30,10 @@ async def test_inflight_window_uses_only_compatible_plan_calibration(
     from tests.runtime.test_delegation import transport
     from tests.runtime.test_file_tools import tool_stream, workspace_session
     from tests.runtime.test_intent_pipeline import decision, json_stream
-    from zeekagent.application.context_window import SessionContextWindowService
-    from zeekagent.application.contexts import ContextService
+    from zeekagent.modules.context.internal.application.context_window import (
+        SessionContextWindowService,
+    )
+    from zeekagent.modules.storage.internal.application.contexts import ContextService
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
@@ -73,7 +75,7 @@ async def test_inflight_window_uses_only_compatible_plan_calibration(
         assert plan["error_margin_tokens"] == ceil(plan["input_tokens"] * 0.01)
         if not compatible:
             monkeypatch.setattr(
-                "zeekagent.application.context_window.input_calibration_revision",
+                "zeekagent.modules.context.internal.application.context_window.input_calibration_revision",
                 lambda _: "updated-wire-format",
             )
         window = await SessionContextWindowService(runs.database, driver.settings).get(session)

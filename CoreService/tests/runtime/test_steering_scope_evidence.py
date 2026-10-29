@@ -10,9 +10,9 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import json_stream, with_steering
 from tests.runtime.test_task_constraints import scope_decision
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.runs import RunInputCreate, TurnCreate
-from zeekagent.persistence.task_constraints import read_scope, scope_id
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.internal.persistence.task_constraints import read_scope, scope_id
 
 
 @pytest.mark.parametrize("corrected", [True, False])

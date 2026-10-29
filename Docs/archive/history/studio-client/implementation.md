@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-10-28
+reviewed: 2026-10-29
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
@@ -9,6 +9,12 @@ reviewed: 2026-10-28
 
 > Archived document: this page preserves a past design or dated evidence and does not define current behavior. See [current documentation](../../../START_HERE.md).
 
+
+## 2026-10-29：对接 CoreService 模块公开入口
+
+服务端按功能模块迁移后，内置服务和打包检查改为导入 `zeekagent.modules.service.api.app`，数据库格式错误使用 `storage/api` 的公开类型。监督器、SDK 安装和路径迁移使用 `capabilities` 的公开接口。只调整 Python 导入和打包检查路径，未改变 Electron、React、HTTP/SSE、进程归属或 UI 行为。服务端模块职责与保留的事务适配边界见[模块说明](../../../design/architecture/core-service-modules.md)。
+
+本次完成四个桌面宿主入口的公开导出测试、五项真实桌面解释器 SDK 路径迁移测试及 Python 安装包检查。入口测试发现并修复私有路径引用和数据库错误类型漏导出；SDK 测试保留环境身份、运行锁和链接文件拒绝断言。按用户要求，客户端重建启动和真实窗口验收等待另行确认，详细范围见[迁移验证记录](../../verification/core-service/modules-2026-10-29.md)。
 
 ## 2026-10-28：固定主会话与智能体下拉列表
 

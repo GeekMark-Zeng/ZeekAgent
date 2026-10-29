@@ -14,10 +14,10 @@ from tests.integrations.test_models import chat_stream
 from tests.integrations.test_sdk_models import isolate_sdk_storage, selected_runtime
 from tests.integrations.test_sdk_models import sdk_runtime as sdk_runtime
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.runtime.policy import ModelTargetPolicy
+from zeekagent.modules.execution.internal.runtime.policy import ModelTargetPolicy
+from zeekagent.modules.service.bootstrap import create_app
 
 
 async def test_missing_sdk_environment_is_visible_and_new_reference_cannot_redirect_admission(

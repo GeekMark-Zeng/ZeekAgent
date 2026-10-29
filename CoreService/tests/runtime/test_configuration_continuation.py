@@ -19,8 +19,8 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_native_approvals import decide
 from tests.runtime.test_snapshot_continuation import answer
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 
 class ModelProbe:

@@ -7,12 +7,12 @@ from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.content_search import ContentSearchInput
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.task_constraints import ScopeTarget
-from zeekagent.integrations.content_search import ContentSearch
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.persistence.blobs import BlobStore
-from zeekagent.persistence.file_snapshots import SnapshotContentStore
-from zeekagent.persistence.workspace_git import CaptureControl
-from zeekagent.runtime.task_read_view import TaskReadView
+from zeekagent.modules.capabilities.files.internal.integrations.content_search import ContentSearch
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.execution.internal.runtime.task_read_view import TaskReadView
+from zeekagent.modules.storage.internal.persistence.blobs import BlobStore
+from zeekagent.modules.storage.internal.persistence.file_snapshots import SnapshotContentStore
 
 
 def test_runtime_role_preserves_task_authority_separately():

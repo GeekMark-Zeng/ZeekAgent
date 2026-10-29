@@ -11,14 +11,14 @@ from tests.api.contracts import assert_design_schema
 from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
-from zeekagent.application.working_copies import owned_thread
 from zeekagent.config import AppSettings
 from zeekagent.domain.jobs import JobResume
-from zeekagent.persistence.operation_tables import retention_pins
-from zeekagent.persistence.working_copy_tables import file_snapshots
-from zeekagent.persistence.workspace_git import CaptureControl
-from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.execution.internal.application.working_copies import owned_thread
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.service.internal.runtime.job_dispatcher import JobDispatcher, JobHandler
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
 
 async def create_session(client, root: Path, key="session"):

@@ -3,8 +3,8 @@
 import pytest
 
 from zeekagent.domain.file_snapshots import FileManifest
-from zeekagent.persistence.blobs import BlobStore
-from zeekagent.persistence.file_snapshots import SnapshotContentStore
+from zeekagent.modules.storage.internal.persistence.blobs import BlobStore
+from zeekagent.modules.storage.internal.persistence.file_snapshots import SnapshotContentStore
 
 
 def trees(tmp_path, before, after):
@@ -16,7 +16,7 @@ def trees(tmp_path, before, after):
 
 
 def test_delta_uses_previous_review_version_and_keeps_additions_and_deletions(tmp_path):
-    from zeekagent.runtime.verification_delta import build_delta
+    from zeekagent.modules.agent.internal.runtime.verification_delta import build_delta
 
     store, before, after = trees(
         tmp_path,
@@ -34,7 +34,7 @@ def test_delta_uses_previous_review_version_and_keeps_additions_and_deletions(tm
 
 @pytest.mark.parametrize("data", [b"\x00\x01binary", b"\xff\xfebinary"])
 def test_binary_delta_is_explicitly_unreviewed(tmp_path, data):
-    from zeekagent.runtime.verification_delta import build_delta
+    from zeekagent.modules.agent.internal.runtime.verification_delta import build_delta
 
     store, before, after = trees(tmp_path, {}, {"asset.bin": data})
     result = build_delta(store, before, after)
@@ -44,7 +44,7 @@ def test_binary_delta_is_explicitly_unreviewed(tmp_path, data):
 
 
 def test_large_delta_preserves_file_inventory_and_marks_every_unshown_patch(tmp_path):
-    from zeekagent.runtime.verification_delta import build_delta
+    from zeekagent.modules.agent.internal.runtime.verification_delta import build_delta
 
     store, before, after = trees(tmp_path, {}, {"a.txt": b"a" * 500, "b.txt": b"b" * 500})
     result = build_delta(store, before, after, max_patch_chars=80)
@@ -55,7 +55,7 @@ def test_large_delta_preserves_file_inventory_and_marks_every_unshown_patch(tmp_
 
 
 def test_mode_only_change_is_included_without_inventing_text_changes(tmp_path):
-    from zeekagent.runtime.verification_delta import build_delta
+    from zeekagent.modules.agent.internal.runtime.verification_delta import build_delta
 
     store, before, after = trees(tmp_path, {"run.sh": b"echo ok\n"}, {"run.sh": b"echo ok\n"})
     after = FileManifest(files=(after.files[0].model_copy(update={"executable": True}),))
@@ -68,7 +68,7 @@ def test_mode_only_change_is_included_without_inventing_text_changes(tmp_path):
 
 @pytest.mark.parametrize("invalid", ["snapshot", "preview", "incomplete", "report_only"])
 def test_inline_source_evidence_rejects_other_versions_and_incomplete_payloads(invalid):
-    from zeekagent.runtime.verification_delta import review_evidence
+    from zeekagent.modules.agent.internal.runtime.verification_delta import review_evidence
 
     snapshot = {"snapshot_id": "after", "digest": "digest", "capture_config_digest": "policy"}
     value = {
@@ -89,7 +89,7 @@ def test_inline_source_evidence_rejects_other_versions_and_incomplete_payloads(i
 
 def test_static_scope_guidance_preserves_explicit_execution_requirements():
     from zeekagent.domain.verification import VerificationCheck
-    from zeekagent.runtime.verification_delta import evidence_instructions
+    from zeekagent.modules.agent.internal.runtime.verification_delta import evidence_instructions
 
     check = VerificationCheck(
         name="custom_lint",

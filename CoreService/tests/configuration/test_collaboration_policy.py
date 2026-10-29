@@ -6,7 +6,9 @@ from pydantic import ValidationError
 from zeekagent.domain.agents import AgentDefinition
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import RunConfiguration
-from zeekagent.runtime.collaboration_policy import check_collaboration_tool
+from zeekagent.modules.execution.internal.runtime.collaboration_policy import (
+    check_collaboration_tool,
+)
 
 
 def configuration(**changes):

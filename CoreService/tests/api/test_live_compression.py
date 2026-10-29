@@ -42,7 +42,9 @@ async def test_active_run_adopts_manual_summary_at_next_model_boundary(
         async def unavailable(*args):
             raise OSError("The summary artifact is unavailable")
 
-        monkeypatch.setattr("zeekagent.runtime.live_compression.load_summary", unavailable)
+        monkeypatch.setattr(
+            "zeekagent.modules.context.internal.runtime.live_compression.load_summary", unavailable
+        )
     questions = (await client.get(f"/api/v1/runs/{run['id']}/questions")).json()["items"]
     current = (await client.get(f"/api/v1/runs/{run['id']}")).json()
     answer = await client.post(

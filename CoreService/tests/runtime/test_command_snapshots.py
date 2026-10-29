@@ -8,25 +8,30 @@ from sqlalchemy import delete, insert, select, update
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.file_snapshot_records import publish_snapshot
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import WorkspaceCreate
 from zeekagent.domain.serialization import utc_now
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.persistence.agent_task_tables import agent_tasks
-from zeekagent.persistence.blobs import BlobStore
-from zeekagent.persistence.development_files import reserve_paths
-from zeekagent.persistence.development_tables import development_file_reservations
-from zeekagent.persistence.file_ownership import (
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.application.file_snapshot_records import publish_snapshot
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
+from zeekagent.modules.storage.internal.persistence.blobs import BlobStore
+from zeekagent.modules.storage.internal.persistence.development_files import reserve_paths
+from zeekagent.modules.storage.internal.persistence.development_tables import (
+    development_file_reservations,
+)
+from zeekagent.modules.storage.internal.persistence.file_ownership import (
     activate_files,
     claim_files,
     root_key,
     settle_files,
 )
-from zeekagent.persistence.file_ownership_tables import development_baselines, file_ownership
-from zeekagent.persistence.file_snapshots import SnapshotContentStore
-from zeekagent.persistence.working_copy_tables import file_snapshots
+from zeekagent.modules.storage.internal.persistence.file_ownership_tables import (
+    development_baselines,
+    file_ownership,
+)
+from zeekagent.modules.storage.internal.persistence.file_snapshots import SnapshotContentStore
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
 
 @pytest.fixture
@@ -105,7 +110,7 @@ async def command_tools(execution, tmp_path):
 
 
 async def snapshot_bytes(tools, **kwargs):
-    from zeekagent.runtime.command_snapshots import stable_main_snapshot
+    from zeekagent.modules.agent.internal.runtime.command_snapshots import stable_main_snapshot
 
     result = await stable_main_snapshot(tools, **kwargs)
     assert result is not None
@@ -248,7 +253,7 @@ async def test_command_snapshot_keeps_identical_inputs_under_one_snapshot_identi
 
 
 async def test_main_snapshot_helper_defers_to_existing_child_snapshot_path(command_tools):
-    from zeekagent.runtime.command_snapshots import stable_main_snapshot
+    from zeekagent.modules.agent.internal.runtime.command_snapshots import stable_main_snapshot
 
     command_tools.configuration.parent_agent_binding = object()
     assert await stable_main_snapshot(command_tools) is None
@@ -278,7 +283,7 @@ async def test_foreign_writers_cannot_leak_into_a_main_task_without_its_own_clai
 
 
 async def test_settled_accepted_tasks_allow_a_full_integrated_snapshot(command_tools):
-    from zeekagent.runtime.command_snapshots import stable_main_snapshot
+    from zeekagent.modules.agent.internal.runtime.command_snapshots import stable_main_snapshot
 
     tools = command_tools
     async with tools.journal.database.transaction() as transaction:

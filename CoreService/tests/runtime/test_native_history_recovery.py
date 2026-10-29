@@ -11,15 +11,19 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.providers import ProviderDefinition
 from zeekagent.domain.resources import ContentBlock
-from zeekagent.integrations.sdk_environments import SDKRuntimePlan
-from zeekagent.runtime.context import ContextAssembler
-from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
-from zeekagent.runtime.context_limits import estimate_input
-from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
+    SDKRuntimePlan,
+)
+from zeekagent.modules.context.internal.runtime.context import ContextAssembler
+from zeekagent.modules.context.internal.runtime.context_compression_middleware import (
+    ContextCompressionMiddleware,
+)
+from zeekagent.modules.contracts.internal.runtime.context_limits import estimate_input
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 @pytest.mark.parametrize("foreign", [False, True])

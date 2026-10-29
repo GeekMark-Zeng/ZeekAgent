@@ -9,9 +9,9 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_pipeline import schema_name
 from tests.runtime.test_workflow_agents import prepare
 from zeekagent.domain.task_constraints import WriteScope
-from zeekagent.persistence.execution_repository import get_invocation
-from zeekagent.runtime.model_scope import ModelCallScope
-from zeekagent.runtime.workflow_agents import WorkflowAgentRunner
+from zeekagent.modules.agent.internal.runtime.workflow_agents import WorkflowAgentRunner
+from zeekagent.modules.execution.internal.runtime.model_scope import ModelCallScope
+from zeekagent.modules.storage.internal.persistence.execution_repository import get_invocation
 
 
 async def test_node_inputs_exclude_active_sibling_bytes_but_include_completed_outputs(

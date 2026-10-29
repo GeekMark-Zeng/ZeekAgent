@@ -16,16 +16,25 @@ from tests.runtime.test_workflow_delivery import reply, text_history, workflow_v
 async def test_main_redesigns_and_new_source_is_verified_before_one_final_delivery(
     execution, tmp_path
 ):
-    session = await configure(execution, tmp_path, checks=[
-        {
-            "name": "design", "stage": "review", "paths": ["*.md"],
-            "instructions": "Inspect the documented design.",
-        },
-        {
-            "name": "source", "stage": "review", "paths": ["*.js"],
-            "instructions": "Inspect the newly introduced source.",
-        },
-    ], max_repairs=1)
+    session = await configure(
+        execution,
+        tmp_path,
+        checks=[
+            {
+                "name": "design",
+                "stage": "review",
+                "paths": ["*.md"],
+                "instructions": "Inspect the documented design.",
+            },
+            {
+                "name": "source",
+                "stage": "review",
+                "paths": ["*.js"],
+                "instructions": "Inspect the newly introduced source.",
+            },
+        ],
+        max_repairs=1,
+    )
     phases = []
     reads = []
     stages = {"implementation": 0, "repair": 0, "delivery": 0}
@@ -62,13 +71,23 @@ async def test_main_redesigns_and_new_source_is_verified_before_one_final_delive
             assert "Evidence of a design flaw can justify redesign" in prompt
             assert "Only the primary agent or admitted developer" not in prompt
             if stages[stage] == 1:
-                return tool_stream([
-                    ("write_file", {"path": "engine.js", "content": "export const ready = true;"}),
-                    ("write_file", {
-                        "path": "guide.md", "content": "Uses engine.js.",
-                        "expected_digest": "sha256:" + hashlib.sha256(b"Draft.").hexdigest(),
-                    }),
-                ])
+                return tool_stream(
+                    [
+                        (
+                            "write_file",
+                            {"path": "engine.js", "content": "export const ready = true;"},
+                        ),
+                        (
+                            "write_file",
+                            {
+                                "path": "guide.md",
+                                "content": "Uses engine.js.",
+                                "expected_digest": "sha256:"
+                                + hashlib.sha256(b"Draft.").hexdigest(),
+                            },
+                        ),
+                    ]
+                )
             return reply("The design now has an executable module; relevant evidence is ready.")
         assert view["delivery_allowed"]
         assert view["verification_status"] == "completed"
@@ -81,14 +100,17 @@ async def test_main_redesigns_and_new_source_is_verified_before_one_final_delive
     assert stages == {"implementation": 2, "repair": 2, "delivery": 1}
     assert len(phases) == 11
     verification = next(
-        phase for phase in reversed(run.phases)
+        phase
+        for phase in reversed(run.phases)
         if phase.phase == "verify" and phase.status == "completed"
     )
     assert verification.details["verification_selection"]["checks"] == {
-        "design": "previous_failed", "source": "no_report"
+        "design": "previous_failed",
+        "source": "no_report",
     }
-    assert verification.details["verification_selection"]["snapshot_digest"] == (
-        verification.details["snapshot"]["digest"]
+    assert (
+        verification.details["verification_selection"]["snapshot_digest"]
+        == (verification.details["snapshot"]["digest"])
     )
     assert (tmp_path / "project" / "engine.js").read_text() == "export const ready = true;"
     public = await text_history(execution, session)

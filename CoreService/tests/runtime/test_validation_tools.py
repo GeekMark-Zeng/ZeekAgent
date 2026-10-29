@@ -12,9 +12,11 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, workspace_session
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
-from zeekagent.integrations.native_process import ProcessResult
-from zeekagent.runtime.validation_tools import ValidationInput
-from zeekagent.runtime.verification_evidence import validate_receipts
+from zeekagent.modules.agent.internal.runtime.validation_tools import ValidationInput
+from zeekagent.modules.agent.internal.runtime.verification_evidence import validate_receipts
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    ProcessResult,
+)
 
 
 @pytest.mark.parametrize(
@@ -35,7 +37,7 @@ def test_validation_input_does_not_accept_unbounded_execution_options(extra):
 async def test_validation_receipt_records_the_fixed_candidate_when_live_source_changes(
     execution, tmp_path, monkeypatch, restart_before_launch
 ):
-    import zeekagent.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.runtime.validation_tools as module
 
     runs, driver, *_ = execution
     original = tmp_path / "project"
@@ -145,7 +147,7 @@ async def test_validation_receipt_records_the_fixed_candidate_when_live_source_c
 async def test_unsupported_validation_backend_returns_blocker_without_starting_process(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.runtime.validation_tools as module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
@@ -163,7 +165,7 @@ async def test_unsupported_validation_backend_returns_blocker_without_starting_p
 async def test_model_does_not_advertise_validation_without_its_isolation_backend(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.runtime.shell_access as module
+    import zeekagent.modules.agent.internal.runtime.shell_access as module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")

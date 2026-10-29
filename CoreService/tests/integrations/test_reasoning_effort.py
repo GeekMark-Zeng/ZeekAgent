@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from tests.integrations.test_models import STREAMS, binding
 from tests.integrations.test_models import credentials as credentials
 from zeekagent.domain.providers import ModelProfile
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 
 
 @pytest.mark.parametrize("protocol", list(STREAMS))

@@ -8,7 +8,7 @@ from sqlalchemy import insert
 from tests.persistence.test_transactions import connections as connections
 from tests.persistence.test_transactions import database as database
 from zeekagent.domain.errors import ServiceError
-from zeekagent.persistence.file_ownership import (
+from zeekagent.modules.storage.internal.persistence.file_ownership import (
     accept_main_files,
     activate_files,
     claim_files,
@@ -82,8 +82,8 @@ async def test_nested_workspace_roots_cannot_claim_the_same_physical_file(databa
 async def test_active_opaque_process_blocks_file_claim_before_ownership_is_recorded(
     database, workspace
 ):
-    from zeekagent.persistence.operation_tables import operations
-    from zeekagent.persistence.process_tables import processes
+    from zeekagent.modules.storage.internal.persistence.operation_tables import operations
+    from zeekagent.modules.storage.internal.persistence.process_tables import processes
 
     async with database.transaction() as transaction:
         await transaction.connection.execute(
@@ -249,7 +249,7 @@ async def test_main_acceptance_pins_changed_output_without_reviving_the_child(da
     (workspace / "a.txt").write_bytes(b"primary implementation")
     async with database.transaction() as transaction:
         await accept_main_files(transaction.connection, "dev", "a", workspace)
-    from zeekagent.persistence.blobs import content_digest
+    from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
     async with database.engine.connect() as connection:
         row = (await records(connection, "dev", workspace))[0]

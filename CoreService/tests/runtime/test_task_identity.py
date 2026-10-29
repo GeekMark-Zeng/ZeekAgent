@@ -5,18 +5,18 @@ import pytest
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
-from zeekagent.application.agents import AgentService
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.agents import AgentPatch
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.task_execution import TaskExecutionBinding
-from zeekagent.runtime.agent_policy import AgentPolicy
-from zeekagent.runtime.event_projection import GraphEventProjection
-from zeekagent.runtime.file_tools import FileToolMiddleware
-from zeekagent.runtime.model_observer import ModelObserver
-from zeekagent.runtime.model_scope import ModelCallScope
-from zeekagent.runtime.task_bindings import prepare_binding
-from zeekagent.runtime.task_executor import TaskExecutor
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.runtime.task_bindings import prepare_binding
+from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
+from zeekagent.modules.execution.internal.runtime.agent_policy import AgentPolicy
+from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.execution.internal.runtime.model_scope import ModelCallScope
 
 
 @pytest.fixture

@@ -12,12 +12,12 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream
-from zeekagent.application.execution_reads import ExecutionReads
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.runtime.event_projection import GraphEventProjection
-from zeekagent.runtime.module_pipeline import ModulePipeline
+from zeekagent.modules.agent.internal.runtime.module_pipeline import ModulePipeline
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection
+from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 
 
 async def test_child_output_finalization_failure_is_never_recorded_as_success(

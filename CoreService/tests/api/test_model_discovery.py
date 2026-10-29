@@ -13,8 +13,8 @@ from tests.api.test_run_execution import create_turn
 from tests.integrations.test_common_sdk_models import selected_sdk
 from tests.integrations.test_models import binding
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @pytest.fixture
@@ -328,7 +328,7 @@ async def test_declared_profile_wins_over_same_name_discovery(discovery_service)
 
 
 async def test_failed_publication_rolls_back_the_discovery_cache(discovery_service, monkeypatch):
-    from zeekagent.runtime.job_dispatcher import JobHandler
+    from zeekagent.modules.service.internal.runtime.job_dispatcher import JobHandler
 
     app, client, provider, responses, _ = discovery_service
     responses.append(model_list("original"))

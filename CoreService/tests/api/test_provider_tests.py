@@ -18,8 +18,8 @@ from tests.integrations.test_models import (
 )
 from tests.runtime.tool_call_protocols import tool_frames
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 
 class Probe:

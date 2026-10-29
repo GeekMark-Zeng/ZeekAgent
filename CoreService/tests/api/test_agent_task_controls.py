@@ -7,14 +7,20 @@ from sqlalchemy import func, select
 from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
 from tests.api.test_events import seed_run
-from zeekagent.application.task_message_delivery import confirm_pending_messages
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.runs import RunConfiguration
-from zeekagent.persistence.agent_task_mailbox import AgentTaskMailbox
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.development_repository import admit_development, get_development, save
-from zeekagent.persistence.tables import events
-from zeekagent.runtime.task_mailbox import TaskMailboxState
+from zeekagent.modules.agent.internal.application.task_message_delivery import (
+    confirm_pending_messages,
+)
+from zeekagent.modules.agent.internal.runtime.task_mailbox import TaskMailboxState
+from zeekagent.modules.storage.internal.persistence.agent_task_mailbox import AgentTaskMailbox
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.development_repository import (
+    admit_development,
+    get_development,
+    save,
+)
+from zeekagent.modules.storage.internal.persistence.tables import events
 
 
 @pytest.fixture

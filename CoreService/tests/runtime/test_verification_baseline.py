@@ -8,7 +8,7 @@ import pytest
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import utc_now
-from zeekagent.runtime.verification_baseline import steered_baseline
+from zeekagent.modules.agent.internal.runtime.verification_baseline import steered_baseline
 
 
 @pytest.mark.parametrize(
@@ -85,7 +85,9 @@ async def test_scoped_steering_retains_the_original_baseline_in_the_same_generat
         graph_version="graph",
         config_digest="config",
         model_dump=lambda **kwargs: {
-            "thread_id": "thread", "checkpoint_ns": "", "checkpoint_id": "checkpoint"
+            "thread_id": "thread",
+            "checkpoint_ns": "",
+            "checkpoint_id": "checkpoint",
         },
     )
     run = SimpleNamespace(

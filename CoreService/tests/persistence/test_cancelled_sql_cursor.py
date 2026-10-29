@@ -7,8 +7,8 @@ import pytest
 from sqlalchemy import insert, select
 
 from zeekagent.config import AppSettings
-from zeekagent.persistence import tables
-from zeekagent.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence import tables as tables
+from zeekagent.modules.storage.internal.persistence.connections import Connections
 
 
 async def test_cancelled_statement_releases_writer_while_exception_is_retained(

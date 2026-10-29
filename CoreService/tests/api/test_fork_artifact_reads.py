@@ -7,10 +7,10 @@ from tests.api.test_artifacts import client as client
 from tests.api.test_artifacts import upload
 from tests.api.test_forks import finish_fork, fork, preview
 from tests.session_seeds import seed_session
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import ContentBlock
-from zeekagent.runtime.artifact_tools import read_artifact
+from zeekagent.modules.execution.internal.runtime.artifact_tools import read_artifact
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 async def test_fork_can_page_inherited_text_but_cannot_read_unrelated_parent_artifacts(app, client):

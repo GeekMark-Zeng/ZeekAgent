@@ -8,13 +8,16 @@ from sqlalchemy import insert, select
 
 from tests.persistence import test_transactions as fixtures
 from zeekagent.config import AppSettings
-from zeekagent.configuration.atomic_file import read_revision
-from zeekagent.configuration.files import ConfigurationDocument, read_document
-from zeekagent.configuration.mutations import ConfigurationMutations
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.persistence.connections import Connections
-from zeekagent.persistence.tables import service_meta
-from zeekagent.persistence.transactions import MutationResult
+from zeekagent.modules.capabilities.files.internal.configuration.atomic_file import read_revision
+from zeekagent.modules.capabilities.files.internal.configuration.files import (
+    ConfigurationDocument,
+    read_document,
+)
+from zeekagent.modules.execution.internal.configuration.mutations import ConfigurationMutations
+from zeekagent.modules.storage.internal.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence.tables import service_meta
+from zeekagent.modules.storage.internal.persistence.transactions import MutationResult
 
 connections = fixtures.connections
 database = fixtures.database
@@ -160,7 +163,7 @@ def test_nonregular_configuration_sources_are_rejected(tmp_path):
 async def test_cancel_waits_for_os_write_and_leaves_recoverable_intent(
     journal, tmp_path, monkeypatch
 ):
-    from zeekagent.configuration import mutations
+    from zeekagent.modules.execution.internal.configuration import mutations as mutations
 
     await prepare(journal, tmp_path)
     started = threading.Event()

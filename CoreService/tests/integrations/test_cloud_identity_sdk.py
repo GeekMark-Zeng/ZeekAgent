@@ -10,7 +10,10 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
-from zeekagent.integrations.sdk_environments import SDKEnvironments, worker_environment
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
+    SDKEnvironments,
+    worker_environment,
+)
 
 
 @pytest.mark.parametrize(

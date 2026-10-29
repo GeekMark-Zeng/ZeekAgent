@@ -37,7 +37,7 @@ async def test_unavailable_validation_is_coordinated_without_spending_a_repair(
     alter_command,
     mutate_input,
 ):
-    import zeekagent.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.runtime.validation_tools as module
 
     probes = 0
 
@@ -65,8 +65,8 @@ async def test_unavailable_validation_is_coordinated_without_spending_a_repair(
         ],
     )
     from tests.runtime.test_session_permissions import set_permission
-    from zeekagent.application.memories import MemoryService
-    from zeekagent.application.resources import ResourceService
+    from zeekagent.modules.execution.internal.application.resources import ResourceService
+    from zeekagent.modules.memory.internal.application.memories import MemoryService
 
     await MemoryService(execution[0].database, execution[1].connections.store).initialize()
     await set_permission(ResourceService(execution[0].database), session, permission)
@@ -142,8 +142,10 @@ async def test_unavailable_validation_is_coordinated_without_spending_a_repair(
     run = await start(execution, session)
     if permission != "full":
         from tests.runtime.test_shell_tools import approve
-        from zeekagent.application.approvals import ApprovalService
-        from zeekagent.application.run_continuations import RunContinuationService
+        from zeekagent.modules.agent.internal.application.run_continuations import (
+            RunContinuationService,
+        )
+        from zeekagent.modules.execution.internal.application.approvals import ApprovalService
 
         assert run.status == "waiting_approval"
         processes = await execution[1].processes.list_run(

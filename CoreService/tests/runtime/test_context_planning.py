@@ -1,7 +1,10 @@
 """Compression prepares space for observed growth without imposing a task quota."""
 
 from zeekagent.domain.context_compression import ContextSettings
-from zeekagent.runtime.context_partition import ContextGroup, partition_context
+from zeekagent.modules.context.internal.runtime.context_partition import (
+    ContextGroup,
+    partition_context,
+)
 
 
 def test_growth_triggers_compaction_before_the_input_limit():
@@ -41,8 +44,8 @@ def test_planning_keeps_recent_work_instead_of_reserving_maximum_summary_output(
 def test_incomplete_tools_and_unresolved_errors_are_not_selected_for_summary():
     from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-    from zeekagent.runtime.context_groups import identify_groups
-    from zeekagent.runtime.context_records import ContextRecord
+    from zeekagent.modules.context.internal.runtime.context_groups import identify_groups
+    from zeekagent.modules.context.internal.runtime.context_records import ContextRecord
 
     messages = [
         HumanMessage(content="Preserve the keyboard controls.", id="user"),

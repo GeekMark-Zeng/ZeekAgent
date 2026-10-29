@@ -47,7 +47,7 @@ approval: approved
 
 确认前尚未自动建立模块交付与验证的依赖图。本轮除提示词外，已补充服务端的交付身份、版本化证据、检查调度和门禁；不能仅靠提前启动专家替代这些约束。
 
-源码入口：[内置 Agent](../../../../CoreService/src/builtin/agents.py)、[角色提示词](../../../../CoreService/src/builtin/coding_prompts.py)、[专家委派](../../../../CoreService/src/runtime/task_executor.py)、[验证图](../../../../CoreService/src/runtime/verification_graph.py)、[验证失效判断](../../../../CoreService/src/runtime/verification_evidence.py)、[验证设置](../../../../CoreService/src/domain/verification.py)。
+源码入口：[内置 Agent](../../../../CoreService/src/builtin/agents.py)、[角色提示词](../../../../CoreService/src/builtin/coding_prompts.py)、[专家委派](../../../../CoreService/src/modules/agent/internal/runtime/task_executor.py)、[验证图](../../../../CoreService/src/modules/agent/internal/runtime/verification_graph.py)、[验证失效判断](../../../../CoreService/src/modules/agent/internal/runtime/verification_evidence.py)、[验证设置](../../../../CoreService/src/domain/verification.py)。
 
 ## 3 适用条件与开发前设计
 

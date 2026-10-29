@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-29
 ---
 
 # ZeekAgent CoreService
@@ -15,7 +15,7 @@ Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户 Agent 核心服�
 
 ## 文档
 
-- [项目结构](../overview/project-structure.md)、[开发日志与临时产物](development-artifacts.md)
+- [模块职责与通信标准](../design/architecture/core-service-modules.md)、[项目结构](../overview/project-structure.md)、[开发日志与临时产物](development-artifacts.md)
 - [文档总索引](../README.md)
 - [API 参考](../archive/reference/api/api-reference.md)、[字段模型](../reference/api/api-models.md)、[SSE](../reference/api/api-events.md)、[OpenAPI](../reference/api/openapi/README.md)
 - [执行实现](../implementation/core-service/single-execution.md)、[当前验证方法](../verification/README.md)
@@ -80,6 +80,8 @@ Windows 使用 curl.exe。运行时 /openapi.json 由实际 FastAPI 路由生成
 ~~~sh
 uv sync --locked
 uv run ruff check src tests
+uv run python tools/module_boundaries.py
+uv run python tools/test_module.py context -- -q
 uv run --no-editable --reinstall-package zeekagent-core mypy
 uv run pytest tests/compatibility -q
 uv build --no-build-isolation

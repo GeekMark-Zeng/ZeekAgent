@@ -38,12 +38,12 @@ React通过IPC使用Rust，HTTP解析、SSE订阅和文件传输留在Rust。客
 
 | 层 | 责任 | 代表入口 |
 |---|---|---|
-| `api` | 路由、请求/响应校验、HTTP错误、Host/Origin与资源生命周期边界 | [app.py](../../../../CoreService/src/api/app.py) |
+| `api` | 路由、请求/响应校验、HTTP错误、Host/Origin与资源生命周期边界 | [app.py](../../../../CoreService/src/modules/service/bootstrap.py) |
 | `domain` | 严格领域对象、状态、接口参数与错误类别 | [runs.py](../../../../CoreService/src/domain/runs.py) |
-| `application` | 首轮接受、配置冻结、审批、任务关系、交接与事务协调 | [runs.py](../../../../CoreService/src/application/runs.py) |
-| `runtime` | 主图、工具循环、委派/子调度、验证与恢复 | [driver.py](../../../../CoreService/src/runtime/driver.py) |
-| `persistence` | 业务仓储、事件/回执、官方检查点协调与保留引用 | [database_schema.py](../../../../CoreService/src/persistence/database_schema.py) |
-| `integrations` / `security` | 模型/SDK/MCP/进程外部适配与实际权限判定 | [permissions.py](../../../../CoreService/src/security/permissions.py) |
+| `application` | 首轮接受、配置冻结、审批、任务关系、交接与事务协调 | [runs.py](../../../../CoreService/src/modules/agent/internal/application/runs.py) |
+| `runtime` | 主图、工具循环、委派/子调度、验证与恢复 | [driver.py](../../../../CoreService/src/modules/agent/internal/runtime/driver.py) |
+| `persistence` | 业务仓储、事件/回执、官方检查点协调与保留引用 | [database_schema.py](../../../../CoreService/src/modules/storage/internal/persistence/database_schema.py) |
+| `integrations` / `security` | 模型/SDK/MCP/进程外部适配与实际权限判定 | [permissions.py](../../../../CoreService/src/modules/execution/internal/security/permissions.py) |
 
 API资源版本用于并发修改，Run代次和开发任务执行许可用于拒绝迟到执行，二者不互相替代。副作用操作有稳定身份和实际结果回执；HTTP幂等或数据库事务不能使外部文件/进程效果自动原子化。
 
@@ -51,7 +51,7 @@ API资源版本用于并发修改，Run代次和开发任务执行许可用于�
 
 用户输入经准入建立Turn/Run，解析模式、模型、权限和资源来源，并冻结本次运行需要的配置。上下文组装包含有效历史、项目指令、选中Skill、适用记忆、模型工具和必要协作结果；来源和用量通过实际输入记录与诊断展示。
 
-外层对话为 `StateGraph`，内层模型/工具循环为 `create_agent`。一般实现经过上下文/意图及调度、实施、适用验证和回复汇总；独立 Plan 模式及专用规划节点已删除，只讨论方案的请求在普通会话中遵守用户指定的范围。具体分支和验证条件见[实际Agent执行流程](../../implementation/core-service/agent-execution.md)及[主图源码](../../../../CoreService/src/runtime/zeek_agent.py)。
+外层对话为 `StateGraph`，内层模型/工具循环为 `create_agent`。一般实现经过上下文/意图及调度、实施、适用验证和回复汇总；独立 Plan 模式及专用规划节点已删除，只讨论方案的请求在普通会话中遵守用户指定的范围。具体分支和验证条件见[实际Agent执行流程](../../implementation/core-service/agent-execution.md)及[主图源码](../../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py)。
 
 Build（内部 `deepbuild`）由主 Agent 连续实施，按需启动只读通用任务。UltraBuild 根据实际并行收益派发通用实现、分析或验证任务，动态处理结果；任务由同一服务队列托管，主图内部等待与用户暂停分别保存。模式规则、容量和安全交接见[当前模式设计](build-modes.md)。
 

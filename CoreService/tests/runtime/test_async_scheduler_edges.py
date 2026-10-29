@@ -12,13 +12,13 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from zeekagent.application.agent_tasks import AgentTaskService
-from zeekagent.application.run_collections import RunCollectionService
 from zeekagent.domain.agent_tasks import AgentTaskMessageCreate
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.persistence.agent_task_mailbox import AgentTaskMailbox
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.runtime.agent_task_scheduler import AgentTaskScheduler
+from zeekagent.modules.agent.internal.application.agent_tasks import AgentTaskService
+from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
+from zeekagent.modules.agent.internal.runtime.agent_task_scheduler import AgentTaskScheduler
+from zeekagent.modules.storage.internal.persistence.agent_task_mailbox import AgentTaskMailbox
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 
 
 async def test_unchanged_runs_skip_expensive_reconciliation_but_notifications_are_immediate(
@@ -53,12 +53,16 @@ async def test_unchanged_runs_skip_expensive_reconciliation_but_notifications_ar
 async def test_draining_one_run_does_not_delay_another_runs_completion(
     monkeypatch, cancel_during_drain
 ):
-    monkeypatch.setattr("zeekagent.runtime.task_scope_guard.resume_scope_tasks", AsyncMock())
     monkeypatch.setattr(
-        "zeekagent.runtime.task_scope_guard.current_scope", AsyncMock(return_value=None)
+        "zeekagent.modules.agent.internal.runtime.task_scope_guard.resume_scope_tasks", AsyncMock()
     )
     monkeypatch.setattr(
-        "zeekagent.application.task_message_delivery.confirm_pending_messages", AsyncMock()
+        "zeekagent.modules.agent.internal.runtime.task_scope_guard.current_scope",
+        AsyncMock(return_value=None),
+    )
+    monkeypatch.setattr(
+        "zeekagent.modules.agent.internal.application.task_message_delivery.confirm_pending_messages",
+        AsyncMock(),
     )
     drain_started = asyncio.Event()
     release_drain = asyncio.Event()
@@ -99,7 +103,10 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
             other_coordinated.set()
         return True
 
-    monkeypatch.setattr("zeekagent.runtime.agent_task_scheduler.queue_task_wakeup", queue_wakeup)
+    monkeypatch.setattr(
+        "zeekagent.modules.agent.internal.runtime.agent_task_scheduler.queue_task_wakeup",
+        queue_wakeup,
+    )
     scheduler = AgentTaskScheduler(driver)
     for identifier in records:
         coordinator = SimpleNamespace(
@@ -141,12 +148,16 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
 
 
 async def test_unknown_effects_surface_recovery_instead_of_waiting_forever(monkeypatch):
-    monkeypatch.setattr("zeekagent.runtime.task_scope_guard.resume_scope_tasks", AsyncMock())
     monkeypatch.setattr(
-        "zeekagent.runtime.task_scope_guard.current_scope", AsyncMock(return_value=None)
+        "zeekagent.modules.agent.internal.runtime.task_scope_guard.resume_scope_tasks", AsyncMock()
     )
     monkeypatch.setattr(
-        "zeekagent.application.task_message_delivery.confirm_pending_messages", AsyncMock()
+        "zeekagent.modules.agent.internal.runtime.task_scope_guard.current_scope",
+        AsyncMock(return_value=None),
+    )
+    monkeypatch.setattr(
+        "zeekagent.modules.agent.internal.application.task_message_delivery.confirm_pending_messages",
+        AsyncMock(),
     )
     recovery_visible = asyncio.Event()
     current = SimpleNamespace(
@@ -178,7 +189,7 @@ async def test_unknown_effects_surface_recovery_instead_of_waiting_forever(monke
         journal=SimpleNamespace(phase=AsyncMock()),
     )
     monkeypatch.setattr(
-        "zeekagent.runtime.agent_task_scheduler.queue_task_wakeup",
+        "zeekagent.modules.agent.internal.runtime.agent_task_scheduler.queue_task_wakeup",
         AsyncMock(
             side_effect=ServiceError(
                 ErrorCode.OPERATION_RESULT_UNKNOWN,

@@ -10,7 +10,9 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows
 from tests.runtime.test_file_tools import install_transport, workspace_session
 from zeekagent.domain.browser_tools import BrowserScenario
-from zeekagent.integrations.native_process import ProcessResult
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    ProcessResult,
+)
 
 
 def test_browser_path_mismatch_identifies_input_field_and_shared_workspace_root():
@@ -97,7 +99,7 @@ def test_browser_request_cannot_expand_snapshot_or_execution_authority(patch):
 async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
     execution, tmp_path, monkeypatch, exit_code, assertions
 ):
-    import zeekagent.runtime.browser_tools as module
+    import zeekagent.modules.agent.internal.runtime.browser_tools as module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
@@ -194,12 +196,12 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
     else:
         assert "browser_error" not in preview
     assert block["data"]["status"] == ("success" if exit_code == 0 else "error")
-    from zeekagent.runtime.mcp_content import McpResultLoader
+    from zeekagent.modules.execution.internal.runtime.mcp_content import McpResultLoader
 
     restored = await McpResultLoader(driver.processes.artifacts)(block["artifact_id"])
     assert restored.status == ("success" if exit_code == 0 else "error")
-    from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-    from zeekagent.runtime.verification_reuse import reusable_processes
+    from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+    from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 
     parent = parents[0]
     offered = await reusable_processes(parent, await PipelineSnapshots(parent).capture())
@@ -210,7 +212,7 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
         assert candidate["browser"]["steps"][0]["snapshots"][0]["text_in_artifact"] is True
         assert "stdout" not in candidate and candidate["stdout_artifact_id"]
         from zeekagent.domain.verification import VerificationCheck, VerificationReport
-        from zeekagent.runtime.verification_evidence import validate_receipts
+        from zeekagent.modules.agent.internal.runtime.verification_evidence import validate_receipts
 
         checked, _ = await validate_receipts(
             runs.database,

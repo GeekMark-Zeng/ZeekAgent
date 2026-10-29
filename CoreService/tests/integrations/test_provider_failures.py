@@ -17,8 +17,13 @@ from langchain_core.messages import HumanMessage
 from tests.integrations.test_models import binding
 from tests.integrations.test_models import credentials as credentials
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.models import ModelFactory, transient_model_error
-from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic
+from zeekagent.modules.capabilities.models.internal.integrations.models import (
+    ModelFactory,
+    transient_model_error,
+)
+from zeekagent.modules.execution.internal.runtime.failure_diagnostics import (
+    execution_failure_diagnostic,
+)
 
 
 async def test_missing_saved_credential_is_actionable_without_sending_a_request(credentials):

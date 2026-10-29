@@ -16,11 +16,11 @@ from pydantic import BaseModel
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import binding, chat_stream
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.models import transient_model_error
-from zeekagent.runtime.model_fallback import SafeModelFallback
+from zeekagent.modules.capabilities.models.internal.integrations.models import transient_model_error
+from zeekagent.modules.execution.internal.runtime.model_fallback import SafeModelFallback
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ async def fallback_service(tmp_path, monkeypatch):
         )
 
     monkeypatch.setattr(
-        "zeekagent.runtime.driver.model_retry_middleware",
+        "zeekagent.modules.agent.internal.runtime.driver.model_retry_middleware",
         lambda: ModelRetryMiddleware(
             max_retries=3,
             initial_delay=0,

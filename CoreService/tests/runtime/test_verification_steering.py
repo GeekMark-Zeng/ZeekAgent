@@ -18,14 +18,14 @@ from tests.runtime.test_intent_pipeline import decision, json_stream, with_steer
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import RunInputCreate
-from zeekagent.persistence.blobs import content_digest
-from zeekagent.persistence.task_constraints import read_scope, save_scope
-from zeekagent.runtime.agent_task_tools import AgentTaskTools
-from zeekagent.runtime.policy import SteeringBoundary
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.execution.internal.runtime.policy import SteeringBoundary
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
+from zeekagent.modules.storage.internal.persistence.task_constraints import read_scope, save_scope
 
 
 @pytest.mark.parametrize("pending", [True, False], ids=["pending-guidance", "outdated-contract"])

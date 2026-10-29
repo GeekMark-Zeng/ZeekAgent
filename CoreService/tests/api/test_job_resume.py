@@ -10,7 +10,7 @@ from tests.api.test_shares import app as app
 from tests.api.test_shares import client as client
 from tests.api.test_shares import credential, preview, publish
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.gists import GistClient
+from zeekagent.modules.capabilities.web.internal.integrations.gists import GistClient
 
 
 async def resume(client, job, key="resume", **body):

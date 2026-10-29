@@ -146,14 +146,14 @@ Build、UltraBuild 和工作流 Run 不再设置累计活动时长上限，任�
 
 | 入口 | 职责 |
 |---|---|
-| [main_graph.py](../../../../CoreService/src/runtime/zeek_agent.py) | 主图、协调边界与最终答复 |
+| [main_graph.py](../../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py) | 主图、协调边界与最终答复 |
 | [agents.py](../../../../CoreService/src/builtin/agents.py) | 主模式、工具及能力上界 |
-| [agent_task_tools.py](../../../../CoreService/src/runtime/agent_task_tools.py) | 契约准入、消息、恢复与验收工具 |
-| [agent_task_scheduler.py](../../../../CoreService/src/runtime/agent_task_scheduler.py) | 异步 worker 生命周期 |
-| [verification_graph.py](../../../../CoreService/src/runtime/verification_graph.py) | 检查选择、失效、有界补救 |
-| [development_completion.py](../../../../CoreService/src/application/development_completion.py) | Run 与开发目标完成的区别 |
-| [user_decisions.py](../../../../CoreService/src/runtime/user_decisions.py) | 用户答复角色、保守结束识别与工具边界 |
-| [terminal_continuation.py](../../../../CoreService/src/application/terminal_continuation.py) | 失败续跑、取消收尾的安全检查与执行权恢复 |
+| [agent_task_tools.py](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_tools.py) | 契约准入、消息、恢复与验收工具 |
+| [agent_task_scheduler.py](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_scheduler.py) | 异步 worker 生命周期 |
+| [verification_graph.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_graph.py) | 检查选择、失效、有界补救 |
+| [development_completion.py](../../../../CoreService/src/modules/agent/internal/application/development_completion.py) | Run 与开发目标完成的区别 |
+| [user_decisions.py](../../../../CoreService/src/modules/execution/internal/runtime/user_decisions.py) | 用户答复角色、保守结束识别与工具边界 |
+| [terminal_continuation.py](../../../../CoreService/src/modules/agent/internal/application/terminal_continuation.py) | 失败续跑、取消收尾的安全检查与执行权恢复 |
 
 详细阶段证据见[历史异步实施](../../history/core-service/build-mode-evolution.md)、[历史效率分析](../../history/core-service/build-efficiency.md)、[验证报告故障](../../history/core-service/features/verification-report-recovery.md)。它们的日期、旧默认值和工具版本仅表示当时实现。当前机制测试不等于真实模型小游戏的固定耗时改善，也不表示远程分布式任务、真实账号或全部宿主平台已验收。
 

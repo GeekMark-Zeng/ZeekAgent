@@ -8,7 +8,7 @@ import pytest
 
 from tests.runtime.test_verification_delta import trees
 from zeekagent.config import AppSettings
-from zeekagent.runtime import verification_delta
+from zeekagent.modules.agent.internal.runtime import verification_delta as verification_delta
 
 
 async def packed_context(tmp_path, monkeypatch):

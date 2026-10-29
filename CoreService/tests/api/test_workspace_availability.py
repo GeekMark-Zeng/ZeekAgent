@@ -9,13 +9,13 @@ from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
 from tests.api.test_session_starts import start_service as start_service
 from tests.api.test_working_copies import create_session, finish_copy
-from zeekagent.application.history import HistoryService
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.domain.session_starts import SessionFromMessage
-from zeekagent.persistence.conversation_tables import turns
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.conversation_tables import turns
 
 
 async def test_missing_directory_keeps_history_and_rejects_a_new_turn(app, client, tmp_path):

@@ -1,0 +1,70 @@
+"""Gate storage reclamation and hide resources owned exclusively by deleted sessions."""
+
+from typing import Any
+
+from fastapi import Request
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.modules.storage.api.resource_visibility import check_target
+
+
+class LifecycleGateMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        # Event subscriptions are indefinitely long; their records are filtered on every read.
+        if scope["type"] != "http" or scope.get("path") == "/api/v1/events":
+            await self.app(scope, receive, send)
+            return
+        path = scope.get("path", "").rstrip("/")
+        status_read = scope.get("method") in {"GET", "HEAD"} and (
+            path in {"/api/v1/health", "/readyz"}
+            or (path.startswith("/api/v1/jobs/") and len(path.split("/")) == 5)
+        )
+        if status_read:
+            # Status reads only durable metadata, never files being reclaimed.
+            # Keep cleanup progress and liveness available while the gate is exclusive.
+            await self.app(scope, receive, send)
+            return
+        database = scope["app"].state.connections.business
+        if database is None:
+            await self.app(scope, receive, send)
+        else:
+            control = scope.get("method") in {"GET", "HEAD"} or scope.get("path", "").endswith(
+                ("/cancel", "/stop", "/inputs", "/decisions")
+            )
+            async with database.maintenance.use(control=control):
+                await self.app(scope, receive, send)
+
+
+async def visible_resources(request: Request) -> None:
+    if request.url.path == "/api/v1/events":
+        # The SSE route validates mutually exclusive/repeated scope parameters first.
+        return
+    if request.method == "DELETE" and request.url.path.split("/")[-2] in {"sessions", "workspaces"}:
+        return  # DELETE has replay and tombstone maintenance semantics.
+    parameters: dict[str, Any] = {**request.query_params, **request.path_params}
+    if (
+        request.url.path in {"/api/v1/sessions", "/api/v1/workspaces"}
+        and request.method == "GET"
+        and request.query_params.get("deleted") == "true"
+    ):
+        return
+    if request.method in {"POST", "PATCH", "PUT"} and request.headers.get(
+        "content-type", ""
+    ).startswith("application/json"):
+        try:
+            body = await request.json()
+            if isinstance(body, dict):
+                parameters = {**body, **parameters}
+        except ValueError:
+            return
+    database = request.app.state.connections.business
+    if database is None:
+        raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "Storage is unavailable.", 503)
+    async with database.engine.connect() as connection:
+        for name, identifier in parameters.items():
+            if isinstance(identifier, str) and identifier:
+                await check_target(connection, name, identifier, set())

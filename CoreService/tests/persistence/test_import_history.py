@@ -5,12 +5,15 @@ from tests.api.test_exports import client as client
 from tests.api.test_exports import message
 from tests.api.test_workspace_export import accept, execute
 from tests.api.test_workspace_export import workspace as workspace
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.resources import SessionCreate, UserInput
 from zeekagent.domain.runs import TurnCreate
-from zeekagent.integrations.workspace_bundle import read_bundle
-from zeekagent.persistence.import_history import imported_id, publish_history
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.service.internal.integrations.workspace_bundle import read_bundle
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.persistence.import_history import (
+    imported_id,
+    publish_history,
+)
 
 
 async def test_imported_runs_and_child_messages_keep_public_ownership_without_resuming(

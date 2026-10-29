@@ -4,9 +4,13 @@ import pytest
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage
 
-from zeekagent.application.provider_capability_probe import probe_capabilities
 from zeekagent.domain.errors import ServiceError
-from zeekagent.integrations.model_capabilities import provider_capabilities
+from zeekagent.modules.capabilities.models.internal.integrations.model_capabilities import (
+    provider_capabilities,
+)
+from zeekagent.modules.execution.internal.application.provider_capability_probe import (
+    probe_capabilities,
+)
 
 
 class ProbeModel(FakeMessagesListChatModel):

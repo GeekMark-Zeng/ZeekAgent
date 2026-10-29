@@ -5,7 +5,7 @@ from langchain.agents.middleware import ModelRequest, ModelResponse
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from zeekagent.runtime.final_response_context import FinalResponseContext
+from zeekagent.modules.context.internal.runtime.final_response_context import FinalResponseContext
 
 
 async def test_late_refinement_does_not_erase_the_current_runs_original_delivery():

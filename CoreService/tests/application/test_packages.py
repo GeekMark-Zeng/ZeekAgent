@@ -6,10 +6,10 @@ import pytest
 import yaml
 
 from tests.api.test_workflow_conversion import document as document
-from zeekagent.configuration.packages import parse_package
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.installations import InstallationSettings
 from zeekagent.domain.workflows import WorkflowDocument
+from zeekagent.modules.execution.internal.configuration.packages import parse_package
 
 
 def skill(name="sample"):

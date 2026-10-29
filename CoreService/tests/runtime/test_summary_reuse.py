@@ -6,15 +6,17 @@ from langchain_core.messages import HumanMessage, message_to_dict
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import messages
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.context_artifacts import publish_context_artifact
-from zeekagent.application.context_summaries import register_summary
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.serialization import canonical_json
-from zeekagent.runtime.context import ContextAssembler
+from zeekagent.modules.context.internal.application.context_artifacts import (
+    publish_context_artifact,
+)
+from zeekagent.modules.context.internal.application.context_summaries import register_summary
+from zeekagent.modules.context.internal.runtime.context import ContextAssembler
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 @pytest.fixture

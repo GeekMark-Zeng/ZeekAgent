@@ -9,11 +9,14 @@ import pytest
 from starlette.requests import ClientDisconnect
 
 from tests.api.contracts import assert_design_schema
-from zeekagent.api.event_stream import BoundedEventSourceResponse, event_bytes
 from zeekagent.config import AppSettings
 from zeekagent.domain.events import EventDraft
-from zeekagent.persistence.connections import Connections
-from zeekagent.persistence.event_log import EventLog, EventScope
+from zeekagent.modules.service.internal.api.event_stream import (
+    BoundedEventSourceResponse,
+    event_bytes,
+)
+from zeekagent.modules.storage.internal.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
 
 
 async def test_native_wire_frames_include_public_envelope_and_reconnect_cursor(tmp_path: Path):

@@ -17,10 +17,13 @@ from tests.api.test_operations import client as client
 from tests.api.test_operations import evidence
 from tests.api.test_operations import running as running
 from tests.api.test_processes import launch
-from zeekagent.application.process_records import output_artifact, save_process
 from zeekagent.domain.processes import Process
-from zeekagent.persistence.operation_tables import retention_pins
-from zeekagent.persistence.process_tables import processes
+from zeekagent.modules.storage.internal.application.process_records import (
+    output_artifact,
+    save_process,
+)
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
+from zeekagent.modules.storage.internal.persistence.process_tables import processes
 
 
 @pytest.fixture

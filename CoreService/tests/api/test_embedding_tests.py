@@ -10,8 +10,8 @@ import pytest
 from tests.api.contracts import assert_design_schema
 from tests.api.test_provider_tests import wait_job
 from tests.integrations.test_models import binding
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @pytest.fixture

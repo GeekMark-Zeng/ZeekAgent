@@ -7,14 +7,17 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import messages, tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
-from zeekagent.application.contexts import ContextService
 from zeekagent.domain.contexts import ContextSource
-from zeekagent.runtime.context import ContextAssembler
-from zeekagent.runtime.failure_diagnostics import StructuredStageFailure
-from zeekagent.runtime.memory_context import MemoryInjection, current_memory
-from zeekagent.runtime.model_observer import ModelObserver
-from zeekagent.runtime.model_scope import ModelCallScope
-from zeekagent.runtime.summary_runner import SummaryRunner
+from zeekagent.modules.context.internal.runtime.context import ContextAssembler
+from zeekagent.modules.context.internal.runtime.memory_context import (
+    MemoryInjection,
+    current_memory,
+)
+from zeekagent.modules.context.internal.runtime.summary_runner import SummaryRunner
+from zeekagent.modules.execution.internal.runtime.failure_diagnostics import StructuredStageFailure
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.execution.internal.runtime.model_scope import ModelCallScope
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 @pytest.mark.parametrize("native", ["native", "tool", "text", "window", "reasoning"])
@@ -72,7 +75,9 @@ async def test_summary_calls_native_provider_and_records_only_actual_quoted_sour
         )
     )
     try:
-        result = await SummaryRunner(driver, run, config, observer, scope).summarize(
+        result = await SummaryRunner(
+            driver.summary_environment(), run, config, observer, scope
+        ).summarize(
             prepared.messages,
             prepared.message_sources,
             binding=config.model_binding,
@@ -137,7 +142,9 @@ async def test_summary_format_recovery_is_bounded_and_preserves_source_constrain
 
     transport(execution, respond)
     try:
-        invocation_call = SummaryRunner(driver, run, config, observer, scope).summarize(
+        invocation_call = SummaryRunner(
+            driver.summary_environment(), run, config, observer, scope
+        ).summarize(
             prepared.messages,
             prepared.message_sources,
             binding=config.model_binding,

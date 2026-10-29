@@ -11,18 +11,18 @@ from tests.api.contracts import assert_design_schema
 from tests.integrations.test_models import chat_stream, event
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.agents import AgentService
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.history import HistoryService
-from zeekagent.application.jobs import JobService
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
 from zeekagent.domain.runs import RunCancel
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.persistence.event_log import EventLog, EventScope
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.application.workspace_files import WorkspaceFileService
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.application.jobs import JobService
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
 
 
 async def workspace_session(execution, root, backend="trusted_local"):

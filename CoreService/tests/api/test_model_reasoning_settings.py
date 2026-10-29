@@ -10,7 +10,7 @@ from tests.api.test_providers import create, definition, resolve
 from tests.api.test_providers import provider_service as provider_service
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 async def test_model_effort_round_trips_through_provider_and_model_apis(provider_service):

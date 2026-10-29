@@ -10,15 +10,18 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import ModelRetryMiddleware
 from langchain_core.messages import HumanMessage
 
-from zeekagent.application.credentials import CredentialService
 from zeekagent.config import AppSettings
-from zeekagent.configuration.model_selection import ModelBinding
 from zeekagent.domain.configuration import WriteScope
 from zeekagent.domain.credentials import EnvironmentCredentialCreate
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ModelProfile, ProviderDefinition
-from zeekagent.integrations.models import ModelFactory, transient_model_error
-from zeekagent.persistence.connections import Connections
+from zeekagent.modules.capabilities.models.internal.integrations.models import (
+    ModelFactory,
+    transient_model_error,
+)
+from zeekagent.modules.execution.internal.application.credentials import CredentialService
+from zeekagent.modules.execution.internal.configuration.model_selection import ModelBinding
+from zeekagent.modules.storage.internal.persistence.connections import Connections
 
 
 @pytest.fixture

@@ -6,9 +6,14 @@ from sqlalchemy import select
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from zeekagent.domain.runs import PhaseSummary, RunCancel
-from zeekagent.persistence.development_files import reserve_paths
-from zeekagent.persistence.development_repository import abandon_development, get_development
-from zeekagent.persistence.development_tables import development_file_reservations
+from zeekagent.modules.storage.internal.persistence.development_files import reserve_paths
+from zeekagent.modules.storage.internal.persistence.development_repository import (
+    abandon_development,
+    get_development,
+)
+from zeekagent.modules.storage.internal.persistence.development_tables import (
+    development_file_reservations,
+)
 
 
 def required_phase(name="tests", status="blocked", *, stale=False, digest="original"):

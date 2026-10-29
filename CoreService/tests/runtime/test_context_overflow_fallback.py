@@ -9,8 +9,8 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import binding
 from tests.runtime.test_model_fallback import fallback_service as fallback_service
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 
 async def test_small_fallback_is_skipped_and_larger_fallback_can_complete(fallback_service):

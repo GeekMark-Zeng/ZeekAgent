@@ -4,13 +4,13 @@ import pytest
 
 from tests.api.test_execution import app as app
 from tests.api.test_execution import execution as execution
-from zeekagent.application.execution_recovery import ExecutionRecovery
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.operations import ExecutionContext
-from zeekagent.persistence.agent_task_leases import TaskLeaseStore
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.development_repository import admit_development
-from zeekagent.persistence.file_ownership import claim_files, records
+from zeekagent.modules.service.internal.application.execution_recovery import ExecutionRecovery
+from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.development_repository import admit_development
+from zeekagent.modules.storage.internal.persistence.file_ownership import claim_files, records
 
 
 @pytest.mark.parametrize("unknown_effect", [False, True])

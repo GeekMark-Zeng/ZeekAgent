@@ -12,14 +12,14 @@ from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, workspace_session
 from tests.runtime.test_session_permissions import set_permission
 from tests.runtime.test_shell_tools import approve, python_command
-from zeekagent.application.approvals import ApprovalService
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.file_mutations import FileMutationCall
-from zeekagent.application.memories import MemoryService
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.run_continuations import RunContinuationService
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.runtime.shell_tools import ShellTools
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.agent.internal.runtime.shell_tools import ShellTools
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.execution.internal.application.approvals import ApprovalService
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.memory.internal.application.memories import MemoryService
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
 
 
 @pytest.fixture(autouse=True)
@@ -151,7 +151,8 @@ async def test_unavailable_boundary_fails_before_effect_admission(execution, tmp
         raise OSError("The backend is unavailable.")
 
     monkeypatch.setattr(
-        "zeekagent.integrations.workspace_process.WorkspaceExecutor.preflight", unavailable
+        "zeekagent.modules.capabilities.processes.internal.integrations.workspace_process.WorkspaceExecutor.preflight",
+        unavailable,
     )
     requests = install_transport(execution, [("run_shell", {"command": "echo never"})])
     run = await accept(runs, session)
@@ -199,7 +200,8 @@ async def test_completed_workspace_command_replays_after_executor_becomes_unavai
         raise OSError("The executor was removed after successful completion.")
 
     monkeypatch.setattr(
-        "zeekagent.integrations.workspace_process.WorkspaceExecutor.preflight", unavailable
+        "zeekagent.modules.capabilities.processes.internal.integrations.workspace_process.WorkspaceExecutor.preflight",
+        unavailable,
     )
     replay = await shell.execute(
         arguments, copy, files, FileMutationCall("one-command", attempt_id=attempt.id)

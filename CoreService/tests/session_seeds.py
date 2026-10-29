@@ -7,9 +7,9 @@ The public creation contract is exercised in test_session_starts.py.
 import httpx
 from fastapi.testclient import TestClient
 
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import SessionCreate
+from zeekagent.modules.execution.internal.application.resources import ResourceService
 
 
 async def _seed(app, payload, headers):

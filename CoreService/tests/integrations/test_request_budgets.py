@@ -9,10 +9,14 @@ from langchain_core.messages import AIMessageChunk, HumanMessage, message_to_dic
 from tests.integrations.test_models import binding, chat_stream
 from tests.integrations.test_models import credentials as credentials
 from zeekagent.domain.providers import ProviderDefinition
-from zeekagent.integrations.model_delegation import delegated_call
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.integrations.sdk_environments import SDKRuntimePlan
-from zeekagent.integrations.sdk_models import SDKSession
+from zeekagent.modules.capabilities.models.internal.integrations.model_delegation import (
+    delegated_call,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
+    SDKRuntimePlan,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_models import SDKSession
 
 
 async def test_sdk_request_uses_full_declared_output_capacity(credentials, monkeypatch, tmp_path):

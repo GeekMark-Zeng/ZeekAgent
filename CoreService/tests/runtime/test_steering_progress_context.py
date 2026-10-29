@@ -8,8 +8,8 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream, with_steering
 from tests.runtime.test_steering_understanding import understanding
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.runs import PhaseSummary, RunInputCreate, TurnCreate
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
 
 async def test_presentation_guidance_receives_completed_execution_and_distinct_new_input(

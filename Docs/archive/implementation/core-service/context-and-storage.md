@@ -170,14 +170,14 @@ Studio 的「停止并删除」先调用 `GET /sessions/{id}/activity` 展示关
 
 | 入口 | 职责 |
 |---|---|
-| [context.py](../../../../CoreService/src/runtime/context.py) | 历史/摘要的输入投影 |
-| [continuation.py](../../../../CoreService/src/runtime/continuation.py) | 检查点与工具归属恢复、无效工具历史处理 |
-| [model_budgets.py](../../../../CoreService/src/domain/model_budgets.py) / [output_budget.py](../../../../CoreService/src/runtime/output_budget.py) | 请求预算、用量反馈、截断恢复 |
-| [model_observer.py](../../../../CoreService/src/runtime/model_observer.py) | 实际请求与来源捕获 |
-| [skill_context.py](../../../../CoreService/src/runtime/skill_context.py) | 渐进/显式技能正文 |
-| [message_versions.py](../../../../CoreService/src/persistence/message_versions.py) | 流式头与冻结版本 |
-| [search.py](../../../../CoreService/src/persistence/search.py) | contentless与实时搜索 |
-| [database_schema.py](../../../../CoreService/src/persistence/database_schema.py) | current-7格式检查和初始化 |
+| [context.py](../../../../CoreService/src/modules/context/internal/runtime/context.py) | 历史/摘要的输入投影 |
+| [continuation.py](../../../../CoreService/src/modules/agent/internal/runtime/continuation.py) | 检查点与工具归属恢复、无效工具历史处理 |
+| [model_budgets.py](../../../../CoreService/src/domain/model_budgets.py) / [output_budget.py](../../../../CoreService/src/modules/execution/internal/runtime/output_budget.py) | 请求预算、用量反馈、截断恢复 |
+| [model_observer.py](../../../../CoreService/src/modules/execution/internal/runtime/model_observer.py) | 实际请求与来源捕获 |
+| [skill_context.py](../../../../CoreService/src/modules/agent/internal/runtime/skill_context.py) | 渐进/显式技能正文 |
+| [message_versions.py](../../../../CoreService/src/modules/storage/internal/persistence/message_versions.py) | 流式头与冻结版本 |
+| [search.py](../../../../CoreService/src/modules/storage/internal/persistence/search.py) | contentless与实时搜索 |
+| [database_schema.py](../../../../CoreService/src/modules/storage/internal/persistence/database_schema.py) | current-7格式检查和初始化 |
 
 详细资料见[技能](../../history/core-service/features/skills.md)、[来源联合验收](../../history/core-service/features/context-provenance.md)、[存储实验](stream-storage.md)、[检查点保留](../../history/core-service/features/checkpoint-retention.md)、[SSE恢复](../../history/core-service/features/sse-recovery.md)、[数据库恢复](../../history/core-service/features/database-restoration.md)。存储实验的current-2环境、字节和耗时是当时证据，不改写为current-6实验，也不等于49分钟模型任务同比提速。真实供应商用量、跨平台文件/数据库恢复和外部效果需按对应环境验收。
 

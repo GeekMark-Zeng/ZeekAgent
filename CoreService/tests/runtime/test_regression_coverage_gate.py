@@ -12,8 +12,8 @@ from zeekagent.domain.verification import (
     VerificationReport,
     VerificationSettings,
 )
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.runtime.verification_stage import VerificationStage
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
 
 
 async def test_deleting_a_regression_cannot_pass_without_accounting_for_its_coverage(
@@ -70,7 +70,7 @@ async def test_deleting_a_regression_cannot_pass_without_accounting_for_its_cove
 def test_replacement_requires_current_tests_and_matching_executed_evidence(tmp_path, fault):
     from tests.runtime.test_verification_delta import trees
     from zeekagent.domain.verification import AcceptanceEvidence
-    from zeekagent.runtime.regression_coverage import (
+    from zeekagent.modules.agent.internal.runtime.regression_coverage import (
         enforce_regression_coverage,
         regression_obligations,
     )
@@ -115,7 +115,7 @@ def test_replacement_requires_current_tests_and_matching_executed_evidence(tmp_p
 
 def test_new_or_unchanged_tests_do_not_create_duplicate_review_obligations(tmp_path):
     from tests.runtime.test_verification_delta import trees
-    from zeekagent.runtime.regression_coverage import regression_obligations
+    from zeekagent.modules.agent.internal.runtime.regression_coverage import regression_obligations
 
     _, before, after = trees(
         tmp_path,

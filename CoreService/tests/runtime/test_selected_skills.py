@@ -12,13 +12,13 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import messages, tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream, with_steering
 from tests.runtime.test_skills import create_skill, system_text
-from zeekagent.application.context_clear import ContextClearService
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.contexts import ContextClear
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import RunInputCreate, TurnCreate
 from zeekagent.domain.skills import SkillPatch
+from zeekagent.modules.context.internal.application.context_clear import ContextClearService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 def selected_input(identifier):

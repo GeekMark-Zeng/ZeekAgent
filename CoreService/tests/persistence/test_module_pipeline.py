@@ -6,7 +6,6 @@ from sqlalchemy import select
 
 from tests.persistence.test_transactions import connections as connections
 from tests.persistence.test_transactions import database as database
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.module_pipeline import ModulePipelinePlan
 from zeekagent.domain.module_pipeline_state import (
@@ -17,14 +16,18 @@ from zeekagent.domain.module_pipeline_state import (
 )
 from zeekagent.domain.resources import SessionCreate
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.persistence.development_repository import (
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.persistence.development_repository import (
     activate_development_execution,
     admit_development,
     get_development,
     save,
 )
-from zeekagent.persistence.module_pipeline import load_pipeline, save_pipeline
-from zeekagent.persistence.operation_tables import retention_pins
+from zeekagent.modules.storage.internal.persistence.module_pipeline import (
+    load_pipeline,
+    save_pipeline,
+)
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
 
 def state() -> ModulePipelineState:

@@ -11,22 +11,24 @@ from langchain_core.messages import HumanMessage, SystemMessage, message_to_dict
 
 from tests.integrations.test_models import binding
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.context_artifacts import publish_context_artifact
-from zeekagent.application.context_summaries import register_summary
-from zeekagent.application.development_routing import route_development
-from zeekagent.application.history import HistoryService
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.developments import DevelopmentRouting
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import ContentBlock, Message
 from zeekagent.domain.runs import TurnCreate, Usage
-from zeekagent.persistence.development_repository import get_development
-from zeekagent.runtime.artifact_tools import read_artifact
-from zeekagent.runtime.context import ContextAssembler
-from zeekagent.runtime.model_observer import ModelObserver
-from zeekagent.runtime.task_history_context import TaskHistoryContext
+from zeekagent.modules.agent.internal.application.development_routing import route_development
+from zeekagent.modules.context.internal.application.context_artifacts import (
+    publish_context_artifact,
+)
+from zeekagent.modules.context.internal.application.context_summaries import register_summary
+from zeekagent.modules.context.internal.runtime.context import ContextAssembler
+from zeekagent.modules.context.internal.runtime.task_history_context import TaskHistoryContext
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.runtime.artifact_tools import read_artifact
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.development_repository import get_development
 
 
 def request(text, **values):

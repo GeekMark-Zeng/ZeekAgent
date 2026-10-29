@@ -12,15 +12,19 @@ from tests.integrations.test_git_reads import repository as repository
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_skills import system_text
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.jobs import JobService
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.domain.working_copies import WorkingCopy
-from zeekagent.runtime.project_context import bounded_brief, collect_brief, lightweight
+from zeekagent.modules.context.internal.runtime.project_context import (
+    bounded_brief,
+    collect_brief,
+    lightweight,
+)
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.application.workspace_files import WorkspaceFileService
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.jobs import JobService
 
 
 def copy_at(root):
@@ -98,7 +102,7 @@ async def test_web_entry_titles_distinguish_candidates_without_source_or_script_
 
 @pytest.mark.parametrize("revoke_after_read", [False, True])
 async def test_entry_title_denial_never_exposes_content(tmp_path, monkeypatch, revoke_after_read):
-    from zeekagent.integrations.file_reads import ReadOnlyFiles
+    from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
 
     (tmp_path / "index.html").write_text("<title>PRIVATE_TITLE</title>", encoding="utf-8")
     read = ReadOnlyFiles.bytes

@@ -7,9 +7,15 @@ import pytest
 
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.web_tools import WebSearchInput
-from zeekagent.integrations.web_content import readable_text, response_object
-from zeekagent.integrations.web_search import SEARCH_ENDPOINTS, search_web
-from zeekagent.integrations.web_transport import WebClient
+from zeekagent.modules.capabilities.web.internal.integrations.web_content import (
+    readable_text,
+    response_object,
+)
+from zeekagent.modules.capabilities.web.internal.integrations.web_search import (
+    SEARCH_ENDPOINTS,
+    search_web,
+)
+from zeekagent.modules.capabilities.web.internal.integrations.web_transport import WebClient
 
 
 @pytest.mark.parametrize("provider", ["tavily", "brave"])

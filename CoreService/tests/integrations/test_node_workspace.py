@@ -6,7 +6,9 @@ import sys
 
 import pytest
 
-from zeekagent.integrations.workspace_process import WorkspaceExecutor
+from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+    WorkspaceExecutor,
+)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows native isolation")

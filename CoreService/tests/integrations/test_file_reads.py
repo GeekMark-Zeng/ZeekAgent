@@ -3,9 +3,9 @@
 import pytest
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.persistence.blobs import content_digest
-from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 
 def test_text_read_keeps_unicode_line_boundaries_and_reports_next_line(tmp_path):

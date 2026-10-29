@@ -4,7 +4,7 @@ import httpx2
 import pytest
 
 from zeekagent.domain.errors import ServiceError
-from zeekagent.integrations.oauth_http import OAuthTransport
+from zeekagent.modules.capabilities.mcp.internal.integrations.oauth_http import OAuthTransport
 
 
 @pytest.mark.parametrize(

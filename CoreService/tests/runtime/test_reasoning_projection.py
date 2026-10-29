@@ -11,11 +11,13 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
-from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
-from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.modules.context.internal.runtime.context_compression_middleware import (
+    ContextCompressionMiddleware,
+)
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 @pytest.mark.parametrize("encrypted", [False, True])
@@ -86,7 +88,10 @@ async def test_responses_compression_excludes_only_unreplayed_reasoning(executio
 @pytest.mark.parametrize("failure", ["format", "permission"])
 async def test_compression_cannot_bypass_capacity_or_permission(execution, failure):
     from zeekagent.domain.errors import ErrorCode, ServiceError
-    from zeekagent.runtime.summary_recovery import InvalidSummary, SummaryGenerationFailure
+    from zeekagent.modules.context.internal.runtime.summary_recovery import (
+        InvalidSummary,
+        SummaryGenerationFailure,
+    )
 
     runs, driver, session, *_ = execution
     await accept(runs, session)

@@ -6,7 +6,9 @@ from importlib.resources import files
 import pytest
 from pydantic import ValidationError
 
-from zeekagent.integrations.sdk_environments import SDKRuntimePlan
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
+    SDKRuntimePlan,
+)
 from zeekagent.sdk_catalog import SDK_ADAPTERS
 
 RECOVERY = json.loads(files("zeekagent").joinpath("data/sdk-recovery-versions.json").read_text())

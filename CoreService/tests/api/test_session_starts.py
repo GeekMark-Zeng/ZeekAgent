@@ -14,11 +14,15 @@ from tests.api.test_artifacts import PNG
 from tests.api.test_run_execution import wait_status
 from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
-from zeekagent.persistence.conversation_tables import messages, sessions, turns
-from zeekagent.persistence.job_tables import jobs
-from zeekagent.persistence.run_tables import runs
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.storage.internal.persistence.conversation_tables import (
+    messages,
+    sessions,
+    turns,
+)
+from zeekagent.modules.storage.internal.persistence.job_tables import jobs
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
 
 
 @pytest.fixture
@@ -142,7 +146,7 @@ async def test_first_message_returns_provisional_title_then_publishes_generated_
     assert current["title"] == "Repair account lookup"
     assert await counts(app) == [1, 1, 2, 1]
     assert len(controls["calls"]) == 2
-    from zeekagent.persistence.event_log import EventScope
+    from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 
     scope = EventScope(session_id=current["id"])
     cursor = await app.state.events.start(scope, cursor=None, initial="replay")
@@ -245,7 +249,7 @@ async def test_slow_title_does_not_block_first_reply_or_late_sse_subscription(st
     assert history[-1]["content_blocks"][0]["text"] == "Hello"
     assert "Generate a concise conversation title" not in json.dumps(controls["calls"][0])
     from tests.api.test_events import request as read_sse
-    from zeekagent.persistence.event_log import EventScope
+    from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 
     scope = EventScope(run_id=run["id"])
     cursor = await app.state.events.start(scope, cursor=None, initial="replay")
@@ -314,7 +318,7 @@ async def test_title_job_survives_worker_shutdown(start_service):
     old = app.state.job_dispatcher
     await old.stop()
     assert (await client.get(f"/api/v1/jobs/{value['title_job_id']}")).json()["status"] == "queued"
-    from zeekagent.runtime.job_dispatcher import JobDispatcher
+    from zeekagent.modules.service.internal.runtime.job_dispatcher import JobDispatcher
 
     resumed = JobDispatcher(app.state.jobs, old.handlers)
     controls["release"].set()
@@ -333,7 +337,7 @@ async def test_title_job_survives_worker_shutdown(start_service):
 
 async def test_title_timeout_keeps_first_reply(start_service):
     app, client, controls, *_ = start_service
-    from zeekagent.runtime.job_dispatcher import JobHandler
+    from zeekagent.modules.service.internal.runtime.job_dispatcher import JobHandler
 
     original = app.state.job_dispatcher.handlers["session_title"]
     app.state.job_dispatcher.handlers["session_title"] = JobHandler(

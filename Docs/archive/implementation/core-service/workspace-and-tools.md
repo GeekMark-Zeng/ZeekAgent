@@ -100,10 +100,10 @@ Linux Docker 后端采用明确镜像、挂载、资源及网络出口规则，�
 | 源码入口 | 职责 |
 |---|---|
 | [working_copies.py](../../../../CoreService/src/domain/working_copies.py) | 当前直接工作区模型 |
-| [session_permissions.py](../../../../CoreService/src/configuration/session_permissions.py) | 实时会话权限 |
+| [session_permissions.py](../../../../CoreService/src/modules/execution/internal/configuration/session_permissions.py) | 实时会话权限 |
 | [file_tools.py](../../../../CoreService/src/domain/file_tools.py) | 摘要和批量写入输入契约 |
-| [file_mutations.py](../../../../CoreService/src/application/file_mutations.py) | 文件 Operation 与真实效果 |
-| [task_file_policy.py](../../../../CoreService/src/runtime/task_file_policy.py) | 文件归属与工具隔离 |
-| [scoped_commands.py](../../../../CoreService/src/runtime/scoped_commands.py) | 有限范围命令执行 |
+| [file_mutations.py](../../../../CoreService/src/modules/execution/internal/application/file_mutations.py) | 文件 Operation 与真实效果 |
+| [task_file_policy.py](../../../../CoreService/src/modules/agent/internal/runtime/task_file_policy.py) | 文件归属与工具隔离 |
+| [scoped_commands.py](../../../../CoreService/src/modules/agent/internal/runtime/scoped_commands.py) | 有限范围命令执行 |
 
 详细限制见[当前并行命令](concurrent-commands.md)、[工作区可用性](../../../implementation/core-service/workspace-availability.md)、[容器实现](../../history/core-service/features/containers.md)、[文件工具历史](../../history/core-service/workspace-tool-evolution.md)。Windows原生检查不代替真实 Docker、macOS/Linux、全部外部工具链和不合作宿主进程的实机验收；快照捕获通常排除依赖目录与密钥，不能据此保证外部环境完全可复现。

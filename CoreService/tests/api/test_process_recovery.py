@@ -10,7 +10,7 @@ from tests.api.test_operations import client as client
 from tests.api.test_operations import evidence, register
 from tests.api.test_operations import running as running
 from tests.api.test_processes import launch
-from zeekagent.application.processes import ProcessService
+from zeekagent.modules.execution.internal.application.processes import ProcessService
 
 
 async def test_saved_receipt_repairs_failed_process_projection_without_reexecution(

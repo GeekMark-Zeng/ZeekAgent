@@ -13,10 +13,10 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_task_answer_publication import answers
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.execution_repository import get_invocation
-from zeekagent.runtime.agent_task_tools import task_view
-from zeekagent.runtime.task_results import task_result
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import task_view
+from zeekagent.modules.agent.internal.runtime.task_results import task_result
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.execution_repository import get_invocation
 
 
 @pytest.mark.parametrize("separate_answer", [True, False])

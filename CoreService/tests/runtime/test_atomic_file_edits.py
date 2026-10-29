@@ -6,7 +6,7 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, messages, workspace_session
-from zeekagent.persistence.blobs import content_digest
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 
 async def test_edit_batch_uses_one_digest_and_one_durable_operation(execution, tmp_path):

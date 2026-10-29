@@ -13,8 +13,11 @@ from zeekagent.domain.configuration import WriteScope
 from zeekagent.domain.credentials import EnvironmentCredentialCreate
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import HttpConnectionConfig, StdioConnectionConfig
-from zeekagent.integrations.mcp_session import McpSession
-from zeekagent.integrations.mcp_transports import McpRequestAuth, native_client
+from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_session import McpSession
+from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_transports import (
+    McpRequestAuth,
+    native_client,
+)
 
 
 async def approved():

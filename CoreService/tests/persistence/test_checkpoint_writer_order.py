@@ -6,7 +6,7 @@ from contextvars import Context
 from langgraph.checkpoint.base import empty_checkpoint
 
 from zeekagent.config import AppSettings
-from zeekagent.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence.connections import Connections
 
 
 async def test_business_transaction_can_read_while_a_native_checkpoint_waits(tmp_path):

@@ -6,16 +6,19 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from zeekagent.runtime.agent_task_scheduler import AgentTaskScheduler
+from zeekagent.modules.agent.internal.runtime.agent_task_scheduler import AgentTaskScheduler
 
 
 @pytest.mark.parametrize("elapsed_ms", [7_200_000, 86_400_000])
 async def test_long_child_wait_keeps_scheduling_and_accounting_elapsed_time(
     monkeypatch, elapsed_ms
 ):
-    monkeypatch.setattr("zeekagent.runtime.task_scope_guard.resume_scope_tasks", AsyncMock())
     monkeypatch.setattr(
-        "zeekagent.runtime.task_scope_guard.current_scope", AsyncMock(return_value=None)
+        "zeekagent.modules.agent.internal.runtime.task_scope_guard.resume_scope_tasks", AsyncMock()
+    )
+    monkeypatch.setattr(
+        "zeekagent.modules.agent.internal.runtime.task_scope_guard.current_scope",
+        AsyncMock(return_value=None),
     )
     observed = asyncio.Event()
     run = SimpleNamespace(
@@ -38,9 +41,12 @@ async def test_long_child_wait_keeps_scheduling_and_accounting_elapsed_time(
         connections=SimpleNamespace(saver=object()),
     )
     wakeup = AsyncMock(side_effect=signal)
-    monkeypatch.setattr("zeekagent.runtime.agent_task_scheduler.queue_task_wakeup", wakeup)
     monkeypatch.setattr(
-        "zeekagent.application.task_message_delivery.confirm_pending_messages", AsyncMock()
+        "zeekagent.modules.agent.internal.runtime.agent_task_scheduler.queue_task_wakeup", wakeup
+    )
+    monkeypatch.setattr(
+        "zeekagent.modules.agent.internal.application.task_message_delivery.confirm_pending_messages",
+        AsyncMock(),
     )
     scheduler = AgentTaskScheduler(driver)
     scheduler.attach(

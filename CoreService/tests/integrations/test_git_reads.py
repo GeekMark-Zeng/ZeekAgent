@@ -10,10 +10,10 @@ import pytest
 
 from tests.persistence.test_workspace_capture import init_git, native
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.integrations.git_read_view import GitReadView
-from zeekagent.integrations.git_reads import GitReads
-from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.files.internal.integrations.git_read_view import GitReadView
+from zeekagent.modules.capabilities.files.internal.integrations.git_reads import GitReads
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
 
 
 @pytest.fixture
@@ -225,7 +225,7 @@ def test_index_change_during_read_rejects_the_result(repository, monkeypatch):
 
 @pytest.mark.parametrize("output", [False, True])
 def test_timeout_and_excess_output_terminate_and_reap_the_process(repository, monkeypatch, output):
-    import zeekagent.integrations.git_read_view as adapter
+    import zeekagent.modules.capabilities.files.internal.integrations.git_read_view as adapter
 
     spawn = subprocess.Popen
     processes = []

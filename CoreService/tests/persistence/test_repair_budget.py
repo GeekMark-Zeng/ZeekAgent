@@ -6,7 +6,7 @@ from tests.persistence.test_module_pipeline import development
 from tests.persistence.test_transactions import connections as connections
 from tests.persistence.test_transactions import database as database
 from zeekagent.domain.errors import ServiceError
-from zeekagent.persistence.repair_budget import reserve_repair
+from zeekagent.modules.storage.internal.persistence.repair_budget import reserve_repair
 
 
 async def test_module_and_final_repairs_share_an_allowance_without_charging_replay(database):

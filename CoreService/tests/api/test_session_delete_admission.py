@@ -13,16 +13,21 @@ from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.processes import Process
 from zeekagent.domain.serialization import utc_now
-from zeekagent.persistence.agent_task_leases import TaskLeaseStore
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.development_repository import (
+from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.development_repository import (
     admit_development,
     finish_development,
     get_development,
 )
-from zeekagent.persistence.development_tables import development_file_reservations
-from zeekagent.persistence.file_ownership import activate_files, claim_files
-from zeekagent.persistence.process_tables import processes
+from zeekagent.modules.storage.internal.persistence.development_tables import (
+    development_file_reservations,
+)
+from zeekagent.modules.storage.internal.persistence.file_ownership import (
+    activate_files,
+    claim_files,
+)
+from zeekagent.modules.storage.internal.persistence.process_tables import processes
 
 
 async def paused_development(app, tmp_path):

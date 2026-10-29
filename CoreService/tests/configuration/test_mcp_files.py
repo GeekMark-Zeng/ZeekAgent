@@ -6,9 +6,13 @@ import pytest
 from pydantic import ValidationError
 
 from tests.api.contracts import assert_design_schema
-from zeekagent.configuration.mcp_files import parse_mcp, read_mcp, render_mcp
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.mcp import McpServerCreate
+from zeekagent.modules.execution.internal.configuration.mcp_files import (
+    parse_mcp,
+    read_mcp,
+    render_mcp,
+)
 
 
 def document(connection):

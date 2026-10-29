@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotFile
 from zeekagent.domain.processes import CommandInput
-from zeekagent.runtime.command_inputs import check_command_inputs
+from zeekagent.modules.execution.internal.runtime.command_inputs import check_command_inputs
 
 
 def snapshot():

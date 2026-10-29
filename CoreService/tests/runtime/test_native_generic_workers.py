@@ -11,8 +11,8 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 
 
 async def test_native_implementation_worker_writes_a_candidate_and_returns_its_report(

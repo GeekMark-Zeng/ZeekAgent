@@ -2,8 +2,8 @@
 
 import pytest
 
-from zeekagent.configuration.instruction_files import scoped_instructions
 from zeekagent.domain.errors import ServiceError
+from zeekagent.modules.execution.internal.configuration.instruction_files import scoped_instructions
 
 
 def test_rules_follow_ancestors_and_do_not_become_global(tmp_path):

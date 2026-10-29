@@ -27,9 +27,9 @@ def parent_control_pipe() -> BinaryIO:
 
 async def serve(data_dir: Path, nonce: str, control_pipe: BinaryIO) -> None:
     import uvicorn
-    from zeekagent.api.app import create_app
+    from zeekagent.modules.service.api.app import create_app
     from zeekagent.config import AppSettings
-    from zeekagent.persistence.database_schema import DatabaseFormatError
+    from zeekagent.modules.storage.api.database_schema import DatabaseFormatError
 
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:

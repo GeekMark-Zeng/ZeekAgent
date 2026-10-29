@@ -16,8 +16,8 @@ from tests.integrations.test_common_sdk_models import native_response
 from tests.integrations.test_kalibr_sdk import kalibr_binding
 from tests.integrations.test_sdk_models import isolate_sdk_storage
 from tests.runtime.test_verification_pipeline import schema_name
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 
 async def test_wrapper_reference_prevents_deleting_its_configured_leaf(provider_service):

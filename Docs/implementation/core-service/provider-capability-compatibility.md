@@ -81,10 +81,10 @@ Apple SDK 锁按 macOS 26 ARM64 解析；Windows 仍明确拒绝调用，不伪�
 
 ## 实现与验证入口
 
-- [能力策略](../../../CoreService/src/integrations/model_capabilities.py)
-- [结构化策略](../../../CoreService/src/runtime/structured_output.py)及[本地 JSON 校验](../../../CoreService/src/runtime/validated_json.py)
-- [SDK 错误字段](../../../CoreService/src/integrations/sdk_error_details.py)
-- [服务商能力测试](../../../CoreService/src/application/provider_capability_probe.py)
+- [能力策略](../../../CoreService/src/modules/capabilities/models/internal/integrations/model_capabilities.py)
+- [结构化策略](../../../CoreService/src/modules/execution/internal/runtime/structured_output.py)及[本地 JSON 校验](../../../CoreService/src/modules/execution/internal/runtime/validated_json.py)
+- [SDK 错误字段](../../../CoreService/src/modules/capabilities/models/internal/integrations/sdk_error_details.py)
+- [服务商能力测试](../../../CoreService/src/modules/execution/internal/application/provider_capability_probe.py)
 - [SDK 锁更新工具](../../../CoreService/tools/refresh_sdk_locks.py)
 - [旧审核版本组合](../../../CoreService/src/data/sdk-recovery-versions.json)
 - [全部内置策略回归](../../../CoreService/tests/runtime/test_provider_capability_combinations.py)

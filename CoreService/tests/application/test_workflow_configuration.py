@@ -5,12 +5,14 @@ import pytest
 from tests.api.test_workflow_conversion import app as app
 from tests.api.test_workflow_conversion import client as client
 from tests.session_seeds import seed_session
-from zeekagent.configuration.runtime import RunConfigurationResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import Session
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
-from zeekagent.runtime.collaboration_policy import check_collaboration_tool
+from zeekagent.modules.execution.internal.configuration.runtime import RunConfigurationResolver
+from zeekagent.modules.execution.internal.runtime.collaboration_policy import (
+    check_collaboration_tool,
+)
 
 
 async def prepare(app, client, require_model, *, conversation=False):

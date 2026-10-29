@@ -15,9 +15,15 @@ from zeekagent.domain.workflow_resources import (
     WorkflowVersion,
 )
 from zeekagent.domain.workflows import WorkflowDocument
-from zeekagent.persistence.workflow_tables import workflow_versions
-from zeekagent.persistence.workflow_versions import WorkflowVersionRepository, publish_version
-from zeekagent.runtime.workflow_kernel import COMPILER_VERSION, compile_workflow
+from zeekagent.modules.agent.internal.runtime.workflow_kernel import (
+    COMPILER_VERSION,
+    compile_workflow,
+)
+from zeekagent.modules.storage.internal.persistence.workflow_tables import workflow_versions
+from zeekagent.modules.storage.internal.persistence.workflow_versions import (
+    WorkflowVersionRepository,
+    publish_version,
+)
 
 
 @pytest.fixture

@@ -10,33 +10,33 @@ from tests.persistence.test_transactions import connections as connections
 from tests.persistence.test_transactions import database as database
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.file_mutations import FileMutationCall
-from zeekagent.application.file_snapshot_records import publish_snapshot
-from zeekagent.application.resources import ResourceService
 from zeekagent.config import AppSettings
 from zeekagent.domain.developments import Development
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
 from zeekagent.domain.serialization import utc_now
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.persistence.agent_task_tables import agent_tasks
-from zeekagent.persistence.blobs import BlobStore
-from zeekagent.persistence.development_tables import developments
-from zeekagent.persistence.file_ownership import (
-    accept_main_files,
-    activate_files,
-    claim_files,
-    settle_files,
-)
-from zeekagent.persistence.file_snapshots import SnapshotContentStore
-from zeekagent.persistence.working_copy_tables import file_snapshots
-from zeekagent.runtime.task_file_policy import (
+from zeekagent.modules.agent.internal.runtime.task_file_policy import (
     advertised_task_tool,
     authorize_task_tool,
     dependency_baseline,
     rebase_development_baseline,
 )
-from zeekagent.runtime.workflow_tools import WorkflowTools
+from zeekagent.modules.agent.internal.runtime.workflow_tools import WorkflowTools
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.application.file_snapshot_records import publish_snapshot
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
+from zeekagent.modules.storage.internal.persistence.blobs import BlobStore
+from zeekagent.modules.storage.internal.persistence.development_tables import developments
+from zeekagent.modules.storage.internal.persistence.file_ownership import (
+    accept_main_files,
+    activate_files,
+    claim_files,
+    settle_files,
+)
+from zeekagent.modules.storage.internal.persistence.file_snapshots import SnapshotContentStore
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
 
 def policy_tools(database, **values):
@@ -106,8 +106,10 @@ async def seed_policy_development(database, identifier):
 
 @pytest.mark.parametrize("active", [False, True])
 async def test_verification_execution_keeps_original_file_ownership(database, tmp_path, active):
-    from zeekagent.persistence.file_ownership import records
-    from zeekagent.runtime.verification_command_scope import verification_command
+    from zeekagent.modules.agent.internal.runtime.verification_command_scope import (
+        verification_command,
+    )
+    from zeekagent.modules.storage.internal.persistence.file_ownership import records
 
     root = tmp_path / "workspace"
     root.mkdir()
@@ -286,7 +288,8 @@ async def dependency_tools(database, tmp_path, monkeypatch):
         manifest=AsyncMock(return_value=store.verify(current)),
     )
     monkeypatch.setattr(
-        "zeekagent.runtime.task_file_policy.PipelineSnapshots", lambda tools: pipeline
+        "zeekagent.modules.agent.internal.runtime.task_file_policy.PipelineSnapshots",
+        lambda tools: pipeline,
     )
     return SimpleNamespace(
         files=ReadOnlyFiles(root),
@@ -329,8 +332,10 @@ async def test_active_dependencies_cannot_be_presented_as_accepted(dependency_to
 async def test_reopened_development_uses_current_source_without_restoring_its_old_baseline(
     database, dependency_tools
 ):
-    from zeekagent.persistence.file_ownership import records
-    from zeekagent.persistence.file_ownership_tables import development_baselines
+    from zeekagent.modules.storage.internal.persistence.file_ownership import records
+    from zeekagent.modules.storage.internal.persistence.file_ownership_tables import (
+        development_baselines,
+    )
 
     tools = dependency_tools
     store = tools.mutations.writes.store

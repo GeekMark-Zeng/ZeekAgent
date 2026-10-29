@@ -5,12 +5,12 @@ import pytest
 from tests.api.test_events import app as app
 from tests.api.test_events import seed_run
 from tests.integrations.test_models import binding
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import TurnCreate
-from zeekagent.runtime.context import ContextAssembler
+from zeekagent.modules.context.internal.runtime.context import ContextAssembler
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 @pytest.fixture

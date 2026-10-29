@@ -7,7 +7,7 @@ from langchain.agents.middleware import ModelRequest, ModelResponse
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from zeekagent.persistence.blobs import content_digest
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 SOURCE = "const ready = true;\n" * 150
 
@@ -34,7 +34,7 @@ def read_exchange(identifier, text=SOURCE, *, status="success", **changes):
 
 
 async def project(messages):
-    from zeekagent.runtime.review_read_context import ReviewReadContext
+    from zeekagent.modules.context.internal.runtime.review_read_context import ReviewReadContext
 
     captured = []
 

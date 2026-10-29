@@ -9,7 +9,11 @@ from pathlib import Path
 from typing import Any
 
 from zeekagent.evaluation.cases import Case
-from zeekagent.integrations.native_process import NativeExecutor, StreamName, process_environment
+from zeekagent.modules.capabilities.processes.api.native_process import (
+    NativeExecutor,
+    StreamName,
+    process_environment,
+)
 
 IGNORED = {"__pycache__", ".pytest_cache", ".git", ".ruff_cache"}
 

@@ -1,0 +1,160 @@
+"""Noninteractive Git inspection without hooks, checkout filters, or inherited routing."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.modules.capabilities.processes.api.process_flags import creation_flags
+
+
+@dataclass(frozen=True)
+class Repository:
+    kind: Literal["worktree", "snapshot"]
+    head: str | None = None
+    diagnostic: str | None = None
+    candidates: frozenset[str] | None = None
+
+
+class CaptureControl:
+    def __init__(self, timeout: float) -> None:
+        self.stop = threading.Event()
+        self.deadline = time.monotonic() + timeout
+
+    def check(self) -> None:
+        if self.stop.is_set():
+            raise InterruptedError("Working copy preparation was cancelled.")
+        if time.monotonic() >= self.deadline:
+            raise TimeoutError("Working copy preparation exceeded its deadline.")
+
+
+def git(
+    root: Path,
+    args: list[str],
+    control: CaptureControl,
+    *,
+    required: bool = True,
+    max_bytes: int = 32 * 1024 * 1024,
+    input_data: bytes | None = None,
+    extra_environment: dict[str, str] | None = None,
+) -> bytes:
+    executable = shutil.which("git")
+    if executable is None:
+        raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "Git is unavailable.", 503)
+    environment = {
+        key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")
+    }
+    environment.update(GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1")
+    environment.update(extra_environment or {})
+    # Output goes to temporary files so process pipes cannot deadlock or allocate unbounded RAM.
+    with (
+        tempfile.TemporaryFile() as output,
+        tempfile.TemporaryFile() as errors,
+        tempfile.TemporaryFile() as input_file,
+    ):
+        if input_data is not None:
+            input_file.write(input_data)
+            input_file.seek(0)
+        process = subprocess.Popen(
+            [
+                executable,
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-C",
+                str(root),
+                *args,
+            ],
+            stdin=input_file if input_data is not None else subprocess.DEVNULL,
+            stdout=output,
+            stderr=errors,
+            env=environment,
+            creationflags=creation_flags(),
+        )
+        try:
+            while process.poll() is None:
+                control.check()
+                if (
+                    os.fstat(output.fileno()).st_size + os.fstat(errors.fileno()).st_size
+                    > max_bytes
+                ):
+                    raise ServiceError(
+                        ErrorCode.CAPACITY_EXCEEDED, "Git output exceeded its limit.", 413
+                    )
+                control.stop.wait(0.02)
+            output.seek(0)
+            data = output.read(max_bytes + 1)
+            if len(data) > max_bytes:
+                raise ServiceError(
+                    ErrorCode.CAPACITY_EXCEEDED, "Git output exceeded its limit.", 413
+                )
+            if process.returncode and required:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE, "The controlled Git command failed.", 503
+                )
+            return data if process.returncode == 0 else b""
+        finally:
+            if process.poll() is None:
+                process.kill()
+            process.wait()
+
+
+def inspect_repository(root: Path, control: CaptureControl, *, expected_git: bool) -> Repository:
+    if shutil.which("git") is None:
+        if expected_git:
+            raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "Git is unavailable.", 503)
+        return Repository("snapshot")
+    top = git(root, ["rev-parse", "--show-toplevel"], control, required=False).strip()
+    if not top:
+        if expected_git or (root / ".git").exists():
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE, "The Git repository is unavailable.", 503
+            )
+        return Repository("snapshot")
+    repository_root = Path(os.fsdecode(top)).resolve()
+    if repository_root != root:
+        # The selected directory is the snapshot boundary. An ancestor repository's
+        # ignored-directory rule must not silently turn this explicit workspace into an empty tree.
+        head = git(root, ["rev-parse", "--verify", "HEAD"], control, required=False).strip()
+        return Repository(
+            "snapshot", head.decode("ascii") if head else None, "git_subdirectory_snapshot"
+        )
+    sparse = git(root, ["config", "--bool", "core.sparseCheckout"], control, required=False).strip()
+    entries = git(root, ["ls-files", "--stage", "-z"], control).split(b"\0")
+    if sparse == b"true" or any(entry.startswith(b"160000 ") for entry in entries if entry):
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            "Sparse checkouts and submodules are not supported in V1 copies.",
+            422,
+        )
+    if any(entry.split(b"\t", 1)[0].rsplit(b" ", 1)[-1] != b"0" for entry in entries if entry):
+        raise ServiceError(ErrorCode.MERGE_CONFLICT, "Resolve the Git index conflicts first.", 409)
+    candidates = frozenset(
+        os.fsdecode(path)
+        for path in git(
+            root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], control
+        ).split(b"\0")
+        if path
+    )
+    if candidates:
+        attributes = git(
+            root,
+            ["check-attr", "-z", "--stdin", "filter"],
+            control,
+            input_data=b"".join(os.fsencode(path) + b"\0" for path in candidates),
+        )
+        if b"lfs" in attributes.split(b"\0")[2::3]:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "Git LFS is not supported in V1 copies.", 422
+            )
+    head = git(root, ["rev-parse", "--verify", "HEAD"], control, required=False).strip()
+    if not head:
+        return Repository("snapshot", diagnostic="git_unborn_snapshot", candidates=candidates)
+    return Repository("worktree", head.decode("ascii"), candidates=candidates)

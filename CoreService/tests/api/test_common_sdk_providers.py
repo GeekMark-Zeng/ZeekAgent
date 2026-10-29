@@ -23,8 +23,8 @@ from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
 from tests.integrations.test_models import chat_stream
 from tests.integrations.test_sdk_models import isolate_sdk_storage
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 PUBLIC_REASONING_SDKS = {
     "chatcerebras",

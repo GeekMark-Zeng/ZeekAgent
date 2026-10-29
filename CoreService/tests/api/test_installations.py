@@ -173,7 +173,7 @@ async def test_multiple_plugins_preserve_namespaces_and_independent_activation(
 async def test_dependency_failure_never_publishes_plugin_components(
     running_service, tmp_path, monkeypatch
 ):
-    import zeekagent.application.installations as implementation
+    import zeekagent.modules.service.internal.application.installations as implementation
 
     _, client, _, _ = running_service
     source = tmp_path / "python-plugin"
@@ -269,7 +269,7 @@ async def test_conflicting_skill_import_can_be_renamed_without_overwriting_exist
 async def test_publication_failure_keeps_a_moved_skill_inactive_until_explicit_job_resume(
     running_service, tmp_path, monkeypatch
 ):
-    import zeekagent.application.installations as implementation
+    import zeekagent.modules.service.internal.application.installations as implementation
 
     _, client, _, _ = running_service
     source = tmp_path / "publication-gap"
@@ -398,7 +398,7 @@ async def test_uninstalled_plugin_can_be_imported_again_with_fresh_resource_iden
 async def test_failed_plan_can_be_replaced_and_cannot_resume_over_its_replacement(
     running_service, tmp_path, monkeypatch
 ):
-    import zeekagent.application.installations as implementation
+    import zeekagent.modules.service.internal.application.installations as implementation
 
     _, client, _, _ = running_service
     source = tmp_path / "retry-plan"
@@ -433,7 +433,7 @@ async def test_installation_requires_the_current_unexpired_reviewed_plan(
 ):
     from datetime import datetime, timedelta
 
-    import zeekagent.application.installation_plans as implementation
+    import zeekagent.modules.service.internal.application.installation_plans as implementation
 
     _, client, _, _ = running_service
     source = tmp_path / "reviewed"

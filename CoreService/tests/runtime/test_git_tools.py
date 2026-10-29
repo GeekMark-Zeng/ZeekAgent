@@ -11,11 +11,11 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, messages, workspace_session
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.jobs import JobService
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.application.workspace_files import WorkspaceFileService
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.jobs import JobService
 
 
 async def git_session(execution, root):

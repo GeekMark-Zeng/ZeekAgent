@@ -11,8 +11,8 @@ from tests.session_seeds import seed_session
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.resources import UserInput
 from zeekagent.domain.runs import RunCancel, TurnCreate
-from zeekagent.persistence.event_log import EventScope
-from zeekagent.persistence.tables import events
+from zeekagent.modules.storage.internal.persistence.event_log import EventScope
+from zeekagent.modules.storage.internal.persistence.tables import events
 
 
 async def next_run(app, session, run_id, key):

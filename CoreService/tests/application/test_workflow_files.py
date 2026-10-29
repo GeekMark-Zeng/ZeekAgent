@@ -4,9 +4,13 @@ import pytest
 import yaml
 
 from tests.api.test_workflow_conversion import document as document
-from zeekagent.configuration.workflow_files import execution_digest, read_workflows, render_workflow
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflows import WorkflowDocument
+from zeekagent.modules.execution.internal.configuration.workflow_files import (
+    execution_digest,
+    read_workflows,
+    render_workflow,
+)
 
 
 def read(root, workspace_id=None):

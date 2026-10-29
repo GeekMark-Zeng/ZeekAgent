@@ -10,27 +10,27 @@ import pytest
 from tests.api.contracts import assert_design_schema
 from tests.api.test_run_execution import wait_status
 from tests.integrations.test_models import binding, chat_stream
-from zeekagent.api.app import create_app
-from zeekagent.application.credentials import CredentialService
-from zeekagent.application.history import HistoryService
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
-from zeekagent.configuration.runtime import RunConfigurationResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import SessionCreate
 from zeekagent.domain.runs import TurnCreate
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.persistence.connections import Connections
-from zeekagent.persistence.event_log import EventLog, EventScope
-from zeekagent.runtime.driver import RunDriver
+from zeekagent.modules.agent.internal.application.runs import RunService
+from zeekagent.modules.agent.internal.runtime.driver import RunDriver
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.execution.internal.application.credentials import CredentialService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.configuration.runtime import RunConfigurationResolver
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
 
 
 @pytest.fixture
 async def execution(tmp_path, monkeypatch):
     from unittest.mock import AsyncMock
 
-    import zeekagent.integrations.browser_sdk_capability as browser
+    from zeekagent.modules.capabilities.browser.api import browser_sdk_capability as browser
 
     # Driver tests use deterministic model/process transports. The real MCP sandbox
     # is exercised separately by integration tests and bundled runtime checks.
@@ -103,7 +103,9 @@ _admission_relations = WeakKeyDictionary()
 
 async def accept(runs, session_id, key="run", **kwargs):
     if "development_action" not in kwargs and "development_id" not in kwargs:
-        from zeekagent.persistence.development_repository import list_developments
+        from zeekagent.modules.storage.internal.persistence.development_repository import (
+            list_developments,
+        )
 
         choices = _admission_relations.setdefault(runs, {})
         identity = (session_id, key)

@@ -7,10 +7,10 @@ import pytest
 
 from tests.runtime.test_agent_task_coordinator import repository as repository
 from tests.runtime.test_agent_task_coordinator import verification_contract
-from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.errors import ServiceError
-from zeekagent.runtime.agent_task_tools import AgentTaskTools
-from zeekagent.runtime.verification_context import verification_repair_scope
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
+from zeekagent.modules.agent.internal.runtime.verification_context import verification_repair_scope
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
 
 def admission(repository):

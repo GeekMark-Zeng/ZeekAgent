@@ -8,13 +8,13 @@ import pytest
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.installations import InstallationSettings
-from zeekagent.integrations.package_files import (
+from zeekagent.modules.capabilities.files.internal.integrations.package_files import (
     archive_files,
     package_path,
     read_archive,
     read_directory,
 )
-from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
 
 
 @pytest.mark.parametrize(

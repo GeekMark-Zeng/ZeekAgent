@@ -13,8 +13,12 @@ from tests.api.test_model_discovery import discovery_service as discovery_servic
 from tests.api.test_provider_tests import wait_job
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
-from zeekagent.integrations.cloudflare_models import discover_cloudflare_models
-from zeekagent.integrations.provider_clients import provider_clients
+from zeekagent.modules.capabilities.models.internal.integrations.cloudflare_models import (
+    discover_cloudflare_models,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.provider_clients import (
+    provider_clients,
+)
 
 pytestmark = pytest.mark.parametrize("discovery_service", ["cloudflare"], indirect=True)
 

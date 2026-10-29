@@ -14,7 +14,9 @@ import pytest
 async def test_workspace_process_writes_inside_and_denies_outside_even_in_child(
     tmp_path, monkeypatch
 ):
-    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        WorkspaceExecutor,
+    )
 
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -51,7 +53,9 @@ async def test_workspace_process_writes_inside_and_denies_outside_even_in_child(
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")
 @pytest.mark.parametrize("runtime", ["node", "pwsh", "powershell"])
 async def test_common_toolchains_write_workspace_but_cannot_write_external_paths(tmp_path, runtime):
-    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        WorkspaceExecutor,
+    )
 
     executable = shutil.which(runtime)
     if executable is None:
@@ -93,8 +97,12 @@ async def test_common_toolchains_write_workspace_but_cannot_write_external_paths
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")
 async def test_powershell_preflight_checks_startup_before_running_workload(tmp_path):
-    from zeekagent.integrations.shell_runtime import ShellRuntimeUnavailable
-    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+    from zeekagent.modules.capabilities.processes.internal.integrations.shell_runtime import (
+        ShellRuntimeUnavailable,
+    )
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        WorkspaceExecutor,
+    )
 
     executable = shutil.which("pwsh")
     if executable is None:
@@ -128,7 +136,9 @@ async def test_powershell_preflight_checks_startup_before_running_workload(tmp_p
     assert not (workspace / "inside.txt").exists()
     result = await executor.run(argv, workspace, sink, timeout_seconds=20, max_output_bytes=8192)
     assert result.exit_code == 0, result.stderr.decode(errors="replace")
-    from zeekagent.integrations.shell_runtime import DEFAULT_DRIVE_WARNING
+    from zeekagent.modules.capabilities.processes.internal.integrations.shell_runtime import (
+        DEFAULT_DRIVE_WARNING,
+    )
 
     assert result.stderr.decode().strip() in {"", DEFAULT_DRIVE_WARNING}
     assert result.stdout.splitlines() == [b"allowed", b"blocked"]
@@ -137,7 +147,9 @@ async def test_powershell_preflight_checks_startup_before_running_workload(tmp_p
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")
 async def test_workspace_process_cannot_read_external_files_or_change_git_metadata(tmp_path):
-    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        WorkspaceExecutor,
+    )
 
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -174,7 +186,9 @@ async def test_workspace_process_cannot_read_external_files_or_change_git_metada
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")
 async def test_clone_execution_cannot_read_or_write_original_workspace(tmp_path):
-    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        WorkspaceExecutor,
+    )
 
     original = tmp_path / "original"
     original.mkdir()
@@ -211,7 +225,9 @@ async def test_clone_execution_cannot_read_or_write_original_workspace(tmp_path)
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")
 async def test_external_executable_does_not_grant_reads_to_its_sibling_files(tmp_path):
-    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        WorkspaceExecutor,
+    )
 
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -249,7 +265,9 @@ async def test_external_executable_does_not_grant_reads_to_its_sibling_files(tmp
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")
 async def test_workspace_process_denies_host_loopback_connections(tmp_path):
-    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        WorkspaceExecutor,
+    )
 
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -282,7 +300,9 @@ async def test_workspace_process_denies_host_loopback_connections(tmp_path):
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")
 @pytest.mark.parametrize("termination", ["cancelled", "timeout"])
 async def test_stopping_workspace_command_stops_its_descendants(tmp_path, termination):
-    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        WorkspaceExecutor,
+    )
 
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -313,7 +333,9 @@ async def test_stopping_workspace_command_stops_its_descendants(tmp_path, termin
 
 
 async def test_workspace_executor_rejects_external_working_directory(tmp_path):
-    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        WorkspaceExecutor,
+    )
 
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -333,7 +355,9 @@ async def test_workspace_executor_rejects_external_working_directory(tmp_path):
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")
 async def test_preflight_checks_real_capabilities_without_running_command(tmp_path):
-    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        WorkspaceExecutor,
+    )
 
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -350,8 +374,12 @@ async def test_preflight_checks_real_capabilities_without_running_command(tmp_pa
 async def test_preflight_rejects_unverified_capabilities_before_workload(
     tmp_path, monkeypatch, result
 ):
-    import zeekagent.integrations.workspace_process as module
-    from zeekagent.integrations.native_process import ProcessResult
+    from zeekagent.modules.capabilities.processes.internal.integrations import (
+        workspace_process as module,
+    )
+    from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+        ProcessResult,
+    )
 
     workspace = tmp_path / "workspace"
     workspace.mkdir()

@@ -5,9 +5,9 @@ from copy import deepcopy
 import pytest
 
 from tests.api.test_workflow_conversion import document as document
-from zeekagent.application.workflow_validation import validate_local
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflows import WorkflowDocument
+from zeekagent.modules.execution.internal.application.workflow_validation import validate_local
 
 
 def validate(document, max_items=100_000):
@@ -148,7 +148,7 @@ def test_crossing_loops_are_rejected(document):
 
 
 def test_control_flow_scenarios_are_bounded_before_enumeration(diamond):
-    from zeekagent.application.workflow_flow import WorkflowFlow
+    from zeekagent.modules.execution.internal.application.workflow_flow import WorkflowFlow
 
     with pytest.raises(ServiceError) as error:
         WorkflowFlow(WorkflowDocument.model_validate(diamond), 1).validate()

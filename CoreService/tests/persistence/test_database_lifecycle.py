@@ -10,10 +10,10 @@ from sqlalchemy import insert, select
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.persistence import tables
-from zeekagent.persistence.backups import create_backup, prune_backups
-from zeekagent.persistence.connections import Connections
-from zeekagent.persistence.database_schema import SCHEMA_REVISION
+from zeekagent.modules.storage.internal.persistence import tables as tables
+from zeekagent.modules.storage.internal.persistence.backups import create_backup, prune_backups
+from zeekagent.modules.storage.internal.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence.database_schema import SCHEMA_REVISION
 
 
 async def test_only_one_service_can_own_a_data_directory_and_shutdown_releases_it(tmp_path: Path):

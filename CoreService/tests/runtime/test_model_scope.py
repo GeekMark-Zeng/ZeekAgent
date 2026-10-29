@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from zeekagent.runtime.model_scope import ModelCallScope
+from zeekagent.modules.execution.internal.runtime.model_scope import ModelCallScope
 
 
 async def test_repeated_stop_requests_preserve_nested_handler_cleanup():

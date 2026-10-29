@@ -11,8 +11,8 @@ import pytest
 from tests.api.contracts import assert_design_schema
 from tests.integrations.test_models import binding, chat_stream
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 
 class ResponseStream(httpx2.AsyncByteStream):
@@ -317,7 +317,7 @@ async def test_long_running_model_continues_past_two_hours(running_service, monk
     probe.hold = True
     accepted = (await create_turn(client, session_id, "long-running")).json()
     assert await asyncio.wait_for(probe.started.get(), timeout=6) == 1
-    from zeekagent.runtime import driver as driver_module
+    from zeekagent.modules.agent.internal.runtime import driver as driver_module
 
     clock = driver_module.monotonic
     run_clock = app.state.runs.clock_ns

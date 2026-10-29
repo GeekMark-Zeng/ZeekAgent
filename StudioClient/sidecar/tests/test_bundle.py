@@ -21,8 +21,8 @@ class BundleTests(unittest.TestCase):
     def test_bundled_browser_sdk_runs_inside_native_isolation(self) -> None:
         probe = """
 import asyncio, pathlib, sys
-from zeekagent.integrations.browser_sdk_capability import probe_browser_sdk
-from zeekagent.integrations.browser_sdk_runtime import node_executable, runtime_directory
+from zeekagent.modules.capabilities.browser.api.browser_sdk_capability import probe_browser_sdk
+from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import node_executable, runtime_directory
 root = runtime_directory()
 assert node_executable().parent == root
 assert (root / 'NODE-LICENSE.txt').stat().st_size > 0
@@ -93,8 +93,8 @@ print(json.dumps({
     def test_interpreter_supports_plugin_venvs_native_processes_and_vendor_search(self) -> None:
         probe = """
 import asyncio, os, pathlib, subprocess, sys
-from zeekagent.integrations.native_process import NativeExecutor
-from zeekagent.integrations.windows_job import WindowsJob
+from zeekagent.modules.capabilities.processes.api.native_process import NativeExecutor
+from zeekagent.modules.capabilities.processes.api.windows_job import WindowsJob
 import zeekagent
 root = pathlib.Path(sys.argv[1])
 assert 'CoreService' not in str(sys.path), sys.path

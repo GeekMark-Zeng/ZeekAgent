@@ -8,7 +8,7 @@ from tests.api.test_approvals import decide
 from tests.api.test_mcp_container_connections import connect, create_resources
 from tests.api.test_mcp_container_connections import container_api as container_api
 from tests.integrations.test_container_egress import PeerProcess
-from zeekagent.application.job_approvals import JobSuspended
+from zeekagent.modules.execution.internal.application.job_approvals import JobSuspended
 
 
 async def test_native_mcp_call_uses_the_reviewed_container_network_scope(
@@ -38,7 +38,10 @@ async def test_native_mcp_call_uses_the_reviewed_container_network_scope(
         peers.append(peer)
         return peer
 
-    monkeypatch.setattr("zeekagent.integrations.container_mcp.ProxyChannel", channel)
+    monkeypatch.setattr(
+        "zeekagent.modules.capabilities.mcp.internal.integrations.container_mcp.ProxyChannel",
+        channel,
+    )
     source = f"""
 import http.client
 import json

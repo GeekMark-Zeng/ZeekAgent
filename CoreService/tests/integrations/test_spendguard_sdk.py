@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 
 from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
-from zeekagent.integrations.sdk_environments import SDKEnvironments
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
+    SDKEnvironments,
+)
 
 pytestmark = pytest.mark.parametrize("common_sdk", ["spendguardchatmodel"], indirect=True)
 

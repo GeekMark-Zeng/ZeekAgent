@@ -15,12 +15,15 @@ from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.module_pipeline import ModulePipelinePlan
 from zeekagent.domain.module_pipeline_state import ModuleDelivery, ModulePipelineState
 from zeekagent.domain.serialization import content_digest
-from zeekagent.runtime.module_scope_inputs import (
+from zeekagent.modules.agent.internal.runtime.module_snapshots import (
+    compose_scope_snapshot,
+    project_snapshot,
+)
+from zeekagent.modules.execution.internal.runtime.module_scope_inputs import (
     delivery_input_paths,
     prerequisite_ids,
     resolve_scope_inputs,
 )
-from zeekagent.runtime.module_snapshots import compose_scope_snapshot, project_snapshot
 
 
 def state_with_modules(*, dependencies=None, local_inputs=None, group_inputs=None):

@@ -10,11 +10,11 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream
-from zeekagent.application.context_clear import ContextClearService
-from zeekagent.application.contexts import ContextService
 from zeekagent.domain.contexts import ContextClear
 from zeekagent.domain.runs import TurnCreate
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.context.internal.application.context_clear import ContextClearService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 async def test_clear_during_tool_turn_does_not_move_later_old_run_messages_to_new_epoch(

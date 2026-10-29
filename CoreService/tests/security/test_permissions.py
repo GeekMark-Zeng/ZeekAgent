@@ -4,7 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from zeekagent.security.permissions import ActionFacts, HardLimit, PermissionPolicy
+from zeekagent.modules.execution.internal.security.permissions import (
+    ActionFacts,
+    HardLimit,
+    PermissionPolicy,
+)
 
 
 @pytest.mark.parametrize(

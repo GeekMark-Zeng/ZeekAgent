@@ -14,13 +14,13 @@ from tests.api.test_run_execution import running_service as running_service
 from tests.integrations.test_models import binding
 from tests.runtime.test_file_tools import tool_stream
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
-from zeekagent.application.checkpoint_retention import CheckpointRetention
-from zeekagent.application.checkpoints import checkpoint_config
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import CheckpointRef
 from zeekagent.domain.serialization import utc_now
+from zeekagent.modules.agent.internal.application.checkpoints import checkpoint_config
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.service.internal.application.checkpoint_retention import CheckpointRetention
 
 
 @pytest.fixture
@@ -100,7 +100,10 @@ async def test_frozen_replay_keeps_its_checkpoint_and_can_execute_after_retentio
     replay_config = await app.state.runs.configuration(final["id"])
     assert replay_config.development_epoch == source_config.development_epoch + 1
     future = utc_now() + timedelta(days=1)
-    monkeypatch.setattr("zeekagent.application.checkpoint_retention.utc_now", lambda: future)
+    monkeypatch.setattr(
+        "zeekagent.modules.service.internal.application.checkpoint_retention.utc_now",
+        lambda: future,
+    )
     await service.prune()
     assert (
         await app.state.connections.saver.aget_tuple(
@@ -130,7 +133,7 @@ async def test_waiting_input_thread_is_retained_in_full(running_service):
 
 async def test_preview_cannot_pin_a_checkpoint_deleted_during_capture(history, monkeypatch):
     _, client, run, old, service = history
-    from zeekagent.application import replays
+    from zeekagent.modules.agent.internal.application import replays as replays
 
     original = replays.freeze_replay_input
 
@@ -149,7 +152,10 @@ async def test_expired_unused_preview_releases_its_checkpoint_dependency(history
     response = await preview(client, run, old)
     assert response.status_code == 201
     future = utc_now() + timedelta(days=1)
-    monkeypatch.setattr("zeekagent.application.checkpoint_retention.utc_now", lambda: future)
+    monkeypatch.setattr(
+        "zeekagent.modules.service.internal.application.checkpoint_retention.utc_now",
+        lambda: future,
+    )
     assert (await service.prune()).removed > 0
     assert (
         await app.state.connections.saver.aget_tuple(
@@ -207,7 +213,8 @@ async def test_unvalidated_checkpoint_storage_is_preserved(history, monkeypatch,
     config = checkpoint_config(CheckpointRef.model_validate(old["checkpoint_ref"]))
     if condition == "schema":
         monkeypatch.setattr(
-            "zeekagent.persistence.checkpoint_retention.SUPPORTED_SQLITE_SAVER", "unvalidated"
+            "zeekagent.modules.storage.internal.persistence.checkpoint_retention.SUPPORTED_SQLITE_SAVER",
+            "unvalidated",
         )
         with pytest.raises(ServiceError) as error:
             await service.prune()

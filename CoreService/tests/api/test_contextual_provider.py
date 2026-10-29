@@ -14,8 +14,8 @@ from tests.integrations.test_kinetica_sdk import kinetica_response
 from tests.integrations.test_sdk_models import isolate_sdk_storage
 from tests.integrations.test_vertex_sdk import vertex_response
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 pytestmark = pytest.mark.parametrize(
     "common_sdk",

@@ -2,7 +2,7 @@
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from zeekagent.runtime.verification_handoff import verification_handoff
+from zeekagent.modules.agent.internal.runtime.verification_handoff import verification_handoff
 
 
 def test_handoff_excludes_parent_history_tool_payloads_and_reasoning():

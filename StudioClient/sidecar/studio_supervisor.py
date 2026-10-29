@@ -14,7 +14,7 @@ def supervise(mode: str, data_dir: Path, nonce: str, action: str | None, integra
               proxy_env: str | None) -> int:
     if os.name != "nt":
         raise RuntimeError("This desktop runtime supports Windows only.")
-    from zeekagent.integrations.windows_job import WindowsJob
+    from zeekagent.modules.capabilities.processes.api.windows_job import WindowsJob
 
     # Assign the supervisor BEFORE spawning. Windows automatically assigns every
     # descendant to this job; there is no child-execution-before-assignment race.

@@ -399,10 +399,10 @@ Agent 节点内部完成本节点的质量闭环；workflow 最后只核对新�
 | 文件 | 内容 |
 |---|---|
 | `CoreService/src/__init__.py` | 延迟导出 `create_zeek_agent`，导入不打开数据库、模型或桌面资源 |
-| `CoreService/src/runtime/zeek_agent.py` | 公共输入/结果类型和完整原生图工厂，构图不启动资源 |
-| `CoreService/src/runtime/agent_runtime.py` | `ZeekRuntime`、每次调用的资源组合与服务准入 |
-| `CoreService/src/runtime/agent_execution.py` | 将上下文、实现、结算、验收及交付服务绑定到当前调用 |
-| `CoreService/src/runtime/agent_invocation.py` | 提取共用的 Invocation、Attempt、观察、失败结算及恢复生命周期 |
+| `CoreService/src/modules/agent/internal/runtime/zeek_agent.py` | 公共输入/结果类型和完整原生图工厂，构图不启动资源 |
+| `CoreService/src/modules/agent/internal/runtime/agent_runtime.py` | `ZeekRuntime`、每次调用的资源组合与服务准入 |
+| `CoreService/src/modules/agent/internal/runtime/agent_execution.py` | 将上下文、实现、结算、验收及交付服务绑定到当前调用 |
+| `CoreService/src/modules/agent/internal/runtime/agent_invocation.py` | 提取共用的 Invocation、Attempt、观察、失败结算及恢复生命周期 |
 
 实际实施复用 `runtime` 目录，没有另建方案早期提出的 `agent/` 目录或独立 SDK 项目。完整图结构只维护一份；工作任务、修复和轻量输出因合同不同仍使用各自小型原生循环，共享原有中间件、安全执行服务及生命周期，不额外制造只有转发作用的 `agent_assembly.py`。
 

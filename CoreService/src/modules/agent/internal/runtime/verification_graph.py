@@ -1,0 +1,386 @@
+"""Native bounded verification scheduling with snapshot-bound report reuse."""
+
+import operator
+from typing import Annotated, Any, NotRequired, Protocol, TypedDict, cast
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Overwrite, Send
+
+from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.verification import (
+    VerificationCheck,
+    VerificationReport,
+    enforce_check_requirement,
+)
+from zeekagent.modules.agent.internal.runtime.validation_failures import pending_commands
+from zeekagent.modules.agent.internal.runtime.verification_evidence import invalidated
+from zeekagent.modules.agent.internal.runtime.verification_items import collected_report
+from zeekagent.modules.agent.internal.runtime.verification_recovery import recovery_keys
+from zeekagent.modules.agent.internal.runtime.verification_selection import expanded_checks
+from zeekagent.modules.contracts.api.protection import MAX_STRATEGY_RECOVERIES
+from zeekagent.modules.execution.api.graph_budgets import (
+    MAX_COMMAND_ROUNDS,
+    MAX_STABILIZATION_PASSES,
+)
+
+
+class VerificationState(TypedDict):
+    baseline: dict[str, Any]
+    snapshot: dict[str, Any]
+    original_paths: list[str]
+    changed_paths: list[str]
+    checks: list[dict[str, Any]]
+    reports: dict[str, dict[str, Any]]
+    pending: list[str]
+    collected: Annotated[list[dict[str, Any]], operator.add]
+    repairs: int
+    stabilization: int
+    status: str
+    messages: list[Any]
+    repaired_evidence: NotRequired[str]
+    execution_round: NotRequired[int]
+    coordinated_requests: NotRequired[list[str]]
+    recovery_round: NotRequired[int]
+    recovered_failures: NotRequired[list[str]]
+    verification_selection: NotRequired[dict[str, Any]]
+    completion_reason: NotRequired[str]
+
+
+class ReviewInput(VerificationState):
+    check_name: str
+
+
+class VerificationBackend(Protocol):
+    max_repairs: int
+
+    async def capture(self) -> dict[str, Any]: ...
+
+    async def changed(self, before: dict[str, Any], after: dict[str, Any]) -> list[str]: ...
+
+    async def check(self, check: VerificationCheck, state: VerificationState) -> dict[str, Any]: ...
+
+    async def repair(self, state: VerificationState) -> list[Any]: ...
+
+    async def coordinate(self, state: VerificationState) -> list[Any]: ...
+
+    async def recover(self, state: VerificationState) -> list[Any]: ...
+
+    async def publish(self, state: VerificationState) -> None: ...
+
+
+def build_verification_graph(
+    backend: VerificationBackend,
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    differences: dict[str, list[str]] = {}
+
+    async def changed(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+        key = content_digest({"before": before, "after": after})
+        if key not in differences:
+            differences[key] = await backend.changed(before, after)
+        return differences[key]
+
+    def evidence_identity(state: VerificationState) -> str:
+        return content_digest(
+            {
+                "snapshot": state["snapshot"].get("digest"),
+                "environment": state["snapshot"].get("capture_config_digest"),
+                "checks": {
+                    name: {
+                        key: item["report"].get(key)
+                        for key in (
+                            "status",
+                            "findings",
+                            "process_ids",
+                            "affected_paths",
+                            "dependency_paths",
+                        )
+                    }
+                    for name, item in state["reports"].items()
+                },
+            }
+        )
+
+    async def evidence_current(item: dict[str, Any], snapshot: dict[str, Any]) -> bool:
+        validate = getattr(backend, "evidence_current", None)
+        return await validate(item, snapshot) if callable(validate) else True
+
+    async def select_pending(state: VerificationState) -> dict[str, Any]:
+        snapshot = await backend.capture()
+        changed_paths = await changed(state["baseline"], snapshot)
+        definitions = expanded_checks(
+            backend, state["checks"], sorted(set(state["original_paths"]) | set(changed_paths))
+        )
+        checks = [VerificationCheck.model_validate(value) for value in definitions]
+        pending = []
+        decisions = {}
+        for check in checks:
+            previous = state["reports"].get(check.name)
+            if previous is None:
+                pending.append(check.name)
+                decisions[check.name] = "no_report"
+                continue
+            report = collected_report(previous["report"])
+            difference = await changed(previous["snapshot"], snapshot)
+            if report.status in {"failed", "blocked"}:
+                reason = "previous_failed"
+            elif check.required and report.status == "skipped":
+                reason = "required_skipped"
+            elif previous.get("check_digest") != content_digest(check.model_dump(mode="json")):
+                reason = "definition_changed"
+            elif previous["snapshot"]["capture_config_digest"] != snapshot["capture_config_digest"]:
+                reason = "environment_changed"
+            elif invalidated(report, difference):
+                reason = "inputs_changed"
+            elif not await evidence_current(previous, snapshot):
+                reason = "receipt_unavailable"
+            else:
+                reason = "unchanged_evidence"
+            decisions[check.name] = reason
+            if reason != "unchanged_evidence":
+                pending.append(check.name)
+        selection = {"snapshot_digest": snapshot["digest"], "checks": decisions}
+        await backend.publish(
+            {
+                **state,
+                "checks": definitions,
+                "snapshot": snapshot,
+                "status": "started",
+                "verification_selection": selection,
+            }
+        )
+        return {
+            "snapshot": snapshot,
+            "checks": definitions,
+            "pending": pending,
+            "changed_paths": changed_paths,
+            "verification_selection": selection,
+            "collected": Overwrite([]),
+        }
+
+    def test_names(state: VerificationState) -> list[str]:
+        if getattr(backend, "parallel_checks", False):
+            return []
+        return [
+            value["name"]
+            for value in state["checks"]
+            if value["stage"] == "test" and value["name"] in state["pending"]
+        ]
+
+    async def test_one(state: VerificationState) -> dict[str, Any]:
+        name = test_names(state)[0]
+        check = next(
+            VerificationCheck.model_validate(value)
+            for value in state["checks"]
+            if value["name"] == name
+        )
+        before = state["snapshot"]
+        report = await backend.check(check, {**state, "snapshot": before})
+        after = await backend.capture()
+        reports = {**state["reports"], name: report}
+        return {
+            "reports": reports,
+            "snapshot": after,
+            "pending": [value for value in state["pending"] if value != name],
+        }
+
+    async def dispatch_reviews(state: VerificationState) -> dict[str, Any]:
+        return {"snapshot": await backend.capture(), "collected": Overwrite([])}
+
+    def review_branches(state: VerificationState) -> list[Send] | str:
+        names = [
+            value["name"]
+            for value in state["checks"]
+            if (value["stage"] != "test" or getattr(backend, "parallel_checks", False))
+            and value["name"] in state["pending"]
+        ]
+        return [Send("review_one", {**state, "check_name": name}) for name in names] or "assess"
+
+    async def review_one(state: ReviewInput) -> dict[str, Any]:
+        check = next(
+            VerificationCheck.model_validate(value)
+            for value in state["checks"]
+            if value["name"] == state["check_name"]
+        )
+        report = await backend.check(check, cast(VerificationState, state))
+        return {"collected": [report]}
+
+    async def assess(state: VerificationState) -> dict[str, Any]:
+        snapshot = await backend.capture()
+        changed_paths = await changed(state["baseline"], snapshot)
+        checks = expanded_checks(
+            backend, state["checks"], sorted(set(state["original_paths"]) | set(changed_paths))
+        )
+        obligations_changed = checks != state["checks"]
+        previous_definitions = {check["name"]: check for check in state["checks"]}
+        reports = {**state["reports"], **{item["name"]: item for item in state["collected"]}}
+        for value in checks:
+            check = VerificationCheck.model_validate(value)
+            if check.name in reports:
+                item = reports[check.name]
+                checked = enforce_check_requirement(check, collected_report(item["report"]))
+                reports[check.name] = {
+                    **item,
+                    "required": check.required,
+                    "check_digest": item.get(
+                        "check_digest", content_digest(previous_definitions[check.name])
+                    ),
+                    "report": checked.model_dump(mode="json"),
+                }
+        unstable = []
+        definitions = {check["name"]: check for check in checks}
+        for name, item in reports.items():
+            difference = await changed(item["snapshot"], snapshot)
+            stale = (
+                item["snapshot"]["capture_config_digest"] != snapshot["capture_config_digest"]
+                or invalidated(VerificationReport.model_validate(item["report"]), difference)
+                or not await evidence_current(item, snapshot)
+                or item.get("check_digest") != content_digest(definitions[name])
+            )
+            reports[name] = {**item, "stale": stale}
+            if stale:
+                unstable.append(name)
+        status = (
+            "unstable"
+            if unstable or obligations_changed
+            else "blocked"
+            if any(item["report"]["status"] == "blocked" for item in reports.values())
+            or any(check["name"] not in reports for check in checks)
+            else "failed"
+            if any(item["report"]["status"] == "failed" for item in reports.values())
+            else "completed"
+        )
+        updated: VerificationState = {
+            **state,
+            "checks": checks,
+            "reports": reports,
+            "snapshot": snapshot,
+            "changed_paths": changed_paths,
+            "status": status,
+            "stabilization": state["stabilization"] + (status == "unstable"),
+        }
+        await backend.publish(updated)
+        return {
+            "checks": checks,
+            "reports": reports,
+            "snapshot": snapshot,
+            "changed_paths": changed_paths,
+            "status": status,
+            "stabilization": updated["stabilization"],
+        }
+
+    async def repair(state: VerificationState) -> dict[str, Any]:
+        evidence = evidence_identity(state)
+        return {
+            "messages": await backend.repair(state),
+            "repairs": state["repairs"] + 1,
+            "repaired_evidence": evidence,
+        }
+
+    async def coordinate(state: VerificationState) -> dict[str, Any]:
+        requests = pending_commands(dict(state))
+        messages = await backend.coordinate(state)
+        return {
+            "messages": messages,
+            "execution_round": state.get("execution_round", 0) + 1,
+            "coordinated_requests": [
+                *state.get("coordinated_requests", []),
+                *(item["id"] for item in requests),
+            ],
+        }
+
+    async def recover(state: VerificationState) -> dict[str, Any]:
+        return {
+            "messages": await backend.recover(state),
+            "recovery_round": state.get("recovery_round", 0) + 1,
+            "recovered_failures": [
+                *state.get("recovered_failures", []),
+                *recovery_keys(dict(state)),
+            ],
+        }
+
+    async def finish_incomplete(state: VerificationState) -> dict[str, Any]:
+        reason = (
+            "Verification could not obtain a stable file snapshot."
+            if state["status"] == "unstable"
+            else "Verification remains unchanged after repair; no new input or evidence "
+            "justifies another automatic repair."
+            if state.get("repaired_evidence") == evidence_identity(state)
+            else "Verification is blocked by missing or invalid evidence."
+            if state["status"] == "blocked"
+            else "Verification still fails after the configured automatic repair limit."
+        )
+        reasons = [
+            name
+            + ": "
+            + " | ".join(item["report"].get("findings") or [str(item["report"]["summary"])])[:1024]
+            for name, item in sorted(state["reports"].items())
+            if item["report"]["status"] in {"failed", "blocked"}
+        ]
+        if reasons:
+            reason += " " + " | ".join(reasons[:4])
+        await backend.publish({**state, "status": "incomplete", "completion_reason": reason})
+        return {"status": "incomplete", "completion_reason": reason}
+
+    def after_assessment(state: VerificationState) -> str:
+        if state["status"] == "completed":
+            return END
+        if state["status"] == "unstable" and state["stabilization"] < MAX_STABILIZATION_PASSES:
+            return "select_pending"
+        if state["status"] == "blocked" and any(
+            entry.get("execution_requests") and entry["report"]["status"] == "blocked"
+            for entry in state["reports"].values()
+        ):
+            if (
+                callable(getattr(backend, "coordinate", None))
+                and pending_commands(dict(state))
+                and state.get("execution_round", 0) < MAX_COMMAND_ROUNDS
+            ):
+                return "coordinate"
+            # An unchanged environment failure is not a code defect. Do not consume the
+            # repair budget or repeatedly dispatch a denied/unavailable command.
+            # Other independent gaps may still have a supported recovery path below.
+        failures = recovery_keys(dict(state))
+        if state["status"] == "blocked" and failures:
+            if (
+                callable(getattr(backend, "recover", None))
+                and state.get("recovery_round", 0) < MAX_STRATEGY_RECOVERIES
+                and set(failures) - set(state.get("recovered_failures", []))
+            ):
+                return "recover"
+            # Missing evidence is not a source defect. An unchanged blocker has already
+            # had its bounded main-agent attempt; report it without another question.
+            return "pause"
+        if (
+            state["status"] == "failed"
+            and state["original_paths"]
+            and state["repairs"] < backend.max_repairs
+            and state.get("repaired_evidence") != evidence_identity(state)
+        ):
+            return "repair"
+        return "pause"
+
+    graph = StateGraph(VerificationState)
+    graph.add_node("select_pending", select_pending)
+    graph.add_node("test_one", test_one)
+    graph.add_node("dispatch_reviews", dispatch_reviews)
+    graph.add_node("review_one", review_one)
+    graph.add_node("assess", assess)
+    graph.add_node("repair", repair)
+    graph.add_node("coordinate", coordinate)
+    graph.add_node("recover", recover)
+    # Retain the persisted node address for checkpoint continuity; it no longer interrupts.
+    graph.add_node("pause", finish_incomplete)
+    graph.add_edge(START, "select_pending")
+    for node in ("select_pending", "test_one"):
+        graph.add_conditional_edges(
+            node, lambda state: "test_one" if test_names(state) else "dispatch_reviews"
+        )
+    graph.add_conditional_edges("dispatch_reviews", review_branches)
+    graph.add_edge("review_one", "assess")
+    graph.add_conditional_edges("assess", after_assessment)
+    graph.add_edge("repair", "select_pending")
+    graph.add_edge("coordinate", "select_pending")
+    graph.add_edge("recover", "select_pending")
+    graph.add_edge("pause", END)
+    return graph.compile(name="verification")

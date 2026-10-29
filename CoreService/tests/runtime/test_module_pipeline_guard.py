@@ -16,14 +16,17 @@ from zeekagent.domain.module_pipeline_state import (
     ModuleRepairBatch,
 )
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.persistence.file_ownership import claim_files, settle_files
-from zeekagent.persistence.module_pipeline import load_pipeline, save_pipeline
-from zeekagent.runtime.module_pipeline_guard import (
+from zeekagent.modules.agent.internal.runtime.module_pipeline_guard import (
     admit_module_owner,
     authorize_module_write,
     module_task_ready,
     require_owner_deliveries,
+)
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.storage.internal.persistence.file_ownership import claim_files, settle_files
+from zeekagent.modules.storage.internal.persistence.module_pipeline import (
+    load_pipeline,
+    save_pipeline,
 )
 
 

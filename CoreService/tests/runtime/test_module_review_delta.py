@@ -7,16 +7,16 @@ import pytest
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import architecture
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import ContentBlock
-from zeekagent.runtime.artifact_tools import read_artifact
-from zeekagent.runtime.module_check_contract import build_check_contract
-from zeekagent.runtime.module_pipeline import ModulePipeline
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.runtime.verification_delta import review_context
-from zeekagent.runtime.verification_evidence import observed_dependencies
+from zeekagent.modules.agent.internal.runtime.module_check_contract import build_check_contract
+from zeekagent.modules.agent.internal.runtime.module_pipeline import ModulePipeline
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.verification_delta import review_context
+from zeekagent.modules.agent.internal.runtime.verification_evidence import observed_dependencies
+from zeekagent.modules.execution.internal.runtime.artifact_tools import read_artifact
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 async def test_module_followup_contract_survives_enqueue_interruption_without_scope_leak(pipeline):

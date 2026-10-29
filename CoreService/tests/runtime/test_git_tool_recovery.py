@@ -12,11 +12,11 @@ from tests.runtime.test_file_tools import install_transport
 from tests.runtime.test_git_tools import git_session
 from tests.runtime.test_git_write_tools import pending
 from tests.runtime.test_shell_tools import approve
-from zeekagent.application.git_operations import GitOperationService
-from zeekagent.application.memories import MemoryService
-from zeekagent.application.operations import OperationService
-from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.domain.run_resume import RunResume
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.execution.internal.application.git_operations import GitOperationService
+from zeekagent.modules.execution.internal.application.operations import OperationService
+from zeekagent.modules.memory.internal.application.memories import MemoryService
 
 
 @pytest.mark.parametrize("failure", ["receipt", "index"])

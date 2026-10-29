@@ -8,8 +8,8 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from tests.runtime.test_repair_coordination import ObservedModel
 from zeekagent.config import AppSettings
-from zeekagent.runtime import verification_reuse
-from zeekagent.runtime.repair import RepairRunner
+from zeekagent.modules.agent.internal.runtime import verification_reuse as verification_reuse
+from zeekagent.modules.agent.internal.runtime.repair import RepairRunner
 
 CHECK = "assert.equal(actual.score, 10);"
 
@@ -127,7 +127,9 @@ async def test_repair_does_not_offer_unvalidated_or_unrelated_check_sources(
 async def test_large_check_source_is_preserved_in_an_artifact_instead_of_truncated(
     tmp_path, monkeypatch
 ):
-    from zeekagent.application import context_artifacts
+    from zeekagent.modules.context.api import (
+        context_artifacts as context_artifacts,
+    )
 
     publish = AsyncMock(return_value=SimpleNamespace(id="check-source", digest="source-digest"))
     monkeypatch.setattr(context_artifacts, "publish_context_artifact", publish)

@@ -11,7 +11,7 @@ from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.task_constraints import ScopeTarget
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
-from zeekagent.security.permissions import PermissionLevel
+from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 
 class TaskExecutionBinding(StrictModel):

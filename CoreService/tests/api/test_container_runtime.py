@@ -7,12 +7,14 @@ import httpx
 from tests.api.test_operations import app as app
 from tests.api.test_operations import running as running
 from tests.integrations.test_container_process import FakeContainer, FakeEngine
-from zeekagent.api.app import create_app
-from zeekagent.application.container_runtime import ContainerRuntime
 from zeekagent.config import AppSettings
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.sandbox import SandboxSettings
-from zeekagent.integrations.container_engine import service_label
+from zeekagent.modules.capabilities.processes.internal.integrations.container_engine import (
+    service_label,
+)
+from zeekagent.modules.execution.internal.application.container_runtime import ContainerRuntime
+from zeekagent.modules.service.bootstrap import create_app
 
 
 async def test_enabled_but_unavailable_engine_is_diagnosed_without_disabling_storage(
@@ -21,7 +23,10 @@ async def test_enabled_but_unavailable_engine_is_diagnosed_without_disabling_sto
     def unavailable(settings):
         raise OSError("Engine unavailable")
 
-    monkeypatch.setattr("zeekagent.application.container_runtime.connect_engine", unavailable)
+    monkeypatch.setattr(
+        "zeekagent.modules.execution.internal.application.container_runtime.connect_engine",
+        unavailable,
+    )
     app = create_app(
         AppSettings(
             data_dir=tmp_path, sandbox=SandboxSettings(enabled=True, image="sha256:" + "a" * 64)
@@ -82,7 +87,10 @@ async def test_startup_cleanup_uses_operation_identity_and_keeps_unknown_effect_
     engine.images = SimpleNamespace(
         get=lambda image: SimpleNamespace(id=image, attrs={"Os": "linux"})
     )
-    monkeypatch.setattr("zeekagent.application.container_runtime.connect_engine", lambda _: engine)
+    monkeypatch.setattr(
+        "zeekagent.modules.execution.internal.application.container_runtime.connect_engine",
+        lambda _: engine,
+    )
     runtime = ContainerRuntime(app.state.connections.business, settings)
     await runtime.initialize()
     assert owned.removed and not unknown.removed

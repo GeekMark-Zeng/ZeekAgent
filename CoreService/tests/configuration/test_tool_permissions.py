@@ -2,8 +2,8 @@
 
 import pytest
 
-from zeekagent.configuration.tool_permissions import tool_permissions
-from zeekagent.security.permissions import ActionFacts, PermissionPolicy
+from zeekagent.modules.execution.internal.configuration.tool_permissions import tool_permissions
+from zeekagent.modules.execution.internal.security.permissions import ActionFacts, PermissionPolicy
 
 
 @pytest.mark.parametrize(

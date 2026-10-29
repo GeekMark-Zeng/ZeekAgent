@@ -8,11 +8,11 @@ from pydantic import ValidationError
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.file_mutations import FileMutationCall
-from zeekagent.runtime.agent_task_tools import TaskBlockedInput
-from zeekagent.runtime.model_scope import ModelCallScope
-from zeekagent.runtime.task_executor import TaskExecutor
-from zeekagent.runtime.task_failures import TaskModelFailure
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import TaskBlockedInput
+from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
+from zeekagent.modules.agent.internal.runtime.task_failures import TaskModelFailure
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
+from zeekagent.modules.execution.internal.runtime.model_scope import ModelCallScope
 
 
 @pytest.mark.parametrize("message", ["placeholder", " TODO ", "tbd", "..."])
@@ -68,7 +68,7 @@ async def test_verification_coordination_blocker_returns_its_identity_and_reason
 async def test_rejected_success_evidence_returns_receipts_for_bounded_parent_recovery(
     execution, monkeypatch
 ):
-    import zeekagent.runtime.verification_stage as module
+    import zeekagent.modules.agent.internal.runtime.verification_stage as module
     from tests.runtime.test_verification_graph import report
     from zeekagent.domain.verification import (
         VerificationCheck,

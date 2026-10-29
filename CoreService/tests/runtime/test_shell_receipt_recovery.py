@@ -10,20 +10,22 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_run_continuation import continuation
 from tests.runtime.test_shell_tools import approve, reviewed_command
-from zeekagent.application.file_mutations import FileMutationCall
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.operations import OperationResolution
 from zeekagent.domain.resources import WorkspaceCreate
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.persistence.artifact_tables import artifacts
-from zeekagent.persistence.operation_tables import operations as operation_table
-from zeekagent.persistence.operation_tables import retention_pins
-from zeekagent.persistence.working_copy_tables import file_snapshots
-from zeekagent.runtime.shell_tools import ShellTools
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.agent.internal.runtime.shell_tools import ShellTools
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
+from zeekagent.modules.storage.internal.persistence.operation_tables import (
+    operations as operation_table,
+)
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
 
 @pytest.fixture
@@ -247,7 +249,9 @@ async def test_shell_snapshot_references_require_complete_owned_content(
         reference = SnapshotBlob.model_validate(metadata["manifest"])
         digest = reference.digest
         if failure == "file":
-            from zeekagent.persistence.file_snapshots import SnapshotContentStore
+            from zeekagent.modules.storage.internal.persistence.file_snapshots import (
+                SnapshotContentStore,
+            )
 
             manifest = SnapshotContentStore(operations.artifacts.blobs).read_manifest(reference)
             digest = next(item.digest for item in manifest.files if item.path == "effects.txt")

@@ -7,11 +7,11 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows
 from tests.runtime.test_file_tools import messages, workspace_session
 from tests.runtime.test_run_continuation import continuation, fail_then_resume
-from zeekagent.application.run_continuations import RunContinuationService
-from zeekagent.application.run_inputs import RunInputService
-from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import RunInputCreate
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
 
 async def test_failed_checkpoint_retains_unprocessed_guidance_without_replaying_completed_write(
@@ -71,7 +71,9 @@ async def failed_run(execution, monkeypatch, tmp_path):
     session = await workspace_session(execution, root)
     model = fail_then_resume(execution, monkeypatch, write=True)
     # A non-transient failure is terminal, while retaining the native checkpoint.
-    monkeypatch.setattr("zeekagent.runtime.driver.transient_model_error", lambda error: False)
+    monkeypatch.setattr(
+        "zeekagent.modules.agent.internal.runtime.driver.transient_model_error", lambda error: False
+    )
     accepted = await accept(runs, session)
     await driver.execute(await runs.claim("original"))
     failed = await runs.get(accepted.id)
@@ -154,9 +156,9 @@ async def test_files_changed_after_admission_block_dispatch(execution, monkeypat
 async def test_unknown_effect_must_be_reconciled_before_failed_continuation(
     execution, monkeypatch, tmp_path
 ):
-    from zeekagent.application.artifacts import ArtifactService
-    from zeekagent.application.operations import OperationService
     from zeekagent.domain.operations import ExecutionContext
+    from zeekagent.modules.execution.internal.application.operations import OperationService
+    from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
 
     runs, driver, *_ = execution
     service = OperationService(runs.database, ArtifactService(runs.database, driver.settings))
@@ -198,7 +200,7 @@ async def test_continues_checkpoint_saved_before_decision_middleware_was_added(
 
     with monkeypatch.context() as old_runtime:
         old_runtime.setattr(
-            "zeekagent.runtime.user_decisions.UserDecisionMiddleware",
+            "zeekagent.modules.execution.internal.runtime.user_decisions.UserDecisionMiddleware",
             lambda *args: AgentMiddleware(),
         )
         failed, _ = await failed_run(execution, old_runtime, tmp_path)

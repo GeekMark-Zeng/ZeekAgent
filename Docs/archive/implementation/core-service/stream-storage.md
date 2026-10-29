@@ -16,7 +16,7 @@ reviewed: 2026-10-13
 
 当前实现把未被引用的流式消息作为一个持久的最新状态保存。每次追加仍然在事务中提交完整的最新内容、块身份、片段去重记录和事件，公开消息版本号继续递增，但不为每批保留完整前缀副本。完成、失败或被替代时保存封存版本；分叉和其他明确引用需要的版本独立保留。
 
-主要实现为 [消息版本生命周期](../../../../CoreService/src/persistence/message_versions.py)、[历史服务](../../../../CoreService/src/application/history.py)、[流式写入](../../../../CoreService/src/application/message_streams.py)和[搜索投影](../../../../CoreService/src/persistence/search.py)。
+主要实现为 [消息版本生命周期](../../../../CoreService/src/modules/storage/internal/persistence/message_versions.py)、[历史服务](../../../../CoreService/src/modules/storage/internal/application/history.py)、[流式写入](../../../../CoreService/src/modules/storage/internal/application/message_streams.py)和[搜索投影](../../../../CoreService/src/modules/storage/internal/persistence/search.py)。
 
 ## 必须保持的语义
 

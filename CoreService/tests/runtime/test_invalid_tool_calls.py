@@ -8,8 +8,8 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import messages, tool_stream
-from zeekagent.application.execution_reads import ExecutionReads
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
 
 
 async def test_invalid_tool_arguments_produce_a_durable_error_and_allow_the_next_turn(execution):

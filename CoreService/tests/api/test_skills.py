@@ -7,11 +7,11 @@ import httpx
 import pytest
 
 from tests.api.contracts import assert_design_schema
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
-from zeekagent.configuration.skill_files import render_skill
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.skills import SkillDefinition
+from zeekagent.modules.capabilities.files.internal.configuration.skill_files import render_skill
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @pytest.fixture

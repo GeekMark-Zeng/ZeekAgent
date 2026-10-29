@@ -3,10 +3,10 @@
 import pytest
 
 from tests.api.test_workflow_conversion import document as document
-from zeekagent.application.workflow_bindings import WorkflowBindings
-from zeekagent.application.workflow_types import accepts, select
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflows import WorkflowDocument
+from zeekagent.modules.execution.internal.application.workflow_bindings import WorkflowBindings
+from zeekagent.modules.execution.internal.application.workflow_types import accepts, select
 
 
 def validate(document):

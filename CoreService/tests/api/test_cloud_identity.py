@@ -7,10 +7,10 @@ from tests.api.contracts import assert_design_schema
 from tests.api.test_providers import create
 from tests.api.test_providers import provider_service as provider_service
 from tests.integrations.test_common_sdk_models import selected_sdk
-from zeekagent.configuration.provider_identity import activation_digest
 from zeekagent.domain.cloud_identity import CloudIdentityOptions
 from zeekagent.domain.oci import OCIOptions
 from zeekagent.domain.providers import ProviderDefinition
+from zeekagent.modules.contracts.internal.configuration.provider_identity import activation_digest
 
 
 @pytest.mark.parametrize(

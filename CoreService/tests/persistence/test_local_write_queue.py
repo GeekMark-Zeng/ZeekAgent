@@ -7,8 +7,8 @@ from sqlalchemy import insert, select
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ServiceError
-from zeekagent.persistence.connections import Connections
-from zeekagent.persistence.tables import service_meta
+from zeekagent.modules.storage.internal.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence.tables import service_meta
 
 
 @pytest.fixture

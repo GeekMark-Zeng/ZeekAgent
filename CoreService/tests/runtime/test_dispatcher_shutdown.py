@@ -11,12 +11,12 @@ from tests.api.test_workflow_runs import start
 from tests.api.test_workflow_runs import workflow_api as workflow_api
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.persistence.tables import service_meta
-from zeekagent.runtime.dispatcher import RunDispatcher
+from zeekagent.modules.service.internal.runtime.dispatcher import RunDispatcher
+from zeekagent.modules.storage.internal.persistence.tables import service_meta
 
 
 async def test_shutdown_during_agent_preparation_does_not_dispatch_a_model(execution, monkeypatch):
-    from zeekagent.runtime import replay
+    from zeekagent.modules.agent.internal.runtime import replay as replay
 
     runs, driver, session, requests, *_ = execution
     prepare = replay.configure_replay_observer
@@ -35,7 +35,7 @@ async def test_shutdown_during_agent_preparation_does_not_dispatch_a_model(execu
 async def test_shutdown_during_workflow_preparation_does_not_start_nodes(
     workflow_api, approval_document, monkeypatch
 ):
-    from zeekagent.runtime import workflow_driver
+    from zeekagent.modules.agent.internal.runtime import workflow_driver as workflow_driver
 
     app, client = workflow_api
     read = workflow_driver.read_continuation

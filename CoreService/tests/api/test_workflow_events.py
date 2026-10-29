@@ -10,7 +10,7 @@ from tests.api.test_workflow_debug import advance
 from tests.api.test_workflow_runs import start
 from tests.api.test_workflow_runs import workflow_api as workflow_api
 from tests.persistence.test_workflow_versions import approval_document as approval_document
-from zeekagent.persistence.event_log import EventScope
+from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 
 
 async def events(app, run_id):

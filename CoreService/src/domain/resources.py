@@ -9,7 +9,7 @@ from pydantic_core import CoreSchema
 
 from zeekagent.domain.models import Diagnostic, PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.serialization import new_id
-from zeekagent.security.permissions import PermissionLevel
+from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 NonemptyString = Annotated[str, Field(min_length=1)]
 ExecutionMode = Literal["trusted_local", "isolated"]

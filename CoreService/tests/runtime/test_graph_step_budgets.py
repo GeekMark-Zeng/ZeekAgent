@@ -6,7 +6,9 @@ from langchain_core.tools import StructuredTool
 from langgraph.errors import GraphRecursionError
 
 from tests.runtime.test_repair_coordination import ObservedModel, runner_graph
-from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic
+from zeekagent.modules.execution.internal.runtime.failure_diagnostics import (
+    execution_failure_diagnostic,
+)
 
 
 async def test_repair_agent_has_an_independent_budget_under_a_small_scheduler_budget():
@@ -49,7 +51,7 @@ def test_native_step_limit_has_a_specific_sanitized_recovery_diagnostic():
 
 
 async def test_legacy_nested_step_failure_resumes_with_the_same_completed_effects(monkeypatch):
-    import zeekagent.runtime.repair as repair
+    import zeekagent.modules.agent.internal.runtime.repair as repair
 
     effects = []
 

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-29
 ---
 
 # 项目结构与模块职责
@@ -39,14 +39,16 @@ ZeekAgent/
 ```text
 CoreService/
 ├── src/
-│   ├── api/                     HTTP路由、请求边界和资源生命周期
-│   ├── domain/                  领域对象、严格数据契约和错误
-│   ├── application/             用例、任务准入、审批和事务协调
-│   ├── configuration/           资源发现、配置和运行配置冻结
-│   ├── runtime/                 Agent图、工具、子任务和执行恢复
-│   ├── persistence/             当前数据库、仓储、检查点和保留引用
-│   ├── integrations/            模型、SDK、MCP、进程和搜索适配
-│   ├── security/                权限判定、凭据安全和授权边界
+│   ├── modules/                 按功能模块划分的公开接口与内部实现
+│   │   ├── agent/              完整 Agent、任务协作、验证和交付
+│   │   ├── context/            上下文、压缩、窗口和来源
+│   │   ├── memory/             长期事实、检索、提取和生命周期
+│   │   ├── execution/          权限准入、受控调用和效果核对
+│   │   ├── capabilities/       模型、浏览器、MCP、网页、文件和进程
+│   │   ├── storage/            事务、仓储、检查点、事件和产物
+│   │   ├── service/            HTTP/SSE、服务装配和生命周期
+│   │   └── contracts/          共享值、访问端口和错误语义
+│   ├── domain/                  保持稳定身份的领域与持久化类型
 │   ├── builtin/                 内置Agent定义和运行时Skill
 │   ├── evaluation/              编码评测
 │   ├── data/                    Provider目录与SDK运行时锁
@@ -54,7 +56,10 @@ CoreService/
 │   ├── __init__.py              Python包入口
 │   ├── __main__.py              模块命令入口
 │   └── cli.py                   服务命令入口，其余专项CLI同层
-├── tests/                       按生产职责组织的测试及公共夹具
+├── tests/                       现有回归、模块契约与公共夹具
+├── module-boundaries.toml        固定依赖标准和模块测试入口
+├── storage-adapters.json         存量事务适配访问清单
+├── tools/                       模块边界检查、定向测试及维护工具
 ├── build_backend.py             Python包发现与分发构建
 ├── pyproject.toml               项目、依赖、入口与检查配置
 ├── uv.lock                      开发和可选依赖精确锁
@@ -64,7 +69,7 @@ CoreService/
 
 `src/` 直接包含模块，`pyproject.toml` 把它映射为逻辑包 `zeekagent`。导入、CLI和安装包仍使用该命名空间，不存在旧 `src/zeekagent/` 转发目录。通过包安装进入开发环境，避免用 `PYTHONPATH=src` 代替安装。内置Skill、SDK锁、原生工具与Python包一起分发。
 
-HTTP路由处理传输，业务事务在 `application`，执行策略在 `runtime`，数据库访问在 `persistence`。服务不依赖React或Electron宿主内部代码。[独立服务手册](../guides/core-service.md)说明安装与验证；[总体架构](../design/architecture/system.md)说明请求和进程关系。
+各模块使用 `api/` 暴露接口，`internal/` 保存自身实现；服务依赖在 `modules/service/bootstrap.py` 装配。跨模块私有导入、运行时循环及新增未登记的直接存储访问由静态检查拒绝。存量事务适配清单及完整职责见[模块说明](../design/architecture/core-service-modules.md)。服务不依赖 React 或 Electron 宿主内部代码。[独立服务手册](../guides/core-service.md)说明安装与验证；[总体架构](../design/architecture/system.md)说明请求和进程关系。
 
 ## StudioClient
 

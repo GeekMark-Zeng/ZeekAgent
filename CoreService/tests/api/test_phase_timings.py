@@ -7,11 +7,11 @@ from sqlalchemy import update
 
 from tests.api.test_events import app as app
 from tests.api.test_execution import execution as execution
-from zeekagent.application.execution import ExecutionJournal
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.runs import PhaseSummary, RunCancel
 from zeekagent.domain.serialization import utc_now
-from zeekagent.persistence.execution_tables import attempts
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.persistence.execution_tables import attempts
 
 
 @pytest.mark.parametrize("stopped_status", ["paused", "cancelled", "waiting_input"])
@@ -26,7 +26,7 @@ async def test_phase_duration_excludes_stopped_time_after_checkpoint_continuatio
     for offset, status in [(3, stopped_status), (10, "running")]:
         with monkeypatch.context() as clock:
             clock.setattr(
-                "zeekagent.persistence.transactions.utc_now",
+                "zeekagent.modules.storage.internal.persistence.transactions.utc_now",
                 lambda offset=offset: start + timedelta(seconds=offset),
             )
             async with journal.database.transaction() as transaction:
@@ -205,7 +205,7 @@ async def test_checkpoint_completion_counts_work_only_after_an_observed_continua
             continue
         with monkeypatch.context() as clock:
             clock.setattr(
-                "zeekagent.persistence.transactions.utc_now",
+                "zeekagent.modules.storage.internal.persistence.transactions.utc_now",
                 lambda offset=offset: start + timedelta(seconds=offset),
             )
             async with journal.database.transaction() as transaction:

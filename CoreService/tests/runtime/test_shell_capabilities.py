@@ -8,7 +8,7 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_session_permissions import set_permission
-from zeekagent.application.resources import ResourceService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
 
 
 async def test_workspace_shell_explains_per_command_scratch_lifetime_for_new_runs(

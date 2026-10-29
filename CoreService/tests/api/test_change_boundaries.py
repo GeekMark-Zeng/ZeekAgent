@@ -86,7 +86,7 @@ async def test_git_proposals_include_untracked_empty_directories(app, client, tm
 
 async def test_change_events_without_a_run_match_the_public_contract(app, client, tmp_path):
     from tests.api.contracts import assert_design_schema
-    from zeekagent.persistence.event_log import EventScope
+    from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 
     _, directory, copy = await prepare_project(app, client, tmp_path)
     scope = EventScope(session_id=copy.session_id)

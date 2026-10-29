@@ -149,8 +149,8 @@ async def test_edited_review_survives_service_restart_without_repeating_the_orig
 
     from tests.integrations.test_models import chat_stream
     from tests.runtime.test_native_approvals import reviewed_service
-    from zeekagent.api.app import create_app
     from zeekagent.config import AppSettings
+    from zeekagent.modules.service.bootstrap import create_app
 
     async with reviewed_service(tmp_path) as (_, client, run, approval, target, requests, *_):
         response = await decision(

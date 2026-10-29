@@ -14,7 +14,10 @@ from zeekagent.domain.module_pipeline_state import (
     ModuleDelivery,
     ModulePipelineState,
 )
-from zeekagent.persistence.module_pipeline import load_pipeline, save_pipeline
+from zeekagent.modules.storage.internal.persistence.module_pipeline import (
+    load_pipeline,
+    save_pipeline,
+)
 
 
 async def configure(fixture, *, dependent=True):

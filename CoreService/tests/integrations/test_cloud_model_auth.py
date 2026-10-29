@@ -15,7 +15,7 @@ from tests.integrations.test_models import binding, chat_stream, key_reference
 from tests.integrations.test_models import credentials as credentials
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 
 
 async def authorize(binding):
@@ -140,7 +140,10 @@ async def test_cloud_credential_change_during_acquisition_prevents_model_dispatc
         monkeypatch.setenv("ZEEK_MODEL_TEST_KEY", "changed-credential")
         return {"Authorization": "Bearer expired-snapshot"}
 
-    monkeypatch.setattr("zeekagent.integrations.cloud_identity.cloud_headers", acquire)
+    monkeypatch.setattr(
+        "zeekagent.modules.capabilities.models.internal.integrations.cloud_identity.cloud_headers",
+        acquire,
+    )
     factory = ModelFactory(
         credentials,
         authorize,

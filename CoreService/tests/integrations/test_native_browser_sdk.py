@@ -9,14 +9,21 @@ import sys
 import pytest
 
 from zeekagent.domain.browser_tools import BrowserScenario
-from zeekagent.integrations.browser_sdk_process import BrowserSdkExecutor
-from zeekagent.integrations.browser_sdk_runtime import browser_arguments
+from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_process import (
+    BrowserSdkExecutor,
+)
+from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
+    browser_arguments,
+)
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows native browser boundary")
 
 
 def test_native_webview_host_refuses_to_launch_outside_an_appcontainer(tmp_path):
-    from zeekagent.integrations.browser_sdk_runtime import runtime_directory, webview_runtime
+    from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
+        runtime_directory,
+        webview_runtime,
+    )
 
     profile = tmp_path / "profile"
     result = subprocess.run(
@@ -298,8 +305,13 @@ async def test_sdk_call_timeout_retains_prior_observation_and_cleans_the_process
 
 
 async def test_sdk_startup_failure_retains_native_cause_after_owned_cleanup(tmp_path, monkeypatch):
-    from zeekagent.integrations import browser_sdk_process
-    from zeekagent.integrations.browser_sdk_runtime import node_executable, runtime_directory
+    from zeekagent.modules.capabilities.browser.internal.integrations import (
+        browser_sdk_process as browser_sdk_process,
+    )
+    from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
+        node_executable,
+        runtime_directory,
+    )
 
     root, runtime = (tmp_path / name for name in ("snapshot", "runtime"))
     root.mkdir()

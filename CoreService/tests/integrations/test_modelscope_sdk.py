@@ -8,13 +8,15 @@ import pytest
 
 from tests.integrations.test_sdk_resolution import ReportExecutor, report
 from zeekagent.domain.installations import InstallationSettings
-from zeekagent.integrations.native_process import NativeExecutor
-from zeekagent.integrations.sdk_environments import (
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
     SDKEnvironments,
     SDKRuntimePlan,
     worker_environment,
 )
-from zeekagent.integrations.sdk_resolution import SDKResolver
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_resolution import SDKResolver
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    NativeExecutor,
+)
 
 
 def plan():
@@ -31,7 +33,7 @@ async def test_native_import_does_not_load_local_embedding_or_tensor_runtime(tmp
     if not directory:
         pytest.skip("Set ZEEK_TEST_SDK_DATA to installed SDK test environments.")
     python = SDKEnvironments(Path(directory)).resolve(plan().reference, "modelscopechatendpoint")
-    source = Path(__file__).parents[2] / "src/integrations"
+    source = Path(__file__).parents[2] / "src/modules/capabilities/models/internal/integrations"
     chunks = []
 
     async def output(stream, data):
@@ -108,7 +110,7 @@ async def test_changed_sdk_dependency_is_rejected_before_loading_the_model(tmp_p
     if not directory:
         pytest.skip("Set ZEEK_TEST_SDK_DATA to installed SDK test environments.")
     python = SDKEnvironments(Path(directory)).resolve(plan().reference, "modelscopechatendpoint")
-    source = Path(__file__).parents[2] / "src/integrations"
+    source = Path(__file__).parents[2] / "src/modules/capabilities/models/internal/integrations"
     chunks = []
 
     async def output(stream, data):

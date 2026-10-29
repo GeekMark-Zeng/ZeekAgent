@@ -14,10 +14,10 @@ from tests.api.test_providers import provider_service as provider_service
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_azure_models import azure_definition
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.runtime.policy import ModelTargetPolicy
+from zeekagent.modules.execution.internal.runtime.policy import ModelTargetPolicy
+from zeekagent.modules.service.bootstrap import create_app
 
 
 async def test_azure_definition_roundtrips_and_lists_declared_deployments(provider_service):

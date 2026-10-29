@@ -66,8 +66,8 @@ microVM是[后续必需且暂缓的能力](../../roadmap/microvm-sandbox.md)，�
 
 ## 代码及证据入口
 
-- [服务组装](../../../../CoreService/src/api/app.py)、[主图](../../../../CoreService/src/runtime/zeek_agent.py)、[模型工厂](../../../../CoreService/src/integrations/models.py)。
-- [数据库格式](../../../../CoreService/src/persistence/database_schema.py)、[原生受控进程](../../../../CoreService/src/integrations/workspace_process.py)、[验证能力](../../../../CoreService/src/runtime/validation_capability.py)。
+- [服务组装](../../../../CoreService/src/modules/service/bootstrap.py)、[主图](../../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py)、[模型工厂](../../../../CoreService/src/modules/capabilities/models/internal/integrations/models.py)。
+- [数据库格式](../../../../CoreService/src/modules/storage/internal/persistence/database_schema.py)、[原生受控进程](../../../../CoreService/src/modules/capabilities/processes/internal/integrations/workspace_process.py)、[验证能力](../../../../CoreService/src/modules/agent/internal/runtime/validation_capability.py)。
 - [客户端架构](studio-client.md)、[Provider运行机制](../../../implementation/core-service/provider-runtime.md)、[发布验收导航](../../verification/README.md)。
 
 本轮为文档核对，没有新增依赖、安装沙箱、调用付费模型或重新执行供应商/平台验收。原研究中的API与选型理由按记录日期理解；后续升级需核对锁文件、公开契约及相关行为测试。

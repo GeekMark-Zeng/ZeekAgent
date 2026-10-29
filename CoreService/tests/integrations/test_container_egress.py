@@ -10,10 +10,17 @@ import pytest
 
 from zeekagent.domain.container_network import EgressLimits, NetworkTarget
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations import container_proxy_peer
-from zeekagent.integrations.container_egress import EgressBridge, ProxyChannel
-from zeekagent.integrations.native_process import creation_flags
-from zeekagent.integrations.threads import joined_thread
+from zeekagent.modules.capabilities.processes.internal.integrations import (
+    container_proxy_peer as container_proxy_peer,
+)
+from zeekagent.modules.capabilities.processes.internal.integrations.container_egress import (
+    EgressBridge,
+    ProxyChannel,
+)
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    creation_flags,
+)
+from zeekagent.modules.contracts.internal.integrations.threads import joined_thread
 
 
 class PeerProcess(ProxyChannel):

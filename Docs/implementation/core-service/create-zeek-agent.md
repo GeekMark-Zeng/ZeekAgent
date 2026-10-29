@@ -35,8 +35,8 @@ Coding 交付同时考虑功能、视觉和交互完成度。主实现与既有�
 
 ```python
 from zeekagent import create_zeek_agent
-from zeekagent.runtime.agent_execution import prepare_agent_execution
-from zeekagent.runtime.agent_runtime import ZeekRuntime
+from zeekagent.modules.agent.api.agent_execution import prepare_agent_execution
+from zeekagent.modules.agent.api.agent_runtime import ZeekRuntime
 
 # Existing host services have admitted the Run and opened invocation-scoped resources.
 execution = prepare_agent_execution(

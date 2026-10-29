@@ -68,16 +68,16 @@ approval: superseded
 
 | 机制 | 当前行为 | 建议复用或调整 |
 |---|---|---|
-| [TaskReadView](../../../../CoreService/src/runtime/task_read_view.py) | 固定输入加原任务拥有文件的实时覆盖；实际写入仍指向工作区；物化目录为临时缓存 | 复用私有读取、搜索和差异视图；将子任务覆盖层来源改为持久候选内容，不再从工作区刷新子任务未交付文件 |
-| [任务文件策略](../../../../CoreService/src/runtime/task_file_policy.py) | 归属、基线、依赖快照及候选快照捕获 | 保留授权与输入组合，增加明确的候选读写目标，不能只替换 cwd |
-| [文件变更服务](../../../../CoreService/src/application/file_mutations.py) | 操作身份、前后快照、已完成回执复用、未知效果阻塞 | 复用操作与存储规则，区分候选修改和工作区应用，防止两者共用错误的目标身份 |
-| [文件快照与内容存储](../../../../CoreService/src/persistence/file_snapshots.py) | 清单、内容摘要与存储引用 | 保存候选文件内容、每次已确认候选修订和提交版本；未变化内容复用引用 |
+| [TaskReadView](../../../../CoreService/src/modules/execution/internal/runtime/task_read_view.py) | 固定输入加原任务拥有文件的实时覆盖；实际写入仍指向工作区；物化目录为临时缓存 | 复用私有读取、搜索和差异视图；将子任务覆盖层来源改为持久候选内容，不再从工作区刷新子任务未交付文件 |
+| [任务文件策略](../../../../CoreService/src/modules/agent/internal/runtime/task_file_policy.py) | 归属、基线、依赖快照及候选快照捕获 | 保留授权与输入组合，增加明确的候选读写目标，不能只替换 cwd |
+| [文件变更服务](../../../../CoreService/src/modules/execution/internal/application/file_mutations.py) | 操作身份、前后快照、已完成回执复用、未知效果阻塞 | 复用操作与存储规则，区分候选修改和工作区应用，防止两者共用错误的目标身份 |
+| [文件快照与内容存储](../../../../CoreService/src/modules/storage/internal/persistence/file_snapshots.py) | 清单、内容摘要与存储引用 | 保存候选文件内容、每次已确认候选修订和提交版本；未变化内容复用引用 |
 | [ChangeFile / ChangeSet](../../../../CoreService/src/domain/changes.py) | 变更条目、前后状态、差异及完整内容引用；ChangeSet 当前属于 working copy 提案 | 复用条目和差异生成能力，增加必要的任务、交付、修订关联；不直接把旧提案生命周期当作新发布生命周期 |
-| [现有提案接口](../../../../CoreService/src/api/changesets.py) | 创建、读取、列出提案与文件 | 不虚构已存在的子任务候选提交／集中应用接口，新增契约须在实施时明确 |
-| [命令结果受控写回](../../../../CoreService/src/runtime/command_publication.py) | 固定前后快照、路径预检、主任务权限、独立发布 Operation；未知结果不重跑原命令 | 提取可复用的守卫和发布步骤；原命令来源、进程回执条件继续保留，不能把候选文件伪装成命令成功输出 |
-| [单项文件应用](../../../../CoreService/src/persistence/change_apply_files.py) | 根目录身份、路径、文件前置状态和受控单项修改 | 复用安全检查；新增发布批次需补齐逐项持久结果，不能只依赖当前命令批次的一个总回执 |
-| [模块快照](../../../../CoreService/src/runtime/module_snapshots.py)与验证流水线 | 固定交付、范围组合、接受、依赖与检查失效 | 改为从候选内容捕获交付；验证绑定版本，接受后应用，应用完成后释放需正式交付的下游 |
-| [OperationService](../../../../CoreService/src/application/operations.py) | 操作身份、租约、结果、核对和保留引用 | 复用去重与恢复；跨 Run 使用候选发布关联找回原 Operation，不能只用新的 Run/tool_call 标识 |
+| [现有提案接口](../../../../CoreService/src/modules/service/internal/api/changesets.py) | 创建、读取、列出提案与文件 | 不虚构已存在的子任务候选提交／集中应用接口，新增契约须在实施时明确 |
+| [命令结果受控写回](../../../../CoreService/src/modules/agent/internal/runtime/command_publication.py) | 固定前后快照、路径预检、主任务权限、独立发布 Operation；未知结果不重跑原命令 | 提取可复用的守卫和发布步骤；原命令来源、进程回执条件继续保留，不能把候选文件伪装成命令成功输出 |
+| [单项文件应用](../../../../CoreService/src/modules/capabilities/files/internal/persistence/change_apply_files.py) | 根目录身份、路径、文件前置状态和受控单项修改 | 复用安全检查；新增发布批次需补齐逐项持久结果，不能只依赖当前命令批次的一个总回执 |
+| [模块快照](../../../../CoreService/src/modules/agent/internal/runtime/module_snapshots.py)与验证流水线 | 固定交付、范围组合、接受、依赖与检查失效 | 改为从候选内容捕获交付；验证绑定版本，接受后应用，应用完成后释放需正式交付的下游 |
+| [OperationService](../../../../CoreService/src/modules/execution/internal/application/operations.py) | 操作身份、租约、结果、核对和保留引用 | 复用去重与恢复；跨 Run 使用候选发布关联找回原 Operation，不能只用新的 Run/tool_call 标识 |
 | [DeveloperReport](../../../../CoreService/src/domain/task_reports.py) | 有界总结、准则结论、证据与风险 | 保持紧凑；交付只引用产物，代码字节不嵌入最终结构化报告 |
 
 [早期变更集讨论](../../history/core-service/features/changesets.md)记录过私有副本审核／apply 流程，但该页属于历史资料，其中旧接口和数据格式不能视为当前能力。本方案只复用仍存在的代码和经过验证的语义，不恢复已移除的完整旧产品流程。

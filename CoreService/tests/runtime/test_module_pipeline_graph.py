@@ -14,11 +14,11 @@ from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.development_repository import get_development
-from zeekagent.persistence.execution_tables import attempts
-from zeekagent.persistence.file_ownership import records
-from zeekagent.persistence.module_pipeline import load_pipeline
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.development_repository import get_development
+from zeekagent.modules.storage.internal.persistence.execution_tables import attempts
+from zeekagent.modules.storage.internal.persistence.file_ownership import records
+from zeekagent.modules.storage.internal.persistence.module_pipeline import load_pipeline
 
 
 def documentation_plan():

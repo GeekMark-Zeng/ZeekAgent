@@ -8,14 +8,20 @@ import pytest
 
 from zeekagent.domain.container_network import NetworkTarget
 from zeekagent.domain.sandbox import SandboxSettings
-from zeekagent.integrations.container_engine import (
+from zeekagent.modules.capabilities.mcp.internal.integrations.container_mcp import (
+    ContainerMcpChannel,
+    ContainerMcpSpec,
+)
+from zeekagent.modules.capabilities.processes.internal.integrations.container_engine import (
     connect_engine,
     container_options,
     probe_image,
     service_label,
 )
-from zeekagent.integrations.container_mcp import ContainerMcpChannel, ContainerMcpSpec
-from zeekagent.integrations.container_process import ContainerExecutor, joined_thread
+from zeekagent.modules.capabilities.processes.internal.integrations.container_process import (
+    ContainerExecutor,
+    joined_thread,
+)
 
 pytestmark = pytest.mark.external
 

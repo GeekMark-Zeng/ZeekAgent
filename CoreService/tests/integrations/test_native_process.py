@@ -7,11 +7,16 @@ import sys
 
 import pytest
 
-from zeekagent.integrations.native_process import NativeExecutor, process_environment
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    NativeExecutor,
+    process_environment,
+)
 
 
 def test_owned_duplex_process_roundtrips_without_exposing_environment(tmp_path, monkeypatch):
-    from zeekagent.integrations.native_process import NativeProcess
+    from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+        NativeProcess,
+    )
 
     monkeypatch.setenv("ZEEK_TEST_PROVIDER_SECRET", "must-not-leak")
     process = NativeProcess(
@@ -57,7 +62,10 @@ async def test_tree_admission_failure_does_not_launch_user_command(tmp_path, mon
     def reject(pid):
         raise OSError("The job assignment was denied.")
 
-    monkeypatch.setattr("zeekagent.integrations.native_process.WindowsJob", reject)
+    monkeypatch.setattr(
+        "zeekagent.modules.capabilities.processes.internal.integrations.native_process.WindowsJob",
+        reject,
+    )
 
     async def sink(stream, data):
         raise AssertionError("No user output should be emitted.")
@@ -152,7 +160,7 @@ async def test_delayed_job_assignment_does_not_leave_a_launcher_child_unowned(
 ):
     import time
 
-    import zeekagent.integrations.native_process as native
+    import zeekagent.modules.capabilities.processes.internal.integrations.native_process as native
 
     original = native.WindowsJob
 
@@ -222,7 +230,8 @@ async def test_owner_crash_cleans_up_the_managed_tree(tmp_path):
     owner = (
         "import sys,os,time; "
         "from pathlib import Path; "
-        "from zeekagent.integrations.native_process import NativeProcess,process_environment; "
+        "from zeekagent.modules.capabilities.processes.internal.integrations.native_process "
+        "import NativeProcess,process_environment; "
         f"p=NativeProcess([sys.executable,'-c',{code!r}],"
         f"Path({str(tmp_path)!r}),process_environment()); "
         f"marker=Path({str(started)!r}); deadline=time.monotonic()+5; "

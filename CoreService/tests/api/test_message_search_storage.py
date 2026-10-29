@@ -6,8 +6,8 @@ from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
 from tests.api.test_forks import finish_fork, fork, preview, record
 from tests.api.test_resource_lifecycle import finish_delete, remove, seed
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 async def test_index_storage_does_not_copy_repeated_message_body(app, client):

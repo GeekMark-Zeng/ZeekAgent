@@ -12,7 +12,7 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 
 
 @pytest.mark.parametrize("capacity", [1, 3])

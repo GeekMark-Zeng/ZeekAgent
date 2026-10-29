@@ -89,10 +89,10 @@ GET 设置及新冻结配置不再序列化这些字段；PATCH 提交旧字段�
 ## 代码与验证入口
 
 - [模型能力策略](../../../../CoreService/src/domain/model_budgets.py)：请求使用原生输出能力。
-- [输出截断处理](../../../../CoreService/src/runtime/output_budget.py)：保留有界恢复，不再学习、降额或翻倍。
-- [上下文分组](../../../../CoreService/src/runtime/context_partition.py)：自动压缩依据实际容量。
-- [摘要片段容量](../../../../CoreService/src/runtime/summary_capacity.py)：按模型窗口和实际格式包络计算。
-- [记忆注入](../../../../CoreService/src/runtime/memory_context.py)：停止独立 Token 额度。
+- [输出截断处理](../../../../CoreService/src/modules/execution/internal/runtime/output_budget.py)：保留有界恢复，不再学习、降额或翻倍。
+- [上下文分组](../../../../CoreService/src/modules/context/internal/runtime/context_partition.py)：自动压缩依据实际容量。
+- [摘要片段容量](../../../../CoreService/src/modules/context/internal/runtime/summary_capacity.py)：按模型窗口和实际格式包络计算。
+- [记忆注入](../../../../CoreService/src/modules/context/internal/runtime/memory_context.py)：停止独立 Token 额度。
 - [回归测试](../../../../CoreService/tests/runtime/test_token_budget_removal.py)：各模型用途与历史压缩配置的行为。
 
 原始阶段参数的历史证据仍保留在[超时与输出截断记录](../../verification/core-service/pause-diagnostics-output-budget-2026-10-18.md)。当前行为以本页及[上下文与存储说明](context-and-storage.md)为准。

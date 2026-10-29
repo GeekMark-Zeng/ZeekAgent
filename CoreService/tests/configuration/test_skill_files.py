@@ -4,21 +4,21 @@ import os
 
 import pytest
 
-from zeekagent.configuration.skill_discovery import (
+from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.skills import SkillDefinition
+from zeekagent.modules.capabilities.files.internal.configuration.skill_files import (
+    parse_skill,
+    read_skill,
+    render_skill,
+    skill_resources,
+)
+from zeekagent.modules.execution.internal.configuration.skill_discovery import (
     SkillRoot,
     discover_skills,
     effective_skills,
     resolve_skill,
     skill_roots,
 )
-from zeekagent.configuration.skill_files import (
-    parse_skill,
-    read_skill,
-    render_skill,
-    skill_resources,
-)
-from zeekagent.domain.errors import ServiceError
-from zeekagent.domain.skills import SkillDefinition
 
 
 def definition(name="example", **kwargs):

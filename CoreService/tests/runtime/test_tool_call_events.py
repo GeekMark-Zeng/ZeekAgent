@@ -12,10 +12,10 @@ from tests.integrations.test_models import binding
 from tests.runtime.test_graph_stream import assistant_messages, graph
 from tests.runtime.test_graph_stream import observed as observed
 from tests.runtime.tool_call_protocols import ARGUMENTS, GatedToolStream
-from zeekagent.application.run_snapshots import RunSnapshotService
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.persistence.event_log import EventScope
-from zeekagent.runtime.delivery_stage import WorkflowStageMiddleware
+from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
+from zeekagent.modules.agent.internal.runtime.delivery_stage import WorkflowStageMiddleware
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 
 
 @pytest.mark.parametrize("protocol", ["openai_chat", "openai_responses", "anthropic_messages"])

@@ -4,11 +4,11 @@ from langchain_core.messages import AIMessage
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.execution import ExecutionJournal
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import content_digest
-from zeekagent.runtime.run_delivery_context import RunDeliveryContext
+from zeekagent.modules.context.internal.runtime.run_delivery_context import RunDeliveryContext
+from zeekagent.modules.storage.internal.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
 
 
 async def test_outcome_context_recovers_main_handoff_without_private_reasoning_or_child_data(

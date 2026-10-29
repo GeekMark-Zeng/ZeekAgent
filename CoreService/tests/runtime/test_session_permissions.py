@@ -11,9 +11,9 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.resources import SessionPatch
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.execution.internal.application.resources import ResourceService
 
 
 async def set_permission(resources, session_id, level):
@@ -71,9 +71,11 @@ async def test_permission_changes_during_model_request_control_the_next_file_dis
         if not task.done():
             task.cancel()
         await asyncio.gather(task, return_exceptions=True)
-    from zeekagent.application.artifacts import ArtifactService
-    from zeekagent.application.jobs import JobService
-    from zeekagent.application.workspace_files import WorkspaceFileService
+    from zeekagent.modules.execution.internal.application.workspace_files import (
+        WorkspaceFileService,
+    )
+    from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+    from zeekagent.modules.storage.internal.application.jobs import JobService
 
     copy = await WorkspaceFileService(
         runs.database,

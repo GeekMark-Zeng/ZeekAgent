@@ -7,8 +7,8 @@ from langchain_core.messages import HumanMessage
 
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_review_read_context import read_exchange
-from zeekagent.runtime.context_records import ContextRecord
-from zeekagent.runtime.settled_history import project_settled_history
+from zeekagent.modules.context.internal.runtime.context_records import ContextRecord
+from zeekagent.modules.context.internal.runtime.settled_history import project_settled_history
 
 
 @pytest.mark.parametrize(
@@ -87,7 +87,7 @@ async def test_indexes_only_completed_prior_tool_exchanges(kind):
 async def test_quoted_evidence_rechecks_provenance_after_switching_provider():
     from tests.integrations.test_models import binding
     from zeekagent.domain.errors import ServiceError
-    from zeekagent.runtime.native_history import restore_native_history
+    from zeekagent.modules.context.internal.runtime.native_history import restore_native_history
 
     original = HumanMessage(
         content="Saved evidence",
@@ -117,9 +117,9 @@ async def test_coding_followup_indexes_old_reads_without_reexecution_or_history_
 
     from tests.runtime.test_driver import accept
     from tests.runtime.test_file_tools import install_transport, messages, workspace_session
-    from zeekagent.application.artifacts import ArtifactService
-    from zeekagent.application.contexts import ContextService
-    from zeekagent.runtime.artifact_tools import read_artifact
+    from zeekagent.modules.execution.internal.runtime.artifact_tools import read_artifact
+    from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+    from zeekagent.modules.storage.internal.application.contexts import ContextService
 
     runs, driver, _, requests, configuration_path, configuration = execution
     configuration["settings"]["pipeline"] = {"intent": "off"}

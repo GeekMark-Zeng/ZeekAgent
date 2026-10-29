@@ -11,12 +11,18 @@ import pytest
 
 from zeekagent.domain.content_search import ContentSearchInput
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations import ripgrep
-from zeekagent.integrations.content_search import ContentSearch
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.integrations.native_process import guard_interpreter
-from zeekagent.integrations.ripgrep import RipgrepBinary, resolve_ripgrep, search_batch
-from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.modules.capabilities.files.internal.integrations import ripgrep as ripgrep
+from zeekagent.modules.capabilities.files.internal.integrations.content_search import ContentSearch
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.files.internal.integrations.ripgrep import (
+    RipgrepBinary,
+    resolve_ripgrep,
+    search_batch,
+)
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    guard_interpreter,
+)
 
 
 @pytest.fixture(params=["native", "fallback"])

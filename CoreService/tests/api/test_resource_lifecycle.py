@@ -13,13 +13,20 @@ from tests.api.test_events import seed_run
 from tests.api.test_forks import finish_fork, fork, preview, record
 from tests.api.test_working_copies import create_session, finish_copy
 from tests.session_seeds import seed_session
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.serialization import utc_now
-from zeekagent.persistence.conversation_tables import message_versions, messages
-from zeekagent.persistence.event_log import EventScope
-from zeekagent.persistence.execution_tables import attempts, invocations, stream_fragments
-from zeekagent.persistence.maintenance_gate import MaintenanceGate
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.conversation_tables import (
+    message_versions,
+    messages,
+)
+from zeekagent.modules.storage.internal.persistence.event_log import EventScope
+from zeekagent.modules.storage.internal.persistence.execution_tables import (
+    attempts,
+    invocations,
+    stream_fragments,
+)
+from zeekagent.modules.storage.internal.persistence.maintenance_gate import MaintenanceGate
 
 
 async def seed(client, key="session"):

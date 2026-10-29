@@ -9,18 +9,21 @@ import pytest
 from tests.api.contracts import assert_design_schema
 from tests.api.test_events import app as app
 from tests.api.test_events import request, seed_run
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.execution_reads import ExecutionReads
-from zeekagent.application.history import HistoryService
-from zeekagent.application.message_streams import MessageStreams, StreamFragment
-from zeekagent.application.run_inputs import RunInputService
-from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import PhaseSummary, RunCancel, RunInputCreate, Usage
 from zeekagent.domain.serialization import utc_now
-from zeekagent.persistence.event_log import EventScope
+from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.application.message_streams import (
+    MessageStreams,
+    StreamFragment,
+)
+from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 
 
 @pytest.fixture
@@ -291,7 +294,9 @@ async def test_attempt_order_follows_dispatch_order_when_wall_clock_moves_backwa
     first = await journal.begin_attempt(invocation.id, "first", kind="model")
     await journal.finish_attempt(first.id, "failed")
     earlier = first.created_at - timedelta(hours=1)
-    monkeypatch.setattr("zeekagent.application.execution.utc_now", lambda: earlier)
+    monkeypatch.setattr(
+        "zeekagent.modules.storage.internal.application.execution.utc_now", lambda: earlier
+    )
     second = await journal.begin_attempt(invocation.id, "second", kind="model")
     _, body = await request(app, path=f"/api/v1/runs/{run.id}/attempts")
     assert [item["id"] for item in json.loads(body)["items"]] == [first.id, second.id]

@@ -73,12 +73,12 @@ reviewed: 2026-10-28
 
 实现入口：
 
-- [候选目录回收](../../../CoreService/src/application/task_cache_retention.py)
-- [状态、发布与恢复依据](../../../CoreService/src/application/task_cache_state.py)
-- [候选目录锁](../../../CoreService/src/persistence/task_cache_locks.py)
-- [候选重建](../../../CoreService/src/runtime/task_workspace.py)
-- [无引用字节回收](../../../CoreService/src/application/blob_retention.py)
-- [后台维护](../../../CoreService/src/application/maintenance.py)
+- [候选目录回收](../../../CoreService/src/modules/service/internal/application/task_cache_retention.py)
+- [状态、发布与恢复依据](../../../CoreService/src/modules/storage/internal/application/task_cache_state.py)
+- [候选目录锁](../../../CoreService/src/modules/storage/internal/persistence/task_cache_locks.py)
+- [候选重建](../../../CoreService/src/modules/agent/internal/runtime/task_workspace.py)
+- [无引用字节回收](../../../CoreService/src/modules/service/internal/application/blob_retention.py)
+- [后台维护](../../../CoreService/src/modules/service/internal/application/maintenance.py)
 - [候选缓存回归](../../../CoreService/tests/runtime/test_task_cache_retention.py)
 - [存储回收回归](../../../CoreService/tests/persistence/test_cache_blob_retention.py)
 

@@ -8,25 +8,28 @@ from sqlalchemy import insert
 
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
-from zeekagent.application.history import HistoryService
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.module_pipeline_state import ModuleCheckRecord
 from zeekagent.domain.operations import ExecutionContext, Operation
 from zeekagent.domain.processes import Process, ShellInput
 from zeekagent.domain.resources import ContentBlock, SessionPatch
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
-from zeekagent.persistence.agent_task_leases import TaskLeaseStore
-from zeekagent.persistence.operation_tables import operations
-from zeekagent.persistence.process_tables import processes
-from zeekagent.runtime.module_check_recovery import (
+from zeekagent.modules.agent.internal.runtime.module_check_recovery import (
     MAX_CHECK_ATTEMPTS,
     recovery_context,
     retryable_check,
 )
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.runtime.task_bindings import prepare_binding
-from zeekagent.runtime.validation_failures import environment_digest, unavailable
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.task_bindings import prepare_binding
+from zeekagent.modules.agent.internal.runtime.validation_failures import (
+    environment_digest,
+    unavailable,
+)
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
+from zeekagent.modules.storage.internal.persistence.process_tables import processes
 
 
 @pytest.fixture
@@ -230,7 +233,8 @@ async def test_actual_live_permission_change_allows_bounded_retry(recovery):
 async def test_runtime_change_in_old_invocation_blocker_allows_retry(recovery, monkeypatch):
     await record_blocker(recovery)
     monkeypatch.setattr(
-        "zeekagent.runtime.module_check_recovery.environment_digest", lambda argv: "changed-runtime"
+        "zeekagent.modules.agent.internal.runtime.module_check_recovery.environment_digest",
+        lambda argv: "changed-runtime",
     )
     recovery.parent.run = recovery.parent.run.model_copy(update={"id": "new-run", "generation": 99})
     result = await retryable_check(recovery.parent, recovery.record, recovery.task)

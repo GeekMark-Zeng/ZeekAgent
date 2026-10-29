@@ -10,8 +10,10 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.subscriptions import InMemorySubscriptionBus, ToolsListChanged
 
 from zeekagent.domain.errors import ServiceError
-from zeekagent.integrations.mcp_notifications import CatalogNotifications
-from zeekagent.integrations.mcp_session import McpSession
+from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_notifications import (
+    CatalogNotifications,
+)
+from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_session import McpSession
 
 
 async def test_native_tool_list_notification_refreshes_catalog_on_same_connection():

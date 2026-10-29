@@ -875,7 +875,7 @@ FastAPI 内嵌 `/docs` 和 `/redoc` 页面当前关闭。源码、wheel/sdist、
 
 ## 9. 盘点依据与后续维护
 
-本页以 [FastAPI 应用](../../../../CoreService/src/api/app.py)、实际路由、[固定 Agent 定义](../../../../CoreService/src/builtin/agents.py)、[工具构造入口](../../../../CoreService/src/runtime/file_tools.py)、[命令类型](../../../../CoreService/src/domain/commands.py)、[随包 Provider 目录](../../../../CoreService/src/data/provider_integrations.json)、OpenAPI 和各子系统最新实施记录交叉核对。
+本页以 [FastAPI 应用](../../../../CoreService/src/modules/service/bootstrap.py)、实际路由、[固定 Agent 定义](../../../../CoreService/src/builtin/agents.py)、[工具构造入口](../../../../CoreService/src/modules/agent/internal/runtime/file_tools.py)、[命令类型](../../../../CoreService/src/domain/commands.py)、[随包 Provider 目录](../../../../CoreService/src/data/provider_integrations.json)、OpenAPI 和各子系统最新实施记录交叉核对。
 
 本页的 151 个方法/路径/operationId 与设计、运行时一致；83 项 Provider 的 ID、名称、包、状态及协议对应随包数据；固定工具/Agent/命令名称和本地链接均已核对。各批次的安装、行为测试、构建和真实环境边界分别记录在文末，不把首次文档盘点代替后续实现验收。
 

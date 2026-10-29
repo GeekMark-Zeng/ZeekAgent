@@ -11,7 +11,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_budget import reasoning_only_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
-from zeekagent.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 @pytest.mark.parametrize("reasoning,expected", [(False, 384000), (True, 384000)])

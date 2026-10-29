@@ -3,9 +3,9 @@
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_skills import system_text
-from zeekagent.application.contexts import ContextService
 from zeekagent.builtin import coding_prompts
 from zeekagent.builtin.coding_prompts import PROMPT_REVISION
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 def test_verification_guidance_focuses_on_evidence_without_implementation_workflow():
@@ -53,7 +53,7 @@ async def test_builtin_guidance_and_input_breakdown_reach_the_observed_model_cal
 
 def test_product_quality_is_shared_by_implementation_and_acceptance_without_extra_stages():
     from zeekagent.domain.verification import VerificationSettings
-    from zeekagent.runtime.verification_evidence import select_checks
+    from zeekagent.modules.agent.internal.runtime.verification_evidence import select_checks
 
     for prompt in (
         coding_prompts.main_prompt(),

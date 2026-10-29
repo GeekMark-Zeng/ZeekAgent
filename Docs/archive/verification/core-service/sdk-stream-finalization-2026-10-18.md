@@ -60,10 +60,10 @@ reviewed: 2026-10-18
 
 ## 实现入口
 
-- [事件投影](../../../../CoreService/src/runtime/event_projection.py)
-- [模型尝试与公开输出](../../../../CoreService/src/runtime/model_observer.py)
-- [安全错误与恢复诊断](../../../../CoreService/src/runtime/failure_diagnostics.py)
-- [主运行收尾](../../../../CoreService/src/runtime/driver.py)
+- [事件投影](../../../../CoreService/src/modules/execution/internal/runtime/event_projection.py)
+- [模型尝试与公开输出](../../../../CoreService/src/modules/execution/internal/runtime/model_observer.py)
+- [安全错误与恢复诊断](../../../../CoreService/src/modules/execution/internal/runtime/failure_diagnostics.py)
+- [主运行收尾](../../../../CoreService/src/modules/agent/internal/runtime/driver.py)
 - [真实 SDK 流回归](../../../../CoreService/tests/runtime/test_sdk_stream_projection.py)
 - [清理故障回归](../../../../CoreService/tests/runtime/test_stream_finalization.py)
 - [Provider 能力与 SDK 策略](../../../implementation/core-service/provider-capability-compatibility.md)

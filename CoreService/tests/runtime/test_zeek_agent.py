@@ -13,9 +13,9 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from zeekagent import create_zeek_agent
 from zeekagent.domain.errors import ServiceError
-from zeekagent.runtime.agent_execution import prepare_agent_execution
-from zeekagent.runtime.agent_runtime import AgentRunContext, ZeekRuntime
-from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.modules.agent.api.agent_execution import prepare_agent_execution
+from zeekagent.modules.agent.api.agent_runtime import AgentRunContext, ZeekRuntime
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
 
 
 async def admitted_execution(execution, *, summary="Supported result", scope="node-one"):
@@ -89,8 +89,8 @@ async def test_required_quality_services_cannot_be_silently_omitted(execution):
 
 
 async def test_disabled_delegation_does_not_prevent_a_simple_reply(execution):
-    from zeekagent.application.agents import AgentService
     from zeekagent.domain.agents import AgentCreate
+    from zeekagent.modules.agent.internal.application.agents import AgentService
 
     runs, driver, session, requests, path, document = execution
     document["settings"]["pipeline"] = {"enabled": True, "verification": {"enabled": False}}

@@ -17,11 +17,11 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import install_transport, messages, workspace_session
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
-from zeekagent.application.contexts import ContextService
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.runtime.context_limits import estimate_input
+from zeekagent.modules.contracts.internal.runtime.context_limits import estimate_input
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 def test_estimate_includes_system_tools_and_response_schema():
@@ -166,7 +166,7 @@ async def test_large_tool_result_keeps_full_history_and_uses_versioned_input_pro
     assert "x" * 60000 in tools[0]["content_blocks"][0]["text"]
     context = await ContextService(runs.database).get(session_id=session)
     assert context.estimated_input_tokens < 20000
-    from zeekagent.application.artifacts import ArtifactService
+    from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
 
     preview = next(item for item in context.diagnostics if item.code == "tool_output_preview")
     artifacts = ArtifactService(runs.database, driver.settings)

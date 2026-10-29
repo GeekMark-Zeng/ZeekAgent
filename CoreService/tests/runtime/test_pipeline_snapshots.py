@@ -7,11 +7,11 @@ from sqlalchemy import select
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
-from zeekagent.persistence.operation_tables import retention_pins
-from zeekagent.runtime.event_projection import GraphEventProjection
-from zeekagent.runtime.file_tools import FileToolMiddleware
-from zeekagent.runtime.model_observer import ModelObserver
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
 
 async def test_pipeline_snapshots_detect_changes_and_keep_run_owned_immutable_evidence(

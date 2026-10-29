@@ -361,14 +361,14 @@ local_checks = checked_operations * average_incremental_check_time
 
 | 现有模块 | 可能的接入点 |
 |---|---|
-| [domain/pipeline.py](../../../../CoreService/src/domain/pipeline.py)、[runtime/intent.py](../../../../CoreService/src/runtime/intent.py) | 结构化约束建议、输入证据、复用意图判断 |
-| [application/run_inputs.py](../../../../CoreService/src/application/run_inputs.py) | 输入持久化、待解析边界、版本化应用 |
-| [runtime/policy.py](../../../../CoreService/src/runtime/policy.py)、[runtime/driver.py](../../../../CoreService/src/runtime/driver.py) | 新输入边界、恢复与调度接入，避免直接取消整个开发任务 |
-| [runtime/file_tools.py](../../../../CoreService/src/runtime/file_tools.py)、[runtime/task_file_policy.py](../../../../CoreService/src/runtime/task_file_policy.py) | 统一操作准入、主子 Agent 的约束与归属交集 |
-| [runtime/scoped_commands.py](../../../../CoreService/src/runtime/scoped_commands.py)、[runtime/command_publication.py](../../../../CoreService/src/runtime/command_publication.py) | 命令启动、在途收束和最终回写时再次验证 |
-| [runtime/session_capability.py](../../../../CoreService/src/runtime/session_capability.py) | 模型可见能力、限制原因和提示同步 |
+| [domain/pipeline.py](../../../../CoreService/src/domain/pipeline.py)、[runtime/intent.py](../../../../CoreService/src/modules/agent/internal/runtime/intent.py) | 结构化约束建议、输入证据、复用意图判断 |
+| [application/run_inputs.py](../../../../CoreService/src/modules/execution/internal/application/run_inputs.py) | 输入持久化、待解析边界、版本化应用 |
+| [runtime/policy.py](../../../../CoreService/src/modules/execution/internal/runtime/policy.py)、[runtime/driver.py](../../../../CoreService/src/modules/agent/internal/runtime/driver.py) | 新输入边界、恢复与调度接入，避免直接取消整个开发任务 |
+| [runtime/file_tools.py](../../../../CoreService/src/modules/agent/internal/runtime/file_tools.py)、[runtime/task_file_policy.py](../../../../CoreService/src/modules/agent/internal/runtime/task_file_policy.py) | 统一操作准入、主子 Agent 的约束与归属交集 |
+| [runtime/scoped_commands.py](../../../../CoreService/src/modules/agent/internal/runtime/scoped_commands.py)、[runtime/command_publication.py](../../../../CoreService/src/modules/agent/internal/runtime/command_publication.py) | 命令启动、在途收束和最终回写时再次验证 |
+| [runtime/session_capability.py](../../../../CoreService/src/modules/agent/internal/runtime/session_capability.py) | 模型可见能力、限制原因和提示同步 |
 | application/mode_handoff_commit.py（旧引用 `../../../CoreService/src/application/mode_handoff_commit.py`，本次已移除） | 同一任务跨执行段引用相同约束 |
-| [domain/agent_tasks.py](../../../../CoreService/src/domain/agent_tasks.py)、[runtime/agent_task_tools.py](../../../../CoreService/src/runtime/agent_task_tools.py) | 保留原任务及归属、约束阻塞和恢复语义 |
+| [domain/agent_tasks.py](../../../../CoreService/src/domain/agent_tasks.py)、[runtime/agent_task_tools.py](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_tools.py) | 保留原任务及归属、约束阻塞和恢复语义 |
 
 还需增加任务约束的领域结构和持久化，并覆盖非文件副作用入口、公开契约、前端状态与错误处理。不能只加一个意图字段或一段系统提示就视为完成。
 

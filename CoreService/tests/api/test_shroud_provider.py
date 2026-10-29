@@ -15,9 +15,11 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import chat_stream, key_reference
 from tests.session_seeds import seed_session
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.integrations.provider_clients import provider_clients
-from zeekagent.runtime.policy import ModelTargetPolicy
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.provider_clients import (
+    provider_clients,
+)
+from zeekagent.modules.execution.internal.runtime.policy import ModelTargetPolicy
 
 probe_service = service
 

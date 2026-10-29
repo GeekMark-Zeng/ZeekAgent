@@ -14,8 +14,8 @@ from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_verification_pipeline import schema_name
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 
 async def extraction_job(client, status):
@@ -213,7 +213,7 @@ async def test_three_extraction_failures_notify_without_changing_successful_run(
     assert (
         await client.get("/api/v1/memory-extraction-jobs", params={"session_id": "missing"})
     ).status_code == 404
-    from zeekagent.persistence.event_log import EventScope
+    from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 
     scope = EventScope(session_id=session["id"])
     cursor = await app.state.events.start(scope, cursor=None, initial="replay")

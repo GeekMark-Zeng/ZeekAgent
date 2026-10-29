@@ -4,7 +4,7 @@ import httpx2
 import pytest
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.ibm_iam import IbmIAMToken
+from zeekagent.modules.capabilities.models.internal.integrations.ibm_iam import IbmIAMToken
 
 
 async def test_iam_caches_same_key_and_refreshes_rotated_credentials():

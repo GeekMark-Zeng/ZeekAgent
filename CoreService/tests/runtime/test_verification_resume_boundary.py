@@ -12,24 +12,24 @@ from langgraph.types import Command, interrupt
 
 from tests.runtime.test_agent_task_coordinator import contract, verification_contract
 from tests.runtime.test_agent_task_coordinator import repository as repository
-from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.verification import VerificationSettings
-from zeekagent.runtime.agent_task_coordinator import AgentTaskCoordinator
-from zeekagent.runtime.agent_task_tools import AgentTaskTools, task_view
-from zeekagent.runtime.model_scope import ModelCallScope
-from zeekagent.runtime.task_executor import TaskExecutor
-from zeekagent.runtime.task_scope_guard import resume_scope_tasks
-from zeekagent.runtime.verification_graph import VerificationState
-from zeekagent.runtime.verification_stage import VerificationStage
+from zeekagent.modules.agent.internal.runtime.agent_task_coordinator import AgentTaskCoordinator
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools, task_view
+from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
+from zeekagent.modules.agent.internal.runtime.task_scope_guard import resume_scope_tasks
+from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
+from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
+from zeekagent.modules.execution.internal.runtime.model_scope import ModelCallScope
 
 
 @pytest.mark.parametrize("same_run", [False, True])
 async def test_scope_updates_do_not_restart_a_previous_runs_pipeline_check(
     repository, tmp_path, monkeypatch, same_run
 ):
-    import zeekagent.runtime.task_file_policy as file_policy
-    import zeekagent.runtime.task_scope_guard as scope_guard
+    import zeekagent.modules.agent.internal.runtime.task_file_policy as file_policy
+    import zeekagent.modules.agent.internal.runtime.task_scope_guard as scope_guard
 
     task = await repository.create(
         "old-check", verification_contract("review"), "run-1", 1, managed_by="verification"

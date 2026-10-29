@@ -4,8 +4,8 @@ import pytest
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.checkpoints import CheckpointService
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.modules.agent.internal.application.checkpoints import CheckpointService
 
 
 async def test_lookup_rejects_cross_run_forgery_and_expired_checkpoint(execution):

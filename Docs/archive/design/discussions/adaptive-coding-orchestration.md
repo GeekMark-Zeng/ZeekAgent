@@ -70,11 +70,11 @@ approval: approved
 
 重点代码事实：
 
-- [verification_evidence.py](../../../../CoreService/src/runtime/verification_evidence.py) 的 `select_checks()` 负责自动加入验证角色。
+- [verification_evidence.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_evidence.py) 的 `select_checks()` 负责自动加入验证角色。
 - `collaboration_route.py`（已删除的历史源码） 的 `authorize()` 在实施效果前要求路线，模块路线还要求先启动就绪负责人。
-- [main_graph.py](../../../../CoreService/src/runtime/zeek_agent.py) 同时连接协调边界、实施、正式验证和最终回答。
-- [module_pipeline.py](../../../../CoreService/src/runtime/module_pipeline.py) 已负责固定交付、检查派发、接受、修复和最终总结；其职责已较集中，需要分解而非继续叠加。
-- [agent_task_priority.py](../../../../CoreService/src/runtime/agent_task_priority.py) 已有依赖和防饥饿排序，不能把“新增智能调度”当作从零建设。
+- [main_graph.py](../../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py) 同时连接协调边界、实施、正式验证和最终回答。
+- [module_pipeline.py](../../../../CoreService/src/modules/agent/internal/runtime/module_pipeline.py) 已负责固定交付、检查派发、接受、修复和最终总结；其职责已较集中，需要分解而非继续叠加。
+- [agent_task_priority.py](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_priority.py) 已有依赖和防饥饿排序，不能把“新增智能调度”当作从零建设。
 
 此前[三小时任务记录](../../verification/core-service/ultrabuild-duration-2026-10-17.md)中模型请求占活动时间约 94.6%，重复末尾审查是突出成本。另一次[开发失败记录](../../verification/core-service/developer-recovery-stop-2026-10-17.md)包含参数损坏、合同矛盾及停止识别问题。编排改造不能代替这些底层正确性修复，也不能仅凭复制目录更快就宣称解决了总耗时。
 
@@ -377,43 +377,43 @@ worker 交付固定快照、变更摘要和证据；实际差异由服务计算�
 |---|---|---|
 | [builtin/agents.py](../../../../CoreService/src/builtin/agents.py)、build_mode_prompts.py（旧引用 `../../../CoreService/src/builtin/build_mode_prompts.py`，本次已移除）、[coding_prompts.py](../../../../CoreService/src/builtin/coding_prompts.py) | 删除六个内置子 Agent、对应提示和名称清单；保留两个主模式与通用规则；任务职责动态下发 | 内置目录无 sub 资源；没有旧角色别名；独立检查与实现能力由合同表达 |
 | [domain/agent_tasks.py](../../../../CoreService/src/domain/agent_tasks.py)、[developments.py](../../../../CoreService/src/domain/developments.py) | 删除合同 agent 与默认 developer，增加 title／purpose／可选 template_ref；补充执行绑定引用和交付关联 | 不创建重复 WorkItem 任务表；跨 Run 保留身份与进度；任意标题不改变权限 |
-| [runtime/agent_task_tools.py](../../../../CoreService/src/runtime/agent_task_tools.py)、[task_contract_guidance.py](../../../../CoreService/src/runtime/task_contract_guidance.py) | 单次任务准入生成可推导交付信息，保留合同澄清、准确路径和有界失败反馈 | 不要求模型登记两遍相同范围；错误不会变成空报告或重复生成代码 |
+| [runtime/agent_task_tools.py](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_tools.py)、[task_contract_guidance.py](../../../../CoreService/src/modules/execution/internal/runtime/task_contract_guidance.py) | 单次任务准入生成可推导交付信息，保留合同澄清、准确路径和有界失败反馈 | 不要求模型登记两遍相同范围；错误不会变成空报告或重复生成代码 |
 | `runtime/collaboration_route.py`（已删除的历史源码）、`collaboration_assessment.py`（已删除的历史源码） | 移除普遍硬门禁，保留必要可复用的依赖分析与记录逻辑；删除无调用的旧角色准入分支 | 主 Agent 可直接安全开工；已有活动归属不能被路线变化绕过 |
-| [runtime/collaboration_policy.py](../../../../CoreService/src/runtime/collaboration_policy.py) | 保留能力与父子边界，适配私有写目标及程序检查 | 新路径不能借角色名、工作流或主 Agent 权限扩大副作用 |
+| [runtime/collaboration_policy.py](../../../../CoreService/src/modules/execution/internal/runtime/collaboration_policy.py) | 保留能力与父子边界，适配私有写目标及程序检查 | 新路径不能借角色名、工作流或主 Agent 权限扩大副作用 |
 
 ### 12.2 主图、调度与最小计划
 
 | 现有位置 | 改造动作 | 完成判据 |
 |---|---|---|
-| [runtime/main_graph.py](../../../../CoreService/src/runtime/zeek_agent.py) | 将最终验证衔接收敛为统一证据核对；保留事件等待、用户结束和最终答复；减少相同缺口反复回 agent | 已完成检查不在末尾重复派发；阻塞可解释；取消优先 |
-| [runtime/agent_task_scheduler.py](../../../../CoreService/src/runtime/agent_task_scheduler.py)、[agent_task_coordinator.py](../../../../CoreService/src/runtime/agent_task_coordinator.py)、[agent_task_priority.py](../../../../CoreService/src/runtime/agent_task_priority.py) | 复用队列／租约，增加真实交付阻塞优先级，移除不加区分的验证优先；批量处理事件 | 无模型轮询；独立工作重叠；保持防饥饿和容量上限 |
+| [runtime/main_graph.py](../../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py) | 将最终验证衔接收敛为统一证据核对；保留事件等待、用户结束和最终答复；减少相同缺口反复回 agent | 已完成检查不在末尾重复派发；阻塞可解释；取消优先 |
+| [runtime/agent_task_scheduler.py](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_scheduler.py)、[agent_task_coordinator.py](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_coordinator.py)、[agent_task_priority.py](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_priority.py) | 复用队列／租约，增加真实交付阻塞优先级，移除不加区分的验证优先；批量处理事件 | 无模型轮询；独立工作重叠；保持防饥饿和容量上限 |
 | [domain/module_pipeline.py](../../../../CoreService/src/domain/module_pipeline.py)、[module_pipeline_state.py](../../../../CoreService/src/domain/module_pipeline_state.py) | 将“必须完整计划”调整为可增量准入的交付与覆盖集合；保留关系、版本和已要求的验收 | 不因缺少未来模块细节阻止独立工作；未知集成义务不能自动变为空 |
-| [runtime/module_pipeline.py](../../../../CoreService/src/runtime/module_pipeline.py)、[module_pipeline_tools.py](../../../../CoreService/src/runtime/module_pipeline_tools.py) | 拆分准入、交付与检查调度职责；默认从任务合同生成单元，显式配置用于复杂关系 | 一份权威状态，不与原 plan 并存两套数据；既有交付、失败和预算保留 |
-| [runtime/module_pipeline_guard.py](../../../../CoreService/src/runtime/module_pipeline_guard.py)、[persistence/module_pipeline.py](../../../../CoreService/src/persistence/module_pipeline.py) | 保留归属、版本、依赖一致性和修复门禁；增量补充关系时使相关证据失效 | 不重置已有验收；不改变原负责人；不存在循环依赖静默放行 |
+| [runtime/module_pipeline.py](../../../../CoreService/src/modules/agent/internal/runtime/module_pipeline.py)、[module_pipeline_tools.py](../../../../CoreService/src/modules/agent/internal/runtime/module_pipeline_tools.py) | 拆分准入、交付与检查调度职责；默认从任务合同生成单元，显式配置用于复杂关系 | 一份权威状态，不与原 plan 并存两套数据；既有交付、失败和预算保留 |
+| [runtime/module_pipeline_guard.py](../../../../CoreService/src/modules/agent/internal/runtime/module_pipeline_guard.py)、[persistence/module_pipeline.py](../../../../CoreService/src/modules/storage/internal/persistence/module_pipeline.py) | 保留归属、版本、依赖一致性和修复门禁；增量补充关系时使相关证据失效 | 不重置已有验收；不改变原负责人；不存在循环依赖静默放行 |
 
 ### 12.3 检查与证据
 
 | 现有位置 | 改造动作 | 完成判据 |
 |---|---|---|
 | [domain/verification.py](../../../../CoreService/src/domain/verification.py) | 明确 command／worker 联合结构，移除 agent 角色选择；保留必需性、范围和报告语义 | 参数组合可验证，有有效示例；不要求 command 伪造 Agent |
-| [runtime/verification_evidence.py](../../../../CoreService/src/runtime/verification_evidence.py) | 替换自动固定 Tester＋Reviewer 选择；统一检查选择、真实回执和独立性判断 | 已知命令直接运行；显式强制检查不减少；无证据不得通过 |
-| [runtime/validation_tools.py](../../../../CoreService/src/runtime/validation_tools.py)、[verification_execution.py](../../../../CoreService/src/runtime/verification_execution.py) | 提取可由模型工具和程序共同调用的受控执行服务；复用原 Operation 和进程能力 | 两个入口执行同样的权限／环境／取消校验；未知命令不重放 |
+| [runtime/verification_evidence.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_evidence.py) | 替换自动固定 Tester＋Reviewer 选择；统一检查选择、真实回执和独立性判断 | 已知命令直接运行；显式强制检查不减少；无证据不得通过 |
+| [runtime/validation_tools.py](../../../../CoreService/src/modules/agent/internal/runtime/validation_tools.py)、[verification_execution.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_execution.py) | 提取可由模型工具和程序共同调用的受控执行服务；复用原 Operation 和进程能力 | 两个入口执行同样的权限／环境／取消校验；未知命令不重放 |
 | 建议新增 `runtime/check_runner.py` | 仅封装两种检查执行器的派发与结果归一，不持有第二套任务调度 | command 不调用模型；worker 仍使用已有任务服务 |
-| [runtime/module_checks.py](../../../../CoreService/src/runtime/module_checks.py)、[module_check_recovery.py](../../../../CoreService/src/runtime/module_check_recovery.py)、[module_check_contract.py](../../../../CoreService/src/runtime/module_check_contract.py) | 支持进程型检查和模型型检查共用记录；保留恢复预算、生产者与环境约束 | 成功回执可跨恢复复用，不能冒用兄弟进程或旧版本证据 |
-| [runtime/verification_delta.py](../../../../CoreService/src/runtime/verification_delta.py)、[verification_reuse.py](../../../../CoreService/src/runtime/verification_reuse.py)、[review_progress.py](../../../../CoreService/src/runtime/review_progress.py) | 保留差异、影响范围、旧 findings 与无进展保护 | 修改相关部分才触发必要复验，未知依赖仍保守 |
-| [runtime/verification_stage.py](../../../../CoreService/src/runtime/verification_stage.py)、[verification_graph.py](../../../../CoreService/src/runtime/verification_graph.py) | 先适配同一检查执行服务与记录，再删除新架构下重复的检查／修复调度分支 | 每个检查只有一个调度责任方；图步骤预算和 Agent 执行预算仍分开 |
+| [runtime/module_checks.py](../../../../CoreService/src/modules/agent/internal/runtime/module_checks.py)、[module_check_recovery.py](../../../../CoreService/src/modules/agent/internal/runtime/module_check_recovery.py)、[module_check_contract.py](../../../../CoreService/src/modules/agent/internal/runtime/module_check_contract.py) | 支持进程型检查和模型型检查共用记录；保留恢复预算、生产者与环境约束 | 成功回执可跨恢复复用，不能冒用兄弟进程或旧版本证据 |
+| [runtime/verification_delta.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_delta.py)、[verification_reuse.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_reuse.py)、[review_progress.py](../../../../CoreService/src/modules/agent/internal/runtime/review_progress.py) | 保留差异、影响范围、旧 findings 与无进展保护 | 修改相关部分才触发必要复验，未知依赖仍保守 |
+| [runtime/verification_stage.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_stage.py)、[verification_graph.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_graph.py) | 先适配同一检查执行服务与记录，再删除新架构下重复的检查／修复调度分支 | 每个检查只有一个调度责任方；图步骤预算和 Agent 执行预算仍分开 |
 
 ### 12.4 工作副本、集成与恢复
 
 | 现有位置 | 改造动作 | 完成判据 |
 |---|---|---|
-| [runtime/task_read_view.py](../../../../CoreService/src/runtime/task_read_view.py)、[task_file_policy.py](../../../../CoreService/src/runtime/task_file_policy.py) | 将并行实现任务的自有覆盖层改为私有持久修订；去掉该路径的工作区刷新；保留固定依赖 | 子任务看不到其他未交付修改；编辑后读取一致；缓存可重建 |
-| [runtime/file_tools.py](../../../../CoreService/src/runtime/file_tools.py)、[application/file_mutations.py](../../../../CoreService/src/application/file_mutations.py) | 引入明确的写目标绑定，原守卫识别私有目标和正式目标；复用内容与回执 | 私有写入不会落到宿主项目；成功返回前进度已保存 |
-| [runtime/module_snapshots.py](../../../../CoreService/src/runtime/module_snapshots.py)、[application/change_diffs.py](../../../../CoreService/src/application/change_diffs.py)、[domain/changes.py](../../../../CoreService/src/domain/changes.py) | 从固定交付生成真实差异与引用，不将完整代码放进报告 | 内容、版本与归属可核对；相同提交幂等 |
-| [runtime/command_publication.py](../../../../CoreService/src/runtime/command_publication.py)、[persistence/change_apply_files.py](../../../../CoreService/src/persistence/change_apply_files.py) | 提取安全单项应用，新增交付应用关联；命令写回保留自己的来源校验 | 不把候选伪装成命令输出；整个批次预检；逐项可恢复 |
+| [runtime/task_read_view.py](../../../../CoreService/src/modules/execution/internal/runtime/task_read_view.py)、[task_file_policy.py](../../../../CoreService/src/modules/agent/internal/runtime/task_file_policy.py) | 将并行实现任务的自有覆盖层改为私有持久修订；去掉该路径的工作区刷新；保留固定依赖 | 子任务看不到其他未交付修改；编辑后读取一致；缓存可重建 |
+| [runtime/file_tools.py](../../../../CoreService/src/modules/agent/internal/runtime/file_tools.py)、[application/file_mutations.py](../../../../CoreService/src/modules/execution/internal/application/file_mutations.py) | 引入明确的写目标绑定，原守卫识别私有目标和正式目标；复用内容与回执 | 私有写入不会落到宿主项目；成功返回前进度已保存 |
+| [runtime/module_snapshots.py](../../../../CoreService/src/modules/agent/internal/runtime/module_snapshots.py)、[application/change_diffs.py](../../../../CoreService/src/modules/storage/internal/application/change_diffs.py)、[domain/changes.py](../../../../CoreService/src/domain/changes.py) | 从固定交付生成真实差异与引用，不将完整代码放进报告 | 内容、版本与归属可核对；相同提交幂等 |
+| [runtime/command_publication.py](../../../../CoreService/src/modules/agent/internal/runtime/command_publication.py)、[persistence/change_apply_files.py](../../../../CoreService/src/modules/capabilities/files/internal/persistence/change_apply_files.py) | 提取安全单项应用，新增交付应用关联；命令写回保留自己的来源校验 | 不把候选伪装成命令输出；整个批次预检；逐项可恢复 |
 | 建议新增 `runtime/delivery_publication.py` | 组织已接受交付的正式应用，调用现有 Job／Operation／文件应用能力 | 不新建发布调度器；模型和测试不持应用锁 |
-| [application/operations.py](../../../../CoreService/src/application/operations.py)、[runtime/agent_task_recovery.py](../../../../CoreService/src/runtime/agent_task_recovery.py)、[application/run_continuations.py](../../../../CoreService/src/application/run_continuations.py) | 补齐原交付到操作关联与跨 Run 核对；保留原检查点语义 | 已完成不重放、未知先核对、旧检查点不能覆盖新进度 |
-| [runtime/user_decisions.py](../../../../CoreService/src/runtime/user_decisions.py)、[application/development_completion.py](../../../../CoreService/src/application/development_completion.py) | 让新增检查／发布纳入原停止与收尾规则 | 用户结束后不再重派发；部分完成和未验证状态如实保留 |
+| [application/operations.py](../../../../CoreService/src/modules/execution/internal/application/operations.py)、[runtime/agent_task_recovery.py](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_recovery.py)、[application/run_continuations.py](../../../../CoreService/src/modules/agent/internal/application/run_continuations.py) | 补齐原交付到操作关联与跨 Run 核对；保留原检查点语义 | 已完成不重放、未知先核对、旧检查点不能覆盖新进度 |
+| [runtime/user_decisions.py](../../../../CoreService/src/modules/execution/internal/runtime/user_decisions.py)、[application/development_completion.py](../../../../CoreService/src/modules/agent/internal/application/development_completion.py) | 让新增检查／发布纳入原停止与收尾规则 | 用户结束后不再重派发；部分完成和未验证状态如实保留 |
 
 ### 12.5 API、客户端与文档
 
@@ -589,17 +589,17 @@ worker 交付固定快照、变更摘要和证据；实际差异由服务计算�
 | [builtin/coding_prompts.py](../../../../CoreService/src/builtin/coding_prompts.py) `ROLES`、`role_prompt()` | 移除五个具名子角色段；保留主编码指导与共用规则，改为主指导／通用任务指导的清晰函数 | 保留有价值的方法约束，调用方不再传旧角色名 |
 | builtin/build_mode_prompts.py（旧引用 `../../../CoreService/src/builtin/build_mode_prompts.py`，本次已移除） `DEVELOPER`、developer 分支和旧角色说明 | 将范围、合同和交付要求接入任务提示组装；删除具名 developer 分支及旧名单 | 私有路径、报告规则、阻塞和只读验证约束已由通用内核接管 |
 | [domain/developer_reports.py](../../../../CoreService/src/domain/task_reports.py) `DeveloperReport` | 迁移并改名为 `domain/task_reports.py` 中的 `DeliveryReport`，删除旧文件与旧类 | 保留准则、证据、大小限制和 ready／failed／blocked 语义；更新报告修复及序列化测试 |
-| [runtime/developer_delivery.py](../../../../CoreService/src/runtime/task_delivery.py) | 改名为 `runtime/task_delivery.py`，保留真实交付校验，删除旧导入路径 | 所有调用方按交付契约调用，不再按角色名调用 |
-| [runtime/delegation.py](../../../../CoreService/src/runtime/task_executor.py) | 提取复用的原生调用／流式／恢复逻辑到 `runtime/task_executor.py`；删除 `DelegateInput`、`AsyncDelegateInput`、`select()` 和具名同步委派链；最终删除旧文件 | 异步事件、模型 fallback、Skills、限额、取消、输出纠正和恢复均接入新内核，禁止复制两份同样的执行循环 |
-| [runtime/agent_task_tools.py](../../../../CoreService/src/runtime/agent_task_tools.py) `TaskDelegation` 与角色分支 | 改为绑定 TaskExecutionBinding 的任务执行适配；删除三处 developer 名称准入／扩展分支及名称驱动报告选择 | 文件写权限按 purpose＋准入能力＋归属判定；报告按结果契约判定 |
-| [runtime/specialist_tasks.py](../../../../CoreService/src/runtime/check_task_recovery.py) | `execute_specialist_task` 接入单一任务创建；将固定验证恢复查询迁到统一检查恢复模块；删除旧文件 | 原稳定任务键和回执复用规则没有丢失 |
-| [runtime/forced_delegation.py](../../../../CoreService/src/runtime/requested_tasks.py) | 将可信用户指定任务的解析／强制要求接入 `runtime/requested_tasks.py`；删除按角色目录执行的旧图分支和旧文件 | 用户明确要求独立检查或自定义模板仍被履行；引用文本、工具输出不能创建强制任务 |
+| [runtime/developer_delivery.py](../../../../CoreService/src/modules/agent/internal/runtime/task_delivery.py) | 改名为 `runtime/task_delivery.py`，保留真实交付校验，删除旧导入路径 | 所有调用方按交付契约调用，不再按角色名调用 |
+| [runtime/delegation.py](../../../../CoreService/src/modules/agent/internal/runtime/task_executor.py) | 提取复用的原生调用／流式／恢复逻辑到 `runtime/task_executor.py`；删除 `DelegateInput`、`AsyncDelegateInput`、`select()` 和具名同步委派链；最终删除旧文件 | 异步事件、模型 fallback、Skills、限额、取消、输出纠正和恢复均接入新内核，禁止复制两份同样的执行循环 |
+| [runtime/agent_task_tools.py](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_tools.py) `TaskDelegation` 与角色分支 | 改为绑定 TaskExecutionBinding 的任务执行适配；删除三处 developer 名称准入／扩展分支及名称驱动报告选择 | 文件写权限按 purpose＋准入能力＋归属判定；报告按结果契约判定 |
+| [runtime/specialist_tasks.py](../../../../CoreService/src/modules/agent/internal/runtime/check_task_recovery.py) | `execute_specialist_task` 接入单一任务创建；将固定验证恢复查询迁到统一检查恢复模块；删除旧文件 | 原稳定任务键和回执复用规则没有丢失 |
+| [runtime/forced_delegation.py](../../../../CoreService/src/modules/agent/internal/runtime/requested_tasks.py) | 将可信用户指定任务的解析／强制要求接入 `runtime/requested_tasks.py`；删除按角色目录执行的旧图分支和旧文件 | 用户明确要求独立检查或自定义模板仍被履行；引用文本、工具输出不能创建强制任务 |
 | `runtime/collaboration_route.py`（已删除的历史源码） | 删除控制器、工具注册、`guard_collaboration_route` 及所有生产调用 | 现有权限、任务约束、归属、依赖和验收守卫已独立执行 |
 | `runtime/collaboration_assessment.py`（已删除的历史源码） | 移除路线表单与旧例外 schema；必要的通用依赖检查迁回任务准入；无生产引用后删除文件 | 不误删实际 DAG／范围校验，不迁移一份同名隐藏路线门禁 |
-| [runtime/verification_context.py](../../../../CoreService/src/runtime/verification_context.py) `_reserved_agents` | 删除按 Agent 名称保留复验职责的集合，改为检查 ID／问题指纹／输入版本的重复派发守卫 | 换标题或模板不能重复同一正式复验；不同具体问题可以正常并行 |
-| [runtime/model_fallback.py](../../../../CoreService/src/runtime/model_fallback.py)、[runtime/delegation.py](../../../../CoreService/src/runtime/task_executor.py) 的角色判断 | 删除 tester／code-reviewer 特例；按真实输出 schema、输入和工具能力选择模型与执行保护 | 所有 verification 任务都能获得相应保护；任意标题不改变模型行为 |
+| [runtime/verification_context.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_context.py) `_reserved_agents` | 删除按 Agent 名称保留复验职责的集合，改为检查 ID／问题指纹／输入版本的重复派发守卫 | 换标题或模板不能重复同一正式复验；不同具体问题可以正常并行 |
+| [runtime/model_fallback.py](../../../../CoreService/src/modules/execution/internal/runtime/model_fallback.py)、[runtime/delegation.py](../../../../CoreService/src/modules/agent/internal/runtime/task_executor.py) 的角色判断 | 删除 tester／code-reviewer 特例；按真实输出 schema、输入和工具能力选择模型与执行保护 | 所有 verification 任务都能获得相应保护；任意标题不改变模型行为 |
 | [builtin/tool_examples.py](../../../../CoreService/src/builtin/tool_examples.py)、[module_pipeline_example.py](../../../../CoreService/src/builtin/module_pipeline_example.py) | 删除旧 agent 字段和固定 tester／developer 示例，替换为通用任务和 command／worker 示例 | 示例在最终公开参数模型下实际校验，错误反馈有下一步 |
-| [runtime/verification_stage.py](../../../../CoreService/src/runtime/verification_stage.py)、[verification_graph.py](../../../../CoreService/src/runtime/verification_graph.py)、[repair.py](../../../../CoreService/src/runtime/repair.py) | 移除迁移后无调用的第二套检查和修复调度；保留收尾、证据和需要的修复能力到统一模块 | 逐函数核对调用图，保留检查点／中断语义；不能直接整文件删除有共享用途的逻辑 |
+| [runtime/verification_stage.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_stage.py)、[verification_graph.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_graph.py)、[repair.py](../../../../CoreService/src/modules/agent/internal/runtime/repair.py) | 移除迁移后无调用的第二套检查和修复调度；保留收尾、证据和需要的修复能力到统一模块 | 逐函数核对调用图，保留检查点／中断语义；不能直接整文件删除有共享用途的逻辑 |
 
 新文件名称用于落实职责迁移，不要求为每个阶段新建模块。执行内核、权限编译、检查适配应各自内聚；禁止把旧长文件完整复制到新名字并保留两个实现。
 
@@ -677,7 +677,7 @@ worker 交付固定快照、变更摘要和证据；实际差异由服务计算�
 
 ### 20.4 不能遗漏的权限改造
 
-当前 [agent_policy.py](../../../../CoreService/src/runtime/agent_policy.py) 在没有 agent_binding 时可返回无 Agent 限制；通用任务不能沿用这个分支。增加 task_binding 分支，缺少必需绑定或摘要不匹配即拒绝执行；其余目录身份分支继续校验真实用户配置。
+当前 [agent_policy.py](../../../../CoreService/src/modules/execution/internal/runtime/agent_policy.py) 在没有 agent_binding 时可返回无 Agent 限制；通用任务不能沿用这个分支。增加 task_binding 分支，缺少必需绑定或摘要不匹配即拒绝执行；其余目录身份分支继续校验真实用户配置。
 
 每次派发的实际能力取：冻结任务上限 ∩ 当前用户授权 ∩ 父／祖先限制 ∩ 当前任务约束 ∩ 文件归属／执行租约 ∩ 模式边界 ∩ 当前来源削减 ∩ 环境能力。自由文本 title、角色描述、Skill 或工具结果均不能提高该集合。
 
@@ -702,7 +702,7 @@ worker 交付固定快照、变更摘要和证据；实际差异由服务计算�
 
 ### 21.1 目录与来源
 
-[agent_catalog.py](../../../../CoreService/src/configuration/agent_catalog.py) 当前会发布内置定义，删掉源码声明并不足以证明旧活动目录记录消失。实施时在受控数据切换中核对 `source_scope=builtin` 和精确资源身份，将退役的六个目录入口移出可用清单；对仍被历史引用的版本保留不可执行的历史证据。
+[agent_catalog.py](../../../../CoreService/src/modules/execution/internal/configuration/agent_catalog.py) 当前会发布内置定义，删掉源码声明并不足以证明旧活动目录记录消失。实施时在受控数据切换中核对 `source_scope=builtin` 和精确资源身份，将退役的六个目录入口移出可用清单；对仍被历史引用的版本保留不可执行的历史证据。
 
 只处理明确的内置来源，不按裸 name 删除。同名 `user:developer` 或工作区配置属于用户数据，不得误删。版本、启停和依赖检查仍生效；没有保留引用的旧数据按既有清理策略处理，不新增任务级全盘清理。
 
@@ -712,17 +712,17 @@ worker 交付固定快照、变更摘要和证据；实际差异由服务计算�
 
 | 位置 | 必须修改的内容 |
 |---|---|
-| [configuration/runtime.py](../../../../CoreService/src/configuration/runtime.py) | 删除根据 sub_agents 预解析所有子角色模型的循环；冻结委派策略，任务创建时生成绑定；不以子角色清单为空决定关闭通用任务 |
-| [configuration/agent_definitions.py](../../../../CoreService/src/configuration/agent_definitions.py)、[agent_selection.py](../../../../CoreService/src/configuration/agent_selection.py) | 更新新配置 schema；保留主模式与有效自定义来源解析，诊断退役的 builtin 继承 |
-| [configuration/agent_mentions.py](../../../../CoreService/src/configuration/agent_mentions.py) | 保留排除引用／代码／邮件的可信提及规则；解析显式自定义模板，移除 select_specialist 与预绑定名单依赖 |
-| [runtime/intent.py](../../../../CoreService/src/runtime/intent.py)、[domain/pipeline.py](../../../../CoreService/src/domain/pipeline.py) | 去掉 suggested_sub_agents、可用旧角色提示和相关判断；保留任务意图与自动约束功能 |
-| [runtime/main_graph.py](../../../../CoreService/src/runtime/zeek_agent.py) | 用户明确要求的委派统一进入任务服务，移除旧 forced_delegate 具名执行节点；通用任务可批量派发 |
-| [runtime/workflow_agents.py](../../../../CoreService/src/runtime/workflow_agents.py)、[domain/workflows.py](../../../../CoreService/src/domain/workflows.py) | 工作流已有具名 Agent 节点仍可使用有效主／自定义来源；旧 builtin 子角色引用明确报错；共用能力检查，不能旁路子任务限制 |
-| [application/run_inputs.py](../../../../CoreService/src/application/run_inputs.py)、[replay_inputs.py](../../../../CoreService/src/application/replay_inputs.py)、[replays.py](../../../../CoreService/src/application/replays.py)、[workflow_replay_inputs.py](../../../../CoreService/src/application/workflow_replay_inputs.py) | 用 required_delegations 替换 forced_agent_ids，保持可信输入、原问题和恢复语义；不能用新 task_id 重跑已完成任务 |
+| [configuration/runtime.py](../../../../CoreService/src/modules/execution/internal/configuration/runtime.py) | 删除根据 sub_agents 预解析所有子角色模型的循环；冻结委派策略，任务创建时生成绑定；不以子角色清单为空决定关闭通用任务 |
+| [configuration/agent_definitions.py](../../../../CoreService/src/modules/execution/internal/configuration/agent_definitions.py)、[agent_selection.py](../../../../CoreService/src/modules/execution/internal/configuration/agent_selection.py) | 更新新配置 schema；保留主模式与有效自定义来源解析，诊断退役的 builtin 继承 |
+| [configuration/agent_mentions.py](../../../../CoreService/src/modules/execution/internal/configuration/agent_mentions.py) | 保留排除引用／代码／邮件的可信提及规则；解析显式自定义模板，移除 select_specialist 与预绑定名单依赖 |
+| [runtime/intent.py](../../../../CoreService/src/modules/agent/internal/runtime/intent.py)、[domain/pipeline.py](../../../../CoreService/src/domain/pipeline.py) | 去掉 suggested_sub_agents、可用旧角色提示和相关判断；保留任务意图与自动约束功能 |
+| [runtime/main_graph.py](../../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py) | 用户明确要求的委派统一进入任务服务，移除旧 forced_delegate 具名执行节点；通用任务可批量派发 |
+| [runtime/workflow_agents.py](../../../../CoreService/src/modules/agent/internal/runtime/workflow_agents.py)、[domain/workflows.py](../../../../CoreService/src/domain/workflows.py) | 工作流已有具名 Agent 节点仍可使用有效主／自定义来源；旧 builtin 子角色引用明确报错；共用能力检查，不能旁路子任务限制 |
+| [application/run_inputs.py](../../../../CoreService/src/modules/execution/internal/application/run_inputs.py)、[replay_inputs.py](../../../../CoreService/src/modules/agent/internal/application/replay_inputs.py)、[replays.py](../../../../CoreService/src/modules/agent/internal/application/replays.py)、[workflow_replay_inputs.py](../../../../CoreService/src/modules/agent/internal/application/workflow_replay_inputs.py) | 用 required_delegations 替换 forced_agent_ids，保持可信输入、原问题和恢复语义；不能用新 task_id 重跑已完成任务 |
 | application/mode_handoff_configuration.py（旧引用 `../../../CoreService/src/application/mode_handoff_configuration.py`，本次已移除）、mode_handoff_commit.py（旧引用 `../../../CoreService/src/application/mode_handoff_commit.py`，本次已移除） | 不再用旧子角色 ID 集合比较可交接性；按任务 binding、purpose、能力和既有归属转换；Build 不恢复委派写入 |
-| [application/contexts.py](../../../../CoreService/src/application/contexts.py)、[runtime/report_context.py](../../../../CoreService/src/runtime/report_context.py) | 上下文使用能力说明、动态任务标题和真实来源；删除整份旧角色清单注入，不丢失报告／产物溯源 |
-| [application/agent_dependencies.py](../../../../CoreService/src/application/agent_dependencies.py)、[provider_dependencies.py](../../../../CoreService/src/application/provider_dependencies.py) | 查找新执行绑定和模板／模型引用；仍阻止删除活动任务实际依赖的配置，不只遍历已删除的 subagent_bindings |
-| [runtime/module_check_recovery.py](../../../../CoreService/src/runtime/module_check_recovery.py)、[verification_stage.py](../../../../CoreService/src/runtime/verification_stage.py) | 恢复按原检查与 TaskExecutionBinding 查找执行者，不通过旧角色目录重新选择 |
+| [application/contexts.py](../../../../CoreService/src/modules/storage/internal/application/contexts.py)、[runtime/report_context.py](../../../../CoreService/src/modules/context/internal/runtime/report_context.py) | 上下文使用能力说明、动态任务标题和真实来源；删除整份旧角色清单注入，不丢失报告／产物溯源 |
+| [application/agent_dependencies.py](../../../../CoreService/src/modules/agent/internal/application/agent_dependencies.py)、[provider_dependencies.py](../../../../CoreService/src/modules/execution/internal/application/provider_dependencies.py) | 查找新执行绑定和模板／模型引用；仍阻止删除活动任务实际依赖的配置，不只遍历已删除的 subagent_bindings |
+| [runtime/module_check_recovery.py](../../../../CoreService/src/modules/agent/internal/runtime/module_check_recovery.py)、[verification_stage.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_stage.py) | 恢复按原检查与 TaskExecutionBinding 查找执行者，不通过旧角色目录重新选择 |
 | [domain/agents.py](../../../../CoreService/src/domain/agents.py)、[domain/runs.py](../../../../CoreService/src/domain/runs.py) | 实施第 20 节字段替换；保留单层委派限制和当前权限继承，不允许未知旧字段静默忽略 |
 
 首期不新增工作流节点类型。需要通用任务时，可由已有主 Agent 节点通过统一任务工具派发；显式引用旧内置子角色的工作流需要改为有效自定义配置或调整已有节点，不偷偷映射到默认 worker。

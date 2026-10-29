@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from tests.integrations.test_common_sdk_models import selected_sdk
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
-from zeekagent.integrations.runpod_jobs import RunPodAttempt
+from zeekagent.modules.capabilities.models.internal.integrations.runpod_jobs import RunPodAttempt
 
 
 class RecordingChannel:

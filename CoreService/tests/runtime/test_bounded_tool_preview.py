@@ -11,11 +11,13 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import install_transport, workspace_session
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.context_artifacts import publish_context_artifact
-from zeekagent.runtime.context_tool_middleware import ContextToolMiddleware
-from zeekagent.runtime.model_observer import ModelObserver
-from zeekagent.runtime.tool_previews import project_tool_previews
+from zeekagent.modules.context.internal.application.context_artifacts import (
+    publish_context_artifact,
+)
+from zeekagent.modules.context.internal.runtime.context_tool_middleware import ContextToolMiddleware
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.execution.internal.runtime.tool_previews import project_tool_previews
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
 
 
 async def test_requested_source_page_fits_model_without_a_second_truncation(execution, tmp_path):

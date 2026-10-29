@@ -3,9 +3,12 @@
 import pytest
 
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.delivery_line_stats import count_lines, enrich_files
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
+from zeekagent.modules.agent.internal.application.delivery_line_stats import (
+    count_lines,
+    enrich_files,
+)
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
 
 
 @pytest.mark.parametrize(
@@ -33,7 +36,7 @@ def test_unicode_text_line_counts_are_not_limited_by_file_extensions_or_bom(enco
 
 @pytest.mark.parametrize("encoding", ["utf-16", "utf-32"])
 def test_unicode_file_preview_uses_the_same_decoding_as_line_counts(encoding):
-    from zeekagent.application.change_view_diffs import text_preview
+    from zeekagent.modules.storage.internal.application.change_view_diffs import text_preview
 
     preview = text_preview("script.ps1", b"", "first\nsecond\n".encode(encoding))
     assert (preview.added_lines, preview.deleted_lines) == (2, 0)

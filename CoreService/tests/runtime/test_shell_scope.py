@@ -20,7 +20,7 @@ def permissions(session="workspace_full", agent="full", parent=None):
 
 @pytest.mark.parametrize("scope", ["agent", "parent"])
 def test_full_session_keeps_restricted_agent_or_parent_inside_workspace(scope):
-    from zeekagent.runtime.shell_scope import command_scope
+    from zeekagent.modules.execution.internal.runtime.shell_scope import command_scope
 
     live = permissions("full", **{scope: "workspace_full"})
     assert command_scope(live, live, escalated=False) == ("workspace", False)
@@ -29,7 +29,7 @@ def test_full_session_keeps_restricted_agent_or_parent_inside_workspace(scope):
 
 
 def test_workspace_session_requests_specific_host_approval_without_global_grant():
-    from zeekagent.runtime.shell_scope import command_scope
+    from zeekagent.modules.execution.internal.runtime.shell_scope import command_scope
 
     live = permissions()
     assert command_scope(live, live, escalated=False) == ("workspace", False)
@@ -38,7 +38,7 @@ def test_workspace_session_requests_specific_host_approval_without_global_grant(
 
 
 def test_readonly_scope_cannot_escalate_a_command():
-    from zeekagent.runtime.shell_scope import command_scope
+    from zeekagent.modules.execution.internal.runtime.shell_scope import command_scope
 
     live = permissions("workspace_readonly")
     with pytest.raises(ServiceError):

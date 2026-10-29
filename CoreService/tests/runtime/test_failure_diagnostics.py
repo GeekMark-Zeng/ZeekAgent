@@ -14,11 +14,13 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.execution_reads import ExecutionReads
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.persistence.event_log import EventLog, EventScope
-from zeekagent.runtime.context_limits import ContextInputLimit
-from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic
+from zeekagent.modules.contracts.internal.runtime.context_limits import ContextInputLimit
+from zeekagent.modules.execution.internal.runtime.failure_diagnostics import (
+    execution_failure_diagnostic,
+)
+from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
 
 
 @pytest.mark.parametrize("metadata_key", ["finish_reason", "stop_reason"])

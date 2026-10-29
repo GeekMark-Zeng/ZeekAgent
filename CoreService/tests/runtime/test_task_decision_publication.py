@@ -8,11 +8,11 @@ import pytest
 from tests.runtime.task_security_support import candidate, delivered
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
-from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.runtime.agent_task_coordinator import AgentTaskCoordinator
-from zeekagent.runtime.agent_task_tools import AgentTaskTools
-from zeekagent.runtime.task_publication import publish_task_changes
+from zeekagent.modules.agent.internal.runtime.agent_task_coordinator import AgentTaskCoordinator
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
+from zeekagent.modules.agent.internal.runtime.task_publication import publish_task_changes
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
 
 @pytest.mark.asyncio
@@ -49,7 +49,7 @@ async def test_stale_decision_cannot_publish_candidate(pipeline, action):
 async def test_changed_revision_during_publication_preparation_preserves_primary(
     pipeline, monkeypatch
 ):
-    from zeekagent.runtime import module_snapshots
+    from zeekagent.modules.agent.internal.runtime import module_snapshots as module_snapshots
 
     tools, original = await candidate(pipeline, "a.py")
     before = pipeline.parent.files.target("a.py").read_bytes()

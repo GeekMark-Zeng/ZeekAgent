@@ -6,17 +6,19 @@ from contextvars import Context
 import pytest
 from langgraph.checkpoint.base import empty_checkpoint
 
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import SessionCreate
 from zeekagent.domain.runs import TurnCreate
-from zeekagent.persistence.agent_task_leases import TaskLeaseStore
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.connections import Connections
-from zeekagent.persistence.task_checkpoint_saver import TaskLeaseCheckpointer
+from zeekagent.modules.agent.internal.application.runs import RunService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence.task_checkpoint_saver import (
+    TaskLeaseCheckpointer,
+)
 
 
 @pytest.fixture

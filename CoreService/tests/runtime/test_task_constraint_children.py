@@ -17,11 +17,11 @@ from tests.runtime.test_task_constraints import (
     is_scope_request,
     scope_decision,
 )
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.runs import RunInputCreate
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.file_ownership import records
-from zeekagent.persistence.task_constraints import read_scope, scope_id
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.file_ownership import records
+from zeekagent.modules.storage.internal.persistence.task_constraints import read_scope, scope_id
 
 
 async def test_scope_pause_resumes_original_developer_without_old_dispatch(execution, tmp_path):

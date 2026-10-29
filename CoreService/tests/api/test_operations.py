@@ -11,7 +11,7 @@ from tests.api.test_events import app as app
 from tests.api.test_events import seed_run
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.operations import ExecutionContext
-from zeekagent.persistence.operation_tables import retention_pins
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
 
 @pytest.fixture

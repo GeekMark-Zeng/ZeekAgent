@@ -8,8 +8,8 @@ from pydantic import ValidationError
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob
-from zeekagent.persistence.blobs import BlobStore, content_digest
-from zeekagent.persistence.file_snapshots import SnapshotContentStore
+from zeekagent.modules.storage.internal.persistence.blobs import BlobStore, content_digest
+from zeekagent.modules.storage.internal.persistence.file_snapshots import SnapshotContentStore
 
 
 @pytest.fixture

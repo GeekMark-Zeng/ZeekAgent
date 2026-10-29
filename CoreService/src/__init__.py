@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from langgraph.graph.state import CompiledStateGraph
 
     from zeekagent.domain.agents import AgentBinding
-    from zeekagent.runtime.agent_runtime import ZeekRuntime
+    from zeekagent.modules.agent.api.agent_runtime import ZeekRuntime
 
 __version__ = version("zeekagent-core")
 
@@ -21,7 +21,7 @@ def create_zeek_agent(
     name: str = "zeekagent",
 ) -> "CompiledStateGraph[Any, Any, Any, Any]":
     """Create the complete native Agent graph without importing a separate Agent SDK."""
-    from zeekagent.runtime.zeek_agent import create_zeek_agent as create
+    from zeekagent.modules.agent.api.zeek_agent import create_zeek_agent as create
 
     return create(
         definition=definition, runtime=runtime, checkpointer=checkpointer, store=store, name=name

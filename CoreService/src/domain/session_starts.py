@@ -7,7 +7,7 @@ from pydantic import Field, field_validator, model_validator
 from zeekagent.domain.models import ReasoningEffort, StrictModel
 from zeekagent.domain.resources import ExecutionMode, NonemptyString, Session, UserInput
 from zeekagent.domain.runs import RunAccepted
-from zeekagent.security.permissions import PermissionLevel
+from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 
 class SessionFromMessage(StrictModel):

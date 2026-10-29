@@ -9,16 +9,18 @@ import pytest
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import install_transport, workspace_session
-from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.errors import ServiceError
-from zeekagent.integrations.native_process import ProcessResult
-from zeekagent.persistence.workspace_git import CaptureControl
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    ProcessResult,
+)
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
 
 @asynccontextmanager
 async def active_validation(execution, tmp_path, monkeypatch):
-    import zeekagent.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.runtime.validation_tools as module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")

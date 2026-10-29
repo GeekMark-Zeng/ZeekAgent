@@ -6,7 +6,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
 from zeekagent.domain.context_compression import ConversationSummary
-from zeekagent.runtime.native_summary import summarize_prefix
+from zeekagent.modules.context.internal.runtime.native_summary import summarize_prefix
 
 
 async def test_summary_bridge_preserves_originals_and_returns_structured_native_summary():

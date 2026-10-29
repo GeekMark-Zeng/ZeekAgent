@@ -5,9 +5,13 @@ import sys
 
 import pytest
 
-from zeekagent.integrations.mcp_rounds import ManagedMcpClient
-from zeekagent.integrations.mcp_session import McpSession
-from zeekagent.integrations.native_mcp import NativeMcpChannel, NativeMcpSpec, NativeMcpTransport
+from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_rounds import ManagedMcpClient
+from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_session import McpSession
+from zeekagent.modules.capabilities.mcp.internal.integrations.native_mcp import (
+    NativeMcpChannel,
+    NativeMcpSpec,
+    NativeMcpTransport,
+)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows native MCP boundary")

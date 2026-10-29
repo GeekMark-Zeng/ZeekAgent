@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool
 
 from zeekagent.domain.task_reports import DeliveryReport
-from zeekagent.runtime.verification_output import ReportOutputFormat
+from zeekagent.modules.agent.internal.runtime.verification_output import ReportOutputFormat
 
 
 @tool
@@ -223,7 +223,9 @@ async def test_repair_retains_completed_tool_receipts_without_reissuing_them():
 
 
 async def test_invalid_call_recovery_exhaustion_returns_actionable_bounded_failure():
-    from zeekagent.runtime.failure_diagnostics import StructuredStageFailure
+    from zeekagent.modules.execution.internal.runtime.failure_diagnostics import (
+        StructuredStageFailure,
+    )
 
     request = ModelRequest(
         model=FakeMessagesListChatModel(responses=[], profile={"tool_calling": True}),
@@ -366,7 +368,9 @@ async def test_argument_repair_does_not_retry_user_cancellation():
 async def test_argument_correction_cannot_introduce_an_unrelated_write_or_final_report(
     repair_outcome,
 ):
-    from zeekagent.runtime.failure_diagnostics import StructuredStageFailure
+    from zeekagent.modules.execution.internal.runtime.failure_diagnostics import (
+        StructuredStageFailure,
+    )
 
     request = ModelRequest(
         model=FakeMessagesListChatModel(responses=[], profile={"tool_calling": True}),
@@ -411,7 +415,7 @@ async def test_argument_correction_cannot_introduce_an_unrelated_write_or_final_
 
 def test_compact_task_feedback_exposes_protocol_failure_instead_of_report_length_guess():
     from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract
-    from zeekagent.runtime.agent_task_tools import task_view
+    from zeekagent.modules.agent.internal.runtime.agent_task_tools import task_view
 
     task = AgentTask(
         id="child",

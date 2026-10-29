@@ -12,10 +12,10 @@ from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_native_approvals import decide
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ServiceError
-from zeekagent.runtime.artifact_tools import read_artifact
+from zeekagent.modules.execution.internal.runtime.artifact_tools import read_artifact
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @pytest.fixture

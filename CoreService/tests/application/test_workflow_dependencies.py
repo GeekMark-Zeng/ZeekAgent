@@ -4,14 +4,16 @@ import pytest
 
 from tests.api.test_events import app as app
 from tests.api.test_workflow_conversion import document as document
-from zeekagent.application.workflow_dependencies import WorkflowDependencyResolver
-from zeekagent.application.workflow_validation import validate_local
-from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.domain.agents import AgentCreate
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import McpToolBinding
 from zeekagent.domain.serialization import utc_now
 from zeekagent.domain.workflows import WorkflowDocument
+from zeekagent.modules.execution.internal.application.workflow_dependencies import (
+    WorkflowDependencyResolver,
+)
+from zeekagent.modules.execution.internal.application.workflow_validation import validate_local
+from zeekagent.modules.execution.internal.configuration.model_selection import ModelResolver
 
 
 @pytest.fixture
@@ -185,7 +187,10 @@ def mcp_binding(monkeypatch, agent_document):
     async def frozen(catalog, workspace_id):
         return [binding]
 
-    monkeypatch.setattr("zeekagent.application.workflow_dependencies.freeze_tools", frozen)
+    monkeypatch.setattr(
+        "zeekagent.modules.execution.internal.application.workflow_dependencies.freeze_tools",
+        frozen,
+    )
     return binding
 
 
@@ -226,7 +231,7 @@ async def test_explicit_workflow_model_freezes_and_validates_fallbacks(
 ):
     from tests.integrations.test_models import binding
     from zeekagent.domain.providers import ProviderCreate
-    from zeekagent.persistence.workflow_versions import references
+    from zeekagent.modules.storage.internal.persistence.workflow_versions import references
 
     primary = binding("openai_chat").provider.model_dump(mode="json")
     primary["fallback_model_refs"] = ["secondary/test-model"]

@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock
 from langchain_core.messages import AIMessage, ToolMessage
 
 from tests.runtime.test_browser_evidence_projection import report
-from zeekagent.runtime.browser_evidence import project_browser_report
-from zeekagent.runtime.tool_context_projection import project_tool_messages
+from zeekagent.modules.context.internal.runtime.tool_context_projection import project_tool_messages
+from zeekagent.modules.execution.internal.runtime.browser_evidence import project_browser_report
 
 
 def exchange(identifier, *, failed=False):

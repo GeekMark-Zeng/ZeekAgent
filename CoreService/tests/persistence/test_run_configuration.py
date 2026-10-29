@@ -5,16 +5,18 @@ import json
 import pytest
 from sqlalchemy import func, select
 
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
-from zeekagent.configuration.runtime import RunConfigurationResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import SessionCreate, SessionPatch
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.domain.serialization import content_digest
-from zeekagent.persistence import conversation_tables
-from zeekagent.persistence.connections import Connections
+from zeekagent.modules.agent.internal.application.runs import RunService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.configuration.runtime import RunConfigurationResolver
+from zeekagent.modules.storage.internal.persistence import (
+    conversation_tables as conversation_tables,
+)
+from zeekagent.modules.storage.internal.persistence.connections import Connections
 
 
 @pytest.fixture

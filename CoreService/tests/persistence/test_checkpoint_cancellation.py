@@ -7,7 +7,7 @@ from langgraph.checkpoint.base import empty_checkpoint
 from sqlalchemy import text
 
 from zeekagent.config import AppSettings
-from zeekagent.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence.connections import Connections
 
 
 @pytest.mark.parametrize("operation", ["checkpoint", "writes", "delete"])

@@ -5,15 +5,20 @@ import sys
 import pytest
 
 from zeekagent.domain.processes import ShellInput
-from zeekagent.integrations.native_process import guard_interpreter
-from zeekagent.integrations.workspace_process import toolchain_roots
-from zeekagent.runtime.shell_tools import shell_command
+from zeekagent.modules.agent.internal.runtime.shell_tools import shell_command
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    guard_interpreter,
+)
+from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+    toolchain_roots,
+)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows interpreter boundary")
 def test_bare_python_does_not_resolve_an_unsupported_host_installation(monkeypatch):
     monkeypatch.setattr(
-        "zeekagent.runtime.shell_tools.shutil.which", lambda program: "C:/Python314/python.exe"
+        "zeekagent.modules.agent.internal.runtime.shell_tools.shutil.which",
+        lambda program: "C:/Python314/python.exe",
     )
     assert shell_command(ShellInput(program="python", argv=["--version"])) == [
         guard_interpreter(),

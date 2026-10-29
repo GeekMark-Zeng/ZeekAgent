@@ -8,14 +8,14 @@ import pytest
 
 from tests.integrations.test_models import binding
 from tests.integrations.test_models import credentials as credentials
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 
 
 @pytest.mark.parametrize("stage", ["http", "model"])
 async def test_cold_chat_adapter_initialization_leaves_the_event_loop_responsive(
     credentials, monkeypatch, stage
 ):
-    import zeekagent.integrations.models as models
+    import zeekagent.modules.capabilities.models.internal.integrations.models as models
 
     original = models.ChatOpenAI
     started = threading.Event()

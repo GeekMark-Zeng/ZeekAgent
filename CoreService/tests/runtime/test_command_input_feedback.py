@@ -17,8 +17,8 @@ from tests.runtime.test_file_tools import (
     workspace_session,
 )
 from zeekagent.domain.processes import ScopedShellInput
-from zeekagent.runtime.shell_tools import ShellTools
-from zeekagent.runtime.tool_validation import tool_validation_message
+from zeekagent.modules.agent.internal.runtime.shell_tools import ShellTools
+from zeekagent.modules.execution.internal.runtime.tool_validation import tool_validation_message
 
 
 @pytest.mark.parametrize(

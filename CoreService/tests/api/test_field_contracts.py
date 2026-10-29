@@ -7,7 +7,7 @@ from referencing.jsonschema import DRAFT202012
 
 from tests.api.contracts import assert_design_schema
 from tests.persistence.test_credentials import MemoryVault
-from zeekagent.api.app import create_app
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @pytest.fixture(scope="module")

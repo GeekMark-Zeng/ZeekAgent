@@ -12,8 +12,8 @@ from tests.persistence.test_transactions import create_record
 from tests.persistence.test_transactions import database as database
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ServiceError
-from zeekagent.persistence import tables
-from zeekagent.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence import tables as tables
+from zeekagent.modules.storage.internal.persistence.connections import Connections
 
 
 @pytest.mark.parametrize("release", [False, True])

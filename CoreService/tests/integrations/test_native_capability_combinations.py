@@ -15,9 +15,11 @@ from tests.integrations.test_sdk_models import sdk_runtime as sdk_runtime
 from tests.integrations.test_sdk_models import selected_runtime
 from tests.runtime.test_file_tools import tool_stream
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.integrations.provider_failures import provider_failure_diagnostic
-from zeekagent.runtime.structured_output import StructuredOutputFormat
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.provider_failures import (
+    provider_failure_diagnostic,
+)
+from zeekagent.modules.execution.internal.runtime.structured_output import StructuredOutputFormat
 
 
 class Answer(BaseModel):

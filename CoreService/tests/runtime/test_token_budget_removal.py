@@ -6,7 +6,10 @@ from tests.integrations.test_models import binding
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.model_budgets import OutputBudgetPolicy, requested_input_capacity
 from zeekagent.domain.providers import ModelProfile
-from zeekagent.runtime.context_partition import ContextGroup, partition_context
+from zeekagent.modules.context.internal.runtime.context_partition import (
+    ContextGroup,
+    partition_context,
+)
 
 
 @pytest.mark.parametrize("purpose", ["agent", "intent", "summary", "job", "probe"])

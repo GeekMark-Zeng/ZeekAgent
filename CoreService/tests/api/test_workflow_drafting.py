@@ -15,10 +15,10 @@ from tests.integrations.test_models import binding, chat_stream
 from tests.persistence.test_workflow_versions import approval_document as approval_document
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.workflows import WorkflowConversion
-from zeekagent.persistence.event_log import EventScope
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 
 
 @pytest.fixture

@@ -12,8 +12,8 @@ from tests.api.test_operations import app as app
 from tests.api.test_operations import client as client
 from tests.api.test_operations import register
 from tests.api.test_operations import running as running
-from zeekagent.application.tool_artifacts import publish_tool_artifact
-from zeekagent.persistence.artifact_tables import artifacts
+from zeekagent.modules.execution.internal.application.tool_artifacts import publish_tool_artifact
+from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
 
 
 @pytest.fixture

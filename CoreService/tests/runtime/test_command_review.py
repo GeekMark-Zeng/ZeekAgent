@@ -11,23 +11,28 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import install_transport, workspace_session
 from tests.runtime.test_shell_tools import approve
-from zeekagent.application.approval_editing import EditableToolReview, editable_review
-from zeekagent.application.approvals import ApprovalService
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.memories import MemoryService
-from zeekagent.application.run_continuations import RunContinuationService
-from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.tool_permissions import ToolPermissionSettings, ToolPermissionSnapshot
-from zeekagent.integrations.native_process import ProcessResult
-from zeekagent.runtime.command_review import review_scoped_command
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.agent.internal.runtime.command_review import review_scoped_command
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    ProcessResult,
+)
+from zeekagent.modules.execution.internal.application.approval_editing import (
+    EditableToolReview,
+    editable_review,
+)
+from zeekagent.modules.execution.internal.application.approvals import ApprovalService
+from zeekagent.modules.execution.internal.configuration.model_selection import ModelResolver
+from zeekagent.modules.memory.internal.application.memories import MemoryService
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
 
 
 @pytest.mark.parametrize("write_paths", [[], ["file.txt"]])
 async def test_snapshot_command_waits_for_review_before_starting_a_process(
     execution, tmp_path, monkeypatch, write_paths
 ):
-    import zeekagent.runtime.scoped_commands as module
+    import zeekagent.modules.agent.internal.runtime.scoped_commands as module
 
     runs, driver, *_ = execution
     await MemoryService(runs.database, driver.connections.store).initialize()
@@ -51,7 +56,7 @@ async def test_snapshot_command_waits_for_review_before_starting_a_process(
     monkeypatch.setattr(module, "WorkspaceExecutor", Executor)
     monkeypatch.setattr(module, "shell_command", lambda request: ["test-runner"])
     monkeypatch.setattr(
-        "zeekagent.configuration.session_permissions.tool_permissions",
+        "zeekagent.modules.execution.internal.configuration.session_permissions.tool_permissions",
         lambda level: ToolPermissionSnapshot(
             session=ToolPermissionSettings(automatic_level="workspace_readonly", max_level="full")
         ),
@@ -113,7 +118,9 @@ async def test_scoped_command_preserves_prior_reviews_and_does_not_invent_new_on
         observer=SimpleNamespace(invocation_id=invocation.id),
     )
     review = AsyncMock()
-    monkeypatch.setattr("zeekagent.runtime.command_review.review_operation", review)
+    monkeypatch.setattr(
+        "zeekagent.modules.agent.internal.runtime.command_review.review_operation", review
+    )
     token = editable_review.set(
         EditableToolReview(
             run_id=run.id if reason == "edited" else "another-run",

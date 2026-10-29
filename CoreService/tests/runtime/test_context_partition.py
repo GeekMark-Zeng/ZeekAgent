@@ -3,7 +3,10 @@
 import pytest
 
 from zeekagent.domain.context_compression import ContextSettings
-from zeekagent.runtime.context_partition import ContextGroup, partition_context
+from zeekagent.modules.context.internal.runtime.context_partition import (
+    ContextGroup,
+    partition_context,
+)
 
 
 def plan(groups, **limits):
@@ -111,7 +114,7 @@ def test_large_growth_prepares_space_near_real_input_capacity(input_limit):
 def test_current_coordinator_mail_is_protected_until_a_model_has_seen_it():
     from langchain_core.messages import AIMessage, HumanMessage
 
-    from zeekagent.runtime.context_partition import protected_message
+    from zeekagent.modules.context.internal.runtime.context_partition import protected_message
 
     actual_user = HumanMessage(content="Implement the game.")
     mail = HumanMessage(

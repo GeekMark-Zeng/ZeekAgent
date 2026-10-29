@@ -9,7 +9,7 @@ from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_workflow_agents import ResultState, prepare
 from zeekagent.domain.runs import RunInputCreate
-from zeekagent.persistence.history_queries import message_view
+from zeekagent.modules.storage.internal.persistence.history_queries import message_view
 
 
 @pytest.mark.parametrize("proposal", ["output", "tool"])
@@ -94,7 +94,7 @@ async def test_guidance_during_workflow_model_reconsiders_output_in_same_generat
 async def test_guidance_at_tool_dispatch_returns_error_without_executing_stale_read(
     execution, monkeypatch
 ):
-    from zeekagent.runtime import file_tools
+    from zeekagent.modules.agent.internal.runtime import file_tools as file_tools
 
     runs, driver, *_ = execution
     run, config, agent, node, runner, _ = await prepare(execution, tools=["read_file"])

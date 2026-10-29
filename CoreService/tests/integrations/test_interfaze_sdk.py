@@ -7,7 +7,7 @@ from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
 from tests.integrations.test_common_sdk_models import selected_sdk
 from tests.integrations.test_models import credentials as credentials
 from tests.integrations.test_models import event
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 
 
 @pytest.mark.parametrize("common_sdk", ["chatinterfaze"], indirect=True)

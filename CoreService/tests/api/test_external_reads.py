@@ -12,7 +12,7 @@ from tests.api.test_run_execution import running_service as running_service
 from tests.api.test_working_copies import create_session
 from tests.runtime.test_file_tools import tool_stream
 from tests.session_seeds import seed_session
-from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
 
 
 @pytest.fixture

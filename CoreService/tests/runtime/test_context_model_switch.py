@@ -8,10 +8,10 @@ from tests.api.test_artifacts import PNG
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import install_transport, messages, workspace_session
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.contexts import ContextService
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
 from zeekagent.domain.runs import TurnCreate
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 @pytest.mark.parametrize("capability", ["vision", "mime", "image_only", "tools"])
@@ -92,9 +92,9 @@ async def test_model_switch_preserves_history_across_capability_changes(
 async def test_rich_tool_images_follow_the_same_history_and_projection_policy(execution):
     from langchain_core.messages import ToolMessage
 
-    from zeekagent.application.history import HistoryService
     from zeekagent.domain.resources import ContentBlock
-    from zeekagent.runtime.context import ContextAssembler
+    from zeekagent.modules.context.internal.runtime.context import ContextAssembler
+    from zeekagent.modules.storage.internal.application.history import HistoryService
 
     runs, _, session, *_ = execution
     records = []

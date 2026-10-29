@@ -12,9 +12,9 @@ from zeekagent.domain.verification import (
     VerificationReport,
     VerificationSettings,
 )
-from zeekagent.persistence.execution_tables import invocations
-from zeekagent.runtime.verification_reuse import reusable_processes
-from zeekagent.runtime.verification_stage import VerificationStage
+from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
+from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
 
 
 @pytest.mark.parametrize(
@@ -55,7 +55,7 @@ async def test_returned_report_rechecks_its_cited_receipts_without_candidate_lis
 ):
     from types import SimpleNamespace
 
-    import zeekagent.runtime.verification_stage as module
+    import zeekagent.modules.agent.internal.runtime.verification_stage as module
 
     parent, snapshot = await validation_run(execution, tmp_path, monkeypatch)
     offered = await reusable_processes(parent, snapshot)

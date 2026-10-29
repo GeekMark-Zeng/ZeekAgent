@@ -4,10 +4,10 @@ import pytest
 
 from tests.integrations.test_kalibr_sdk import kalibr_binding
 from zeekagent.config import AppSettings
-from zeekagent.configuration.files import ConfigurationDocument
-from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderFileEntry
+from zeekagent.modules.capabilities.files.internal.configuration.files import ConfigurationDocument
+from zeekagent.modules.execution.internal.configuration.model_selection import ModelResolver
 
 
 def document():

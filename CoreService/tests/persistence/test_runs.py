@@ -9,19 +9,19 @@ import pytest
 from sqlalchemy import select
 
 from tests.api.contracts import assert_design_schema
-from zeekagent.application.history import HistoryService
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.run_inputs import RunInputService
-from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import SessionCreate, SessionPatch, UserInput
 from zeekagent.domain.runs import RunCancel, RunInputCreate, TurnCreate
 from zeekagent.domain.serialization import utc_now
-from zeekagent.persistence import run_tables as tables
-from zeekagent.persistence.connections import Connections
-from zeekagent.persistence.event_log import EventLog, EventScope
-from zeekagent.persistence.transactions import Database
+from zeekagent.modules.agent.internal.application.runs import RunService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence import run_tables as tables
+from zeekagent.modules.storage.internal.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
+from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
 @pytest.fixture
@@ -62,15 +62,15 @@ async def test_pause_reason_survives_reload_and_snapshot(database, runs):
     reason = "The provider request timed out. Check connectivity and retry."
     await runs.set_waiting(active.id, active.generation, "paused", reason)
     assert (await runs.get(active.id)).model_dump().get("reason") == reason
-    from zeekagent.application.run_snapshots import RunSnapshotService
+    from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
 
     assert (await RunSnapshotService(database).capture(active.id)).run.reason == reason
 
 
 async def test_missing_run_reason_uses_latest_parent_failure_not_child_failure(database, runs):
-    from zeekagent.application.execution import ExecutionJournal
-    from zeekagent.application.run_snapshots import RunSnapshotService
     from zeekagent.domain.models import Diagnostic
+    from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
+    from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
 
     await enqueue(runs, await session(database))
     active = await runs.claim("worker")
@@ -350,7 +350,9 @@ async def test_wall_clock_jump_does_not_consume_run_active_budget(database, runs
     await enqueue(runs, session_id)
     active = await runs.claim("worker")
     jumped = utc_now() + timedelta(days=30)
-    monkeypatch.setattr("zeekagent.persistence.run_repository.utc_now", lambda: jumped)
+    monkeypatch.setattr(
+        "zeekagent.modules.storage.internal.persistence.run_repository.utc_now", lambda: jumped
+    )
     paused = await runs.set_waiting(active.id, 1, "paused", "Review the current plan.")
     assert paused.elapsed_ms < 10_000
 
@@ -361,7 +363,9 @@ async def test_session_turn_order_is_preserved_when_timestamps_move_backwards(
     session_id = await session(database)
     first = await enqueue(runs, session_id, "first")
     earlier = utc_now() - timedelta(days=1)
-    monkeypatch.setattr("zeekagent.application.history.utc_now", lambda: earlier)
+    monkeypatch.setattr(
+        "zeekagent.modules.storage.internal.application.history.utc_now", lambda: earlier
+    )
     await enqueue(runs, session_id, "later")
     claimed = await runs.claim("worker")
     assert claimed.id == first.body["run_id"]

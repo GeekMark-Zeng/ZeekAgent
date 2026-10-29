@@ -10,12 +10,12 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_skills import system_text
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.jobs import JobService
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.workspace_files import WorkspaceFileService
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.application.workspace_files import WorkspaceFileService
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.jobs import JobService
 
 
 async def test_nested_instructions_defer_a_write_until_visible_and_keep_unrelated_rules_out(
@@ -95,7 +95,7 @@ async def test_directory_delete_loads_descendant_rules_before_any_effect(executi
 
     from tests.runtime.test_file_mutations import services
     from zeekagent.domain.contexts import Context
-    from zeekagent.persistence.context_tables import contexts
+    from zeekagent.modules.storage.internal.persistence.context_tables import contexts
 
     runs, driver, _, requests, *_ = execution
     session_id = await workspace_session(execution, tmp_path / "project")

@@ -8,12 +8,12 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream
-from zeekagent.application.run_collections import RunCollectionService
-from zeekagent.application.run_continuations import RunContinuationService
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.runs import RunInputCreate
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 
 
 async def test_main_pauses_repeated_unaccepted_finals_and_resumes_to_explicit_acceptance(

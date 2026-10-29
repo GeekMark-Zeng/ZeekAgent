@@ -7,12 +7,14 @@ from pydantic import ValidationError
 
 from zeekagent.domain.encoded_files import EncodedReadFileInput, EncodedWriteFileInput
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.encoded_files import read_encoded_file
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.integrations.file_writes import FileWrites
-from zeekagent.persistence.blobs import BlobStore, content_digest
-from zeekagent.persistence.file_snapshots import SnapshotContentStore
-from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.modules.capabilities.files.internal.integrations.encoded_files import (
+    read_encoded_file,
+)
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.files.internal.integrations.file_writes import FileWrites
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.storage.internal.persistence.blobs import BlobStore, content_digest
+from zeekagent.modules.storage.internal.persistence.file_snapshots import SnapshotContentStore
 
 
 @pytest.fixture

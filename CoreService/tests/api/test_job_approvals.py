@@ -7,11 +7,11 @@ import pytest
 from tests.api.test_approvals import decide
 from tests.api.test_operations import app as app
 from tests.api.test_operations import client as client
-from zeekagent.application.job_approvals import JobSuspended
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.jobs import ProviderTestJobResult
 from zeekagent.domain.operations import ExecutionContext
-from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
+from zeekagent.modules.execution.internal.application.job_approvals import JobSuspended
+from zeekagent.modules.service.internal.runtime.job_dispatcher import JobDispatcher, JobHandler
 
 
 async def enqueue(app, key="review"):

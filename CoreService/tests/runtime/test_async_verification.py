@@ -11,8 +11,8 @@ from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.blobs import content_digest
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 
 async def test_scoped_verifier_loads_a_skill_and_finishes_the_same_readonly_check(
@@ -120,7 +120,7 @@ async def test_repair_rejects_manual_check_restart_and_reverification_reads_fres
 ):
     from sqlalchemy import select
 
-    from zeekagent.persistence.agent_task_tables import agent_tasks
+    from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
 
     session = await configure(
         execution,

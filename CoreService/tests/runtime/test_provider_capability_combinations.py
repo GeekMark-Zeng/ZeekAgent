@@ -11,8 +11,11 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel
 
 from zeekagent.domain.provider_integrations import builtin_integrations
-from zeekagent.integrations.model_capabilities import capability_catalog, provider_capabilities
-from zeekagent.runtime.structured_output import StructuredOutputFormat
+from zeekagent.modules.capabilities.models.internal.integrations.model_capabilities import (
+    capability_catalog,
+    provider_capabilities,
+)
+from zeekagent.modules.execution.internal.runtime.structured_output import StructuredOutputFormat
 
 
 class Answer(BaseModel):

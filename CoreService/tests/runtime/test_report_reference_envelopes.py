@@ -10,7 +10,7 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, HumanMessage
 
 from tests.runtime.test_verification_graph import report
-from zeekagent.runtime.verification_output import (
+from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
     VerificationReportFailure,
 )

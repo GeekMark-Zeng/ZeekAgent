@@ -8,10 +8,10 @@ from tests.api.contracts import assert_design_schema
 from tests.api.test_events import app as app
 from tests.api.test_execution import events, fragment
 from tests.api.test_execution import execution as execution
-from zeekagent.application.history import HistoryService
-from zeekagent.application.tool_streams import ToolCallFragment
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import ContentBlock
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.application.tool_streams import ToolCallFragment
 
 
 def tool_part(key, text, *, index=0, call_id="call_one", name="read_file", mode="snapshot"):

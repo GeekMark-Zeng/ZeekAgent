@@ -10,26 +10,29 @@ from tests.api.test_artifacts import client as client
 from tests.api.test_events import seed_run
 from tests.api.test_resource_lifecycle import finish_delete, remove, seed
 from zeekagent.domain.agent_tasks import AgentTaskContract
-from zeekagent.persistence.agent_task_lease_tables import agent_task_leases
-from zeekagent.persistence.agent_task_leases import TaskLeaseStore
-from zeekagent.persistence.agent_task_mailbox import AgentTaskMailbox
-from zeekagent.persistence.agent_task_mailbox_tables import (
+from zeekagent.modules.storage.internal.persistence.agent_task_lease_tables import agent_task_leases
+from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
+from zeekagent.modules.storage.internal.persistence.agent_task_mailbox import AgentTaskMailbox
+from zeekagent.modules.storage.internal.persistence.agent_task_mailbox_tables import (
     agent_task_message_receipts,
     agent_task_messages,
 )
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.agent_task_tables import (
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
     agent_task_events,
     agent_tasks,
 )
-from zeekagent.persistence.development_repository import (
+from zeekagent.modules.storage.internal.persistence.development_repository import (
     admit_development,
     finish_development,
     get_development,
 )
-from zeekagent.persistence.development_tables import developments
-from zeekagent.persistence.file_ownership import claim_files
-from zeekagent.persistence.file_ownership_tables import development_baselines, file_ownership
+from zeekagent.modules.storage.internal.persistence.development_tables import developments
+from zeekagent.modules.storage.internal.persistence.file_ownership import claim_files
+from zeekagent.modules.storage.internal.persistence.file_ownership_tables import (
+    development_baselines,
+    file_ownership,
+)
 
 
 class SavedTaskState(TypedDict):

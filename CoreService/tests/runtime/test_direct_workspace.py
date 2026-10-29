@@ -11,14 +11,14 @@ from tests.runtime.test_file_mutations import effect_rows
 from tests.runtime.test_file_tools import install_transport, messages
 from tests.runtime.test_git_write_tools import pending
 from tests.runtime.test_shell_tools import approve, python_command
-from zeekagent.application.agents import AgentService
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.jobs import JobService
-from zeekagent.application.memories import MemoryService
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.agents import AgentCreate
 from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.application.workspace_files import WorkspaceFileService
+from zeekagent.modules.memory.internal.application.memories import MemoryService
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.jobs import JobService
 
 
 async def session_in_workspace(execution, root):
@@ -41,7 +41,7 @@ async def session_in_workspace(execution, root):
     return session.body["id"]
 
 
-@pytest.mark.parametrize("path", ['src/main.py', '.plan/task.md'])
+@pytest.mark.parametrize("path", ["src/main.py", ".plan/task.md"])
 async def test_agent_write_is_immediately_visible_in_original_workspace(execution, tmp_path, path):
     runs, driver, *_ = execution
     root = tmp_path / "project"

@@ -184,7 +184,11 @@ for (const script of [
 run(python, [
   "-I",
   "-c",
-  "import zeekagent, uvicorn, win32job, docker, langgraph, fastmcp; from zeekagent.api.app import create_app; print('Bundled CoreService imports verified.')",
+  [
+    "import zeekagent, uvicorn, win32job, docker, langgraph, fastmcp",
+    "from zeekagent.modules.service.api.app import create_app",
+    "print('Bundled CoreService imports verified.')",
+  ].join("; "),
 ]);
 if (fingerprint() !== sourceHash) {
   throw new Error(

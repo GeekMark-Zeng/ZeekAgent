@@ -9,20 +9,23 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import content_digest
-from zeekagent.persistence.agent_task_mailbox import AgentTaskMailbox
-from zeekagent.persistence.agent_task_mailbox_tables import (
-    agent_task_message_receipts,
-    agent_task_messages,
-)
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.agent_task_tables import agent_task_events, agent_tasks
-from zeekagent.persistence.transactions import Database
-from zeekagent.runtime.task_mailbox import (
+from zeekagent.modules.agent.internal.runtime.task_mailbox import (
     TaskEventsMiddleware,
     TaskMailboxMiddleware,
     TaskMailboxState,
     waited_event_message,
 )
+from zeekagent.modules.storage.internal.persistence.agent_task_mailbox import AgentTaskMailbox
+from zeekagent.modules.storage.internal.persistence.agent_task_mailbox_tables import (
+    agent_task_message_receipts,
+    agent_task_messages,
+)
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
+    agent_task_events,
+    agent_tasks,
+)
+from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
 @pytest.fixture

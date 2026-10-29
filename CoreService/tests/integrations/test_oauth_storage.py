@@ -9,15 +9,17 @@ from sqlalchemy import select
 
 from tests.persistence.test_credentials import database as database
 from tests.persistence.test_credentials import service as service
-from zeekagent.application.mcp_servers import McpServerService
 from zeekagent.config import AppSettings
 from zeekagent.domain.configuration import WriteScope
 from zeekagent.domain.credentials import EnvironmentCredentialCreate
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.mcp import McpServer, McpServerCreate
-from zeekagent.integrations.oauth_provider import native_oauth_provider
-from zeekagent.integrations.oauth_storage import NativeOAuthStorage
-from zeekagent.persistence.credential_tables import credentials
+from zeekagent.modules.capabilities.mcp.internal.integrations.oauth_provider import (
+    native_oauth_provider,
+)
+from zeekagent.modules.execution.internal.application.mcp_servers import McpServerService
+from zeekagent.modules.execution.internal.integrations.oauth_storage import NativeOAuthStorage
+from zeekagent.modules.storage.internal.persistence.credential_tables import credentials
 
 
 @pytest.fixture

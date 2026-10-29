@@ -165,7 +165,7 @@ async def test_invalid_command_input_cannot_reach_an_action(running_service, bod
 
 
 async def test_model_completion_qualified_name_is_a_resolvable_reference(running_service):
-    from zeekagent.configuration.model_selection import ModelResolver
+    from zeekagent.modules.execution.internal.configuration.model_selection import ModelResolver
 
     app, client, _, session = running_service
     response = await client.get("/api/v1/catalogs/models", params={"session_id": session})

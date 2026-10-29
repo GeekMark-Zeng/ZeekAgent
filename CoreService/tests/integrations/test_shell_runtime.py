@@ -7,8 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from zeekagent.integrations.native_process import ProcessResult
-from zeekagent.integrations.shell_runtime import ShellRuntimeUnavailable, shell_probe
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    ProcessResult,
+)
+from zeekagent.modules.capabilities.processes.internal.integrations.shell_runtime import (
+    ShellRuntimeUnavailable,
+    shell_probe,
+)
 
 
 def test_unavailable_default_drive_warning_requires_successful_local_probe():
@@ -46,7 +51,9 @@ def test_program_arguments_do_not_trigger_shell_probe():
 async def test_preflight_rejects_startup_errors_even_when_exit_code_is_zero(
     tmp_path, monkeypatch, stderr
 ):
-    import zeekagent.integrations.workspace_process as module
+    from zeekagent.modules.capabilities.processes.internal.integrations import (
+        workspace_process as module,
+    )
 
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -90,7 +97,9 @@ async def test_preflight_rejects_startup_errors_even_when_exit_code_is_zero(
 
 
 async def test_preflight_never_starts_a_workspace_supplied_shell(tmp_path, monkeypatch):
-    import zeekagent.integrations.workspace_process as module
+    from zeekagent.modules.capabilities.processes.internal.integrations import (
+        workspace_process as module,
+    )
 
     executable = tmp_path / "pwsh.exe"
     executable.touch()
@@ -108,7 +117,9 @@ async def test_preflight_never_starts_a_workspace_supplied_shell(tmp_path, monke
 
 
 async def test_shell_selection_uses_same_family_without_running_workload(tmp_path, monkeypatch):
-    import zeekagent.integrations.workspace_process as module
+    from zeekagent.modules.capabilities.processes.internal.integrations import (
+        workspace_process as module,
+    )
 
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -136,7 +147,9 @@ async def test_shell_selection_uses_same_family_without_running_workload(tmp_pat
 
 
 async def test_shell_selection_never_reinterprets_powershell_as_cmd(tmp_path, monkeypatch):
-    import zeekagent.integrations.workspace_process as module
+    from zeekagent.modules.capabilities.processes.internal.integrations import (
+        workspace_process as module,
+    )
 
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -166,8 +179,12 @@ async def test_shell_selection_never_reinterprets_powershell_as_cmd(tmp_path, mo
 def test_system_powershell_remains_a_candidate_when_path_contains_only_portable_runtime(
     tmp_path, monkeypatch
 ):
-    from zeekagent.integrations.shell_runtime import shell_candidates
-    from zeekagent.integrations.workspace_process import toolchain_roots
+    from zeekagent.modules.capabilities.processes.internal.integrations.shell_runtime import (
+        shell_candidates,
+    )
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        toolchain_roots,
+    )
 
     portable = tmp_path / "portable"
     portable.mkdir()
@@ -191,7 +208,9 @@ def test_system_powershell_remains_a_candidate_when_path_contains_only_portable_
 
 
 def test_clone_toolchain_grants_never_include_original_source(tmp_path, monkeypatch):
-    from zeekagent.integrations.workspace_process import workspace_policy
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        workspace_policy,
+    )
 
     original = tmp_path / "original"
     original.mkdir()
@@ -221,7 +240,9 @@ def test_clone_toolchain_grants_never_include_original_source(tmp_path, monkeypa
 
 
 def test_clone_cannot_run_an_executable_from_denied_source(tmp_path):
-    from zeekagent.integrations.workspace_process import workspace_policy
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        workspace_policy,
+    )
 
     original = tmp_path / "original"
     original.mkdir()
@@ -241,7 +262,9 @@ def test_clone_cannot_run_an_executable_from_denied_source(tmp_path):
 
 
 def test_path_discovery_does_not_grant_an_unapproved_runtime_directory(tmp_path, monkeypatch):
-    from zeekagent.integrations.workspace_process import workspace_policy
+    from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+        workspace_policy,
+    )
 
     external = tmp_path / "other-project" / ".venv" / "Scripts"
     external.mkdir(parents=True)

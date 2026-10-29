@@ -12,12 +12,12 @@ from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from tests.runtime.test_task_delivery import delivery, save_process_evidence
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.serialization import content_digest
-from zeekagent.persistence.operation_tables import operations
-from zeekagent.persistence.process_tables import processes
-from zeekagent.runtime.agent_task_recovery import reconcile_task
-from zeekagent.runtime.task_delivery import validate_delivery
-from zeekagent.runtime.task_file_policy import candidate_snapshot
-from zeekagent.runtime.validation_failures import environment_digest
+from zeekagent.modules.agent.internal.runtime.agent_task_recovery import reconcile_task
+from zeekagent.modules.agent.internal.runtime.task_delivery import validate_delivery
+from zeekagent.modules.agent.internal.runtime.task_file_policy import candidate_snapshot
+from zeekagent.modules.agent.internal.runtime.validation_failures import environment_digest
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
+from zeekagent.modules.storage.internal.persistence.process_tables import processes
 
 
 @pytest.mark.parametrize("change", [None, "source", "environment", "scope", "unknown"])
@@ -29,7 +29,7 @@ async def test_report_only_resume_reuses_only_unchanged_owned_validation(pipelin
     snapshot = await candidate_snapshot(tools)
     process, operation = await save_process_evidence(pipeline.repository, task)
     copy = await pipeline.parent.copy()
-    from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
+    from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 
     _, policy = await PipelineSnapshots(pipeline.parent).capture_configuration(copy.workspace_id)
     argv = [sys.executable, "-m", "unittest"]

@@ -8,7 +8,7 @@ from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from zeekagent.integrations.sdk_worker_apple import apple_model
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_worker_apple import apple_model
 
 
 class ChatContract(BaseChatModel):

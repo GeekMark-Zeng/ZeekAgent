@@ -9,7 +9,7 @@ from tests.api.test_events import seed_run
 from tests.api.test_forks import record
 from tests.session_seeds import seed_session
 from zeekagent.domain.runs import RunCancel
-from zeekagent.persistence.run_tables import config_snapshots
+from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots
 
 
 async def workspace(client, tmp_path, name="project"):

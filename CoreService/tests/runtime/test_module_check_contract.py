@@ -8,7 +8,7 @@ from tests.domain.test_module_pipeline_contracts import plan_payload
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.module_pipeline import ModulePipelinePlan
 from zeekagent.domain.module_pipeline_state import ModuleCheckRecord, ModulePipelineState
-from zeekagent.runtime.module_check_contract import build_check_contract
+from zeekagent.modules.agent.internal.runtime.module_check_contract import build_check_contract
 
 
 def state():

@@ -13,16 +13,16 @@ from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import install_transport, tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream, with_steering
 from tests.runtime.test_task_constraints import is_scope_request
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.checkpoints import CheckpointService
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.jobs import JobService
-from zeekagent.application.replays import ReplayService
-from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.replays import PreparedReplayRequest
 from zeekagent.domain.run_resume import RunResume
 from zeekagent.domain.runs import TurnCreate
+from zeekagent.modules.agent.internal.application.checkpoints import CheckpointService
+from zeekagent.modules.agent.internal.application.replays import ReplayService
+from zeekagent.modules.execution.internal.application.workspace_files import WorkspaceFileService
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.jobs import JobService
 
 
 def replay_service(execution):
@@ -67,7 +67,11 @@ async def test_replay_uses_old_context_and_new_run_without_rewriting_original(ex
     runs, driver, session, requests, *_ = execution
 
     async def respond(payload):
-        return json_stream(with_steering(payload, decision("question"))) if is_scope_request(payload) else chat_stream()
+        return (
+            json_stream(with_steering(payload, decision("question")))
+            if is_scope_request(payload)
+            else chat_stream()
+        )
 
     transport(execution, respond)
     first = await accept(runs, session)
@@ -181,10 +185,12 @@ async def test_replay_retains_current_copy_and_rejects_file_drift(execution, tmp
 
 
 async def test_replayed_question_has_new_identity_and_resumes_only_the_new_run(execution):
-    from zeekagent.application.run_collections import RunCollectionService
-    from zeekagent.application.run_continuations import RunContinuationService
-    from zeekagent.application.run_inputs import RunInputService
     from zeekagent.domain.runs import RunCancel, RunInputCreate
+    from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
+    from zeekagent.modules.agent.internal.application.run_continuations import (
+        RunContinuationService,
+    )
+    from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
     runs, driver, session, requests, *_ = execution
     question_call = [
@@ -253,9 +259,11 @@ async def test_replay_uses_only_guidance_effective_at_selected_generation(
     execution, monkeypatch, selected_generation, late_timestamp
 ):
     from tests.runtime.test_run_continuation import continuation, fail_then_resume
-    from zeekagent.application.run_continuations import RunContinuationService
-    from zeekagent.application.run_inputs import RunInputService
     from zeekagent.domain.runs import RunInputCreate
+    from zeekagent.modules.agent.internal.application.run_continuations import (
+        RunContinuationService,
+    )
+    from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
     boundary = RunInputService.boundary
 

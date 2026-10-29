@@ -14,7 +14,7 @@ from tests.integrations.test_models import binding, key_reference
 from tests.integrations.test_models import credentials as credentials
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 
 pytestmark = pytest.mark.parametrize("common_sdk", ["chatkalibr"], indirect=True)
 

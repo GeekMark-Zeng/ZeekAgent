@@ -13,10 +13,10 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
-from zeekagent.application.run_collections import RunCollectionService
-from zeekagent.application.run_continuations import RunContinuationService
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.runs import RunInputCreate
+from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
 
 @pytest.mark.parametrize(
@@ -89,7 +89,7 @@ async def test_finish_answer_is_user_input_and_closes_further_tools(execution, a
     ],
 )
 def test_partial_or_quoted_stop_phrases_do_not_end_the_task(text):
-    from zeekagent.runtime.user_decisions import explicit_completion
+    from zeekagent.modules.execution.internal.runtime.user_decisions import explicit_completion
 
     assert not explicit_completion(text)
 
@@ -125,7 +125,9 @@ async def test_finish_guidance_interrupts_model_io_and_emits_only_the_closing_re
 
 async def test_numbered_finish_answer_does_not_restart_a_background_child(execution, tmp_path):
     from tests.runtime.test_file_tools import workspace_session
-    from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+    from zeekagent.modules.storage.internal.persistence.agent_task_repository import (
+        AgentTaskRepository,
+    )
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "stop-project")

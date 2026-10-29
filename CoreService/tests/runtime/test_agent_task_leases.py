@@ -9,9 +9,12 @@ from tests.runtime.test_agent_task_coordinator import repository as repository
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import utc_now
-from zeekagent.persistence.agent_task_lease_tables import agent_task_leases
-from zeekagent.persistence.agent_task_leases import TaskLeaseStore
-from zeekagent.runtime.agent_task_lease_gate import TaskLeaseGate, configuration_lease
+from zeekagent.modules.execution.internal.runtime.agent_task_lease_gate import (
+    TaskLeaseGate,
+    configuration_lease,
+)
+from zeekagent.modules.storage.internal.persistence.agent_task_lease_tables import agent_task_leases
+from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
 
 
 @pytest.fixture

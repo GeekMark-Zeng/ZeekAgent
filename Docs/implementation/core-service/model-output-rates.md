@@ -42,9 +42,9 @@ Studio 在底部上下文 Token 数右侧显示输出速率，单位为 `tok/s`�
 
 | 入口 | 职责 |
 |---|---|
-| [output_measurement.py](../../../CoreService/src/runtime/output_measurement.py) | 有界内存窗口、块计数及调用计时 |
-| [model_observer.py](../../../CoreService/src/runtime/model_observer.py) | 原生回调与成功／失败／取消边界 |
-| [output_rates.py](../../../CoreService/src/application/output_rates.py) | Agent 范围校验及实时／平均投影 |
+| [output_measurement.py](../../../CoreService/src/modules/execution/internal/runtime/output_measurement.py) | 有界内存窗口、块计数及调用计时 |
+| [model_observer.py](../../../CoreService/src/modules/execution/internal/runtime/model_observer.py) | 原生回调与成功／失败／取消边界 |
+| [output_rates.py](../../../CoreService/src/modules/execution/internal/application/output_rates.py) | Agent 范围校验及实时／平均投影 |
 | [OutputRateStatus.tsx](../../../StudioClient/src/features/conversation/OutputRateStatus.tsx) | 状态栏显示和轮询生命周期 |
 | [test_output_rates.py](../../../CoreService/tests/runtime/test_output_rates.py) | 协议、平均口径、取消、未知值和跨 Run 隔离 |
 

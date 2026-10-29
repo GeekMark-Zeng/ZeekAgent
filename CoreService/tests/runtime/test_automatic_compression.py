@@ -12,14 +12,16 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import messages, tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import TurnCreate
-from zeekagent.runtime.context_summary_projection import restore_summary_sources
-from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.modules.context.internal.runtime.context_summary_projection import (
+    restore_summary_sources,
+)
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 @pytest.mark.parametrize("with_image", [False, True, "window"])

@@ -11,10 +11,10 @@ from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
 from tests.integrations.test_common_sdk_models import native_response, selected_sdk
 from tests.integrations.test_models import credentials as credentials
 from tests.integrations.test_models import key_reference
-from zeekagent.configuration.provider_identity import activation_digest
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.contracts.internal.configuration.provider_identity import activation_digest
 
 pytestmark = pytest.mark.parametrize("common_sdk", ["chatabso"], indirect=True)
 

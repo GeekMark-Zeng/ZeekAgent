@@ -16,8 +16,8 @@ from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_pipeline import schema_name
-from zeekagent.application.execution_recovery import ExecutionRecovery
-from zeekagent.application.run_inputs import RunInputService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.service.internal.application.execution_recovery import ExecutionRecovery
 
 
 class ModelTransport(httpx2.AsyncBaseTransport):

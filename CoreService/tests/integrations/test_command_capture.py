@@ -6,14 +6,16 @@ import pytest
 
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.working_copies import WorkingCopySettings
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.persistence.blobs import BlobStore
-from zeekagent.persistence.file_snapshots import SnapshotContentStore
-from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.storage.internal.persistence.blobs import BlobStore
+from zeekagent.modules.storage.internal.persistence.file_snapshots import SnapshotContentStore
 
 
 def capture(tmp_path, root, **limits):
-    from zeekagent.integrations.command_capture import capture_command_output
+    from zeekagent.modules.capabilities.processes.internal.integrations.command_capture import (
+        capture_command_output,
+    )
 
     store = SnapshotContentStore(BlobStore(tmp_path / "store", 4 * 1024 * 1024))
     tree = capture_command_output(

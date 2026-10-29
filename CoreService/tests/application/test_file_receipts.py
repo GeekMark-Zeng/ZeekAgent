@@ -10,19 +10,22 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import resolve_file_scope, services
 from tests.runtime.test_file_tools import workspace_session
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.file_mutations import FileMutationCall, FileMutationService
-from zeekagent.application.operations import OperationService
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.operations import OperationResolution
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.integrations.file_writes import FileWrites
-from zeekagent.persistence.artifact_tables import artifacts
-from zeekagent.persistence.operation_tables import retention_pins
-from zeekagent.persistence.working_copy_tables import file_snapshots
-from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.files.internal.integrations.file_writes import FileWrites
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.execution.internal.application.file_mutations import (
+    FileMutationCall,
+    FileMutationService,
+)
+from zeekagent.modules.execution.internal.application.operations import OperationService
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
 
 @pytest.fixture

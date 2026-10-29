@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.web_transport import (
+from zeekagent.modules.capabilities.web.internal.integrations.web_transport import (
     CheckedBackend,
     CheckedTransport,
     WebClient,

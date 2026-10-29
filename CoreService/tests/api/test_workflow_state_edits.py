@@ -13,8 +13,8 @@ from tests.api.test_workflow_debug import advance
 from tests.api.test_workflow_runs import start
 from tests.api.test_workflow_runs import workflow_api as workflow_api
 from tests.persistence.test_workflow_versions import approval_document as approval_document
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 
 def with_state(document):

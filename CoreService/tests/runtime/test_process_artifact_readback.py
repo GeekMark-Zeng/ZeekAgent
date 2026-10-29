@@ -6,9 +6,9 @@ from tests.api.test_processes import app as app
 from tests.api.test_processes import client as client
 from tests.api.test_processes import launch
 from tests.api.test_processes import running as running
-from zeekagent.application.process_records import output_artifact
 from zeekagent.domain.errors import ServiceError
-from zeekagent.runtime.artifact_tools import read_artifact
+from zeekagent.modules.execution.internal.runtime.artifact_tools import read_artifact
+from zeekagent.modules.storage.internal.application.process_records import output_artifact
 
 
 @pytest.mark.parametrize("repetitions", [600, 4000])

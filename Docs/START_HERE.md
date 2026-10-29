@@ -11,6 +11,7 @@ ZeekAgent 只有一种自适应执行方式。主 Agent 负责理解目标、选
 |---|---|
 | 了解已经实现的能力 | [服务与执行能力](overview/current-capabilities.md)、[客户端能力](overview/studio-capabilities.md) |
 | 理解系统与前后端边界 | [系统架构](design/architecture/system.md)、[技术栈](design/architecture/technical-stack.md)、[项目结构](overview/project-structure.md) |
+| 理解服务端模块职责和通信 | [模块边界与通信标准](design/architecture/core-service-modules.md) |
 | 理解任务执行、协作与质量门禁 | [执行设计](design/architecture/agent-execution.md)、[执行实现](implementation/core-service/single-execution.md)、[可复用 Agent](implementation/core-service/create-zeek-agent.md) |
 | 理解权限、文件归属、隔离和恢复 | [多 Agent 边界](implementation/core-service/multi-agent-boundaries.md)、[工作区与工具](implementation/core-service/workspace-and-tools.md)、[任务约束](implementation/core-service/task-constraints.md)、[存储与恢复](implementation/core-service/storage-and-recovery.md) |
 | 理解浏览器验证与证据复用 | [Playwright SDK / WebView2](implementation/core-service/browser-sdk.md)、[效率机制](implementation/core-service/agent-efficiency.md) |
@@ -22,11 +23,5 @@ ZeekAgent 只有一种自适应执行方式。主 Agent 负责理解目标、选
 | 查找文章和维护规则 | [当前目录](INDEX.md)、[目录与状态规则](STRUCTURE.md) |
 
 当前源码使用数据库格式 `current-10`。独立服务与桌面客户端的数据目录及启动方式见各自指南；阅读文档不构成清理任何数据的授权。
-
-## 待确认的设计方案
-
-- [CoreService 模块边界与通信约定草案](design/architecture/core-service-modules.md)：
-  七个功能模块及公共契约的作用、职责、输入输出、边界、统一通信方式和验收要求。
-  状态为 `planned`，等待确认后才修改代码。
 
 历史设计、已完成的迁移计划、日期限定的测试与性能报告均移入[独立归档](archive/INDEX.md)。归档保留当时结论和限制，不混入当前索引，也不代表当前版本仍保留旧功能。原始需求与决策编号仅用于追溯。

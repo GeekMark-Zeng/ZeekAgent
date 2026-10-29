@@ -9,7 +9,7 @@ from tests.api.test_workflow_conversion import document as document
 from tests.persistence.test_workflow_versions import approval_document as approval_document
 from tests.runtime.test_intent_pipeline import decision
 from tests.runtime.test_task_constraints import scope_decision
-from zeekagent.persistence.task_constraints import read_scope, scope_id
+from zeekagent.modules.storage.internal.persistence.task_constraints import read_scope, scope_id
 
 
 async def pending_workflow(service):

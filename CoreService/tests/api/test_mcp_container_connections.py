@@ -7,16 +7,19 @@ from tests.api.test_approvals import decide
 from tests.integrations.mcp_container_engine import DuplexEngine
 from tests.integrations.test_container_mcp import SERVER
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
-from zeekagent.application.job_approvals import JobSuspended
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.modules.execution.internal.application.job_approvals import JobSuspended
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @pytest.fixture
 async def container_api(tmp_path, monkeypatch, request):
     engine = DuplexEngine()
-    monkeypatch.setattr("zeekagent.integrations.container_mcp.connect_engine", lambda _: engine)
+    monkeypatch.setattr(
+        "zeekagent.modules.capabilities.mcp.internal.integrations.container_mcp.connect_engine",
+        lambda _: engine,
+    )
     monkeypatch.setenv("MCP_VALUE", "scoped-environment")
     settings = AppSettings(
         data_dir=tmp_path / "data",

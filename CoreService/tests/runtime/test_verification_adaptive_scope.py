@@ -9,8 +9,11 @@ from langgraph.types import Command, interrupt
 from tests.runtime.test_verification_graph import Backend, execute, report
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import VerificationCheck, VerificationSettings
-from zeekagent.runtime.verification_graph import VerificationState, build_verification_graph
-from zeekagent.runtime.verification_stage import VerificationStage
+from zeekagent.modules.agent.internal.runtime.verification_graph import (
+    VerificationState,
+    build_verification_graph,
+)
+from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
 
 
 class AdaptiveBackend(Backend):

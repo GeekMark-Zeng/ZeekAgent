@@ -15,13 +15,13 @@ from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
-from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.blobs import content_digest
-from zeekagent.runtime.task_executor import TaskExecutor
+from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 
 @pytest.mark.parametrize("large_history", [False, True], ids=["compact", "large"])
@@ -82,7 +82,7 @@ async def test_formal_reviewer_receives_real_repair_delta_and_static_evidence_ob
         assert len(second.contract.task) <= 32768
         assert historical_summary not in second.contract.task
         assert context["previous_report_available"] is True
-        from zeekagent.application.artifacts import ArtifactService
+        from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
 
         _, data = await ArtifactService(execution[0].database, execution[1].settings).content(
             context["details_artifact_id"]

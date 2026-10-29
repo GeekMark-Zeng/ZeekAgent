@@ -8,7 +8,9 @@ import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-sys.path.insert(0, str(Path(__file__).parents[2] / "src/integrations"))
+sys.path.insert(
+    0, str(Path(__file__).parents[2] / "src/modules/capabilities/models/internal/integrations")
+)
 
 import requests
 import urllib3

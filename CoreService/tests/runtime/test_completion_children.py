@@ -9,12 +9,12 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.runs import RunInputCreate
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.file_ownership import records
-from zeekagent.runtime.dispatcher import RunDispatcher
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.service.internal.runtime.dispatcher import RunDispatcher
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.file_ownership import records
 
 
 async def test_finish_settles_child_without_repeating_writes_or_transferring_files(

@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from zeekagent.application.mcp_elicitation import answer, input_schema
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import UserInput
+from zeekagent.modules.execution.internal.application.mcp_elicitation import answer, input_schema
 
 
 def schema(form=None, mode="form"):

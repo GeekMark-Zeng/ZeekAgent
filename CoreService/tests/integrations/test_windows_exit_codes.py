@@ -4,7 +4,9 @@ import sys
 
 import pytest
 
-from zeekagent.integrations.native_process import NativeExecutor
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    NativeExecutor,
+)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows unsigned process status contract")

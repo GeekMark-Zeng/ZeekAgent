@@ -9,7 +9,7 @@ import pytest
 
 from tests.integrations.mcp_container_engine import DuplexEngine
 from zeekagent.domain.sandbox import SandboxSettings
-from zeekagent.integrations.container_mcp import (
+from zeekagent.modules.capabilities.mcp.internal.integrations.container_mcp import (
     ContainerMcpChannel,
     ContainerMcpSpec,
     ContainerMcpTransport,

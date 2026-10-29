@@ -26,10 +26,17 @@ from tests.integrations.test_models import credentials as credentials
 from tests.runtime.test_file_tools import tool_stream
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.integrations.provider_clients import provider_clients
-from zeekagent.integrations.sdk_discovery import discover_sdk_models
-from zeekagent.integrations.sdk_environments import SDKEnvironments, SDKRuntimePlan
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.provider_clients import (
+    provider_clients,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_discovery import (
+    discover_sdk_models,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
+    SDKEnvironments,
+    SDKRuntimePlan,
+)
 from zeekagent.sdk_catalog import SDK_ADAPTERS
 
 EXPANDED_SDKS = [
@@ -814,7 +821,9 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
 async def test_managed_strategy_validates_final_output_for_each_native_sdk(common_sdk, credentials):
     from langchain.agents.structured_output import AutoStrategy
 
-    from zeekagent.runtime.structured_output import StructuredOutputFormat
+    from zeekagent.modules.execution.internal.runtime.structured_output import (
+        StructuredOutputFormat,
+    )
 
     root, identifier, reference = common_sdk
     sent = []

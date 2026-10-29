@@ -11,15 +11,18 @@ from pathlib import Path
 import pytest
 from langgraph.graph import END, START, StateGraph
 
-from zeekagent.application.database_maintenance import DatabaseMaintenance
 from zeekagent.config import AppSettings
 from zeekagent.database_cli import main
 from zeekagent.domain.database_restore import RestoreJournal
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.persistence.backups import create_backup
-from zeekagent.persistence.connections import Connections
-from zeekagent.persistence.restore_files import DATABASE_FILES, validate_backup
-from zeekagent.persistence.restore_guard import JOURNAL_NAME
+from zeekagent.modules.service.internal.application.database_maintenance import DatabaseMaintenance
+from zeekagent.modules.storage.internal.persistence.backups import create_backup
+from zeekagent.modules.storage.internal.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence.restore_files import (
+    DATABASE_FILES,
+    validate_backup,
+)
+from zeekagent.modules.storage.internal.persistence.restore_guard import JOURNAL_NAME
 
 
 @pytest.fixture
@@ -296,7 +299,8 @@ async def test_backup_changed_after_validation_cannot_reach_the_live_database(ba
         return manifest
 
     monkeypatch.setattr(
-        "zeekagent.application.database_maintenance.validate_backup", replace_after_validation
+        "zeekagent.modules.service.internal.application.database_maintenance.validate_backup",
+        replace_after_validation,
     )
     with pytest.raises(ValueError, match="changed after validation"):
         await asyncio.to_thread(maintenance.restore, source)

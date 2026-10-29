@@ -11,15 +11,15 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import json_stream
-from zeekagent.configuration.agent_selection import bind_definition
-from zeekagent.configuration.runtime import RunConfigurationResolver
 from zeekagent.domain.workflows import AgentNode
-from zeekagent.runtime.agent_policy import AgentPolicy
-from zeekagent.runtime.event_projection import GraphEventProjection
-from zeekagent.runtime.file_tools import FileToolMiddleware
-from zeekagent.runtime.model_observer import ModelObserver
-from zeekagent.runtime.model_scope import ModelCallScope
-from zeekagent.runtime.workflow_agents import WorkflowAgentRunner
+from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.runtime.workflow_agents import WorkflowAgentRunner
+from zeekagent.modules.execution.internal.configuration.agent_selection import bind_definition
+from zeekagent.modules.execution.internal.configuration.runtime import RunConfigurationResolver
+from zeekagent.modules.execution.internal.runtime.agent_policy import AgentPolicy
+from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.execution.internal.runtime.model_scope import ModelCallScope
 
 
 @pytest.mark.parametrize(

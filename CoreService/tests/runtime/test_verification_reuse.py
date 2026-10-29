@@ -14,11 +14,11 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_shell_tools import approve, python_command
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
-from zeekagent.application.agents import AgentService
-from zeekagent.application.approvals import ApprovalService
-from zeekagent.application.memories import MemoryService
-from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.domain.agents import AgentCreate
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.execution.internal.application.approvals import ApprovalService
+from zeekagent.modules.memory.internal.application.memories import MemoryService
 
 
 @pytest.mark.parametrize("change_at", ["never", "before_check", "during_check"])

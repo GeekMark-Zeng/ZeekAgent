@@ -11,8 +11,11 @@ from langgraph.types import Command
 from tests.api.test_workflow_conversion import document as document
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflows import WorkflowDocument
-from zeekagent.runtime.workflow_kernel import compile_workflow
-from zeekagent.runtime.workflow_values import WorkflowNodeFailure, WorkflowTerminated
+from zeekagent.modules.agent.internal.runtime.workflow_kernel import compile_workflow
+from zeekagent.modules.agent.internal.runtime.workflow_values import (
+    WorkflowNodeFailure,
+    WorkflowTerminated,
+)
 
 
 def compile(document, outputs, **kwargs):

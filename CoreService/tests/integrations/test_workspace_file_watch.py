@@ -7,7 +7,9 @@ import pytest
 from watchfiles import Change
 
 from tests.persistence.test_workspace_capture import init_git
-from zeekagent.integrations.workspace_file_watch import WorkspaceFileWatch
+from zeekagent.modules.capabilities.files.internal.integrations.workspace_file_watch import (
+    WorkspaceFileWatch,
+)
 
 
 @pytest.mark.parametrize("action", ["edit", "add", "delete"])

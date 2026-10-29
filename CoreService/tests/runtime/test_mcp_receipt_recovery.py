@@ -20,14 +20,14 @@ from tests.api.test_operation_receipts import resolve_receipt
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.runtime.test_mcp_tools import ModelTransport
 from tests.runtime.test_mcp_tools import mcp_agent as mcp_agent
-from zeekagent.application.run_continuations import RunContinuationService
-from zeekagent.persistence.operation_tables import retention_pins
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
 
 @pytest.fixture
 async def unknown_mcp(mcp_agent, monkeypatch, request):
-    import zeekagent.runtime.mcp_rounds as rounds
-    import zeekagent.runtime.mcp_tools as tools
+    import zeekagent.modules.agent.internal.runtime.mcp_tools as tools
+    import zeekagent.modules.execution.internal.runtime.mcp_rounds as rounds
 
     fixture, tool = mcp_agent
     app, client, _, session, sent, _ = fixture

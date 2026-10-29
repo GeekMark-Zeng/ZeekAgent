@@ -12,8 +12,14 @@ import pytest
 from tests.integrations.test_sdk_environments import runtime_plan
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.installations import InstallationSettings
-from zeekagent.integrations.native_process import NativeExecutor, ProcessResult
-from zeekagent.integrations.sdk_resolution import SDKResolver, plan_from_report
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_resolution import (
+    SDKResolver,
+    plan_from_report,
+)
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    NativeExecutor,
+    ProcessResult,
+)
 from zeekagent.provider_runtime_cli import main
 
 

@@ -1,0 +1,139 @@
+"""Own separate SQLAlchemy, checkpointer, and Store connections to one database."""
+
+import asyncio
+import secrets
+from contextlib import AsyncExitStack
+from pathlib import Path
+from typing import Any
+
+from filelock import FileLock, Timeout
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from langgraph.store.sqlite import AsyncSqliteStore
+from sqlalchemy import URL, event, text
+from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from zeekagent.config import AppSettings
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.serialization import new_id
+from zeekagent.modules.storage.internal.persistence.backups import prune_backups
+from zeekagent.modules.storage.internal.persistence.checkpoint_saver import ManagedSqliteSaver
+from zeekagent.modules.storage.internal.persistence.database_schema import (
+    framework_versions,
+    initialize_schema,
+    require_current_database,
+)
+from zeekagent.modules.storage.internal.persistence.restore_guard import require_runtime_ready
+from zeekagent.modules.storage.internal.persistence.sqlite_connection import (
+    TransactionClosingConnection,
+)
+from zeekagent.modules.storage.internal.persistence.tables import service_meta
+from zeekagent.modules.storage.internal.persistence.transactions import Database
+
+
+class Connections:
+    def __init__(self, settings: AppSettings, *, maintenance: bool = False) -> None:
+        self.settings = settings
+        self._maintenance = maintenance
+        self.database: Path = settings.data_dir / "zeek.db"
+        self.engine: AsyncEngine | None = None
+        self.saver: AsyncSqliteSaver | None = None
+        self.store: AsyncSqliteStore | None = None
+        self.business: Database | None = None
+        self._stack = AsyncExitStack()
+        self._lock = FileLock(
+            str(settings.data_dir / "service.lock"),
+            timeout=0,
+            thread_local=False,
+            is_singleton=False,
+        )
+
+    async def open(self) -> None:
+        self.settings.data_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            self._lock.acquire()
+        except Timeout as exc:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "Another service owns this data directory.", 409
+            ) from exc
+        self._stack.callback(self._lock.release)
+        try:
+            if not self._maintenance:
+                await asyncio.to_thread(require_runtime_ready, self.settings.data_dir)
+            await asyncio.to_thread(require_current_database, self.database)
+            self.engine = create_async_engine(
+                URL.create("sqlite+aiosqlite", database=str(self.database)),
+                connect_args={
+                    "timeout": self.settings.sqlite_busy_timeout_ms / 1000,
+                    "factory": TransactionClosingConnection,
+                },
+                poolclass=NullPool,
+            )
+            self._stack.push_async_callback(self.engine.dispose)
+
+            @event.listens_for(self.engine.sync_engine, "connect")
+            def configure_connection(connection: Any, record: Any) -> None:
+                cursor = connection.cursor()
+                cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.execute(f"PRAGMA busy_timeout={self.settings.sqlite_busy_timeout_ms}")
+                cursor.close()
+
+            async with self.engine.connect() as connection:
+                await connection.execute(text("PRAGMA journal_mode=WAL"))
+                await connection.commit()
+            await initialize_schema(self.engine)
+            self.saver = await self._stack.enter_async_context(
+                ManagedSqliteSaver.from_conn_string(str(self.database))
+            )
+            self.store = await self._stack.enter_async_context(
+                AsyncSqliteStore.from_conn_string(str(self.database))
+            )
+            await self.store.conn.execute("PRAGMA foreign_keys=ON")
+            await self.saver.setup()
+            await self.store.setup()
+            self.business = Database(self.engine)
+            assert isinstance(self.saver, ManagedSqliteSaver)
+            self.saver.bind_business(self.business)
+            async with self.business.transaction() as transaction:
+                await transaction.connection.execute(
+                    insert(service_meta)
+                    .values(key="event_signing_key", value_json=secrets.token_urlsafe(32))
+                    .on_conflict_do_nothing(index_elements=[service_meta.c.key])
+                )
+                await transaction.connection.execute(
+                    insert(service_meta)
+                    .values(key="event_epoch", value_json=new_id("epoch"))
+                    .on_conflict_do_nothing(index_elements=[service_meta.c.key])
+                )
+                await transaction.connection.execute(
+                    insert(service_meta)
+                    .values(key="framework_versions", value_json=framework_versions())
+                    .on_conflict_do_update(
+                        index_elements=[service_meta.c.key],
+                        set_={"value_json": framework_versions()},
+                    )
+                )
+            await asyncio.to_thread(
+                prune_backups, self.database, self.settings.limits.database_backups
+            )
+        except BaseException:
+            await self.close()
+            raise
+
+    async def ready(self) -> bool:
+        if self.engine is None or self.saver is None or self.store is None:
+            return False
+        try:
+            async with self.engine.connect() as connection:
+                value = await connection.scalar(text("SELECT 1"))
+                return isinstance(value, int) and value == 1
+        except Exception:
+            return False
+
+    async def close(self) -> None:
+        await self._stack.aclose()
+        self.engine = None
+        self.saver = None
+        self.store = None
+        self.business = None

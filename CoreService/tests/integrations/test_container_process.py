@@ -11,8 +11,12 @@ import pytest
 
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.sandbox import SandboxSettings
-from zeekagent.integrations.container_engine import container_options
-from zeekagent.integrations.container_process import ContainerExecutor
+from zeekagent.modules.capabilities.processes.internal.integrations.container_engine import (
+    container_options,
+)
+from zeekagent.modules.capabilities.processes.internal.integrations.container_process import (
+    ContainerExecutor,
+)
 
 
 class FakeContainer:

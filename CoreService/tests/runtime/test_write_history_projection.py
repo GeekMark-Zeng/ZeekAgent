@@ -10,15 +10,17 @@ from sqlalchemy import insert
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.artifacts import ArtifactService
 from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.file_tools import BatchedEditFileInput
 from zeekagent.domain.serialization import utc_now
-from zeekagent.persistence.artifact_tables import artifacts as artifact_table
-from zeekagent.persistence.blobs import content_digest
-from zeekagent.runtime.artifact_tools import read_artifact
-from zeekagent.runtime.context_tool_middleware import ContextToolMiddleware
-from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.modules.context.internal.runtime.context_tool_middleware import ContextToolMiddleware
+from zeekagent.modules.execution.internal.runtime.artifact_tools import read_artifact
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.persistence.artifact_tables import (
+    artifacts as artifact_table,
+)
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 
 def exchange(index, *, name="write_file", path="game.js", args=None, receipt=None):

@@ -119,7 +119,7 @@ Windows 中直接请求 `program="python"`／`"python3"` 使用服务已获准�
 主要入口：
 
 - [任务合同](../../../../CoreService/src/domain/agent_tasks.py)、[冻结执行绑定](../../../../CoreService/src/domain/task_execution.py)。
-- [通用执行器](../../../../CoreService/src/runtime/task_executor.py)、[准入与控制](../../../../CoreService/src/runtime/agent_task_tools.py)。
-- [候选环境](../../../../CoreService/src/runtime/task_workspace.py)、[集中发布](../../../../CoreService/src/runtime/task_publication.py)、[共同 CAS 引擎](../../../../CoreService/src/runtime/change_publication.py)、[逐文件回执](../../../../CoreService/src/runtime/publication_files.py)。
-- [无模型命令检查](../../../../CoreService/src/runtime/command_checks.py)、[模块流水线](../../../../CoreService/src/runtime/module_pipeline.py)、[共享修复预算](../../../../CoreService/src/persistence/repair_budget.py)。
-- [工作流任务完成边界](../../../../CoreService/src/runtime/agent_execution.py)、[任务缓存清理](../../../../CoreService/src/application/task_cache_cleanup.py)。
+- [通用执行器](../../../../CoreService/src/modules/agent/internal/runtime/task_executor.py)、[准入与控制](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_tools.py)。
+- [候选环境](../../../../CoreService/src/modules/agent/internal/runtime/task_workspace.py)、[集中发布](../../../../CoreService/src/modules/agent/internal/runtime/task_publication.py)、[共同 CAS 引擎](../../../../CoreService/src/modules/agent/internal/runtime/change_publication.py)、[逐文件回执](../../../../CoreService/src/modules/agent/internal/runtime/publication_files.py)。
+- [无模型命令检查](../../../../CoreService/src/modules/agent/internal/runtime/command_checks.py)、[模块流水线](../../../../CoreService/src/modules/agent/internal/runtime/module_pipeline.py)、[共享修复预算](../../../../CoreService/src/modules/storage/internal/persistence/repair_budget.py)。
+- [工作流任务完成边界](../../../../CoreService/src/modules/agent/internal/runtime/agent_execution.py)、[任务缓存清理](../../../../CoreService/src/modules/service/internal/application/task_cache_cleanup.py)。

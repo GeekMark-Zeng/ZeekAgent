@@ -11,14 +11,14 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows
 from tests.runtime.test_file_tools import messages, tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.execution_reads import ExecutionReads
-from zeekagent.application.history import HistoryService
-from zeekagent.application.run_collections import RunCollectionService
-from zeekagent.application.run_continuations import RunContinuationService
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import RunInputCreate
+from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 @pytest.mark.parametrize("malformed", ['{"path":"file.txt","text":"invalid\nstring"}', "not-json"])

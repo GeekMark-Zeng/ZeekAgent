@@ -8,7 +8,7 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 
 from zeekagent.domain.errors import ServiceError
-from zeekagent.runtime.delivery_stage import (
+from zeekagent.modules.agent.internal.runtime.delivery_stage import (
     WorkflowStageMiddleware,
     authorize_delivery,
     current_model_stage,

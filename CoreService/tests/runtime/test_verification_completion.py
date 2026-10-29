@@ -9,9 +9,9 @@ from tests.runtime.test_run_continuation import continuation
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from tests.runtime.test_workflow_delivery import reply, text_history, transport, workflow_view
-from zeekagent.application.history import HistoryService
-from zeekagent.application.run_collections import RunCollectionService
-from zeekagent.application.run_continuations import RunContinuationService
+from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 @pytest.mark.parametrize("after_commit", [False, True])

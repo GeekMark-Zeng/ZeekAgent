@@ -8,14 +8,17 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, resolve_file_scope, services
 from tests.runtime.test_file_tools import workspace_session
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.file_mutations import FileMutationCall, FileMutationService
-from zeekagent.application.operations import OperationService
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.integrations.file_writes import FileWrites
-from zeekagent.persistence.blobs import content_digest
-from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.files.internal.integrations.file_writes import FileWrites
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.execution.internal.application.file_mutations import (
+    FileMutationCall,
+    FileMutationService,
+)
+from zeekagent.modules.execution.internal.application.operations import OperationService
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 
 @pytest.mark.parametrize("changed_request", [False, True])

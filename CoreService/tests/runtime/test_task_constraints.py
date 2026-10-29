@@ -216,10 +216,12 @@ async def test_directory_scope_enforces_exclusions_even_when_intent_is_disabled(
 
 
 async def answer_scope_question(runs, driver, run, text):
-    from zeekagent.application.run_collections import RunCollectionService
-    from zeekagent.application.run_continuations import RunContinuationService
-    from zeekagent.application.run_inputs import RunInputService
     from zeekagent.domain.runs import RunInputCreate
+    from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
+    from zeekagent.modules.agent.internal.application.run_continuations import (
+        RunContinuationService,
+    )
+    from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
     questions = await RunCollectionService(runs.database).page(
         run.id,
@@ -350,9 +352,9 @@ async def test_directory_exclusion_cannot_be_misclassified_as_one_file(execution
 async def test_tighten_and_release_preserve_progress_without_replaying_effects(execution, tmp_path):
     from tests.runtime.test_driver import accept
     from tests.runtime.test_file_mutations import effect_rows
-    from zeekagent.application.run_inputs import RunInputService
     from zeekagent.domain.runs import RunInputCreate
-    from zeekagent.persistence.task_constraints import read_scope, scope_id
+    from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+    from zeekagent.modules.storage.internal.persistence.task_constraints import read_scope, scope_id
 
     runs, driver, *_ = execution
     root = tmp_path / "project"

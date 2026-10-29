@@ -1,7 +1,7 @@
 """Quoted segments preserve exact source membership and all input characters."""
 
 from zeekagent.domain.contexts import ContextSource
-from zeekagent.runtime.summary_chunks import SummaryChunk, summary_chunks
+from zeekagent.modules.contracts.internal.runtime.summary_chunks import SummaryChunk, summary_chunks
 
 
 def test_split_and_combine_summary_segments_preserves_exact_source_membership():

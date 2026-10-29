@@ -13,9 +13,13 @@ from tests.integrations.test_models import chat_stream, key_reference
 from tests.integrations.test_models import credentials as credentials
 from tests.runtime.test_file_tools import tool_stream
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.integrations.provider_clients import provider_clients
-from zeekagent.integrations.sdk_discovery import discover_sdk_models
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.provider_clients import (
+    provider_clients,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_discovery import (
+    discover_sdk_models,
+)
 
 pytestmark = pytest.mark.parametrize("common_sdk", ["chatwatsonx"], indirect=True)
 

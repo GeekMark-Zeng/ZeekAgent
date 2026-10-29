@@ -11,21 +11,24 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import architecture
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from tests.runtime.test_task_cache_paths import directory_link
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.blob_retention import BlobRetention
-from zeekagent.application.maintenance import retain_events
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.task_cache_retention import TaskCacheRetention
 from zeekagent.domain.resources import WorkspaceCreate
-from zeekagent.persistence.agent_task_leases import TaskLeaseStore
-from zeekagent.persistence.blobs import content_digest
-from zeekagent.persistence.event_log import EventLog
-from zeekagent.persistence.file_ownership import settle_files
-from zeekagent.persistence.operation_tables import operations
-from zeekagent.persistence.workspace_git import CaptureControl
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.runtime.task_publication import freeze_delivery, publish_task_changes
-from zeekagent.runtime.task_workspace import prepare_task_workspace
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.task_publication import (
+    freeze_delivery,
+    publish_task_changes,
+)
+from zeekagent.modules.agent.internal.runtime.task_workspace import prepare_task_workspace
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.service.internal.application.blob_retention import BlobRetention
+from zeekagent.modules.service.internal.application.maintenance import retain_events
+from zeekagent.modules.service.internal.application.task_cache_retention import TaskCacheRetention
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog
+from zeekagent.modules.storage.internal.persistence.file_ownership import settle_files
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 
 
 async def cache(pipeline, owner="a", *, status="failed", published=False, close=True):

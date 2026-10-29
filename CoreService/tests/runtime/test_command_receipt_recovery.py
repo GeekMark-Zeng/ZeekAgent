@@ -6,14 +6,14 @@ from sqlalchemy import delete, select, update
 from tests.runtime.test_command_publication import publication as publication
 from tests.runtime.test_command_publication import publish
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.operations import save_operation
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.operations import OperationResolution
 from zeekagent.domain.resources import WorkspaceCreate
-from zeekagent.persistence.artifact_tables import artifacts
-from zeekagent.persistence.operation_tables import retention_pins
-from zeekagent.persistence.working_copy_tables import file_snapshots
+from zeekagent.modules.execution.internal.application.operations import save_operation
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
 
 @pytest.fixture

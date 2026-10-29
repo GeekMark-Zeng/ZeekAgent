@@ -4,8 +4,8 @@ from tests.api.contracts import assert_design_schema
 from tests.api.test_run_execution import wait_status
 from tests.api.test_session_starts import body
 from tests.api.test_session_starts import start_service as start_service
-from zeekagent.application.contexts import ContextService
 from zeekagent.domain.runs import Usage
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 async def test_context_history_pages_and_returns_later_updates(start_service):

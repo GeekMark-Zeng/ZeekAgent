@@ -14,9 +14,11 @@ from tests.integrations.test_models import credentials as credentials
 from tests.integrations.test_models import key_reference
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.integrations.provider_clients import provider_clients
-from zeekagent.runtime.policy import ModelTargetPolicy
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.provider_clients import (
+    provider_clients,
+)
+from zeekagent.modules.execution.internal.runtime.policy import ModelTargetPolicy
 
 
 def cloudflare_definition():

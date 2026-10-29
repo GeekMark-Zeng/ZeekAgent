@@ -17,11 +17,11 @@ from starlette.responses import JSONResponse, Response
 from tests.persistence.test_credentials import MemoryVault
 from tests.persistence.test_credentials import database as database
 from tests.persistence.test_credentials import service as service
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.mcp import HttpConnectionConfig
-from zeekagent.integrations.mcp_session import McpSession
-from zeekagent.integrations.mcp_transports import native_client
+from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_session import McpSession
+from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_transports import native_client
+from zeekagent.modules.service.bootstrap import create_app
 
 
 class LocalServer(uvicorn.Server):

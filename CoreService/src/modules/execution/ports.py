@@ -1,0 +1,11 @@
+"""Read-only host interfaces required by execution gates."""
+
+from typing import Protocol
+
+from zeekagent.domain.runs import Run
+
+
+class RunReader(Protocol):
+    async def get(self, run_id: str) -> Run: ...
+
+    async def has_workflow_in_progress(self, run: Run) -> bool: ...

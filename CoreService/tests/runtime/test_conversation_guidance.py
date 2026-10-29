@@ -5,7 +5,9 @@ from langchain.agents.middleware import ModelRequest, ModelResponse
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from zeekagent.runtime.conversation_guidance import ConversationGuidanceMiddleware
+from zeekagent.modules.agent.internal.runtime.conversation_guidance import (
+    ConversationGuidanceMiddleware,
+)
 
 
 async def test_stage_guidance_does_not_invent_an_english_user_message():

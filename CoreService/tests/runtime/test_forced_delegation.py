@@ -11,16 +11,16 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import invocation_records, transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from zeekagent.application.agents import AgentService
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.history import HistoryService
-from zeekagent.application.run_inputs import RunInputService
-from zeekagent.configuration.agent_mentions import visible_mentions
 from zeekagent.domain.agents import AgentCreate
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import RunInputCreate, TurnCreate
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.execution.internal.configuration.agent_mentions import visible_mentions
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 def template_transport(execution, respond):
@@ -369,7 +369,9 @@ async def test_required_images_are_not_silently_omitted_for_a_specialist(executi
     await driver.execute(await runs.claim("unsupported"))
     assert (await runs.get(accepted.body["run_id"])).status == "waiting_input"
     assert all(request["model"] != "restricted-image-model" for request in agent_requests(requests))
-    from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+    from zeekagent.modules.storage.internal.persistence.agent_task_repository import (
+        AgentTaskRepository,
+    )
 
     run = await runs.get(accepted.body["run_id"])
     task = (await AgentTaskRepository(runs.database, run.development_id).list())[0]
@@ -396,7 +398,7 @@ def test_question_answer_cannot_silently_request_a_new_specialist():
 
 async def test_specialist_image_expansion_obeys_the_projection_byte_limit(execution):
     from zeekagent.domain.resources import InputImageBlock
-    from zeekagent.runtime.task_images import image_blocks
+    from zeekagent.modules.agent.internal.runtime.task_images import image_blocks
 
     runs, driver, session, requests, *_ = execution
     artifacts = ArtifactService(runs.database, driver.settings)

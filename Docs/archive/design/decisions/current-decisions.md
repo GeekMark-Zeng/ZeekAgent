@@ -57,7 +57,7 @@ reviewed: 2026-10-18
 
 ## 存储、交互和项目维护决定
 
-当前数据库格式为 `current-8`，见[格式入口](../../../../CoreService/src/persistence/database_schema.py)。不考虑发布前旧数据/工具版本兼容；不自动迁移非当前数据库。此前用户授权删除旧开发数据的操作是日期限定维护，不是产品自动删数据规则，见[启动与清理记录](../../verification/shared/2026-10-12-service-startup.md)。删除 Plan 时曾经用户确认完整保留备份并初始化 current-4 空开发目录，见[当时验证](../../verification/core-service/plan-mode-removal-2026-10-13.md)；之后的任务约束引入 current-5；2026-10-16 移除累计运行时限的续时字段后改为 current-6。模块流水线在现有开发快照中保存状态。2026-10-18 通用任务的冻结绑定及合同改为 current-7；用户选择独立 current-7 profile，完整保留原 current-6 目录，不迁移旧运行或 Provider。
+当前数据库格式为 `current-8`，见[格式入口](../../../../CoreService/src/modules/storage/internal/persistence/database_schema.py)。不考虑发布前旧数据/工具版本兼容；不自动迁移非当前数据库。此前用户授权删除旧开发数据的操作是日期限定维护，不是产品自动删数据规则，见[启动与清理记录](../../verification/shared/2026-10-12-service-startup.md)。删除 Plan 时曾经用户确认完整保留备份并初始化 current-4 空开发目录，见[当时验证](../../verification/core-service/plan-mode-removal-2026-10-13.md)；之后的任务约束引入 current-5；2026-10-16 移除累计运行时限的续时字段后改为 current-6。模块流水线在现有开发快照中保存状态。2026-10-18 通用任务的冻结绑定及合同改为 current-7；用户选择独立 current-7 profile，完整保留原 current-6 目录，不迁移旧运行或 Provider。
 
 用户随后明确取消专用 profile 启动方式，授权不备份旧开发库、直接初始化默认 `core-dev` 为 current-7。正常入口使用默认数据目录，测试 profile 仅按需使用；该开发维护授权不改变产品拒绝旧格式和禁止隐式清库的规则。切换和全量回归见[验收记录](../../verification/core-service/current7-default-full-regression-2026-10-18.md)。
 
@@ -77,4 +77,4 @@ reviewed: 2026-10-18
 
 - [原始需求](../requirements/pre-design.md)、[需求ID覆盖](../requirements/requirements-coverage.md)、[最初技术讨论](../../history/design/technical-stack-initial.md)。
 - [服务实施记录](../../history/core-service/implementation.md)、[客户端实施记录](../../history/studio-client/implementation.md)、[跨项目时间线](../../history/TIMELINE.md)。
-- 关键当前代码：[Agent定义](../../../../CoreService/src/builtin/agents.py)、[任务身份](../../../../CoreService/src/domain/developments.py)、[归属](../../../../CoreService/src/persistence/file_ownership.py)、交接事务（旧引用 `../../../CoreService/src/application/mode_handoff_commit.py`，本次已移除）、原负责人恢复（旧引用 `../../../CoreService/src/runtime/build_mode_transition.py`，本次已移除）。
+- 关键当前代码：[Agent定义](../../../../CoreService/src/builtin/agents.py)、[任务身份](../../../../CoreService/src/domain/developments.py)、[归属](../../../../CoreService/src/modules/storage/internal/persistence/file_ownership.py)、交接事务（旧引用 `../../../CoreService/src/application/mode_handoff_commit.py`，本次已移除）、原负责人恢复（旧引用 `../../../CoreService/src/runtime/build_mode_transition.py`，本次已移除）。

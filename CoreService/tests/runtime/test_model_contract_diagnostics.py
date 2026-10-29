@@ -19,8 +19,8 @@ from tests.runtime.test_graph_stream import observed as observed
 from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_verification_graph import report
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.runtime.structured_output import StructuredOutputFormat
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.execution.internal.runtime.structured_output import StructuredOutputFormat
 
 
 @pytest.mark.parametrize("protocol", ["openai_chat", "openai_responses"])

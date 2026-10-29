@@ -5,12 +5,12 @@ import pytest
 from tests.api.contracts import assert_design_schema
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.run_inputs import RunInputService
-from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import UserInput
 from zeekagent.domain.runs import RunCancel, RunInputCreate
-from zeekagent.persistence.event_log import EventLog, EventScope
+from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
 
 
 async def test_stop_accepts_older_version_in_the_same_generation(execution):

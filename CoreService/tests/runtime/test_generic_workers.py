@@ -11,7 +11,7 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 
 
 async def test_generic_analysis_runs_without_catalog_subagents(execution, tmp_path):
@@ -148,8 +148,8 @@ async def test_implementation_does_not_publish_before_explicit_acceptance(execut
     assert (await repository.list())[0].status == "accepted"
     assert "write_file" in child_tools
     assert "publish_module_delivery" not in child_tools
-    from zeekagent.persistence.blobs import content_digest
-    from zeekagent.persistence.file_ownership import records
+    from zeekagent.modules.storage.internal.persistence.blobs import content_digest
+    from zeekagent.modules.storage.internal.persistence.file_ownership import records
 
     async with runs.database.engine.connect() as connection:
         ownership = await records(connection, accepted.development_id, root)
@@ -161,7 +161,7 @@ async def test_missing_candidate_cache_rebuilds_confirmed_edits_on_the_original_
 ):
     from sqlalchemy import select
 
-    from zeekagent.persistence.operation_tables import operations
+    from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 
     runs, driver, *_ = execution
     root = tmp_path / "project"
@@ -323,11 +323,11 @@ async def test_main_can_acknowledge_a_blocked_readonly_task_without_a_workspace(
 async def test_active_task_keeps_its_frozen_template_model_after_the_template_changes(execution):
     from tests.runtime.background_runs import finish_background_run
     from tests.runtime.task_responses import settle_tasks
-    from zeekagent.application.agents import AgentService
-    from zeekagent.application.providers import ProviderService
     from zeekagent.domain.agents import AgentCreate, AgentPatch
     from zeekagent.domain.errors import ServiceError
     from zeekagent.domain.providers import ProviderCreate
+    from zeekagent.modules.agent.internal.application.agents import AgentService
+    from zeekagent.modules.execution.internal.application.providers import ProviderService
 
     runs, driver, session, _, _, document = execution
     providers = ProviderService(runs.database, driver.settings, driver.credentials)

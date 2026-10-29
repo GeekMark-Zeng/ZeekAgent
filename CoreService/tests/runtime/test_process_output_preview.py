@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from zeekagent.runtime.process_tools import process_summary
+from zeekagent.modules.agent.internal.runtime.process_tools import process_summary
 
 
 @pytest.mark.parametrize("limit", [2048, None])

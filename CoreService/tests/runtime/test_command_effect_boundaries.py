@@ -8,17 +8,22 @@ from tests.runtime.test_command_publication import publication as publication
 from tests.runtime.test_command_publication import publish
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_validation_parallelism import active_validation
-from zeekagent.application.file_mutations import (
+from zeekagent.domain.errors import ServiceError
+from zeekagent.modules.capabilities.files.internal.integrations.file_writes import FileWrites
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_capture import (
+    StableCapture,
+)
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.execution.internal.application.file_mutations import (
     FileMutationCall,
     FileMutationService,
     mutated_paths,
 )
-from zeekagent.domain.errors import ServiceError
-from zeekagent.integrations.file_writes import FileWrites
-from zeekagent.persistence.fork_anchors import invalidate_snapshot, snapshot_epoch
-from zeekagent.persistence.operation_tables import operations
-from zeekagent.persistence.workspace_capture import StableCapture
-from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.modules.storage.internal.persistence.fork_anchors import (
+    invalidate_snapshot,
+    snapshot_epoch,
+)
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 
 
 async def test_published_ignored_source_file_remains_in_future_workspace_captures(publication):

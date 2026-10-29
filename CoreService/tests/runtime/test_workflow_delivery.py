@@ -15,9 +15,9 @@ from tests.runtime.test_replays import create_replay, replay_service
 from tests.runtime.test_run_continuation import continuation
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.history import HistoryService
-from zeekagent.application.run_continuations import RunContinuationService
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 def reply(text):
@@ -200,7 +200,7 @@ async def test_tool_accompanying_progress_is_published_once_with_its_actual_tool
 async def test_checkpoint_resume_does_not_regenerate_or_duplicate_the_saved_reply(
     execution, tmp_path, monkeypatch, after_commit
 ):
-    from zeekagent.runtime import agent_execution
+    from zeekagent.modules.agent.internal.runtime import agent_execution as agent_execution
 
     session = await configure(execution, tmp_path, checks=[])
     original = agent_execution.publish_saved_reply

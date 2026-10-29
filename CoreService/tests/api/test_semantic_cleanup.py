@@ -8,9 +8,9 @@ from langgraph.store.sqlite import AsyncSqliteStore
 
 from tests.api.test_memories import remember, search
 from tests.api.test_semantic_memories import semantic as semantic
-from zeekagent.application.semantic_cleanup import prune_projections
-from zeekagent.application.semantic_memory import index_signature
 from zeekagent.domain.serialization import content_digest
+from zeekagent.modules.memory.internal.application.semantic_memory import index_signature
+from zeekagent.modules.storage.internal.application.semantic_cleanup import prune_projections
 
 
 @pytest.mark.parametrize("change", ["delete", "edit", "supersede", "provider"])

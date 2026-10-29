@@ -1,6 +1,6 @@
 """Only complete model observations support unchanged-source review reuse."""
 
-from zeekagent.runtime.review_sources import observed_sources
+from zeekagent.modules.agent.internal.runtime.review_sources import observed_sources
 
 
 def observation(*, diagnostics=(), kind="observed"):

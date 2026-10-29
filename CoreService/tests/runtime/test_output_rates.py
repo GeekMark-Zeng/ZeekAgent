@@ -13,14 +13,17 @@ from tests.api.test_events import seed_run
 from tests.integrations.test_models import STREAMS, binding
 from tests.runtime.test_graph_stream import execute
 from tests.runtime.test_graph_stream import observed as observed
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.output_rates import OutputRateService
 from zeekagent.domain.output_rates import ModelOutputPerformance
 from zeekagent.domain.runs import RunCancel, TurnCreate
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.persistence.transactions import Database
-from zeekagent.runtime.model_observer import ModelObserver
-from zeekagent.runtime.output_measurement import OutputMeasurements, output_measurements
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.execution.internal.application.output_rates import OutputRateService
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.execution.internal.runtime.output_measurement import (
+    OutputMeasurements,
+    output_measurements,
+)
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
 def delta(value, index=0, kind="text-delta"):

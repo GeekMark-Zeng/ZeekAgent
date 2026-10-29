@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from zeekagent.runtime.cleanup import complete_cleanup
+from zeekagent.modules.contracts.internal.runtime.cleanup import complete_cleanup
 
 
 async def test_repeated_cancellation_waits_for_cleanup_and_preserves_cancellation():

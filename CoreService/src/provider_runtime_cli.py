@@ -11,8 +11,11 @@ from pathlib import Path
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ServiceError
-from zeekagent.integrations.sdk_environments import SDKEnvironments, SDKRuntimePlan
-from zeekagent.integrations.sdk_resolution import SDKResolver
+from zeekagent.modules.capabilities.models.api.sdk_environments import (
+    SDKEnvironments,
+    SDKRuntimePlan,
+)
+from zeekagent.modules.capabilities.models.api.sdk_resolution import SDKResolver
 from zeekagent.sdk_catalog import SDK_ADAPTERS
 
 

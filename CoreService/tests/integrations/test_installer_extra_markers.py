@@ -10,7 +10,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from zeekagent.domain.installations import InstallationSettings, PluginRequirements
-from zeekagent.integrations.package_installation import (
+from zeekagent.modules.capabilities.processes.internal.integrations.package_installation import (
     environment_python,
     prepare_dependency_environment,
 )

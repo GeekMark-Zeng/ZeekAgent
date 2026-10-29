@@ -16,20 +16,20 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_run_continuation import continuation
-from zeekagent.api.app import create_app
-from zeekagent.application.database_maintenance import DatabaseMaintenance
-from zeekagent.application.grants import GrantService
-from zeekagent.application.history import HistoryService
-from zeekagent.application.run_collections import RunCollectionService
-from zeekagent.application.run_continuations import RunContinuationService
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.config import AppSettings
 from zeekagent.domain.approvals import ApprovalDecision
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import JobResume
 from zeekagent.domain.runs import RunInputCreate, TurnCreate
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.persistence.event_log import EventScope
+from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.execution.internal.application.grants import GrantService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.service.internal.application.database_maintenance import DatabaseMaintenance
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 
 
 async def restore_and_activate(settings):

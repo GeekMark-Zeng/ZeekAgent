@@ -1,0 +1,51 @@
+# Cross-module calls use api/ or a consumer-owned port. Only service assembly uses bootstrap.
+# These are in-process dependency rules, not a replacement for runtime authorization.
+[modules]
+agent = ["context", "memory", "execution", "capabilities", "storage", "contracts"]
+context = ["memory", "execution", "capabilities", "storage", "contracts"]
+memory = ["execution", "capabilities", "storage", "contracts"]
+execution = ["capabilities", "storage", "contracts"]
+capabilities = ["contracts"]
+storage = ["capabilities", "contracts"]
+service = ["agent", "context", "memory", "execution", "capabilities", "storage", "contracts"]
+contracts = []
+
+[tests]
+agent = [
+    "tests/runtime/test_zeek_agent.py", "tests/runtime/test_delivery_stage.py",
+    "tests/runtime/test_agent_task_coordinator.py",
+]
+context = [
+    "tests/runtime/test_context.py", "tests/api/test_session_context_window.py",
+    "tests/runtime/test_context_provenance.py",
+]
+memory = [
+    "tests/api/test_memories.py", "tests/api/test_memory_replacements.py",
+    "tests/api/test_memory_retrieval.py", "tests/modules/test_memory_port.py",
+]
+execution = [
+    "tests/security", "tests/runtime/test_invalid_tool_recovery.py", "tests/api/test_operations.py",
+]
+capabilities = [
+    "tests/integrations/test_models.py", "tests/integrations/test_file_reads.py",
+    "tests/integrations/test_native_browser_sdk.py",
+]
+"capabilities.models" = [
+    "tests/integrations/test_models.py", "tests/modules/test_credential_port.py",
+]
+"capabilities.browser" = ["tests/integrations/test_native_browser_sdk.py"]
+"capabilities.mcp" = [
+    "tests/integrations/test_mcp_session.py", "tests/integrations/test_mcp_transports.py",
+    "tests/integrations/test_mcp_notifications.py",
+]
+"capabilities.web" = [
+    "tests/integrations/test_web_transport.py", "tests/integrations/test_web_search.py",
+]
+"capabilities.files" = ["tests/integrations/test_file_reads.py"]
+"capabilities.processes" = ["tests/integrations/test_native_process.py"]
+storage = ["tests/persistence"]
+service = [
+    "tests/api/test_service.py", "tests/api/test_field_contracts.py",
+    "tests/modules/test_desktop_entrypoints.py",
+]
+contracts = ["tests/modules", "tests/domain"]

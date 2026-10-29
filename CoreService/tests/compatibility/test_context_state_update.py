@@ -6,7 +6,7 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
-from zeekagent.runtime.context_state_update import replace_model_context
+from zeekagent.modules.context.internal.runtime.context_state_update import replace_model_context
 
 
 class ReplacePrefix(AgentMiddleware):

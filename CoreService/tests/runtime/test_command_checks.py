@@ -10,15 +10,17 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from zeekagent.integrations.native_process import ProcessResult
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    ProcessResult,
+)
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 
 
 @pytest.mark.parametrize("exit_code", [0, 1])
 async def test_configured_command_check_never_calls_a_model(
     execution, tmp_path, monkeypatch, exit_code
 ):
-    import zeekagent.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.runtime.validation_tools as module
 
     runs, driver, _, requests, path, document = execution
     driver.settings.working_copies.include = ["file.txt", "guide.md"]

@@ -14,15 +14,15 @@ from fastapi import FastAPI
 from sqlalchemy.exc import SAWarning
 
 from tests.api.contracts import assert_design_schema
-from zeekagent.api.app import create_app
-from zeekagent.application.history import HistoryService
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.config import AppSettings, EventSettings
 from zeekagent.domain.resources import ContentBlock, SessionCreate, UserInput
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.domain.serialization import utc_now
-from zeekagent.persistence.event_log import EventScope
+from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 
 
 @pytest.fixture

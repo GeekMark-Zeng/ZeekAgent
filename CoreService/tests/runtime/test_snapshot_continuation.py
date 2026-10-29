@@ -15,11 +15,11 @@ from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_native_approvals import decide
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
-from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.config import AppSettings
 from zeekagent.domain.serialization import utc_now
-from zeekagent.persistence.event_log import EventScope
+from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 
 
 @asynccontextmanager

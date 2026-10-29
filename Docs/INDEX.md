@@ -16,7 +16,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 文档中心](README.md) | current | 2026-10-28 | 188cc72e8874 |
-| [ZeekAgent 当前文档入口](START_HERE.md) | current | 2026-10-29 | 121b8c50f9d7 |
+| [ZeekAgent 当前文档入口](START_HERE.md) | current | 2026-10-29 | 870a52f5f7cd |
 | [文档目录与维护规则](STRUCTURE.md) | current | 2026-10-28 | c73e76b853d2 |
 
 ## design/architecture
@@ -24,10 +24,10 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-10-28 | f8f3e828a55f |
-| [CoreService 模块边界与通信约定草案](design/architecture/core-service-modules.md) | planned | 2026-10-29 | 1f5f066493d4 |
+| [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-10-29 | 00f6418ba754 |
 | [当前客户端架构](design/architecture/studio-client.md) | current | 2026-10-28 | 9005745939c8 |
-| [当前系统架构](design/architecture/system.md) | current | 2026-10-28 | 82bd676cd852 |
-| [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-10-28 | b172cd4099cc |
+| [当前系统架构](design/architecture/system.md) | current | 2026-10-29 | 18ffc7b0821c |
+| [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-10-28 | d66a1b6a9ca3 |
 
 ## design/studio-client
 
@@ -39,9 +39,9 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-10-28 | e63bc356a144 |
+| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-10-29 | 01a9c6f7ca60 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
-| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-28 | 8d29fc70dae8 |
+| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-28 | 949e21666bb5 |
 | [Studio 使用指南](guides/studio-client.md) | current | 2026-10-28 | da931a317cde |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-10-28 | 5e553ac3d67f |
 
@@ -55,17 +55,17 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-28 | 819f90a7cdab |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-28 | f2bb36a2e6ef |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-29 | 28a85ccdde96 |
-| [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-10-28 | 662ab0d2281b |
-| [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-28 | 836c6897f553 |
+| [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-10-28 | 544a48163c08 |
+| [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-28 | ff035ef93b38 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-29 | a7a1c6117bea |
-| [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-10-28 | 07e683c437aa |
-| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-28 | bb0982c7364c |
+| [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-10-28 | 5bd4402e37a9 |
+| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-28 | b924c5f981e3 |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-28 | 4e0de6a37c7a |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-10-28 | f5eb54d26c50 |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-29 | 9f865f0fe4ed |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-29 | 02f37889d0a7 |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-28 | 9b1be4ff0f2c |
 | [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-10-28 | 36e79b22e6e2 |
-| [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 17a0f4eefbed |
+| [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 4eb2eb97e123 |
 | [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-28 | 946840aa282e |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-10-22 | a5694fc24721 |
 | [自动任务归属与极低置信度确认](implementation/core-service/task-relationship-routing.md) | current | 2026-10-28 | 600d5b61685b |
@@ -91,8 +91,8 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [当前服务与执行能力](overview/current-capabilities.md) | current | 2026-10-28 | ec878ff8d58e |
-| [项目结构与模块职责](overview/project-structure.md) | current | 2026-10-28 | 07bf28b44ae6 |
+| [当前服务与执行能力](overview/current-capabilities.md) | current | 2026-10-28 | cefca64eec0d |
+| [项目结构与模块职责](overview/project-structure.md) | current | 2026-10-29 | 2380fba1a2d4 |
 | [当前客户端能力](overview/studio-capabilities.md) | current | 2026-10-28 | 35a451f2443e |
 
 ## reference

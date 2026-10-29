@@ -11,18 +11,18 @@ from pydantic import SecretStr
 from sqlalchemy import select, update
 
 from tests.api.contracts import assert_design_schema
-from zeekagent.application.credentials import CredentialService
-from zeekagent.application.resources import ResourceService
 from zeekagent.config import AppSettings
 from zeekagent.domain.configuration import WriteScope
 from zeekagent.domain.credentials import EnvironmentCredentialCreate, KeyringCredentialCreate
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import WorkspaceCreate
-from zeekagent.persistence import tables
-from zeekagent.persistence.connections import Connections
-from zeekagent.persistence.credential_tables import credentials
-from zeekagent.persistence.transactions import Database
-from zeekagent.security.keyring import SystemKeyVault, unavailable
+from zeekagent.modules.execution.internal.application.credentials import CredentialService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.security.keyring import SystemKeyVault, unavailable
+from zeekagent.modules.storage.internal.persistence import tables as tables
+from zeekagent.modules.storage.internal.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence.credential_tables import credentials
+from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
 class MemoryVault:

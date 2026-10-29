@@ -6,7 +6,7 @@ import pytest
 
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_validation_reuse import validation_run
-from zeekagent.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 
 
 @pytest.mark.parametrize("large", [False, True])
@@ -20,7 +20,9 @@ async def test_receipt_catalog_retains_the_complete_result_without_another_execu
     ((identifier, candidate),) = candidates.items()
     assert candidate["arguments"]["command"] == command
 
-    from zeekagent.runtime.verification_handoff import receipt_catalog_context
+    from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+        receipt_catalog_context,
+    )
 
     artifact_inputs = set()
     context = await receipt_catalog_context(parent, candidates, artifact_inputs=artifact_inputs)
@@ -62,8 +64,10 @@ async def test_reusable_receipt_inputs_include_registered_browser_outputs_only(
     from sqlalchemy import insert
 
     from zeekagent.domain.artifacts import ArtifactUploadMetadata
-    from zeekagent.persistence.operation_tables import retention_pins
-    from zeekagent.runtime.task_artifact_scope import receipt_artifact_inputs
+    from zeekagent.modules.execution.internal.runtime.task_artifact_scope import (
+        receipt_artifact_inputs,
+    )
+    from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
     parent, snapshot = await validation_run(execution, tmp_path, monkeypatch, command="check")
     candidates = await reusable_processes(parent, snapshot)

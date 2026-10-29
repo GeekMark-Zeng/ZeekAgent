@@ -8,14 +8,16 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import install_transport, workspace_session
 from tests.runtime.test_shell_tools import approve
-from zeekagent.application.agents import AgentService
-from zeekagent.application.approvals import ApprovalService
-from zeekagent.application.memories import MemoryService
-from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.domain.agents import AgentCreate
 from zeekagent.domain.approvals import ApprovalDecision
 from zeekagent.domain.sandbox import SandboxSettings
-from zeekagent.integrations.native_process import ProcessResult
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    ProcessResult,
+)
+from zeekagent.modules.execution.internal.application.approvals import ApprovalService
+from zeekagent.modules.memory.internal.application.memories import MemoryService
 
 
 @pytest.mark.parametrize(
@@ -45,9 +47,12 @@ async def test_isolated_shell_network_scope_is_reviewed_before_process_start(
         await kwargs["started"](-1)
         return ProcessResult(0, "completed", b"authorized network", b"")
 
-    monkeypatch.setattr("zeekagent.runtime.shell_tools.probe_image", lambda _: None)
     monkeypatch.setattr(
-        "zeekagent.integrations.container_process.ContainerExecutor.run", run_container
+        "zeekagent.modules.agent.internal.runtime.shell_tools.probe_image", lambda _: None
+    )
+    monkeypatch.setattr(
+        "zeekagent.modules.capabilities.processes.internal.integrations.container_process.ContainerExecutor.run",
+        run_container,
     )
     requests = install_transport(
         execution,

@@ -13,10 +13,12 @@ import pytest
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import binding, chat_stream
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
-from zeekagent.integrations.process_flags import creation_flags
-from zeekagent.persistence.connections import Connections
+from zeekagent.modules.capabilities.processes.internal.integrations.process_flags import (
+    creation_flags,
+)
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.storage.internal.persistence.connections import Connections
 
 PROJECT = Path(__file__).resolve().parents[2]
 CHILD = r"""
@@ -26,7 +28,7 @@ import httpx, httpx2
 from tests.session_seeds import seed_session
 from tests.integrations.test_models import event
 from tests.runtime.test_file_tools import tool_stream
-from zeekagent.api.app import create_app
+from zeekagent.modules.service.bootstrap import create_app
 from zeekagent.config import AppSettings
 
 mode = sys.argv[2]
@@ -166,8 +168,10 @@ asyncio.run(main())
 @pytest.mark.parametrize("mode", ["stream", "question", "expired", "delegate"])
 async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_path, mode):
     definition = binding("openai_chat").provider.model_dump(mode="json")
+    # This model fixture tests crash recovery, not compression or summary formatting.
+    # Keep room for the actual tool catalog, bundled skills and recovered task receipts.
     definition["model_profiles"][0]["context_window_tokens"] = (
-        16384 + definition["model_profiles"][0]["max_output_tokens"]
+        32768 + definition["model_profiles"][0]["max_output_tokens"]
     )
     (tmp_path / "config.yaml").write_text(
         json.dumps(
@@ -194,7 +198,7 @@ async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_
             async with connections.business.engine.connect() as connection:
                 from sqlalchemy import select
 
-                from zeekagent.persistence.run_tables import runs
+                from zeekagent.modules.storage.internal.persistence.run_tables import runs
 
                 snapshot = await connection.scalar(
                     select(runs.c.snapshot_json).where(runs.c.id == identity["run_id"])
@@ -212,7 +216,9 @@ async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_
             payload["messages"][0]
         ):
             from tests.runtime.test_file_tools import tool_stream
-            from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+            from zeekagent.modules.storage.internal.persistence.agent_task_repository import (
+                AgentTaskRepository,
+            )
 
             current = await app.state.runs.get(identity["run_id"])
             (task,) = await AgentTaskRepository(

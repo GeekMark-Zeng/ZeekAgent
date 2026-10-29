@@ -14,9 +14,9 @@ from zeekagent.domain.settings import (
     SettingsPatch,
     WorkspaceConfigurationPatch,
 )
-from zeekagent.persistence.conversation_tables import sessions
-from zeekagent.persistence.development_tables import development_executions
-from zeekagent.persistence.tables import metadata
+from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions
+from zeekagent.modules.storage.internal.persistence.development_tables import development_executions
+from zeekagent.modules.storage.internal.persistence.tables import metadata
 
 
 def test_only_main_agent_keeps_adaptive_delegation_and_module_delivery_tools():

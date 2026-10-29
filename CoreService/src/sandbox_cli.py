@@ -4,7 +4,10 @@ import argparse
 import json
 
 from zeekagent.domain.sandbox import SandboxSettings
-from zeekagent.integrations.container_engine import connect_engine, engine_endpoint
+from zeekagent.modules.capabilities.processes.api.container_engine import (
+    connect_engine,
+    engine_endpoint,
+)
 
 
 def main() -> None:

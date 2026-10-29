@@ -6,9 +6,9 @@ from tests.persistence.test_configuration_mutations import finalize
 from tests.persistence.test_configuration_mutations import journal as journal
 from tests.persistence.test_transactions import connections as connections
 from tests.persistence.test_transactions import database as database
-from zeekagent.configuration.atomic_file import bytes_digest
-from zeekagent.configuration.resource_files import resource_path
 from zeekagent.domain.errors import ServiceError
+from zeekagent.modules.capabilities.files.internal.configuration.atomic_file import bytes_digest
+from zeekagent.modules.capabilities.files.internal.configuration.resource_files import resource_path
 
 
 async def test_resource_delete_replays_without_removing_replacement_content(journal, tmp_path):

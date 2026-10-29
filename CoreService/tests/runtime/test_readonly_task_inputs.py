@@ -9,18 +9,18 @@ import pytest
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import architecture
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
-from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.persistence.development_files import reserve_paths
-from zeekagent.runtime.agent_task_tools import AgentTaskTools
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.runtime.task_file_policy import task_baseline
-from zeekagent.runtime.task_publication import (
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.task_file_policy import task_baseline
+from zeekagent.modules.agent.internal.runtime.task_publication import (
     freeze_delivery,
     publish_task_changes,
     snapshot_reference,
 )
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
+from zeekagent.modules.storage.internal.persistence.development_files import reserve_paths
 
 
 @pytest.mark.parametrize("action", ["start", "resume"])

@@ -7,8 +7,12 @@ from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
 from tests.integrations.test_common_sdk_models import selected_sdk
 from tests.integrations.test_models import credentials as credentials
 from zeekagent.domain.errors import ServiceError
-from zeekagent.integrations.provider_clients import provider_clients
-from zeekagent.integrations.sdk_discovery import discover_sdk_models
+from zeekagent.modules.capabilities.models.internal.integrations.provider_clients import (
+    provider_clients,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_discovery import (
+    discover_sdk_models,
+)
 
 pytestmark = pytest.mark.parametrize("common_sdk", ["chatseekrflow"], indirect=True)
 

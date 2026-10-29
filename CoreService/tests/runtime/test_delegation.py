@@ -6,10 +6,10 @@ import httpx2
 from sqlalchemy import select
 
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.agents import AgentService
 from zeekagent.domain.agents import AgentCreate
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.persistence.execution_tables import invocations
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
 
 
 async def invocation_records(runs, run_id):

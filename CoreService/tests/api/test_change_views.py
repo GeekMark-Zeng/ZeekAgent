@@ -16,7 +16,7 @@ from zeekagent.domain.operations import Operation
 from zeekagent.domain.resources import UserInput
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.domain.serialization import utc_now
-from zeekagent.persistence.operation_tables import operations
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 
 
 async def register(client, root):
@@ -314,9 +314,9 @@ async def test_candidate_writes_do_not_break_the_official_publication_line_count
 async def test_legacy_delivery_line_counts_repair_only_the_unchanged_confirmed_endpoints(
     app, client, tmp_path, boundary
 ):
-    from zeekagent.application.artifacts import ArtifactService
-    from zeekagent.application.delivery_line_stats import enrich_run
     from zeekagent.domain.runs import PhaseSummary
+    from zeekagent.modules.agent.internal.application.delivery_line_stats import enrich_run
+    from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
 
     root, session, run_id = await task(app, client, tmp_path)
     final = await saved_file(client, session, b"first\nsecond\n", "legacy-final")

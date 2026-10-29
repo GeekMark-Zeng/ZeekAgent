@@ -9,9 +9,9 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_validation_reuse import validation_run
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
-from zeekagent.runtime.process_tools import process_tool
-from zeekagent.runtime.verification_evidence import validate_receipts
-from zeekagent.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.runtime.process_tools import process_tool
+from zeekagent.modules.agent.internal.runtime.verification_evidence import validate_receipts
+from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 
 
 @pytest.mark.parametrize("relation", ["continue", "new"])

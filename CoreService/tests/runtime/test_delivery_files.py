@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from zeekagent.domain.operations import Operation
-from zeekagent.runtime.delivery_receipts import coalesce_files
+from zeekagent.modules.agent.internal.runtime.delivery_receipts import coalesce_files
 
 
 def state(value):

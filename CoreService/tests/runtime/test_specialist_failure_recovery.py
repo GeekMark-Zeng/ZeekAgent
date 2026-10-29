@@ -16,11 +16,11 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_skills import system_text
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.execution_reads import ExecutionReads
-from zeekagent.application.operations import OperationService
 from zeekagent.domain.operations import ExecutionContext
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.execution.internal.application.operations import OperationService
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
 
 
 @pytest.mark.parametrize("failure", ["stream", "rate_limit"])

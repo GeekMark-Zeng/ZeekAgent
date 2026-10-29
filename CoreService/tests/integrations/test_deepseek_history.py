@@ -4,7 +4,9 @@ from types import SimpleNamespace
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from zeekagent.integrations.sdk_worker_deepseek import managed_deepseek_class
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_worker_deepseek import (
+    managed_deepseek_class,
+)
 
 
 class NativeModel:

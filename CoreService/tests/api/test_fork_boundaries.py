@@ -9,11 +9,11 @@ from tests.api.test_forks import client as client
 from tests.api.test_forks import finish_fork, fork, preview, record
 from tests.api.test_working_copies import create_session, finish_copy
 from tests.session_seeds import seed_session
-from zeekagent.application.grants import active_chain
 from zeekagent.domain.approvals import ApprovalDecision
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.domain.serialization import utc_now
+from zeekagent.modules.execution.internal.application.grants import active_chain
 
 
 async def test_running_file_effect_cannot_mislabel_an_old_snapshot_as_exact(app, client, tmp_path):
@@ -58,7 +58,7 @@ async def test_expired_fork_preview_is_not_silently_replaced(app, client, monkey
         )
     ).json()
     prepared = await preview(client, source["id"], await record(app, source["id"]))
-    import zeekagent.application.forks as module
+    import zeekagent.modules.service.internal.application.forks as module
 
     future = utc_now() + timedelta(days=1)
     monkeypatch.setattr(module, "utc_now", lambda: future)
@@ -133,10 +133,12 @@ async def test_boundaries_created_after_preview_are_not_added_to_the_child_histo
 ):
     from sqlalchemy import select
 
-    from zeekagent.application.file_snapshot_records import publish_snapshot
     from zeekagent.domain.file_snapshots import SnapshotBlob
-    from zeekagent.persistence.fork_anchors import save_anchor
-    from zeekagent.persistence.working_copy_tables import file_snapshots
+    from zeekagent.modules.storage.internal.application.file_snapshot_records import (
+        publish_snapshot,
+    )
+    from zeekagent.modules.storage.internal.persistence.fork_anchors import save_anchor
+    from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
     root = tmp_path / "project"
     root.mkdir()

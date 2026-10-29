@@ -15,13 +15,16 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_validation_parallelism import independent_write
 from zeekagent.domain.file_snapshots import FileManifest
-from zeekagent.integrations.content_search import ContentSearch
-from zeekagent.persistence.workspace_git import CaptureControl
-from zeekagent.runtime.event_projection import GraphEventProjection
-from zeekagent.runtime.file_tools import FileToolMiddleware
-from zeekagent.runtime.model_observer import ModelObserver, ObservedModelCall
-from zeekagent.runtime.task_file_policy import candidate_snapshot
-from zeekagent.runtime.task_read_view import TaskReadView
+from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.runtime.task_file_policy import candidate_snapshot
+from zeekagent.modules.capabilities.files.internal.integrations.content_search import ContentSearch
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection
+from zeekagent.modules.execution.internal.runtime.model_observer import (
+    ModelObserver,
+    ObservedModelCall,
+)
+from zeekagent.modules.execution.internal.runtime.task_read_view import TaskReadView
 
 
 @asynccontextmanager
@@ -33,7 +36,11 @@ async def private_tools(execution, tmp_path, monkeypatch):
     # This fixture starts below the intent graph; resolve its initial input just as
     # normal run preparation does before exercising unrelated read/write locking.
     from zeekagent.domain.task_constraints import TaskConstraintProposal
-    from zeekagent.persistence.task_constraints import apply_proposal, read_scope, scope_id
+    from zeekagent.modules.storage.internal.persistence.task_constraints import (
+        apply_proposal,
+        read_scope,
+        scope_id,
+    )
 
     async with runs.database.transaction() as transaction:
         scope = await read_scope(transaction.connection, scope_id(run))

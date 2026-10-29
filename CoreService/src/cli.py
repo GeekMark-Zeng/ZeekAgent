@@ -8,8 +8,8 @@ import uvicorn
 from pydantic import ValidationError
 
 from zeekagent import __version__
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.api.app import create_app
 
 
 def main() -> None:

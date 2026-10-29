@@ -10,7 +10,11 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from tests.domain.test_module_pipeline_contracts import plan_payload
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
-from zeekagent.runtime.module_pipeline_tools import ConfigureModulePipeline, register_module_tools
+from zeekagent.builtin import module_pipeline_example
+from zeekagent.modules.agent.internal.runtime.module_pipeline_tools import (
+    ConfigureModulePipeline,
+    register_module_tools,
+)
 
 
 def test_exported_module_tool_explains_exact_inputs_and_contains_a_valid_example():
@@ -31,10 +35,13 @@ def test_exported_module_tool_explains_exact_inputs_and_contains_a_valid_example
 
 
 def test_documented_module_configuration_matches_the_valid_tool_example():
-    guide = Path(__file__).parents[3] / "Docs/implementation/core-service/module-verification.md"
-    examples = re.findall(r"```json\n(.*?)\n```", guide.read_text(encoding="utf-8"), re.S)
-    assert examples, "The module guide must contain a complete JSON tool-call example."
-    documented = json.loads(examples[0])
+    guide = Path(__file__).parents[3] / "Docs/implementation/core-service/tool-contracts.md"
+    links = re.findall(
+        r"\[[^]]+\]\(([^)]+module_pipeline_example\.py)\)", guide.read_text(encoding="utf-8")
+    )
+    assert len(links) == 1, "The guide must link to the current complete tool-call example."
+    assert (guide.parent / links[0]).resolve() == Path(module_pipeline_example.__file__).resolve()
+    documented = {"plan": module_pipeline_example.MODULE_PIPELINE_EXAMPLE}
     exported = ConfigureModulePipeline.model_json_schema()["properties"]["plan"]["examples"][0]
     assert documented == {"plan": exported}
     assert ConfigureModulePipeline.model_validate(documented).expected_revision is None

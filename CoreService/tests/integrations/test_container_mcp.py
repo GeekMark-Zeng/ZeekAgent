@@ -9,13 +9,13 @@ from mcp.shared.exceptions import MCPError
 from tests.integrations.mcp_container_engine import DuplexEngine
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.sandbox import SandboxSettings
-from zeekagent.integrations.container_mcp import (
+from zeekagent.modules.capabilities.mcp.internal.integrations.container_mcp import (
     ContainerMcpChannel,
     ContainerMcpSpec,
     ContainerMcpTransport,
 )
-from zeekagent.integrations.mcp_rounds import ManagedMcpClient
-from zeekagent.integrations.mcp_session import McpSession
+from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_rounds import ManagedMcpClient
+from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_session import McpSession
 
 SERVER = """
 import os

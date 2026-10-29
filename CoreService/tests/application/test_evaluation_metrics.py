@@ -1,6 +1,6 @@
 """Metrics preserve overlap, missing usage and the original formal verdict."""
 
-from zeekagent.application.evaluation_metrics import evaluate_run
+from zeekagent.modules.storage.internal.application.evaluation_metrics import evaluate_run
 
 
 def test_metrics_deduplicate_attempts_union_overlap_and_preserve_unknown_usage():

@@ -8,7 +8,7 @@ from mcp.server.subscriptions import InMemorySubscriptionBus, ToolsListChanged
 from tests.api.test_approvals import decide
 from tests.api.test_mcp_connections import connect, finish_connection, wait_review
 from tests.api.test_mcp_connections import connections_api as connections_api
-from zeekagent.integrations.mcp_rounds import ManagedMcpClient
+from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_rounds import ManagedMcpClient
 
 
 async def test_native_catalog_change_requires_new_digest_approval(connections_api, monkeypatch):
@@ -24,7 +24,9 @@ async def test_native_catalog_change_requires_new_digest_approval(connections_ap
     async def native(*args, **kwargs):
         return ManagedMcpClient(server)
 
-    monkeypatch.setattr("zeekagent.application.mcp_connections.native_client", native)
+    monkeypatch.setattr(
+        "zeekagent.modules.execution.internal.application.mcp_connections.native_client", native
+    )
     await connect(connections_api)
     await decide(client, await wait_review(connections_api))
     connection = await finish_connection(connections_api)

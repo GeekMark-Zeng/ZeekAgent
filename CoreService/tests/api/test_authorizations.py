@@ -17,11 +17,11 @@ from pydantic import SecretStr
 from tests.api.contracts import assert_design_schema
 from tests.persistence.test_credentials import MemoryVault
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
-from zeekagent.application.job_approvals import JobSuspended
 from zeekagent.config import AppSettings
 from zeekagent.domain.credentials import OAuthTokenValue
 from zeekagent.domain.serialization import utc_now
+from zeekagent.modules.execution.internal.application.job_approvals import JobSuspended
+from zeekagent.modules.service.bootstrap import create_app
 
 
 class OAuthServer:
@@ -367,7 +367,7 @@ async def test_callback_rejects_duplicate_and_ambiguous_parameters_without_consu
 
 
 async def test_expired_authorization_rejects_callback_without_exchange(oauth_api, monkeypatch):
-    from zeekagent.application import authorizations as module
+    from zeekagent.modules.execution.internal.application import authorizations as module
 
     app, client, _, provider = oauth_api
     value, state = await begin(oauth_api)

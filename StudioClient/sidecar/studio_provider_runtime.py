@@ -13,7 +13,7 @@ from pathlib import Path
 def execute(integration_id: str, action: str, data_dir: Path, proxy_env: str | None) -> dict:
     from zeekagent.domain.errors import ServiceError
     from zeekagent.domain.installations import InstallationSettings
-    from zeekagent.integrations.sdk_environments import SDKEnvironments, SDKRuntimePlan
+    from zeekagent.modules.capabilities.models.api.sdk_environments import SDKEnvironments, SDKRuntimePlan
     from zeekagent.sdk_catalog import SDK_ADAPTERS
 
     if integration_id not in SDK_ADAPTERS:

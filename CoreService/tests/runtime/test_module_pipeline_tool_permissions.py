@@ -8,8 +8,6 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import architecture
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from tests.runtime.test_session_permissions import set_permission
-from zeekagent.application.file_mutations import FileMutationCall
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.task_constraints import (
     TaskConstraintProposal,
@@ -17,8 +15,15 @@ from zeekagent.domain.task_constraints import (
     WriteScope,
 )
 from zeekagent.domain.tool_permissions import AgentToolLimit
-from zeekagent.persistence.task_constraints import apply_proposal, read_scope, save_scope, scope_id
-from zeekagent.runtime.module_pipeline_tools import register_module_tools
+from zeekagent.modules.agent.internal.runtime.module_pipeline_tools import register_module_tools
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.persistence.task_constraints import (
+    apply_proposal,
+    read_scope,
+    save_scope,
+    scope_id,
+)
 
 
 @pytest.fixture

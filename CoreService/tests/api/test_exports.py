@@ -14,15 +14,15 @@ from tests.api.test_artifacts import PNG, upload
 from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
 from tests.api.test_events import seed_run
-from zeekagent.api.app import create_app
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.history import HistoryService
-from zeekagent.application.resources import ResourceService
 from zeekagent.config import AppSettings
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.resources import ContentBlock, SessionCreate
-from zeekagent.persistence.operation_tables import retention_pins
-from zeekagent.persistence.tables import events
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
+from zeekagent.modules.storage.internal.persistence.tables import events
 
 
 async def message(app, session_id, text, **kwargs):

@@ -7,7 +7,9 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, workspace_session
 from zeekagent.domain.sandbox import SandboxSettings
-from zeekagent.integrations.native_process import ProcessResult
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    ProcessResult,
+)
 
 
 async def test_isolated_shell_routes_only_to_container_and_keeps_snapshot_receipt(
@@ -33,11 +35,15 @@ async def test_isolated_shell_routes_only_to_container_and_keeps_snapshot_receip
     async def no_native(*args, **kwargs):
         raise AssertionError("An isolated command must not use the native executor.")
 
-    monkeypatch.setattr("zeekagent.runtime.shell_tools.probe_image", probe)
+    monkeypatch.setattr("zeekagent.modules.agent.internal.runtime.shell_tools.probe_image", probe)
     monkeypatch.setattr(
-        "zeekagent.integrations.container_process.ContainerExecutor.run", run_container
+        "zeekagent.modules.capabilities.processes.internal.integrations.container_process.ContainerExecutor.run",
+        run_container,
     )
-    monkeypatch.setattr("zeekagent.integrations.native_process.NativeExecutor.run", no_native)
+    monkeypatch.setattr(
+        "zeekagent.modules.capabilities.processes.internal.integrations.native_process.NativeExecutor.run",
+        no_native,
+    )
     requests = install_transport(execution, [("run_shell", {"command": "echo container"})])
     run = await accept(runs, session)
     await driver.execute(await runs.claim("container"))
@@ -67,7 +73,10 @@ async def test_disabled_sandbox_never_falls_back_to_native_command(
     async def no_native(*args, **kwargs):
         raise AssertionError("A missing sandbox cannot fall back to host execution.")
 
-    monkeypatch.setattr("zeekagent.integrations.native_process.NativeExecutor.run", no_native)
+    monkeypatch.setattr(
+        "zeekagent.modules.capabilities.processes.internal.integrations.native_process.NativeExecutor.run",
+        no_native,
+    )
     requests = install_transport(execution, [("run_shell", {"command": "echo denied"})])
     run = await accept(runs, session)
     await driver.execute(await runs.claim("container"))

@@ -3,9 +3,12 @@
 import pytest
 
 from zeekagent.builtin.agents import definitions
-from zeekagent.configuration.agent_definitions import parse_agent, resolve_definition
 from zeekagent.domain.agents import AgentDefinition
 from zeekagent.domain.errors import ServiceError
+from zeekagent.modules.execution.internal.configuration.agent_definitions import (
+    parse_agent,
+    resolve_definition,
+)
 
 
 def test_builtin_catalog_has_one_main_agent_and_generic_delegation():

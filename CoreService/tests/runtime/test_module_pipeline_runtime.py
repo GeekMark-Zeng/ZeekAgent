@@ -11,26 +11,35 @@ import pytest
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
-from zeekagent.application.file_mutations import FileMutationCall
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.module_pipeline import ModulePipelinePlan
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.task_constraints import TaskConstraintProposal
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.file_ownership import activate_files, claim_files, records, settle_files
-from zeekagent.persistence.task_constraints import apply_proposal, read_scope, scope_id
-from zeekagent.persistence.workspace_git import CaptureControl
-from zeekagent.runtime.event_projection import GraphEventProjection
-from zeekagent.runtime.file_tools import FileToolMiddleware
-from zeekagent.runtime.model_observer import ModelObserver
-from zeekagent.runtime.module_pipeline import ModulePipeline
-from zeekagent.runtime.module_pipeline_guard import admit_module_owner
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.runtime.task_bindings import prepare_binding
-from zeekagent.runtime.task_workspace import TaskWorkspace
+from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.runtime.module_pipeline import ModulePipeline
+from zeekagent.modules.agent.internal.runtime.module_pipeline_guard import admit_module_owner
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.task_bindings import prepare_binding
+from zeekagent.modules.agent.internal.runtime.task_workspace import TaskWorkspace
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
+from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.file_ownership import (
+    activate_files,
+    claim_files,
+    records,
+    settle_files,
+)
+from zeekagent.modules.storage.internal.persistence.task_constraints import (
+    apply_proposal,
+    read_scope,
+    scope_id,
+)
 
 
 def architecture(*, same_owner=False, dependent=False):
@@ -204,9 +213,13 @@ class PipelineHarness:
         return tools, task.id
 
     async def write(self, tools, path, data):
-        from zeekagent.application.file_mutations import FileMutationService
-        from zeekagent.integrations.file_writes import FileWrites
-        from zeekagent.persistence.file_ownership import require_write
+        from zeekagent.modules.capabilities.files.internal.integrations.file_writes import (
+            FileWrites,
+        )
+        from zeekagent.modules.execution.internal.application.file_mutations import (
+            FileMutationService,
+        )
+        from zeekagent.modules.storage.internal.persistence.file_ownership import require_write
 
         task = await self.repository.get(tools.configuration.delegation_task_id)
         async with self.repository.database.engine.connect() as connection:
@@ -259,7 +272,7 @@ class PipelineHarness:
                 )
 
         self.writes += 1
-        from zeekagent.persistence.blobs import content_digest
+        from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
         arguments = {"path": path, "content": data.decode()}
         if tools.read_view.files.target(path).exists():

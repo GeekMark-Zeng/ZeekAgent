@@ -10,7 +10,7 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_run_execution import running_service as running_service
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
-from zeekagent.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 
 
 @pytest.fixture
@@ -26,7 +26,8 @@ async def compression(running_service):
     for key, text in [("old", "ORIGINAL_REQUIREMENT"), ("recent", "RECENT_REQUIREMENT")]:
         probe.outputs.append(json_stream(decision("question")))
         created = await create_turn(client, session, key, text=text)
-        await wait_status(client, created.json()["run_id"], {"succeeded"})
+        # This fixture prepares history; concurrent disk load is not the behavior under test.
+        await wait_status(client, created.json()["run_id"], {"succeeded"}, timeout_seconds=20)
     calls = []
 
     def respond(request):
@@ -105,7 +106,9 @@ async def test_preview_apply_preserves_observation_and_history_and_reuses_exact_
 
 
 async def test_persisted_preview_can_be_applied_after_service_recreation(compression):
-    from zeekagent.application.manual_compression import ManualCompressionService
+    from zeekagent.modules.context.internal.application.manual_compression import (
+        ManualCompressionService,
+    )
 
     app, client, _, _, _, calls, url, headers, body = compression
     preview = (await client.post(url, json=body, headers=headers)).json()["preview"]
@@ -125,8 +128,8 @@ async def test_persisted_preview_can_be_applied_after_service_recreation(compres
 async def test_preview_compresses_closed_history_on_both_sides_of_an_unfinished_group(
     compression, monkeypatch, large
 ):
-    from zeekagent.application.history import HistoryService
     from zeekagent.domain.resources import ContentBlock
+    from zeekagent.modules.storage.internal.application.history import HistoryService
 
     app, client, _, session, _, calls, url, headers, body = compression
     history_url = f"/api/v1/sessions/{session}/messages"
@@ -160,13 +163,16 @@ async def test_preview_compresses_closed_history_on_both_sides_of_an_unfinished_
         )
     captured_history = (await client.get(history_url)).json()["items"]
     if large:
-        from zeekagent.application.export_capture import BoundedReader
+        from zeekagent.modules.storage.internal.application.export_capture import BoundedReader
 
         class SmallReader(BoundedReader):
             def __init__(self, transaction, max_bytes):
                 super().__init__(transaction, 1)
 
-        monkeypatch.setattr("zeekagent.application.compression_capture.BoundedReader", SmallReader)
+        monkeypatch.setattr(
+            "zeekagent.modules.context.internal.application.compression_capture.BoundedReader",
+            SmallReader,
+        )
     response = await client.post(url, json=body, headers=headers)
     assert response.status_code == 200, response.text
     preview = response.json()["preview"]
@@ -190,7 +196,7 @@ async def test_preview_compresses_closed_history_on_both_sides_of_an_unfinished_
 async def test_expired_preview_is_not_applied(compression, monkeypatch):
     from datetime import datetime, timedelta
 
-    import zeekagent.application.manual_compression as implementation
+    import zeekagent.modules.context.internal.application.manual_compression as implementation
 
     _, client, _, _, _, _, url, headers, body = compression
     preview = (await client.post(url, json=body, headers=headers)).json()["preview"]
@@ -235,9 +241,9 @@ async def test_text_summary_models_can_quote_historical_media_and_tool_groups(
     compression, monkeypatch, kind, large
 ):
     from tests.api.test_artifacts import PNG
-    from zeekagent.application.history import HistoryService
     from zeekagent.domain.artifacts import ArtifactUploadMetadata
     from zeekagent.domain.resources import ContentBlock
+    from zeekagent.modules.storage.internal.application.history import HistoryService
 
     app, client, _, session, _, calls, url, headers, body = compression
     database = app.state.connections.business
@@ -282,8 +288,8 @@ async def test_text_summary_models_can_quote_historical_media_and_tool_groups(
     profile["vision"] = profile["tool_calling"] = False
     path.write_text(json.dumps(config))
     if large:
-        import zeekagent.application.compression_capture as implementation
-        from zeekagent.application.export_capture import BoundedReader
+        import zeekagent.modules.context.internal.application.compression_capture as implementation
+        from zeekagent.modules.storage.internal.application.export_capture import BoundedReader
 
         class SmallReader(BoundedReader):
             def __init__(self, transaction, max_bytes):

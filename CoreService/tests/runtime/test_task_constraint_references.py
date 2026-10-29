@@ -10,7 +10,7 @@ from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_task_constraints import is_scope_request, scope_decision
 from zeekagent.domain.runs import TurnCreate
-from zeekagent.persistence.blobs import content_digest
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 
 async def prepare_repair(execution, tmp_path, instruction, *, duplicate=False, hardlink=False):
@@ -126,7 +126,7 @@ async def test_duplicate_readme_reference_waits_without_changing_either_file(
     assert repair.status == "waiting_input"
     assert (root / "game/README.md").read_text() == "400 seconds"
     assert (root / "game/other/README.md").read_text() == "another document"
-    from zeekagent.application.run_collections import RunCollectionService
+    from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
 
     runs, *_ = execution
     page = await RunCollectionService(runs.database).page(

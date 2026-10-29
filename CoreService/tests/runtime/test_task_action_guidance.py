@@ -7,10 +7,10 @@ import pytest
 
 from tests.runtime.test_agent_task_coordinator import contract
 from tests.runtime.test_agent_task_coordinator import repository as repository
-from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.errors import ServiceError
-from zeekagent.runtime.agent_task_coordinator import AgentTaskCoordinator
-from zeekagent.runtime.agent_task_tools import AgentTaskTools, task_view
+from zeekagent.modules.agent.internal.runtime.agent_task_coordinator import AgentTaskCoordinator
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools, task_view
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
 
 async def test_blocked_acceptance_returns_current_actions_and_preserves_task(repository):

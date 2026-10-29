@@ -11,10 +11,10 @@ from tests.api.test_providers import create
 from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
 from tests.integrations.test_common_sdk_models import selected_sdk
 from tests.integrations.test_sdk_models import isolate_sdk_storage
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
-from zeekagent.configuration.provider_identity import activation_digest
 from zeekagent.domain.providers import ProviderDefinition
+from zeekagent.modules.contracts.internal.configuration.provider_identity import activation_digest
+from zeekagent.modules.service.bootstrap import create_app
 
 
 @pytest.mark.parametrize("common_sdk", ["chatwatsonx"], indirect=True)

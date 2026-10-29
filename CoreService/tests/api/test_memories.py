@@ -9,9 +9,9 @@ from sqlalchemy import text
 from tests.api.contracts import assert_design_schema
 from tests.api.test_events import app as app
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
-from zeekagent.application.memory_journal import namespace
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.storage.internal.application.memory_journal import namespace
 
 
 @pytest.fixture

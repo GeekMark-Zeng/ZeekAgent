@@ -11,14 +11,14 @@ from tests.api.test_operations import app as app
 from tests.api.test_operations import client as client
 from tests.api.test_operations import register
 from tests.api.test_operations import running as running
-from zeekagent.application.run_inputs import RunInputService
-from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.events import StoredEvent
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.resources import UserInput
 from zeekagent.domain.runs import RunInputCreate
 from zeekagent.domain.serialization import utc_now
+from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
 
 def test_job_approval_event_accepts_job_owner_without_run_metadata():
@@ -130,7 +130,8 @@ async def test_expiration_is_persisted_with_run_projection_and_cannot_be_approve
     now = utc_now()
     approval = await request_approval(app, running, expires_at=now + timedelta(seconds=10))
     monkeypatch.setattr(
-        "zeekagent.application.approvals.utc_now", lambda: now + timedelta(seconds=11)
+        "zeekagent.modules.execution.internal.application.approvals.utc_now",
+        lambda: now + timedelta(seconds=11),
     )
     response = await decide(client, approval)
     assert response.status_code == 412

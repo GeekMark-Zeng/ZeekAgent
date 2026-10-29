@@ -13,9 +13,9 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import anthropic_stream, binding, responses_stream
 from tests.runtime.test_model_fallback import fallback_service as fallback_service
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
-from zeekagent.persistence.context_tables import contexts
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.storage.internal.persistence.context_tables import contexts
 
 
 @pytest.mark.parametrize(

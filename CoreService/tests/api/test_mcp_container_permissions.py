@@ -8,12 +8,12 @@ from tests.api.test_mcp_container_connections import container_api as container_
 from tests.api.test_permission_settings import patch
 from tests.integrations.test_models import binding
 from tests.runtime.test_driver import accept as accept_run
-from zeekagent.application.job_approvals import JobSuspended
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import McpTool, McpToolBinding
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import utc_now
-from zeekagent.runtime.mcp_tools import McpTools
+from zeekagent.modules.agent.internal.runtime.mcp_tools import McpTools
+from zeekagent.modules.execution.internal.application.job_approvals import JobSuspended
 
 
 @pytest.mark.parametrize(
@@ -72,7 +72,7 @@ async def test_a_readonly_tool_hint_does_not_authorize_a_writable_container_moun
 
 
 async def test_live_readonly_session_revokes_an_active_runs_writable_container(container_api):
-    from zeekagent.configuration.runtime import RunConfigurationResolver
+    from zeekagent.modules.execution.internal.configuration.runtime import RunConfigurationResolver
 
     app, client, _, engine = container_api
     app.state.runs.prepare_configuration = RunConfigurationResolver(
@@ -122,7 +122,7 @@ async def test_live_readonly_session_revokes_an_active_runs_writable_container(c
 async def test_permission_relaxation_cannot_expand_an_active_runs_container_mount(
     container_api, stage
 ):
-    from zeekagent.configuration.runtime import RunConfigurationResolver
+    from zeekagent.modules.execution.internal.configuration.runtime import RunConfigurationResolver
 
     app, client, settings, engine = container_api
     app.state.runs.prepare_configuration = RunConfigurationResolver(

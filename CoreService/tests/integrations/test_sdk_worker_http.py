@@ -6,7 +6,7 @@ import importlib
 
 import pytest
 
-from zeekagent.integrations.sdk_worker_http import WorkerHTTP
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_worker_http import WorkerHTTP
 
 
 class OwnerChannel:

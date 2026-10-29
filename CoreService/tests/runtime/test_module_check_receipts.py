@@ -12,12 +12,12 @@ from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.module_pipeline import ModuleVerificationScope
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.persistence.agent_task_leases import TaskLeaseStore
-from zeekagent.persistence.operation_tables import operations
-from zeekagent.persistence.process_tables import processes
-from zeekagent.runtime.module_check_recovery import retryable_check
-from zeekagent.runtime.module_checks import collect_check
-from zeekagent.runtime.task_bindings import prepare_binding
+from zeekagent.modules.agent.internal.runtime.module_check_recovery import retryable_check
+from zeekagent.modules.agent.internal.runtime.module_checks import collect_check
+from zeekagent.modules.agent.internal.runtime.task_bindings import prepare_binding
+from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
+from zeekagent.modules.storage.internal.persistence.process_tables import processes
 
 
 @pytest.fixture

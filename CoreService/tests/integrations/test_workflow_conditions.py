@@ -3,7 +3,7 @@
 import pytest
 
 from zeekagent.domain.errors import ServiceError
-from zeekagent.integrations.workflow_conditions import compile_condition
+from zeekagent.modules.execution.internal.integrations.workflow_conditions import compile_condition
 
 SCHEMA = {
     "type": "object",

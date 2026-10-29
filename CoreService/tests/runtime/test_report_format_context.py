@@ -9,7 +9,7 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel
 
-from zeekagent.runtime.verification_output import (
+from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
     VerificationReportFailure,
 )
@@ -78,7 +78,7 @@ async def test_report_format_repairs_quotes_but_preserves_receipt_attribution(in
     ],
 )
 def test_ambiguous_or_incomplete_report_text_is_not_locally_reinterpreted(text):
-    from zeekagent.runtime.report_json import read_report_json
+    from zeekagent.modules.agent.internal.runtime.report_json import read_report_json
 
     assert read_report_json(text) is None
 
@@ -130,7 +130,7 @@ async def test_format_repair_keeps_summaries_mail_and_mode_constraints_verbatim(
 @pytest.mark.parametrize("developer", [False, True])
 async def test_unstructured_first_report_cannot_be_repaired_into_a_success_claim(developer):
     from zeekagent.domain.task_reports import DeliveryReport
-    from zeekagent.runtime.verification_output import ReportOutputFormat
+    from zeekagent.modules.agent.internal.runtime.verification_output import ReportOutputFormat
 
     claimed = (
         {
@@ -239,7 +239,7 @@ async def test_format_repair_keeps_assignment_and_evidence_without_large_complet
 
 
 async def test_generic_report_repair_preserves_fields_with_nested_schema_references():
-    from zeekagent.runtime.verification_output import ReportOutputFormat
+    from zeekagent.modules.agent.internal.runtime.verification_output import ReportOutputFormat
 
     class Evidence(BaseModel):
         source: str

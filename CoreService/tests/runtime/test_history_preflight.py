@@ -10,8 +10,8 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import messages, tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
-from zeekagent.application.contexts import ContextService
 from zeekagent.domain.runs import TurnCreate
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 @pytest.mark.parametrize("scenario", ["automatic", "recent_overflow", "disabled"])

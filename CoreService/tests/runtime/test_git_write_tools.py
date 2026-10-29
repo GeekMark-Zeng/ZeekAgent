@@ -12,9 +12,9 @@ from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, messages
 from tests.runtime.test_git_tools import git_session
 from tests.runtime.test_shell_tools import approve
-from zeekagent.application.approvals import ApprovalService
-from zeekagent.application.memories import MemoryService
-from zeekagent.application.run_continuations import RunContinuationService
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.execution.internal.application.approvals import ApprovalService
+from zeekagent.modules.memory.internal.application.memories import MemoryService
 
 
 async def test_git_mutations_are_not_registered_outside_the_write_scope(execution, tmp_path):
@@ -88,7 +88,7 @@ async def test_commit_is_reviewed_before_updating_the_registered_workspace(
     assert approval.normalized_action["prepared"]["tree"]
     if outcome == "revoke":
         from tests.runtime.test_session_permissions import set_permission
-        from zeekagent.application.resources import ResourceService
+        from zeekagent.modules.execution.internal.application.resources import ResourceService
 
         await set_permission(ResourceService(runs.database), session, "workspace_readonly")
     await approve(service, approval, "reject" if outcome == "reject" else "approve")

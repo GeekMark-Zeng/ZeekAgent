@@ -9,8 +9,8 @@ from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
 from tests.api.test_working_copies import create_session, finish_copy
 from tests.session_seeds import seed_session
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 async def record(app, session_id, role="user", text="Original request", status="completed"):

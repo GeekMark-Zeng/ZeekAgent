@@ -177,7 +177,7 @@ Provider 健康状态和依赖引用是不同问题。一次运行失败不会�
 | 参数/结构化响应拒绝 | 核对该接入支持的参数和模型能力；不自动伪造能力或切换协议。 |
 | 版本冲突 | 刷新 Provider，再审核保存。 |
 
-相关代码位于 `src/features/providers/`、`src/features/conversation/ComposerSettings.tsx`、`CoreService/src/domain/providers.py` 和 `CoreService/src/integrations/provider_failures.py`。使用入口见 [用户指南](studio-client.md)，SDK/运行时调试见 [运行与调试](studio-development.md)。历史 S108 凭据事故及历次厂商接入验收应放历史栏目，不作为本次真实推理通过证明。
+相关代码位于 `src/features/providers/`、`src/features/conversation/ComposerSettings.tsx`、`CoreService/src/domain/providers.py` 和 `CoreService/src/modules/capabilities/models/internal/integrations/provider_failures.py`。使用入口见 [用户指南](studio-client.md)，SDK/运行时调试见 [运行与调试](studio-development.md)。历史 S108 凭据事故及历次厂商接入验收应放历史栏目，不作为本次真实推理通过证明。
 
 ## 能力组合验证与 SDK 更新
 

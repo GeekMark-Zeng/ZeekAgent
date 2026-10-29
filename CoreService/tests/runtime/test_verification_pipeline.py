@@ -107,7 +107,7 @@ async def test_main_agent_is_told_when_the_service_owns_followup_verification(
     ) is enabled
     assert "Internal progress request" not in str(payload["messages"])
     assert "Authoritative workflow state" in prompt
-    from zeekagent.application.history import HistoryService
+    from zeekagent.modules.storage.internal.application.history import HistoryService
 
     users = await HistoryService(execution[0].database).list_messages(
         session, role="user", limit=100, cursor=None, snapshot_cursor=None
@@ -161,7 +161,7 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
     assert not any("Summarize the completed work" in str(content) for content in final_users)
     assert "Summarize the completed work" in system_text(final_payload)
     assert "Reply contract for this model call" in system_text(final_payload)
-    from zeekagent.application.history import HistoryService
+    from zeekagent.modules.storage.internal.application.history import HistoryService
 
     history = await HistoryService(execution[0].database).list_messages(
         session, limit=100, cursor=None, snapshot_cursor=None
@@ -176,7 +176,7 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
     assert summaries[0]["data"]["status"] == "completed"
     assert summaries[0]["data"]["checks"] == [{"name": "review", "status": "passed"}]
     if not native:
-        from zeekagent.application.history import HistoryService
+        from zeekagent.modules.storage.internal.application.history import HistoryService
 
         records = await HistoryService(execution[0].database).list_messages(
             session,
@@ -249,14 +249,16 @@ async def test_missing_receipt_finishes_with_limits_without_a_finish_question(ex
     assert "process receipt" in verify.details["reports"]["tests"]["report"]["summary"]
     response = next(phase for phase in run.phases if phase.phase == "response")
     assert response.details["delivery"]["verification_status"] == "incomplete"
-    from zeekagent.application.run_collections import RunCollectionService
+    from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
 
     questions = await RunCollectionService(execution[0].database).page(
         run.id, "questions", limit=50, cursor=None, snapshot_cursor=None
     )
     assert questions.items == []
     assert not any(phase.phase == "fix" and phase.status == "completed" for phase in run.phases)
-    from zeekagent.persistence.development_repository import get_development
+    from zeekagent.modules.storage.internal.persistence.development_repository import (
+        get_development,
+    )
 
     async with execution[0].database.engine.connect() as connection:
         development = await get_development(connection, run.development_id)
@@ -265,7 +267,7 @@ async def test_missing_receipt_finishes_with_limits_without_a_finish_question(ex
 
 async def test_verifier_validation_uses_the_real_process_receipt(execution, tmp_path):
     from tests.runtime.test_shell_tools import python_command
-    from zeekagent.application.memories import MemoryService
+    from zeekagent.modules.memory.internal.application.memories import MemoryService
 
     runs, driver, *_ = execution
     session = await configure(

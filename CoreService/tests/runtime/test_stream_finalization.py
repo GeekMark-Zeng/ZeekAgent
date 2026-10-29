@@ -10,9 +10,9 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_graph_stream import assistant_messages
 from tests.runtime.test_graph_stream import observed as observed
-from zeekagent.application.execution_reads import ExecutionReads
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.runtime.event_projection import GraphEventProjection
+from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection
+from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
 
 
 async def test_projection_flush_failure_still_finishes_the_model_attempt(

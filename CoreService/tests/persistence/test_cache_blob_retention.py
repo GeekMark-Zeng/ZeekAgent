@@ -7,13 +7,13 @@ import time
 import pytest
 from sqlalchemy import insert
 
-from zeekagent.application.blob_retention import BlobRetention
-from zeekagent.application.resources import ResourceService
 from zeekagent.config import AppSettings
 from zeekagent.domain.resources import WorkspaceCreate
-from zeekagent.persistence.artifact_tables import artifacts
-from zeekagent.persistence.blobs import BlobStore
-from zeekagent.persistence.connections import Connections
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.service.internal.application.blob_retention import BlobRetention
+from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
+from zeekagent.modules.storage.internal.persistence.blobs import BlobStore
+from zeekagent.modules.storage.internal.persistence.connections import Connections
 
 
 @pytest.fixture

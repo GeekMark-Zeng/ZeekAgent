@@ -9,10 +9,10 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, messages, workspace_session
-from zeekagent.application.file_mutations import FileMutationService
 from zeekagent.domain.file_snapshots import SnapshotBlob
-from zeekagent.integrations.file_writes import FileWrites
-from zeekagent.persistence.working_copy_tables import file_snapshots
+from zeekagent.modules.capabilities.files.internal.integrations.file_writes import FileWrites
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationService
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
 
 async def directory_session(execution, tmp_path):

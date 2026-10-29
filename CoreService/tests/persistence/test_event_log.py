@@ -11,10 +11,10 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.serialization import utc_now
-from zeekagent.persistence import tables
-from zeekagent.persistence.connections import Connections
-from zeekagent.persistence.event_log import EventLog, EventScope
-from zeekagent.persistence.transactions import Database
+from zeekagent.modules.storage.internal.persistence import tables as tables
+from zeekagent.modules.storage.internal.persistence.connections import Connections
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
+from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
 @pytest.fixture

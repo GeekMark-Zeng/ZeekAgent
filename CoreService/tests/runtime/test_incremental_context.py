@@ -12,17 +12,21 @@ from langchain_core.messages import AIMessage, HumanMessage
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_review_read_context import SOURCE, read_exchange
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.context_artifacts import publish_context_artifact
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.context_compression import ConversationSummary
 from zeekagent.domain.resources import ContentBlock
-from zeekagent.runtime.context import ContextAssembler
-from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
-from zeekagent.runtime.model_observer import ModelObserver
-from zeekagent.runtime.native_summary import NativeSummary
-from zeekagent.runtime.summary_recovery import SummaryGenerationFailure
-from zeekagent.runtime.tool_context_projection import project_tool_messages
+from zeekagent.modules.context.internal.application.context_artifacts import (
+    publish_context_artifact,
+)
+from zeekagent.modules.context.internal.runtime.context import ContextAssembler
+from zeekagent.modules.context.internal.runtime.context_compression_middleware import (
+    ContextCompressionMiddleware,
+)
+from zeekagent.modules.context.internal.runtime.native_summary import NativeSummary
+from zeekagent.modules.context.internal.runtime.summary_recovery import SummaryGenerationFailure
+from zeekagent.modules.context.internal.runtime.tool_context_projection import project_tool_messages
+from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 @pytest.fixture
@@ -182,7 +186,9 @@ async def test_provider_overflow_retries_only_after_meaningful_input_reduction(s
 @pytest.mark.parametrize("missing", [False, True])
 async def test_summary_recovery_rejects_another_context_epoch(segment_request, missing):
     from zeekagent.domain.errors import ServiceError
-    from zeekagent.runtime.context_summary_projection import restore_summary_sources
+    from zeekagent.modules.context.internal.runtime.context_summary_projection import (
+        restore_summary_sources,
+    )
 
     build, _, _, artifacts, run, _ = segment_request
     inputs = []
@@ -245,8 +251,12 @@ async def test_soft_compaction_failure_keeps_original_input_and_does_not_repeat(
 
 
 async def test_scope_change_during_summary_prevents_dispatch_of_the_old_input(segment_request):
-    from zeekagent.persistence.task_constraints import read_scope, save_scope, scope_id
-    from zeekagent.runtime.policy import SteeringBoundary
+    from zeekagent.modules.execution.internal.runtime.policy import SteeringBoundary
+    from zeekagent.modules.storage.internal.persistence.task_constraints import (
+        read_scope,
+        save_scope,
+        scope_id,
+    )
 
     build, calls, runner, artifacts, run, _ = segment_request
     original = runner.summarize
@@ -314,7 +324,9 @@ async def test_duplicate_read_keeps_recoverable_original_when_anchor_is_removed(
 
 async def test_older_summary_keeps_constraints_and_recoverable_evidence(segment_request):
     from zeekagent.domain.serialization import canonical_json
-    from zeekagent.runtime.context_summary_index import project_summary_index
+    from zeekagent.modules.context.internal.runtime.context_summary_index import (
+        project_summary_index,
+    )
 
     _, _, _, artifacts, run, owner = segment_request
     messages = []

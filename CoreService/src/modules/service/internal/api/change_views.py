@@ -1,0 +1,133 @@
+"""Read-only Git and execution change projections for clients."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request, Response
+
+from zeekagent.domain.change_views import (
+    FileChangePreview,
+    GitChangeArea,
+    RunChanges,
+    WorkspaceGitChanges,
+)
+from zeekagent.domain.file_snapshots import Digest
+from zeekagent.domain.file_tools import FilePath
+from zeekagent.modules.agent.api.run_change_views import RunChangeViews
+from zeekagent.modules.service.internal.application.workspace_change_views import (
+    WorkspaceChangeViews,
+)
+
+router = APIRouter(prefix="/api/v1", tags=["Changes"])
+Limit = Annotated[int, Query(ge=1, le=200)]
+Offset = Annotated[int, Query(ge=0)]
+
+
+@router.get(
+    "/workspaces/{workspace_id}/git-changes",
+    operation_id="getWorkspaceGitChanges",
+    summary="Read current workspace Git changes",
+    description="Read staged, unstaged, untracked and conflicted paths without modifying the "
+    "workspace or Git index. Nested workspaces are scoped to their registered directory. "
+    "Pass the returned revision with subsequent offsets; changed listings return 409. "
+    "A directory outside any repository returns not_repository. No model call is made.",
+)
+async def git_changes(
+    workspace_id: str,
+    request: Request,
+    response: Response,
+    limit: Limit = 200,
+    offset: Offset = 0,
+    revision: Digest | None = None,
+) -> WorkspaceGitChanges:
+    response.headers["Cache-Control"] = "no-store"
+    return await WorkspaceChangeViews(request.app.state.connections.business).overview(
+        workspace_id, limit, offset, revision
+    )
+
+
+@router.get(
+    "/workspaces/{workspace_id}/git-diff",
+    operation_id="getWorkspaceGitDiff",
+    summary="Preview one current Git file change",
+    description="Use a relative path and area returned by getWorkspaceGitChanges, for example "
+    "path=src/app.ts and area=unstaged. Optional revision binds the index, HEAD and path listing; "
+    "working file bytes remain a live read. Preview is bounded and never stages "
+    "or applies changes.",
+)
+async def git_diff(
+    workspace_id: str,
+    path: FilePath,
+    area: GitChangeArea,
+    request: Request,
+    response: Response,
+    revision: Digest | None = None,
+) -> FileChangePreview:
+    response.headers["Cache-Control"] = "no-store"
+    return await WorkspaceChangeViews(request.app.state.connections.business).diff(
+        workspace_id, path, area, revision
+    )
+
+
+@router.get(
+    "/runs/{run_id}/changes",
+    operation_id="getRunChanges",
+    summary="List confirmed file changes from one task execution",
+    description="Coalesce confirmed writes in the authoritative session workspace, including "
+    "accepted child publications. Candidate and external writes are excluded. Unknown and active "
+    "operations remain explicitly counted. Results use recorded snapshots, not current files; "
+    "pass the returned revision when paging to avoid mixing updated results.",
+)
+async def run_changes(
+    run_id: str,
+    request: Request,
+    response: Response,
+    limit: Limit = 200,
+    offset: Offset = 0,
+    revision: Digest | None = None,
+) -> RunChanges:
+    response.headers["Cache-Control"] = "no-store"
+    return await RunChangeViews(request.app.state.artifacts).overview(
+        run_id, limit, offset, revision
+    )
+
+
+@router.get(
+    "/sessions/{session_id}/file-changes",
+    operation_id="getSessionFileChanges",
+    summary="Read the latest task with confirmed file changes",
+    description="Select the newest run in this session with confirmed net workspace file changes. "
+    "Read-only, reverted and private-candidate-only runs do not replace the previous result. "
+    "Returns null when no run changed files. Use the returned run_id for recorded diffs, and "
+    "revision for pagination. A newer matching run invalidates an old pagination revision.",
+)
+async def session_file_changes(
+    session_id: str,
+    request: Request,
+    response: Response,
+    limit: Limit = 200,
+    offset: Offset = 0,
+    revision: Digest | None = None,
+) -> RunChanges | None:
+    response.headers["Cache-Control"] = "no-store"
+    return await RunChangeViews(request.app.state.artifacts).latest(
+        session_id, limit, offset, revision
+    )
+
+
+@router.get(
+    "/runs/{run_id}/change-diff",
+    operation_id="getRunChangeDiff",
+    summary="Preview a task file from recorded before and after snapshots",
+    description="Use a path from getRunChanges, for example path=src/app.ts. Later manual edits "
+    "and Git commits do not change this preview. Missing bytes, binary files, large comparisons "
+    "and intervening edits are explicit omissions, never substituted with current workspace data.",
+)
+async def run_diff(
+    run_id: str,
+    path: FilePath,
+    request: Request,
+    response: Response,
+    revision: Digest | None = None,
+) -> FileChangePreview:
+    response.headers["Cache-Control"] = "no-store"
+    return await RunChangeViews(request.app.state.artifacts).diff(run_id, path, revision)

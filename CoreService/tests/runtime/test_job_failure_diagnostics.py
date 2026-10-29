@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy.exc import DatabaseError
 
 from tests.api.test_events import app as app
-from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
+from zeekagent.modules.service.internal.runtime.job_dispatcher import JobDispatcher, JobHandler
 
 
 @pytest.mark.parametrize(

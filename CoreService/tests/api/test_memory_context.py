@@ -15,7 +15,7 @@ from tests.api.test_run_execution import (
 from tests.api.test_run_execution import (
     running_service as running_service,
 )
-from zeekagent.persistence.context_tables import contexts
+from zeekagent.modules.storage.internal.persistence.context_tables import contexts
 
 
 def configure_memory(app, **values):
@@ -219,7 +219,10 @@ async def test_cancellation_during_context_capture_finishes_the_model_attempt(
         entered.set()
         await release.wait()
 
-    monkeypatch.setattr("zeekagent.application.contexts.ContextService.capture", blocked_capture)
+    monkeypatch.setattr(
+        "zeekagent.modules.storage.internal.application.contexts.ContextService.capture",
+        blocked_capture,
+    )
     accepted = (await create_turn(client, session_id, "cancel-capture")).json()
     async with asyncio.timeout(5):
         await entered.wait()

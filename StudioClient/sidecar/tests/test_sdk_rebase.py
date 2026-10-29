@@ -11,7 +11,7 @@ import unittest
 import venv
 from importlib.resources import files
 from filelock import FileLock, Timeout
-from zeekagent.integrations.sdk_environments import SDKRuntimePlan
+from zeekagent.modules.capabilities.models.api.sdk_environments import SDKRuntimePlan
 
 STUDIO = Path(__file__).resolve().parents[2]
 rebase = runpy.run_path(str(STUDIO / "sidecar/studio_sdk_rebase.py"))["rebase_desktop_sdks"]

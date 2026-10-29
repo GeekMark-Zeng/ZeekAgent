@@ -9,13 +9,13 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, workspace_session
-from zeekagent.application.agents import AgentService
-from zeekagent.application.approvals import ApprovalService
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.agents import AgentCreate, AgentPatch
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import SessionCreate
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.execution.internal.application.approvals import ApprovalService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 async def custom_session(execution, *, permission="workspace_readonly", tools=None, model_ref=None):

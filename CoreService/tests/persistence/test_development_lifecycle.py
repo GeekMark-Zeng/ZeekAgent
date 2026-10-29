@@ -4,18 +4,22 @@ import pytest
 
 from tests.persistence.test_transactions import connections as connections
 from tests.persistence.test_transactions import database as database
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.developments import DevelopmentRouting
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import SessionCreate
-from zeekagent.persistence.development_repository import (
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.persistence.development_repository import (
     activate_development_execution,
     admit_development,
     finish_development,
     get_development,
     require_execution,
 )
-from zeekagent.persistence.file_ownership import claim_files, records, require_write
+from zeekagent.modules.storage.internal.persistence.file_ownership import (
+    claim_files,
+    records,
+    require_write,
+)
 
 
 async def session(database):

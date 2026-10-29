@@ -1,0 +1,150 @@
+"""Shared tool-result projection for dispatch and read-only window measurement."""
+
+from collections.abc import Awaitable, Callable
+
+from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
+from pydantic import JsonValue
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.modules.context.internal.runtime.browser_history import project_browser_history
+from zeekagent.modules.context.internal.runtime.review_read_context import (
+    read_pages,
+    retained_read_pages,
+)
+from zeekagent.modules.execution.api.tool_previews import ToolPreview, project_tool_previews
+from zeekagent.modules.storage.api.artifacts import ArtifactService
+
+MAX_INLINE_FILE_PAGE_CHARS = 8192
+
+
+async def project_tool_messages(
+    messages: list[AnyMessage],
+    *,
+    artifacts: ArtifactService,
+    session_id: str,
+    max_chars: int,
+    publish: Callable[[ToolMessage], Awaitable[str]],
+    file_page_fits: Callable[[list[AnyMessage]], bool],
+) -> tuple[list[AnyMessage], list[ToolPreview]]:
+    async def restore(message: ToolMessage) -> ToolMessage:
+        saved = message.additional_kwargs.get("zeek_tool_preview")
+        if not (
+            isinstance(saved, dict)
+            and isinstance(saved.get("artifact_id"), str)
+            and isinstance(message.content, str)
+        ):
+            return message
+        artifact, data = await artifacts.content(saved["artifact_id"])
+        content = data.decode("utf-8")
+        if (
+            artifact.origin.get("kind") != "context"
+            or artifact.origin.get("purpose") != "tool_output"
+            or artifact.origin.get("session_id") != session_id
+            or saved.get("projection_digest") != content_digest(message.content)
+            or saved.get("original_chars") != len(content)
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "The saved tool preview cannot be restored in this scope.",
+                409,
+            )
+        return message.model_copy(
+            update={
+                "content": content,
+                "additional_kwargs": {
+                    key: value
+                    for key, value in message.additional_kwargs.items()
+                    if key != "zeek_tool_preview"
+                },
+            }
+        )
+
+    projected: list[AnyMessage] = []
+    capacity_view = list(messages)
+    previews = []
+    calls: dict[str, str] = {}
+    for index, message in enumerate(messages):
+        if isinstance(message, AIMessage):
+            calls = {
+                identifier: item["name"]
+                for item in message.tool_calls
+                if isinstance(identifier := item.get("id"), str)
+            }
+        file_page = (
+            isinstance(message, ToolMessage)
+            and calls.get(message.tool_call_id) == "read_file"
+            and isinstance(message.content, str)
+        )
+        if file_page and isinstance(message, ToolMessage):
+            complete = await restore(message)
+            assert isinstance(complete.content, str)
+            candidate = [*capacity_view[:index], complete, *capacity_view[index + 1 :]]
+            # Native reads already page by lines and bytes. Preserve that page when
+            # the frozen model can accept it; small/unknown models retain previews.
+            if len(complete.content) <= MAX_INLINE_FILE_PAGE_CHARS or file_page_fits(candidate):
+                capacity_view = candidate
+                projected.append(complete)
+                continue
+        if isinstance(message, ToolMessage) and (
+            calls.get(message.tool_call_id)
+            in {
+                "web_fetch",
+                "web_search",
+                "read_artifact",
+                "run_shell",
+                "run_validation",
+                "run_browser",
+                "get_process",
+            }
+        ):
+            # These tools already own bounded previews or explicit paging semantics.
+            projected.append(await restore(message))
+            continue
+        values, details = await project_tool_previews(
+            [message], max_chars=max_chars, publish=publish
+        )
+        projected.extend(values)
+        previews.extend(details)
+    pages = read_pages(projected)
+    retained = retained_read_pages(pages)
+    for page in reversed(pages):
+        anchor = retained[page.index]
+        if anchor is page:
+            continue
+        message = projected[page.index]
+        assert isinstance(message, ToolMessage) and isinstance(message.content, str)
+        reference: dict[str, JsonValue] = {
+            "path": page.path,
+            "digest": page.digest,
+            "lines": [page.start, page.end],
+            "retained_read_tool_call_id": anchor.call_id,
+            "notice": "Identical page remains in the referenced tool result. "
+            "The original bytes are also recoverable with read_artifact.",
+        }
+        # Avoid producing an artifact or a larger input for short duplicate pages.
+        if len(message.content) <= len(canonical_json(reference)) + 128:
+            continue
+        artifact_id = await publish(message)
+        content = canonical_json({**reference, "artifact_id": artifact_id})
+        detail = ToolPreview(
+            message.id, message.tool_call_id, artifact_id, len(message.content), len(content)
+        )
+        projected[page.index] = message.model_copy(
+            update={
+                "content": content,
+                "additional_kwargs": {
+                    **message.additional_kwargs,
+                    "zeek_tool_preview": {
+                        "artifact_id": artifact_id,
+                        "original_chars": detail.original_chars,
+                        "retained_chars": detail.retained_chars,
+                        "projection_digest": content_digest(content),
+                        "structured": True,
+                        "kind": "duplicate_read",
+                    },
+                },
+            }
+        )
+        previews.append(detail)
+    return project_browser_history(projected), previews

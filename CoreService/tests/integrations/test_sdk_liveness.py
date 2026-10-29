@@ -15,11 +15,18 @@ from langchain_core.messages import AIMessageChunk, message_to_dict
 from tests.integrations.test_models import binding
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
-from zeekagent.integrations.native_process import NativeExecutor, ProcessResult
-from zeekagent.integrations.provider_failures import provider_failure_diagnostic
-from zeekagent.integrations.sdk_error_details import safe_frame_details
-from zeekagent.integrations.sdk_models import SDKSession
-from zeekagent.integrations.sdk_wire import Channel
+from zeekagent.modules.capabilities.models.internal.integrations.provider_failures import (
+    provider_failure_diagnostic,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_error_details import (
+    safe_frame_details,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_models import SDKSession
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_wire import Channel
+from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+    NativeExecutor,
+    ProcessResult,
+)
 
 
 def chunk(text="part"):

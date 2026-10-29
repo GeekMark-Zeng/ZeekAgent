@@ -6,7 +6,10 @@ import pytest
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.installations import InstallationSettings
-from zeekagent.integrations.package_installation import prepare_content, publish_content
+from zeekagent.modules.capabilities.processes.internal.integrations.package_installation import (
+    prepare_content,
+    publish_content,
+)
 
 
 def test_prepared_content_is_hidden_and_published_idempotently(tmp_path):

@@ -8,7 +8,9 @@ import threading
 from types import SimpleNamespace
 
 from tests.integrations.test_container_process import FakeEngine
-from zeekagent.integrations.process_flags import creation_flags
+from zeekagent.modules.capabilities.processes.internal.integrations.process_flags import (
+    creation_flags,
+)
 
 
 class DuplexContainer:

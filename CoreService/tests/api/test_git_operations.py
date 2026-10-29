@@ -121,7 +121,7 @@ async def test_stale_head_is_rejected_before_a_git_job_is_admitted(repository):
 async def test_uncertain_push_requires_operation_reconciliation_before_job_resume(
     repository, tmp_path, monkeypatch, invalid_receipt
 ):
-    import zeekagent.application.git_operations as implementation
+    import zeekagent.modules.execution.internal.application.git_operations as implementation
 
     _, client, root, workspace = repository
     remote = tmp_path / "uncertain.git"
@@ -249,7 +249,7 @@ async def test_copy_commit_includes_eligible_changes_without_deleting_excluded_t
 async def test_reconciliation_requires_the_prepared_commit_or_frozen_remote_head(
     repository, tmp_path, monkeypatch, action
 ):
-    import zeekagent.application.git_operations as implementation
+    import zeekagent.modules.execution.internal.application.git_operations as implementation
     from tests.api.test_operation_receipts import resolve_receipt
     from tests.api.test_operations import evidence
 

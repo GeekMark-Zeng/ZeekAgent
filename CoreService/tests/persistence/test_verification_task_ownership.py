@@ -7,7 +7,10 @@ from tests.api.test_agent_task_controls import assigned as assigned
 from tests.api.test_artifacts import app as app
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.persistence.development_repository import finish_development, get_development
+from zeekagent.modules.storage.internal.persistence.development_repository import (
+    finish_development,
+    get_development,
+)
 
 
 @pytest.mark.parametrize(

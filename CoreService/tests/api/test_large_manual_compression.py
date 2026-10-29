@@ -7,18 +7,20 @@ from sqlalchemy import select
 
 from tests.api.test_manual_compression import compression as compression
 from tests.api.test_run_execution import running_service as running_service
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.context_compression import ConversationSummary
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Usage
-from zeekagent.persistence.compression_tables import compression_previews
-from zeekagent.runtime.job_models import StructuredJobModel
+from zeekagent.modules.execution.internal.runtime.job_models import StructuredJobModel
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.compression_tables import compression_previews
 
 
 async def test_large_preview_keeps_bodies_out_of_capture_and_applies_after_recreation(
     compression, monkeypatch
 ):
-    from zeekagent.application.manual_compression import ManualCompressionService
+    from zeekagent.modules.context.internal.application.manual_compression import (
+        ManualCompressionService,
+    )
 
     app, client, _, session, _, _, url, headers, body = compression
     database = app.state.manual_compression.database
@@ -52,7 +54,7 @@ async def test_large_preview_keeps_bodies_out_of_capture_and_applies_after_recre
         assert schema is ConversationSummary
         from langchain_core.messages import HumanMessage
 
-        from zeekagent.runtime.context_limits import estimate_input
+        from zeekagent.modules.contracts.internal.runtime.context_limits import estimate_input
 
         assert (
             estimate_input([[HumanMessage(content=prompt)]], {}).total
@@ -98,8 +100,8 @@ async def test_large_preview_keeps_bodies_out_of_capture_and_applies_after_recre
 async def test_streaming_preview_rechecks_metadata_without_reloading_all_bodies(
     compression, monkeypatch, change
 ):
-    import zeekagent.application.compression_capture as capture_module
-    from zeekagent.application.export_capture import BoundedReader
+    import zeekagent.modules.context.internal.application.compression_capture as capture_module
+    from zeekagent.modules.storage.internal.application.export_capture import BoundedReader
 
     app, client, _, session, _, _, url, headers, body = compression
     database = app.state.manual_compression.database
@@ -138,9 +140,9 @@ async def test_streaming_preview_rechecks_metadata_without_reloading_all_bodies(
 async def test_large_preview_does_not_bypass_retained_or_per_turn_limits(
     compression, monkeypatch, boundary
 ):
-    import zeekagent.application.compression_capture as capture_module
-    import zeekagent.application.large_compression_capture as large_module
-    from zeekagent.application.export_capture import BoundedReader
+    import zeekagent.modules.context.internal.application.compression_capture as capture_module
+    import zeekagent.modules.context.internal.application.large_compression_capture as large_module
+    from zeekagent.modules.storage.internal.application.export_capture import BoundedReader
 
     app, client, _, _, _, calls, url, headers, body = compression
 

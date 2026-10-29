@@ -122,4 +122,4 @@ UltraBuild → Build 时，原实现任务保存状态与归属，主 Agent 取�
 
 本机异步调度机制已实现，不包含多机器共享队列。现有机制和定向回归不证明固定提速百分比；性能收益须在相同需求、代码、模型、推理设置及验收条件下测量。microVM 是后续必需但暂缓的独立能力，尚未成为当前执行后端。
 
-源码依据：`CoreService/src/runtime/scoped_commands.py`、`runtime/command_publication.py`、`runtime/verification_graph.py`、`runtime/verification_reuse.py`、`application/development_completion.py`；相关资料见[并行命令](../../implementation/core-service/concurrent-commands.md)、[发布前清理记录](../../history/core-service/features/pre-release-cleanup.md)和[microVM 路线图](../../roadmap/microvm-sandbox.md)。
+源码依据：`CoreService/src/modules/agent/internal/runtime/scoped_commands.py`、`runtime/command_publication.py`、`runtime/verification_graph.py`、`runtime/verification_reuse.py`、`application/development_completion.py`；相关资料见[并行命令](../../implementation/core-service/concurrent-commands.md)、[发布前清理记录](../../history/core-service/features/pre-release-cleanup.md)和[microVM 路线图](../../roadmap/microvm-sandbox.md)。

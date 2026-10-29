@@ -6,7 +6,9 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path.insert(0, str(Path(__file__).parents[2] / "src/integrations"))
+sys.path.insert(
+    0, str(Path(__file__).parents[2] / "src/modules/capabilities/models/internal/integrations")
+)
 
 from langchain_core.messages import AIMessageChunk, HumanMessage, message_to_dict
 from spendguard.client import SpendGuardClient

@@ -6,12 +6,16 @@ import pytest
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import RunInputCreate, TurnCreate
 from zeekagent.domain.task_constraints import TaskConstraintProposal
-from zeekagent.persistence.task_constraints import apply_proposal, read_scope, scope_id
-from zeekagent.persistence.task_scope_admission import file_admission
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.internal.persistence.task_constraints import (
+    apply_proposal,
+    read_scope,
+    scope_id,
+)
+from zeekagent.modules.storage.internal.persistence.task_scope_admission import file_admission
 
 
 async def resolve_initial(runs, run):
@@ -121,11 +125,11 @@ async def test_input_acceptance_waits_for_short_file_commit_then_closes_new_writ
 
 
 async def test_saved_scope_survives_database_restart(tmp_path):
-    from zeekagent.application.resources import ResourceService
-    from zeekagent.application.runs import RunService
     from zeekagent.config import AppSettings
     from zeekagent.domain.resources import SessionCreate
-    from zeekagent.persistence.connections import Connections
+    from zeekagent.modules.agent.internal.application.runs import RunService
+    from zeekagent.modules.execution.internal.application.resources import ResourceService
+    from zeekagent.modules.storage.internal.persistence.connections import Connections
 
     settings = AppSettings(data_dir=tmp_path / "data")
     first = Connections(settings)

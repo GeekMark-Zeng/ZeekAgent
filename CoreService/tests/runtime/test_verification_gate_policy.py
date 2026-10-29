@@ -13,7 +13,7 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.domain.runs import PhaseSummary
-from zeekagent.persistence.development_repository import get_development
+from zeekagent.modules.storage.internal.persistence.development_repository import get_development
 
 
 @pytest.mark.parametrize("observed", [False, True])

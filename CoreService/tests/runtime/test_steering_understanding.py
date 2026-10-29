@@ -10,9 +10,9 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream
-from zeekagent.application.history import HistoryService
-from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.runs import RunInputCreate, TurnCreate
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 async def test_steer_interrupts_pure_generation_without_replaying_completed_write(
@@ -151,7 +151,9 @@ async def test_checkpoint_resume_keeps_one_interpretation_and_does_not_replay_th
     from tests.runtime.test_file_mutations import effect_rows
     from tests.runtime.test_file_tools import tool_stream
     from tests.runtime.test_run_continuation import continuation
-    from zeekagent.application.run_continuations import RunContinuationService
+    from zeekagent.modules.agent.internal.application.run_continuations import (
+        RunContinuationService,
+    )
 
     runs, driver, *_ = execution
     root = tmp_path / "project"
@@ -226,7 +228,7 @@ async def test_reply_only_steering_in_a_later_run_does_not_restore_the_previous_
     execution,
     tmp_path,
 ):
-    from zeekagent.persistence.task_constraints import read_scope, scope_id
+    from zeekagent.modules.storage.internal.persistence.task_constraints import read_scope, scope_id
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
@@ -357,8 +359,10 @@ async def test_superseded_tasks_and_dependents_cannot_be_accepted_and_can_be_ret
     from tests.runtime.test_driver import accept
     from tests.runtime.test_file_tools import tool_stream
     from zeekagent.domain.agent_tasks import AgentTaskContract
-    from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-    from zeekagent.persistence.task_constraints import read_scope, scope_id
+    from zeekagent.modules.storage.internal.persistence.agent_task_repository import (
+        AgentTaskRepository,
+    )
+    from zeekagent.modules.storage.internal.persistence.task_constraints import read_scope, scope_id
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")

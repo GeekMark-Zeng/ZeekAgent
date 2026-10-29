@@ -5,14 +5,14 @@ from types import SimpleNamespace
 import pytest
 
 from tests.runtime.test_agent_task_coordinator import repository as repository
-from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ServiceError
-from zeekagent.runtime.agent_task_tools import register_task_blocker
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import register_task_blocker
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
 
 async def test_delivery_report_repair_exposes_reuse_guidance_without_accepting_it(repository):
-    from zeekagent.runtime.agent_task_tools import task_view
+    from zeekagent.modules.agent.internal.runtime.agent_task_tools import task_view
 
     task = await repository.create(
         "report-only",

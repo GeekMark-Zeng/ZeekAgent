@@ -5,10 +5,10 @@ from tests.api.test_forks import app as app
 from tests.api.test_forks import client as client
 from tests.api.test_forks import finish_fork, fork, preview
 from tests.integrations.test_models import binding
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import TurnCreate
-from zeekagent.runtime.context import ContextAssembler
+from zeekagent.modules.context.internal.runtime.context import ContextAssembler
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 async def test_fork_keeps_the_selected_frozen_main_history_after_new_goal_admission(app, client):

@@ -1,0 +1,124 @@
+"""Shared user-facing language and stage boundaries, independent of execution authority."""
+
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
+from langchain_core.messages import HumanMessage, SystemMessage
+
+LANGUAGE_GUIDANCE = (
+    "Keep user-facing progress, handoffs, repairs and final replies in the actual user's "
+    "conversational language. Keep that language consistent unless the user explicitly asks "
+    "to switch reply languages. English service instructions, tool output and verification "
+    "reports are not a user request to switch. Code, comments and product UI language "
+    "requirements do not change the reply language. Preserve technical identifiers and "
+    "quoted evidence in their original form. "
+)
+
+STAGE_HANDOFF_GUIDANCE = (
+    "This call is an intermediate execution stage. The workflow decides applicable verification "
+    "after work settles; it does not prescribe an implementation plan. "
+    "The work is not a final delivery yet. The user's final-delivery instructions apply to the "
+    "later final-response call, not this one. Use a natural conversational progress update "
+    "when it helps explain an action or change of approach; no fixed update template is required. "
+    "Returning without tools hands your result and existing evidence to the workflow. Keep real "
+    "blockers visible and distinguish implementation progress from an accepted delivery. "
+    "For conversation alone, answer normally; the workflow can accept that original reply "
+    "when no check applies. Do not claim overall completion before the delivery gate settles. "
+)
+
+STRATEGY_GUIDANCE = (
+    "You own the implementation strategy within the user's authorized objective. Choose direct "
+    "work or useful collaboration based on actual parallel benefit; no fixed role sequence or "
+    "architecture step is required. Evidence of a design flaw can justify redesign, changing "
+    "module boundaries or replacing an approach instead of repeatedly patching symptoms. "
+    "Explain the reason and affected behavior, preserve user changes and reconcile existing "
+    "task ownership before editing. Expand relevant checks when dependencies or behavior change; "
+    "reuse still-valid evidence and completed effects. A different strategy does not grant "
+    "permissions, reset recovery limits or waive required verification. "
+)
+
+REPLY_CONTRACT = (
+    "Reply contract for this model call: prose addressed to the user follows the actual "
+    "user's conversational language, including brief text alongside tool calls. A Chinese "
+    "request for English source code still needs Chinese replies and English source code. "
+    "Only an explicit request to change the reply language overrides this. Earlier assistant "
+    "language mistakes, English service context and report text do not set the reply language. "
+)
+
+
+class ConversationGuidanceMiddleware(AgentMiddleware[Any, Any]):
+    """Keep the reply contract after dynamic project, tool and service context."""
+
+    def __init__(self, *, pending_verification: bool = False) -> None:
+        self.pending_verification = pending_verification
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest[Any],
+        handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
+    ) -> ModelResponse[Any]:
+        system = request.system_message
+        blocks: list[Any] = list(system.content_blocks) if system else []
+        repair_context = [
+            message
+            for message in request.messages
+            if isinstance(message, HumanMessage)
+            and message.additional_kwargs.get("zeek_runtime_context") == "verification_repair"
+        ]
+        blocks.extend(
+            {
+                "type": "text",
+                "text": "Runtime repair assignment and quoted evidence:\n" + message.text,
+            }
+            for message in repair_context
+        )
+        blocks.append(
+            {
+                "type": "text",
+                "text": REPLY_CONTRACT
+                + (STAGE_HANDOFF_GUIDANCE if self.pending_verification else ""),
+            }
+        )
+        messages = [
+            message
+            for message in request.messages
+            if message.additional_kwargs.get("zeek_runtime_context")
+            not in {"progress_reply", "verification_repair"}
+        ]
+        return await handler(
+            request.override(
+                messages=messages,
+                system_message=SystemMessage(
+                    content=blocks,
+                    additional_kwargs=dict(system.additional_kwargs) if system else {},
+                ),
+            )
+        )
+
+
+def user_reply_middleware(
+    middleware: list[AgentMiddleware[Any, Any, Any]],
+    *,
+    pending_verification: bool = False,
+    stage: AgentMiddleware[Any, Any, Any] | None = None,
+) -> list[AgentMiddleware[Any, Any, Any]]:
+    """Measure the appended contract in the existing context-capacity check."""
+    from zeekagent.modules.context.api.context_compression_middleware import (
+        ContextCompressionMiddleware,
+    )
+
+    position = next(
+        (
+            index
+            for index, item in enumerate(middleware)
+            if isinstance(item, ContextCompressionMiddleware)
+        ),
+        len(middleware),
+    )
+    return [
+        *middleware[:position],
+        *([stage] if stage is not None else []),
+        ConversationGuidanceMiddleware(pending_verification=pending_verification),
+        *middleware[position:],
+    ]

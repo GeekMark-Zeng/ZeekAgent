@@ -12,19 +12,19 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, workspace_session
 from tests.runtime.test_run_continuation import continuation
-from zeekagent.application.agents import AgentService
-from zeekagent.application.file_mutations import FileMutationService
-from zeekagent.application.fork_previews import ForkPreviewService
-from zeekagent.application.forks import ForkService
-from zeekagent.application.history import HistoryService
-from zeekagent.application.operations import OperationService
-from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
 from zeekagent.domain.forks import ForkCreate, ForkPreviewCreate
 from zeekagent.domain.operations import OperationResolution
-from zeekagent.integrations.file_writes import FileWrites
-from zeekagent.persistence.blobs import content_digest
-from zeekagent.persistence.working_copy_tables import file_snapshots
+from zeekagent.modules.agent.internal.application.agents import AgentService
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.capabilities.files.internal.integrations.file_writes import FileWrites
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationService
+from zeekagent.modules.execution.internal.application.operations import OperationService
+from zeekagent.modules.service.internal.application.fork_previews import ForkPreviewService
+from zeekagent.modules.service.internal.application.forks import ForkService
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
 
 @pytest.mark.parametrize("kind", ["write_file", "edit_file", "delete_file", "delete_directory"])

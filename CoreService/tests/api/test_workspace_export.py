@@ -17,9 +17,9 @@ from tests.api.test_exports import message
 from tests.api.test_workflow_conversion import document as document
 from tests.persistence.test_workflow_versions import approval_document as approval_document
 from tests.session_seeds import seed_session
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
-from zeekagent.integrations.workspace_bundle import read_bundle
+from zeekagent.modules.service.internal.integrations.workspace_bundle import read_bundle
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 @pytest.fixture

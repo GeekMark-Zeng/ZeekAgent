@@ -5,8 +5,8 @@ from tests.api.test_forks import client as client
 from tests.api.test_forks import finish_fork, fork, preview, record
 from tests.api.test_working_copies import create_session, finish_copy
 from tests.session_seeds import seed_session
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 async def advance(app, message, text, status="streaming"):

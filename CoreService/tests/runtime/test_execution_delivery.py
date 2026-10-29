@@ -6,10 +6,10 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from tests.runtime.test_workflow_delivery import reply, text_history, transport
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.delivery_line_stats import enrich_run
-from zeekagent.application.history import HistoryService
-from zeekagent.persistence.blobs import content_digest
+from zeekagent.modules.agent.internal.application.delivery_line_stats import enrich_run
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 
 async def test_delivery_receipt_identifies_the_saved_answer_and_net_file_changes(

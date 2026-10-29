@@ -6,9 +6,9 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from zeekagent.application.database_maintenance import DatabaseMaintenance
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ServiceError
+from zeekagent.modules.service.api.database_maintenance import DatabaseMaintenance
 
 
 def main(argv: list[str] | None = None) -> None:

@@ -1,0 +1,300 @@
+"""Transactional run projections and lifecycle invariants."""
+
+from typing import Any
+
+from pydantic import JsonValue
+from sqlalchemy import select, update
+from sqlalchemy.engine import RowMapping
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft, EventName
+from zeekagent.domain.runs import TERMINAL_STATUSES, Run, RunAccepted, RunInput, RunStatus
+from zeekagent.domain.serialization import utc_now
+from zeekagent.modules.storage.internal.persistence import conversation_tables as history
+from zeekagent.modules.storage.internal.persistence import run_tables as tables
+from zeekagent.modules.storage.internal.persistence.approval_repository import supersede_approvals
+from zeekagent.modules.storage.internal.persistence.transactions import MutationResult, Transaction
+
+TRANSITIONS: dict[RunStatus, frozenset[str]] = {
+    "queued": frozenset({"running", "cancelling"}),
+    "running": frozenset(
+        {
+            "waiting_approval",
+            "waiting_input",
+            "paused",
+            "cancelling",
+            "succeeded",
+            "failed",
+            "recovery_required",
+        }
+    ),
+    "waiting_approval": frozenset({"running", "cancelling", "recovery_required"}),
+    "waiting_input": frozenset({"running", "cancelling", "recovery_required"}),
+    "paused": frozenset({"running", "cancelling", "recovery_required"}),
+    "cancelling": frozenset({"cancelled", "recovery_required"}),
+    "recovery_required": frozenset(
+        {"running", "paused", "waiting_input", "waiting_approval", "cancelling"}
+    ),
+    "cancelled": frozenset(),
+    "failed": frozenset(),
+    "succeeded": frozenset(),
+}
+
+
+async def run_row(connection: AsyncConnection, run_id: str) -> RowMapping:
+    from zeekagent.modules.storage.internal.persistence.resource_scope import require_session
+
+    owner = await connection.scalar(
+        select(tables.runs.c.session_id).where(tables.runs.c.id == run_id)
+    )
+    if owner is not None:
+        await require_session(connection, owner)
+    row = await connection.execute(select(tables.runs).where(tables.runs.c.id == run_id))
+    value = row.mappings().one_or_none()
+    if value is None:
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Run not found.", 404)
+    return value
+
+
+def run_record(row: RowMapping) -> Run:
+    return Run.model_validate(row["snapshot_json"])
+
+
+async def read_run(connection: AsyncConnection, run_id: str) -> Run:
+    """Reconstruct missing stopped-run diagnostics from the current root execution."""
+    from zeekagent.domain.execution import Attempt
+    from zeekagent.modules.storage.internal.persistence.execution_tables import (
+        attempts,
+        invocations,
+    )
+
+    run = run_record(await run_row(connection, run_id))
+    if run.reason or run.status not in {"paused", "failed"}:
+        return run
+    snapshot = await connection.scalar(
+        select(attempts.c.snapshot_json)
+        .join(invocations, attempts.c.invocation_id == invocations.c.id)
+        .where(
+            attempts.c.run_id == run.id,
+            attempts.c.kind == "graph",
+            invocations.c.parent_id.is_(None),
+            invocations.c.generation == run.generation,
+        )
+        .order_by(attempts.c.ordinal.desc())
+        .limit(1)
+    )
+    if snapshot:
+        attempt = Attempt.model_validate(snapshot)
+        if attempt.status == "failed" and attempt.error:
+            return run.model_copy(update={"reason": attempt.error.message})
+    return run
+
+
+def check_identity(run: Run, *, version: int | None = None, generation: int | None = None) -> None:
+    if version is not None and run.version != version:
+        raise ServiceError(
+            ErrorCode.VERSION_CONFLICT,
+            "The run version changed.",
+            412,
+            details={"expected_version": version, "current_version": run.version},
+        )
+    if generation is not None and run.generation != generation:
+        raise ServiceError(
+            ErrorCode.RUN_GENERATION_CONFLICT,
+            "The run generation changed.",
+            409,
+            details={"expected_generation": generation, "current_generation": run.generation},
+        )
+
+
+async def save_run(transaction: Transaction, run: Run, **columns: Any) -> Run:
+    updated = run.model_copy(update={"version": run.version + 1, "updated_at": utc_now()})
+    await transaction.update_versioned(
+        tables.runs,
+        run.id,
+        run.version,
+        {
+            **columns,
+            "status": updated.status,
+            "generation": updated.generation,
+            "snapshot_json": updated.model_dump(mode="json"),
+            "updated_at": updated.updated_at.isoformat(),
+        },
+    )
+    return updated
+
+
+async def run_event(
+    transaction: Transaction, run: Run, event_type: EventName, payload: dict[str, JsonValue]
+) -> None:
+    await transaction.append_event(
+        EventDraft(
+            type=event_type,
+            session_id=run.session_id,
+            turn_id=run.turn_id,
+            run_id=run.id,
+            generation=run.generation,
+            payload=payload,
+        )
+    )
+
+
+def accepted(run: Run) -> MutationResult:
+    body = RunAccepted(
+        turn_id=run.turn_id,
+        run_id=run.id,
+        status=run.status,
+        generation=run.generation,
+        version=run.version,
+        links={"run": f"/api/v1/runs/{run.id}", "events": f"/api/v1/events?run_id={run.id}"},
+    )
+    return MutationResult(
+        status_code=202,
+        body=body.model_dump(mode="json"),
+        headers={"Location": body.links["run"], "ETag": f'"{run.version}"'},
+    )
+
+
+async def transition(
+    transaction: Transaction,
+    row: RowMapping,
+    status: RunStatus,
+    reason: str | None = None,
+    *,
+    worker_owner: str | None = None,
+    elapsed_ms: int | None = None,
+    clock_epoch: str | None = None,
+    clock_last_ns: int | None = None,
+    allow_terminal_recovery: bool = False,
+) -> Run:
+    run = run_record(row)
+    if status not in TRANSITIONS[run.status] and not (
+        allow_terminal_recovery
+        and run.status in {"failed", "cancelled"}
+        and status == "recovery_required"
+    ):
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            f"Cannot transition a run from {run.status} to {status}.",
+            409,
+        )
+    now = utc_now()
+    elapsed = run.elapsed_ms if elapsed_ms is None else elapsed_ms
+    terminal = status in TERMINAL_STATUSES
+    if terminal:
+        retained_inputs = await reject_pending_inputs(
+            transaction, run, preserve_steering=status == "failed"
+        )
+        await supersede_approvals(transaction, run_id=run.id)
+        run = run.model_copy(
+            update={"pending_input_ids": retained_inputs, "pending_approval_ids": []}
+        )
+    owns_slot = row["slot_session_id"] is not None or status == "running"
+    updated = await save_run(
+        transaction,
+        run.model_copy(update={"status": status, "reason": reason, "elapsed_ms": elapsed}),
+        active_since=now.isoformat() if status == "running" else None,
+        worker_owner=worker_owner,
+        clock_epoch=clock_epoch,
+        clock_last_ns=clock_last_ns,
+        slot_session_id=run.session_id if owns_slot and not terminal else None,
+    )
+    if (status == "running" and row["slot_session_id"] is None) or (terminal and owns_slot):
+        await transaction.connection.execute(
+            update(history.sessions)
+            .where(history.sessions.c.id == run.session_id)
+            .values(
+                active_run_id=None if terminal else run.id,
+                version=history.sessions.c.version + 1,
+                updated_at=now.isoformat(),
+            )
+        )
+    turn_status = {"succeeded": "completed", "failed": "failed", "cancelled": "cancelled"}.get(
+        status, "active" if owns_slot else "queued"
+    )
+    await transaction.connection.execute(
+        update(history.turns)
+        .where(history.turns.c.id == run.turn_id)
+        .values(status=turn_status, version=history.turns.c.version + 1, updated_at=now.isoformat())
+    )
+    await transaction.connection.execute(
+        update(tables.graph_threads)
+        .where(tables.graph_threads.c.thread_id == run.thread_id)
+        .values(status=status)
+    )
+    await run_event(
+        transaction,
+        updated,
+        "run.finished" if terminal else "run.status",
+        {"status": status, "version": updated.version, "reason": reason},
+    )
+    return updated
+
+
+async def reject_pending_inputs(
+    transaction: Transaction, run: Run, *, preserve_steering: bool = False
+) -> list[str]:
+    """Keep valid undelivered guidance for explicit failed-checkpoint continuation."""
+    values = (
+        (
+            await transaction.connection.execute(
+                select(tables.run_inputs.c.snapshot_json).where(
+                    tables.run_inputs.c.run_id == run.id, tables.run_inputs.c.status == "pending"
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    now = utc_now()
+    retained = []
+    for value in values:
+        item = RunInput.model_validate(value)
+        if (
+            preserve_steering
+            and item.kind == "steer"
+            and item.expected_generation == run.generation
+        ):
+            retained.append(item.id)
+            continue
+        updated = item.model_copy(
+            update={
+                "status": "rejected",
+                "version": item.version + 1,
+                "updated_at": now,
+            }
+        )
+        await transaction.update_versioned(
+            tables.run_inputs,
+            item.id,
+            item.version,
+            {
+                "status": "rejected",
+                "updated_at": now.isoformat(),
+                "snapshot_json": updated.model_dump(mode="json"),
+            },
+        )
+        await run_event(
+            transaction,
+            run,
+            "input.applied",
+            {
+                "input_id": item.id,
+                "status": "rejected",
+                "applied_generation": None,
+            },
+        )
+    await transaction.connection.execute(
+        update(tables.run_questions)
+        .where(
+            tables.run_questions.c.run_id == run.id,
+            tables.run_questions.c.status.in_(["pending", "answer_received"]),
+        )
+        .values(
+            status="cancelled",
+            version=tables.run_questions.c.version + 1,
+            updated_at=now.isoformat(),
+        )
+    )
+    return retained

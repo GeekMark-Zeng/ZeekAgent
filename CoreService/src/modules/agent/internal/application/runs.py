@@ -1,0 +1,656 @@
+"""Accept and claim persistent runs independently of HTTP client lifetimes."""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from time import monotonic_ns
+from typing import Any, Literal
+
+from pydantic import JsonValue
+from sqlalchemy import insert, select, update
+from sqlalchemy.engine import RowMapping
+
+from zeekagent.config import AppSettings
+from zeekagent.domain.developments import DevelopmentRouting
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import SnapshotPage
+from zeekagent.domain.resources import ContentBlock, Session, Turn
+from zeekagent.domain.runs import (
+    TERMINAL_STATUSES,
+    CheckpointRef,
+    Run,
+    RunCancel,
+    RunConfiguration,
+    RunStatus,
+    TurnCreate,
+)
+from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.modules.execution.api.run_preparation import preparation_inputs
+from zeekagent.modules.storage.api import conversation_tables as history
+from zeekagent.modules.storage.api import run_tables as tables
+from zeekagent.modules.storage.api.history import HistoryService
+from zeekagent.modules.storage.api.pagination import Paginator
+from zeekagent.modules.storage.api.resource_records import session_record
+from zeekagent.modules.storage.api.resource_scope import require_session
+from zeekagent.modules.storage.api.run_repository import (
+    accepted,
+    check_identity,
+    read_run,
+    run_event,
+    run_record,
+    run_row,
+    save_run,
+    transition,
+)
+from zeekagent.modules.storage.api.transactions import Database, MutationResult, Transaction
+
+GRAPH_VERSION = "zeek-agent-v2"
+RunPreparer = Callable[[Session, TurnCreate], Awaitable[RunConfiguration]]
+
+
+@dataclass(frozen=True)
+class RunAdmission:
+    path: str
+    semantics: dict[str, JsonValue]
+    prepare: RunPreparer | None
+    workflow_version_id: str | None
+    graph_version: str
+    existing_turn: Turn | None = None
+    retry_of_run_id: str | None = None
+    guard: Callable[[Transaction], Awaitable[None]] | None = None
+
+
+class RunService:
+    def __init__(
+        self,
+        database: Database,
+        settings: AppSettings,
+        *,
+        clock_ns: Callable[[], int] = monotonic_ns,
+        prepare_configuration: RunPreparer | None = None,
+        prepare_workspace: Callable[[Session], Awaitable[None]] | None = None,
+    ) -> None:
+        self.database = database
+        self.settings = settings
+        self.history = HistoryService(database)
+        self.paginator = Paginator(database)
+        self.clock_ns = clock_ns
+        self.clock_epoch = new_id("clock")
+        self.prepare_configuration = prepare_configuration
+        self.prepare_workspace = prepare_workspace
+        self.on_success: Callable[[Transaction, Run], Awaitable[None]] | None = None
+        self.development_router_model: Any = None
+
+    def _elapsed_delta(self, row: RowMapping, now_ns: int) -> int:
+        if (
+            row["status"] != "running"
+            or row["clock_epoch"] != self.clock_epoch
+            or row["clock_last_ns"] is None
+        ):
+            return 0
+        return max(0, now_ns - int(row["clock_last_ns"])) // 1_000_000
+
+    async def _transition(
+        self,
+        transaction: Transaction,
+        row: RowMapping,
+        status: RunStatus,
+        reason: str | None = None,
+        *,
+        worker_owner: str | None = None,
+    ) -> Run:
+        now_ns = self.clock_ns()
+        current = run_record(row)
+        if status in {"failed", "cancelled", "recovery_required"}:
+            from zeekagent.modules.storage.api.phase_timings import close_open_phases
+
+            closed = await close_open_phases(transaction, current, reason, utc_now())
+            if closed.version != current.version:
+                row = await run_row(transaction.connection, current.id)
+                current = closed
+        if status in TERMINAL_STATUSES and current.awaiting_children:
+            await save_run(transaction, current.model_copy(update={"awaiting_children": False}))
+            row = await run_row(transaction.connection, current.id)
+        updated = await transition(
+            transaction,
+            row,
+            status,
+            reason,
+            worker_owner=worker_owner,
+            elapsed_ms=run_record(row).elapsed_ms + self._elapsed_delta(row, now_ns),
+            clock_epoch=self.clock_epoch if status == "running" else None,
+            clock_last_ns=now_ns if status == "running" else None,
+        )
+        if status in TERMINAL_STATUSES:
+            from zeekagent.modules.agent.api.development_completion import (
+                settle_terminal_development,
+            )
+
+            await settle_terminal_development(transaction, updated, row["config_snapshot_id"])
+        return updated
+
+    async def account_active_time(self, run_id: str, generation: int) -> Run:
+        async with self.database.transaction() as transaction:
+            row = await run_row(transaction.connection, run_id)
+            run = run_record(row)
+            check_identity(run, generation=generation)
+            if run.status != "running":
+                return run
+            if row["clock_epoch"] != self.clock_epoch:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The run requires worker reconciliation before timing resumes.",
+                    409,
+                )
+            delta = self._elapsed_delta(row, self.clock_ns())
+            if not delta:
+                return run
+            updated = await save_run(
+                transaction,
+                run.model_copy(update={"elapsed_ms": run.elapsed_ms + delta}),
+                clock_last_ns=int(row["clock_last_ns"]) + delta * 1_000_000,
+            )
+            await run_event(
+                transaction,
+                updated,
+                "run.status",
+                {
+                    "status": updated.status,
+                    "version": updated.version,
+                    "reason": None,
+                },
+            )
+            return updated
+
+    async def get(self, run_id: str) -> Run:
+        async with self.database.engine.connect() as connection:
+            return await read_run(connection, run_id)
+
+    async def configuration(self, run_id: str) -> RunConfiguration:
+        from zeekagent.modules.storage.api.run_configuration import read_run_configuration
+
+        return await read_run_configuration(self.database, run_id)
+
+    async def has_workflow_in_progress(self, run: Run) -> bool:
+        from zeekagent.modules.storage.api.workflow_activity import workflow_in_progress
+
+        return await workflow_in_progress(self.database, run)
+
+    async def confirm_checkpoint(
+        self, run_id: str, generation: int, reference: CheckpointRef, superstep: int
+    ) -> Run:
+        async with self.database.transaction() as transaction:
+            run = run_record(await run_row(transaction.connection, run_id))
+            check_identity(run, generation=generation)
+            if (reference.thread_id, reference.graph_version, reference.config_digest) != (
+                run.thread_id,
+                run.graph_version,
+                run.config_digest,
+            ):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The checkpoint does not match this execution configuration.",
+                    409,
+                )
+            if run.checkpoint_ref == reference and run.checkpoint_sync == "confirmed":
+                return run
+            updated = await save_run(
+                transaction,
+                run.model_copy(
+                    update={
+                        "checkpoint_ref": reference,
+                        "checkpoint_sync": "confirmed",
+                    }
+                ),
+            )
+            await run_event(
+                transaction,
+                updated,
+                "checkpoint.confirmed",
+                {
+                    "checkpoint_ref": reference.model_dump(mode="json"),
+                    "superstep": superstep,
+                },
+            )
+            return updated
+
+    async def create_turn(
+        self,
+        session_id: str,
+        request: TurnCreate,
+        key: str,
+        *,
+        admission: RunAdmission | None = None,
+    ) -> MutationResult:
+        prepared: RunConfiguration | None = None
+        prepared_inputs: dict[str, Any] | None = None
+        routing: DevelopmentRouting | None = None
+        preparer = admission.prepare if admission else self.prepare_configuration
+
+        async def prepare() -> None:
+            nonlocal prepared, prepared_inputs, routing
+            async with self.database.engine.connect() as connection:
+                row = await require_session(connection, session_id)
+                prepared_inputs = await preparation_inputs(connection, row, request)
+                session = session_record(row)
+            if self.prepare_workspace is not None:
+                await self.prepare_workspace(session)
+            if preparer is not None:
+                prepared = await preparer(session, request)
+                if prepared.task_scope_required:
+                    from zeekagent.modules.agent.api.development_routing import route_development
+
+                    routing = await route_development(self, session, request, prepared)
+
+        async def create(transaction: Transaction) -> MutationResult:
+            return await self.admit_turn(
+                transaction,
+                session_id,
+                request,
+                prepared=prepared,
+                prepared_inputs=prepared_inputs,
+                admission=admission,
+                routing=routing,
+            )
+
+        return await self.database.mutate(
+            "POST",
+            admission.path if admission else f"/api/v1/sessions/{session_id}/turns",
+            key,
+            admission.semantics
+            if admission
+            else request.model_dump(mode="json", exclude_unset=True),
+            create,
+            prepare=prepare if preparer is not None or self.prepare_workspace is not None else None,
+        )
+
+    async def admit_turn(
+        self,
+        transaction: Transaction,
+        session_id: str,
+        request: TurnCreate,
+        *,
+        prepared: RunConfiguration | None = None,
+        prepared_inputs: dict[str, Any] | None = None,
+        admission: RunAdmission | None = None,
+        routing: DevelopmentRouting | None = None,
+    ) -> MutationResult:
+        """Persist one accepted turn inside the caller's business transaction."""
+        if admission is not None and admission.guard is not None:
+            await admission.guard(transaction)
+        session = await require_session(transaction.connection, session_id, writable=True)
+        if prepared_inputs is not None and prepared_inputs != await preparation_inputs(
+            transaction.connection, session, request
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Session defaults changed while preparing the turn. Retry the request.",
+                409,
+                retryable=True,
+            )
+        if request.busy_action == "reject":
+            queued = await transaction.connection.scalar(
+                select(tables.runs.c.id)
+                .where(tables.runs.c.session_id == session_id, tables.runs.c.status == "queued")
+                .limit(1)
+            )
+            if session["active_run_id"] is not None or queued is not None:
+                raise ServiceError(
+                    ErrorCode.SESSION_BUSY,
+                    "The session already has active or queued work.",
+                    409,
+                    details={
+                        "active_run_id": session["active_run_id"],
+                        "queued_run_id": queued,
+                    },
+                )
+        model_ref = (
+            request.model_ref if "model_ref" in request.model_fields_set else session["model_ref"]
+        )
+        configuration = prepared or RunConfiguration(
+            model_ref=model_ref,
+            execution_mode=session["execution_mode"],
+            workspace_id=session["workspace_id"],
+            context_epoch=session["context_epoch"],
+            limits=self.settings.limits.model_dump(mode="json"),
+        )
+        run_id = new_id("run")
+        if configuration.task_scope_required:
+            from zeekagent.modules.storage.api.development_repository import admit_development
+
+            development = await admit_development(
+                transaction.connection,
+                session_id=session_id,
+                run_id=run_id,
+                action="new" if configuration.workflow is not None else request.development_action,
+                requested_id=request.development_id,
+                routing=routing,
+                text="\n".join(
+                    block.text for block in request.input.content_blocks if block.type == "text"
+                ),
+            )
+            configuration = configuration.model_copy(
+                update={
+                    "development_id": development.development_id,
+                    "development_epoch": development.execution_epoch,
+                }
+            )
+        digest = content_digest(configuration.model_dump(mode="json"))
+        if admission is not None and admission.existing_turn is not None:
+            turn = admission.existing_turn
+            await self.history.record_message(
+                transaction,
+                session_id,
+                "user",
+                [
+                    ContentBlock(
+                        type="text",
+                        text="Retry this task using the current workspace "
+                        "and the preceding results. "
+                        "Reassess completed work before repeating any effects.",
+                    )
+                ],
+                turn_id=turn.id,
+                source_ids=[admission.retry_of_run_id] if admission.retry_of_run_id else [],
+            )
+        else:
+            turn = await self.history.record_turn(transaction, session_id, request.input)
+        now = utc_now()
+        config_id = new_id("config")
+        run = Run(
+            id=run_id,
+            created_at=now,
+            updated_at=now,
+            turn_id=turn.id,
+            session_id=session_id,
+            development_id=configuration.development_id,
+            status="queued",
+            thread_id=new_id("thread"),
+            config_digest=digest,
+            graph_version=admission.graph_version if admission else GRAPH_VERSION,
+            workflow_version_id=admission.workflow_version_id if admission else None,
+            retry_of_run_id=admission.retry_of_run_id if admission else None,
+        )
+        await transaction.connection.execute(
+            insert(tables.config_snapshots).values(
+                id=config_id,
+                digest=digest,
+                snapshot_json=configuration.model_dump(mode="json"),
+                created_at=now.isoformat(),
+            )
+        )
+        await transaction.connection.execute(
+            insert(tables.graph_threads).values(
+                thread_id=run.thread_id,
+                session_id=session_id,
+                graph_version=run.graph_version,
+                config_digest=digest,
+                status="queued",
+            )
+        )
+        await transaction.connection.execute(
+            insert(tables.runs).values(
+                id=run.id,
+                version=1,
+                created_at=now.isoformat(),
+                updated_at=now.isoformat(),
+                session_id=session_id,
+                turn_id=turn.id,
+                thread_id=run.thread_id,
+                config_snapshot_id=config_id,
+                generation=1,
+                status="queued",
+                snapshot_json=run.model_dump(mode="json"),
+            )
+        )
+        if admission is not None and admission.existing_turn is not None:
+            await transaction.update_versioned(
+                history.turns,
+                turn.id,
+                turn.version,
+                {"effective_run_id": run.id, "status": "queued", "updated_at": now.isoformat()},
+            )
+        else:
+            await transaction.connection.execute(
+                update(history.turns)
+                .where(history.turns.c.id == turn.id)
+                .values(effective_run_id=run.id)
+            )
+        await run_event(transaction, run, "run.created", {"status": "queued", "version": 1})
+        return accepted(run)
+
+    async def claim(self, worker_owner: str, excluded_run_ids: tuple[str, ...] = ()) -> Run | None:
+        from zeekagent.modules.agent.api.run_continuations import claim_continuation
+
+        resumed = await claim_continuation(self, worker_owner, excluded_run_ids)
+        if resumed is not None:
+            return resumed
+        async with self.database.transaction() as transaction:
+            older_run = tables.runs.alias("older_run")
+            older_turn = history.turns.alias("older_turn")
+            older_pending = (
+                select(older_run.c.id)
+                .join(older_turn, older_turn.c.id == older_run.c.turn_id)
+                .where(
+                    older_run.c.session_id == tables.runs.c.session_id,
+                    older_run.c.status == "queued",
+                    older_turn.c.ordinal < history.turns.c.ordinal,
+                )
+                .exists()
+            )
+            from zeekagent.modules.storage.api.working_copy_tables import working_copies
+
+            copy_ready = (
+                select(working_copies.c.id)
+                .where(
+                    working_copies.c.id == history.sessions.c.working_copy_id,
+                    working_copies.c.status == "ready",
+                    working_copies.c.capture_job_id.is_(None),
+                )
+                .exists()
+            )
+            candidates = (
+                select(tables.runs)
+                .join(history.sessions, history.sessions.c.id == tables.runs.c.session_id)
+                .join(history.turns, history.turns.c.id == tables.runs.c.turn_id)
+                .where(
+                    tables.runs.c.status == "queued",
+                    history.sessions.c.active_run_id.is_(None),
+                    history.sessions.c.archived_at.is_(None),
+                    ~older_pending,
+                    history.sessions.c.working_copy_id.is_(None) | copy_ready,
+                )
+                .order_by(history.turns.c.created_at, history.turns.c.ordinal, tables.runs.c.id)
+            )
+            from zeekagent.modules.storage.api.workspace_access import workspace_busy
+
+            for row in (await transaction.connection.execute(candidates)).mappings():
+                binding = await transaction.connection.scalar(
+                    select(working_copies.c.snapshot_json).where(
+                        working_copies.c.session_id == row["session_id"]
+                    )
+                )
+                if binding and await workspace_busy(
+                    transaction.connection, binding["workspace_id"], binding_id=binding["id"]
+                ):
+                    continue
+                await self.activate_development(transaction, row)
+                return await self._transition(
+                    transaction, row, "running", worker_owner=worker_owner
+                )
+            return None
+
+    async def activate_development(self, transaction: Transaction, row: RowMapping) -> None:
+        from zeekagent.modules.storage.api.development_repository import (
+            activate_development_execution,
+        )
+
+        configuration = RunConfiguration.model_validate(
+            await transaction.connection.scalar(
+                select(tables.config_snapshots.c.snapshot_json).where(
+                    tables.config_snapshots.c.id == row["config_snapshot_id"]
+                )
+            )
+        )
+        if configuration.task_scope_required:
+            from zeekagent.domain.task_constraints import ScopeInput
+            from zeekagent.modules.storage.api.task_constraints import accept_scope_input
+
+            run = run_record(row)
+            await accept_scope_input(
+                transaction.connection,
+                run,
+                ScopeInput(kind="turn", id=run.turn_id, run_id=run.id),
+            )
+        if configuration.development_epoch is not None:
+            assert configuration.development_id is not None
+            await activate_development_execution(
+                transaction.connection,
+                configuration.development_id,
+                row["id"],
+                configuration.development_epoch,
+            )
+
+    async def cancel(
+        self, run_id: str, request: RunCancel, version: int, key: str
+    ) -> MutationResult:
+        if request.expected_version != version:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST, "If-Match and expected_version must agree."
+            )
+
+        async def cancel(transaction: Transaction) -> MutationResult:
+            row = await run_row(transaction.connection, run_id)
+            run = run_record(row)
+            check_identity(run, generation=request.expected_generation)
+            # Stopping is monotonic within one generation. Clock accounting and
+            # progress updates must not invalidate an already requested stop.
+            if version > run.version:
+                check_identity(run, version=version)
+            return accepted(await self.request_cancel(transaction, row, request.reason))
+
+        return await self.database.mutate(
+            "POST",
+            f"/api/v1/runs/{run_id}/cancel",
+            key,
+            request.model_dump(mode="json"),
+            cancel,
+            semantic_headers={"If-Match": f'"{version}"'},
+        )
+
+    async def request_cancel(self, transaction: Transaction, row: RowMapping, reason: str) -> Run:
+        run = run_record(row)
+        if run.status in TERMINAL_STATUSES or run.status == "cancelling":
+            return run
+        return await self._transition(
+            transaction, row, "cancelling", reason, worker_owner=row["worker_owner"]
+        )
+
+    async def finish(
+        self,
+        run_id: str,
+        generation: int,
+        status: Literal["succeeded", "failed", "cancelled", "recovery_required"],
+        reason: str | None = None,
+    ) -> Run:
+        async with self.database.transaction() as transaction:
+            row = await run_row(transaction.connection, run_id)
+            run = run_record(row)
+            check_identity(run, generation=generation)
+            if run.status in TERMINAL_STATUSES:
+                return run
+            if status == "succeeded" and (run.pending_input_ids or run.pending_approval_ids):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Pending input and approvals must be processed before completing the run.",
+                    409,
+                )
+            finished = await self._transition(transaction, row, status, reason)
+            if status == "succeeded" and self.on_success is not None:
+                await self.on_success(transaction, finished)
+            return finished
+
+    async def set_waiting(
+        self,
+        run_id: str,
+        generation: int,
+        status: Literal["paused", "waiting_input", "waiting_approval"],
+        reason: str,
+    ) -> Run:
+        async with self.database.transaction() as transaction:
+            row = await run_row(transaction.connection, run_id)
+            check_identity(run_record(row), generation=generation)
+            return await self._transition(transaction, row, status, reason)
+
+    async def recover_interrupted(self) -> list[Run]:
+        recovered = []
+        async with self.database.transaction() as transaction:
+            rows = (
+                (
+                    await transaction.connection.execute(
+                        select(tables.runs).where(
+                            tables.runs.c.status.in_(["running", "cancelling"])
+                        )
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            for row in rows:
+                if row["status"] == "cancelling" and row["slot_session_id"] is None:
+                    recovered.append(await self._transition(transaction, row, "cancelled"))
+                else:
+                    run = await self._transition(
+                        transaction,
+                        row,
+                        "recovery_required",
+                        "The previous worker stopped before reconciliation.",
+                    )
+                    await run_event(
+                        transaction,
+                        run,
+                        "recovery.required",
+                        {
+                            "operation_ids": [],
+                            "reason": "Worker ownership was interrupted.",
+                            "available_actions": ["reconcile", "abort"],
+                        },
+                    )
+                    recovered.append(run)
+        return recovered
+
+    async def list_turn_runs(
+        self,
+        turn_id: str,
+        *,
+        limit: int,
+        cursor: str | None,
+        snapshot_cursor: str | None,
+    ) -> SnapshotPage:
+        async def reader(transaction: Transaction) -> list[dict[str, JsonValue]]:
+            if (
+                await transaction.connection.scalar(
+                    select(history.turns.c.id).where(history.turns.c.id == turn_id)
+                )
+                is None
+            ):
+                raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Turn not found.", 404)
+            values = (
+                (
+                    await transaction.connection.execute(
+                        select(tables.runs.c.snapshot_json)
+                        .where(tables.runs.c.turn_id == turn_id)
+                        .order_by(tables.runs.c.created_at, tables.runs.c.id)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            return [Run.model_validate(value).model_dump(mode="json") for value in values]
+
+        return await self.paginator.page(
+            {"resource": "turn_runs", "turn_id": turn_id},
+            reader,
+            limit=limit,
+            cursor=cursor,
+            snapshot_cursor=snapshot_cursor,
+        )

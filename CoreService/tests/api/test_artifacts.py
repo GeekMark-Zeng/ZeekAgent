@@ -13,8 +13,8 @@ from tests.api.test_run_execution import wait_status
 from tests.integrations.test_models import anthropic_stream, binding, chat_stream, responses_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.session_seeds import seed_session
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aKxkAAAAASUVORK5CYII="
@@ -57,7 +57,7 @@ async def test_upload_replay_retains_metadata_content_and_one_creation_event(app
     async with app.state.connections.business.engine.connect() as connection:
         from sqlalchemy import select
 
-        from zeekagent.persistence.tables import events
+        from zeekagent.modules.storage.internal.persistence.tables import events
 
         names = (await connection.execute(select(events.c.type))).scalars().all()
     assert names.count("artifact.created") == 1

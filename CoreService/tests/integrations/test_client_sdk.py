@@ -13,9 +13,13 @@ from tests.integrations.test_common_sdk_models import native_response, selected_
 from tests.integrations.test_models import credentials as credentials
 from tests.integrations.test_models import event, key_reference
 from zeekagent.domain.errors import ServiceError
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.integrations.provider_clients import provider_clients
-from zeekagent.integrations.sdk_environments import SDKRuntimePlan
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.provider_clients import (
+    provider_clients,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
+    SDKRuntimePlan,
+)
 
 
 async def authorize(*args):

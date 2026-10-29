@@ -104,13 +104,13 @@ MCP 复用已经确认的协议轮次，结果未知仍进入核对流程；工�
 | 模块 | 职责 |
 |---|---|
 | [domain/task_constraints.py](../../../../CoreService/src/domain/task_constraints.py) | 明确目标、操作集合、排除项、变更建议及状态 |
-| [persistence/task_constraints.py](../../../../CoreService/src/persistence/task_constraints.py) | 输入引用、版本校验和持久化 |
-| [persistence/task_scope_admission.py](../../../../CoreService/src/persistence/task_scope_admission.py) | 真实路径和短效果提交边界 |
-| [runtime/task_constraint_intent.py](../../../../CoreService/src/runtime/task_constraint_intent.py) | 复用意图调用、来源检查和范围问题 |
-| [runtime/task_constraint_paths.py](../../../../CoreService/src/runtime/task_constraint_paths.py) | 核对实际文件／目录类型和新建权限，不扩大模型猜测的范围 |
-| [runtime/task_scope_guard.py](../../../../CoreService/src/runtime/task_scope_guard.py) | 工具检查、上下文提示、子任务暂停与恢复 |
-| [application/run_inputs.py](../../../../CoreService/src/application/run_inputs.py)、[application/runs.py](../../../../CoreService/src/application/runs.py) | 活动输入与实际执行轮次的准入 |
-| [application/file_mutations.py](../../../../CoreService/src/application/file_mutations.py)、[runtime/command_publication.py](../../../../CoreService/src/runtime/command_publication.py) | 文件提交和命令回写前的最终复核 |
+| [persistence/task_constraints.py](../../../../CoreService/src/modules/storage/internal/persistence/task_constraints.py) | 输入引用、版本校验和持久化 |
+| [persistence/task_scope_admission.py](../../../../CoreService/src/modules/storage/internal/persistence/task_scope_admission.py) | 真实路径和短效果提交边界 |
+| [runtime/task_constraint_intent.py](../../../../CoreService/src/modules/agent/internal/runtime/task_constraint_intent.py) | 复用意图调用、来源检查和范围问题 |
+| [runtime/task_constraint_paths.py](../../../../CoreService/src/modules/agent/internal/runtime/task_constraint_paths.py) | 核对实际文件／目录类型和新建权限，不扩大模型猜测的范围 |
+| [runtime/task_scope_guard.py](../../../../CoreService/src/modules/agent/internal/runtime/task_scope_guard.py) | 工具检查、上下文提示、子任务暂停与恢复 |
+| [application/run_inputs.py](../../../../CoreService/src/modules/execution/internal/application/run_inputs.py)、[application/runs.py](../../../../CoreService/src/modules/agent/internal/application/runs.py) | 活动输入与实际执行轮次的准入 |
+| [application/file_mutations.py](../../../../CoreService/src/modules/execution/internal/application/file_mutations.py)、[runtime/command_publication.py](../../../../CoreService/src/modules/agent/internal/runtime/command_publication.py) | 文件提交和命令回写前的最终复核 |
 
 显式配置的 `pipeline.intent_model_ref` 在普通意图分类关闭时仍会冻结，用于必须进行的任务约束解析；纯文本主模型可与具备结构化能力的辅助模型组合。权限收紧会暂停尚未落盘的候选发布，但保留已生成的私有变更；后续授权只涵盖指定文件，不能把此前生成草稿视为当前已经授权落盘。
 

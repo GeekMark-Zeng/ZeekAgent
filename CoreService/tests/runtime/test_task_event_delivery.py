@@ -10,10 +10,10 @@ from langgraph.runtime import Runtime
 from tests.runtime.task_security_support import candidate, delivered
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
-from zeekagent.application.file_mutations import FileMutationCall
-from zeekagent.runtime.agent_task_coordinator import AgentTaskCoordinator
-from zeekagent.runtime.agent_task_tools import AgentTaskTools
-from zeekagent.runtime.task_mailbox import TaskEventsMiddleware
+from zeekagent.modules.agent.internal.runtime.agent_task_coordinator import AgentTaskCoordinator
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
+from zeekagent.modules.agent.internal.runtime.task_mailbox import TaskEventsMiddleware
+from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
 
 @pytest.mark.asyncio

@@ -9,8 +9,10 @@ from tests.api.test_skills import skills as skills
 from tests.api.test_workflow_conversion import document as document
 from tests.api.test_workflows import create
 from tests.application.test_workflow_dependencies import agent_document as agent_document
-from zeekagent.persistence.artifact_tables import artifacts
-from zeekagent.persistence.workflow_versions import WorkflowVersionRepository
+from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
+from zeekagent.modules.storage.internal.persistence.workflow_versions import (
+    WorkflowVersionRepository,
+)
 
 
 async def test_skill_asset_changes_produce_a_new_version_and_preserve_old_assets(

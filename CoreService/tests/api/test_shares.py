@@ -16,9 +16,9 @@ from tests.api.test_events import seed_run
 from tests.api.test_exports import message
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import utc_now
-from zeekagent.integrations.gists import GistClient
-from zeekagent.persistence.operation_tables import operations
-from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
+from zeekagent.modules.capabilities.web.internal.integrations.gists import GistClient
+from zeekagent.modules.service.internal.runtime.job_dispatcher import JobDispatcher, JobHandler
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 
 
 async def preview(client, session_id, key="preview", **kwargs):
@@ -88,8 +88,8 @@ async def test_gist_text_artifacts_are_included_while_images_and_binary_are_expl
             purpose="evidence",
         )
     ).json()
-    from zeekagent.application.history import HistoryService
     from zeekagent.domain.resources import ContentBlock
+    from zeekagent.modules.storage.internal.application.history import HistoryService
 
     async with app.state.connections.business.transaction() as transaction:
         await HistoryService(app.state.connections.business).record_message(
@@ -126,7 +126,9 @@ async def test_expired_preview_cannot_create_new_job_but_accepted_publication_is
     accepted = await publish(client, run.session_id, first)
     assert accepted.status_code == 202
     later = utc_now() + timedelta(hours=1)
-    monkeypatch.setattr("zeekagent.application.share_previews.utc_now", lambda: later)
+    monkeypatch.setattr(
+        "zeekagent.modules.service.internal.application.share_previews.utc_now", lambda: later
+    )
     duplicate = await publish(client, run.session_id, first, key="duplicate")
     assert duplicate.json() == accepted.json()
     assert (await publish(client, run.session_id, second, key="expired")).status_code == 410

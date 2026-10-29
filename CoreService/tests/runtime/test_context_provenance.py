@@ -12,11 +12,11 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import messages, tool_stream, workspace_session
 from tests.runtime.test_skills import create_skill
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.memories import MemoryService
 from zeekagent.domain.memories import MemoryCreate
 from zeekagent.domain.serialization import content_digest
+from zeekagent.modules.memory.internal.application.memories import MemoryService
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 async def test_main_and_child_contexts_report_only_their_actual_inputs(execution, tmp_path):
@@ -95,7 +95,9 @@ async def test_main_and_child_contexts_report_only_their_actual_inputs(execution
     assert child_context.skill_sources == []
     assert len(observed.agent_sources) == 1
     assert child_context.agent_sources == []
-    from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+    from zeekagent.modules.storage.internal.persistence.agent_task_repository import (
+        AgentTaskRepository,
+    )
 
     task = (await AgentTaskRepository(runs.database, final.development_id).list())[0]
     assert task.invocation_id == child["id"]

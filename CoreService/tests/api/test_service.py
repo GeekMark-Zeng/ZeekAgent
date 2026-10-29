@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from tests.api.contracts import assert_design_schema
-from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
 
 
 def test_health_checks_initialized_storage_and_matches_the_design(client: TestClient, settings):

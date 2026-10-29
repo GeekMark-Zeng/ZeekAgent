@@ -12,9 +12,9 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_run_execution import running_service as running_service
 from tests.runtime.test_file_tools import tool_stream
 from tests.session_seeds import seed_session
-from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.integrations.file_writes import FileWrites
-from zeekagent.persistence.blobs import content_digest
+from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.files.internal.integrations.file_writes import FileWrites
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 
 async def writer_session(client, root, key, permission="workspace_full"):
@@ -360,9 +360,11 @@ async def test_external_full_automatic_scope_keeps_credentials_under_review(
 async def test_confirmed_external_receipt_does_not_overwrite_later_edits_on_resume(
     external_writer, monkeypatch
 ):
-    from zeekagent.application.operations import OperationService
-    from zeekagent.application.run_continuations import RunContinuationService
     from zeekagent.domain.run_resume import RunResume
+    from zeekagent.modules.agent.internal.application.run_continuations import (
+        RunContinuationService,
+    )
+    from zeekagent.modules.execution.internal.application.operations import OperationService
 
     app, client, probe, _, target, _ = external_writer
     target = target.parent / "new-parent/new.txt"

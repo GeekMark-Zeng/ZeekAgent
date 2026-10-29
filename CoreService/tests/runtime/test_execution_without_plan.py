@@ -11,7 +11,7 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.builtin.agents import definitions
 from zeekagent.domain.commands import ARGUMENTS
 from zeekagent.domain.runs import TurnCreate
-from zeekagent.security.permissions import ActionFacts, PermissionPolicy
+from zeekagent.modules.execution.internal.security.permissions import ActionFacts, PermissionPolicy
 
 
 def test_catalog_has_no_plan_mode_or_planner_specialist():

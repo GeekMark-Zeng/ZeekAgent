@@ -4,7 +4,9 @@ import asyncio
 
 import pytest
 
-from zeekagent.integrations.sandbox_capabilities import cached_capability
+from zeekagent.modules.capabilities.processes.internal.integrations.sandbox_capabilities import (
+    cached_capability,
+)
 
 
 async def test_concurrent_probes_share_result_and_binary_changes_invalidate_it(tmp_path):

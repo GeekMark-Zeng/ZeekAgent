@@ -3,7 +3,7 @@
 from pydantic import Field, field_validator
 
 from zeekagent.domain.models import StrictModel
-from zeekagent.security.permissions import HardLimit, PermissionLevel
+from zeekagent.modules.contracts.api.permissions import HardLimit, PermissionLevel
 
 
 class ToolPermissionSettings(StrictModel):

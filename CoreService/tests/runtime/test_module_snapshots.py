@@ -10,19 +10,19 @@ from sqlalchemy import select
 
 from tests.runtime.test_command_snapshots import command_tools as command_tools
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.file_snapshot_records import publish_snapshot
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.serialization import new_id, utc_now
-from zeekagent.persistence.file_ownership import records
-from zeekagent.persistence.operation_tables import retention_pins
-from zeekagent.persistence.workspace_git import CaptureControl
-from zeekagent.runtime.module_snapshots import (
+from zeekagent.modules.agent.internal.runtime.module_snapshots import (
     capture_delivery,
     compose_scope_snapshot,
     project_snapshot,
 )
-from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.runtime.task_read_view import TaskReadView
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
+from zeekagent.modules.execution.internal.runtime.task_read_view import TaskReadView
+from zeekagent.modules.storage.internal.application.file_snapshot_records import publish_snapshot
+from zeekagent.modules.storage.internal.persistence.file_ownership import records
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
 
 @pytest.fixture

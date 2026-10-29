@@ -12,7 +12,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_workflow_agents import ResultState, prepare
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 
 
 @pytest.mark.parametrize("capacity", [1, 2])

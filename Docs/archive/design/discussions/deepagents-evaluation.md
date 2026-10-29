@@ -99,7 +99,7 @@ Deep Agents 当前同时支持默认的隔离上下文与继承父历史的 fork
 
 官方文件权限规则主要作用于内置文件工具，文档另行说明了沙箱命令边界；这些规则不能直接替代我们对任意 Shell、固定文件归属和实际写入前置条件的要求。接入时还须保留现有摘要匹配、授权交集和未知效果核对。[文件权限说明](https://docs.langchain.com/oss/python/deepagents/overview#filesystem-permissions)
 
-本节本地依据：[依赖清单](../../../../CoreService/pyproject.toml)、[主执行图](../../../../CoreService/src/runtime/zeek_agent.py)、[上下文压缩](../../../../CoreService/src/runtime/context_compression_middleware.py)、[原生摘要适配](../../../../CoreService/src/runtime/native_summary.py)、[验证证据复用](../../../../CoreService/src/runtime/verification_reuse.py)。
+本节本地依据：[依赖清单](../../../../CoreService/pyproject.toml)、[主执行图](../../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py)、[上下文压缩](../../../../CoreService/src/modules/context/internal/runtime/context_compression_middleware.py)、[原生摘要适配](../../../../CoreService/src/modules/context/internal/runtime/native_summary.py)、[验证证据复用](../../../../CoreService/src/modules/agent/internal/runtime/verification_reuse.py)。
 
 ## 七 如何检验是否真的更快
 

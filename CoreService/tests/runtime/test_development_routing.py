@@ -8,15 +8,15 @@ import pytest
 from langchain_core.exceptions import ModelAuthenticationError, ModelTimeoutError
 
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.development_routing import route_development
-from zeekagent.application.execution import ExecutionJournal
-from zeekagent.application.history import HistoryService
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.developments import DevelopmentRouting
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import TurnCreate, Usage
-from zeekagent.persistence.development_repository import (
+from zeekagent.modules.agent.internal.application.development_routing import route_development
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.application.history import HistoryService
+from zeekagent.modules.storage.internal.persistence.development_repository import (
     activate_development_execution,
     admit_development,
     finish_development,
@@ -130,7 +130,10 @@ async def test_timeout_preserves_the_request_and_a_retry_can_reclassify(executio
         return decision, Usage()
 
     runs.development_router_model = SimpleNamespace(generate=generate)
-    monkeypatch.setattr("zeekagent.application.development_routing.ROUTING_TIMEOUT_SECONDS", 0.01)
+    monkeypatch.setattr(
+        "zeekagent.modules.agent.internal.application.development_routing.ROUTING_TIMEOUT_SECONDS",
+        0.01,
+    )
     with pytest.raises(ServiceError) as failure:
         await route_development(runs, session, request, configuration)
     error = failure.value

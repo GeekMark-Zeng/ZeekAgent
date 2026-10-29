@@ -10,9 +10,9 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, messages, workspace_session
-from zeekagent.application.changesets import ChangeSetService
 from zeekagent.domain.changes import ChangeSetCreate
-from zeekagent.persistence.blobs import content_digest
+from zeekagent.modules.execution.internal.application.changesets import ChangeSetService
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 
 async def test_binary_write_is_downloadable_and_included_in_review(execution, tmp_path):
@@ -191,7 +191,7 @@ async def test_native_source_copy_requires_unchanged_readable_source(
     await driver.execute(await runs.claim("worker"))
     tool = next(item for item in await messages(runs, session) if item["role"] == "tool")
     result = tool["content_blocks"][0]
-    from zeekagent.runtime.run_delivery_context import RunDeliveryContext
+    from zeekagent.modules.context.internal.runtime.run_delivery_context import RunDeliveryContext
 
     outcome = await RunDeliveryContext(runs.database, run).read()
     expected_copies = 1 if condition == "allowed" else 0

@@ -4,11 +4,11 @@ import pytest
 
 from tests.api.test_settings import app as app
 from tests.api.test_settings import client as client
-from zeekagent.application.resources import ResourceService
-from zeekagent.configuration.runtime import RunConfigurationResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import SessionCreate
 from zeekagent.domain.runs import TurnCreate
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.execution.internal.configuration.runtime import RunConfigurationResolver
 
 
 async def test_session_without_mode_reaches_model_validation(app):

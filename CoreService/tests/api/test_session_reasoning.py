@@ -13,10 +13,10 @@ from tests.api.test_session_starts import start_service as start_service
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.session_seeds import seed_session
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import SessionCreate, SessionPatch
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 async def test_first_message_and_session_patch_round_trip_effort_with_version_checks(start_service):

@@ -299,14 +299,14 @@ UltraBuild 安全切换为 Build 后，已有计划、交付和预算保留。Bu
 | 源码或测试 | 内容 |
 |---|---|
 | [module_pipeline.py](../../../../CoreService/src/domain/module_pipeline.py) | 计划、并行串行依赖、运行时关系与三级覆盖合同 |
-| [module_pipeline_tools.py](../../../../CoreService/src/runtime/module_pipeline_tools.py) | 模型可见参数、完整示例和有界校验反馈 |
+| [module_pipeline_tools.py](../../../../CoreService/src/modules/agent/internal/runtime/module_pipeline_tools.py) | 模型可见参数、完整示例和有界校验反馈 |
 | [配置反馈测试](../../../../CoreService/tests/runtime/test_module_pipeline_feedback.py) | 文档／Schema 示例一致性，无效入参不产生配置或文件副作用 |
 | [module_pipeline_state.py](../../../../CoreService/src/domain/module_pipeline_state.py) | 持久交付、检查和修复状态 |
-| [runtime/module_pipeline.py](../../../../CoreService/src/runtime/module_pipeline.py) | 发布、验收、检查调度、修复和完成门禁 |
-| [module_pipeline_guard.py](../../../../CoreService/src/runtime/module_pipeline_guard.py) | 原负责人、依赖准入、写入与证据失效 |
-| [module_scope_inputs.py](../../../../CoreService/src/runtime/module_scope_inputs.py) | 递归前置项、局部与关联组的真实版本输入 |
-| [module_pipeline_policies.py](../../../../CoreService/src/runtime/module_pipeline_policies.py) | 合同修订、有界摘要与无进展停止 |
-| [module_snapshots.py](../../../../CoreService/src/runtime/module_snapshots.py) | 封闭模块输入和版本组合 |
-| [module_check_recovery.py](../../../../CoreService/src/runtime/module_check_recovery.py) | 有界检查恢复与未知效果核对 |
+| [runtime/module_pipeline.py](../../../../CoreService/src/modules/agent/internal/runtime/module_pipeline.py) | 发布、验收、检查调度、修复和完成门禁 |
+| [module_pipeline_guard.py](../../../../CoreService/src/modules/agent/internal/runtime/module_pipeline_guard.py) | 原负责人、依赖准入、写入与证据失效 |
+| [module_scope_inputs.py](../../../../CoreService/src/modules/execution/internal/runtime/module_scope_inputs.py) | 递归前置项、局部与关联组的真实版本输入 |
+| [module_pipeline_policies.py](../../../../CoreService/src/modules/agent/internal/runtime/module_pipeline_policies.py) | 合同修订、有界摘要与无进展停止 |
+| [module_snapshots.py](../../../../CoreService/src/modules/agent/internal/runtime/module_snapshots.py) | 封闭模块输入和版本组合 |
+| [module_check_recovery.py](../../../../CoreService/src/modules/agent/internal/runtime/module_check_recovery.py) | 有界检查恢复与未知效果核对 |
 | [图执行测试](../../../../CoreService/tests/runtime/test_module_pipeline_graph.py) | 交错开发、固定检查及三级验收 |
 | 安全切换测试（旧引用 `../../../CoreService/tests/runtime/test_module_pipeline_handoff.py`，本次已移除） | Build 延续只读验证 |

@@ -1,0 +1,131 @@
+"""Create the current database layout; existing formats are never upgraded implicitly."""
+
+import json
+import sqlite3
+from contextlib import closing
+from importlib.metadata import version
+from pathlib import Path
+
+from sqlalchemy import Column, String, Table, insert
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from zeekagent.modules.storage.internal.persistence import (
+    agent_task_lease_tables as agent_task_lease_tables,
+)
+from zeekagent.modules.storage.internal.persistence import (
+    agent_task_mailbox_tables as agent_task_mailbox_tables,
+)
+from zeekagent.modules.storage.internal.persistence import agent_task_tables as agent_task_tables
+from zeekagent.modules.storage.internal.persistence import approval_tables as approval_tables
+from zeekagent.modules.storage.internal.persistence import artifact_tables as artifact_tables
+from zeekagent.modules.storage.internal.persistence import change_tables as change_tables
+from zeekagent.modules.storage.internal.persistence import compression_tables as compression_tables
+from zeekagent.modules.storage.internal.persistence import (
+    configuration_tables as configuration_tables,
+)
+from zeekagent.modules.storage.internal.persistence import context_tables as context_tables
+from zeekagent.modules.storage.internal.persistence import (
+    continuation_tables as continuation_tables,
+)
+from zeekagent.modules.storage.internal.persistence import (
+    conversation_tables as conversation_tables,
+)
+from zeekagent.modules.storage.internal.persistence import credential_tables as credential_tables
+from zeekagent.modules.storage.internal.persistence import debug_tables as debug_tables
+from zeekagent.modules.storage.internal.persistence import development_tables as development_tables
+from zeekagent.modules.storage.internal.persistence import discovery_tables as discovery_tables
+from zeekagent.modules.storage.internal.persistence import execution_tables as execution_tables
+from zeekagent.modules.storage.internal.persistence import (
+    file_ownership_tables as file_ownership_tables,
+)
+from zeekagent.modules.storage.internal.persistence import fork_tables as fork_tables
+from zeekagent.modules.storage.internal.persistence import (
+    installation_tables as installation_tables,
+)
+from zeekagent.modules.storage.internal.persistence import job_tables as job_tables
+from zeekagent.modules.storage.internal.persistence import mcp_tables as mcp_tables
+from zeekagent.modules.storage.internal.persistence import memory_tables as memory_tables
+from zeekagent.modules.storage.internal.persistence import oauth_tables as oauth_tables
+from zeekagent.modules.storage.internal.persistence import operation_tables as operation_tables
+from zeekagent.modules.storage.internal.persistence import process_tables as process_tables
+from zeekagent.modules.storage.internal.persistence import provider_tables as provider_tables
+from zeekagent.modules.storage.internal.persistence import replay_tables as replay_tables
+from zeekagent.modules.storage.internal.persistence import resource_tables as resource_tables
+from zeekagent.modules.storage.internal.persistence import run_tables as run_tables
+from zeekagent.modules.storage.internal.persistence import settings_tables as settings_tables
+from zeekagent.modules.storage.internal.persistence import share_tables as share_tables
+from zeekagent.modules.storage.internal.persistence import summary_tables as summary_tables
+from zeekagent.modules.storage.internal.persistence import workflow_tables as workflow_tables
+from zeekagent.modules.storage.internal.persistence import (
+    working_copy_tables as working_copy_tables,
+)
+from zeekagent.modules.storage.internal.persistence.tables import metadata
+
+SCHEMA_REVISION = "current-10"
+schema_version = Table(
+    "zeek_schema_version",
+    metadata,
+    Column("version_num", String, primary_key=True),
+)
+
+
+class DatabaseFormatError(RuntimeError):
+    """The existing database cannot be opened by this service runtime."""
+
+
+def framework_versions() -> dict[str, str]:
+    return {
+        package: version(package)
+        for package in ("langgraph", "langgraph-checkpoint", "langgraph-checkpoint-sqlite")
+    }
+
+
+def require_current_database(database: Path, *, immutable: bool = False) -> None:
+    if not database.exists() or database.stat().st_size == 0:
+        return
+    query = "?mode=ro&immutable=1" if immutable else "?mode=ro"
+    with closing(sqlite3.connect(database.as_uri() + query, uri=True)) as connection:
+        tables = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        if not tables:
+            return
+        revision = (
+            connection.execute("SELECT version_num FROM zeek_schema_version").fetchone()
+            if "zeek_schema_version" in tables
+            else None
+        )
+        if revision != (SCHEMA_REVISION,):
+            raise DatabaseFormatError(
+                "This service requires a fresh data directory or its current database format. "
+                "The existing database was left unchanged. Select a new development profile."
+            )
+        stored = connection.execute(
+            "SELECT value_json FROM zeek_service_meta WHERE key = ?", ("framework_versions",)
+        ).fetchone()
+        if stored is not None and json.loads(stored[0]) != framework_versions():
+            raise DatabaseFormatError(
+                "The saved framework state does not match the installed runtime. "
+                "Select a fresh development data directory; the existing database was preserved."
+            )
+
+
+async def initialize_schema(engine: AsyncEngine) -> None:
+    async with engine.begin() as connection:
+        tables = await connection.exec_driver_sql(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='zeek_schema_version'"
+        )
+        if tables.first() is not None:
+            return
+        await connection.run_sync(metadata.create_all)
+        await connection.exec_driver_sql(
+            "CREATE VIRTUAL TABLE zeek_message_search USING fts5("
+            "tokens, content='', "
+            "tokenize='unicode61 remove_diacritics 2')"
+        )
+        await connection.exec_driver_sql(
+            "CREATE VIRTUAL TABLE zeek_memory_search USING fts5("
+            "memory_id UNINDEXED, tokens, tokenize='unicode61 remove_diacritics 2')"
+        )
+        await connection.execute(insert(schema_version).values(version_num=SCHEMA_REVISION))

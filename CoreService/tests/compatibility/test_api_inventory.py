@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from zeekagent.api.app import create_app
+from zeekagent.modules.service.bootstrap import create_app
 
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options"}
 

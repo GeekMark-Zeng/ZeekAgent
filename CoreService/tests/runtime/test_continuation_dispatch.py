@@ -8,12 +8,12 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_run_continuation import continuation, fail_then_resume
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.resources import SessionCreate
-from zeekagent.persistence.operation_tables import operations
-from zeekagent.persistence.working_copy_tables import working_copies
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
 
 
 @pytest.mark.parametrize("condition", ["unknown_effect", "copy_not_ready"])

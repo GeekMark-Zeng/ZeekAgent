@@ -9,11 +9,13 @@ from sqlalchemy import update
 from tests.api.test_change_views import app as app
 from tests.api.test_change_views import client as client
 from tests.api.test_change_views import register
-from zeekagent.api.workspace_file_events import file_events
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.serialization import utc_now
-from zeekagent.integrations.workspace_file_watch import WorkspaceFileWatch
-from zeekagent.persistence.conversation_tables import workspaces
+from zeekagent.modules.capabilities.files.internal.integrations.workspace_file_watch import (
+    WorkspaceFileWatch,
+)
+from zeekagent.modules.service.internal.api.workspace_file_events import file_events
+from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 
 
 async def test_file_notifications_stop_when_the_workspace_registration_is_removed(

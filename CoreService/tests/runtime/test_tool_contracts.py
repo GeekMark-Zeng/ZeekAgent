@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock
 import pytest
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
-from zeekagent.application.workflow_schemas import validate_value
 from zeekagent.builtin.tool_examples import BUILTIN_TOOL_EXAMPLES
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.browser_tools import BrowserScenario
@@ -31,7 +30,7 @@ from zeekagent.domain.git_tools import (
 from zeekagent.domain.memory_tools import RememberMemoryInput
 from zeekagent.domain.processes import GetProcessInput, ScopedShellInput, StopProcessInput
 from zeekagent.domain.web_tools import ReadArtifactInput, WebFetchInput, WebSearchInput
-from zeekagent.runtime.agent_task_tools import (
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import (
     TaskBlockedInput,
     TaskCancelInput,
     TaskListInput,
@@ -40,18 +39,26 @@ from zeekagent.runtime.agent_task_tools import (
     TaskReviewInput,
     TaskWaitInput,
 )
-from zeekagent.runtime.file_tools import ListDirectoryInput, ScopedSearchFilesInput
-from zeekagent.runtime.human_tools import AskUserInput
-from zeekagent.runtime.module_pipeline_tools import (
+from zeekagent.modules.agent.internal.runtime.file_tools import (
+    ListDirectoryInput,
+    ScopedSearchFilesInput,
+)
+from zeekagent.modules.agent.internal.runtime.module_pipeline_tools import (
     AcceptModuleDelivery,
     ConfigureModulePipeline,
     GetModulePipeline,
     PublishModuleDelivery,
     RepairModuleDeliveries,
 )
-from zeekagent.runtime.skill_context import UseSkillInput
-from zeekagent.runtime.tool_contracts import advertised_schema, create_runtime_tool, schema_examples
-from zeekagent.runtime.validation_tools import ValidationInput
+from zeekagent.modules.agent.internal.runtime.skill_context import UseSkillInput
+from zeekagent.modules.agent.internal.runtime.validation_tools import ValidationInput
+from zeekagent.modules.execution.internal.application.workflow_schemas import validate_value
+from zeekagent.modules.execution.internal.runtime.human_tools import AskUserInput
+from zeekagent.modules.execution.internal.runtime.tool_contracts import (
+    advertised_schema,
+    create_runtime_tool,
+    schema_examples,
+)
 
 NATIVE = {
     "run_browser": BrowserScenario,

@@ -14,24 +14,26 @@ from tests.runtime.test_verification_graph import report
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
-from zeekagent.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.persistence.execution_tables import invocations
-from zeekagent.persistence.operation_tables import operations
-from zeekagent.persistence.process_tables import processes
-from zeekagent.runtime.verification_evidence import validate_receipts
-from zeekagent.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.runtime.verification_evidence import validate_receipts
+from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
+from zeekagent.modules.storage.internal.persistence.process_tables import processes
 
 
 async def test_child_validation_records_service_owned_task_identity(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.runtime.validation_tools as module
     from tests.integrations.test_models import chat_stream
     from tests.runtime.background_runs import finish_background_run
     from tests.runtime.test_delegation import transport
     from tests.runtime.test_file_tools import tool_stream, workspace_session
-    from zeekagent.integrations.native_process import ProcessResult
-    from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
+    from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+    from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+        ProcessResult,
+    )
 
     runs, driver, *_ = execution
     driver.settings.working_copies.include = ["file.txt"]

@@ -20,18 +20,18 @@ from tests.runtime.test_repair_coordination import ObservedModel
 from tests.runtime.test_skills import system_text
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
-from zeekagent.application.contexts import ContextService
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.output_rates import ModelOutputPerformance
 from zeekagent.domain.runs import Usage
 from zeekagent.domain.serialization import content_digest
-from zeekagent.runtime.review_progress import (
+from zeekagent.modules.agent.internal.runtime.review_progress import (
     REVIEW_REPEATED_CYCLES,
     ReviewProgressMiddleware,
     review_facts,
 )
-from zeekagent.runtime.task_failures import TaskModelFailure
-from zeekagent.runtime.verification_output import VerificationOutputFormat
+from zeekagent.modules.agent.internal.runtime.task_failures import TaskModelFailure
+from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 async def test_formal_reviewer_can_complete_supported_report_at_synthesis_boundary(

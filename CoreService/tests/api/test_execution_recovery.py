@@ -3,11 +3,11 @@
 from tests.api.test_execution import app as app
 from tests.api.test_execution import events, fragment
 from tests.api.test_execution import execution as execution
-from zeekagent.application.execution_reads import ExecutionReads
-from zeekagent.application.execution_recovery import ExecutionRecovery
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.runs import Usage
+from zeekagent.modules.service.internal.application.execution_recovery import ExecutionRecovery
+from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 async def test_unreadable_native_checkpoint_is_quarantined_without_breaking_startup(app, execution):

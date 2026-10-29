@@ -13,9 +13,9 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 from pydantic import Field
 
-from zeekagent.application.run_inputs import RunInputService
-from zeekagent.runtime.repair import RepairRunner
-from zeekagent.runtime.verification_graph import VerificationState
+from zeekagent.modules.agent.internal.runtime.repair import RepairRunner
+from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
+from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
 
 class ObservedModel(FakeMessagesListChatModel):

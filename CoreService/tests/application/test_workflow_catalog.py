@@ -6,8 +6,8 @@ import yaml
 from tests.api.test_events import app as app
 from tests.api.test_workflow_conversion import document as document
 from tests.application.test_workflow_files import write
-from zeekagent.configuration.workflow_catalog import WorkflowCatalog
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.modules.execution.internal.configuration.workflow_catalog import WorkflowCatalog
 
 
 @pytest.fixture

@@ -1,0 +1,86 @@
+"""Keep the latest browser observation inline and older trees in existing artifacts."""
+
+import json
+from collections import Counter
+from typing import Any
+
+from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
+
+from zeekagent.domain.serialization import canonical_json
+from zeekagent.modules.context.internal.runtime.context_groups import native_groups
+from zeekagent.modules.execution.api.browser_evidence import project_browser_report
+
+
+def project_browser_history(messages: list[AnyMessage]) -> list[AnyMessage]:
+    counts = Counter(
+        call.get("id")
+        for item in messages
+        if isinstance(item, AIMessage)
+        for call in item.tool_calls
+    )
+    eligible: dict[str, dict[str, Any]] = {}
+    latest: str | None = None
+    for group in native_groups(messages):
+        first = group[0]
+        if not isinstance(first, AIMessage) or first.invalid_tool_calls:
+            continue
+        results = [item for item in group[1:] if isinstance(item, ToolMessage)]
+        expected = {call.get("id") for call in first.tool_calls}
+        if (
+            len(results) != len(first.tool_calls)
+            or expected != {item.tool_call_id for item in results}
+            or any(counts[identifier] != 1 for identifier in expected)
+        ):
+            continue
+        names = {call.get("id"): call["name"] for call in first.tool_calls}
+        for result in results:
+            if names.get(result.tool_call_id) != "run_browser":
+                continue
+            latest = result.tool_call_id
+            if result.status != "success":
+                continue
+            parts = result.content
+            text = (
+                parts
+                if isinstance(parts, str)
+                else (
+                    parts[0].get("text")
+                    if parts and isinstance(parts[0], dict) and parts[0].get("type") == "text"
+                    else None
+                )
+            )
+            try:
+                value = json.loads(text) if isinstance(text, str) else None
+            except (ValueError, RecursionError):
+                continue
+            if (
+                isinstance(value, dict)
+                and value.get("status") == "exited"
+                and value.get("exit_code") == 0
+                and value.get("termination_reason") == "completed"
+                and isinstance(value.get("stdout_artifact_id"), str)
+                and isinstance(value.get("browser"), dict)
+                and value["browser"].get("backend") == "playwright_sdk"
+                and not value["browser"].get("error")
+            ):
+                eligible[result.tool_call_id] = value
+    projected = []
+    for message in messages:
+        value = eligible.get(message.tool_call_id) if isinstance(message, ToolMessage) else None
+        if value is None or not isinstance(message, ToolMessage) or message.tool_call_id == latest:
+            projected.append(message)
+            continue
+        browser = project_browser_report(value["browser"], review=True)
+        if browser == value["browser"]:
+            projected.append(message)
+            continue
+        text = canonical_json({**value, "browser": browser})
+        content = (
+            text
+            if isinstance(message.content, str)
+            else [{"type": "text", "text": text}, *message.content[1:]]
+        )
+        # Images stay native until an authorized image readback capability exists.
+        # Only tree bodies with existing complete artifact references are projected.
+        projected.append(message.model_copy(update={"content": content}))
+    return projected

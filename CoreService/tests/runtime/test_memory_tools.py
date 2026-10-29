@@ -11,16 +11,16 @@ from tests.runtime.test_agent_binding import custom_session
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import install_transport as install_tool_transport
 from tests.runtime.test_file_tools import messages, workspace_session
-from zeekagent.application.contexts import ContextService
-from zeekagent.application.memories import MemoryService
-from zeekagent.application.memory_journal import namespace
-from zeekagent.application.resources import ResourceService
-from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.domain.agents import AgentPatch
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.memories import MemorySearch
 from zeekagent.domain.run_resume import RunResume
 from zeekagent.domain.runs import TurnCreate
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.execution.internal.application.resources import ResourceService
+from zeekagent.modules.memory.internal.application.memories import MemoryService
+from zeekagent.modules.storage.internal.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.memory_journal import namespace
 
 QUOTE = "Remember permanently that I prefer Python examples."
 install_transport = partial(install_tool_transport, resolve_intent=True)

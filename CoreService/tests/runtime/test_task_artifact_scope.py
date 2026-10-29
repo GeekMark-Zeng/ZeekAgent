@@ -6,13 +6,15 @@ from sqlalchemy import insert
 from tests.runtime.task_security_support import candidate
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
-from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.context_artifacts import publish_context_artifact
-from zeekagent.application.tool_artifacts import publish_tool_artifact
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.persistence.operation_tables import retention_pins
-from zeekagent.runtime.artifact_tools import read_artifact
+from zeekagent.modules.context.internal.application.context_artifacts import (
+    publish_context_artifact,
+)
+from zeekagent.modules.execution.internal.application.tool_artifacts import publish_tool_artifact
+from zeekagent.modules.execution.internal.runtime.artifact_tools import read_artifact
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
 
 @pytest.mark.asyncio

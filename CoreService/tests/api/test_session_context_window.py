@@ -5,8 +5,8 @@ import json
 from tests.api.test_run_execution import wait_status
 from tests.api.test_session_starts import body, wait_job
 from tests.api.test_session_starts import start_service as start_service
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
+from zeekagent.modules.storage.internal.application.history import HistoryService
 
 
 async def started_window(service):

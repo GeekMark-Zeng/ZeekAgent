@@ -16,8 +16,8 @@ from tests.api.test_operations import client as client
 from tests.api.test_operations import register
 from tests.api.test_operations import running as running
 from zeekagent.domain.errors import ServiceError
-from zeekagent.persistence.event_log import EventLog, EventScope
-from zeekagent.runtime.process_tools import process_tool
+from zeekagent.modules.agent.internal.runtime.process_tools import process_tool
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
 
 
 async def launch(app, run, tmp_path, code, key="process"):

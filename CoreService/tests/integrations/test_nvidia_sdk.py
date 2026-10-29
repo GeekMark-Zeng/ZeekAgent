@@ -14,8 +14,10 @@ from tests.integrations.test_models import credentials as credentials
 from tests.integrations.test_models import event
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
-from zeekagent.integrations.models import ModelFactory
-from zeekagent.integrations.sdk_environments import SDKEnvironments
+from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
+    SDKEnvironments,
+)
 
 pytestmark = pytest.mark.parametrize("common_sdk", ["chatnvidia"], indirect=True)
 
@@ -217,7 +219,9 @@ async def test_native_stream_errors_are_not_text_or_guessed_http_status(common_s
 def test_installed_version_drift_is_refused_before_model_construction(common_sdk):
     root, identifier, reference = common_sdk
     python = SDKEnvironments(root).resolve(reference, identifier)
-    worker_modules = Path(__file__).parents[2] / "src/integrations"
+    worker_modules = (
+        Path(__file__).parents[2] / "src/modules/capabilities/models/internal/integrations"
+    )
     code = """
 import asyncio, importlib.metadata, sys
 sys.path.insert(0, sys.argv[1])

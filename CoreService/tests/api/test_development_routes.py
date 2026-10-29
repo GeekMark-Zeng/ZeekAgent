@@ -6,14 +6,17 @@ from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
 from tests.api.test_resource_lifecycle import finish_delete, remove
 from tests.session_seeds import seed_session
-from zeekagent.persistence.development_repository import (
+from zeekagent.modules.storage.internal.persistence.development_repository import (
     activate_development_execution,
     admit_development,
     finish_development,
 )
-from zeekagent.persistence.development_tables import development_file_reservations, developments
-from zeekagent.persistence.file_ownership import claim_files
-from zeekagent.persistence.file_ownership_tables import file_ownership
+from zeekagent.modules.storage.internal.persistence.development_tables import (
+    development_file_reservations,
+    developments,
+)
+from zeekagent.modules.storage.internal.persistence.file_ownership import claim_files
+from zeekagent.modules.storage.internal.persistence.file_ownership_tables import file_ownership
 
 
 async def test_development_list_and_explicit_settled_abandonment(app, client):
