@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-29
 ---
 
 # ZeekAgent 当前文档入口
@@ -22,5 +22,10 @@ ZeekAgent 只有一种自适应执行方式。主 Agent 负责理解目标、选
 | 查找文章和维护规则 | [当前目录](INDEX.md)、[目录与状态规则](STRUCTURE.md) |
 
 当前源码使用数据库格式 `current-10`。独立服务与桌面客户端的数据目录及启动方式见各自指南；阅读文档不构成清理任何数据的授权。
+
+## 待确认的设计方案
+
+- [CoreService 模块边界与通信约定草案](design/architecture/core-service-modules.md)：
+  模块拆分、统一调用约定、记忆现状和目标归属；状态为 `planned`，尚未实施。
 
 历史设计、已完成的迁移计划、日期限定的测试与性能报告均移入[独立归档](archive/INDEX.md)。归档保留当时结论和限制，不混入当前索引，也不代表当前版本仍保留旧功能。原始需求与决策编号仅用于追溯。
