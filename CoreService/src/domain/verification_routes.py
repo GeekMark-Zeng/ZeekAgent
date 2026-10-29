@@ -16,10 +16,21 @@ class VerificationSubmission(StrictModel):
     executor: Literal["main"]
     change_scope: Literal["documentation", "presentation", "localized"]
     reason: Annotated[str, Field(min_length=1, max_length=4096)]
-    risks: Annotated[list[VerificationRisk], Field(max_length=6)] = Field(default_factory=list)
+    risks: Annotated[list[VerificationRisk], Field(max_length=6)] = Field(
+        default_factory=list,
+        description="Sensitive effects of this changed acceptance unit and its dependencies; "
+        "preserve existing required guarantees. Do not classify an unchanged historical "
+        "coverage limitation as a new effect.",
+    )
     remaining_uncertainties: Annotated[
         list[Annotated[str, Field(min_length=1, max_length=1024)]], Field(max_length=16)
-    ] = Field(default_factory=list)
+    ] = Field(
+        default_factory=list,
+        description="Unresolved evidence gaps for the current required outcome or affected "
+        "dependencies. Do not add unrequested browsers, devices or hypothetical future risks. "
+        "Record unchanged coverage limits in report.summary instead. Never omit a gap in an "
+        "actual user/project requirement to request primary verification.",
+    )
     report: VerificationReport | None = None
 
     @model_validator(mode="after")
