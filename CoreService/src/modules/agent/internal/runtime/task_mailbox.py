@@ -23,8 +23,15 @@ class TaskEventsState(AgentState):
 class TaskEventsMiddleware(AgentMiddleware[TaskEventsState, Any, Any]):
     state_schema = TaskEventsState
 
-    def __init__(self, repository: AgentTaskRepository) -> None:
+    def __init__(
+        self,
+        repository: AgentTaskRepository,
+        *,
+        run_id: str | None = None,
+        generation: int | None = None,
+    ) -> None:
         self.repository = repository
+        self.run_id, self.generation = run_id, generation
 
     async def abefore_model(
         self, state: TaskEventsState, runtime: Runtime[Any]
@@ -48,7 +55,9 @@ class TaskEventsMiddleware(AgentMiddleware[TaskEventsState, Any, Any]):
         for start, end in sorted(ranges):
             if start <= cursor <= end:
                 cursor = end
-        page = await task_events(self.repository, cursor)
+        page = await task_events(
+            self.repository, cursor, run_id=self.run_id, generation=self.generation
+        )
         if page["cursor"] == previous:
             return None
         messages = [
@@ -131,9 +140,17 @@ class TaskMailboxMiddleware(AgentMiddleware[TaskMailboxState, Any, Any]):
         return {"messages": messages, "task_message_cursor": selected[-1].sequence}
 
 
-async def task_events(repository: AgentTaskRepository, after_cursor: int) -> dict[str, Any]:
+async def task_events(
+    repository: AgentTaskRepository,
+    after_cursor: int,
+    *,
+    run_id: str | None = None,
+    generation: int | None = None,
+) -> dict[str, Any]:
     """Return stable IDs; the caller checkpoints the returned cursor with its messages."""
-    result = await repository.events(after_cursor, actionable=True, limit=8)
+    result = await repository.events(
+        after_cursor, actionable=True, limit=8, run_id=run_id, generation=generation
+    )
     summaries = [
         {
             **event,

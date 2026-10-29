@@ -334,13 +334,27 @@ class AgentTaskRepository:
             await self._event(connection, task)
 
     async def events(
-        self, after: int, *, actionable: bool = False, limit: int = 256
+        self,
+        after: int,
+        *,
+        actionable: bool = False,
+        limit: int = 256,
+        run_id: str | None = None,
+        generation: int | None = None,
     ) -> dict[str, Any]:
         async with self.database.engine.connect() as connection:
             query = select(agent_task_events).where(
                 agent_task_events.c.development_id == self.development_id,
                 agent_task_events.c.sequence > after,
             )
+            if run_id is not None:
+                query = query.where(
+                    agent_task_events.c.payload_json["run_id"].as_string() == run_id
+                )
+            if generation is not None:
+                query = query.where(
+                    agent_task_events.c.payload_json["generation"].as_integer() == generation
+                )
             if actionable:
                 query = query.where(
                     agent_task_events.c.payload_json["status"]

@@ -339,7 +339,11 @@ def prepare_agent_execution(
     if task_coordinator is not None:
         from zeekagent.modules.agent.internal.runtime.task_mailbox import TaskEventsMiddleware
 
-        task_middleware.append(TaskEventsMiddleware(task_coordinator.repository))
+        task_middleware.append(
+            TaskEventsMiddleware(
+                task_coordinator.repository, run_id=run.id, generation=run.generation
+            )
+        )
     nodes["context"] = context
     nodes["prepare"] = prepare
     nodes["agent"] = create_agent(
@@ -400,7 +404,9 @@ def prepare_agent_execution(
             cursor = state.get("task_event_cursor", 0)
             from zeekagent.modules.agent.internal.runtime.task_mailbox import task_events
 
-            events = await task_events(task_coordinator.repository, cursor)
+            events = await task_events(
+                task_coordinator.repository, cursor, run_id=run.id, generation=run.generation
+            )
             cursor = events["cursor"]
             status = await task_coordinator.completion_status()
             if status["complete"]:

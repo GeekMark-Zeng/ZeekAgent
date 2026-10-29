@@ -37,9 +37,17 @@ class ScopedTaskRepository(AgentTaskRepository):
         return [task for task in await super().list() if self.includes(task)]
 
     async def events(
-        self, after: int, *, actionable: bool = False, limit: int = 256
+        self,
+        after: int,
+        *,
+        actionable: bool = False,
+        limit: int = 256,
+        run_id: str | None = None,
+        generation: int | None = None,
     ) -> dict[str, Any]:
-        page = await super().events(after, actionable=actionable, limit=limit)
+        page = await super().events(
+            after, actionable=actionable, limit=limit, run_id=run_id, generation=generation
+        )
         identifiers = {task.id for task in await self.list()}
         return {
             **page,

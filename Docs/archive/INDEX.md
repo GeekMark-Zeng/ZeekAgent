@@ -300,7 +300,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [V1 需求验收台账](verification/core-service/acceptance-ledger.md) | expired | 2026-10-13 | f10e64a6191d |
-| [自适应验证阶段验收记录](verification/core-service/adaptive-verification-2026-10-30.md) | historical | 2026-10-30 | 10a84c5d50be |
+| [自适应验证阶段验收记录](verification/core-service/adaptive-verification-2026-10-30.md) | historical | 2026-10-30 | 26a81b5daf8f |
 | [长任务效率与回归覆盖修复](verification/core-service/agent-efficiency-2026-10-24.md) | historical | 2026-10-25 | 988391979c5d |
 | [固定 Agent 综合回归与评测口径](verification/core-service/agent-regression-scenarios.md) | historical | 2026-10-24 | db926f7c7561 |
 | [API 契约阶段验收](verification/core-service/api-contract-audit.md) | historical | 2026-10-13 | 99cce78680aa |

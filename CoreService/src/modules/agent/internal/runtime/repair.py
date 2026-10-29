@@ -108,7 +108,13 @@ class RepairRunner:
         if self.task_coordinator is not None:
             from zeekagent.modules.agent.internal.runtime.task_mailbox import TaskEventsMiddleware
 
-            task_middleware.append(TaskEventsMiddleware(self.task_coordinator.repository))
+            task_middleware.append(
+                TaskEventsMiddleware(
+                    self.task_coordinator.repository,
+                    run_id=self.parent.run.id,
+                    generation=self.parent.run.generation,
+                )
+            )
         agent = create_agent(
             self.model,
             tools=[],
@@ -141,7 +147,12 @@ class RepairRunner:
             cursor = state.get("task_event_cursor", 0)
             from zeekagent.modules.agent.internal.runtime.task_mailbox import task_events
 
-            events = await task_events(self.task_coordinator.repository, cursor)
+            events = await task_events(
+                self.task_coordinator.repository,
+                cursor,
+                run_id=self.parent.run.id,
+                generation=self.parent.run.generation,
+            )
             cursor = events["cursor"]
             boundary = await self.task_coordinator.completion_status()
             if boundary["complete"]:

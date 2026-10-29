@@ -210,6 +210,25 @@ async def test_main_observes_completion_without_waiting_for_running_sibling(repo
     assert next_update is None or not next_update["messages"]
 
 
+async def test_new_run_receives_only_current_notifications_and_keeps_historical_reports(repository):
+    previous = await assignment(repository)
+    await repository.change(
+        previous.id, previous.revision, status="succeeded", result={"summary": "Previous result"}
+    )
+    stale = await repository.create("stale-generation", previous.contract, "run-two", 1)
+    await repository.change(stale.id, stale.revision, status="blocked")
+    current = await repository.create("current", previous.contract, "run-two", 2)
+    current = await repository.change(current.id, current.revision, status="blocked")
+    middleware = TaskEventsMiddleware(repository, run_id="run-two", generation=2)
+    update = await middleware.abefore_model({"messages": []}, Runtime())
+    assert len(update["messages"]) == 1
+    assert current.id in update["messages"][0].content
+    assert previous.id not in update["messages"][0].content
+    assert stale.id not in update["messages"][0].content
+    assert (await repository.get(previous.id)).result["summary"] == "Previous result"
+    assert await middleware.abefore_model(update, Runtime()) is None
+
+
 @pytest.mark.parametrize(
     "field,value,code",
     [
