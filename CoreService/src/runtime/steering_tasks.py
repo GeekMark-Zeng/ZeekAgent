@@ -20,7 +20,13 @@ def stale_assignment(scope: TaskConstraintState | None, task: AgentTask) -> bool
 
 async def require_current_assignment(connection: AsyncConnection, task: AgentTask) -> None:
     scope = await read_scope(connection, task.development_id)
-    if scope is not None and (scope.pending or stale_assignment(scope, task)):
+    if scope is not None and scope.pending:
+        from zeekagent.runtime.policy import SteeringBoundary
+
+        # A new input is not yet a rejected contract. Yield to its native boundary
+        # before accepting results or publishing effects under the old assignment.
+        raise SteeringBoundary()
+    if scope is not None and stale_assignment(scope, task):
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
             "User guidance changed this assignment. Settle its effects, then resume with an "

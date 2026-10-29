@@ -1,7 +1,10 @@
 """Steering keeps the run's original change scope without carrying prior verification results."""
 
+import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -12,11 +15,81 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream, with_steering
+from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name
 from zeekagent.application.run_inputs import RunInputService
+from zeekagent.domain.agent_tasks import AgentTaskContract
+from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import RunInputCreate
 from zeekagent.persistence.blobs import content_digest
+from zeekagent.persistence.task_constraints import read_scope, save_scope
+from zeekagent.runtime.agent_task_tools import AgentTaskTools
+from zeekagent.runtime.policy import SteeringBoundary
+
+
+@pytest.mark.parametrize("pending", [True, False], ids=["pending-guidance", "outdated-contract"])
+async def test_verification_barrier_routes_pending_guidance_but_rejects_outdated_contracts(
+    pipeline, pending
+):
+    parent = pipeline.parent
+    task = await pipeline.repository.create(
+        "retained-review",
+        AgentTaskContract(
+            title="Retained source review",
+            purpose="analysis",
+            task="Inspect the supplied source and return supported observations.",
+            acceptance_criteria=["Return the evidence and limits."],
+        ),
+        parent.run.id,
+        parent.run.generation,
+    )
+    task = await pipeline.repository.change(
+        task.id, task.revision, status="accepted", result={"summary": "Retained evidence."}
+    )
+    current = await pipeline.driver.runs.get(parent.run.id)
+    await RunInputService(parent.journal.database).submit(
+        current.id,
+        RunInputCreate(
+            kind="steer",
+            expected_generation=current.generation,
+            input={"content_blocks": [{"type": "text", "text": "Summarize existing evidence."}]},
+        ),
+        current.version,
+        "guidance-at-verification-boundary",
+    )
+    if not pending:
+        async with parent.journal.database.transaction() as transaction:
+            scope = await read_scope(transaction.connection, task.development_id)
+            assert scope is not None
+            await save_scope(
+                transaction.connection,
+                scope.model_copy(
+                    update={
+                        "processed": scope.sequence,
+                        "steering_tasks": {task.id: task.guidance_revision + 1},
+                    }
+                ),
+            )
+    tools = AgentTaskTools(
+        SimpleNamespace(
+            parent=parent,
+            configuration=parent.configuration,
+            driver=pipeline.driver,
+            capacity=asyncio.Semaphore(0),
+            event=AsyncMock(),
+        )
+    )
+    try:
+        with pytest.raises(SteeringBoundary if pending else ServiceError) as failure:
+            await tools.barrier(include_verification=False)
+        if not pending:
+            assert not isinstance(failure.value, SteeringBoundary)
+            assert failure.value.details["reason"] == "steering_assignment_outdated"
+        assert await pipeline.repository.get(task.id) == task
+        assert (parent.files.root / "a.py").read_bytes() == b"a = 0\n"
+    finally:
+        await tools.coordinator.close(cancelled=True)
 
 
 @pytest.mark.parametrize("revert", [False, True], ids=["retained-change", "reverted-change"])
