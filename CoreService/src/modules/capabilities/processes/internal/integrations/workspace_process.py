@@ -366,11 +366,13 @@ class WorkspaceExecutor:
         if not cwd.is_dir() or not cwd.is_relative_to(self.root):
             raise ValueError("The command working directory exceeds the workspace boundary.")
         binary = await asyncio.to_thread(workspace_executor_binary)
-        parent = await asyncio.to_thread(self.data_dir.resolve)
-        parent = parent / "process-sandboxes"
-        await asyncio.to_thread(parent.mkdir, parents=True, exist_ok=True)
-        parent = await asyncio.to_thread(parent.resolve, strict=True)
-        with tempfile.TemporaryDirectory(prefix="workspace-", dir=parent) as directory:
+        # The profile can inherit ACLs that allow contained writes but reject rename/delete.
+        # Use an independently owned directory with the OS temp directory's normal semantics.
+        # The policy grants only this random directory, never the shared temporary parent.
+        parent = await asyncio.to_thread(lambda: Path(tempfile.gettempdir()).resolve(strict=True))
+        if any(parent.is_relative_to(path) for path in (self.root, *self.denied_paths)):
+            raise ValueError("The private process directory overlaps a source workspace.")
+        with tempfile.TemporaryDirectory(prefix="zeek-workspace-", dir=parent) as directory:
             owned = await asyncio.to_thread(Path(directory).resolve, strict=True)
             if not owned.is_relative_to(parent):
                 raise ValueError("The private process directory escaped its owner.")

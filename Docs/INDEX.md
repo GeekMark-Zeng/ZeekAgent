@@ -49,7 +49,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-10-30 | 89ca81c8df44 |
+| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-10-30 | 489b148e2b0e |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-28 | 09cc20d02368 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-28 | de166c8049cc |
 | [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-30 | 5f32fce94068 |
@@ -71,7 +71,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-10-22 | a5694fc24721 |
 | [自动任务归属与极低置信度确认](implementation/core-service/task-relationship-routing.md) | current | 2026-10-28 | 600d5b61685b |
 | [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-10-30 | d169655ef782 |
-| [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-10-28 | d149c67e8343 |
+| [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-10-30 | 5c0fd06aa5bc |
 | [工作区目录状态与重新关联](implementation/core-service/workspace-availability.md) | current | 2026-10-28 | 16d602701056 |
 
 ## implementation/studio-client

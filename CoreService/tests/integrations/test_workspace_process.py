@@ -309,8 +309,8 @@ async def test_stopping_workspace_command_stops_its_descendants(tmp_path, termin
     marker = workspace / "escaped-child.txt"
     child = f"import time; from pathlib import Path; time.sleep(1); Path({str(marker)!r}).touch()"
     code = (
-        f"import subprocess,sys,time; subprocess.Popen([sys.executable,'-c',{child!r}]);"
-        "print('ready',flush=True); time.sleep(10)"
+        f"import os,subprocess,sys,time; subprocess.Popen([sys.executable,'-c',{child!r}]);"
+        "print('ready '+os.environ['TEMP'],flush=True); time.sleep(10)"
     )
     stop = asyncio.Event()
 
@@ -329,7 +329,10 @@ async def test_stopping_workspace_command_stops_its_descendants(tmp_path, termin
     assert result.reason == termination
     await asyncio.sleep(1.2)
     assert not marker.exists()
-    assert not list((tmp_path / "service/process-sandboxes").iterdir())
+    assert not (tmp_path / "service").exists()
+    for line in result.stdout.decode().splitlines():
+        if line.startswith("ready "):
+            assert not await asyncio.to_thread(Path(line.removeprefix("ready ")).exists)
 
 
 async def test_workspace_executor_rejects_external_working_directory(tmp_path):
