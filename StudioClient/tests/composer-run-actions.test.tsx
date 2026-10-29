@@ -267,6 +267,36 @@ it("submits cancellation once while awaiting its response and preserves the draf
   expect((input as HTMLTextAreaElement).value).toBe("Keep this draft");
 });
 
+it("cancels a queued run once without submitting another turn or steering", async () => {
+  setup("queued");
+  bridge.request.mockImplementation((operation) =>
+    operation === "cancelRun"
+      ? new Promise(() => {})
+      : Promise.resolve({ status: 200, headers: {}, data: {} }),
+  );
+  const input = screen.getByRole("textbox", { name: "Message" });
+  fireEvent.change(input, { target: { value: "Keep this unsent draft" } });
+  const stop = screen.getByRole("button", {
+    name: "Cancel run",
+  }) as HTMLButtonElement;
+  expect(stop.disabled).toBe(false);
+  fireEvent.click(stop);
+  fireEvent.click(stop);
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith("cancelRun", {
+      path: { run_id: "run-1" },
+      headers: { "If-Match": '"4"' },
+      body: { expected_version: 4, expected_generation: 2 },
+    }),
+  );
+  const effects = bridge.request.mock.calls.filter(([operation]) =>
+    ["cancelRun", "createTurn", "submitRunInput"].includes(operation),
+  );
+  expect(effects).toHaveLength(1);
+  expect(stop.disabled).toBe(true);
+  expect((input as HTMLTextAreaElement).value).toBe("Keep this unsent draft");
+});
+
 it("keeps Enter available for steering while Stop occupies the action button", async () => {
   setup();
   const input = screen.getByRole("textbox", { name: "Message" });

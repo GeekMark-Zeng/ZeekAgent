@@ -189,6 +189,7 @@ export function Composer({
   const choosingTask = !!taskRelation && !steering;
   const archiveBlocked = archived && !(busy && busyAction === "steer");
   const cancelling = !!run.id && cancellingRunId === text(run.id);
+  const cancellable = ["queued", "running"].includes(text(run.status));
   const steeringBlocked =
     busy &&
     busyAction === "steer" &&
@@ -395,7 +396,7 @@ export function Composer({
     const runId = text(run.id);
     if (
       !runId ||
-      run.status !== "running" ||
+      !cancellable ||
       !connected ||
       pendingCancellation.current === runId
     )
@@ -576,26 +577,22 @@ export function Composer({
                     <IconButton
                       className="send-button stop-button"
                       icon={
-                        run.status === "running" || run.status === "cancelling"
+                        cancellable || run.status === "cancelling"
                           ? "stop"
                           : "clock"
                       }
                       label={
                         cancelling || run.status === "cancelling"
                           ? "Stopping…"
-                          : run.status === "queued"
-                            ? "Waiting to start"
-                            : run.status === "waiting_approval"
-                              ? "Waiting for approval"
-                              : run.status === "waiting_input"
-                                ? "Waiting for your answer"
-                                : run.status === "recovery_required"
-                                  ? "Recovery required"
-                                  : "Cancel run"
+                          : run.status === "waiting_approval"
+                            ? "Waiting for approval"
+                            : run.status === "waiting_input"
+                              ? "Waiting for your answer"
+                              : run.status === "recovery_required"
+                                ? "Recovery required"
+                                : "Cancel run"
                       }
-                      disabled={
-                        !connected || cancelling || run.status !== "running"
-                      }
+                      disabled={!connected || cancelling || !cancellable}
                       onClick={() => void cancel()}
                     />
                   ) : (
