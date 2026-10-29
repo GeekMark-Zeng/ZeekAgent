@@ -313,7 +313,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [默认 current-7 启动与全量回归](verification/core-service/current7-default-full-regression-2026-10-18.md) | expired | 2026-10-18 | f431753b1058 |
 | [依赖锁定与兼容性验证](verification/core-service/dependency-validation.md) | historical | 2026-10-13 | c5523570bd81 |
 | [开发子任务恢复与明确结束指令：2026-10-17](verification/core-service/developer-recovery-stop-2026-10-17.md) | historical | 2026-10-17 | 167220de5bdb |
-| [多类型复杂工程实测记录](verification/core-service/diverse-projects-2026-10-29.md) | historical | 2026-10-29 | c598d2b77f18 |
+| [多类型复杂工程实测记录](verification/core-service/diverse-projects-2026-10-29.md) | historical | 2026-10-29 | de2ad98aa023 |
 | [通用工作 Agent 改造与 current-7 启动验收](verification/core-service/generic-work-agents-2026-10-18.md) | expired | 2026-10-18 | eebb9fcdab98 |
 | [验证调度与 Agent 步数预算修复](verification/core-service/graph-step-budgets-2026-10-17.md) | historical | 2026-10-17 | 3ce3770645ae |
 | [一句话复杂开发任务：综合性能验收](verification/core-service/integrated-performance-2026-10-22.md) | historical | 2026-10-22 | cbfdd9e7a167 |

@@ -61,7 +61,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-28 | bb0982c7364c |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-28 | 4e0de6a37c7a |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-10-28 | f5eb54d26c50 |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-29 | e0223fab930c |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-29 | 5cc2abd26768 |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-28 | 9b1be4ff0f2c |
 | [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-10-28 | 36e79b22e6e2 |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 17a0f4eefbed |

@@ -64,12 +64,21 @@ async def task_context(stage: "IntentStage") -> list[AgentTask]:
         ]
 
 
-def interpretation_prompt(scope: TaskConstraintState, tasks: list[AgentTask]) -> str:
+def interpretation_prompt(
+    scope: TaskConstraintState,
+    tasks: list[AgentTask],
+    *,
+    progress: dict[str, Any] | None = None,
+) -> str:
     return (
         "\nYou are the main agent interpreting new in-run USER guidance before continuing. "
         "Return steering as part of this same decision, not a separate acknowledgement call. "
         "Read the latest user input together with the original goal, existing progress and "
         "assignments. Explain its concrete meaning and your next action naturally in reply. "
+        "The previously admitted request is retained context, not a fresh change. Interpret "
+        "only the new pending guidance. Use the recorded execution phases to distinguish "
+        "completed implementation from remaining verification or delivery. Do not announce "
+        "completed steps as future work or restart them for a presentation-only change. "
         "Do not use a fixed receipt, merely repeat the request, or imply work is finished. "
         "Choose response_only only for presentation or explanation changes that leave the "
         "objective and acceptance criteria unchanged. Use adjustment for changed requirements "
@@ -86,6 +95,7 @@ def interpretation_prompt(scope: TaskConstraintState, tasks: list[AgentTask]) ->
         + "\nPrevious resolved guidance and current assignments (data):\n"
         + canonical_json(
             {
+                "execution_progress": progress or {},
                 "previous": scope.steering.assessment.model_dump(mode="json")
                 if scope.steering
                 and scope.inputs

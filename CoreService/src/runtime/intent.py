@@ -137,6 +137,7 @@ class IntentStage:
         if constraint is None and cached is not None:
             return interpretation_result(state, cached)
         guidance_ids = await steering_inputs(self, constraint)
+        guidance_sources = set(guidance_ids)
         guidance_tasks = await task_context(self) if guidance_ids else []
         schema = ScopedIntentDecision if constraint is not None else IntentDecision
         async with self.driver.runs.database.engine.connect() as connection:
@@ -152,7 +153,14 @@ class IntentStage:
             ]
         messages = [
             HumanMessage(
-                content="\n".join(
+                content=(
+                    "New pending USER guidance:\n"
+                    if guidance_sources.intersection(item.source_ids)
+                    else "Previously admitted USER request (retained context):\n"
+                    if guidance_ids
+                    else ""
+                )
+                + "\n".join(
                     block.text
                     for block in item.content_blocks
                     if block.type == "text" and block.text
@@ -229,7 +237,21 @@ class IntentStage:
             from zeekagent.runtime.task_constraint_format import grounded_scope_schema
 
             assert constraint is not None
-            pending_text += interpretation_prompt(constraint, guidance_tasks)
+            current_run = await self.driver.runs.get(self.run.id)
+            pending_text += interpretation_prompt(
+                constraint,
+                guidance_tasks,
+                progress={
+                    "run_id": current_run.id,
+                    "generation": current_run.generation,
+                    "phases": [
+                        {"phase": phase.phase, "status": phase.status, "iteration": phase.iteration}
+                        for phase in current_run.phases
+                        if phase.generation == current_run.generation
+                        and phase.phase in {"execute", "fix", "verify", "response"}
+                    ],
+                },
+            )
             schema = grounded_scope_schema(
                 fresh_texts, task_ids=[task.id for task in guidance_tasks]
             )
@@ -325,9 +347,15 @@ class IntentStage:
                             *prior_context,
                             *messages,
                             HumanMessage(
-                                content="Classify the current-turn user inputs together; "
-                                "later guidance takes precedence. "
-                                "Task decomposition is decided by the main execution agent."
+                                content=(
+                                    "Interpret the New pending USER guidance relative to the "
+                                    "Previously admitted USER request and execution_progress. "
+                                    "Classify that change, not the whole task as a new request. "
+                                    if guidance_ids
+                                    else "Classify the current-turn user inputs together; "
+                                    "later guidance takes precedence. "
+                                )
+                                + "Task decomposition is decided by the main execution agent."
                             ),
                         ]
                     }
