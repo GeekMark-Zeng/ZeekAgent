@@ -14,7 +14,7 @@ from zeekagent.runtime.delivery_publication import publish_saved_reply
 from zeekagent.runtime.delivery_stage import ModelStage, authorize_delivery, current_model_stage
 
 
-async def saved_reply(observed):
+async def saved_reply(observed, *, streaming=False):
     run, observer, projection = observed
     native_id = uuid4()
     token = current_model_stage.set(ModelStage("implementation", run.id, run.generation))
@@ -29,10 +29,32 @@ async def saved_reply(observed):
         ],
         additional_kwargs={"zeek_workflow_stage": "implementation"},
     )
+    if streaming:
+        await projection.consume(
+            {
+                "method": "messages",
+                "seq": 1,
+                "params": {
+                    "data": [
+                        {
+                            "event": "content-block-delta",
+                            "index": 0,
+                            "delta": {
+                                "type": "reasoning",
+                                "reasoning": "Reply naturally to the greeting.",
+                            },
+                        },
+                        {"run_id": str(native_id)},
+                    ]
+                },
+            }
+        )
+        await projection.flush()
     await observer.on_llm_end(
         LLMResult(generations=[[ChatGeneration(message=reply)]]), run_id=native_id
     )
-    await projection.finalize()
+    if not streaming:
+        await projection.finalize()
     state = {"messages": [reply], "zeek_workflow_stage": "delivery", "execution_finished": True}
     state["zeek_delivery"] = authorize_delivery(state, run, tasks_required=False)
     return state, reply
@@ -55,9 +77,31 @@ async def test_reasoning_only_handoff_publishes_one_reply_without_regeneration(a
     assert len(observer.calls) == 1
 
 
-async def test_different_saved_reasoning_still_blocks_publication(app, observed):
+async def test_live_reasoning_handoff_publishes_before_outer_graph_finalization(app, observed):
+    run, observer, projection = observed
+    state, _ = await saved_reply(observed, streaming=True)
+    before = await assistant_messages(app, run)
+    assert before[0]["status"] == "streaming"
+    assert [block["type"] for block in before[0]["content_blocks"]] == ["reasoning"]
+    await publish_saved_reply(state, run, observer)
+    await publish_saved_reply(state, run, observer)
+    await projection.finalize()
+    after = await assistant_messages(app, run)
+    assert len(after) == 1
+    assert after[0]["id"] == before[0]["id"]
+    assert after[0]["status"] == "completed"
+    assert after[0]["content_blocks"][0] == before[0]["content_blocks"][0]
+    assert [(block["type"], block["text"]) for block in after[0]["content_blocks"]] == [
+        ("reasoning", "Reply naturally to the greeting."),
+        ("text", "Hello! How can I help?"),
+    ]
+    assert len(observer.calls) == 1
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+async def test_different_saved_reasoning_still_blocks_publication(app, observed, streaming):
     run, observer, _ = observed
-    state, reply = await saved_reply(observed)
+    state, reply = await saved_reply(observed, streaming=streaming)
     before = await assistant_messages(app, run)
     reply.content[0]["reasoning"] = "Different observed reasoning."
     with pytest.raises(ServiceError, match="different published result"):

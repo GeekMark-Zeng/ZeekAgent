@@ -67,13 +67,20 @@ async def publish_saved_reply(
             return
         invocation = await get_invocation(transaction.connection, observer.invocation_id)
         reasoning_only = (
-            original.status == "completed"
+            original.status in {"streaming", "completed"}
             and bool(existing)
             and existing == [block for block in payload if block["type"] == "reasoning"]
         )
         if existing and not reasoning_only:
             raise delivery_error("The saved stream already contains a different published result.")
         if original.status == "streaming":
+            if reasoning_only:
+                # The outer graph has not finalized this live reasoning stream yet.
+                # Preserve observed block identities while adding its authorized answer.
+                retained = iter(original.content_blocks)
+                blocks = [
+                    next(retained) if block.type == "reasoning" else block for block in blocks
+                ]
             message = await history.update_message(transaction, original.id, blocks, "completed")
         else:
             # Completed reasoning is an execution activity, not a conflicting final reply.
