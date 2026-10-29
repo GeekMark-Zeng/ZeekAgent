@@ -8,7 +8,61 @@ from tests.runtime.test_file_mutations import effect_rows
 from tests.runtime.test_file_tools import messages, workspace_session
 from tests.runtime.test_run_continuation import continuation, fail_then_resume
 from zeekagent.application.run_continuations import RunContinuationService
+from zeekagent.application.run_inputs import RunInputService
+from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.runs import RunInputCreate
+
+
+async def test_failed_checkpoint_retains_unprocessed_guidance_without_replaying_completed_write(
+    execution, monkeypatch, tmp_path
+):
+    runs, driver, *_ = execution
+    finish = runs.finish
+    pending = None
+
+    async def fail_with_pending_guidance(run_id, generation, status, *args, **kwargs):
+        nonlocal pending
+        if status == "failed" and pending is None:
+            current = await runs.get(run_id)
+            response = await RunInputService(runs.database).submit(
+                run_id,
+                RunInputCreate(
+                    kind="steer",
+                    expected_generation=generation,
+                    input={
+                        "content_blocks": [
+                            {"type": "text", "text": "Summarize the retained result. Do not edit."}
+                        ]
+                    },
+                ),
+                current.version,
+                "guidance-arriving-with-failure",
+            )
+            pending = response.body["id"]
+        return await finish(run_id, generation, status, *args, **kwargs)
+
+    monkeypatch.setattr(runs, "finish", fail_with_pending_guidance)
+    failed, root = await failed_run(execution, monkeypatch, tmp_path)
+    assert pending is not None
+    assert failed.pending_input_ids == [pending]
+    before = await RunSnapshotService(runs.database).capture(failed.id)
+    assert next(item for item in before.inputs if item.id == pending).status == "pending"
+    await RunContinuationService(runs, driver.connections.saver).resume(
+        failed.id, continuation(failed), failed.version, "continue-with-retained-guidance"
+    )
+    await driver.execute(await runs.claim("resume-with-guidance"))
+    final = await runs.get(failed.id)
+    assert final.status == "succeeded"
+    assert (final.id, final.generation, final.thread_id) == (
+        failed.id,
+        failed.generation,
+        failed.thread_id,
+    )
+    after = await RunSnapshotService(runs.database).capture(final.id)
+    assert next(item for item in after.inputs if item.id == pending).status == "applied"
+    assert (root / "generated.txt").read_text() == "first effect"
+    assert len(await effect_rows(runs, failed.id)) == 1
 
 
 async def failed_run(execution, monkeypatch, tmp_path):

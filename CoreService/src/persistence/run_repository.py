@@ -180,9 +180,13 @@ async def transition(
     elapsed = run.elapsed_ms if elapsed_ms is None else elapsed_ms
     terminal = status in TERMINAL_STATUSES
     if terminal:
-        await reject_pending_inputs(transaction, run)
+        retained_inputs = await reject_pending_inputs(
+            transaction, run, preserve_steering=status == "failed"
+        )
         await supersede_approvals(transaction, run_id=run.id)
-        run = run.model_copy(update={"pending_input_ids": [], "pending_approval_ids": []})
+        run = run.model_copy(
+            update={"pending_input_ids": retained_inputs, "pending_approval_ids": []}
+        )
     owns_slot = row["slot_session_id"] is not None or status == "running"
     updated = await save_run(
         transaction,
@@ -225,7 +229,10 @@ async def transition(
     return updated
 
 
-async def reject_pending_inputs(transaction: Transaction, run: Run) -> None:
+async def reject_pending_inputs(
+    transaction: Transaction, run: Run, *, preserve_steering: bool = False
+) -> list[str]:
+    """Keep valid undelivered guidance for explicit failed-checkpoint continuation."""
     values = (
         (
             await transaction.connection.execute(
@@ -238,8 +245,16 @@ async def reject_pending_inputs(transaction: Transaction, run: Run) -> None:
         .all()
     )
     now = utc_now()
+    retained = []
     for value in values:
         item = RunInput.model_validate(value)
+        if (
+            preserve_steering
+            and item.kind == "steer"
+            and item.expected_generation == run.generation
+        ):
+            retained.append(item.id)
+            continue
         updated = item.model_copy(
             update={
                 "status": "rejected",
@@ -279,3 +294,4 @@ async def reject_pending_inputs(transaction: Transaction, run: Run) -> None:
             updated_at=now.isoformat(),
         )
     )
+    return retained
