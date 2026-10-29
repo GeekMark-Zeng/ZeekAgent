@@ -114,6 +114,8 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 自然语言任务范围在已有意图调用中解析。输入同时包含当前工作区的显示名称和真实根目录，明确所有规则相对该根目录；例如“在 Demo 新建 atlas-board”对应 `atlas-board`，不应拼成 `Demo/atlas-board`。工作区信息仅用于消除名称歧义，不能自动删改用户明确路径，也不替代原文路径依据、排除项、权限、归属及最终效果校验；模型仍提出不存在于原文的路径时继续澄清。没有增加模型调用或扫描目录。实际复现及修复见[综合性能验收](../../archive/verification/core-service/integrated-performance-2026-10-22.md)。
 
+意图提示明确区分“保留任务开始前已有文件”与“禁止修改任何文件，包括本任务刚创建的文件”。在新目录实现项目通常需要该子树内的 `create` 和 `write` 才能迭代修正；不能把前一种要求机械解释成只有 `create`。明确的仅创建限制仍按原操作集合执行，不能根据文件由 Agent 创建就自行放宽。已经接受的限制不被提示更新追溯改写，必须由新的可信用户指导经过原有释放／约束通道处理；新目录已包含受保护文件且边界不清时仍需澄清，不静默授予更大范围。实际受控工具与文件 CAS、归属和隔离规则继续逐次执行。
+
 `domain/agent_tasks.py` 的 `AgentTaskContract` 使用 `analysis`、`implementation`、`verification` 区分职责，并通过所需能力、验收要求、排除目标、依赖和精确写文件清单约束任务。它不代表固定内置角色。
 
 `runtime/task_bindings.py` 编译任务提示词及允许工具；`runtime/collaboration_policy.py` 在调度时阻止越权工具。`task_file_policy.py`、`persistence/file_ownership.py`、工作副本和操作账本继续检查路径、归属、epoch、活跃租约、原子写入及副作用状态。

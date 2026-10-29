@@ -10,6 +10,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream, with_steering
 from zeekagent.domain.runs import TurnCreate
+from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 
 def scope_decision(
@@ -80,6 +81,72 @@ async def test_scope_analysis_distinguishes_workspace_label_from_relative_target
     assert (await runs.get(accepted.body["run_id"])).status == "succeeded"
     assert (root / "atlas-board/index.html").read_text() == "board"
     assert not (root / "outside.txt").exists()
+
+
+@pytest.mark.parametrize("can_revise", [False, True])
+async def test_task_created_files_need_explicit_write_scope(execution, tmp_path, can_revise):
+    runs, driver, *_ = execution
+    root = tmp_path / "project"
+    session = await workspace_session(execution, root)
+    protected = root / "existing.txt"
+    protected.write_text("original", encoding="utf-8")
+    instruction = "Implement new-project, preserving existing.txt."
+    calls = 0
+
+    async def respond(payload):
+        nonlocal calls
+        if is_scope_request(payload):
+            return json_stream(
+                scope_decision(
+                    evidence=instruction,
+                    allow=[
+                        {
+                            "kind": "subtree",
+                            "path": "new-project",
+                            "operations": ["create", "write"] if can_revise else ["create"],
+                        }
+                    ],
+                    deny=[{"kind": "file", "path": "existing.txt"}],
+                )
+            )
+        calls += 1
+        if calls == 1:
+            return tool_stream(
+                [("write_file", {"path": "new-project/main.js", "content": "initial"})]
+            )
+        if calls == 2:
+            return tool_stream(
+                [
+                    (
+                        "edit_file",
+                        {
+                            "path": "new-project/main.js",
+                            "expected_digest": content_digest(b"initial"),
+                            "edits": [{"old_text": "initial", "new_text": "corrected"}],
+                        },
+                    ),
+                    (
+                        "write_file",
+                        {
+                            "path": "existing.txt",
+                            "content": "forbidden",
+                            "expected_digest": content_digest(b"original"),
+                        },
+                    ),
+                ]
+            )
+        return chat_stream()
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": instruction}]}),
+        "task-created-revision",
+    )
+    await driver.execute(await runs.claim("scope-test"))
+    assert (await runs.get(accepted.body["run_id"])).status == "succeeded"
+    assert (root / "new-project/main.js").read_text() == ("corrected" if can_revise else "initial")
+    assert protected.read_text(encoding="utf-8") == "original"
 
 
 async def test_readonly_scope_allows_skill_activation_without_granting_writes(execution, tmp_path):

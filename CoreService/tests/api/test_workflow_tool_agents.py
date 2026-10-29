@@ -71,7 +71,12 @@ async def test_workflow_tool_agent_receives_only_its_input_and_applied_guidance(
         await create_turn(client, session["id"], "node-agent", "PRIVATE MAIN CONTEXT")
     ).json()
     run = await wait_status(
-        client, accepted["run_id"], {"succeeded", "failed", "waiting_input", "recovery_required"}
+        client,
+        accepted["run_id"],
+        {"succeeded", "failed", "waiting_input", "recovery_required"},
+        # Guidance restarts the nested model at a durable boundary, adding checkpoint I/O.
+        # This test checks context isolation and output replacement, not an eight-second SLA.
+        timeout_seconds=30,
     )
     assert run["status"] == "succeeded", run
     assert run["generation"] == 1

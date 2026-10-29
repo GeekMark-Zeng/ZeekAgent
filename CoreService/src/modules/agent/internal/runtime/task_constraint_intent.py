@@ -63,6 +63,13 @@ Use keep for ordinary requests or 'continue'; a question alone does not imply a 
 For 'do not edit' use restrict with an empty allow list. Restrict intersects existing restrictions.
 For explicit files or directories use workspace-relative file or recursive subtree rules, with
 operations create, write, delete only when authorized. Deny exceptions always win. No globs.
+A request to implement a new project in a new directory normally includes iterative creation and
+correction inside that subtree: allow create and write there, preserving existing-file exclusions.
+'Do not overwrite existing files' does not mean 'never correct files created by this task'.
+Use create without write only when the user explicitly limits operations to creation itself.
+Do not expand an already accepted create-only restriction; changing it requires new trusted user
+guidance through the normal release path. If the requested new directory already contains files
+that must be preserved and their boundary is unclear, clarify instead of granting wider writes.
 Valid paths name actual entries, such as file 'src/app.py' or subtree 'src'. Never use '.',
 '/', '..', absolute paths or aliases. An ordinary request to work within the current workspace
 does not add a narrower file restriction; use keep unless it explicitly changes existing limits.
