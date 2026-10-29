@@ -85,6 +85,46 @@ async def test_document_verification_uses_main_and_releases_one_final_reply(exec
     assert replies.count("Hello") == 1
 
 
+async def test_invalid_primary_receipt_returns_feedback_before_the_main_agent_hands_off(
+    execution, tmp_path
+):
+    session = await configure(execution, tmp_path, checks=[], max_repairs=0)
+    calls = 0
+    feedback = None
+
+    async def respond(payload):
+        nonlocal calls, feedback
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision("question"))
+        if schema_name(payload) == "VerificationReport":
+            return json_stream({**report("blocked"), "summary": "A real receipt is required."})
+        calls += 1
+        if calls == 1:
+            return tool_stream(
+                [
+                    ("write_file", {"path": "guide.md", "content": "A focused guide."}),
+                    ("read_file", {"path": "file.txt"}),
+                ]
+            )
+        if calls == 2:
+            return tool_stream(
+                [("submit_verification", submission(process_ids=["process_unavailable"]))]
+            )
+        if calls == 3:
+            feedback = next(m for m in reversed(payload["messages"]) if m["role"] == "tool")
+            assert "Primary evidence is incomplete" in feedback["content"]
+            assert "receipt" in feedback["content"].lower()
+        return chat_stream()
+
+    transport(execution, respond)
+    run = await start(execution, session)
+    assert run.status == "succeeded", run.reason
+    assert feedback is not None
+    verify = next(phase for phase in run.phases if phase.phase == "verify")
+    assert verify.details["verification_executor"] == "independent"
+    assert verify.details["reports"]["acceptance"]["report"]["status"] == "blocked"
+
+
 async def test_changed_inputs_after_submission_still_require_independent_verification(
     execution, tmp_path
 ):
@@ -274,7 +314,7 @@ async def test_primary_proposal_cannot_waive_independent_requirements(
     expected = {
         "sensitive_path": "sensitive_inputs_changed",
         "explicit_independent": "required_independent_review",
-        "unowned_receipt": "missing_scoped_process_evidence",
+        "unowned_receipt": "no_main_submission",
     }
     assert expected[requirement] in verify.details["verification_route"]["reasons"]
     assert verify.details["reports"]["acceptance"]["report"]["status"] == "blocked"

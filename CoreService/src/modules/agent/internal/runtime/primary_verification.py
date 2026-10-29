@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from langchain_core.messages import ToolMessage
 
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.serialization import content_digest
@@ -75,6 +76,77 @@ def observation_risks(messages: list[Any], owner: dict[str, Any], mcp_names: set
     if any(failures.values()):
         reasons.append("unresolved_validation_failure")
     return list(dict.fromkeys(reasons))
+
+
+def has_rendered_evidence(candidates: dict[str, dict[str, Any]]) -> bool:
+    return any(
+        isinstance(item.get("browser"), dict)
+        and not item["browser"].get("error")
+        and item["browser"].get("assertions", 0) > 0
+        and any(
+            str(artifact.get("media_type", "")).startswith("image/")
+            for step in item["browser"].get("steps", [])
+            for artifact in step.get("artifacts", [])
+        )
+        for item in candidates.values()
+    )
+
+
+async def precheck_primary_receipts(
+    parent: "FileToolMiddleware", submission: VerificationSubmission, snapshot: dict[str, Any]
+) -> None:
+    """Return actionable receipt gaps without granting authority or replacing the final gate."""
+    report = submission.report
+    assert report is not None
+    candidates = (
+        await reusable_processes(parent, snapshot, identifiers=frozenset(report.process_ids))
+        if report.process_ids
+        else {}
+    )
+    reason = None
+    if any(
+        identifier not in candidates
+        or candidates[identifier].get("execution_scope") != "readonly_snapshot"
+        for identifier in report.process_ids
+    ):
+        reason = "The cited receipts are not available for the current owned read-only inputs."
+    else:
+        checked, _ = await validate_receipts(
+            parent.journal.database,
+            report,
+            VerificationCheck(
+                name="acceptance",
+                stage="review",
+                instructions="Check the proposed current process evidence.",
+                requires_process=requires_execution(report.affected_paths),
+            ),
+            run_id=parent.run.id,
+            generation=parent.run.generation,
+            invocation_id=parent.observer.invocation_id,
+            reusable_process_ids=frozenset(candidates),
+            expected_snapshot_digest=snapshot["digest"],
+            expected_capture_config_digest=snapshot["capture_config_digest"],
+            reusable_process_snapshots=await process_input_digests(
+                parent, snapshot, report.process_ids
+            ),
+        )
+        if checked.status != "passed":
+            reason = checked.summary
+        elif (
+            requires_rendered_evidence(submission, report.affected_paths)
+            and not has_rendered_evidence(candidates)
+        ):
+            reason = "Rendered evidence needs a successful browser assertion and screenshot."
+    if reason:
+        raise ServiceError(
+            ErrorCode.INVALID_REQUEST,
+            "Primary evidence is incomplete: " + reason + " For page conditions use "
+            "browser_verify_expression returning boolean true and retain a screenshot. "
+            "Reuse valid unchanged receipts; correct only the missing evidence or hand off "
+            "the actual blocker. No delivery authority was issued.",
+            422,
+            details={"reason": "primary_evidence_incomplete"},
+        )
 
 
 async def primary_evidence(
@@ -165,17 +237,7 @@ async def primary_evidence(
             executed_paths.update(item.path for item in manifest.files)
     if check.requires_process and not set(changed) <= executed_paths:
         return None, ["unexecuted_changed_inputs"]
-    if requires_rendered_evidence(submission, changed) and not any(
-        isinstance(item.get("browser"), dict)
-        and not item["browser"].get("error")
-        and item["browser"].get("assertions", 0) > 0
-        and any(
-            str(artifact.get("media_type", "")).startswith("image/")
-            for step in item["browser"].get("steps", [])
-            for artifact in step.get("artifacts", [])
-        )
-        for item in candidates.values()
-    ):
+    if requires_rendered_evidence(submission, changed) and not has_rendered_evidence(candidates):
         return None, ["missing_rendered_evidence"]
     observed, _ = await observed_dependencies(
         parent.journal.database, parent.run.session_id, parent.observer.invocation_id

@@ -13,6 +13,7 @@ from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.primary_verification import precheck_primary_receipts
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
 from zeekagent.modules.agent.internal.runtime.verification_routes import PROSE_SUFFIXES
@@ -98,6 +99,7 @@ def register_verification_tools(tools: "FileToolMiddleware") -> None:
                 "do not repeat completed work. No delivery authority was issued.",
                 409,
             )
+        await precheck_primary_receipts(tools, request, snapshot)
         envelope = {
             "run_id": tools.run.id,
             "generation": tools.run.generation,
