@@ -24,7 +24,9 @@ def tool_name(value: Any) -> str | None:
     return name if isinstance(name, str) else None
 
 
-def invalid_execution_only(response: ModelResponse[Any], report_name: str) -> AIMessage | None:
+def invalid_execution_only(
+    response: ModelResponse[Any], report_name: str | None
+) -> AIMessage | None:
     output = next((item for item in reversed(response.result) if isinstance(item, AIMessage)), None)
     if (
         output is None
@@ -36,7 +38,7 @@ def invalid_execution_only(response: ModelResponse[Any], report_name: str) -> AI
         # next model turn sees the accompanying invalid-call feedback.
         return None
     if output.invalid_tool_calls and any(
-        call.get("name") != report_name for call in output.invalid_tool_calls
+        report_name is None or call.get("name") != report_name for call in output.invalid_tool_calls
     ):
         return output
     return None
@@ -66,7 +68,7 @@ async def recover_tool_arguments(
     request: ModelRequest[Any],
     handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     *,
-    report_name: str,
+    report_name: str | None = None,
 ) -> ModelResponse[Any]:
     current = request
     pending: Counter[str] = Counter()
@@ -104,7 +106,7 @@ async def recover_tool_arguments(
             if (
                 latest is not None
                 and latest.tool_calls
-                and proposed <= pending
+                and proposed == pending
                 and response.structured_response is None
             ):
                 return response

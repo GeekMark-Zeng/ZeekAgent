@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver, public_blocks
+from zeekagent.modules.execution.internal.runtime.native_tool_errors import record_invalid_output
 from zeekagent.modules.execution.internal.runtime.tool_event_projection import tool_fragment
 from zeekagent.modules.storage.api.message_streams import StreamFragment
 from zeekagent.modules.storage.api.tool_streams import ToolCallFragment
@@ -129,6 +130,7 @@ class GraphEventProjection:
                 call.public_output() if call.output is not None else None,
             )
             call.sealed = True
+            await record_invalid_output(self.observer, call)
 
     async def _flush_if_ready(self, native_id: str) -> None:
         if (
@@ -168,6 +170,7 @@ class GraphEventProjection:
         if call.completed.is_set() and not call.sealed:
             await self.observer.streams.seal(call.attempt_id, blocks)
             call.sealed = True
+            await record_invalid_output(self.observer, call)
 
     async def flush(self, native_id: str | None = None) -> None:
         async with self.lock:
@@ -204,6 +207,7 @@ class GraphEventProjection:
                     continue
                 message = await self.observer.streams.seal(call.attempt_id, call.public_output())
                 call.sealed = True
+                await record_invalid_output(self.observer, call)
                 if call.output.id is not None:
                     self.observer.source_aliases[call.output.id] = message.id
                 self.observer.message_sources = [

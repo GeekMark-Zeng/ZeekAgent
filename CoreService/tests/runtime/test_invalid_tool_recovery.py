@@ -247,6 +247,42 @@ async def test_invalid_call_recovery_exhaustion_returns_actionable_bounded_failu
     assert caught.value.diagnostic.details["tools_executed"] is False
 
 
+async def test_argument_repair_cannot_silently_drop_one_of_two_pending_calls():
+    from zeekagent.modules.execution.internal.runtime.failure_diagnostics import (
+        StructuredStageFailure,
+    )
+
+    request = ModelRequest(
+        model=FakeMessagesListChatModel(responses=[], profile={"tool_calling": True}),
+        messages=[HumanMessage(content="Inspect both pending files.")],
+        tools=[read_file],
+    )
+    calls = 0
+
+    async def handler(actual):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            output = malformed()
+            output.invalid_tool_calls.append(
+                {"name": "read_file", "args": '{"path":', "id": "second-pending"}
+            )
+            return ModelResponse(result=[output])
+        return ModelResponse(
+            result=[
+                AIMessage(
+                    content="",
+                    tool_calls=[{"name": "read_file", "args": {"path": "one.js"}, "id": "one"}],
+                )
+            ]
+        )
+
+    with pytest.raises(StructuredStageFailure) as caught:
+        await ReportOutputFormat(DeliveryReport).awrap_model_call(request, handler)
+    assert calls == 3
+    assert caught.value.diagnostic.code == "model_tool_arguments_invalid"
+
+
 async def test_mixed_valid_and_invalid_calls_do_not_regenerate_the_valid_write():
     output = malformed()
     output.tool_calls = [{"name": "write_file", "args": {"path": "a.py"}, "id": "write-once"}]

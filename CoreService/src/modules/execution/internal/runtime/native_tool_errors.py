@@ -7,6 +7,8 @@ from sqlalchemy import select
 
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.resources import ContentBlock
+from zeekagent.domain.serialization import canonical_json
+from zeekagent.modules.execution.internal.runtime.tool_argument_recovery import argument_feedback
 from zeekagent.modules.storage.api.conversation_tables import messages
 from zeekagent.modules.storage.api.execution_repository import execution_event, get_invocation
 from zeekagent.modules.storage.api.history import HistoryService
@@ -14,7 +16,35 @@ from zeekagent.modules.storage.api.history_queries import latest_message
 from zeekagent.modules.storage.api.run_repository import run_record, run_row
 
 if TYPE_CHECKING:
-    from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+    from zeekagent.modules.execution.internal.runtime.model_observer import (
+        ModelObserver,
+        ObservedModelCall,
+    )
+
+
+async def record_invalid_output(observer: "ModelObserver", call: "ObservedModelCall") -> None:
+    """Close observed invalid calls after their assistant output is durably sealed."""
+    if call.invalid_feedback_recorded or call.output is None or not call.output.invalid_tool_calls:
+        return
+    errors: list[BaseMessage] = []
+    for invalid in call.output.invalid_tool_calls:
+        identifier = invalid.get("id")
+        if not isinstance(identifier, str) or not identifier:
+            continue
+        feedback = argument_feedback(invalid)
+        errors.append(
+            ToolMessage(
+                content="Malformed tool arguments were not executed. "
+                + canonical_json(
+                    {"tool": invalid.get("name"), "parse_error": feedback["parse_error"]}
+                ),
+                tool_call_id=identifier,
+                name=invalid.get("name") or "unknown",
+                status="error",
+            )
+        )
+    await record_native_tool_errors(observer, [errors])
+    call.invalid_feedback_recorded = True
 
 
 async def record_native_tool_errors(

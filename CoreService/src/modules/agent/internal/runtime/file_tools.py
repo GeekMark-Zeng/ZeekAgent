@@ -95,6 +95,7 @@ from zeekagent.modules.execution.api.run_inputs import RunInputService
 from zeekagent.modules.execution.api.session_permissions import current_permissions
 from zeekagent.modules.execution.api.skills import SkillService
 from zeekagent.modules.execution.api.task_read_view import TaskReadView
+from zeekagent.modules.execution.api.tool_argument_recovery import recover_tool_arguments
 from zeekagent.modules.execution.api.tool_contracts import create_runtime_tool
 from zeekagent.modules.execution.api.tool_validation import tool_validation_message
 from zeekagent.modules.execution.api.working_copies import owned_thread
@@ -1001,7 +1002,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         request: ModelRequest[Any],
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
-        return await handler(await prepare_tool_request(self, request))
+        return await recover_tool_arguments(await prepare_tool_request(self, request), handler)
 
     async def abefore_model(self, state: AgentState[Any], runtime: Any) -> dict[str, Any] | None:
         if self.skill_context is None:

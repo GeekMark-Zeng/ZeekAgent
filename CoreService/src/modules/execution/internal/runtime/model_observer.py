@@ -35,6 +35,7 @@ from zeekagent.modules.execution.internal.runtime.model_contract_diagnostics imp
     output_contract_diagnostic,
 )
 from zeekagent.modules.execution.internal.runtime.native_tool_errors import (
+    record_invalid_output,
     record_native_tool_errors,
 )
 from zeekagent.modules.execution.internal.runtime.output_measurement import (
@@ -120,6 +121,7 @@ class ObservedModelCall:
     workflow_stage: ModelStage | None = None
     execution_tools_seen: bool = False
     tool_names: tuple[str, ...] = ()
+    invalid_feedback_recorded: bool = False
 
     @property
     def holds_terminal_output(self) -> bool:
@@ -514,5 +516,10 @@ class ModelObserver(AsyncCallbackHandler):
                     errors.append(error)
                     continue
                 call.sealed = True
+            if call.sealed:
+                try:
+                    await record_invalid_output(self, call)
+                except Exception as error:
+                    errors.append(error)
         if errors:
             raise errors[0]
