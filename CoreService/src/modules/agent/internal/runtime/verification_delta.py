@@ -209,6 +209,7 @@ async def review_context(
     previous_invocation_id: str | None = None,
     same_requirements: bool = True,
     input_paths: list[str] | None = None,
+    change_paths: list[str] | None = None,
     max_inline_chars: int = INLINE_CONTEXT_CHARS,
 ) -> str:
     snapshots = PipelineSnapshots(parent)
@@ -220,7 +221,16 @@ async def review_context(
             for manifest in (left, right)
         )
     assert parent.mutations is not None
-    delta = await asyncio.to_thread(build_delta, parent.mutations.writes.store, left, right)
+    delta_left, delta_right = left, right
+    if change_paths is not None:
+        selected = set(change_paths)
+        delta_left, delta_right = (
+            FileManifest(files=tuple(item for item in manifest.files if item.path in selected))
+            for manifest in (left, right)
+        )
+    delta = await asyncio.to_thread(
+        build_delta, parent.mutations.writes.store, delta_left, delta_right
+    )
     same_policy = before["capture_config_digest"] == after["capture_config_digest"]
     prior_sources = (
         await unchanged_review_sources(
@@ -232,7 +242,7 @@ async def review_context(
         and same_policy
         else []
     )
-    obligations = regression_obligations(left, right)
+    obligations = regression_obligations(delta_left, delta_right)
     value: dict[str, Any] = {
         "review_mode": "follow_up" if previous_report is not None else "initial",
         "before": snapshot_identity(before),
@@ -245,6 +255,7 @@ async def review_context(
             previous_report, left, right, compatible=same_requirements and same_policy
         ),
         "delta": delta,
+        **({"change_paths": change_paths} if change_paths is not None else {}),
         **(
             {
                 "regression_obligations": obligations,

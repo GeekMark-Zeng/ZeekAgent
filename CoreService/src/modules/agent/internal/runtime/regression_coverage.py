@@ -132,6 +132,9 @@ async def validate_regression_coverage(
             for tree in (before, after)
         )
     obligations = regression_obligations(before, after)
+    if isinstance(review.get("change_paths"), list):
+        selected = set(review["change_paths"])
+        obligations = [item for item in obligations if item["path"] in selected]
     if not obligations:
         return report
     current = {item.path for item in after.files}

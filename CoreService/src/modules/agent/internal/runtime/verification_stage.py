@@ -103,6 +103,9 @@ class VerificationStage:
     async def changed(self, before: dict[str, Any], after: dict[str, Any]) -> list[str]:
         return await self.snapshots.changed(before, after)
 
+    async def task_changes(self, paths: list[str]) -> list[str]:
+        return await self.snapshots.task_changes(paths)
+
     def checks_for(self, changed: list[str]) -> list[VerificationCheck]:
         """Select from frozen configuration without asking a model to classify the redesign."""
         return select_checks(self.settings, changed, requested=False)
@@ -238,6 +241,10 @@ class VerificationStage:
                 previous_invocation_id=previous.get("invocation_id") if previous else None,
                 same_requirements=previous is None
                 or previous.get("check_digest") == content_digest(check.model_dump(mode="json")),
+                change_paths=sorted(
+                    set(state["changed_paths"])
+                    | set((previous or {}).get("report", {}).get("dependency_paths", []))
+                ),
             )
         )
         if self.parent.configuration.task_scope_required:
@@ -540,6 +547,7 @@ class VerificationStage:
             return {"verification_performed": False}
         snapshot = await self.capture()
         changed, before, after = await PipelineSnapshots(self.parent).difference(baseline, snapshot)
+        changed = await self.task_changes(changed)
         from zeekagent.modules.agent.internal.runtime.verification_routes import (
             enforce_independent_check,
             required_independent_reasons,

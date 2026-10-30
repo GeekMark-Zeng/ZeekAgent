@@ -178,6 +178,23 @@ class PipelineSnapshots:
         paths, _, _ = await self.difference(before, after)
         return paths
 
+    async def task_changes(self, paths: list[str]) -> list[str]:
+        """Attribute effects using the journal, independently of full dependency invalidation."""
+        copy = await self.tools.copy()
+        if copy is None:
+            return []
+        recorded = set(
+            await mutated_paths(
+                self.tools.journal.database,
+                copy.id,
+                run_id=self.tools.run.id,
+                invocation_id=self.tools.observer.invocation_id
+                if self.tools.configuration.workflow_parent
+                else None,
+            )
+        )
+        return [path for path in paths if path in recorded]
+
     async def difference(
         self, before: dict[str, Any], after: dict[str, Any]
     ) -> tuple[list[str], FileManifest, FileManifest]:

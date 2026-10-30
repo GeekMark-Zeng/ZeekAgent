@@ -80,6 +80,11 @@ def build_verification_graph(
             differences[key] = await backend.changed(before, after)
         return differences[key]
 
+    async def task_changes(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+        paths = await changed(before, after)
+        scope = getattr(backend, "task_changes", None)
+        return await scope(paths) if callable(scope) else paths
+
     def evidence_identity(state: VerificationState) -> str:
         return content_digest(
             {
@@ -107,7 +112,7 @@ def build_verification_graph(
 
     async def select_pending(state: VerificationState) -> dict[str, Any]:
         snapshot = await backend.capture()
-        changed_paths = await changed(state["baseline"], snapshot)
+        changed_paths = await task_changes(state["baseline"], snapshot)
         definitions = expanded_checks(
             backend, state["checks"], sorted(set(state["original_paths"]) | set(changed_paths))
         )
@@ -207,7 +212,7 @@ def build_verification_graph(
 
     async def assess(state: VerificationState) -> dict[str, Any]:
         snapshot = await backend.capture()
-        changed_paths = await changed(state["baseline"], snapshot)
+        changed_paths = await task_changes(state["baseline"], snapshot)
         checks = expanded_checks(
             backend, state["checks"], sorted(set(state["original_paths"]) | set(changed_paths))
         )

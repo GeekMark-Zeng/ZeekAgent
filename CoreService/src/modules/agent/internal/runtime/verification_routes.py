@@ -71,7 +71,7 @@ def required_independent_reasons(
         reasons.append("sensitive_behavior")
     if any(sensitive_path(path) for path in changed):
         reasons.append("sensitive_inputs_changed")
-    if regression_obligations(before, after):
+    if any(item["path"] in changed for item in regression_obligations(before, after)):
         reasons.append("existing_regression_coverage_changed")
     original = {item.path for item in before.files}
     current = {item.path for item in after.files}

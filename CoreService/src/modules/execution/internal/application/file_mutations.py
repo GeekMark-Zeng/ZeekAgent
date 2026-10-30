@@ -39,7 +39,11 @@ from zeekagent.modules.storage.api.working_copy_tables import file_snapshots
 
 
 async def mutated_paths(
-    database: Database, copy_id: str, *, invocation_id: str | None = None
+    database: Database,
+    copy_id: str,
+    *,
+    invocation_id: str | None = None,
+    run_id: str | None = None,
 ) -> tuple[str, ...]:
     async with database.engine.connect() as connection:
         values = (
@@ -51,6 +55,7 @@ async def mutated_paths(
                         ].as_string()
                         == copy_id,
                         operations.c.status.in_(["running", "unknown", "succeeded"]),
+                        *([operations.c.run_id == run_id] if run_id is not None else []),
                         *(
                             [
                                 operations.c.snapshot_json["invocation_id"].as_string()
@@ -70,7 +75,8 @@ async def mutated_paths(
         action = value["normalized_action"]
         if action.get("tool") in WRITE_TOOLS:
             paths.add(str(value["target"]["path"]))
-        elif action.get("tool") in {
+        if action.get("tool") in {
+            *WRITE_TOOLS,
             "apply_command_changes",
             "apply_task_changes",
             "apply_publication_file",
