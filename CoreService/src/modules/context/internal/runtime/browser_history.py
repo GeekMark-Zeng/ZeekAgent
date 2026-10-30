@@ -13,6 +13,23 @@ from zeekagent.modules.execution.api.browser_evidence import project_browser_rep
 from zeekagent.modules.execution.api.write_history import replace_calls
 
 
+def completed_browser_outcome(message: ToolMessage, value: dict[str, Any]) -> bool:
+    """Only known process exits are eligible; interruptions retain their complete history."""
+    exit_code, reason = value.get("exit_code"), value.get("termination_reason")
+    return (
+        value.get("status") == "exited"
+        and type(exit_code) is int
+        and (
+            message.status == "success"
+            and exit_code == 0
+            and reason == "completed"
+            or message.status == "error"
+            and exit_code != 0
+            and reason in {"completed", "error"}
+        )
+    )
+
+
 async def project_browser_inputs(
     messages: list[AnyMessage], publish: Callable[[dict[str, Any]], Awaitable[str]]
 ) -> list[AnyMessage]:
@@ -54,16 +71,7 @@ async def project_browser_inputs(
                 continue
             if (
                 not isinstance(value, dict)
-                or value.get("status") != "exited"
-                or not (
-                    result.status == "success"
-                    and value.get("exit_code") == 0
-                    and value.get("termination_reason") == "completed"
-                    or result.status == "error"
-                    and type(value.get("exit_code")) is int
-                    and value["exit_code"] != 0
-                    and value.get("termination_reason") in {"completed", "error"}
-                )
+                or not completed_browser_outcome(result, value)
                 or not isinstance(value.get("stdout_artifact_id"), str)
                 or not isinstance(call["args"].get("calls"), list)
                 or len(canonical_json(call["args"]["calls"])) < 2048
@@ -124,8 +132,6 @@ def project_browser_history(messages: list[AnyMessage]) -> list[AnyMessage]:
             if names.get(result.tool_call_id) != "run_browser":
                 continue
             latest = result.tool_call_id
-            if result.status != "success":
-                continue
             parts = result.content
             text = (
                 parts
@@ -142,13 +148,17 @@ def project_browser_history(messages: list[AnyMessage]) -> list[AnyMessage]:
                 continue
             if (
                 isinstance(value, dict)
-                and value.get("status") == "exited"
-                and value.get("exit_code") == 0
-                and value.get("termination_reason") == "completed"
+                and completed_browser_outcome(result, value)
                 and isinstance(value.get("stdout_artifact_id"), str)
                 and isinstance(value.get("browser"), dict)
                 and value["browser"].get("backend") == "playwright_sdk"
-                and not value["browser"].get("error")
+                and (
+                    result.status == "success"
+                    and not value["browser"].get("error")
+                    or result.status == "error"
+                    and isinstance(value["browser"].get("error"), str)
+                    and bool(value["browser"]["error"])
+                )
             ):
                 eligible[result.tool_call_id] = value
     projected = []

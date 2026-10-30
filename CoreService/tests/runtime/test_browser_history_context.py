@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from tests.runtime.test_browser_evidence_projection import report
 from tests.runtime.test_review_read_context import read_exchange
+from zeekagent.modules.context.internal.runtime.browser_history import project_browser_inputs
 from zeekagent.modules.context.internal.runtime.tool_context_projection import project_tool_messages
 from zeekagent.modules.execution.internal.runtime.browser_evidence import project_browser_report
 
@@ -80,6 +81,40 @@ async def test_failed_browser_observations_remain_complete_after_a_later_success
     assert result == messages
 
 
+async def test_old_failure_preserves_diagnostics_and_images_with_recoverable_trees():
+    messages = [*exchange("failed", failed=True), *exchange("latest")]
+    failure = json.loads(messages[1].content[0]["text"])
+    failure["termination_reason"] = "error"
+    failure["browser"]["error"] = "Expected saved state; observed an empty board"
+    failure["browser"]["steps"][-1].update(status="error", text="The saved state assertion failed")
+    messages[1].content[0]["text"] = json.dumps(failure)
+    original = deepcopy(messages)
+    result, _ = await project_tool_messages(
+        messages,
+        artifacts=None,
+        session_id="session",
+        max_chars=2000,
+        publish=AsyncMock(),
+        file_page_fits=lambda _: True,
+    )
+    value = json.loads(result[1].content[0]["text"])
+    assert value["exit_code"] == 1 and value["termination_reason"] == "error"
+    assert value["browser"]["error"] == failure["browser"]["error"]
+    assert [step["text"] for step in value["browser"]["steps"]] == [
+        step["text"] for step in failure["browser"]["steps"]
+    ]
+    assert value["browser"]["steps"][-1]["status"] == "error"
+    assert value["browser"]["assertions"] == failure["browser"]["assertions"]
+    assert all(
+        snapshot.get("text_in_artifact") is True and snapshot["artifact_id"] == f"tree-{index}"
+        for index, step in enumerate(value["browser"]["steps"])
+        for snapshot in step["snapshots"]
+    )
+    assert len(result[1].text) < len(original[1].text) / 2
+    assert result[1].status == "error" and result[1].content[1:] == original[1].content[1:]
+    assert result[2:] == original[2:] and messages == original
+
+
 async def test_old_successful_browser_arguments_are_recoverable_without_repeating_scenarios():
     messages = [*exchange("old"), *exchange("latest")]
     scenario = {"entry_path": "target/index.html", "calls": [{"function": "observe();" * 1000}]}
@@ -118,15 +153,7 @@ async def test_completed_failed_browser_arguments_are_archived_without_hiding_fa
     messages[1].content[0]["text"] = json.dumps(failure)
     original = deepcopy(messages)
     publish_input = AsyncMock(return_value="failed-scenario-input")
-    result, _ = await project_tool_messages(
-        messages,
-        artifacts=None,
-        session_id="session",
-        max_chars=2000,
-        publish=AsyncMock(),
-        publish_input=publish_input,
-        file_page_fits=lambda _: True,
-    )
+    result = await project_browser_inputs(messages, publish_input)
     publish_input.assert_awaited_once_with(original[0].tool_calls[0])
     assert result[0].tool_calls[0]["args"]["calls"] == []
     projected = json.loads(result[1].content[0]["text"])
@@ -155,6 +182,10 @@ async def test_failed_or_unresolved_browser_arguments_stay_available_for_recover
         messages.pop(1)
     elif kind == "latest_failure":
         messages = messages[:2]
+        value = json.loads(messages[1].content[0]["text"])
+        value["browser"]["error"] = "The latest assertion failed"
+        value["browser"]["steps"][-1].update(status="error", text="Current failure state")
+        messages[1].content[0]["text"] = json.dumps(value)
     elif kind == "unknown":
         value = json.loads(messages[1].content[0]["text"])
         value.update(status="unknown", exit_code=None)
