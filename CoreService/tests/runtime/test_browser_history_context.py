@@ -107,15 +107,66 @@ async def test_old_successful_browser_arguments_are_recoverable_without_repeatin
     assert "process_old" in result[1].text
 
 
-@pytest.mark.parametrize("kind", ["failed", "unresolved", "unknown", "duplicate"])
+@pytest.mark.parametrize("reason", ["completed", "error"])
+async def test_completed_failed_browser_arguments_are_archived_without_hiding_failure(reason):
+    messages = [*exchange("failed", failed=True), *exchange("latest")]
+    messages[0].tool_calls[0]["args"] = {"calls": [{"function": "observe();" * 1000}]}
+    failure = json.loads(messages[1].content[0]["text"])
+    failure["termination_reason"] = reason
+    failure["browser"]["error"] = "Expected saved state; observed an empty board"
+    failure["browser"]["steps"][-1].update(status="error", text="The saved state assertion failed")
+    messages[1].content[0]["text"] = json.dumps(failure)
+    original = deepcopy(messages)
+    publish_input = AsyncMock(return_value="failed-scenario-input")
+    result, _ = await project_tool_messages(
+        messages,
+        artifacts=None,
+        session_id="session",
+        max_chars=2000,
+        publish=AsyncMock(),
+        publish_input=publish_input,
+        file_page_fits=lambda _: True,
+    )
+    publish_input.assert_awaited_once_with(original[0].tool_calls[0])
+    assert result[0].tool_calls[0]["args"]["calls"] == []
+    projected = json.loads(result[1].content[0]["text"])
+    assert projected.pop("archived_scenario")["artifact_id"] == "failed-scenario-input"
+    assert projected == failure
+    assert result[1].status == "error" and result[1].content[1:] == original[1].content[1:]
+    assert result[2:] == original[2:] and messages == original
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "latest_failure",
+        "unresolved",
+        "unknown",
+        "timeout",
+        "inconsistent",
+        "invalid_exit",
+        "duplicate",
+    ],
+)
 async def test_failed_or_unresolved_browser_arguments_stay_available_for_recovery(kind):
-    messages = [*exchange("failed", failed=kind == "failed"), *exchange("latest")]
+    messages = [*exchange("failed", failed=kind == "latest_failure"), *exchange("latest")]
     messages[0].tool_calls[0]["args"] = {"calls": [{"function": "observe();" * 1000}]}
     if kind == "unresolved":
         messages.pop(1)
+    elif kind == "latest_failure":
+        messages = messages[:2]
     elif kind == "unknown":
         value = json.loads(messages[1].content[0]["text"])
         value.update(status="unknown", exit_code=None)
+        messages[1].content[0]["text"] = json.dumps(value)
+    elif kind == "timeout":
+        value = json.loads(messages[1].content[0]["text"])
+        value["termination_reason"] = "timeout"
+        messages[1].content[0]["text"] = json.dumps(value)
+    elif kind in {"inconsistent", "invalid_exit"}:
+        value = json.loads(messages[1].content[0]["text"])
+        value["exit_code"] = 0 if kind == "inconsistent" else True
+        messages[1].status = "error"
         messages[1].content[0]["text"] = json.dumps(value)
     elif kind == "duplicate":
         messages[2].tool_calls[0]["id"] = "failed"

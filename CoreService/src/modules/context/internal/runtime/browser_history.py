@@ -53,11 +53,17 @@ async def project_browser_inputs(
             except (ValueError, RecursionError):
                 continue
             if (
-                result.status != "success"
-                or not isinstance(value, dict)
+                not isinstance(value, dict)
                 or value.get("status") != "exited"
-                or value.get("exit_code") != 0
-                or value.get("termination_reason") != "completed"
+                or not (
+                    result.status == "success"
+                    and value.get("exit_code") == 0
+                    and value.get("termination_reason") == "completed"
+                    or result.status == "error"
+                    and type(value.get("exit_code")) is int
+                    and value["exit_code"] != 0
+                    and value.get("termination_reason") in {"completed", "error"}
+                )
                 or not isinstance(value.get("stdout_artifact_id"), str)
                 or not isinstance(call["args"].get("calls"), list)
                 or len(canonical_json(call["args"]["calls"])) < 2048
