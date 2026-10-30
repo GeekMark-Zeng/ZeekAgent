@@ -290,6 +290,9 @@ async def test_primary_proposal_cannot_waive_independent_requirements(
                 ]
             )
         if calls == 2:
+            if requirement in {"sensitive_path", "explicit_independent"}:
+                names = {tool["function"]["name"] for tool in payload.get("tools", [])}
+                assert "submit_verification" not in names
             return tool_stream(
                 [
                     (

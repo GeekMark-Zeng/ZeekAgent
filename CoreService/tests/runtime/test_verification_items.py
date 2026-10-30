@@ -55,3 +55,31 @@ def test_per_item_evidence_cannot_contradict_the_validated_report(patch):
     value["acceptance_items"][0].update(patch)
     with pytest.raises(ValidationError):
         VerificationReport.model_validate(value)
+
+
+@pytest.mark.parametrize("change", ["external", "member", "empty_directory"])
+def test_directory_scoped_items_reuse_only_an_unchanged_complete_tree(tmp_path, change):
+    _, before, after = trees(
+        tmp_path,
+        {"owned/core.js": b"stable"},
+        {
+            "owned/core.js": b"stable",
+            "owned/new.js" if change == "member" else "other.js": b"new",
+        },
+    )
+    if change == "empty_directory":
+        after = after.model_copy(update={"directories": ("owned", "owned/empty")})
+    value = {
+        **report(dependencies=["owned"]),
+        "acceptance_items": [
+            {
+                "requirement": "Rules",
+                "status": "passed",
+                "evidence": "Inspected the complete source tree.",
+                "dependency_paths": ["owned"],
+                "process_ids": [],
+            }
+        ],
+    }
+    items = unchanged_acceptance_items(value, before, after, compatible=True)
+    assert [item["requirement"] for item in items] == (["Rules"] if change == "external" else [])

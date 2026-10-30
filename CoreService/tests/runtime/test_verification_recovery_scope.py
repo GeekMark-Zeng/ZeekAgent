@@ -71,3 +71,26 @@ async def test_recovery_identity_uses_only_proven_exact_dependencies(tmp_path, m
     assert (identities[0] == identities[1]) is (case == "unrelated")
     if case in {"missing", "broad"}:
         assert identities == ["before", "after"]
+
+
+@pytest.mark.parametrize("change", ["external", "member", "empty_directory"])
+async def test_directory_recovery_identity_tracks_complete_subtree_membership(
+    tmp_path, monkeypatch, change
+):
+    _, before, after = trees(
+        tmp_path,
+        {"owned/app.py": b"stable"},
+        {
+            "owned/app.py": b"stable",
+            "owned/new.py" if change == "member" else "other.py": b"new",
+        },
+    )
+    if change == "empty_directory":
+        after = after.model_copy(update={"directories": ("owned", "owned/empty")})
+    monkeypatch.setattr(PipelineSnapshots, "manifest", AsyncMock(side_effect=[before, after]))
+    snapshots = PipelineSnapshots(SimpleNamespace())
+    identities = [
+        await snapshots.dependency_digest({"digest": digest}, ["owned"])
+        for digest in ("before", "after")
+    ]
+    assert (identities[0] == identities[1]) is (change == "external")

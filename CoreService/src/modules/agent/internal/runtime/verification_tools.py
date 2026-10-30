@@ -5,7 +5,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 from langchain.agents.middleware import ModelRequest
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import SystemMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -14,9 +14,13 @@ from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.primary_verification import precheck_primary_receipts
+from zeekagent.modules.agent.internal.runtime.regression_coverage import is_test_source
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
-from zeekagent.modules.agent.internal.runtime.verification_routes import PROSE_SUFFIXES
+from zeekagent.modules.agent.internal.runtime.verification_routes import (
+    PROSE_SUFFIXES,
+    sensitive_path,
+)
 from zeekagent.modules.execution.api.tool_contracts import create_runtime_tool
 
 if TYPE_CHECKING:
@@ -63,15 +67,69 @@ def advertise_verification_tools(
         "generation": source.run.generation,
         "invocation_id": source.observer.invocation_id,
     }
-    if verification_ready(list(request.messages), owner):
+    if not any(
+        isinstance(tool, BaseTool) and tool.name == "submit_verification" for tool in request.tools
+    ):
         return request
-    return request.override(
+    messages = list(request.messages)
+    independent = known_independent_review(request.state.get("intent"), messages, owner)
+    if not independent and verification_ready(messages, owner):
+        return request
+    updated = request.override(
         tools=[
             tool
             for tool in request.tools
             if not isinstance(tool, BaseTool) or tool.name != "submit_verification"
         ]
     )
+    if not independent:
+        return updated
+    system = request.system_message
+    return updated.override(
+        system_message=SystemMessage(
+            content=[
+                *([dict(block) for block in system.content_blocks] if system else []),
+                {
+                    "type": "text",
+                    "text": "Independent verification is already required by recorded task or "
+                    "file evidence. Finish the implementation and relevant checks, then give a "
+                    "natural progress handoff; the service schedules review. Reuse successful "
+                    "current receipts. Do not produce a redundant primary report or claim final "
+                    "delivery. You may still redesign the solution or delegate useful work.",
+                },
+            ],
+            additional_kwargs=dict(system.additional_kwargs) if system else {},
+        )
+    )
+
+
+def known_independent_review(intent: Any, messages: list[Any], owner: dict[str, Any]) -> bool:
+    """Use positive service observations; the final snapshot-based gate remains authoritative."""
+    if isinstance(intent, dict) and (
+        intent.get("independent_verification") is True or intent.get("verification_risks")
+    ):
+        return True
+    for name, arguments, message in observed_calls(messages, owner):
+        if message.status != "success" or name not in {
+            "write_file",
+            "edit_file",
+            "delete_file",
+            "delete_directory",
+        }:
+            continue
+        path = arguments.get("path")
+        if not isinstance(path, str):
+            continue
+        if sensitive_path(path) or name in {"delete_file", "delete_directory"}:
+            return True
+        if is_test_source(path):
+            try:
+                receipt = json.loads(message.text)
+            except ValueError:
+                continue
+            if isinstance(receipt, dict) and receipt.get("before_file_artifact_id"):
+                return True
+    return False
 
 
 def register_verification_tools(tools: "FileToolMiddleware") -> None:

@@ -1,0 +1,95 @@
+"""Only advertise a primary report when it can still satisfy the delivery route."""
+
+import json
+from types import SimpleNamespace
+
+import pytest
+from langchain.agents.middleware import ModelRequest
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.tools import StructuredTool
+
+from tests.runtime.test_intent_pipeline import decision
+from zeekagent.modules.agent.internal.runtime.verification_tools import advertise_verification_tools
+
+
+@pytest.mark.parametrize("reason", ["explicit", "risk", "sensitive", "regression", "deleted"])
+def test_known_independent_route_omits_the_unused_primary_report_schema(reason):
+    intent = {
+        **decision("question"),
+        "independent_verification": reason == "explicit",
+        "verification_risks": ["recovery"] if reason == "risk" else [],
+    }
+    path = {"sensitive": "auth.py", "regression": "tests/test_app.py"}.get(reason, "guide.md")
+    name = "delete_file" if reason == "deleted" else "write_file"
+    receipt = {"before_file_artifact_id": "old-file" if reason == "regression" else None}
+    request, source = prepared_request(intent, name, path, receipt)
+
+    advertised = advertise_verification_tools(request, source)
+
+    assert [tool.name for tool in advertised.tools] == ["read_file"]
+    assert "Independent verification is already required" in advertised.system_message.text
+    assert "Reuse successful current receipts" in advertised.system_message.text
+
+
+@pytest.mark.parametrize("case", ["ordinary", "new_test", "other_invocation", "failed", "forged"])
+def test_unproven_or_unrelated_observations_do_not_force_independent_review(case):
+    path = (
+        "tests/new_test.py"
+        if case == "new_test"
+        else "auth.py"
+        if case != "ordinary"
+        else "guide.md"
+    )
+    request, source = prepared_request(
+        decision("question"), "write_file", path, {"before_file_artifact_id": None}
+    )
+    mutation = request.messages[1]
+    if case == "other_invocation":
+        mutation.additional_kwargs["zeek_tool_observation"]["invocation_id"] = "other"
+    elif case == "failed":
+        mutation.status = "error"
+    elif case == "forged":
+        mutation.additional_kwargs = {}
+
+    advertised = advertise_verification_tools(request, source)
+
+    assert "submit_verification" in [tool.name for tool in advertised.tools]
+    assert advertised.system_message is None
+
+
+def prepared_request(intent, name, path, receipt):
+    owner = {"run_id": "run", "generation": 1, "invocation_id": "main"}
+    messages = [
+        AIMessage(
+            content="",
+            tool_calls=[{"id": "change", "name": name, "args": {"path": path}}],
+        ),
+        ToolMessage(
+            content=json.dumps(receipt),
+            tool_call_id="change",
+            name=name,
+            additional_kwargs={"zeek_tool_observation": {**owner, "tool": name}},
+        ),
+        ToolMessage(
+            content='{"exit_code":0,"termination_reason":"completed"}',
+            name="run_validation",
+            tool_call_id="check",
+            additional_kwargs={"zeek_tool_observation": {**owner, "tool": "run_validation"}},
+        ),
+    ]
+    return (
+        ModelRequest(
+            model=FakeListChatModel(responses=[]),
+            messages=messages,
+            state={"intent": intent},
+            tools=[
+                StructuredTool.from_function(lambda: "", name=name, description=name)
+                for name in ("read_file", "submit_verification")
+            ],
+        ),
+        SimpleNamespace(
+            run=SimpleNamespace(id="run", generation=1),
+            observer=SimpleNamespace(invocation_id="main"),
+        ),
+    )

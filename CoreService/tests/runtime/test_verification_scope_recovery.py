@@ -1,5 +1,7 @@
 """Broad observations keep report facts and cannot become narrowly reusable evidence."""
 
+import pytest
+
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
@@ -129,3 +131,67 @@ def test_unscoped_report_invalidates_on_changes_outside_its_finding_paths():
     value = VerificationReport.model_validate({**report("failed"), "dependency_paths": []})
     assert invalidated(value, ["other.py"])
     assert not invalidated(value, [])
+
+
+@pytest.mark.parametrize("change", ["external", "member", "empty_directory"])
+async def test_directory_observations_recheck_only_changes_within_the_observed_tree(
+    execution, tmp_path, change
+):
+    session = await configure(execution, tmp_path, max_repairs=0)
+    root = tmp_path / "project"
+    (root / "owned").mkdir()
+    checks = 0
+    wrote = False
+
+    async def respond(payload):
+        nonlocal checks, wrote
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
+        if not wrote:
+            wrote = True
+            return tool_stream(
+                [("write_file", {"path": "owned/guide.md", "content": "The owned guide."})]
+            )
+        if schema_name(payload) == "VerificationReport":
+            checks += 1
+            if checks % 2:
+                return tool_stream([("list_directory", {"path": "owned"})])
+            if checks == 2:
+                if change == "external":
+                    (root / "other.md").write_text("Unrelated.", encoding="utf-8")
+                elif change == "member":
+                    (root / "owned" / "new.md").write_text("New dependency.", encoding="utf-8")
+                else:
+                    (root / "owned" / "empty").mkdir()
+            return json_stream(
+                {
+                    **report(dependencies=["owned/guide.md"]),
+                    "acceptance_items": [
+                        {
+                            "requirement": "The directory contains the requested guide.",
+                            "status": "passed",
+                            "evidence": "Observed the directory and the current source patch.",
+                            "dependency_paths": ["owned/guide.md"],
+                            "process_ids": [],
+                        }
+                    ],
+                }
+            )
+        return chat_stream()
+
+    transport(execution, respond)
+    run = await start(execution, session)
+    assert run.status == "succeeded", run.reason
+    verify = next(phase for phase in run.phases if phase.phase == "verify")
+    value = verify.details["reports"]["review"]["report"]
+    assert value["dependency_paths"] == ["owned", "owned/guide.md"]
+    assert value["acceptance_items"][0]["dependency_paths"] == ["owned", "owned/guide.md"]
+    assert checks == (2 if change == "external" else 4)
+    assert verify.details["changed_paths"] == ["owned/guide.md"]
+
+
+def test_directory_dependency_matches_descendants_but_not_similarly_named_paths():
+    value = VerificationReport.model_validate(report(dependencies=["project/src"]))
+    assert invalidated(value, ["project/src/new.py"])
+    assert invalidated(value, ["project/src/empty"])
+    assert not invalidated(value, ["project/src-copy/new.py"])

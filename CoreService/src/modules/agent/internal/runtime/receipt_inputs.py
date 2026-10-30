@@ -5,9 +5,11 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import select
 
 from zeekagent.domain.errors import ServiceError
-from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.operations import Operation
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.snapshot_scopes import (
+    closed_manifest as closed_manifest,
+)
 from zeekagent.modules.contracts.api.blob_identity import content_digest
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.process_tables import processes
@@ -15,43 +17,6 @@ from zeekagent.modules.storage.api.working_copy_tables import file_snapshots
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-
-
-def closed_manifest(manifest: FileManifest, paths: list[str]) -> FileManifest | None:
-    """Select exact files and complete directory trees from immutable input metadata."""
-    indexed = {entry.path: entry for entry in manifest.files}
-    known_directories = set(manifest.directories)
-    for path in indexed:
-        parts = path.split("/")
-        known_directories.update("/".join(parts[:index]) for index in range(1, len(parts)))
-    if (
-        not paths
-        or len(set(paths)) != len(paths)
-        or any(
-            path != "." and path not in indexed and path not in known_directories for path in paths
-        )
-    ):
-        return None
-    roots = [path for path in paths if path in known_directories]
-    selected = {
-        path
-        for path in indexed
-        if "." in paths or path in paths or any(path.startswith(root + "/") for root in roots)
-    }
-    directories = {
-        "/".join(path.split("/")[:index])
-        for path in selected | set(roots)
-        for index in range(1, len(path.split("/")))
-    }
-    directories.update(
-        path
-        for path in known_directories
-        if "." in paths or any(path == root or path.startswith(root + "/") for root in roots)
-    )
-    return FileManifest(
-        files=tuple(indexed[path] for path in sorted(selected)),
-        directories=tuple(sorted(directories)),
-    )
 
 
 async def matching_inputs(

@@ -4,6 +4,7 @@ from typing import Any
 
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
+from zeekagent.modules.agent.internal.runtime.snapshot_scopes import closed_manifest
 
 
 def collected_report(value: dict[str, Any]) -> VerificationReport:
@@ -35,11 +36,12 @@ def unchanged_acceptance_items(
         parsed = VerificationReport.model_validate(report)
     except ValueError:
         return []
-    old, new = ({item.path: item for item in tree.files} for tree in (before, after))
-    return [
-        item.model_dump(mode="json")
-        for item in parsed.acceptance_items
-        if item.status == "passed"
-        and item.dependency_paths
-        and all(path in old and old[path] == new.get(path) for path in item.dependency_paths)
-    ]
+    result = []
+    for item in parsed.acceptance_items:
+        if item.status != "passed" or not item.dependency_paths:
+            continue
+        old = closed_manifest(before, item.dependency_paths)
+        new = closed_manifest(after, item.dependency_paths)
+        if old is not None and new is not None and old.canonical_bytes() == new.canonical_bytes():
+            result.append(item.model_dump(mode="json"))
+    return result

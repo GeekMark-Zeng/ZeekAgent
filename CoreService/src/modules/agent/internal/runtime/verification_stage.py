@@ -360,11 +360,13 @@ class VerificationStage:
             inline_paths, artifact = review_evidence(
                 parse_review_context(context), state["snapshot"]
             )
+            directories: set[str] = set()
             observed, paths = await observed_dependencies(
                 self.parent.journal.database,
                 run.session_id,
                 result["invocation_id"],
                 evidence_artifact=artifact,
+                scoped_directories=directories,
             )
             if inline_paths:
                 observed = True
@@ -381,7 +383,15 @@ class VerificationStage:
                 update={
                     "dependency_paths": sorted(set(report.dependency_paths) | set(paths))
                     if paths is not None and observed
-                    else []
+                    else [],
+                    "acceptance_items": [
+                        item.model_copy(
+                            update={
+                                "dependency_paths": sorted(set(item.dependency_paths) | directories)
+                            }
+                        )
+                        for item in report.acceptance_items
+                    ],
                 }
             )
             report = collected_report(report.model_dump(mode="json"))

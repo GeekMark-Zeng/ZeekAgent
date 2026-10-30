@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.agent_tasks import AgentTask
+from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
@@ -170,7 +171,11 @@ def invalidated(report: VerificationReport, changed: list[str]) -> bool:
     if not changed:
         return False
     dependencies = set(report.dependency_paths) | set(report.affected_paths)
-    return not report.dependency_paths or bool(dependencies.intersection(changed))
+    return not report.dependency_paths or any(
+        path == dependency or path.startswith(dependency + "/")
+        for path in changed
+        for dependency in dependencies
+    )
 
 
 async def observed_dependencies(
@@ -179,6 +184,7 @@ async def observed_dependencies(
     invocation_id: str,
     *,
     evidence_artifact: tuple[str, str, int] | None = None,
+    scoped_directories: set[str] | None = None,
 ) -> tuple[bool, list[str] | None]:
     async with database.engine.connect() as connection:
         values = list(
@@ -245,6 +251,18 @@ async def observed_dependencies(
                         paths.update(declared)
                     else:
                         broad = True
+                except ValueError:
+                    broad = True
+            elif block.tool_name == "list_directory" and scoped_directories is not None:
+                observed = True
+                try:
+                    result = json.loads(block.text or "")
+                    path = result.get("path") if isinstance(result, dict) else None
+                    if not isinstance(path, str):
+                        raise ValueError("The directory scope is not available.")
+                    path = validate_snapshot_path(path)
+                    paths.add(path)
+                    scoped_directories.add(path)
                 except ValueError:
                     broad = True
             elif block.tool_name in {
