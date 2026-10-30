@@ -49,8 +49,11 @@ VALIDATION_DESCRIPTION = (
     "access. Only private scratch is writable; use ZEEK_VALIDATION_SCRATCH for caches and outputs. "
     "Commands are foreground and return real process and snapshot receipts. Unsupported isolation "
     "fails without host fallback. Test files must already exist in your assigned input snapshot."
-    ' Prefer {"program":"node","argv":["--version"]} for direct execution; argv contains '
-    "arguments only, not the program name. Alternatively use command for shell text, without "
+    ' Prefer the project\'s documented test entry, e.g. {"program":"node",'
+    '"argv":["--test","tests/core.test.js"]}; argv contains arguments only, not the program '
+    "name. Inspect real export names before writing ad hoc import probes. On Windows, Node ESM "
+    "dynamic imports of absolute filesystem paths require node:url pathToFileURL(...).href. "
+    "Alternatively use command for shell text, without "
     "program or argv; shell scripts undergo startup preflight. "
     "On Windows the default command shell is PowerShell, never Bash. Declare input_paths "
     "for scoped checks, including every imported source, fixture and configuration dependency. "
