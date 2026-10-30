@@ -1,5 +1,6 @@
 """Validation executes real commands without allowing candidate or live-source writes."""
 
+import asyncio
 import sys
 from pathlib import Path
 
@@ -58,8 +59,8 @@ async def test_validation_reads_fixed_source_and_writes_only_private_scratch(tmp
     assert (original / "private.txt").read_text() == "live-secret"
     assert len(lines) == 6 and lines[5].startswith(b"scratch-root=")
     scratch = Path(lines[5].decode("utf-8").removeprefix("scratch-root="))
-    assert not scratch.exists()
-    assert not scratch.parent.exists()
+    assert not await asyncio.to_thread(scratch.exists)
+    assert not await asyncio.to_thread(scratch.parent.exists)
 
 
 def test_readonly_validation_cannot_use_the_denied_original_as_its_candidate(tmp_path):
