@@ -195,6 +195,16 @@ class PipelineSnapshots:
         )
         return [path for path in paths if path in recorded]
 
+    async def dependency_digest(self, snapshot: dict[str, Any], paths: list[str]) -> str:
+        """Keep a broad identity unless every declared dependency is an exact captured file."""
+        if not paths:
+            return str(snapshot["digest"])
+        manifest = await self.manifest(snapshot)
+        files = {item.path: item for item in manifest.files}
+        if any(path not in files for path in paths):
+            return str(snapshot["digest"])
+        return content_digest([files[path].model_dump(mode="json") for path in sorted(set(paths))])
+
     async def difference(
         self, before: dict[str, Any], after: dict[str, Any]
     ) -> tuple[list[str], FileManifest, FileManifest]:

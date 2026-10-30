@@ -23,6 +23,11 @@ BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
     "write_file": [
         {"path": "src/example.py", "content": "print('hello')\n"},
         {
+            "path": "src/existing.py",
+            "expected_digest": EXAMPLE_DIGEST,
+            "content": "value = 42\n",
+        },
+        {
             "path": "new-module/widget.js",
             "source_path": "templates/widget.js",
             "source_digest": EXAMPLE_DIGEST,

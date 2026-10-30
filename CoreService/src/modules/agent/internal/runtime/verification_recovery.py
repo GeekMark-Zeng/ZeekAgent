@@ -52,37 +52,53 @@ ENVIRONMENT_INSTRUCTIONS = (
 
 def recovery_keys(state: dict[str, Any]) -> list[str]:
     """Try each unchanged evidence gap once, independently of source repair limits."""
-    return failure_keys(state) + [
-        content_digest(
-            {
-                "check": name,
-                "definition": item.get("check_digest"),
-                "snapshot": item["snapshot"].get("digest"),
-                "environment": item["snapshot"].get("capture_config_digest"),
-                # A reassessed blocked verdict already considered newly supplied receipts.
-                # More receipt IDs alone cannot make the unchanged environment recoverable.
-                # Keep those receipts in the report, but do not use them as retry identity.
-            }
-        )
-        for name, item in sorted(state["reports"].items())
-        if item["report"]["status"] == "blocked"
-        and not item.get("failure")
-        and not item.get("execution_requests")
-        and not item.get("stale")
+    return [key for group in _recovery_groups(state) for key in group]
+
+
+def pending_recovery_keys(state: dict[str, Any]) -> list[str]:
+    """Either full or scoped identity can prove this input gap was already attempted."""
+    recovered = set(state.get("recovered_failures", []))
+    return [
+        key
+        for group in _recovery_groups(state)
+        if not recovered.intersection(group)
+        for key in group
     ]
 
 
 def failure_keys(state: dict[str, Any]) -> list[str]:
-    return [
-        content_digest(
+    return [key for group in _recovery_groups(state, failures_only=True) for key in group]
+
+
+def _recovery_groups(
+    state: dict[str, Any], *, failures_only: bool = False
+) -> list[tuple[str, ...]]:
+    groups = []
+    for name, item in sorted(state["reports"].items()):
+        if item["report"]["status"] != "blocked":
+            continue
+        failure = item.get("failure")
+        if not failure and (failures_only or item.get("execution_requests") or item.get("stale")):
+            continue
+        identity = (
             {
                 "check": name,
                 "check_digest": item.get("check_digest"),
-                "snapshot": item["snapshot"].get("digest"),
                 "environment": item["snapshot"].get("capture_config_digest"),
-                "error": item["failure"].get("error"),
+                "error": failure.get("error"),
+            }
+            if failure
+            else {
+                "check": name,
+                "definition": item.get("check_digest"),
+                "environment": item["snapshot"].get("capture_config_digest"),
             }
         )
-        for name, item in sorted(state["reports"].items())
-        if item["report"]["status"] == "blocked" and item.get("failure")
-    ]
+        # Receipt IDs and more precise report shape do not replenish an unchanged gap.
+        snapshots = {item["snapshot"].get("digest")}
+        if item.get("dependency_digest"):
+            snapshots.add(item["dependency_digest"])
+        groups.append(
+            tuple(sorted(content_digest({**identity, "snapshot": value}) for value in snapshots))
+        )
+    return groups

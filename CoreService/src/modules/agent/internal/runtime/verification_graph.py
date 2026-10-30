@@ -16,7 +16,10 @@ from zeekagent.domain.verification import (
 from zeekagent.modules.agent.internal.runtime.validation_failures import pending_commands
 from zeekagent.modules.agent.internal.runtime.verification_evidence import invalidated
 from zeekagent.modules.agent.internal.runtime.verification_items import collected_report
-from zeekagent.modules.agent.internal.runtime.verification_recovery import recovery_keys
+from zeekagent.modules.agent.internal.runtime.verification_recovery import (
+    pending_recovery_keys,
+    recovery_keys,
+)
 from zeekagent.modules.agent.internal.runtime.verification_selection import expanded_checks
 from zeekagent.modules.contracts.api.protection import MAX_STRATEGY_RECOVERIES
 from zeekagent.modules.execution.api.graph_budgets import (
@@ -350,7 +353,7 @@ def build_verification_graph(
             if (
                 callable(getattr(backend, "recover", None))
                 and state.get("recovery_round", 0) < MAX_STRATEGY_RECOVERIES
-                and set(failures) - set(state.get("recovered_failures", []))
+                and pending_recovery_keys(dict(state))
             ):
                 return "recover"
             # Missing evidence is not a source defect. An unchanged blocker has already

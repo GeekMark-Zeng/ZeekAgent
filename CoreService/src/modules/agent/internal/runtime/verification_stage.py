@@ -440,6 +440,9 @@ class VerificationStage:
             "check_digest": content_digest(check.model_dump(mode="json")),
             "report": report.model_dump(mode="json"),
             "snapshot": state["snapshot"],
+            "dependency_digest": await self.snapshots.dependency_digest(
+                state["snapshot"], report.dependency_paths
+            ),
             "configuration_digest": run.config_digest,
             "invocation_id": result["invocation_id"],
             "receipts": receipts,

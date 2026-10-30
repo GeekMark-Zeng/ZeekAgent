@@ -117,6 +117,10 @@ def evidence_instructions(
         "delta does not require rediscovering the workspace tree. "
         if check.stage in {"review", "lint"} and not check.requires_process
         else "Execute only missing affected checks, after inspecting valid offered receipts. "
+        "When a new execution is needed, reuse a sufficient offered receipt's input_paths "
+        "and add every newly used dependency. Omitting input_paths binds the command to the "
+        "whole workspace; even unrelated edits then invalidate its evidence. This is an input "
+        "declaration, not permission to omit imports or invent a narrower passing scope. "
         "Exercise the actual entry point and required behavior; duplicated implementation in "
         "tests does not establish integration. Do not invent a mandatory browser, HTTP server, "
         "package installation, or preferred testing framework when the requirements do not "
