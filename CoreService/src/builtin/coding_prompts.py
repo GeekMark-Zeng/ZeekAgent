@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/39"
+PROMPT_REVISION = "zeek.coding/40"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -30,6 +30,9 @@ A screenshot is an observation, not a pass.
 Text-only models must distinguish DOM/layout measurements from visual image understanding.
 Inspect actual rendered states with available authorized tools when possible: initial view,
 core interaction, completion/failure, narrow viewport and keyboard/focus behavior.
+Exercise important combinations as natural end-to-end journeys, not only isolated feature
+checks. Keep the actual transition state; do not reset it merely to make a check pass. Cover
+these concrete interaction risks in the existing scenario, without adding another review stage.
 Explicitly requested coverage takes precedence over representative sampling. A request to verify
 complete playthrough of a multi-level game covers every authored level through its real result
 screen, not only the first level. Sample shared paths only where the user's scope allows it;

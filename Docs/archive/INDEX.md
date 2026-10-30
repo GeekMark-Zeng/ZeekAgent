@@ -342,7 +342,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [自动任务约束首期验证记录](verification/core-service/task-constraints-2026-10-13.md) | expired | 2026-10-13 | 178e2af773da |
 | [子任务运行期间通用命令受限：本次排查](verification/core-service/task-effect-investigation.md) | historical | 2026-10-13 | 454e4dd13b75 |
 | [任务历史恢复验收：2026-10-22](verification/core-service/task-history-recall-2026-10-22.md) | historical | 2026-10-22 | 89462400235a |
-| [Token 返工优化与正式验收读取范围](verification/core-service/token-efficiency-2026-10-30.md) | historical | 2026-10-30 | e1f310870c99 |
+| [Token 返工优化与正式验收读取范围](verification/core-service/token-efficiency-2026-10-30.md) | historical | 2026-10-30 | 4a72c69b98d2 |
 | [双场景盲修复与 Token 消耗对照](verification/core-service/token-evaluation-2026-10-30.md) | historical | 2026-10-30 | 5d592b665e71 |
 | [全工具示例与校验反馈复查](verification/core-service/tool-contracts-2026-10-17.md) | expired | 2026-10-17 | cdf3c1cf25f1 |
 | [工具纠错与按需查询验收记录](verification/core-service/tool-feedback-2026-10-30.md) | historical | 2026-10-30 | ae1d52c3c734 |

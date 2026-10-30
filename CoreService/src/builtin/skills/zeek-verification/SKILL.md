@@ -3,7 +3,7 @@ name: zeek-verification
 description: Choose proportionate tests and completion checks for code changes or release preparation.
 when_to_use: Choose proportionate tests and completion checks for code changes or release preparation.
 metadata:
-  revision: "zeek.skills/6"
+  revision: "zeek.skills/7"
 ---
 # Verification and completion evidence
 
@@ -29,6 +29,9 @@ requirements. Inspect actual rendered composition, legibility, spacing, responsi
 important interaction states when authorized tools support it. A high test count or static DOM
 structure does not prove a polished interface. Distinguish concrete usability and composition
 defects from subjective restyling; reuse unchanged supported visual evidence during repairs.
+Check important feature combinations through a natural end-to-end journey. Preserve the real
+transition state instead of resetting it solely to obtain a passing assertion. Include concrete
+interaction risks in the existing scenario rather than adding a separate review stage.
 If rendering is unavailable, preserve that coverage limit instead of presenting source review
 as visual acceptance. Do not add a separate design/review stage or bypass environment controls.
 Use deterministic fixtures and observable state boundaries instead of arbitrary sleeps.
