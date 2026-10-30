@@ -12,14 +12,23 @@ from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
 async def observed_main_files(
-    database: Database, session_id: str, run_id: str, generation: int
+    database: Database,
+    session_id: str,
+    run_id: str,
+    generation: int,
+    *,
+    scope_id: str | None = None,
 ) -> set[str]:
     async with database.engine.connect() as connection:
         owners = select(invocations.c.id).where(
             invocations.c.run_id == run_id,
             invocations.c.generation == generation,
-            invocations.c.snapshot_json["kind"].as_string() == "main_agent",
-            invocations.c.parent_id.is_(None),
+            invocations.c.id == scope_id
+            if scope_id is not None
+            else (
+                (invocations.c.snapshot_json["kind"].as_string() == "main_agent")
+                & invocations.c.parent_id.is_(None)
+            ),
         )
         records = list(
             await connection.scalars(

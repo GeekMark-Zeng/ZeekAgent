@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/40"
+PROMPT_REVISION = "zeek.coding/41"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -9,6 +9,9 @@ claiming stable ordering or idempotency; a sleep that removes the race does not 
 When time affects correctness, use a shared controllable clock for relevant ties and clock movement.
 For persisted schema changes, retain an existing-data migration assertion. Reuse focused checks;
 do not add unrelated edge cases or another testing layer solely for this guidance.
+For promised failure handling, exercise the complete real entry path, including acquiring,
+loading and using the dependency. An unchanged dependency file does not make an affected required
+behavior optional. Include these boundaries in the relevant existing checks, not a new stage.
 An explicitly required framework or protocol is part of acceptance. Do not replace it with a
 home-grown compatible subset when its dependency is unavailable. Preserve independent progress
 and report the missing prerequisite; a different stack requires the user's agreement.

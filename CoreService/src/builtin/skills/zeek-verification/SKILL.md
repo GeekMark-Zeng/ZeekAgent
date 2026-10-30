@@ -3,7 +3,7 @@ name: zeek-verification
 description: Choose proportionate tests and completion checks for code changes or release preparation.
 when_to_use: Choose proportionate tests and completion checks for code changes or release preparation.
 metadata:
-  revision: "zeek.skills/7"
+  revision: "zeek.skills/8"
 ---
 # Verification and completion evidence
 
@@ -32,6 +32,9 @@ defects from subjective restyling; reuse unchanged supported visual evidence dur
 Check important feature combinations through a natural end-to-end journey. Preserve the real
 transition state instead of resetting it solely to obtain a passing assertion. Include concrete
 interaction risks in the existing scenario rather than adding a separate review stage.
+For a promised failure contract, inspect acquisition, loading and use through the real entry
+point. A dependency file being unchanged does not waive an affected required behavior. Reuse
+the relevant existing checks and supplement the concrete uncovered boundary.
 If rendering is unavailable, preserve that coverage limit instead of presenting source review
 as visual acceptance. Do not add a separate design/review stage or bypass environment controls.
 Use deterministic fixtures and observable state boundaries instead of arbitrary sleeps.

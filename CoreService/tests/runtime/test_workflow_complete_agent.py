@@ -83,12 +83,19 @@ async def test_workflow_write_is_verified_before_structured_delivery_and_replay(
         calls.append(name)
         if len(calls) == 1:
             return tool_stream(
-                [("write_file", {"path": "guide.md", "content": "Verified result."})]
+                [
+                    ("read_file", {"path": "file.txt"}),
+                    ("write_file", {"path": "guide.md", "content": "Verified result."}),
+                ]
             )
         if name == "VerificationReport":
             if not any(item["role"] == "tool" for item in payload["messages"]):
-                return tool_stream([("read_file", {"path": "guide.md"})])
-            return json_stream(report(dependencies=["guide.md"]))
+                return tool_stream(
+                    [("read_file", {"path": "guide.md"}), ("read_file", {"path": "file.txt"})]
+                )
+            assert "copy content" in str(payload["messages"])
+            assert "outside this task's admitted read scope" not in str(payload["messages"])
+            return json_stream(report(dependencies=["guide.md", "file.txt"]))
         return json_stream({"output": {"text": "Verified result"}})
 
     transport(execution, respond)

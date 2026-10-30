@@ -33,7 +33,11 @@ async def verification_read_paths(
         root, separator, _ = path.partition("/")
         selected[root] = ScopeTarget(kind="subtree" if separator else "file", path=root)
     paths = await observed_main_files(
-        parent.journal.database, parent.run.session_id, parent.run.id, parent.run.generation
+        parent.journal.database,
+        parent.run.session_id,
+        parent.run.id,
+        parent.run.generation,
+        scope_id=parent.configuration.execution_scope_id,
     )
     for receipt in reusable.values():
         arguments = receipt.get("arguments", {})
