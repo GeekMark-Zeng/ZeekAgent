@@ -8,7 +8,9 @@ from typing import Any
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in pairs:
-        if key in result:
+        if key in result and json.dumps(result[key], sort_keys=True, allow_nan=False) != json.dumps(
+            value, sort_keys=True, allow_nan=False
+        ):
             raise ValueError("Ambiguous duplicate report field.")
         result[key] = value
     return result

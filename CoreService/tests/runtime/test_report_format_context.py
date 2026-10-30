@@ -67,6 +67,50 @@ async def test_report_format_repairs_quotes_but_preserves_receipt_attribution(in
     assert output.result[0].content == malformed
 
 
+async def test_identical_duplicate_field_does_not_erase_outcome_during_id_format_repair():
+    valid = {
+        "status": "passed",
+        "summary": "The observed behavior and existing regression coverage passed.",
+        "findings": [],
+        "affected_paths": [],
+        "dependency_paths": ["tests/app.test.js"],
+        "process_ids": ["process-existing"],
+        "acceptance_items": [
+            {
+                "obligation_id": "test-change:" + "a" * 64,
+                "requirement": "Preserve existing assertions",
+                "status": "passed",
+                "evidence": "Compared old assertions and the successful current test receipt.",
+                "dependency_paths": ["tests/app.test.js"],
+                "process_ids": ["process-existing"],
+            }
+        ],
+    }
+    original = json.loads(json.dumps(valid))
+    original["acceptance_items"][0]["obligation_id"] = "test-change:short"
+    text = json.dumps(original).replace('"findings": []', '"findings": [], "findings": []')
+    calls = []
+
+    async def handle(request):
+        calls.append(request)
+        if len(calls) == 1:
+            return ModelResponse(result=[AIMessage(content=text)])
+        assert request.tools == []
+        saved = json.loads(request.messages[-1].text.rsplit("\n", 1)[-1])
+        assert saved["original_report"]["unchanged_fields"]["status"] == "passed"
+        return ModelResponse(result=[AIMessage(content=json.dumps(valid))])
+
+    result = await VerificationOutputFormat().awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[], profile={"tool_calling": True}),
+            messages=[HumanMessage(content="Report only the already observed verification.")],
+        ),
+        handle,
+    )
+    assert len(calls) == 2
+    assert result.structured_response == valid
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -74,6 +118,8 @@ async def test_report_format_repairs_quotes_but_preserves_receipt_attribution(in
         '{"status":"passed","summary":"`verify("Completed")`"',
         '{"status":"passed","summary":"`x", "status":"failed", "x":"y`"}',
         '{"status":"failed","summary":"`verify("Completed")`","status":"passed"}',
+        '{"status":"passed","summary":"ok","findings":[],"findings":["defect"]}',
+        '{"value":1,"value":true}',
         '{"status":"passed","summary":"Unescaped "Completed" outside inline code"}',
     ],
 )
