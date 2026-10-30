@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, Literal
 
 import httpx
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
@@ -46,7 +46,6 @@ from zeekagent.domain.working_copies import WorkingCopy
 from zeekagent.modules.agent.internal.runtime.mcp_tools import McpTools
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.process_tools import process_tool
-from zeekagent.modules.agent.internal.runtime.shell_access import apply_shell_capability
 from zeekagent.modules.agent.internal.runtime.shell_tools import ShellTools
 from zeekagent.modules.agent.internal.runtime.skill_context import (
     SkillContext,
@@ -54,13 +53,13 @@ from zeekagent.modules.agent.internal.runtime.skill_context import (
     UseSkillInput,
 )
 from zeekagent.modules.agent.internal.runtime.task_file_policy import (
-    advertised_task_tool,
     authorize_task_tool,
     prepare_read_view,
 )
+from zeekagent.modules.agent.internal.runtime.tool_feedback import ToolFeedback
+from zeekagent.modules.agent.internal.runtime.tool_model_request import prepare_tool_request
 from zeekagent.modules.agent.internal.runtime.tool_observations import bind_tool_observation
 from zeekagent.modules.agent.internal.runtime.verification_tools import (
-    advertise_verification_tools,
     register_verification_tools,
 )
 from zeekagent.modules.agent.internal.runtime.web_tools import WebTools
@@ -72,7 +71,6 @@ from zeekagent.modules.capabilities.files.api.file_writes import FileWrites
 from zeekagent.modules.capabilities.files.api.git_reads import GitReads
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
 from zeekagent.modules.context.api.instruction_context import InstructionContext
-from zeekagent.modules.context.api.project_context import append_project_context
 from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.contracts.api.permissions import ActionFacts, HardLimit
 from zeekagent.modules.execution.api.agent_policy import AgentPolicy
@@ -204,6 +202,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         from zeekagent.modules.agent.internal.runtime.execution_preflight import ExecutionPreflight
 
         self.execution_preflight = ExecutionPreflight()
+        self.feedback = ToolFeedback(self)
 
     async def prepare(self) -> None:
         self.has_module_pipeline = False
@@ -224,6 +223,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         ):
             # A sealed text-only assignment has no workspace, skill or external tools to prepare.
             return
+        self.feedback.register()
         if self.mcp is not None:
             for binding in self.mcp_bindings.values():
                 if self.mcp.eligible(binding):
@@ -1001,75 +1001,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         request: ModelRequest[Any],
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
-        await self.projection.settle_completed()
-        if request.state.get("zeek_finish_input_id"):
-            return await handler(request.override(tools=[]))
-        if self.instructions is not None:
-            request = request.override(
-                system_message=await self.instructions.system(
-                    request.system_message,
-                    cast(list[str], request.state.get("zeek_instruction_paths", [])),
-                )
-            )
-        if self.skill_context is not None:
-            request = request.override(
-                system_message=await self.skill_context.system(
-                    request.system_message,
-                    cast(dict[str, int], request.state.get("zeek_loaded_skills", {})),
-                )
-            )
-        limit = await self.agent_policy.current_limit()
-        if limit is not None:
-            request = request.override(
-                tools=[
-                    tool
-                    for tool in request.tools
-                    if isinstance(tool, BaseTool) and tool.name in limit.allowed_tools
-                ]
-            )
-        from zeekagent.modules.agent.internal.runtime.session_capability import (
-            apply_session_capability,
-        )
-
-        request = await apply_session_capability(self, request)
-        from zeekagent.modules.agent.internal.runtime.task_scope_guard import apply_scope_capability
-
-        request = await apply_scope_capability(self, request)
-        request = await apply_shell_capability(self, request, limit)
-        if self.configuration.task_scope_required:
-            request = request.override(
-                tools=[
-                    tool
-                    for tool in request.tools
-                    if isinstance(tool, BaseTool)
-                    and advertised_task_tool(self.configuration, tool.name)
-                ]
-            )
-        request = await self.execution_preflight.apply(self, request)
-        request = advertise_verification_tools(request, self)
-        if self.read_view is None:
-            request = await append_project_context(self, request)
-        else:
-            from langchain_core.messages import SystemMessage
-
-            from zeekagent.modules.execution.api.task_contract_guidance import (
-                PRIVATE_INPUT_GUIDANCE,
-            )
-
-            blocks = (
-                [dict(block) for block in request.system_message.content_blocks]
-                if request.system_message
-                else []
-            )
-            request = request.override(
-                system_message=SystemMessage(
-                    content=[*blocks, {"type": "text", "text": PRIVATE_INPUT_GUIDANCE}],
-                    additional_kwargs=dict(request.system_message.additional_kwargs)
-                    if request.system_message is not None
-                    else {},
-                )
-            )
-        return await handler(request)
+        return await handler(await prepare_tool_request(self, request))
 
     async def abefore_model(self, state: AgentState[Any], runtime: Any) -> dict[str, Any] | None:
         if self.skill_context is None:
@@ -1222,6 +1154,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         suspended = False
         failure_data: dict[str, Any] = {}
         try:
+            if not any(tool.name == call["name"] for tool in self.tools):
+                await self.feedback.reject(call["name"], call["id"])
             from zeekagent.modules.execution.api.user_decisions import guard_completion_tool
 
             await guard_completion_tool(
@@ -1339,7 +1273,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 )
             )
             if result is not None:
-                if result.status == "success":
+                if result.status == "success" and call["name"] != "search_tools":
                     await self.capture_boundary(lock_held=self.uses_file_lock(call["name"]))
                 receipt = state.operation.result if state.operation else None
                 native_artifact = (

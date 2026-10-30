@@ -170,7 +170,7 @@ async def prepare_binding(
             if contract.purpose == "verification"
             else []
         )
-    tools = {"report_agent_blocked"}
+    tools = {"report_agent_blocked", "search_tools"} if capabilities else {"report_agent_blocked"}
     for capability in capabilities:
         tools.update(CAPABILITY_TOOLS[capability])
     tools &= set(current.allowed_tools or []) & set(root.definition.tools)

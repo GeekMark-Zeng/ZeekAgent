@@ -4,6 +4,7 @@ from zeekagent.builtin.execution_prompt import execution_prompt
 from zeekagent.domain.agents import AgentDefinition, DelegationPolicy
 
 READ_TOOLS = [
+    "search_tools",
     "read_file",
     "list_directory",
     "search_files",

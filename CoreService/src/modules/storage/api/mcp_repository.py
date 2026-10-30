@@ -12,3 +12,6 @@ from zeekagent.modules.storage.internal.persistence.mcp_repository import (
 from zeekagent.modules.storage.internal.persistence.mcp_repository import (
     save_connection as save_connection,
 )
+from zeekagent.modules.storage.internal.persistence.mcp_repository import (
+    tools_by_ids as tools_by_ids,
+)

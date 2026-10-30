@@ -1,0 +1,83 @@
+"""Compose model-visible tools and context without changing execution authority."""
+
+from typing import TYPE_CHECKING, Any, cast
+
+from langchain.agents.middleware import ModelRequest
+from langchain_core.messages import SystemMessage
+from langchain_core.tools import BaseTool
+
+from zeekagent.modules.agent.internal.runtime.session_capability import apply_session_capability
+from zeekagent.modules.agent.internal.runtime.shell_access import apply_shell_capability
+from zeekagent.modules.agent.internal.runtime.task_file_policy import advertised_task_tool
+from zeekagent.modules.agent.internal.runtime.task_scope_guard import apply_scope_capability
+from zeekagent.modules.agent.internal.runtime.tool_feedback import needs_tool_lookup
+from zeekagent.modules.agent.internal.runtime.verification_tools import advertise_verification_tools
+from zeekagent.modules.context.api.project_context import append_project_context
+from zeekagent.modules.execution.api.task_contract_guidance import PRIVATE_INPUT_GUIDANCE
+
+if TYPE_CHECKING:
+    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+
+
+async def prepare_tool_request(
+    source: "FileToolMiddleware", request: ModelRequest[Any]
+) -> ModelRequest[Any]:
+    await source.projection.settle_completed()
+    if request.state.get("zeek_finish_input_id"):
+        return request.override(tools=[])
+    if source.instructions is not None:
+        request = request.override(
+            system_message=await source.instructions.system(
+                request.system_message,
+                cast(list[str], request.state.get("zeek_instruction_paths", [])),
+            )
+        )
+    if source.skill_context is not None:
+        request = request.override(
+            system_message=await source.skill_context.system(
+                request.system_message,
+                cast(dict[str, int], request.state.get("zeek_loaded_skills", {})),
+            )
+        )
+    limit = await source.agent_policy.current_limit()
+    if limit is not None:
+        request = request.override(
+            tools=[
+                tool
+                for tool in request.tools
+                if isinstance(tool, BaseTool) and tool.name in limit.allowed_tools
+            ]
+        )
+    request = await apply_session_capability(source, request)
+    request = await apply_scope_capability(source, request)
+    request = await apply_shell_capability(source, request, limit)
+    if source.configuration.task_scope_required:
+        request = request.override(
+            tools=[
+                tool
+                for tool in request.tools
+                if isinstance(tool, BaseTool)
+                and advertised_task_tool(source.configuration, tool.name)
+            ]
+        )
+    request = await source.execution_preflight.apply(source, request)
+    request = advertise_verification_tools(request, source)
+    if not needs_tool_lookup(list(request.messages)):
+        request = request.override(
+            tools=[tool for tool in request.tools if getattr(tool, "name", None) != "search_tools"]
+        )
+    if source.read_view is None:
+        return await append_project_context(source, request)
+    blocks = (
+        [dict(block) for block in request.system_message.content_blocks]
+        if request.system_message
+        else []
+    )
+    return request.override(
+        system_message=SystemMessage(
+            content=[*blocks, {"type": "text", "text": PRIVATE_INPUT_GUIDANCE}],
+            additional_kwargs=dict(request.system_message.additional_kwargs)
+            if request.system_message
+            else {},
+        )
+    )

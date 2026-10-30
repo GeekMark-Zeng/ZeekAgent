@@ -9,6 +9,7 @@ EXAMPLE_DIGEST = "sha256:" + "0" * 64
 EXAMPLE_HEAD = "0" * 40
 
 BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
+    "search_tools": [{"query": "read"}, {"query": "read_file", "include_schema": True}],
     "read_file": [
         {"path": "src/example.py"},
         {"path": "src/example.py", "start_line": 1, "max_lines": 80},

@@ -6,6 +6,7 @@ from langchain.agents.middleware import ModelRequest
 from langchain_core.messages import SystemMessage
 from langchain_core.tools import BaseTool
 
+from zeekagent.modules.contracts.api.permissions import PermissionLevel
 from zeekagent.modules.execution.api.session_permissions import current_permissions
 
 if TYPE_CHECKING:
@@ -27,6 +28,10 @@ WRITE_TOOLS = frozenset(
 )
 
 
+def session_requires_readonly_tools(level: PermissionLevel, *, has_workspace: bool) -> bool:
+    return level == "workspace_readonly" or (level == "workspace_full" and not has_workspace)
+
+
 async def apply_session_capability(
     source: "FileToolMiddleware", request: ModelRequest[Any]
 ) -> ModelRequest[Any]:
@@ -36,7 +41,7 @@ async def apply_session_capability(
     )
     level = live.session.automatic_level
     tools = request.tools
-    if level == "workspace_readonly" or (level == "workspace_full" and source.files is None):
+    if session_requires_readonly_tools(level, has_workspace=source.files is not None):
         tools = [
             tool
             for tool in tools

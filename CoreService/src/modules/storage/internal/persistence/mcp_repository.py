@@ -1,5 +1,6 @@
 """Publish MCP connection states and invalidate approval when a server catalog changes."""
 
+from collections.abc import Sequence
 from typing import Any, cast
 
 from pydantic import JsonValue
@@ -11,7 +12,21 @@ from zeekagent.domain.events import EventDraft
 from zeekagent.domain.mcp import McpConnection, McpTool
 from zeekagent.domain.serialization import content_digest, sha256_hex, utc_now
 from zeekagent.modules.storage.internal.persistence.mcp_tables import mcp_connections, mcp_tools
-from zeekagent.modules.storage.internal.persistence.transactions import Transaction
+from zeekagent.modules.storage.internal.persistence.transactions import Database, Transaction
+
+
+async def tools_by_ids(database: Database, identifiers: Sequence[str]) -> dict[str, McpTool]:
+    """Read current metadata for known identities without connecting to any MCP server."""
+    if not identifiers:
+        return {}
+    async with database.engine.connect() as connection:
+        rows = await connection.scalars(
+            select(mcp_tools.c.snapshot_json).where(
+                mcp_tools.c.id.in_(identifiers), mcp_tools.c.deleted.is_(False)
+            )
+        )
+        records = [McpTool.model_validate(row) for row in rows]
+    return {tool.id: tool for tool in records}
 
 
 async def connection_row(connection: AsyncConnection, identifier: str) -> Any:

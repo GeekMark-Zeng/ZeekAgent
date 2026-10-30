@@ -5,6 +5,7 @@ from zeekagent.domain.runs import RunConfiguration
 
 READ_TOOLS = frozenset(
     {
+        "search_tools",
         "read_file",
         "list_directory",
         "search_files",

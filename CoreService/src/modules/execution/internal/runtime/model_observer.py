@@ -119,6 +119,7 @@ class ObservedModelCall:
     measurement: OutputMeasurement | None = None
     workflow_stage: ModelStage | None = None
     execution_tools_seen: bool = False
+    tool_names: tuple[str, ...] = ()
 
     @property
     def holds_terminal_output(self) -> bool:
@@ -213,6 +214,7 @@ class ModelObserver(AsyncCallbackHandler):
             estimated_input=estimate.total,
             output_budget_tokens=output_budget,
             structured_output=contract is not None,
+            tool_names=estimate.tool_names,
             sealed=not self.stream_outputs,
             measurement=measurements.start(attempt.id, self.invocation_id, started),
             workflow_stage=current_model_stage.get() if self.stream_outputs else None,

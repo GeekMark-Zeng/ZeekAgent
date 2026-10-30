@@ -29,6 +29,7 @@ from zeekagent.domain.git_tools import (
 )
 from zeekagent.domain.memory_tools import RememberMemoryInput
 from zeekagent.domain.processes import GetProcessInput, ScopedShellInput, StopProcessInput
+from zeekagent.domain.tool_discovery import SearchToolsInput
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.domain.web_tools import ReadArtifactInput, WebFetchInput, WebSearchInput
 from zeekagent.modules.agent.internal.runtime.agent_task_tools import (
@@ -62,6 +63,7 @@ from zeekagent.modules.execution.internal.runtime.tool_contracts import (
 )
 
 NATIVE = {
+    "search_tools": SearchToolsInput,
     "run_browser": BrowserScenario,
     "read_file": EncodedReadFileInput,
     "write_file": EncodedWriteFileInput,

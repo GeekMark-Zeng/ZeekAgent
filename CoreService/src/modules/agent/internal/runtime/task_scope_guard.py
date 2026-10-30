@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 
 READ_CONTROLS = frozenset(
     {
+        "search_tools",
         "read_file",
         "list_directory",
         "search_files",

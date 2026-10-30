@@ -1,0 +1,222 @@
+"""Small correction hints and explicit lookup within the calling model's tool view."""
+
+import json
+import re
+from difflib import get_close_matches
+from typing import TYPE_CHECKING, Any
+
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.tools import BaseTool
+from langchain_core.utils.function_calling import convert_to_openai_tool
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.mcp import McpServer
+from zeekagent.domain.serialization import canonical_json
+from zeekagent.domain.tool_discovery import SearchToolsInput
+from zeekagent.modules.agent.internal.runtime.mcp_tools import writable_container
+from zeekagent.modules.agent.internal.runtime.session_capability import (
+    WRITE_TOOLS,
+    session_requires_readonly_tools,
+)
+from zeekagent.modules.execution.api.mcp_bindings import permits
+from zeekagent.modules.execution.api.session_permissions import current_permissions
+from zeekagent.modules.execution.api.tool_contracts import create_runtime_tool
+from zeekagent.modules.storage.api.mcp_repository import tools_by_ids
+
+if TYPE_CHECKING:
+    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+
+
+def needs_tool_lookup(messages: list[Any]) -> bool:
+    """Keep lookup off healthy requests and do not add a correction model call."""
+    results: dict[str, ToolMessage] = {}
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            return False
+        if isinstance(message, ToolMessage):
+            results[message.tool_call_id] = message
+        if isinstance(message, AIMessage) and message.tool_calls:
+            for call in message.tool_calls:
+                if call["name"] == "search_tools":
+                    return True
+                result = results.get(call["id"] or "")
+                if result is None or result.status != "error":
+                    continue
+                try:
+                    feedback = json.loads(result.text)
+                except (ValueError, TypeError):
+                    continue
+                if isinstance(feedback, dict) and feedback.get("error") == "tool_unavailable":
+                    return True
+            return False
+    return False
+
+
+class ToolFeedback:
+    def __init__(self, source: "FileToolMiddleware") -> None:
+        self.source = source
+
+    def register(self) -> None:
+        source = self.source
+        if any(
+            limit.allowed_tools is not None and "search_tools" not in limit.allowed_tools
+            for limit in source.frozen.limits("frozen")
+        ):
+            return
+
+        async def lookup(call: Any, arguments: dict[str, Any]) -> Any:
+            return await self.search(call.tool_call_id, SearchToolsInput.model_validate(arguments))
+
+        source.external["search_tools"] = lookup
+        source.tools.append(
+            create_runtime_tool(
+                name="search_tools",
+                description="Find currently available tools by name or keyword after a tool "
+                "selection error. Returns up to five matches. For parameters, use the exact "
+                "tool name with include_schema=true. Metadata only; never executes a match "
+                "or grants access. Use the advertised tools directly when already known.",
+                args_schema=SearchToolsInput,
+                coroutine=source.executor("search_tools"),
+            )
+        )
+
+    async def available(self, call_id: str | None, *, lookup_hint: bool = False) -> list[BaseTool]:
+        source = self.source
+        if not call_id:
+            return []
+        owner = next(
+            (
+                call
+                for call in reversed(list(source.observer.calls.values()))
+                if call.output is not None
+                and any(item["id"] == call_id for item in call.output.tool_calls)
+            ),
+            None,
+        )
+        # No fallback to the global registry when a request's tool view is unavailable.
+        if owner is None:
+            return []
+        names = set(owner.tool_names)
+        if lookup_hint and names:
+            names.add("search_tools")
+        try:
+            live = await current_permissions(source.resolver, source.run.session_id)
+            live.agent = await source.agent_policy.current_limit()
+        except ServiceError as error:
+            if error.code == ErrorCode.PERMISSION_DENIED:
+                return []
+            raise
+        limits = (*source.frozen.limits("frozen"), *live.limits("live"))
+        readonly = session_requires_readonly_tools(
+            live.session.automatic_level, has_workspace=source.files is not None
+        ) or any(
+            limit.permission == "workspace_readonly" for limit in limits
+        )
+        candidates = []
+        for tool in source.tools:
+            if tool.name not in names:
+                continue
+            binding = source.mcp_bindings.get(tool.name)
+            if any(
+                not permits(limit.allowed_tools, binding.tool)
+                if binding is not None
+                else limit.allowed_tools is not None and tool.name not in limit.allowed_tools
+                for limit in limits
+            ):
+                continue
+            if readonly and (
+                tool.name in WRITE_TOOLS
+                or (
+                    binding is not None
+                    and (
+                        binding.tool.annotations.get("read_only_hint") is not True
+                        or writable_container(binding)
+                    )
+                )
+            ):
+                continue
+            candidates.append(tool)
+        mcp_names = [tool.name for tool in candidates if tool.name in source.mcp_bindings]
+        if not mcp_names:
+            return candidates
+        if source.mcp is None:
+            return [tool for tool in candidates if tool.name not in mcp_names]
+        current = await tools_by_ids(source.journal.database, mcp_names)
+        permitted = set()
+        servers: dict[str, McpServer | None] = {}
+        for name in mcp_names:
+            binding = source.mcp_bindings[name]
+            current_tool = current.get(name)
+            if (
+                current_tool is None
+                or not current_tool.enabled
+                or not current_tool.catalog_approved
+                or current_tool.catalog_digest != binding.tool.catalog_digest
+            ):
+                continue
+            if binding.server.id not in servers:
+                try:
+                    servers[binding.server.id] = await source.mcp.manager.servers.get(
+                        binding.server.id
+                    )
+                except ServiceError:
+                    servers[binding.server.id] = None
+            server = servers[binding.server.id]
+            if (
+                server is not None
+                and server.enabled
+                and server.connection == binding.server.connection
+            ):
+                permitted.add(name)
+        return [tool for tool in candidates if tool.name not in mcp_names or tool.name in permitted]
+
+    async def reject(self, name: str, call_id: str | None) -> None:
+        await self.source.check_generation()
+        tools = await self.available(call_id, lookup_hint=True)
+        names = sorted(tool.name for tool in tools if tool.name != "search_tools")
+        candidates = get_close_matches(name[:160], names, n=3, cutoff=0.78)
+        message = "This tool is not available in the current execution. No operation was executed. "
+        message += "Choose an advertised tool and submit a new explicit call."
+        if any(tool.name == "search_tools" for tool in tools):
+            message += " If unclear, use search_tools with a relevant keyword."
+        raise ServiceError(
+            ErrorCode.INVALID_REQUEST,
+            canonical_json(
+                {
+                    "error": "tool_unavailable",
+                    "tool": name[:160],
+                    "executed": False,
+                    "candidates": [candidate for candidate in candidates],
+                    "message": message,
+                }
+            ),
+            422,
+        )
+
+    async def search(self, call_id: str, query: SearchToolsInput) -> dict[str, Any]:
+        tools = [tool for tool in await self.available(call_id) if tool.name != "search_tools"]
+        exact = next((tool for tool in tools if tool.name == query.query), None)
+        if query.include_schema:
+            if exact is None:
+                return {
+                    "matches": [],
+                    "message": "Schema lookup requires an exact available tool name.",
+                }
+            return {"matches": [convert_to_openai_tool(exact)["function"]]}
+        terms = re.findall(r"\w+", query.query.casefold())
+        ranked = []
+        for tool in tools:
+            description = tool.description.split("\n", 1)[0]
+            text = (tool.name + " " + description).casefold()
+            if terms and all(term in text for term in terms):
+                ranked.append((tool.name != query.query, tool.name, description))
+        ranked.sort()
+        return {
+            "matches": [
+                {"name": name, "description": description[:240]}
+                for _, name, description in ranked[: query.limit]
+            ],
+            "has_more": len(ranked) > query.limit,
+            "message": "Refine query if needed. Use an exact name and include_schema=true "
+            "for parameters. Matches do not grant execution permission.",
+        }
