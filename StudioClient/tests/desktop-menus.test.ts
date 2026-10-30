@@ -103,8 +103,10 @@ it("admits only a prepared shell and keeps the native popup sandboxed without a 
   ])
     expect(owner.studioContents.handler(invalid)).toEqual({ action: "deny" });
   const { child, allowed } = open(input);
+  expect(
+    allowed.overrideBrowserWindowOptions.webPreferences,
+  ).not.toHaveProperty("preload");
   expect(allowed.overrideBrowserWindowOptions.webPreferences).toMatchObject({
-    preload: "",
     sandbox: true,
     contextIsolation: true,
     nodeIntegration: false,

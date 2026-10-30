@@ -65,7 +65,6 @@ export class MenuWindows {
           focusable: entry.request.focusable,
           autoHideMenuBar: true,
           webPreferences: {
-            preload: "",
             sandbox: true,
             contextIsolation: true,
             nodeIntegration: false,

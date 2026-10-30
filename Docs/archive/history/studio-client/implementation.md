@@ -9,6 +9,10 @@ reviewed: 2026-10-30
 
 > Archived document: this page preserves a past design or dated evidence and does not define current behavior. See [current documentation](../../../START_HERE.md).
 
+## 2026-10-30 实测发现菜单空 preload 路径
+
+两组真实盲修复任务后，宿主日志出现 `preload script must have absolute path`。受控菜单不需要 preload，删除无效空字符串字段，保留全部窗口、沙箱和 IPC 准入约束。既有回归先失败后通过（7 项），生产构建与 Computer Use 菜单开关验证通过；正常重启后重新打开两组任务，结果保留且模型／工具调用数未增加。未改服务端或开发数据库，详见[真实任务与 Token 对照记录](../../verification/core-service/token-evaluation-2026-10-30.md)。
+
 
 ## 2026-10-30：显示主 Agent 的验证证据提交
 

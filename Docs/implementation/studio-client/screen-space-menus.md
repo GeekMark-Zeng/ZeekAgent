@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-27
+reviewed: 2026-10-30
 ---
 
 # 菜单定位与桌面弹出层
@@ -55,6 +55,6 @@ React 菜单内容和业务回调继续由原主树拥有；不序列化成第�
 - 主窗口最多拥有八个已登记／打开的菜单。未打开身份短期失效，失败和生命周期变化主动清理。
 - 不新增 CoreService 接口、数据库字段或 Agent 权限，不调整文件归属、隔离、质量门禁和检查点规则。
 
-同源开窗及宿主选项优先级参考 [Electron 官方说明](https://www.electronjs.org/docs/latest/api/window-open)。固定壳避免了 `about:blank` 继承 preload 且不能覆盖其 Web Preferences 的特殊行为。
+同源开窗及宿主选项优先级参考 [Electron 官方说明](https://www.electronjs.org/docs/latest/api/window-open)。固定壳避免了 `about:blank` 继承 preload 且不能覆盖其 Web Preferences 的特殊行为。菜单不配置 `preload`，而不是传空字符串：后者会被 Electron 当作无效相对路径并记录错误。Electron 的非空白页面子窗口只继承指定的安全偏好，不继承父窗口 preload；菜单仍无服务 bridge，主窗口 IPC 的来源校验保持不变，参见 [Electron 45 实现](https://github.com/electron/electron/blob/v45.0.0/lib/browser/guest-window-manager.ts)。
 
 测试与实窗证据见[验收记录](../../archive/verification/studio-client/screen-space-menus-2026-10-27.md)。
