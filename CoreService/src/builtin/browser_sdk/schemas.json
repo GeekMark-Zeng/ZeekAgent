@@ -10,6 +10,26 @@
     "required": ["url"],
     "additionalProperties": false
   },
+  "browser_reload": {
+    "type": "object",
+    "description": "Reload the current snapshot page. Accepts no URL; routing and isolation remain active.",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+  },
+  "browser_add_init_script": {
+    "type": "object",
+    "description": "Register page-world setup for subsequent loads; follow with browser_reload. No Node execution.",
+    "properties": {
+      "script": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Page source, such as localStorage.setItem('draft','saved');. No host file paths."
+      }
+    },
+    "required": ["script"],
+    "additionalProperties": false
+  },
   "browser_snapshot": {
     "type": "object",
     "properties": {},

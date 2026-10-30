@@ -19,6 +19,12 @@ exports.perform = async function perform(
     case "browser_navigate":
       await page.goto(args.url, { waitUntil: "load" });
       break;
+    case "browser_reload":
+      await page.reload({ waitUntil: "load" });
+      break;
+    case "browser_add_init_script":
+      await page.addInitScript({ content: args.script });
+      break;
     case "browser_snapshot":
       break;
     case "browser_click":

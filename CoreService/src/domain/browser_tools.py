@@ -40,6 +40,8 @@ ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
         "browser_evaluate",
         "browser_resize",
         "browser_navigate",
+        "browser_reload",
+        "browser_add_init_script",
         "browser_console_messages",
         "browser_network_requests",
         "browser_wait_for",

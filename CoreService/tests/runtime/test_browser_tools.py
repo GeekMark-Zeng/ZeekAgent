@@ -74,7 +74,7 @@ def test_browser_output_filename_cannot_choose_a_host_or_snapshot_path(filename)
         {"sandbox_permissions": "require_escalated"},
         {"calls": [{"tool": "browser_run_code_unsafe", "arguments": {}}]},
         {"calls": [{"tool": "browser_file_upload", "arguments": {}}]},
-        {"calls": [{"tool": "browser_reload", "arguments": {}}]},
+        {"calls": [{"tool": "browser_open_new_tab", "arguments": {}}]},
         {"calls": [{"tool": "browser_navigate", "arguments": {"url": "https://example.com"}}]},
         {"calls": [{"tool": "browser_navigate", "arguments": {"url": "file:///C:/secret.txt"}}]},
         {

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-30
+reviewed: 2026-10-31
 ---
 
 # 固定快照浏览器验证：Playwright SDK 与 WebView2
@@ -62,6 +62,10 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 场景成功只证明记录中的检查，正式验收与最终交付仍由运行时质量门禁决定。
 
 `browser_press_key.key` 表示一个按键或组合键（例如 `ArrowRight`、`Control+Z`），不是整串航线。连续移动应重复动作，而非传入 `RRDD` 之类的自定义字符串；工具说明明确这一点，避免启动浏览器后才发现非法按键。
+
+同场景内的 `browser_reload` 接受空参数对象，刷新当前页面并保留该场景的浏览器存储，不要求模型重写入口 URL。需要在真实入口初始化前设置测试条件时，先用 `browser_add_init_script` 的 `script` 字符串注册页面 JavaScript，再刷新并执行实际断言。例如 `{"tool":"browser_add_init_script","arguments":{"script":"localStorage.setItem('draft','saved');"}}` 后跟 `{"tool":"browser_reload","arguments":{}}`，可以直接测试入口恢复，无需为设置存储另造 HTML 页面。脚本不会在注册时执行，且同一场景后续页面加载会继续应用；需要不同条件的独立场景应分开运行。
+
+这两个动作沿用公开 SDK、当前固定快照路由和原生步骤确认。初始化脚本只有页面世界权限，不接受 `path`、Node 对象或宿主文件；刷新不能传入任意 URL。整批参数在导航前拒绝非法字段。设置与刷新均不增加断言数，不能以成功设置测试环境替代产品行为验证。SDK 脚本和 Schema 原本已计入环境指纹，能力更新会正常使不匹配的旧浏览器证据失效，完成操作的恢复仍返回原回执，不重复执行。
 
 示例可在一次调用中完成状态变化、存储重开、断言和截图：
 

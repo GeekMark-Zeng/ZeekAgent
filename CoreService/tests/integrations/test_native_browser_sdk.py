@@ -164,6 +164,51 @@ async def test_sdk_validates_the_entire_batch_before_any_navigation(tmp_path):
     assert "calls[1]" in report["error"] and "target" in report["error"]
 
 
+@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+async def test_sdk_applies_page_setup_before_real_entry_initialization(tmp_path, engine):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {
+                "tool": "browser_add_init_script",
+                "arguments": {
+                    "script": "localStorage.setItem('state','prepared-before-entry');"
+                    "window.entrySetupApplied=true;"
+                },
+            },
+            {"tool": "browser_reload", "arguments": {}},
+            {
+                "tool": "browser_verify_expression",
+                "arguments": {
+                    "function": "() => window.entrySetupApplied===true && "
+                    "document.querySelector('#state').textContent==='prepared-before-entry'"
+                },
+                "requirement": "The actual page observes setup during its initialization",
+            },
+        ],
+        engine=engine,
+    )
+    assert result.exit_code == 0, report
+    assert report["assertions"] == 1 and report["completed_calls"] == 4
+    if engine == "webview2":
+        assert all(report["security"].values())
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        {"tool": "browser_add_init_script", "arguments": {"path": "C:/private/setup.js"}},
+        {"tool": "browser_reload", "arguments": {"url": "https://example.com"}},
+    ],
+)
+async def test_sdk_rejects_host_setup_files_and_reload_destinations_before_navigation(
+    tmp_path, call
+):
+    result, report, _ = await execute(tmp_path, [call])
+    assert result.exit_code == 1 and report["completed_calls"] == 0
+    assert "calls[0]" in report["error"]
+
+
 async def test_sdk_discovery_exposes_supported_native_pointer_actions(tmp_path):
     result, report, _ = await execute(tmp_path, [])
     assert result.exit_code == 0, report
