@@ -6,7 +6,10 @@ from pydantic import ValidationError
 from tests.runtime.test_verification_delta import trees
 from tests.runtime.test_verification_graph import report
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.verification_items import unchanged_acceptance_items
+from zeekagent.modules.agent.internal.runtime.verification_items import (
+    collect_dependencies,
+    unchanged_acceptance_items,
+)
 
 
 def outcome():
@@ -83,3 +86,28 @@ def test_directory_scoped_items_reuse_only_an_unchanged_complete_tree(tmp_path, 
     }
     items = unchanged_acceptance_items(value, before, after, compatible=True)
     assert [item["requirement"] for item in items] == (["Rules"] if change == "external" else [])
+
+
+@pytest.mark.parametrize("bound", ["report", "item"])
+def test_collected_scope_overflow_retains_facts_with_conservative_invalidation(bound):
+    paths = [f"owned/file-{index}.js" for index in range(1024 if bound == "report" else 256)]
+    original = VerificationReport.model_validate(
+        {
+            **report("failed", dependencies=paths),
+            "acceptance_items": [
+                {
+                    "requirement": "Preserve all required behavior.",
+                    "status": "failed",
+                    "evidence": "A required behavior has a reproducible failure.",
+                    "dependency_paths": paths[:256],
+                    "process_ids": [],
+                }
+            ],
+        }
+    )
+    collected = collect_dependencies(original, ["owned"], {"owned"}, observed=True)
+    assert collected.dependency_paths == []
+    assert collected.acceptance_items[0].dependency_paths == []
+    assert collected.status == original.status
+    assert collected.findings == original.findings
+    assert collected.acceptance_items[0].evidence == original.acceptance_items[0].evidence

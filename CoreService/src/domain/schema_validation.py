@@ -1,5 +1,6 @@
 """Bounded, value-free diagnostics for local JSON Schema validation."""
 
+import json
 from itertools import islice
 from typing import Any
 
@@ -33,6 +34,13 @@ def schema_validation_message(
             message = "Expected JSON type: " + str(error.validator_value)
         elif constraint == "additionalProperties":
             message = "Remove fields not declared by this object's schema."
+            properties = error.schema.get("properties", {})
+            if isinstance(properties, dict):
+                names = ", ".join(json.dumps(name) for name in list(properties)[:8])
+                message += " Declared fields: " + (names or "(none)")
+                message += " (more fields in schema)." if len(properties) > 8 else "."
+            if error.schema.get("patternProperties"):
+                message += " Keys may also match the declared patternProperties."
         elif constraint in {"enum", "const", "pattern", "format"}:
             message = f"Use a value matching the schema's {constraint} constraint."
         elif constraint in {

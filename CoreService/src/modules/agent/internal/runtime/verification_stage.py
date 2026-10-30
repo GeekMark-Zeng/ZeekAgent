@@ -45,7 +45,7 @@ from zeekagent.modules.agent.internal.runtime.verification_handoff import (
     retained_verification_reports,
     verification_handoff,
 )
-from zeekagent.modules.agent.internal.runtime.verification_items import collected_report
+from zeekagent.modules.agent.internal.runtime.verification_items import collect_dependencies
 from zeekagent.modules.agent.internal.runtime.verification_output import VerificationReportFailure
 from zeekagent.modules.agent.internal.runtime.verification_recovery import recovery_keys
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
@@ -379,22 +379,7 @@ class VerificationStage:
                         "summary": "No direct file or process evidence supports this check.",
                     }
                 )
-            report = report.model_copy(
-                update={
-                    "dependency_paths": sorted(set(report.dependency_paths) | set(paths))
-                    if paths is not None and observed
-                    else [],
-                    "acceptance_items": [
-                        item.model_copy(
-                            update={
-                                "dependency_paths": sorted(set(item.dependency_paths) | directories)
-                            }
-                        )
-                        for item in report.acceptance_items
-                    ],
-                }
-            )
-            report = collected_report(report.model_dump(mode="json"))
+            report = collect_dependencies(report, paths, directories, observed=observed)
             if claimed_status in {"passed", "failed"} and report.status == "blocked":
                 failure = {
                     **result,
