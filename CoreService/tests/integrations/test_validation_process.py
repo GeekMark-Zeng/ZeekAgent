@@ -28,6 +28,7 @@ async def test_validation_reads_fixed_source_and_writes_only_private_scratch(tmp
         " except PermissionError: print('blocked')\n"
         "target=Path(os.environ['ZEEK_VALIDATION_SCRATCH'])/'result.txt'\n"
         "target.write_text('scratch-ok'); print(target.read_text())\n"
+        "print('scratch-root=' + str(target.parent))\n"
     )
 
     async def sink(stream, data):
@@ -44,7 +45,8 @@ async def test_validation_reads_fixed_source_and_writes_only_private_scratch(tmp
         max_output_bytes=8192,
     )
     assert result.exit_code == 0, result.stderr.decode(errors="replace")
-    assert result.stdout.splitlines() == [
+    lines = result.stdout.splitlines()
+    assert lines[:5] == [
         b"fixed-input",
         b"blocked",
         b"blocked",
@@ -54,7 +56,10 @@ async def test_validation_reads_fixed_source_and_writes_only_private_scratch(tmp
     assert (candidate / "input.txt").read_text() == "fixed-input"
     assert not (candidate / "added.txt").exists()
     assert (original / "private.txt").read_text() == "live-secret"
-    assert not list((tmp_path / "service/process-sandboxes").iterdir())
+    assert len(lines) == 6 and lines[5].startswith(b"scratch-root=")
+    scratch = Path(lines[5].decode("utf-8").removeprefix("scratch-root="))
+    assert not scratch.exists()
+    assert not scratch.parent.exists()
 
 
 def test_readonly_validation_cannot_use_the_denied_original_as_its_candidate(tmp_path):
