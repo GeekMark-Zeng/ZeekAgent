@@ -1,13 +1,17 @@
 """Shared tool-result projection for dispatch and read-only window measurement."""
 
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from pydantic import JsonValue
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import canonical_json, content_digest
-from zeekagent.modules.context.internal.runtime.browser_history import project_browser_history
+from zeekagent.modules.context.internal.runtime.browser_history import (
+    project_browser_history,
+    project_browser_inputs,
+)
 from zeekagent.modules.context.internal.runtime.review_read_context import (
     read_pages,
     retained_read_pages,
@@ -26,6 +30,7 @@ async def project_tool_messages(
     max_chars: int,
     publish: Callable[[ToolMessage], Awaitable[str]],
     file_page_fits: Callable[[list[AnyMessage]], bool],
+    publish_input: Callable[[dict[str, Any]], Awaitable[str]] | None = None,
 ) -> tuple[list[AnyMessage], list[ToolPreview]]:
     async def restore(message: ToolMessage) -> ToolMessage:
         saved = message.additional_kwargs.get("zeek_tool_preview")
@@ -110,17 +115,47 @@ async def project_tool_messages(
     retained = retained_read_pages(pages)
     for page in reversed(pages):
         anchor = retained[page.index]
+        newer = None
         if anchor is page:
-            continue
+            newer = next(
+                (
+                    item
+                    for item in reversed(pages)
+                    if item.path == page.path
+                    and item.index > page.index
+                    and item.digest != page.digest
+                    and (
+                        item.start <= page.start
+                        and item.end >= page.end
+                        or item.start == 1
+                        and item.end == item.total
+                    )
+                ),
+                None,
+            )
+            if newer is None:
+                continue
         message = projected[page.index]
         assert isinstance(message, ToolMessage) and isinstance(message.content, str)
         reference: dict[str, JsonValue] = {
             "path": page.path,
             "digest": page.digest,
             "lines": [page.start, page.end],
-            "retained_read_tool_call_id": anchor.call_id,
-            "notice": "Identical page remains in the referenced tool result. "
-            "The original bytes are also recoverable with read_artifact.",
+            **(
+                {
+                    "superseded_by_read_tool_call_id": newer.call_id,
+                    "current_digest": newer.digest,
+                    "notice": "Historical bytes, not current source. A later successful read "
+                    "of this path is retained inline. Recover this exact older observation "
+                    "with read_artifact when comparing versions; this is not a new read or pass.",
+                }
+                if newer is not None
+                else {
+                    "retained_read_tool_call_id": anchor.call_id,
+                    "notice": "Identical page remains in the referenced tool result. "
+                    "The original bytes are also recoverable with read_artifact.",
+                }
+            ),
         }
         # Avoid producing an artifact or a larger input for short duplicate pages.
         if len(message.content) <= len(canonical_json(reference)) + 128:
@@ -141,10 +176,13 @@ async def project_tool_messages(
                         "retained_chars": detail.retained_chars,
                         "projection_digest": content_digest(content),
                         "structured": True,
-                        "kind": "duplicate_read",
+                        "kind": "superseded_read" if newer is not None else "duplicate_read",
                     },
                 },
             }
         )
         previews.append(detail)
-    return project_browser_history(projected), previews
+    projected = project_browser_history(projected)
+    if publish_input is not None:
+        projected = await project_browser_inputs(projected, publish_input)
+    return projected, previews

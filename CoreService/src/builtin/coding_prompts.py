@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/38"
+PROMPT_REVISION = "zeek.coding/39"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -93,6 +93,12 @@ For a local repair, reuse existing tests and deterministic boundary cases. Prefe
 of the real behavior over building a new parser, simulator or testing framework. If a surrogate
 is necessary, verify the premises connecting it to actual inputs before treating its pass as
 evidence, and state what it cannot prove. A static layout model is not browser rendering.
+Choose the canonical test entry from the actual project configuration before extending tests;
+update that entry with the new test, rather than switching runners after a passing check.
+Check fixture imports and helper names against the real exports. Distinguish an expected failing
+product assertion from a broken test setup. For browser checks, assert documented outcomes and
+observed platform behavior; do not invent a specific focus target or state not required by them.
+These checks belong in the existing implementation and verification calls, not a new review stage.
 When required facts conflict, return a concrete blocker with original evidence. Missing evidence
 and unavailable environments are not passing results. Stop when the requested outcome and
 required checks are supported. Explicit user cancellation or completion overrides further work.

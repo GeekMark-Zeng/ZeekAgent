@@ -3,7 +3,7 @@ name: zeek-verification
 description: Choose proportionate tests and completion checks for code changes or release preparation.
 when_to_use: Choose proportionate tests and completion checks for code changes or release preparation.
 metadata:
-  revision: "zeek.skills/5"
+  revision: "zeek.skills/6"
 ---
 # Verification and completion evidence
 
@@ -32,6 +32,11 @@ defects from subjective restyling; reuse unchanged supported visual evidence dur
 If rendering is unavailable, preserve that coverage limit instead of presenting source review
 as visual acceptance. Do not add a separate design/review stage or bypass environment controls.
 Use deterministic fixtures and observable state boundaries instead of arbitrary sleeps.
+Choose the project's canonical test entry before adding tests, and include new tests in that
+entry in the same change. Check helper names and imports against actual exports. A setup failure
+does not reproduce the product defect. For browser focus and keyboard assertions, distinguish
+the required user outcome from an assumed control target; use observed platform semantics unless
+the project explicitly defines a different contract. Preserve real failures and their evidence.
 When page/controller wiring changes, focused tests should load the actual entry point and
 exercise its required transitions. Core-only tests, syntax checks and element-name assertions
 do not establish that integration. Reuse or extend relevant fixtures instead of borrowing a

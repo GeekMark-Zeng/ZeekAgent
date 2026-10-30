@@ -23,7 +23,7 @@ from zeekagent.modules.agent.internal.runtime.regression_coverage import (
     validate_regression_coverage,
 )
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
-from zeekagent.modules.agent.internal.runtime.validation_failures import blocked_commands
+from zeekagent.modules.agent.internal.runtime.validation_failures import current_blocked_commands
 from zeekagent.modules.agent.internal.runtime.verification_context import verification_repair_scope
 from zeekagent.modules.agent.internal.runtime.verification_delta import (
     evidence_instructions,
@@ -47,6 +47,7 @@ from zeekagent.modules.agent.internal.runtime.verification_handoff import (
 )
 from zeekagent.modules.agent.internal.runtime.verification_items import collect_dependencies
 from zeekagent.modules.agent.internal.runtime.verification_output import VerificationReportFailure
+from zeekagent.modules.agent.internal.runtime.verification_read_scope import verification_read_paths
 from zeekagent.modules.agent.internal.runtime.verification_recovery import recovery_keys
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 from zeekagent.modules.agent.internal.runtime.verification_summary import publish_summary
@@ -230,6 +231,15 @@ class VerificationStage:
         artifact_inputs.update(
             await receipt_artifact_inputs(self.parent.journal.database, list(reusable))
         )
+        read_paths = saved.contract.model_dump(mode="json").get("read_paths") if saved else []
+        source_paths = None
+        if saved is None:
+            read_paths, source_paths = await verification_read_paths(
+                self.parent,
+                sorted(set(state["original_paths"]) | set(state["changed_paths"])),
+                state["snapshot"],
+                reusable,
+            )
         context = (
             saved.contract.context
             if saved
@@ -241,6 +251,7 @@ class VerificationStage:
                 previous_invocation_id=previous.get("invocation_id") if previous else None,
                 same_requirements=previous is None
                 or previous.get("check_digest") == content_digest(check.model_dump(mode="json")),
+                input_paths=source_paths,
                 change_paths=sorted(
                     set(state["changed_paths"])
                     | set((previous or {}).get("report", {}).get("dependency_paths", []))
@@ -314,6 +325,7 @@ class VerificationStage:
                     "task": instructions,
                     "context": context,
                     "input_artifact_ids": sorted(artifact_inputs),
+                    "read_paths": read_paths,
                     "command_check": check.model_dump(mode="json")
                     if check.executor == "command"
                     else None,
@@ -419,16 +431,10 @@ class VerificationStage:
                     "error": error.diagnostic.model_dump(mode="json"),
                 }
         requests = (
-            await blocked_commands(self.parent, result["invocation_id"])
+            await current_blocked_commands(self.parent, state["snapshot"], result["invocation_id"])
             if result["invocation_id"]
             else []
         )
-        requests = [
-            item
-            for item in requests
-            if item["snapshot_digest"] == state["snapshot"]["digest"]
-            and item["capture_config_digest"] == state["snapshot"]["capture_config_digest"]
-        ]
         return {
             "name": check.name,
             "required": check.required,

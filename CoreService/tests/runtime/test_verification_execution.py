@@ -110,6 +110,15 @@ async def test_unavailable_validation_is_coordinated_without_spending_a_repair(
                     "ask_user",
                 }
                 arguments = {"command": command}
+                marker = "Blocked command records:\n"
+                for message in messages:
+                    content = message.get("content", "")
+                    if isinstance(content, list):
+                        content = "\n".join(part.get("text", "") for part in content)
+                    if marker in content:
+                        blocked, _ = json.JSONDecoder().raw_decode(content.split(marker, 1)[1])
+                        arguments["input_paths"] = blocked[0]["arguments"].get("input_paths", [])
+                        break
                 if alter_command == "inputs":
                     arguments["input_paths"] = ["unrelated.txt"]
                 elif alter_command:

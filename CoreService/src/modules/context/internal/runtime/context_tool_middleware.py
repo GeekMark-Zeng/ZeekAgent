@@ -116,12 +116,28 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
             return artifact.id
 
+        async def publish_input(call: dict[str, Any]) -> str:
+            key = content_digest(call)
+            if key in self.input_artifacts:
+                return self.input_artifacts[key]
+            artifact = await publish_context_artifact(
+                self.artifacts,
+                self.run,
+                self.observer.invocation_id,
+                key,
+                canonical_json(call).encode("utf-8"),
+                "tool_input",
+            )
+            self.input_artifacts[key] = artifact.id
+            return artifact.id
+
         projected, previews = await project_tool_messages(
             messages,
             artifacts=self.artifacts,
             session_id=self.run.session_id,
             max_chars=self.max_chars,
             publish=publish,
+            publish_input=publish_input,
             file_page_fits=lambda messages: self.file_page_fits(request, messages),
         )
         self.observer.context_diagnostics = [
@@ -142,21 +158,6 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
             for item in previews
         )
-
-        async def publish_input(call: dict[str, Any]) -> str:
-            key = content_digest(call)
-            if key in self.input_artifacts:
-                return self.input_artifacts[key]
-            artifact = await publish_context_artifact(
-                self.artifacts,
-                self.run,
-                self.observer.invocation_id,
-                key,
-                canonical_json(call).encode("utf-8"),
-                "tool_input",
-            )
-            self.input_artifacts[key] = artifact.id
-            return artifact.id
 
         projected, write_details = await project_write_history(
             projected,

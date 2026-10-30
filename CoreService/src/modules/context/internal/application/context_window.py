@@ -344,6 +344,7 @@ class SessionContextWindowService:
             session_id=session_id,
             max_chars=policy.tool_preview_chars,
             publish=count_reference,
+            publish_input=count_reference,
             file_page_fits=lambda candidate: (
                 estimate_input([list(candidate)], {}).total + overhead <= limit
             ),

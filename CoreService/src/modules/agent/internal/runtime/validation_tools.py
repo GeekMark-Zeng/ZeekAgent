@@ -119,6 +119,13 @@ class ValidationTools:
     ) -> dict[str, JsonValue]:
         request = ValidationInput.model_validate(args)
         tools = self.tools
+        binding = tools.configuration.task_binding
+        if not request.input_paths and binding is not None and binding.get("read_paths"):
+            # Whole-input validation means this worker's frozen view. Make that
+            # closure explicit so parent verification can compare the same bytes.
+            request = request.model_copy(
+                update={"input_paths": [target["path"] for target in binding["read_paths"]]}
+            )
         if sys.platform != "win32" or tools.configuration.execution_mode != "trusted_local":
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE,

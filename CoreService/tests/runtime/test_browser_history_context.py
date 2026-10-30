@@ -4,9 +4,11 @@ import json
 from copy import deepcopy
 from unittest.mock import AsyncMock
 
+import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from tests.runtime.test_browser_evidence_projection import report
+from tests.runtime.test_review_read_context import read_exchange
 from zeekagent.modules.context.internal.runtime.tool_context_projection import project_tool_messages
 from zeekagent.modules.execution.internal.runtime.browser_evidence import project_browser_report
 
@@ -76,3 +78,81 @@ async def test_failed_browser_observations_remain_complete_after_a_later_success
         file_page_fits=lambda _: True,
     )
     assert result == messages
+
+
+async def test_old_successful_browser_arguments_are_recoverable_without_repeating_scenarios():
+    messages = [*exchange("old"), *exchange("latest")]
+    scenario = {"entry_path": "target/index.html", "calls": [{"function": "observe();" * 1000}]}
+    messages[0].tool_calls[0]["args"] = scenario
+    original = deepcopy(messages)
+    publish_input = AsyncMock(return_value="saved-browser-input")
+    result, _ = await project_tool_messages(
+        messages,
+        artifacts=None,
+        session_id="session",
+        max_chars=2000,
+        publish=AsyncMock(),
+        publish_input=publish_input,
+        file_page_fits=lambda _: True,
+    )
+    publish_input.assert_awaited_once_with(original[0].tool_calls[0])
+    archived = result[0].tool_calls[0]["args"]
+    assert archived["entry_path"] == scenario["entry_path"]
+    assert "saved-browser-input" in result[1].text
+    assert "context placeholder" in result[1].text
+    assert "observe();" not in json.dumps(archived)
+    assert result[2:] == original[2:]
+    assert messages == original
+    assert result[1].status == "success"
+    assert "process_old" in result[1].text
+
+
+@pytest.mark.parametrize("kind", ["failed", "unresolved", "unknown", "duplicate"])
+async def test_failed_or_unresolved_browser_arguments_stay_available_for_recovery(kind):
+    messages = [*exchange("failed", failed=kind == "failed"), *exchange("latest")]
+    messages[0].tool_calls[0]["args"] = {"calls": [{"function": "observe();" * 1000}]}
+    if kind == "unresolved":
+        messages.pop(1)
+    elif kind == "unknown":
+        value = json.loads(messages[1].content[0]["text"])
+        value.update(status="unknown", exit_code=None)
+        messages[1].content[0]["text"] = json.dumps(value)
+    elif kind == "duplicate":
+        messages[2].tool_calls[0]["id"] = "failed"
+        messages[3].tool_call_id = "failed"
+    publish_input = AsyncMock()
+    result, _ = await project_tool_messages(
+        messages,
+        artifacts=None,
+        session_id="session",
+        max_chars=2000,
+        publish=AsyncMock(),
+        publish_input=publish_input,
+        file_page_fits=lambda _: True,
+    )
+    assert result == messages
+    publish_input.assert_not_awaited()
+
+
+async def test_superseded_file_read_keeps_exact_history_in_an_artifact_and_current_source_inline():
+    messages = [*read_exchange("old"), *read_exchange("current", "const ready = false;\n" * 150)]
+    original = deepcopy(messages)
+    publish = AsyncMock(return_value="old-source-artifact")
+    result, previews = await project_tool_messages(
+        messages,
+        artifacts=None,
+        session_id="session",
+        max_chars=2000,
+        publish=publish,
+        file_page_fits=lambda _: True,
+    )
+    old = json.loads(result[1].content)
+    assert old["artifact_id"] == "old-source-artifact"
+    assert old["superseded_by_read_tool_call_id"] == "current"
+    assert old["digest"] != old["current_digest"]
+    assert "not current source" in old["notice"]
+    assert "text" not in old
+    assert result[2:] == original[2:]
+    assert messages == original
+    publish.assert_awaited_once_with(original[1])
+    assert len(previews) == 1

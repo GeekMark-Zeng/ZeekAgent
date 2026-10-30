@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import content_digest
+from zeekagent.modules.contracts.api.blob_identity import content_digest as bytes_digest
 from zeekagent.modules.storage.api.conversation_tables import messages
 from zeekagent.modules.storage.api.execution_tables import invocations
 from zeekagent.modules.storage.api.history_queries import message_view
@@ -117,6 +118,41 @@ async def blocked_commands(
                 )
                 found[key] = {**value, "id": key}
         return list(found.values())
+
+
+async def current_blocked_commands(
+    tools: "FileToolMiddleware", snapshot: dict[str, Any], invocation_id: str
+) -> list[dict[str, Any]]:
+    """Keep coordination bound to both the declared input closure and current parent tree."""
+    from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+    from zeekagent.modules.agent.internal.runtime.snapshot_scopes import closed_manifest
+
+    result = []
+    manifest = None
+    for item in await blocked_commands(tools, invocation_id):
+        if item["capture_config_digest"] != snapshot["capture_config_digest"]:
+            continue
+        if item["snapshot_digest"] == snapshot["digest"]:
+            result.append(item)
+            continue
+        paths = item.get("arguments", {}).get("input_paths")
+        if not isinstance(paths, list) or not paths or not all(isinstance(p, str) for p in paths):
+            continue
+        if manifest is None:
+            manifest = await PipelineSnapshots(tools).manifest(snapshot)
+        selected = closed_manifest(manifest, paths)
+        if (
+            selected is not None
+            and bytes_digest(selected.canonical_bytes()) == item["snapshot_digest"]
+        ):
+            result.append(
+                {
+                    **item,
+                    "input_snapshot_digest": item["snapshot_digest"],
+                    "snapshot_digest": snapshot["digest"],
+                }
+            )
+    return result
 
 
 def pending_commands(state: dict[str, Any]) -> list[dict[str, Any]]:

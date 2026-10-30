@@ -20,6 +20,7 @@ class ReadPage:
     digest: str
     start: int
     end: int
+    total: int
     identity: str
     text: str
 
@@ -70,6 +71,7 @@ def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
                 data["digest"],
                 start,
                 end,
+                total,
                 content_digest(message.content),
                 data["text"],
             )

@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
@@ -9,6 +10,86 @@ from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.context.internal.runtime.context_groups import native_groups
 from zeekagent.modules.execution.api.browser_evidence import project_browser_report
+from zeekagent.modules.execution.api.write_history import replace_calls
+
+
+async def project_browser_inputs(
+    messages: list[AnyMessage], publish: Callable[[dict[str, Any]], Awaitable[str]]
+) -> list[AnyMessage]:
+    """Archive old settled scenario inputs without replaying or changing their evidence."""
+    calls = [call for item in messages if isinstance(item, AIMessage) for call in item.tool_calls]
+    counts = Counter(call.get("id") for call in calls)
+    latest = next(
+        (call.get("id") for call in reversed(calls) if call["name"] == "run_browser"), None
+    )
+    projected = list(messages)
+    offset = 0
+    for group in native_groups(messages):
+        first = group[0]
+        start, offset = offset, offset + len(group)
+        if not isinstance(first, AIMessage) or first.invalid_tool_calls:
+            continue
+        results = [item for item in group[1:] if isinstance(item, ToolMessage)]
+        identifiers = {call.get("id") for call in first.tool_calls}
+        if (
+            len(results) != len(first.tool_calls)
+            or identifiers != {item.tool_call_id for item in results}
+            or any(counts[identifier] != 1 for identifier in identifiers)
+        ):
+            continue
+        replacements: dict[str, dict[str, Any]] = {}
+        for call in first.tool_calls:
+            identifier = call.get("id")
+            if (
+                call["name"] != "run_browser"
+                or not isinstance(identifier, str)
+                or identifier == latest
+            ):
+                continue
+            result = next(item for item in results if item.tool_call_id == call.get("id"))
+            text = result.content if isinstance(result.content, str) else result.text
+            try:
+                value = json.loads(text)
+            except (ValueError, RecursionError):
+                continue
+            if (
+                result.status != "success"
+                or not isinstance(value, dict)
+                or value.get("status") != "exited"
+                or value.get("exit_code") != 0
+                or value.get("termination_reason") != "completed"
+                or not isinstance(value.get("stdout_artifact_id"), str)
+                or not isinstance(call["args"].get("calls"), list)
+                or len(canonical_json(call["args"]["calls"])) < 2048
+            ):
+                continue
+            artifact_id = await publish(dict(call))
+            replacements[identifier] = {**call["args"], "calls": []}
+            content = canonical_json(
+                {
+                    **value,
+                    "archived_scenario": {
+                        "artifact_id": artifact_id,
+                        "action_count": len(call["args"]["calls"]),
+                        "notice": "The completed scenario's original arguments are archived here. "
+                        "Its historical calls=[] is a context placeholder, not an executed empty "
+                        "inspection. Outcomes and failures remain in the process evidence. Read "
+                        "the original arguments before adapting this scenario; do not rerun it "
+                        "merely to recover its inputs.",
+                    },
+                }
+            )
+            index = start + group.index(result)
+            projected[index] = result.model_copy(
+                update={
+                    "content": content
+                    if isinstance(result.content, str)
+                    else [{"type": "text", "text": content}, *result.content[1:]]
+                }
+            )
+        if replacements:
+            projected[start] = replace_calls(first, replacements)
+    return projected
 
 
 def project_browser_history(messages: list[AnyMessage]) -> list[AnyMessage]:

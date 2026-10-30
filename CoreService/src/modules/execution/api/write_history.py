@@ -6,3 +6,6 @@ from zeekagent.modules.execution.internal.runtime.write_history import (
 from zeekagent.modules.execution.internal.runtime.write_history import (
     project_write_history as project_write_history,
 )
+from zeekagent.modules.execution.internal.runtime.write_history import (
+    replace_calls as replace_calls,
+)

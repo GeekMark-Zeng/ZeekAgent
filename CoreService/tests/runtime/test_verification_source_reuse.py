@@ -124,13 +124,17 @@ async def test_followup_indexes_only_complete_observed_byte_matched_sources(exec
             implemented = True
             return tool_stream(
                 [
-                    ("write_file", {"path": path, "content": body})
-                    for path, body in [
-                        ("guide.md", "old guard\n"),
-                        ("stable.md", "stable\n"),
-                        ("changed.md", "old\n"),
-                        ("partial.md", "first\nsecond\n"),
-                    ]
+                    # An unchanged shared input is admitted by its owner's actual read.
+                    ("read_file", {"path": "file.txt"}),
+                    *[
+                        ("write_file", {"path": path, "content": body})
+                        for path, body in [
+                            ("guide.md", "old guard\n"),
+                            ("stable.md", "stable\n"),
+                            ("changed.md", "old\n"),
+                            ("partial.md", "first\nsecond\n"),
+                        ]
+                    ],
                 ]
             )
         if review_calls == 2 and not repaired:
