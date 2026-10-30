@@ -10,10 +10,52 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, HumanMessage
 
 from tests.runtime.test_verification_graph import report
+from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
     VerificationReportFailure,
 )
+
+
+@pytest.mark.parametrize("items", ["nullable_id", "empty"])
+async def test_format_repair_compares_canonical_evidence_without_repeating_valid_reports(items):
+    original = {
+        **report(dependencies=["main.py"]),
+        "acceptance_items": [
+            {
+                "obligation_id": None,
+                "requirement": "Verify the entry point.",
+                "status": "passed",
+                "evidence": "The recorded assertion passed.",
+                "dependency_paths": ["main.py"],
+                "process_ids": [],
+            }
+        ]
+        if items == "nullable_id"
+        else [],
+    }
+    calls = 0
+
+    async def handler(actual):
+        nonlocal calls
+        calls += 1
+        assert calls <= 2, "Equivalent optional fields must not cause another format retry."
+        if calls > 1:
+            assert actual.tools == []
+        value = (
+            {**original, "acceptance_items_note": "Recorded evidence."} if calls == 1 else original
+        )
+        return ModelResponse(result=[AIMessage(content=json.dumps(value))])
+
+    request = ModelRequest(
+        model=FakeMessagesListChatModel(responses=[], profile={"tool_calling": True}),
+        messages=[HumanMessage(content="Return the recorded check result.")],
+    )
+    response = await VerificationOutputFormat().awrap_model_call(request, handler)
+    assert calls == 2
+    assert response.structured_response == VerificationReport.model_validate(original).model_dump(
+        mode="json"
+    )
 
 
 async def test_format_repair_can_conservatively_block_a_self_contradictory_pass():

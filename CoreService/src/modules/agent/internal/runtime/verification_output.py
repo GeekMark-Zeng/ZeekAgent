@@ -12,7 +12,7 @@ from langchain.agents.structured_output import (
     ToolStrategy,
 )
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from zeekagent.builtin.report_examples import REPORT_EXAMPLES
 from zeekagent.domain.agent_reports import AnalysisReport, analysis_report
@@ -152,7 +152,14 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "The report failed schema validation."
                     ) from error
                 result = validated.model_dump(mode="json")
-                if any(result[key] != value for key, value in anchors.items()):
+                # Compare typed facts before serialization omits optional nulls or empty lists.
+                if any(
+                    getattr(validated, key)
+                    != TypeAdapter(
+                        self.report_model.model_fields[key].rebuild_annotation()
+                    ).validate_python(value)
+                    for key, value in anchors.items()
+                ):
                     raise InvalidVerificationReport(
                         "Report formatting must preserve recorded facts."
                     )
