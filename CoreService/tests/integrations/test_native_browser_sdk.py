@@ -314,6 +314,8 @@ async def test_sdk_expression_assertion_requires_boolean_true_and_stops_on_failu
         assert "passed" in blobs[snapshot["artifact_id"]].decode()
     else:
         assert "browser_verify_expression" in report["error"]
+        assert "Inspect existing step observations" in report["error"]
+        assert "Do not weaken required outcomes" in report["error"]
         assert report["steps"][-1]["status"] == "error"
         assert not any(step["tool"] == "browser_click" for step in report["steps"])
 

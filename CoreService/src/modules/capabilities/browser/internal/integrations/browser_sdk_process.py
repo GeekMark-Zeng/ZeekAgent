@@ -185,6 +185,15 @@ class BrowserSdkExecutor:
                                 "error",
                                 f"{record['tool']} failed: {record['text']}"[:1600],
                             )
+                            if record["tool"] == "browser_verify_expression":
+                                error += (
+                                    " Inspect existing step observations before repeating the "
+                                    "scenario. Check actual matched counts and visible geometry; "
+                                    "hidden elements are not visible layout failures. Distinguish "
+                                    "a faulty harness from a product defect. "
+                                    "Do not weaken required outcomes or mark this failed assertion "
+                                    "passed."
+                                )
                     else:
                         version = value["version"]
                     if stop is not None and stop.is_set():
