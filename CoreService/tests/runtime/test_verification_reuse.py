@@ -22,8 +22,9 @@ from zeekagent.modules.memory.internal.application.memories import MemoryService
 
 
 @pytest.mark.parametrize("change_at", ["never", "before_check", "during_check"])
+@pytest.mark.parametrize("citation", ["aggregate", "item", "unknown_item"])
 async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_is_current(
-    execution, tmp_path, change_at
+    execution, tmp_path, change_at, citation
 ):
     runs, driver, _, requests, *_ = execution
     session = await configure(
@@ -75,7 +76,26 @@ async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_i
             if change_at == "during_check":
                 copy, *_ = await services(execution, session)
                 (Path(copy.root_path) / "app.py").write_text("value = 3\n")
-            return json_stream({**report(), "process_ids": [parent_process_id]})
+            if citation == "aggregate":
+                return json_stream({**report(), "process_ids": [parent_process_id]})
+            return json_stream(
+                {
+                    **report(),
+                    "acceptance_items": [
+                        {
+                            "requirement": "The current entry assertion passes.",
+                            "status": "passed",
+                            "evidence": "The referenced managed process ran the assertion.",
+                            "dependency_paths": ["app.py"],
+                            "process_ids": [
+                                "process-missing"
+                                if citation == "unknown_item"
+                                else parent_process_id
+                            ],
+                        }
+                    ],
+                }
+            )
         if "Produce the final response" in str(payload["messages"][0]):
             return chat_stream()
         implementation_calls += 1
@@ -131,12 +151,17 @@ async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_i
     evidence = next(phase for phase in final.phases if phase.phase == "verify").details["reports"][
         "tests"
     ]
-    assert evidence["report"]["status"] == ("passed" if change_at == "never" else "blocked")
+    assert evidence["report"]["status"] == (
+        "passed" if change_at == "never" and citation != "unknown_item" else "blocked"
+    )
+    if citation == "unknown_item":
+        assert evidence["receipts"] == []
+        assert "unavailable or unowned" in evidence["report"]["summary"]
     processes = await driver.processes.list_run(
         final.id, limit=50, cursor=None, snapshot_cursor=None
     )
     assert len(processes.items) == 1
-    if change_at == "never":
+    if change_at == "never" and citation != "unknown_item":
         assert evidence["receipts"][0]["process_id"] == parent_process_id
         assert evidence["receipts"][0]["execution_origin"] == "reused"
         assert processes.items[0]["invocation_id"] != evidence["invocation_id"]

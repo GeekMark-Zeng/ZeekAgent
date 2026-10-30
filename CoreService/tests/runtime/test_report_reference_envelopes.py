@@ -115,6 +115,7 @@ async def test_item_references_complete_the_report_without_regenerating_facts(na
     payload["dependency_paths"] = ["main.py", "tests/entry.py"]
     payload["process_ids"] = ["process-original", "process-entry"]
     payload["dependency_paths"].pop()
+    payload["process_ids"].pop()
     original = copy.deepcopy(payload)
     calls = 0
 

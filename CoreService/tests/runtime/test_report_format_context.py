@@ -11,7 +11,6 @@ from pydantic import BaseModel
 
 from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
-    VerificationReportFailure,
 )
 
 
@@ -42,28 +41,22 @@ async def test_report_format_repairs_quotes_but_preserves_receipt_attribution(in
 
     async def handle(request):
         calls.append(request)
-        if len(calls) > 1:
-            assert invalid_receipt and request.tools == []
-            evidence = json.loads(request.messages[-1].text.rsplit("\n", 1)[-1])
-            anchors = evidence["original_report"]["unchanged_fields"]
-            assert anchors["status"] == "passed"
-            assert anchors["process_ids"] == ["process-existing"]
-            assert anchors["acceptance_items"] == original["acceptance_items"]
-            return ModelResponse(result=[AIMessage(content=json.dumps(report))])
+        assert len(calls) == 1, "Index completion must preserve the original receipt attribution."
         return ModelResponse(result=[AIMessage(content=malformed)])
 
     request = ModelRequest(
         model=FakeListChatModel(responses=[], profile={"tool_calling": True}),
         messages=[HumanMessage(content="Report the already verified page.")],
     )
-    if invalid_receipt:
-        with pytest.raises(VerificationReportFailure):
-            await VerificationOutputFormat().awrap_model_call(request, handle)
-        assert len(calls) == 3
-        return
     output = await VerificationOutputFormat().awrap_model_call(request, handle)
     assert len(calls) == 1
-    assert output.structured_response == report
+    expected = {
+        **original,
+        "process_ids": ["process-existing", "process-typo"]
+        if invalid_receipt
+        else ["process-existing"],
+    }
+    assert output.structured_response == expected
     assert output.result[0].content == malformed
 
 
