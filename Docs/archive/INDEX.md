@@ -325,7 +325,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [按实际模型窗口计算压缩：实现与验证](verification/core-service/model-window-compression-2026-10-13.md) | expired | 2026-10-13 | 0f31bb6a56bf |
 | [协作模块配置参数与反馈修复验收](verification/core-service/module-configuration-2026-10-17.md) | expired | 2026-10-17 | 22c711ed6bcf |
 | [能力与存储边界解耦验证（2026-10-31）](verification/core-service/module-decoupling-2026-10-31.md) | historical | 2026-10-31 | cab00b251b15 |
-| [模块解耦后的真实应用验收（2026-10-31）](verification/core-service/module-decoupling-real-tasks-2026-10-31.md) | historical | 2026-10-31 | bd017b4031aa |
+| [模块解耦后的真实应用验收（2026-10-31）](verification/core-service/module-decoupling-real-tasks-2026-10-31.md) | historical | 2026-10-31 | 499cf5ebb3fe |
 | [UltraBuild 模块验证流水线实施与验收](verification/core-service/module-verification-2026-10-16.md) | expired | 2026-10-16 | 06e51fd1275e |
 | [CoreService 功能模块迁移验证记录（2026-10-29）](verification/core-service/modules-2026-10-29.md) | historical | 2026-10-29 | 3345415c1850 |
 | [多 Agent 边界与真实协作验收](verification/core-service/multi-agent-boundaries-2026-10-27.md) | historical | 2026-10-27 | a2390c2aa663 |
