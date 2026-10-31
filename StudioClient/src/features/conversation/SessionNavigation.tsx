@@ -140,9 +140,9 @@ export function SessionNavigation({
                   {!!row.active_run_id && (
                     <Localized>
                       <span
-                        className="status-dot running"
-                        aria-label="Running"
-                        data-tooltip="Running"
+                        className="status-dot"
+                        aria-label="Unfinished task"
+                        data-tooltip="Unfinished task"
                       />
                     </Localized>
                   )}

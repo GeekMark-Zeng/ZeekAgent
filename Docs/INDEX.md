@@ -42,7 +42,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-10-31 | 576fabcd703e |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-28 | 949e21666bb5 |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-10-28 | da931a317cde |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-10-31 | 0cd30628a981 |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-10-28 | 5e553ac3d67f |
 
 ## implementation/core-service

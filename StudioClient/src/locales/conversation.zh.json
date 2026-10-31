@@ -60,6 +60,7 @@
   "Full access": "\u5b8c\u5168\u6743\u9650",
   "Allow local file changes and native shell commands for this session": "\u5141\u8bb8\u672c\u4f1a\u8bdd\u4fee\u6539\u672c\u673a\u6587\u4ef6\u5e76\u8fd0\u884c\u547d\u4ee4",
   "Running": "\u8fd0\u884c\u4e2d",
+  "Unfinished task": "\u672a\u7ed3\u675f\u4efb\u52a1",
   "Finished": "\u5df2\u7ed3\u675f",
   "Waiting for agent output\u2026": "\u7b49\u5f85\u5b50 Agent \u8f93\u51fa\u2026",
   "Retry loading agent messages": "\u91cd\u65b0\u52a0\u8f7d Agent \u6d88\u606f",

@@ -86,6 +86,14 @@ it("groups interleaved sessions under workspace headings without row metadata", 
   ).toEqual(["ZeekAgent", "CoffeePI", "No workspace"]);
 });
 
+it("does not claim an unfinished session is running without its run state", () => {
+  const unfinished = { ...sessions[0], active_run_id: "paused-run" };
+  setup([unfinished]);
+  const session = screen.getByRole("button", { name: /Fix tabs/ });
+  expect(within(session).getByLabelText("Unfinished task")).toBeTruthy();
+  expect(within(session).queryByLabelText("Running")).toBeNull();
+});
+
 it("moves every session of an archived workspace out of Active and into Archived", () => {
   const context = setup(
     sessions,

@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-10-30
+reviewed: 2026-10-31
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
@@ -8,6 +8,10 @@ reviewed: 2026-10-30
 # Implementation
 
 > Archived document: this page preserves a past design or dated evidence and does not define current behavior. See [current documentation](../../../START_HERE.md).
+
+## 2026-10-31：侧栏未结束任务不再误报运行中
+
+受控重启验收时，原任务已暂停并可从检查点继续，但侧栏仍仅凭 `active_run_id` 标为“运行中”。修复为中性的“未结束任务”提示，保留会话内准确状态和原有恢复入口，不增加逐行查询或修改服务契约。回归先复现后修复，会话工作区列表 12 项测试通过，生产构建与 TypeScript 检查通过。真实恢复及产物检查见[本轮记录](../../verification/core-service/module-decoupling-real-tasks-2026-10-31.md)。
 
 ## 2026-10-30 实测发现菜单空 preload 路径
 
