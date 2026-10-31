@@ -17,7 +17,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [ZeekAgent 文档中心](README.md) | current | 2026-10-28 | 188cc72e8874 |
 | [ZeekAgent 当前文档入口](START_HERE.md) | current | 2026-10-29 | 870a52f5f7cd |
-| [文档目录与维护规则](STRUCTURE.md) | current | 2026-10-28 | c73e76b853d2 |
+| [文档目录与维护规则](STRUCTURE.md) | current | 2026-10-31 | 96a6525da5f2 |
 
 ## design/architecture
 
@@ -52,25 +52,25 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-10-30 | 3d85c55b9327 |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-28 | 09cc20d02368 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-28 | de166c8049cc |
-| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-31 | bf66abb0e623 |
+| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-31 | bdfd6eb44a15 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-31 | 708b1173c7b1 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-28 | f2bb36a2e6ef |
-| [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-29 | 28a85ccdde96 |
+| [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-29 | cf3b455e41b8 |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-10-28 | 544a48163c08 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-28 | ff035ef93b38 |
-| [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-30 | d5cc7e2d5470 |
+| [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-30 | e14df7cfc342 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-10-28 | 5bd4402e37a9 |
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-28 | b924c5f981e3 |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-28 | 4e0de6a37c7a |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-10-28 | f5eb54d26c50 |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-30 | 36afd454a006 |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-30 | 0d0d3c7605ab |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-28 | 9b1be4ff0f2c |
 | [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-10-28 | 36e79b22e6e2 |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 4eb2eb97e123 |
 | [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-28 | 946840aa282e |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-10-22 | a5694fc24721 |
 | [自动任务归属与极低置信度确认](implementation/core-service/task-relationship-routing.md) | current | 2026-10-28 | 600d5b61685b |
-| [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-10-31 | b17c96d02c79 |
+| [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-10-31 | cf2f688073bc |
 | [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-10-30 | 5c0fd06aa5bc |
 | [工作区目录状态与重新关联](implementation/core-service/workspace-availability.md) | current | 2026-10-28 | 16d602701056 |
 
@@ -80,7 +80,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-10-28 | 29200cdef506 |
-| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-30 | 8449a8d5ce98 |
+| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-30 | 0b332855c8c3 |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-28 | b28fc4ade06a |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |

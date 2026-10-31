@@ -160,7 +160,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [历史提交与 BUG 修复索引](history/maintenance/2026-09-19-commit-index.md) | historical | 2026-10-13 | 7a96905183fa |
+| [历史提交与 BUG 修复索引](history/maintenance/2026-09-19-commit-index.md) | historical | 2026-10-13 | 18ca1535d7b2 |
 | [ZeekAgent 维护基线（2026-09-19 历史记录）](history/maintenance/2026-09-19-maintenance-baseline.md) | expired | 2026-10-13 | d05ec47ac744 |
 
 ## history/providers
@@ -221,7 +221,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-10-30 | 7bb87b03110c |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-10-30 | 07e1b68856c7 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service
@@ -262,7 +262,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [CoreService API 使用参考](reference/api/api-reference.md) | expired | 2026-10-16 | 26d3fbe9f1a9 |
+| [CoreService API 使用参考](reference/api/api-reference.md) | expired | 2026-10-16 | 2c2845626db0 |
 | [API 兼容性与破坏性变更记录](reference/api/breaking-changes.md) | expired | 2026-10-16 | 304461a2217b |
 | [开发任务与安全模式切换（当前契约）](reference/api/build-modes.md) | expired | 2026-10-16 | 72a71cb35806 |
 
@@ -310,14 +310,14 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [集成浏览器真实长任务与缺陷闭环](verification/core-service/browser-sdk-long-task-2026-10-24.md) | historical | 2026-10-24 | 9ab03deec4f0 |
 | [Chromium 在 Windows 原生隔离内的启动诊断](verification/core-service/chromium-isolation-2026-10-24.md) | historical | 2026-10-24 | 4a0941479d19 |
 | [协作路线按并行收益选择：2026-10-17](verification/core-service/collaboration-benefit-2026-10-17.md) | expired | 2026-10-17 | f54e4593398a |
-| [Computer Use 镜面解谜开发与局部补修验收](verification/core-service/computer-use-prism-2026-10-28.md) | historical | 2026-10-29 | 037920d447bd |
+| [Computer Use 镜面解谜开发与局部补修验收](verification/core-service/computer-use-prism-2026-10-28.md) | historical | 2026-10-29 | 069979608d5a |
 | [上下文压缩重设计验收](verification/core-service/context-compression-2026-10-23.md) | historical | 2026-10-23 | 14251a3b6ced |
 | [阶段交接与对话语言连贯性](verification/core-service/conversation-stages-2026-10-19.md) | historical | 2026-10-19 | fe5fc62ddd7f |
 | [完整 Agent 内核验证记录](verification/core-service/create-zeek-agent-2026-10-20.md) | historical | 2026-10-21 | aa724a971be1 |
 | [默认 current-7 启动与全量回归](verification/core-service/current7-default-full-regression-2026-10-18.md) | expired | 2026-10-18 | f431753b1058 |
 | [依赖锁定与兼容性验证](verification/core-service/dependency-validation.md) | historical | 2026-10-13 | c5523570bd81 |
 | [开发子任务恢复与明确结束指令：2026-10-17](verification/core-service/developer-recovery-stop-2026-10-17.md) | historical | 2026-10-17 | 167220de5bdb |
-| [多类型复杂工程实测记录](verification/core-service/diverse-projects-2026-10-29.md) | historical | 2026-10-29 | 5e7d48bcf3eb |
+| [多类型复杂工程实测记录](verification/core-service/diverse-projects-2026-10-29.md) | historical | 2026-10-29 | 808cc696c8b3 |
 | [通用工作 Agent 改造与 current-7 启动验收](verification/core-service/generic-work-agents-2026-10-18.md) | expired | 2026-10-18 | eebb9fcdab98 |
 | [验证调度与 Agent 步数预算修复](verification/core-service/graph-step-budgets-2026-10-17.md) | historical | 2026-10-17 | 3ce3770645ae |
 | [一句话复杂开发任务：综合性能验收](verification/core-service/integrated-performance-2026-10-22.md) | historical | 2026-10-22 | cbfdd9e7a167 |
@@ -325,7 +325,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [协作模块配置参数与反馈修复验收](verification/core-service/module-configuration-2026-10-17.md) | expired | 2026-10-17 | 22c711ed6bcf |
 | [UltraBuild 模块验证流水线实施与验收](verification/core-service/module-verification-2026-10-16.md) | expired | 2026-10-16 | 06e51fd1275e |
 | [CoreService 功能模块迁移验证记录（2026-10-29）](verification/core-service/modules-2026-10-29.md) | historical | 2026-10-29 | 3345415c1850 |
-| [多 Agent 边界与真实协作验收](verification/core-service/multi-agent-boundaries-2026-10-27.md) | historical | 2026-10-27 | d7c291eb3547 |
+| [多 Agent 边界与真实协作验收](verification/core-service/multi-agent-boundaries-2026-10-27.md) | historical | 2026-10-27 | c46978162adc |
 | [自然进度沟通与内部验收报告](verification/core-service/natural-conversation-2026-10-19.md) | historical | 2026-10-20 | 67d1c00986f9 |
 | [完整 Agent 的正常会话实测：Circuit Courier](verification/core-service/normal-session-circuit-2026-10-21.md) | historical | 2026-10-21 | 74ddca70bd5a |
 | [模型超时暂停与接管后输出截断](verification/core-service/pause-diagnostics-output-budget-2026-10-18.md) | historical | 2026-10-18 | 3ef6b5892030 |
@@ -376,7 +376,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [回答间活动组与真实交付行数验收](verification/studio-client/activity-groups-and-line-stats-2026-10-28.md) | historical | 2026-10-28 | d54175289de9 |
+| [回答间活动组与真实交付行数验收](verification/studio-client/activity-groups-and-line-stats-2026-10-28.md) | historical | 2026-10-28 | 6c587ce1e812 |
 | [MCP 浏览器与完整交付优化验收](verification/studio-client/browser-mcp-2026-10-24.md) | historical | 2026-10-24 | 8e8718d5400c |
 | [变更文件树、事件更新与窗口布局验收](verification/studio-client/change-tree-and-window-chrome-2026-10-26.md) | historical | 2026-10-26 | 11e6edb8aa2e |
 | [双来源变更页验收](verification/studio-client/change-views-2026-10-25.md) | historical | 2026-10-25 | d776b99f56d6 |
@@ -386,7 +386,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [会话标题、加载与时间线验收](verification/studio-client/conversation-presentation-2026-10-25.md) | historical | 2026-10-25 | 403738d3f7b3 |
 | [Electron 迁移实施与验收记录](verification/studio-client/electron-migration-2026-10-25.md) | historical | 2026-10-25 | a12991e22192 |
 | [任务交付展示验收记录](verification/studio-client/execution-delivery-2026-10-22.md) | historical | 2026-10-22 | e863e881a3fe |
-| [固定主会话与智能体列表验收](verification/studio-client/fixed-session-agent-list-2026-10-28.md) | historical | 2026-10-28 | fdfaf08c0345 |
+| [固定主会话与智能体列表验收](verification/studio-client/fixed-session-agent-list-2026-10-28.md) | historical | 2026-10-28 | 5f3aed3cc789 |
 | [悬浮标签与精简外框验收](verification/studio-client/floating-tabs-and-frame-2026-10-26.md) | historical | 2026-10-26 | ff6f9a4bae5e |
 | [main 分支整体构建与运行验证](verification/studio-client/main-build-verification.md) | historical | 2026-10-13 | 4e6ff3536a07 |
 | [复杂平台游戏真实任务：2026-10-23](verification/studio-client/mario-1-1-2026-10-23.md) | historical | 2026-10-23 | e8b599f59f71 |
