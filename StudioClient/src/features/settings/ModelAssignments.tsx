@@ -58,6 +58,11 @@ export function ModelAssignments({
             Choose a model for each role. Add or edit available models in
             Providers & models.
           </p>
+          <p className="settings-section-description">
+            These defaults apply across workspaces and only list user-level
+            providers. For workspace-only models, set the workspace model in
+            Settings &gt; Workspace, or choose a model in the session.
+          </p>
         </div>
         {assignments.map(({ key, parent, label, title, description, icon }) => (
           <section className="settings-section-card" key={key}>
