@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-31
 ---
 
 # Provider 能力组合、SDK 升级与验证
@@ -92,6 +92,6 @@ Apple SDK 锁按 macOS 26 ARM64 解析；Windows 仍明确拒绝调用，不伪�
 - [冻结 SDK 版本恢复](../../../CoreService/tests/integrations/test_sdk_recovery_locks.py)
 - [安全错误解析](../../../CoreService/tests/integrations/test_safe_provider_errors.py)
 
-本地真实 SDK 加模拟 HTTP 用来验证编码、流式、续轮、取消、授权和错误边界，不能冒充所有供应商真实账号验收。实际服务验收单独记录在[Provider 验收矩阵](../../archive/verification/provider-acceptance.md)。
+本地真实 SDK 加模拟 HTTP 用来验证编码、流式、续轮、取消、授权和错误边界，不能冒充所有供应商真实账号验收。[历史 Provider 验收矩阵](../../archive/verification/provider-acceptance.md)仅对应其记录的端点和日期，当前服务按下述方法重新验证。
 
 当前验收方法见[Provider 验收](../../verification/provider-acceptance.md)。安装、模拟协议、真实 SDK 边界和真实账号测试分别记录，未验证组合不能标为通过。

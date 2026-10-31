@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-22
+reviewed: 2026-10-31
 ---
 
 # 任务历史检索与压缩后的原文恢复
@@ -36,7 +36,7 @@ flowchart TD
 
 ## 1. 先检索，再沿用原有关系判断
 
-`application/development_candidates.py` 使用已有 Unicode 规范化及中英文全文索引，检索同会话、当前上下文 epoch 中完成的用户正文，再结合完整目标说明进行本地排序。较早的任务名称、路径、在后续用户消息中确定的别名都可成为证据。返回最多 12 个候选和少量带消息 ID／版本／指纹的相关段落；这些是关系导航材料的范围，不是 Agent Token 预算。
+[agent/application/development_candidates.py](../../../CoreService/src/modules/agent/internal/application/development_candidates.py) 使用已有 Unicode 规范化及中英文全文索引，检索同会话、当前上下文 epoch 中完成的用户正文，再结合完整目标说明进行本地排序。较早的任务名称、路径、在后续用户消息中确定的别名都可成为证据。返回最多 12 个候选和少量带消息 ID／版本／指纹的相关段落；这些是关系导航材料的范围，不是 Agent Token 预算。
 
 仍只使用原有一次关系模型调用，不额外调用检索模型或复核模型。低于 0.20 才使用已有确认界面。低置信度指向的旧目标不会因最近列表截断而消失。检索是词项匹配，不保证所有改写、同义指代都能命中；证据不足时应确认，不能把缺少旧任务材料当成新任务的充分理由。
 
@@ -44,13 +44,13 @@ flowchart TD
 
 ## 2. 主执行只装入当前任务正文
 
-`persistence/development_history.py` 提供统一查询，供 `ContextAssembler` 和历史预压缩共用：同会话、冻结的 context_epoch、不晚于当前 Turn、排除嵌套调用，再按目标关联的执行段选择消息。没有 Turn 的会话级记录、尚未关联开发目标的旧记录及 workflow 结果，以及用户明确分叉继承的冻结前缀，保留其会话基线含义；后者不能被任务过滤误删，也不会跟随原会话的后续消息变化。正常模型输入不会因 A 的返回而加载 B 的无关要求。
+[storage/persistence/development_history.py](../../../CoreService/src/modules/storage/internal/persistence/development_history.py) 提供统一查询，供 `ContextAssembler` 和历史预压缩共用：同会话、冻结的 context_epoch、不晚于当前 Turn、排除嵌套调用，再按目标关联的执行段选择消息。没有 Turn 的会话级记录、尚未关联开发目标的旧记录及 workflow 结果，以及用户明确分叉继承的冻结前缀，保留其会话基线含义；后者不能被任务过滤误删，也不会跟随原会话的后续消息变化。正常模型输入不会因 A 的返回而加载 B 的无关要求。
 
 返回旧目标时，继续复用有效摘要，并通过下面的原文导航恢复需求线索；不会把所有已压缩的用户正文重新塞回输入，避免抵消压缩或突破实际模型窗口。摘要来源版本／指纹不符、或混合了投影之外的任务来源时，按已有机制放弃该摘要，使用仍可验证的原文，不删除或改写任何消息。上下文清空的 epoch 边界继续有效。
 
 ## 3. 用原文弥补摘要精度损失
 
-`runtime/task_history_context.py` 在返回目标的主 Agent 中提供历史导航，位于实际模型窗口压缩之前，因此导航占用也计入模型容量检查。第一次读取已有目标的可见用户及主 Agent 文本，生成不可变 `task_history` 文本产物，固定消息 ID、版本、指纹及原文读取位置。它不包含子 Agent 私有消息、隐藏推理或工具原始数据。
+[context/runtime/task_history_context.py](../../../CoreService/src/modules/context/internal/runtime/task_history_context.py) 在返回目标的主 Agent 中提供历史导航，位于实际模型窗口压缩之前，因此导航占用也计入模型容量检查。第一次读取已有目标的可见用户及主 Agent 文本，生成不可变 `task_history` 文本产物，固定消息 ID、版本、指纹及原文读取位置。它不包含子 Agent 私有消息、隐藏推理或工具原始数据。
 
 导航包含最初需求、近期结论和与当前问题匹配的少量原文片段。已经完整出现在当前输入中的消息不再重复附带片段，仅保留读取位置。需要准确核对时，用现有 `read_artifact` 的 `artifact_id`、`offset`、`max_chars` 读取原文；长消息按现有每页 16,384 字符上限分页，并提供消息完整长度。分页是读取粒度，不是模型输出预算。
 
@@ -68,7 +68,7 @@ flowchart TD
 
 真实验收发现，同工作区其他目标仍有文件预留时，新主任务可以写入自己的目录，却因缺少开发目标基线而连续无法执行命令、验证或启动只读子任务。这不是换一种命令参数能够解决的模型问题。
 
-`runtime/development_baseline.py` 在主执行模型开始前准备所需基线，复用已经捕获的运行初始快照及现有 `task_baseline`；旧目标需要刷新时沿用原归属重建规则。基线从不可变快照元数据中排除其他目标预留的文件，再发布、校验和保留实际使用的内容，不能通过实时扫描并行任务未完成的文件来绕过隔离。已有基线继续复用；自有写任务尚未结算、恢复结果未知、来源损坏或原文件预留冲突时仍明确阻断。该修复不额外调用模型，也不解除其他目标的文件保护。
+[agent/runtime/development_baseline.py](../../../CoreService/src/modules/agent/internal/runtime/development_baseline.py) 在主执行模型开始前准备所需基线，复用已经捕获的运行初始快照及现有 `task_baseline`；旧目标需要刷新时沿用原归属重建规则。基线从不可变快照元数据中排除其他目标预留的文件，再发布、校验和保留实际使用的内容，不能通过实时扫描并行任务未完成的文件来绕过隔离。已有基线继续复用；自有写任务尚未结算、恢复结果未知、来源损坏或原文件预留冲突时仍明确阻断。该修复不额外调用模型，也不解除其他目标的文件保护。
 
 ## 6. 回放与验证阻塞保留具体原因
 

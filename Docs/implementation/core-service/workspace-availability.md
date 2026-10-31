@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-31
 ---
 
 # 工作区目录状态与重新关联
 
-[返回索引](../../README.md) · [直接工作区](../../archive/history/core-service/workspace-tool-evolution.md) · [生命周期](../../archive/history/core-service/features/resource-lifecycle.md)
+[返回索引](../../README.md) · [当前工作区与工具](workspace-and-tools.md) · [当前存储与恢复](storage-and-recovery.md)
 
 ## 目录失效与删除记录
 

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-30
+reviewed: 2026-10-31
 ---
 
 # 任务结束后的交付展示
@@ -17,7 +17,7 @@ reviewed: 2026-10-30
 
 失败、取消、恢复待核对和真实暂停的过程可以收起，但错误原因、检查点继续和恢复操作留在过程外。等待用户输入、审批以及图暂停等待子 Agent 的状态仍显示执行进展，不按真正结束处理。失败没有有效最终交付时，不伪造一份成功报告。
 
-输入框上方的排队状态独立展示等待时间，不再把服务端仍为零的 `elapsed_ms` 标作运行耗时。 等待时间按当前 Run 的 `updated_at`（无效时回退到 `created_at`）与本机时间估算； 重新排队使用新的更新时间，缺少有效时间戳时只展示等待状态。断连或恢复连接期间停止本地递增。 进入运行状态后才切换为原有活跃运行计时，不把排队时间累加到 `elapsed_ms` 或最终运行耗时。 这不改变服务端排队顺序、并发配置、工作区占用或恢复策略。
+输入框上方的排队状态独立展示等待时间，不再把服务端仍为零的 `elapsed_ms` 标作运行耗时。等待时间按当前 Run 的 `updated_at`（无效时回退到 `created_at`）与本机时间估算；重新排队使用新的更新时间，缺少有效时间戳时只展示等待状态。断连或恢复连接期间停止本地递增。进入运行状态后才切换为原有活跃运行计时，不把排队时间累加到 `elapsed_ms` 或最终运行耗时。这不改变服务端排队顺序、并发配置、工作区占用或恢复策略。
 
 已被服务接收且具有 Run 身份的排队任务，可以通过输入框右侧的停止按钮取消，不必先等待其执行。排队和运行状态共用原取消请求、版本及 generation 校验；提交期间禁用重复点击，不发送新轮次或引导，草稿保留。尚未被服务接收的请求、断连、正在取消和等待用户决策的状态不因此开放新的取消入口。排队计时仍由上方运行状态展示。
 
@@ -61,13 +61,13 @@ Agent 的自然回应是有来源的真实历史消息，与本轮其他阶段�
 
 ## 服务端交付回执
 
-`runtime/agent_execution.py` 只在 `require_delivery()` 通过后，向当前 generation 的 `response/completed` 阶段写入 `details.delivery`：
+[agent/runtime/agent_execution.py](../../../CoreService/src/modules/agent/internal/runtime/agent_execution.py) 只在 `require_delivery()` 通过后，向当前 generation 的 `response/completed` 阶段写入 `details.delivery`：
 
 - `final_message_id`：观察到并持久化的实际最终答复；检查点恢复时识别原答复及其去重发布记录。
 - `verification_status`：原交付门禁的验证状态，不把缺失或受阻检查改成通过。
 - `files`：当前 Run 在会话正式工作副本中已经成功落盘的净变更，以及历史快照、摘要和产物引用。
 
-文件条目还保存 `added_lines`、`deleted_lines`；无法安全统计则保存 `line_stats_unavailable` 原因。`application/delivery_line_stats.py` 读取已经确认的不可变产物，验证长度和 SHA-256，以首次修改前和最后修改后的内容计算净行差，而非累计每次中间写入。新增文件是全部行数／0，删除文件是 0／全部行数，末尾换行变化也计入差异。统计不按扩展名或 MIME 类型设白名单：HTML、CSS、JS／CJS、TypeScript、Python、JSON、YAML、Markdown 等普通文本都适用，支持 UTF-8 以及带 BOM 的 UTF-16、UTF-32。二进制、未知编码、快照缺失或真实写入链不连续仍显示不可统计，不伪造 0。
+文件条目还保存 `added_lines`、`deleted_lines`；无法安全统计则保存 `line_stats_unavailable` 原因。[agent/application/delivery_line_stats.py](../../../CoreService/src/modules/agent/internal/application/delivery_line_stats.py) 读取已经确认的不可变产物，验证长度和 SHA-256，以首次修改前和最后修改后的内容计算净行差，而非累计每次中间写入。新增文件是全部行数／0，删除文件是 0／全部行数，末尾换行变化也计入差异。统计不按扩展名或 MIME 类型设白名单：HTML、CSS、JS／CJS、TypeScript、Python、JSON、YAML、Markdown 等普通文本都适用，支持 UTF-8 以及带 BOM 的 UTF-16、UTF-32。二进制、未知编码、快照缺失或真实写入链不连续仍显示不可统计，不伪造 0。
 
 候选操作即使携带相同正式 working copy 身份，也不能计入交付；只有已确认的正式发布参与净变更合并。旧回执若曾混入候选写入而记录了 `intervening_changes`，只读投影会核对正式操作链；文件种类、修改前后摘要完全相同且没有正式未知／活动操作时才恢复统计。真实摘要变化或不连续仍保留不可统计标记，不改历史回执、数据库版本或工作区内容。
 
@@ -77,7 +77,7 @@ Agent 的自然回应是有来源的真实历史消息，与本轮其他阶段�
 
 ## 产物和预览
 
-`runtime/delivery_receipts.py` 按真实效果先后合并同一路径：新增后修改仍算新增，已有文件的多次修改算一次修改，新增后删除和完整恢复原内容不留下虚假的净产物。失败、运行中、结果未知的操作，工作区外操作及未合入的子 Agent 候选副本不计入交付。
+[agent/runtime/delivery_receipts.py](../../../CoreService/src/modules/agent/internal/runtime/delivery_receipts.py) 按真实效果先后合并同一路径：新增后修改仍算新增，已有文件的多次修改算一次修改，新增后删除和完整恢复原内容不留下虚假的净产物。失败、运行中、结果未知的操作，工作区外操作及未合入的子 Agent 候选副本不计入交付。
 
 集中发布的总回执和逐文件应用回执只计一次。重命名展开为旧路径删除、新路径新增后再合并净变更，内容不变也不会被误认为没有修改。若中间存在其他写入导致版本链不连续，明确记录并在预览中提示，不能冒充仅由本任务造成的连续差异。
 
@@ -87,7 +87,7 @@ Agent 的自然回应是有来源的真实历史消息，与本轮其他阶段�
 
 ## 环境受阻后的自动结果
 
-`runtime/verification_graph.py` 优先协调具有精确命令、输入快照和未执行证明的检查。主 Agent 只能按既有权限运行该检查；需要提权时展示原审批，不能改写或扩展已批准命令。审批拒绝后不重试相同操作；未知副作用仍须先核对，不能被当成普通验证限制跳过。
+[agent/runtime/verification_graph.py](../../../CoreService/src/modules/agent/internal/runtime/verification_graph.py) 优先协调具有精确命令、输入快照和未执行证明的检查。主 Agent 只能按既有权限运行该检查；需要提权时展示原审批，不能改写或扩展已批准命令。审批拒绝后不重试相同操作；未知副作用仍须先核对，不能被当成普通验证限制跳过。
 
 其他缺少证据的问题通过现有主 Agent 恢复通路检查受支持的环境、工具和已有证据。恢复按检查定义、文件摘要、环境配置及缺失证据记录身份；诊断措辞或重新发现依赖不会重置机会；同一缺口只尝试一次，变化后的缺口仍受 3 次策略恢复上限约束，不消耗源码修补次数，不重复未受影响的通过检查。缺少真实浏览器能力不能用自建绕过机制、放宽隔离或桩断言假装验收通过。
 

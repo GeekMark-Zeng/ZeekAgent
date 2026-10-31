@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-30
+reviewed: 2026-10-31
 ---
 
 # 按证据与风险选择验证执行者
@@ -101,12 +101,12 @@ Workflow 共享相同机制，但来源查询严格绑定当前节点的 `execut
 | 入口 | 职责 |
 | --- | --- |
 | `domain/verification_routes.py` | 提案和风险 Schema |
-| `runtime/verification_tools.py` | 注册、延后展示、绑定快照及检查点 |
-| `runtime/tool_observations.py` | 实际工具观察的执行身份 |
-| `runtime/verification_routes.py` | 风险下限、执行与渲染要求 |
-| `runtime/primary_verification.py` | 主 Agent 报告和原回执核对 |
-| `runtime/verification_stage.py` | 选择主验证、配置命令或独立检查 |
-| `runtime/snapshot_scopes.py` | 精确文件与完整目录的不可变输入投影，供回执、恢复及条目复用共用 |
-| `runtime/zeek_agent.py` | 同一交付门禁后发布保存答复或生成最终答复 |
+| [agent/runtime/verification_tools.py](../../../CoreService/src/modules/agent/internal/runtime/verification_tools.py) | 注册、延后展示、绑定快照及检查点 |
+| [agent/runtime/tool_observations.py](../../../CoreService/src/modules/agent/internal/runtime/tool_observations.py) | 实际工具观察的执行身份 |
+| [agent/runtime/verification_routes.py](../../../CoreService/src/modules/agent/internal/runtime/verification_routes.py) | 风险下限、执行与渲染要求 |
+| [agent/runtime/primary_verification.py](../../../CoreService/src/modules/agent/internal/runtime/primary_verification.py) | 主 Agent 报告和原回执核对 |
+| [agent/runtime/verification_stage.py](../../../CoreService/src/modules/agent/internal/runtime/verification_stage.py) | 选择主验证、配置命令或独立检查 |
+| [agent/runtime/snapshot_scopes.py](../../../CoreService/src/modules/agent/internal/runtime/snapshot_scopes.py) | 精确文件与完整目录的不可变输入投影，供回执、恢复及条目复用共用 |
+| [agent/runtime/zeek_agent.py](../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py) | 同一交付门禁后发布保存答复或生成最终答复 |
 
 以上 `runtime/` 均位于 `CoreService/src/modules/agent/internal/`；对外继续使用完整 Agent 的公开接口。未改变 HTTP/SSE 或数据库 current-10 格式，不需清理开发数据库。

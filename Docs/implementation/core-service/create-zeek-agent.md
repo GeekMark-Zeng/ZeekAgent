@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-31
 ---
 
 # 可复用完整 Agent：实际接口、作用域与恢复
@@ -17,15 +17,15 @@ Coding 交付同时考虑功能、视觉和交互完成度。主实现与既有�
 
 | 位置 | 职责 |
 |---|---|
-| `zeekagent.create_zeek_agent` / `runtime/zeek_agent.py` | 公共工厂；声明输入、内部状态、公共结果、运行上下文，编译完整原生图 |
-| `runtime/agent_runtime.py` | `ZeekRuntime`、`AgentExecution`、`AdmittedAgentRun`；每次调用拥有独立的服务准入，不把 Run、模型连接、工具或用户决定缓存在图中 |
-| `runtime/agent_execution.py` | 组合现有执行服务：上下文、实现、任务结算、验证、修复、交付授权和输出 |
-| `runtime/driver.py` | 会话宿主：运行接收、资源打开、取消、事件投影、检查点及公共工厂调用 |
-| `runtime/workflow_agents.py` | workflow 宿主适配：冻结输入、节点权限、业务输出 Schema，调用同一公共工厂 |
-| `runtime/agent_invocation.py` | 共用的 Invocation / Attempt、模型连接、原生事件及失败结算生命周期 |
-| `runtime/task_executor.py` | 通用工作任务注册、冻结子配置和检查任务调度；保留独立检查点、租约和候选空间 |
-| `runtime/agent_task_scope.py` | 同一个持久调度器的节点视图；限定本节点的任务、消息、等待、接收及恢复 |
-| `runtime/workflow_scope.py`、`runtime/workflow_snapshot_inputs.py`、`persistence/workflow_reservations.py` | 节点冻结输入、已验收输出合成、明确写范围、兄弟节点占用冲突及结果未知保护 |
+| `zeekagent.create_zeek_agent` / [agent/runtime/zeek_agent.py](../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py) | 公共工厂；声明输入、内部状态、公共结果、运行上下文，编译完整原生图 |
+| [agent/runtime/agent_runtime.py](../../../CoreService/src/modules/agent/internal/runtime/agent_runtime.py) | `ZeekRuntime`、`AgentExecution`、`AdmittedAgentRun`；每次调用拥有独立的服务准入，不把 Run、模型连接、工具或用户决定缓存在图中 |
+| [agent/runtime/agent_execution.py](../../../CoreService/src/modules/agent/internal/runtime/agent_execution.py) | 组合现有执行服务：上下文、实现、任务结算、验证、修复、交付授权和输出 |
+| [agent/runtime/driver.py](../../../CoreService/src/modules/agent/internal/runtime/driver.py) | 会话宿主：运行接收、资源打开、取消、事件投影、检查点及公共工厂调用 |
+| [agent/runtime/workflow_agents.py](../../../CoreService/src/modules/agent/internal/runtime/workflow_agents.py) | workflow 宿主适配：冻结输入、节点权限、业务输出 Schema，调用同一公共工厂 |
+| [agent/runtime/agent_invocation.py](../../../CoreService/src/modules/agent/internal/runtime/agent_invocation.py) | 共用的 Invocation / Attempt、模型连接、原生事件及失败结算生命周期 |
+| [agent/runtime/task_executor.py](../../../CoreService/src/modules/agent/internal/runtime/task_executor.py) | 通用工作任务注册、冻结子配置和检查任务调度；保留独立检查点、租约和候选空间 |
+| [agent/runtime/agent_task_scope.py](../../../CoreService/src/modules/agent/internal/runtime/agent_task_scope.py) | 同一个持久调度器的节点视图；限定本节点的任务、消息、等待、接收及恢复 |
+| [agent/runtime/workflow_scope.py](../../../CoreService/src/modules/agent/internal/runtime/workflow_scope.py)、[agent/runtime/workflow_snapshot_inputs.py](../../../CoreService/src/modules/agent/internal/runtime/workflow_snapshot_inputs.py)、[storage/persistence/workflow_reservations.py](../../../CoreService/src/modules/storage/internal/persistence/workflow_reservations.py) | 节点冻结输入、已验收输出合成、明确写范围、兄弟节点占用冲突及结果未知保护 |
 
 已删除旧 `main_graph.py` 工厂、workflow 专用 `workflow_task_gate.py` 和 `workflow_task_tools.py`。`WorkflowAgentRunner` 不再继承 `TaskExecutor`。任务结算在共同图节点中完成，不再用 `after_agent` 追加“尚未完成”消息把模型拉回旧路径。共享任务工具使用同一注册入口、Schema、示例和校验。
 

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-31
 ---
 
 # 用户任务约束与恢复
@@ -23,4 +23,4 @@ MCP 与 workflow 恢复同样复用原操作身份、输入、冻结目录和已
 
 子 Agent 的 `read_paths`、`writable_paths` 和显式产物输入只能缩小准入范围，不能解除父级限制。主 Agent 可明确修订任务合同并恢复原负责人；越过既有文件归属需要受控接管，不能仅改提示词。
 
-关联说明：[目标修订](steering-revision.md)、[多 Agent 边界](multi-agent-boundaries.md)、[工具合同](tool-contracts.md)、[完整图恢复](create-zeek-agent.md)。源码入口为 `runtime/task_constraint_intent.py`、`task_constraint_paths.py`、`task_constraint_references.py` 与 `persistence/task_constraints.py`。
+关联说明：[目标修订](steering-revision.md)、[多 Agent 边界](multi-agent-boundaries.md)、[工具合同](tool-contracts.md)、[完整图恢复](create-zeek-agent.md)。源码入口为 [agent/runtime/task_constraint_intent.py](../../../CoreService/src/modules/agent/internal/runtime/task_constraint_intent.py)、`task_constraint_paths.py`、`task_constraint_references.py` 与 [storage/persistence/task_constraints.py](../../../CoreService/src/modules/storage/internal/persistence/task_constraints.py)。

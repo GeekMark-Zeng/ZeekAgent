@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-30
+reviewed: 2026-10-31
 ---
 
 # ZeekAgent 唯一执行体系：代码实现
@@ -20,7 +20,7 @@ reviewed: 2026-10-30
 | 共享职责指导 | `CoreService/src/builtin/coding_prompts.py` | 主 Agent、通用任务和验证提示词按职责组织 |
 | 解析当前主 Agent | `CoreService/src/modules/execution/internal/configuration/runtime.py` | 会话固定解析 `zeekagent`，保留同名声明解析和来源身份冻结 |
 | 冻结运行输入 | `CoreService/src/domain/runs.py` | `RunConfiguration` 保留模型绑定、权限、工具、任务身份和快照，不再保存模式或模式交接上下文 |
-| 新会话和运行接收 | `application/session_starts.py`、`application/runs.py` | 在事务内接收输入并建立任务身份；不读取默认模式 |
+| 新会话和运行接收 | [service/application/session_starts.py](../../../CoreService/src/modules/service/internal/application/session_starts.py)、[agent/application/runs.py](../../../CoreService/src/modules/agent/internal/application/runs.py) | 在事务内接收输入并建立任务身份；不读取默认模式 |
 
 内部现有的 `task_scope_required` 表示当前执行是否需要任务身份及归属边界，它不是可选择模式。普通会话启用此边界。独立工作流先通过 `conversation=False` 解析节点权限，再由 `WorkflowRunService` 根据节点是否声明任务协调工具接入任务服务。会话调用的工作流继续继承父级约束。
 
@@ -34,7 +34,7 @@ reviewed: 2026-10-30
 
 ## 主图与后台任务
 
-`runtime/driver.py` 负责模型资源、原生图、事件投影、取消和安全恢复。`runtime/zeek_agent.py` 提供会话与 workflow 共用的完整图，`runtime/agent_execution.py` 绑定每次调用的上下文、意图、执行、验证/修复和答复。删除模式交接不改变这些阶段的质量职责。
+[agent/runtime/driver.py](../../../CoreService/src/modules/agent/internal/runtime/driver.py) 负责模型资源、原生图、事件投影、取消和安全恢复。[agent/runtime/zeek_agent.py](../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py) 提供会话与 workflow 共用的完整图，[agent/runtime/agent_execution.py](../../../CoreService/src/modules/agent/internal/runtime/agent_execution.py) 绑定每次调用的上下文、意图、执行、验证/修复和答复。删除模式交接不改变这些阶段的质量职责。
 
 主图使用 LangGraph 的状态、检查点、中断和继续机制；后台任务由 `agent_task_scheduler.py`、`agent_task_coordinator.py`、`agent_task_tools.py` 运行。用户提问、权限确认或子任务等待仍保存到各自原生恢复边界，不新建一个“切换目标运行”。
 
@@ -42,7 +42,7 @@ reviewed: 2026-10-30
 
 最终摘要启动指令另标记为 `final_response`。在最终模型输入视图中，服务指令与最近交付、验收结论放入明确标注来源的系统上下文，结论正文只作为数据；真实用户消息继续保留在用户角色中，避免英文服务指令被误认成用户改用英语的新请求。最终调用仍不提供执行工具，不增加模型请求，也不更改原始消息或恢复状态。
 
-主执行和修复通过 `runtime/conversation_guidance.py` 共用沟通规则：进度、修复说明和最终答复沿用实际用户的对话语言，只有用户明确要求才切换；英文服务指令、工具输出及代码／注释／产品界面语言要求都不改变答复语言。进度使用简短自然的对话，连接当前已做的事、证据与接下来要核对的行为，不写内部交接报告、归属台账或提前重复最终交付清单。修复开始时接着上一条进度说明实际发现的问题与调整方向，修复后说明接下来的复验，不宣称整项任务完成，不询问是否继续已经安排的验收；真实阻塞与必要限制仍须明确。
+主执行和修复通过 [agent/runtime/conversation_guidance.py](../../../CoreService/src/modules/agent/internal/runtime/conversation_guidance.py) 共用沟通规则：进度、修复说明和最终答复沿用实际用户的对话语言，只有用户明确要求才切换；英文服务指令、工具输出及代码／注释／产品界面语言要求都不改变答复语言。进度使用简短自然的对话，连接当前已做的事、证据与接下来要核对的行为，不写内部交接报告、归属台账或提前重复最终交付清单。修复开始时接着上一条进度说明实际发现的问题与调整方向，修复后说明接下来的复验，不宣称整项任务完成，不询问是否继续已经安排的验收；真实阻塞与必要限制仍须明确。
 
 主执行、修复和最终答复使用轻量回复上下文中间件，在动态项目上下文之后、现有容量检查之前追加本次回复约束。明确区分用户对英文源码的要求和对话语言要求，实现及修复调用明确属于中途进展；正式最终答复不带此中途约束。规则参与真实容量计算，不积累到原历史，不影响工具和任务合同；不对内部正式验收报告强加用户口吻。
 
@@ -58,7 +58,7 @@ DeepSeek 的原生适配将系统文本块完整合并为该接口要求的字�
 
 ## 阶段状态与交付门禁
 
-`runtime/delivery_stage.py` 定义工作阶段和交付授权。共享完整图的执行、验证、`prepare_response`、答复／原答复提交、`conclude` 节点负责真实状态转移；修复调用明确使用 `repair` 阶段。主执行和最终答复仍由同一主 Agent 承担职责，不增加内置角色、模式或协调模型。
+[agent/runtime/delivery_stage.py](../../../CoreService/src/modules/agent/internal/runtime/delivery_stage.py) 定义工作阶段和交付授权。共享完整图的执行、验证、`prepare_response`、答复／原答复提交、`conclude` 节点负责真实状态转移；修复调用明确使用 `repair` 阶段。主执行和最终答复仍由同一主 Agent 承担职责，不增加内置角色、模式或协调模型。
 
 验证执行者按实际风险与证据选择，不是每轮必启子 Agent；已有配置检查、敏感变更和明确独立审查要求保持约束。工具、身份绑定及复用条件见[自适应验证](adaptive-verification.md)。当前流程为：
 
@@ -74,9 +74,9 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 `ModelObserver` 在原生调用开始时冻结本次输出的阶段身份。`GraphEventProjection` 对实现／修复调用先确定完整原生结果属于工具活动还是终止交接：工具参数继续实时流式发布，伴随工具的文字在该次调用完成后一次性发布；无工具结果进入检查点及 `workflow_handoff` 上下文审计，不先作为已交付文本发布。没有逐 Token 的第二份长文本缓存，也没有按“已完成”等字样分类、替换正文或在客户端隐藏已发布回答。最终答复取得授权后保持原生流式输出。
 
-`runtime/delivery_publication.py` 处理没有适用检查的情况。它使用已保存的原生答复，在事务内再次核对运行及待接收输入，通过真实来源消息身份去重并提交；发布后、检查点保存前中断，再次进入同一节点不会产生第二份答复，也不调用模型或重复工具。用户明确结束的收尾继续执行原副作用核对、子任务关闭和限制说明。
+[agent/runtime/delivery_publication.py](../../../CoreService/src/modules/agent/internal/runtime/delivery_publication.py) 处理没有适用检查的情况。它使用已保存的原生答复，在事务内再次核对运行及待接收输入，通过真实来源消息身份去重并提交；发布后、检查点保存前中断，再次进入同一节点不会产生第二份答复，也不调用模型或重复工具。用户明确结束的收尾继续执行原副作用核对、子任务关闭和限制说明。
 
-原生模型已完成而外层图仍在运行时，来源消息可能仍为 streaming，仅包含已展示的思考块。 同一调用、同一轮次及来源的思考内容与保存结果完全一致时，可在授权后补入答案并完成原消息， 保留已展示块的身份；外层图收尾不覆盖它。已完成的思考活动继续通过来源关联发布缺失答案。 不同思考、正文或来源仍视为冲突，不能用这条路径替换已发布结果。
+原生模型已完成而外层图仍在运行时，来源消息可能仍为 streaming，仅包含已展示的思考块。同一调用、同一轮次及来源的思考内容与保存结果完全一致时，可在授权后补入答案并完成原消息，保留已展示块的身份；外层图收尾不覆盖它。已完成的思考活动继续通过来源关联发布缺失答案。不同思考、正文或来源仍视为冲突，不能用这条路径替换已发布结果。
 
 验证成功与带限制收尾是不同结果。`VerificationStage.execute()` 明确返回 `completed` 或 `incomplete`；必要补验和审批后仍无法验证时，后者直接进入最终答复并简述未完成检查及原因，不再弹出结束询问。没有适用检查记录为 `not_applicable`，不伪造通过证据。
 
@@ -105,7 +105,7 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 共享语言契约继续以真实用户对话为准；英文工具输出、内部指令、报告或项目 UI 要求不改变答复语言。流式交接和交付发布规则沿用上节实现，本轮没有新增正文改写、关键词检测或客户端隐藏逻辑。[验证记录](../../archive/verification/core-service/autonomous-strategy-2026-10-20.md)区分框架回归与真实模型任务，并按六个产品评价角度记录证据。
 
-`application/development_routing.py` 继续识别新目标与延续目标，`persistence/development_repository.py` 保留开发目标、执行 epoch、预留与结算。普通不确定性内部处理，仅语义置信度低于 0.20 时请用户确认；模型超时、无效响应和服务故障不再转换为任务方向问题。分类使用当前 epoch 最近主对话，排除子任务细节和隐藏推理，成功判断供重试复用，失败缓存可重新请求。完整规则见[自动任务归属](task-relationship-routing.md)。执行 epoch 不再绑定某种模式，而是继续防止过期运行或租约写入。
+[agent/application/development_routing.py](../../../CoreService/src/modules/agent/internal/application/development_routing.py) 继续识别新目标与延续目标，[storage/persistence/development_repository.py](../../../CoreService/src/modules/storage/internal/persistence/development_repository.py) 保留开发目标、执行 epoch、预留与结算。普通不确定性内部处理，仅语义置信度低于 0.20 时请用户确认；模型超时、无效响应和服务故障不再转换为任务方向问题。分类使用当前 epoch 最近主对话，排除子任务细节和隐藏推理，成功判断供重试复用，失败缓存可重新请求。完整规则见[自动任务归属](task-relationship-routing.md)。执行 epoch 不再绑定某种模式，而是继续防止过期运行或租约写入。
 
 ## 通用工作合同和文件安全
 
@@ -115,13 +115,13 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 `domain/agent_tasks.py` 的 `AgentTaskContract` 使用 `analysis`、`implementation`、`verification` 区分职责，并通过所需能力、验收要求、排除目标、依赖和精确写文件清单约束任务。它不代表固定内置角色。
 
-`runtime/task_bindings.py` 编译任务提示词及允许工具；`runtime/collaboration_policy.py` 在调度时阻止越权工具。`task_file_policy.py`、`persistence/file_ownership.py`、工作副本和操作账本继续检查路径、归属、epoch、活跃租约、原子写入及副作用状态。
+[agent/runtime/task_bindings.py](../../../CoreService/src/modules/agent/internal/runtime/task_bindings.py) 编译任务提示词及允许工具；[execution/runtime/collaboration_policy.py](../../../CoreService/src/modules/execution/internal/runtime/collaboration_policy.py) 在调度时阻止越权工具。`task_file_policy.py`、[storage/persistence/file_ownership.py](../../../CoreService/src/modules/storage/internal/persistence/file_ownership.py)、工作副本和操作账本继续检查路径、归属、epoch、活跃租约、原子写入及副作用状态。
 
 `AgentTaskTools.start()` 对服务托管验证额外检查合同用途，只接受 `verification` 合同；它不能以验证身份承接带写权限的实现合同。普通协调者仍可按原有文件归属和能力规则启动实现任务。
 
 任务约束的只读控制集合使用实际工具名 `use_skill`，不会把技能加载误当作不可约束的外部副作用。加载仍检查冻结技能目录、实时可用性和 Agent 工具权限，技能内容不授予写入或执行权限。正式验收子任务因真正的任务约束保存中断时，上层传递具体阻塞原因及任务、调用身份，不以「模型没有有效报告」替代原始原因；未完成检查仍保持未通过。
 
-运行中追加要求的范围证据先在 `runtime/task_constraint_format.py` 校验，再提交约束：只能从一条待处理的可信用户输入中摘取连续原文，不允许拼接多条消息、翻译、引用已处理要求或助手内容。证据无效时复用既有结构化纠错，最多两次，不新增独立模型阶段；正常有效提案不增加模型调用。重试耗尽仍拒绝执行，持久层继续复核输入序号、版本、原文、路径和释放约束 ID，不能因展示已确认收到而提前放行权限。
+运行中追加要求的范围证据先在 [agent/runtime/task_constraint_format.py](../../../CoreService/src/modules/agent/internal/runtime/task_constraint_format.py) 校验，再提交约束：只能从一条待处理的可信用户输入中摘取连续原文，不允许拼接多条消息、翻译、引用已处理要求或助手内容。证据无效时复用既有结构化纠错，最多两次，不新增独立模型阶段；正常有效提案不增加模型调用。重试耗尽仍拒绝执行，持久层继续复核输入序号、版本、原文、路径和释放约束 ID，不能因展示已确认收到而提前放行权限。
 
 `resume_scope_tasks()` 不因新运行的约束更新而恢复上一运行由验证流水线托管的检查。当前流水线负责选择固定输入、复用有效证据和调度必要验收，避免同时启动旧检查。原运行内的约束恢复和原开发子任务恢复保持不变；旧任务、检查点及已有回执不删除。内置 `zeek-verification` 技能从指定检查、变更范围及已有证据开始，仅为具体依赖或缺失验收问题扩展读取，不要求扫描无关的相邻测试目录。
 
@@ -129,7 +129,7 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 对于“只修改刚才游戏的 README”这样的简称，仅在 `restrict`、已有任务限制和既有普通文件写入的组合下，允许用文件名或文件名去扩展名后的简称，解析到原允许范围内唯一的文件。范围仍取所有旧限制的交集；新建、删除、释放限制和目录猜测不能使用这条捷径。
 
-`runtime/task_constraint_references.py` 复用可信根、链接拒绝及有界目录发现，只在新限制缺少完整路径证据时检查文件名，不在普通工具调用时遍历目录，也不新增模型调用。发现超时、数量超限、文件歧义、路径别名或硬链接时，不据此确认目标。无法确定目标的本地澄清按当前可信用户输入提供中英文反馈；已保存的问题保留原记录。
+[agent/runtime/task_constraint_references.py](../../../CoreService/src/modules/agent/internal/runtime/task_constraint_references.py) 复用可信根、链接拒绝及有界目录发现，只在新限制缺少完整路径证据时检查文件名，不在普通工具调用时遍历目录，也不新增模型调用。发现超时、数量超限、文件歧义、路径别名或硬链接时，不据此确认目标。无法确定目标的本地澄清按当前可信用户输入提供中英文反馈；已保存的问题保留原记录。
 
 这只是路径引用解析，不授予文件权限。效果提交仍复查当前限制、真实路径、文件摘要、归属及隔离；输入版本和原生检查点身份保持不变。中英文局部补修、同名文件、硬链接及既有禁写和恢复验证见[复杂小游戏验收](../../archive/verification/studio-client/mario-1-1-2026-10-23.md)。
 
@@ -149,11 +149,11 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 省略 `read_file.max_lines` 时，剩余文本不超过原有 2,000 行及输出字节边界则一次返回，否则维持 200 行分页。显式页长保持原值。省略 `read_artifact.max_chars` 时，剩余文本不超过原有 16,384 字符则一次返回，否则维持 2,000 字符分页；显式字符分页不变，超出总长度的 offset 返回可操作的参数错误。这只减少小文件和短日志尾页，不新增 Token 配额，不扩大文件或产物归属范围。工具说明、有效示例及子任务私有视图指导与行为同步。详见[源码复用与默认分页验证](../../archive/verification/core-service/source-reuse-pagination-2026-10-19.md)。
 
-实现交付、候选环境与集成继续使用 `runtime/task_delivery.py`、`runtime/task_publication.py` 等现有机制；没有引入另一套临时目录或补丁协议。主 Agent 与子任务仍不能并发覆盖同一归属文件。
+实现交付、候选环境与集成继续使用 [agent/runtime/task_delivery.py](../../../CoreService/src/modules/agent/internal/runtime/task_delivery.py)、[agent/runtime/task_publication.py](../../../CoreService/src/modules/agent/internal/runtime/task_publication.py) 等现有机制；没有引入另一套临时目录或补丁协议。主 Agent 与子任务仍不能并发覆盖同一归属文件。
 
 ## 模块验证、回执和恢复
 
-`runtime/module_pipeline.py` 与相关 guard 保留依赖调度、交付版本、局部检查、集成检查和原任务范围内的修复。`verification_stage.py` 保留并行只读检查、适用门禁和有界策略恢复。正常检查点中的状态仍由原图保存和恢复。
+[agent/runtime/module_pipeline.py](../../../CoreService/src/modules/agent/internal/runtime/module_pipeline.py) 与相关 guard 保留依赖调度、交付版本、局部检查、集成检查和原任务范围内的修复。`verification_stage.py` 保留并行只读检查、适用门禁和有界策略恢复。正常检查点中的状态仍由原图保存和恢复。
 
 `verification_delta.py`、`review_sources.py`、`verification_reuse.py`、`scoped_receipt_reuse.py` 等现有机制继续按输入身份复用检查与已观察源码。完整可见的分页证据按同一文件摘要合并；预览、压缩历史和输入变化不能冒充当前完整源码。
 
@@ -169,15 +169,15 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 读取既有 stdout／stderr 时，`artifact_tools.registered_process_output()` 核对产物的完整标识、实际进程记录、该记录登记的对应输出 ID，以及运行所属会话。只凭产物 `origin` 声称某个进程或只有进程保留引用均不能获得读取权。登记的完整命令输出虽按原始字节保存为 `application/octet-stream`，仍可在严格 UTF-8 解码后分段读取；其他二进制产物、非法 UTF-8、导入产物和其他会话仍按原规则拒绝。这也支持已有输出，不修改其不可变元数据、不重跑命令，不将日志可读性当成当前回执有效性。
 
-`runtime/implementation_progress.py` 保护重复观察循环，`runtime/workflow_capabilities.py` 校验受控工作流边界；保护条件保留明确失败原因与进度。
+[agent/runtime/implementation_progress.py](../../../CoreService/src/modules/agent/internal/runtime/implementation_progress.py) 保护重复观察循环，[execution/runtime/workflow_capabilities.py](../../../CoreService/src/modules/execution/internal/runtime/workflow_capabilities.py) 校验受控工作流边界；保护条件保留明确失败原因与进度。
 
-`runtime/review_progress.py` 不按累计模型调用次数或 Token 数终止正常取证。 只有工具观察持续重复、参数与结果没有新信息时才进入已有的有界报告收敛； 相同文件仅增大 `max_lines`、返回内容不变，也属于重复观察。 实际起始行、路径或结果变化仍保留在判断依据中，不改写原工具消息或检查点。 格式纠正、无响应超时、取消及未知操作保护继续独立执行。 旧记录中的 `evidence_call_budget` 诊断保留为历史，不再作为恢复后停掉有效取证的理由； 这不豁免实际循环保护，也不把未完成验收改为通过。
+[agent/runtime/review_progress.py](../../../CoreService/src/modules/agent/internal/runtime/review_progress.py) 不按累计模型调用次数或 Token 数终止正常取证。只有工具观察持续重复、参数与结果没有新信息时才进入已有的有界报告收敛；相同文件仅增大 `max_lines`、返回内容不变，也属于重复观察。实际起始行、路径或结果变化仍保留在判断依据中，不改写原工具消息或检查点。格式纠正、无响应超时、取消及未知操作保护继续独立执行。旧记录中的 `evidence_call_budget` 诊断保留为历史，不再作为恢复后停掉有效取证的理由；这不豁免实际循环保护，也不把未完成验收改为通过。
 
-操作的逻辑身份及结果由 `application/operations.py` 管理。审批、中断后原工具继续、已完成结果复用和未知结果拦截共用该账本。
+操作的逻辑身份及结果由 [execution/application/operations.py](../../../CoreService/src/modules/execution/internal/application/operations.py) 管理。审批、中断后原工具继续、已完成结果复用和未知结果拦截共用该账本。
 
-运行失败时，同代次、尚未处理的 `steer` 输入继续保留为 pending，等待用户显式从检查点恢复。 不因运行失败将其拒绝后又只应用文件约束、遗漏实际任务意图。恢复仍验证检查点、文件及执行身份， 保留已完成操作，不自动续跑。取消仍拒绝未处理输入；过期代次输入、问题回答和审批不因此复活， 原有问题取消与审批失效规则保持不变。
+运行失败时，同代次、尚未处理的 `steer` 输入继续保留为 pending，等待用户显式从检查点恢复。不因运行失败将其拒绝后又只应用文件约束、遗漏实际任务意图。恢复仍验证检查点、文件及执行身份，保留已完成操作，不自动续跑。取消仍拒绝未处理输入；过期代次输入、问题回答和审批不因此复活，原有问题取消与审批失效规则保持不变。
 
-运行中引导沿用原有一次意图调用，明确区分已准入用户要求和本次待处理消息。 `IntentStage` 从当前代次的已持久化阶段提供精简 `execution_progress`：执行、修复、验证和答复的 名称、状态及轮次，不携带阶段内部推理或完整日志。主 Agent 据此解释新增意图，不能将原需求 重新当成新变更，也不应在实现已结束时宣告接下来才开始实现。 仅调整答复形式时仍由模型选择 `response_only`；真实需求或架构变化仍允许调整或推翻已有方案。 没有按关键词强制分类、固定确认回复、新增模型调用或降低验收条件。
+运行中引导沿用原有一次意图调用，明确区分已准入用户要求和本次待处理消息。 `IntentStage` 从当前代次的已持久化阶段提供精简 `execution_progress`：执行、修复、验证和答复的名称、状态及轮次，不携带阶段内部推理或完整日志。主 Agent 据此解释新增意图，不能将原需求重新当成新变更，也不应在实现已结束时宣告接下来才开始实现。仅调整答复形式时仍由模型选择 `response_only`；真实需求或架构变化仍允许调整或推翻已有方案。没有按关键词强制分类、固定确认回复、新增模型调用或降低验收条件。
 
 ## 客户端与契约
 

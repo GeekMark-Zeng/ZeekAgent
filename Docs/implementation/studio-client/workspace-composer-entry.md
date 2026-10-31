@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-31
 ---
 
 # 输入前选择工作区
@@ -41,4 +41,4 @@ reviewed: 2026-10-28
 
 本次只增加现有 PATCH 的可选字段，没有数据库格式变化，不清空开发数据，也不修改或删除项目文件。客户端初始化目录选择不调用模型。
 
-相关实现：`ComposerWorkspace.tsx`、`Composer.tsx`、`ConversationPage.tsx`；服务端准入为 `application/session_workspace.py`。接口以 [SessionPatch](../../reference/api/api-models.md#sessionpatch) 为准；验证记录见[工作区入口与答复恢复](../../archive/verification/studio-client/workspace-entry-2026-10-25.md)。
+相关实现：`ComposerWorkspace.tsx`、`Composer.tsx`、`ConversationPage.tsx`；服务端准入为 [execution/application/session_workspace.py](../../../CoreService/src/modules/execution/internal/application/session_workspace.py)。接口以 [SessionPatch](../../reference/api/api-models.md#sessionpatch) 为准；验证记录见[工作区入口与答复恢复](../../archive/verification/studio-client/workspace-entry-2026-10-25.md)。

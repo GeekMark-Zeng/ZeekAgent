@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-31
 ---
 
 # 子 Agent 的用户回答与协作信息
@@ -79,12 +79,12 @@ flowchart LR
 
 | 位置 | 职责 |
 | --- | --- |
-| `CoreService/src/domain/agent_reports.py`、`runtime/structured_output.py` | 新完成 Schema 的非空回答约束、存储读取与本地规范化 |
+| `CoreService/src/domain/agent_reports.py`、[execution/runtime/structured_output.py](../../../CoreService/src/modules/execution/internal/runtime/structured_output.py) | 新完成 Schema 的非空回答约束、存储读取与本地规范化 |
 | `domain/task_reports.py`、`domain/verification.py` | 原有事实字段和校验 |
-| `runtime/agent_task_tools.py`、`builtin/report_examples.py` | 双通道说明和有效示例 |
-| `domain/task_execution.py`、`runtime/file_tools.py` | 封存权限下的纯文字任务不准备项目文件环境 |
-| `runtime/agent_invocation.py`、`runtime/task_results.py` | 原有持久化结算、协调与恢复投影 |
-| `application/task_answers.py`、`application/execution.py` | 与终态一并原子保存可读消息，幂等恢复 |
+| [agent/runtime/agent_task_tools.py](../../../CoreService/src/modules/agent/internal/runtime/agent_task_tools.py)、`builtin/report_examples.py` | 双通道说明和有效示例 |
+| `domain/task_execution.py`、[agent/runtime/file_tools.py](../../../CoreService/src/modules/agent/internal/runtime/file_tools.py) | 封存权限下的纯文字任务不准备项目文件环境 |
+| [agent/runtime/agent_invocation.py](../../../CoreService/src/modules/agent/internal/runtime/agent_invocation.py)、[agent/runtime/task_results.py](../../../CoreService/src/modules/agent/internal/runtime/task_results.py) | 原有持久化结算、协调与恢复投影 |
+| [storage/application/task_answers.py](../../../CoreService/src/modules/storage/internal/application/task_answers.py)、[storage/application/execution.py](../../../CoreService/src/modules/storage/internal/application/execution.py) | 与终态一并原子保存可读消息，幂等恢复 |
 | `StudioClient/src/features/conversation/AgentTaskOutput.tsx` | 用户回答、旧记录及运行状态处理 |
 | `RecordedTaskAnswer.tsx`、`MessageView.tsx` | 有来源标记的事实结果说明 |
 | `agent-execution-status.ts` | 区分负面检查与实际执行失败 |

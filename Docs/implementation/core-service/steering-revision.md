@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-31
 ---
 
 # 运行内补充要求：理解、回应与目标修订
@@ -61,11 +61,11 @@ reviewed: 2026-10-28
 | 入口 | 职责 |
 |---|---|
 | `domain/steering.py` | 理解结果及允许修订的合同字段 |
-| `runtime/steering_intent.py` | 主模型理解上下文、事务保存及恢复读取 |
-| `runtime/intent.py`、`task_constraint_format.py` | 复用意图调用与有界结构化修复 |
-| `runtime/steering_tasks.py`、`task_scope_guard.py` | 旧任务调度、工具与结果边界 |
-| `runtime/agent_task_tools.py`、`agent_task_coordinator.py` | 修订、接管、撤销和交付检查 |
-| `runtime/task_publication.py` | 候选合入前重新核对任务有效性 |
-| `runtime/verification_stage.py`、`run_delivery_context.py` | 当前目标下验收及最终交付 |
+| [agent/runtime/steering_intent.py](../../../CoreService/src/modules/agent/internal/runtime/steering_intent.py) | 主模型理解上下文、事务保存及恢复读取 |
+| [agent/runtime/intent.py](../../../CoreService/src/modules/agent/internal/runtime/intent.py)、`task_constraint_format.py` | 复用意图调用与有界结构化修复 |
+| [agent/runtime/steering_tasks.py](../../../CoreService/src/modules/agent/internal/runtime/steering_tasks.py)、`task_scope_guard.py` | 旧任务调度、工具与结果边界 |
+| [agent/runtime/agent_task_tools.py](../../../CoreService/src/modules/agent/internal/runtime/agent_task_tools.py)、`agent_task_coordinator.py` | 修订、接管、撤销和交付检查 |
+| [agent/runtime/task_publication.py](../../../CoreService/src/modules/agent/internal/runtime/task_publication.py) | 候选合入前重新核对任务有效性 |
+| [agent/runtime/verification_stage.py](../../../CoreService/src/modules/agent/internal/runtime/verification_stage.py)、`run_delivery_context.py` | 当前目标下验收及最终交付 |
 
 复用现有任务约束快照、任务结果元数据和对话历史，不新增数据库表，不更改 HTTP 接口或开发数据库版本。当前开发数据、检查点、凭据以及工作区项目文件均保留。验证证据见[本轮验收记录](../../archive/verification/core-service/steering-understanding-2026-10-23.md)。

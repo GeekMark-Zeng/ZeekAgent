@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-30
+reviewed: 2026-10-31
 ---
 
 # 工作区、工具与隔离执行
@@ -37,4 +37,4 @@ Linux 容器后端是独立配置的受控路线，需要可用引擎、固定�
 
 候选目录与验证 scratch 属于应用缓存，项目目录不属于缓存。回收只处理确认安全且可恢复的应用内容，见[缓存保留](task-cache-retention.md)。删除会话和工作区记录不递归删除项目文件；数据库维护也不回滚项目，见[存储与恢复](storage-and-recovery.md)。
 
-主要源码：`runtime/tool_contracts.py`、`runtime/task_workspace.py`、`runtime/command_snapshots.py`、`runtime/validation_snapshots.py`、`integrations/workspace_process.py`、`runtime/task_publication.py`。具体发布模块位置可从多 Agent 接收入口追踪，不能只据模型报告判断发布成功。
+主要源码：[execution/runtime/tool_contracts.py](../../../CoreService/src/modules/execution/internal/runtime/tool_contracts.py)、[agent/runtime/task_workspace.py](../../../CoreService/src/modules/agent/internal/runtime/task_workspace.py)、[agent/runtime/command_snapshots.py](../../../CoreService/src/modules/agent/internal/runtime/command_snapshots.py)、[agent/runtime/validation_snapshots.py](../../../CoreService/src/modules/agent/internal/runtime/validation_snapshots.py)、[capabilities/processes/integrations/workspace_process.py](../../../CoreService/src/modules/capabilities/processes/internal/integrations/workspace_process.py)、[agent/runtime/task_publication.py](../../../CoreService/src/modules/agent/internal/runtime/task_publication.py)。具体发布模块位置可从多 Agent 接收入口追踪，不能只据模型报告判断发布成功。

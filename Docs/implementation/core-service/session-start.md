@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-31
 ---
 
 # 首条消息创建会话与后台标题
@@ -23,4 +23,4 @@ Session 最初使用首条文本的单行摘要，最多 80 字符；只有图�
 
 创建或网络结果未知时保留原幂等身份，先核对服务状态；副本准备失败通过所属 Job 和视图诊断处理，不绕过隔离直接运行。会话 SSE 首次订阅不承诺回放全部历史，客户端先读快照；Run 订阅按其协议补发。
 
-主要入口：`application/session_starts.py`、`application/jobs.py`、标题处理器与 `persistence/session_titles.py`。完整字段见[API 参考](../../reference/api/api-reference.md)，调度边界见[多 Agent 通信](multi-agent-boundaries.md)。
+主要入口：[service/application/session_starts.py](../../../CoreService/src/modules/service/internal/application/session_starts.py)、[storage/application/jobs.py](../../../CoreService/src/modules/storage/internal/application/jobs.py)、标题处理器与 [storage/persistence/session_titles.py](../../../CoreService/src/modules/storage/internal/persistence/session_titles.py)。完整字段见[API 参考](../../reference/api/api-reference.md)，调度边界见[多 Agent 通信](multi-agent-boundaries.md)。

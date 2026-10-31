@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-29
+reviewed: 2026-10-31
 ---
 
 # 当前系统架构
@@ -28,6 +28,8 @@ flowchart LR
 renderer 不持有 Node、服务凭据或任意文件系统能力。preload 只暴露具名接口，宿主验证调用来源和参数，代理 HTTP/SSE 并校验响应。Electron sandbox、contextIsolation 和导航限制是客户端边界，不替代服务工具的隔离。
 
 CoreService 按 Agent 编排、上下文、记忆、受控执行、能力适配、状态存储和服务装配划分模块，共享类型及访问端口位于 contracts；现有持久化领域类型保留在 domain。职责、固定通信标准及已登记的存量事务适配见[模块说明](core-service-modules.md)。API 接收操作和输入后由后台运行执行；SSE 是可恢复的事实投影，不是唯一状态来源。重连通过快照和游标恢复。
+
+这些模块均位于 `CoreService/src/modules/`，通过公开 Python 接口、窄端口和装配层注入的回调在同一服务内协作。后台调度读取持久状态并受租约约束，父子 Agent 使用持久任务事件和邮箱；只有客户端接入、SDK／隔离进程及外部服务跨越各自的传输边界。模块划分没有引入微服务、模块间 HTTP 或一模块一数据库。完整源码地图、顶层依赖表和接收／执行／恢复调用链见[服务端架构与通信](core-service-modules.md)。
 
 `create_zeek_agent` 是会话和 workflow 共用的完整图。主 Agent 自主选择策略，动态子 Agent 必须通过任务合同和权限准入；无需预定义固定专业角色。候选修改、集中接收、真实快照验证及最终交付授权分别承担写入、验收和对用户结案的职责。
 

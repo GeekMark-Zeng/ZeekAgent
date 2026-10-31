@@ -56,7 +56,7 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 
 单场景接受最多 128 个有序动作，长航线可直接使用 SDK 原生按键逐步通关，避免为了旧的 32 步上限另造测试交互或合成键盘事件。整批仍先校验再执行，首个错误停止；单工具超时、最大 600 秒场景超时、输出边界、只读输入及 AppContainer／Job／Win32k 检查不变。每次场景仍从空存储开始，需要连续状态的动作应放在同一场景。
 
-入口与输入均以工作区根为基准：`entry_path="game/index.html"` 对应 `input_paths=["game"]` 或该页面及资源的精确路径，不能把子目录内入口 `index.html` 与根相对输入混用。 未覆盖入口时，错误定位到 `input_paths`，给出配套示例；不自动改写路径或扩大文件范围。 场景成功只证明记录中的检查，正式验收与最终交付仍由运行时质量门禁决定。
+入口与输入均以工作区根为基准：`entry_path="game/index.html"` 对应 `input_paths=["game"]` 或该页面及资源的精确路径，不能把子目录内入口 `index.html` 与根相对输入混用。未覆盖入口时，错误定位到 `input_paths`，给出配套示例；不自动改写路径或扩大文件范围。场景成功只证明记录中的检查，正式验收与最终交付仍由运行时质量门禁决定。
 
 `browser_press_key.key` 表示一个按键或组合键（例如 `ArrowRight`、`Control+Z`），不是整串航线。连续移动应重复动作，而非传入 `RRDD` 之类的自定义字符串；工具说明明确这一点，避免启动浏览器后才发现非法按键。
 
@@ -110,13 +110,13 @@ SDK worker 返回一个完整步骤后等待父级确认，父级检查停止请
 
 | 位置 | 职责 |
 | --- | --- |
-| `integrations/browser_sdk_runtime.py`、`browser_sdk_capability.py` | 固定版本、明确选引擎、环境指纹、真实点击预检及短期缓存 |
-| `integrations/browser_sdk_process.py` | 参数校验、原生执行、步骤确认、停止、证据导入及报告 |
-| `integrations/browser_security.py` | 所属 Job、AppContainer、渲染器缓解策略核对 |
-| `integrations/native_stdio.py` | 与协议无关的有归属双向进程；通用 MCP 也复用它 |
+| [capabilities/browser/integrations/browser_sdk_runtime.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_sdk_runtime.py)、`browser_sdk_capability.py` | 固定版本、明确选引擎、环境指纹、真实点击预检及短期缓存 |
+| [capabilities/browser/integrations/browser_sdk_process.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_sdk_process.py) | 参数校验、原生执行、步骤确认、停止、证据导入及报告 |
+| [capabilities/browser/integrations/browser_security.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_security.py) | 所属 Job、AppContainer、渲染器缓解策略核对 |
+| [capabilities/mcp/integrations/native_stdio.py](../../../CoreService/src/modules/capabilities/mcp/internal/integrations/native_stdio.py) | 与协议无关的有归属双向进程；通用 MCP 也复用它 |
 | `builtin/browser_sdk/launch.cjs`、`actions.cjs`、`preview.cjs` | SDK 批次、公开动作实现与只读资源路由 |
 | `builtin/browser_sdk/webview2.cjs`、`native/host.cpp` | 匿名 CDP transport 与私有 COM 宿主 |
-| `runtime/browser_tools.py`、`verification_evidence.py` | 任务准入、产物、回执恢复、质量门禁 |
+| [agent/runtime/browser_tools.py](../../../CoreService/src/modules/agent/internal/runtime/browser_tools.py)、`verification_evidence.py` | 任务准入、产物、回执恢复、质量门禁 |
 | `StudioClient/scripts/prepare-browser-sdk.mjs`、`prepare-webview2-host.mjs` | 构建时安装锁定 SDK／WebKit、校验 Microsoft SDK 包并编译原生宿主 |
 
 桌面构建固定 `Microsoft.Web.WebView2 1.0.3650.58`，校验官方 NuGet 包 SHA256，使用 Windows SDK／MSVC 编译 x64 宿主并生成源／二进制摘要。打包 Node、SDK、匹配的 WebKit 和许可；复用本机已安装的 Microsoft WebView2 Runtime。任务运行时不编译、不下载安装，独立 CoreService 部署也需要准备同样的浏览器运行时。

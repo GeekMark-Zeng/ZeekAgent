@@ -129,12 +129,12 @@ flowchart TD
 | 职责 | 入口 |
 |---|---|
 | 模型物理容量 | `domain/model_capacity.py`、`domain/model_budgets.py`、`domain/providers.py` |
-| 预测与完整组选择 | `runtime/context_plan.py`、`context_groups.py`、`context_partition.py` |
-| 执行前采用与重试 | `runtime/context_compression_middleware.py` |
-| 不可变段与切片 | `runtime/context_segments.py`、`summary_chunks.py`、`native_summary.py` |
-| 来源复用与恢复 | `application/context_summaries.py`、`runtime/summary_reuse.py`、`summary_restore.py` |
-| 工具去重与旧摘要索引 | `runtime/tool_context_projection.py`、`context_summary_index.py` |
-| 手动与预加载 | `application/compression_capture.py`、`large_compression_capture.py`、`runtime/manual_summary.py`、`history_preflight.py` |
-| 窗口展示 | `application/context_window.py`、客户端 `ContextPanel.tsx` |
+| 预测与完整组选择 | [context/runtime/context_plan.py](../../../CoreService/src/modules/context/internal/runtime/context_plan.py)、`context_groups.py`、`context_partition.py` |
+| 执行前采用与重试 | [context/runtime/context_compression_middleware.py](../../../CoreService/src/modules/context/internal/runtime/context_compression_middleware.py) |
+| 不可变段与切片 | [context/runtime/context_segments.py](../../../CoreService/src/modules/context/internal/runtime/context_segments.py)、`summary_chunks.py`、`native_summary.py` |
+| 来源复用与恢复 | [context/application/context_summaries.py](../../../CoreService/src/modules/context/internal/application/context_summaries.py)、[context/runtime/summary_reuse.py](../../../CoreService/src/modules/context/internal/runtime/summary_reuse.py)、`summary_restore.py` |
+| 工具去重与旧摘要索引 | [context/runtime/tool_context_projection.py](../../../CoreService/src/modules/context/internal/runtime/tool_context_projection.py)、`context_summary_index.py` |
+| 手动与预加载 | [context/application/compression_capture.py](../../../CoreService/src/modules/context/internal/application/compression_capture.py)、`large_compression_capture.py`、[context/runtime/manual_summary.py](../../../CoreService/src/modules/context/internal/runtime/manual_summary.py)、`history_preflight.py` |
+| 窗口展示 | [context/application/context_window.py](../../../CoreService/src/modules/context/internal/application/context_window.py)、客户端 `ContextPanel.tsx` |
 
 当前不使用后台摘要进程、向量数据库、第二套任务状态、独立输入优先输出分配或 Deep Agents SDK。当前预测采用已观察组大小，尚未融合每种工具契约的未来输出预测；这一增强和预测参数校准需要真实长任务样本。语义摘要仍可能遗漏细节，精确任务状态、来源读回与独立验收共同防止把摘要当成完成证据。

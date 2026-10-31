@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-31
 ---
 
 # Provider、模型与 SDK：当前实现
@@ -102,7 +102,7 @@ Provider删除检查当前配置默认值、会话模型引用、Agent绑定、�
 | [provider_dependencies.py](../../../CoreService/src/modules/execution/internal/application/provider_dependencies.py) | 删除引用检查 |
 | [provider_failures.py](../../../CoreService/src/modules/capabilities/models/internal/integrations/provider_failures.py) | 安全错误分类 |
 
-真实SDK进程加模拟HTTP只证明适配链，不能写成供应商真实账号通过。Apple需受支持macOS/AppleSilicon/系统模型；Windows成功也不等于所有Linux/macOS锁、云身份、Docker或包装sidecar实机通过。真实端点、部署、费用/配额和模型版本见[账号验收矩阵](../../archive/verification/provider-acceptance.md)、[人工验收](../../archive/verification/core-service/user-acceptance.md)。本次文档整理没有调用真实付费模型。
+真实 SDK 进程加模拟 HTTP 只证明适配链，不能写成供应商真实账号通过。Apple 需要受支持的 macOS、Apple Silicon 和系统模型；Windows 成功也不等于所有 Linux／macOS 锁、云身份、Docker 或包装 sidecar 实机通过。真实端点、部署、费用／配额和模型版本按[当前验收方法](../../verification/provider-acceptance.md)逐项核对；[历史账号矩阵](../../archive/verification/provider-acceptance.md)和[历史人工验收](../../archive/verification/core-service/user-acceptance.md)只保留当时证据，不能作为当前账号可用或最新价格的依据。
 
 ## 能力组合与 SDK 更新
 

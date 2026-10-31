@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-31
 ---
 
 # 当前存储、缓存与恢复边界
@@ -9,7 +9,7 @@ reviewed: 2026-10-28
 
 CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store、操作日志和内容寻址存储。业务状态、执行代次、检查点、消息流、产物与保留引用共同构成恢复依据，不是只保留聊天文本。
 
-当前数据库格式为 `current-10`，来源是 `persistence/database_schema.py`。不匹配的旧格式会拒绝启动，没有静默升级、自动清空或旧图兼容执行。正常客户端使用默认数据目录，独立服务使用显式目录或 `~/.zeek`；详细路径见[开发指南](../../guides/studio-development.md)和[服务指南](../../guides/core-service.md)。
+当前数据库格式为 `current-10`，来源是 [storage/persistence/database_schema.py](../../../CoreService/src/modules/storage/internal/persistence/database_schema.py)。不匹配的旧格式会拒绝启动，没有静默升级、自动清空或旧图兼容执行。正常客户端使用默认数据目录，独立服务使用显式目录或 `~/.zeek`；详细路径见[开发指南](../../guides/studio-development.md)和[服务指南](../../guides/core-service.md)。
 
 开发库初始化、删除凭据及恢复备份是不同维护操作。历史用户授权只属于当次操作，不能从旧文档推导当前仍允许清理数据。项目文件、外部服务与系统凭据状态不能由数据库快照自动回滚。
 
@@ -31,4 +31,4 @@ CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store
 
 恢复后先审核报告，再用明确的 restore ID 和 review digest 启用。待处理任务仍需显式恢复；数据库替换不自动重跑任务，也不替代文件、凭据、配置和外部效果对账。中断替换通过 `recover finish|rollback` 处理，不能手工拼接 WAL 或把未知状态当成空库重建。
 
-主要实现：`application/database_maintenance.py`、`persistence/backups.py`、`application/checkpoint_retention.py`、`application/blob_retention.py`、`runtime/delivery_publication.py`。会话清理只处理应用拥有的私有数据，不删除工作区项目目录。
+主要实现：[service/application/database_maintenance.py](../../../CoreService/src/modules/service/internal/application/database_maintenance.py)、[storage/persistence/backups.py](../../../CoreService/src/modules/storage/internal/persistence/backups.py)、[service/application/checkpoint_retention.py](../../../CoreService/src/modules/service/internal/application/checkpoint_retention.py)、[service/application/blob_retention.py](../../../CoreService/src/modules/service/internal/application/blob_retention.py)、[agent/runtime/delivery_publication.py](../../../CoreService/src/modules/agent/internal/runtime/delivery_publication.py)。会话清理只处理应用拥有的私有数据，不删除工作区项目目录。
