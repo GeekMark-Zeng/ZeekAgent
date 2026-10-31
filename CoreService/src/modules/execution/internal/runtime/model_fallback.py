@@ -1,5 +1,6 @@
 """Reuse native fallback conversion while preserving service stop and permission errors."""
 
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any
@@ -108,6 +109,51 @@ class SafeModelFallback(AgentMiddleware[AgentState[Any], Any]):
         return await self.native.awrap_model_call(request, guarded)
 
 
+class LazyModelFallback(AgentMiddleware[AgentState[Any], Any]):
+    def __init__(
+        self,
+        count: int,
+        acquire: Callable[[int], Awaitable[BaseChatModel]],
+        image_types: list[list[str]],
+    ) -> None:
+        self.count, self.acquire, self.image_types = count, acquire, image_types
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest[Any],
+        handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
+    ) -> ModelResponse[Any] | AIMessage:
+        try:
+            return await handler(request)
+        except Exception as error:
+            if not transient_model_error(error):
+                raise
+            primary_failure = error
+        last_failure = primary_failure
+
+        async def dispatch(candidate: ModelRequest[Any]) -> ModelResponse[Any]:
+            if candidate.model is request.model:
+                # Replay the observed failure to native conversion without repeating I/O.
+                raise primary_failure
+            return await handler(candidate)
+
+        for index in range(1, self.count):
+            try:
+                model = await self.acquire(index)
+                return await SafeModelFallback(
+                    model, image_types={id(model): self.image_types[index]}
+                ).awrap_model_call(request, dispatch)
+            except Exception as error:
+                if not (
+                    transient_model_error(error)
+                    or isinstance(error, FallbackInputUnsupported)
+                    or is_context_overflow(error)
+                ):
+                    raise
+                last_failure = error
+        raise last_failure
+
+
 @asynccontextmanager
 async def open_run_models(
     factory: ModelFactory,
@@ -118,38 +164,35 @@ async def open_run_models(
 ) -> AsyncIterator[tuple[BaseChatModel, list[AgentMiddleware[Any, Any, Any]]]]:
     assert configuration.model_binding is not None
     output_policy = output_policy or OutputBudgetPolicy()
+    bindings = [configuration.model_binding, *configuration.fallback_bindings]
     async with AsyncExitStack() as stack:
-        models = [
-            await stack.enter_async_context(factory.open(binding, callbacks=callbacks))
-            for binding in [configuration.model_binding, *configuration.fallback_bindings]
-        ]
+        models: dict[int, BaseChatModel] = {}
+        acquisition = asyncio.Lock()
         owner = next((getattr(callback, "invocation_id", None) for callback in callbacks), None)
-        if isinstance(owner, str):
-            for model in models:
-                model.metadata = {**(model.metadata or {}), "zeek_invocation_id": owner}
-        for model in models:
-            model.metadata = {
-                **(model.metadata or {}),
-                "zeek_output_purpose": output_policy.purpose,
-            }
+
+        async def acquire(index: int) -> BaseChatModel:
+            async with acquisition:
+                if index not in models:
+                    model = await stack.enter_async_context(
+                        factory.open(bindings[index], callbacks=callbacks)
+                    )
+                    model.metadata = {
+                        **(model.metadata or {}),
+                        "zeek_output_purpose": output_policy.purpose,
+                        **({"zeek_invocation_id": owner} if isinstance(owner, str) else {}),
+                    }
+                    models[index] = model
+                return models[index]
+
+        primary = await acquire(0)
         middleware: list[AgentMiddleware[Any, Any, Any]] = []
-        if len(models) > 1:
+        if len(bindings) > 1:
             middleware.append(
-                SafeModelFallback(
-                    *models[1:],
-                    image_types={
-                        id(model): binding.profile.image_media_types
-                        for model, binding in zip(
-                            models,
-                            [configuration.model_binding, *configuration.fallback_bindings],
-                            strict=True,
-                        )
-                    },
+                LazyModelFallback(
+                    len(bindings),
+                    acquire,
+                    [binding.profile.image_media_types for binding in bindings],
                 )
             )
-        middleware.append(
-            OutputBudgetMiddleware(
-                [configuration.model_binding, *configuration.fallback_bindings], output_policy
-            )
-        )
-        yield models[0], middleware
+        middleware.append(OutputBudgetMiddleware(bindings, output_policy))
+        yield primary, middleware
