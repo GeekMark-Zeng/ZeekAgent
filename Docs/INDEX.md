@@ -24,7 +24,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-10-30 | bc8d7b437192 |
-| [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-10-31 | c29cc6da7b0b |
+| [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-10-31 | 1a86a8f08c0a |
 | [当前客户端架构](design/architecture/studio-client.md) | current | 2026-10-28 | 9005745939c8 |
 | [当前系统架构](design/architecture/system.md) | current | 2026-10-31 | 243b3dca13d9 |
 | [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-10-31 | 693c102d96ab |
@@ -49,7 +49,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-10-31 | ef9714e7e3e5 |
+| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-10-31 | 83127d561825 |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-31 | 03214bf4feef |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-31 | a15aa92bf3d1 |
 | [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-31 | 62e5e7304150 |
