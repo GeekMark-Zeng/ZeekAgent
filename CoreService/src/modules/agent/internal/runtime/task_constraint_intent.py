@@ -77,6 +77,7 @@ Do not guess paths from concepts such as 'frontend', ambiguous basenames, or 're
 An existing file uniquely named within the current restricted task may be referenced by its
 filename or stem when further restricting writes. This cannot expand scope or release a limit.
 Use clarify with a concise question in the user's language when scope is ambiguous.
+For other actions, question is the empty string "", never null; it remains a required string.
 Only release explicitly named existing restriction IDs when the USER lifts those restrictions.
 For partial release replace selected restrictions with write_scope covering only the newly allowed
 scope and preserve still-applicable exceptions. Use null only for an explicit complete release.

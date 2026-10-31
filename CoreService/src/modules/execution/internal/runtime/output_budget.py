@@ -1,4 +1,4 @@
-"""Enforce native capacity and recover truncated responses without dispatching partial tools."""
+"""Recover incomplete model responses without dispatching partial tools or ending execution."""
 
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -36,6 +36,31 @@ def output_truncated(message: AIMessage) -> bool:
     )
 
 
+def usable_response(response: ModelResponse[Any]) -> bool:
+    if response.structured_response is not None:
+        return True
+    for message in response.result:
+        if not isinstance(message, AIMessage):
+            continue
+        if message.text.strip() or message.tool_calls or message.invalid_tool_calls:
+            return True
+        if message.additional_kwargs.get("refusal"):
+            return True
+        if any(block.get("type") not in {"text", "reasoning"} for block in message.content_blocks):
+            return True
+    return False
+
+
+def incomplete_response_error() -> ServiceError:
+    return ServiceError(
+        ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+        "The model returned no usable answer or tool call. Progress is retained; continue "
+        "from the saved checkpoint or choose another model.",
+        422,
+        details={"reason": "model_response_incomplete", "progress_retained": True},
+    )
+
+
 class OutputBudgetMiddleware(AgentMiddleware[AgentState[Any], Any]):
     def __init__(self, bindings: list[ModelBinding], policy: OutputBudgetPolicy) -> None:
         self.bindings = {binding.model_ref: binding for binding in bindings}
@@ -54,6 +79,7 @@ class OutputBudgetMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
         capacity = binding.profile.max_output_tokens
         for attempt in range(2):
+            missing_output = False
             settings = {
                 name: value
                 for name, value in request.model_settings.items()
@@ -79,20 +105,31 @@ class OutputBudgetMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 if attempt or not self.policy.recover_truncation:
                     raise OutputBudgetExceeded(capacity) from error
             else:
-                if not any(
+                truncated = any(
                     output_truncated(message)
                     for message in response.result
                     if isinstance(message, AIMessage)
-                ):
+                )
+                missing_output = not usable_response(response)
+                if not truncated and not missing_output:
                     return response
                 if attempt or not self.policy.recover_truncation:
+                    if not truncated:
+                        raise incomplete_response_error()
                     raise OutputBudgetExceeded(capacity)
             request = request.override(
                 messages=[
                     *request.messages,
                     HumanMessage(
-                        content="The previous response reached the model's output capacity. "
-                        "No tools from that incomplete response were executed. Keep completed "
+                        content=(
+                            "The previous response contained no answer or tool call; reasoning "
+                            "alone cannot hand off unfinished work. Continue the current task "
+                            "with a tool call, or a truthful answer if the work is ready "
+                            "to hand off. "
+                            if missing_output
+                            else "The previous response reached the model's output capacity. "
+                        )
+                        + "No tools from that incomplete response were executed. Keep completed "
                         "operations and their receipts; do not repeat them. Continue with one "
                         "bounded step: produce a smaller cohesive edit or the complete required "
                         "report. Preserve every acceptance criterion and the current permissions.",

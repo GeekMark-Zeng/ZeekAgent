@@ -39,6 +39,7 @@ BROWSER_DESCRIPTION = (
     "explicitly selects WebKit; no silent fallback. External network, live workspace, "
     "downloads and host access are denied. Each scenario starts with empty browser storage; "
     "use browser_reload {} inside one scenario to check persistence. "
+    "The entry page is already loaded before calls; omit browser_navigate unless reopening it. "
     "Navigation URL: https://preview.zeek.invalid/ plus the URL-encoded entry_path. "
     "For pre-entry setup, browser_add_init_script {script:'page JavaScript'} registers code "
     "for subsequent loads; follow with browser_reload, then assert the real entry behavior. "
