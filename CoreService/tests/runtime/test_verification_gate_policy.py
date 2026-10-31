@@ -40,6 +40,8 @@ async def test_requested_review_without_changes_still_requires_direct_evidence(
             if observed and not any(item["role"] == "tool" for item in payload["messages"]):
                 return tool_stream([("read_file", {"path": "file.txt"})])
             return json_stream(report(dependencies=["file.txt"]))
+        if calls == 2:
+            return tool_stream([("read_file", {"path": "file.txt"})])
         return chat_stream()
 
     transport(execution, respond)

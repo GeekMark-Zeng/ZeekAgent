@@ -152,7 +152,8 @@ async def test_large_tool_result_keeps_full_history_and_uses_versioned_input_pro
     execution, tmp_path
 ):
     runs, driver, *_ = execution
-    configure_limit(execution, 20000)
+    # Fit the current tool catalog while still requiring projection of the full result.
+    configure_limit(execution, 24000)
     session = await workspace_session(execution, tmp_path / "project")
     copy, _, _ = await services(execution, session)
     (Path(copy.root_path) / "large.txt").write_text("x" * 60000)
@@ -165,7 +166,7 @@ async def test_large_tool_result_keeps_full_history_and_uses_versioned_input_pro
     assert len(tools) == 1
     assert "x" * 60000 in tools[0]["content_blocks"][0]["text"]
     context = await ContextService(runs.database).get(session_id=session)
-    assert context.estimated_input_tokens < 20000
+    assert context.estimated_input_tokens < 24000
     from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
 
     preview = next(item for item in context.diagnostics if item.code == "tool_output_preview")

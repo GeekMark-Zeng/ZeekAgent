@@ -6,7 +6,10 @@ from typing import TYPE_CHECKING, Any
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.task_constraints import ScopeTarget
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.storage.api.verification_inputs import observed_main_files
+from zeekagent.modules.storage.api.verification_inputs import (
+    observed_main_files,
+    replay_verification_targets,
+)
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
@@ -17,6 +20,8 @@ async def verification_read_paths(
     changed: list[str],
     snapshot: dict[str, Any],
     reusable: dict[str, dict[str, Any]],
+    *,
+    replay_invocation_ids: list[str] | None = None,
 ) -> tuple[list[dict[str, str]], list[str]]:
     """A changed top-level unit stays complete; unrelated units never enter discovery.
 
@@ -28,6 +33,20 @@ async def verification_read_paths(
     files = {entry.path for entry in manifest.files}
     directories = set(manifest.directories)
     selected: dict[str, ScopeTarget] = {}
+    if (
+        parent.configuration.replay_preview_id is not None
+        and parent.configuration.execution_scope_id is None
+        and replay_invocation_ids
+    ):
+        # A new verdict still needs current evidence and live authorization. Only the
+        # checkpoint's admitted task inputs survive; prose dependencies grant nothing.
+        for target in await replay_verification_targets(
+            parent.journal.database,
+            parent.configuration.replay_preview_id,
+            parent.run.session_id,
+            replay_invocation_ids,
+        ):
+            selected[target.path] = target
     for path in changed:
         validate_snapshot_path(path)
         root, separator, _ = path.partition("/")

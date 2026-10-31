@@ -93,10 +93,11 @@ async def test_rejected_success_evidence_returns_receipts_for_bounded_parent_rec
     )
     for name, value in {
         "review_context": "{}",
+        "verification_read_paths": ([], []),
         "retained_verification_reports": [],
         "validate_receipts": (rejected, receipts),
         "observed_dependencies": (True, ["app.py"]),
-        "blocked_commands": [],
+        "current_blocked_commands": [],
     }.items():
         monkeypatch.setattr(module, name, AsyncMock(return_value=value))
     delegation = SimpleNamespace(
@@ -113,6 +114,7 @@ async def test_rejected_success_evidence_returns_receipts_for_bounded_parent_rec
     repair = AsyncMock()
     stage = module.VerificationStage(delegation, VerificationSettings(), repair)
     stage.receipt_inputs = AsyncMock(return_value={})
+    stage.snapshots.dependency_digest = AsyncMock(return_value="same-source")
     snapshot = {
         "snapshot_id": "fixed",
         "digest": "same-source",
@@ -120,7 +122,13 @@ async def test_rejected_success_evidence_returns_receipts_for_bounded_parent_rec
     }
     result = await stage.check(
         VerificationCheck(name="acceptance", stage="review", instructions="Check the entry."),
-        {"snapshot": snapshot, "baseline": snapshot, "changed_paths": [], "reports": {}},
+        {
+            "snapshot": snapshot,
+            "baseline": snapshot,
+            "original_paths": [],
+            "changed_paths": [],
+            "reports": {},
+        },
     )
     assert result["report"]["status"] == "blocked"
     assert result["receipts"] == receipts

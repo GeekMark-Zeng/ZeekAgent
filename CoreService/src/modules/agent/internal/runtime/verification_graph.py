@@ -47,6 +47,7 @@ class VerificationState(TypedDict):
     recovery_round: NotRequired[int]
     recovered_failures: NotRequired[list[str]]
     verification_selection: NotRequired[dict[str, Any]]
+    replay_invocation_ids: NotRequired[list[str]]
     completion_reason: NotRequired[str]
 
 

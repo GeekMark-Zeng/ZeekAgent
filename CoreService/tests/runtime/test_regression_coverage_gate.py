@@ -55,6 +55,7 @@ async def test_deleting_a_regression_cannot_pass_without_accounting_for_its_cove
             "snapshot": after,
             "baseline": before,
             "reports": {},
+            "original_paths": ["tests/game.test.js"],
             "changed_paths": ["tests/game.test.js"],
             "messages": [],
             "repairs": 0,

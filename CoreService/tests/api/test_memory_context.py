@@ -83,7 +83,7 @@ async def test_memory_updates_and_deletions_affect_next_call_without_rewriting_p
     configuration = json.loads(path.read_text())
     configuration["providers"]["test"]["definition"]["model_profiles"][0][
         "context_window_tokens"
-    ] = (16384) + configuration["providers"]["test"]["definition"]["model_profiles"][0][
+    ] = (32768) + configuration["providers"]["test"]["definition"]["model_profiles"][0][
         "max_output_tokens"
     ]
     path.write_text(json.dumps(configuration))

@@ -265,6 +265,8 @@ async def test_explicit_replay_at_delivery_rechecks_without_repeating_the_source
     )
     calls = 0
     writes = 0
+    reviewer_payloads = []
+    (tmp_path / "project" / "neighbor.txt").write_text("UNRELATED_REPLAY_SECRET")
 
     async def respond(payload):
         nonlocal calls, writes
@@ -275,8 +277,14 @@ async def test_explicit_replay_at_delivery_rechecks_without_repeating_the_source
             writes += 1
             return tool_stream([("write_file", {"path": "guide.md", "content": "New guide."})])
         if schema_name(payload) == "VerificationReport":
+            reviewer_payloads.append(payload)
             if not any(message["role"] == "tool" for message in payload["messages"]):
-                return tool_stream([("read_file", {"path": "guide.md"})])
+                return tool_stream(
+                    [
+                        ("read_file", {"path": "guide.md"}),
+                        ("read_file", {"path": "neighbor.txt"}),
+                    ]
+                )
             return json_stream(report(dependencies=["guide.md"]))
         return reply("The current guide and its recorded evidence are ready.")
 
@@ -304,3 +312,6 @@ async def test_explicit_replay_at_delivery_rechecks_without_repeating_the_source
     assert (await execution[0].get(source.id)) == source
     assert (tmp_path / "project" / "guide.md").read_text() == "New guide."
     assert any(phase.phase == "verify" and phase.status == "completed" for phase in final.phases)
+    reviewed = json.dumps(reviewer_payloads)
+    assert "UNRELATED_REPLAY_SECRET" not in reviewed
+    assert "outside this task's admitted read scope" in reviewed

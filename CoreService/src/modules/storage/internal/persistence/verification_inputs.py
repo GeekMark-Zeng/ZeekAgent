@@ -4,7 +4,12 @@ import json
 
 from sqlalchemy import select
 
+from zeekagent.domain.agent_tasks import AgentTask
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import Message
+from zeekagent.domain.task_constraints import ScopeTarget
+from zeekagent.modules.storage.api.replay_inputs import read_preview
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
 from zeekagent.modules.storage.internal.persistence.conversation_tables import messages
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
 from zeekagent.modules.storage.internal.persistence.history_queries import message_view
@@ -52,3 +57,35 @@ async def observed_main_files(
             if isinstance(result, dict) and isinstance(result.get("path"), str):
                 paths.add(result["path"])
     return paths
+
+
+async def replay_verification_targets(
+    database: Database,
+    preview_id: str,
+    session_id: str,
+    invocation_ids: list[str],
+) -> list[ScopeTarget]:
+    """Recover admitted read scopes for checks recorded in the selected checkpoint only."""
+    if not invocation_ids:
+        return []
+    preview, _ = await read_preview(database, preview_id)
+    if preview.session_id != session_id:
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED, "Replay inputs belong to another session.", 403
+        )
+    async with database.engine.connect() as connection:
+        values = await connection.scalars(
+            select(agent_tasks.c.snapshot_json).where(
+                agent_tasks.c.run_id == preview.source_run_id,
+                agent_tasks.c.snapshot_json["generation"].as_integer()
+                <= preview.checkpoint_generation,
+                agent_tasks.c.snapshot_json["invocation_id"].as_string().in_(invocation_ids),
+                agent_tasks.c.snapshot_json["managed_by"].as_string() == "verification",
+            )
+        )
+        selected = {
+            (target.kind, target.path): target
+            for value in values
+            for target in (AgentTask.model_validate(value).contract.read_paths or [])
+        }
+    return [selected[key] for key in sorted(selected)]

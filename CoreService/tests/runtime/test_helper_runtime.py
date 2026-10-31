@@ -81,7 +81,10 @@ async def test_zeekagent_helper_can_investigate_but_cannot_write_source(executio
         if message["role"] == "tool"
     ]
     assert any("copy content" in result for result in results)
-    assert any("no admitted task ownership" in result for result in results), results
+    denied = next(json.loads(result) for result in results if "tool_unavailable" in result)
+    assert denied["tool"] == "write_file"
+    assert denied["error"] == "tool_unavailable"
+    assert denied["executed"] is False
     exposed = {item["function"]["name"] for item in helper_messages[0].get("tools", [])}
     assert "read_file" in exposed
     assert "write_file" not in exposed

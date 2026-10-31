@@ -239,6 +239,7 @@ class VerificationStage:
                 sorted(set(state["original_paths"]) | set(state["changed_paths"])),
                 state["snapshot"],
                 reusable,
+                replay_invocation_ids=state.get("replay_invocation_ids"),
             )
         context = (
             saved.contract.context
@@ -651,6 +652,13 @@ class VerificationStage:
             "recovery_round": self.recovery_round,
             "recovered_failures": self.recovered_failures,
             "messages": state["messages"],
+            "replay_invocation_ids": [
+                item["invocation_id"]
+                for item in state.get("verification_evidence", {}).get("checks", {}).values()
+                if state.get("zeek_replay_delivery")
+                and isinstance(item, dict)
+                and isinstance(item.get("invocation_id"), str)
+            ],
         }
         limit = verification_step_limit(len(checks), self.max_repairs)
         with budget_boundary("verification_scheduler", limit):

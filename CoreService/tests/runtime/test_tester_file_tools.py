@@ -72,4 +72,7 @@ async def test_tester_cannot_mutate_source_even_with_current_digest(
     target = Path(copy.root_path) / "file.txt"
     assert target.read_text() == "copy content"
     error = child_requests[-1]["messages"][-1]["content"]
-    assert "no admitted task ownership" in error
+    denied = json.loads(error)
+    assert denied["tool"] == tool
+    assert denied["error"] == "tool_unavailable"
+    assert denied["executed"] is False

@@ -314,6 +314,8 @@ flowchart LR
 
 子任务启动恢复使用 [AgentTaskRecoveryRepository](../../../CoreService/src/modules/storage/api/agent_task_recovery.py) 读取中断和未知效果事实。Agent 负责选择 `unknown`、`cancelled` 或 `blocked`；存储在原事务内一起更新任务、撤销旧 worker 租约并追加事件。该链路不再向业务层回传原始连接或 SQL 回调；事件失败和版本冲突不能留下半次 fencing，也不释放历史文件归属或创建替代执行。
 
+从交付检查点显式重放时，新的 Run 仍须重新验证，但不能因本次没有重新写文件而丢失原验证任务的读取范围。[verification_inputs](../../../CoreService/src/modules/storage/api/verification_inputs.py) 依据冻结预览核对会话、来源 Run 和检查点代次，仅恢复检查点中记录的验证 Invocation 的已准入读取合同。当前权限、文件快照和正式门禁照常复核；旧通过结论、其他 Run、未来代次、普通辅助任务和模型声称的依赖都不能扩展范围。此投影不创建文件写入或转移文件归属。
+
 ## 依赖与存量事务适配
 
 下表列出八个顶层模块的**完整运行时导入方向**。截至本次核对，AST 观察到的顶层依赖与 TOML 白名单一致；`domain`、内置资源、第三方包和仅用于 `TYPE_CHECKING` 的类型引用不画作业务运行时边。
@@ -374,4 +376,4 @@ ruff check src tests
 
 边界检查不导入或启动应用，检查公开入口、私有导入、声明依赖、运行时循环、旧导入路径及存量存储访问扩张。它是代码维护约束，不能替代运行时权限或真实数据库、操作系统验证。SDK 工作进程、内置 Skill、浏览器资源、原生工具和许可随包资源路径仍须随构建核对。
 
-模块拆分当时的测试结果、修复事项和验收范围见[历史验证记录](../../archive/verification/core-service/modules-2026-10-29.md)，不能把该日期的结果当作后续版本自动通过。当前维护规则和可重复验证入口以上文及源码为准。
+模块拆分当时的测试结果、修复事项和验收范围见[首次拆分验证](../../archive/verification/core-service/modules-2026-10-29.md)；能力依赖及关键存储链路的后续改造见[解耦验证记录](../../archive/verification/core-service/module-decoupling-2026-10-31.md)。这些记录说明对应日期的覆盖及限制，不能当作后续版本自动通过。当前维护规则和可重复验证入口以上文及源码为准。

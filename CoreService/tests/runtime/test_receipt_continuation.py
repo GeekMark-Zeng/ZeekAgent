@@ -80,7 +80,7 @@ async def test_returned_report_rechecks_its_cited_receipts_without_candidate_lis
     monkeypatch.setattr(module, "review_context", AsyncMock(return_value=""))
     monkeypatch.setattr(module, "review_evidence", lambda *args: ([], None))
     monkeypatch.setattr(module, "observed_dependencies", AsyncMock(return_value=(False, [])))
-    monkeypatch.setattr(module, "blocked_commands", AsyncMock(return_value=[]))
+    monkeypatch.setattr(module, "current_blocked_commands", AsyncMock(return_value=[]))
     delegation = SimpleNamespace(
         parent=parent,
         tasks=None,
@@ -99,6 +99,7 @@ async def test_returned_report_rechecks_its_cited_receipts_without_candidate_lis
             "snapshot": snapshot,
             "baseline": snapshot,
             "reports": {},
+            "original_paths": ["file.txt"],
             "changed_paths": [],
             "messages": [],
             "repairs": 0,
