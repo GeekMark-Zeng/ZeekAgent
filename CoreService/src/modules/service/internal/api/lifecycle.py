@@ -19,6 +19,16 @@ class LifecycleGateMiddleware:
             await self.app(scope, receive, send)
             return
         path = scope.get("path", "").rstrip("/")
+        scope_move = (
+            scope.get("method") == "POST"
+            and path.startswith("/api/v1/providers/")
+            and len(path.split("/")) == 6
+            and path.endswith("/scope")
+        )
+        if scope_move:
+            # This handler must acquire its own exclusive maintenance lease before any mutation.
+            await self.app(scope, receive, send)
+            return
         status_read = scope.get("method") in {"GET", "HEAD"} and (
             path in {"/api/v1/health", "/readyz"}
             or (path.startswith("/api/v1/jobs/") and len(path.split("/")) == 5)

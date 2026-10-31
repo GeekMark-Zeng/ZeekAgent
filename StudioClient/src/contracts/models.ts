@@ -352,4 +352,8 @@ export interface Schemas {
   WorkspaceGitChanges: import("./models/WorkspaceGitChanges").WorkspaceGitChanges;
   FileChangeEventPayload: import("./models/FileChangeEventPayload").FileChangeEventPayload;
   FileChangeEvent: import("./models/FileChangeEvent").FileChangeEvent;
+  ProviderScopeTarget: import("./models/ProviderScopeTarget").ProviderScopeTarget;
+  ProviderScopeMigration: import("./models/ProviderScopeMigration").ProviderScopeMigration;
+  ProviderScopePreview: import("./models/ProviderScopePreview").ProviderScopePreview;
+  ProviderScopeMigrationResult: import("./models/ProviderScopeMigrationResult").ProviderScopeMigrationResult;
 }

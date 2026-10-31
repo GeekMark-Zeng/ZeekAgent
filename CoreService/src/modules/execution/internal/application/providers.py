@@ -143,6 +143,11 @@ class ProviderService:
     async def recover(self) -> None:
         async with self.lock:
             await self._recover()
+            from zeekagent.modules.execution.internal.application.provider_scope_migration import (
+                ProviderScopeMigrationService,
+            )
+
+            await ProviderScopeMigrationService(self).recover()
 
     async def _credential_diagnostics(
         self, entry: ProviderFileEntry, workspace_id: str | None

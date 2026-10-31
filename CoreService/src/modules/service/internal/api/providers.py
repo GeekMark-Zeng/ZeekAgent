@@ -13,6 +13,12 @@ from zeekagent.domain.provider_integrations import (
     builtin_integration,
     builtin_integrations,
 )
+from zeekagent.domain.provider_migration import (
+    ProviderScopeMigration,
+    ProviderScopeMigrationResult,
+    ProviderScopePreview,
+    ProviderScopeTarget,
+)
 from zeekagent.domain.providers import (
     ModelDiscover,
     ModelPage,
@@ -24,11 +30,13 @@ from zeekagent.domain.providers import (
 )
 from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.execution.api.model_discovery import ModelDiscovery
+from zeekagent.modules.execution.api.provider_scope_migration import ProviderScopeMigrationService
 from zeekagent.modules.execution.api.provider_tests import ProviderTests
 from zeekagent.modules.execution.api.providers import ProviderService
 from zeekagent.modules.service.internal.api.dependencies import (
     IDEMPOTENT,
     VERSIONED,
+    VERSIONED_IDEMPOTENT,
     IdempotencyKey,
     Paging,
     ResourceVersion,
@@ -156,6 +164,36 @@ async def delete_provider(
 ) -> Response:
     await service.delete(provider_id, version)
     return Response(status_code=204)
+
+
+@router.post(
+    "/providers/{provider_id}/scope-preview",
+    operation_id="previewProviderScopeMigration",
+    response_model=ProviderScopePreview,
+    openapi_extra=VERSIONED,
+)
+async def preview_scope_migration(
+    provider_id: str, body: ProviderScopeTarget, service: Providers, version: ResourceVersion
+) -> ProviderScopePreview:
+    return await ProviderScopeMigrationService(service).preview(provider_id, body, version)
+
+
+@router.post(
+    "/providers/{provider_id}/scope",
+    operation_id="migrateProviderScope",
+    response_model=ProviderScopeMigrationResult,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def migrate_scope(
+    provider_id: str,
+    body: ProviderScopeMigration,
+    service: Providers,
+    version: ResourceVersion,
+    key: IdempotencyKey,
+) -> JSONResponse:
+    return mutation_response(
+        await ProviderScopeMigrationService(service).migrate(provider_id, body, version, key)
+    )
 
 
 @router.get("/providers/{provider_id}/models", operation_id="listProviderModels")

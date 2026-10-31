@@ -7,6 +7,10 @@ reviewed: 2026-10-31
 
 # Implementation
 
+## 2026-10-31 服务商作用域双向迁移
+
+“服务商与模型”增加专用迁移入口、只读预览、阻塞依赖说明和凭据复制确认，支持用户级与项目级双向转换。表单绑定服务端点和源版本，目标变化后旧预览失效；结果不确定时保留原请求，关闭重开仍可续办，成功后失效各作用域候选缓存。接口复用宿主受控 HTTP，不向 renderer 开放网络或密钥。相关回归、生产构建与只读实窗预览通过；没有提交真实凭据迁移，详见[本次验收](../../verification/core-service/provider-scope-migration-2026-10-31.md)。
+
 > Archived document: this page preserves a past design or dated evidence and does not define current behavior. See [current documentation](../../../START_HERE.md).
 
 ## 2026-10-31：侧栏未结束任务不再误报运行中

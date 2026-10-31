@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.92; 352 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.93; 356 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -4556,3 +4556,47 @@ Additional properties: true. Conditional definitions: none.
 | timestamp | yes | `string` | format: "date-time" |
 | type | yes | `"files.changed"` |  |
 | payload | yes | `Schemas["FileChangeEventPayload"]` |  |
+
+## ProviderScopeTarget
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| write_scope | yes | `Schemas["WriteScope"]` |  |
+
+## ProviderScopeMigration
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| write_scope | yes | `Schemas["WriteScope"]` |  |
+| preview_digest | yes | `string` | minLength: 1 |
+| copy_credentials | no | `boolean` | default: false |
+
+## ProviderScopePreview
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| provider_id | yes | `string` |  |
+| source_scope | yes | `Schemas["WriteScope"]` |  |
+| target_scope | yes | `Schemas["WriteScope"]` |  |
+| digest | yes | `string` |  |
+| credential_copies | no | `Array<string>` |  |
+| session_ids | no | `Array<string>` |  |
+| configuration_paths | no | `Array<string>` |  |
+| blockers | no | `Array<string>` |  |
+
+## ProviderScopeMigrationResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| provider | yes | `Schemas["Provider"]` |  |
+| previous_provider_id | yes | `string` |  |
+| updated_session_ids | no | `Array<string>` |  |
+| copied_credential_ids | no | `Array<string>` |  |

@@ -30,9 +30,9 @@ def binding_tree(values: list[Any]) -> Iterator[dict[str, Any]]:
                 pending.extend(children.values())
 
 
-async def check_provider_dependencies(
+async def provider_dependencies(
     catalog: ProviderCatalog, resource: Provider, entry: ProviderFileEntry
-) -> None:
+) -> list[JsonValue]:
     await require_no_workflow_references(catalog.database, "provider", resource.id)
     keys = {resource.id, entry.definition.name}
     if entry.id:
@@ -206,6 +206,13 @@ async def check_provider_dependencies(
                 matches(value) for value in provider.definition.fallback_model_refs
             ):
                 dependencies.append("fallback:" + provider.definition.name)
+    return dependencies
+
+
+async def check_provider_dependencies(
+    catalog: ProviderCatalog, resource: Provider, entry: ProviderFileEntry
+) -> None:
+    dependencies = await provider_dependencies(catalog, resource, entry)
     if dependencies:
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,

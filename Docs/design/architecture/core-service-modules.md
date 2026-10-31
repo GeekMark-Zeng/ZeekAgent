@@ -183,6 +183,8 @@ CoreService/
 
 验证报告的引用存在性通过 [ReportReceiptQueries](../../../CoreService/src/modules/storage/api/report_receipts.py) 查询，实现在 `storage/internal/application/report_receipts.py`。Agent 仅传入当前 Run 和已声明 ID 集合，取得同会话已存在 ID 的子集；不直接查询进程表，不取得其他记录或执行权。Agent 内的 `report_receipt_guard.py` 负责有界引用修正及原报告事实冻结，最终证据是否适用仍由原验证门禁决定。这里没有新增持久字段、服务间 RPC 或数据库版本。
 
+Provider 作用域迁移通过 `execution/api/provider_scope_migration.py` 接收类型化请求；计划、依赖、授权与凭据复制策略属于 `execution`，文件 CAS 与替换属于 `capabilities.files`。新增的 [ConfigurationBatchStore](../../../CoreService/src/modules/storage/api/configuration_batches.py) 在原配置日志内预留和结算多文件写入，[ProviderScopeStore](../../../CoreService/src/modules/storage/api/provider_scope.py) 提供库存读取及凭据、会话、幂等结果的事务发布；对应 SQL 只在 `storage/internal/persistence/`。跨模块结果 DTO `MutationResult` 位于 `domain/mutations.py`，存量事务入口继续重导出同一个类型，没有扩大存储适配白名单。具体调用和恢复规则见[Provider 实现](../../implementation/core-service/provider-runtime.md#作用域迁移与恢复)。
+
 **边界。** 业务规则不会因为一次数据库提交成功就被替代。稳定捕获、Git 和文件应用的实际文件系统操作归能力适配，存储继续拥有持久引用及事务。已有跨原生 Store 与业务表的写入日志继续保留，不宣称它们拥有一个不存在的共同事务。
 
 [Connections](../../../CoreService/src/modules/storage/internal/persistence/connections.py) 持有数据目录实例锁，为业务 SQLAlchemy、LangGraph Saver 和 Store 分别管理连接；三者使用同一个 `zeek.db`，并不共享一个连接或一个通用事务。检查点、Store 业务和回执的跨边界一致性仍依靠既有身份、写入日志与恢复核对。文件字节位于内容寻址存储，数据库保存引用，数据库回滚不会自动回滚项目文件或外部服务。

@@ -110,6 +110,18 @@ export class CoreApi {
       void this.read(operation, options, true).catch(() => {});
     } else this.publish(key, { ...state, loaded: false, error: undefined });
   }
+  invalidateOperation(operation: OperationId) {
+    for (const [key, state] of this.cache) {
+      if (!key.startsWith(`${operation}:`)) continue;
+      const query = this.queries.get(key);
+      if (query) this.invalidate(operation, query.options);
+      else {
+        this.revisions.set(key, (this.revisions.get(key) || 0) + 1);
+        if (this.pending.has(key)) this.dirty.add(key);
+        this.publish(key, { ...state, loaded: false, error: undefined });
+      }
+    }
+  }
   evict(operation: OperationId, options: RequestOptions = {}) {
     const key = this.key(operation, options);
     if (this.queries.has(key)) return;

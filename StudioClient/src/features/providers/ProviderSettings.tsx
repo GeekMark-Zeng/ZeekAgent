@@ -269,6 +269,20 @@ export function ProviderSettings() {
                           .catch((error) => notice(error.message))
                       }
                     />
+                    <Button
+                      icon="sync"
+                      iconOnly={false}
+                      disabled={busy}
+                      onClick={() =>
+                        openAction({
+                          operation: "migrateProviderScope",
+                          options: { path: { provider_id: id } },
+                          onSuccess: (row) => select(text(row.id)),
+                        })
+                      }
+                    >
+                      Change scope
+                    </Button>
                     <OperationMenu
                       groups={["Providers"]}
                       scope={{ provider_id: id }}

@@ -338,3 +338,27 @@
 .context-meter .context-output-reserved {
   background: var(--faint);
 }
+.provider-scope-dialog {
+  width: min(640px, calc(100vw - 48px));
+}
+.provider-scope-dialog li {
+  overflow-wrap: anywhere;
+}
+.provider-scope-dialog li code {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.9em;
+}
+.provider-scope-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.5;
+  margin-top: 12px;
+}
+.provider-scope-consent input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+}

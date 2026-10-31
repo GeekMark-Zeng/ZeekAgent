@@ -100,6 +100,8 @@ export const operationIconPlans = {
   createProvider: ["providers", "create"],
   getProvider: ["providers", "read"],
   patchProvider: ["providers", "edit"],
+  previewProviderScopeMigration: ["providers", "preview"],
+  migrateProviderScope: ["providers", "convert"],
   deleteProvider: ["providers", "delete"],
   listProviderModels: ["models", "list"],
   discoverProviderModels: ["models", "discover"],

@@ -9,7 +9,7 @@ from contextvars import ContextVar
 from typing import Any
 from weakref import WeakValueDictionary
 
-from pydantic import Field, JsonValue
+from pydantic import JsonValue
 from sqlalchemy import Table, insert, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import OperationalError
@@ -17,16 +17,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft, StoredEvent
-from zeekagent.domain.models import StrictModel
+from zeekagent.domain.mutations import MutationResult as MutationResult
 from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
 from zeekagent.modules.storage.internal.persistence import tables as tables
 from zeekagent.modules.storage.internal.persistence.maintenance_gate import MaintenanceGate
-
-
-class MutationResult(StrictModel):
-    status_code: int = Field(ge=200, lt=300)
-    body: dict[str, JsonValue] = Field(default_factory=dict)
-    headers: dict[str, str] = Field(default_factory=dict)
 
 
 def expected_version(if_match: str | None) -> int:

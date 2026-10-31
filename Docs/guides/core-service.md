@@ -9,7 +9,7 @@ Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户 Agent 核心服�
 
 本地网页验证使用 [Playwright SDK／WebView2](../implementation/core-service/browser-sdk.md)，保留明确选择的 WebKit。浏览器专用 MCP 预设已删除，通用 MCP 继续提供；浏览器运行时在构建阶段准备，任务中不安装或绕过隔离。
 
-当前包版本为 **0.1.0rc2**；维护中的 API 契约为 **1.0.0-rc.92**，操作和模型以[当前机器契约](../reference/api/openapi/openapi.json)为准。支持对话、通用工作 Agent、工作流、权限审批、工作区变更快照、记忆、MCP、导出和恢复。执行规则见[唯一执行体系](../design/architecture/agent-execution.md)，候选包的原始验收见[历史发布记录](../archive/history/releases/core-service/rc2.md)。
+当前包版本为 **0.1.0rc2**；维护中的 API 契约为 **1.0.0-rc.93**，操作和模型以[当前机器契约](../reference/api/openapi/openapi.json)为准。支持会话、通用工作 Agent、工作流、权限审批、工作区变更快照、记忆、MCP、导出和恢复。执行规则见[唯一执行体系](../design/architecture/agent-execution.md)，候选包的原始验收见[历史发布记录](../archive/history/releases/core-service/rc2.md)。
 
 应用尚未正式发布，仅支持数据库格式 `current-10`，没有旧格式升级链。格式不匹配时拒绝启动，不自动转换或删除文件；需要全新环境时明确选择空数据目录。过去的清理操作见[历史清理说明](../archive/history/core-service/features/pre-release-cleanup.md)。
 

@@ -14,6 +14,7 @@ import { DraftSessionCreation } from "../conversation/draft-session";
 import { ProviderEditorDialog } from "../providers/ProviderEditorDialog";
 import { ProviderEditDialog } from "../providers/ProviderEditDialog";
 import { ProviderDeleteDialog } from "../providers/ProviderDeleteDialog";
+import { ProviderScopeDialog } from "../providers/ProviderScopeDialog";
 import { SchemaFields } from "./SchemaFields";
 import { DataView } from "./DataView";
 import { OperationResult } from "./OperationResult";
@@ -34,6 +35,11 @@ export function ActionDialog() {
   const { dialog } = useClient();
   if (dialog?.operation === "searchMessages")
     return <ConversationSearchDialog />;
+  if (
+    dialog?.operation === "migrateProviderScope" &&
+    dialog.options?.path?.provider_id
+  )
+    return <ProviderScopeDialog key={dialog.options.path.provider_id} />;
   if (
     dialog?.operation === "patchProvider" &&
     dialog.options?.path?.provider_id &&

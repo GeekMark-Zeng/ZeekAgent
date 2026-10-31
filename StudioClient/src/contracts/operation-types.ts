@@ -169,5 +169,7 @@ export interface Operations {
   getRunChangeDiff: { path: { "run_id": string }; query: { "path": string; "revision"?: (string | null) }; body: never; response: Schemas["FileChangePreview"] };
   getSessionFileChanges: { path: { "session_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: (Schemas["RunChanges"] | null) };
   streamWorkspaceFileEvents: { path: { "workspace_id": string }; query: {  }; body: never; response: unknown };
+  previewProviderScopeMigration: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeTarget"]; response: Schemas["ProviderScopePreview"] };
+  migrateProviderScope: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeMigration"]; response: Schemas["ProviderScopeMigrationResult"] };
 }
 export type OperationId = keyof Operations;
