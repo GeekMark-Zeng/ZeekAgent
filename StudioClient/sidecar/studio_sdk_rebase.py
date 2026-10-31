@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 from filelock import FileLock
-from zeekagent.modules.capabilities.processes.api.package_installation import require_plain_ancestors
+from zeekagent.modules.capabilities.files.api.package_installation import require_plain_ancestors
 from zeekagent.modules.capabilities.models.api.sdk_environments import SDKEnvironments, SDKRuntimePlan
 
 
