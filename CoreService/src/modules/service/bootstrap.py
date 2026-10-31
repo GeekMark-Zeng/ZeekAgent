@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from functools import partial
 
 import httpx
 import httpx2
@@ -138,6 +139,7 @@ from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.connections import Connections
 from zeekagent.modules.storage.api.event_log import EventLog
 from zeekagent.modules.storage.api.jobs import JobService
+from zeekagent.modules.storage.api.semantic_index import SemanticIndexBackend
 from zeekagent.modules.storage.api.transactions import Transaction
 
 
@@ -276,6 +278,10 @@ def create_app(
                     transport=model_transport,
                 ),
                 capacity,
+                storage=SemanticIndexBackend(connections.business, settings.data_dir / "zeek.db"),
+                read_model_documents=partial(
+                    ModelResolver(connections.business, settings).documents, None
+                ),
             )
             app.state.runs = RunService(
                 connections.business,

@@ -14,9 +14,10 @@ from zeekagent.domain.models import MemorySettings
 from zeekagent.domain.providers import Provider
 from zeekagent.domain.runs import Usage
 from zeekagent.domain.serialization import content_digest
+from zeekagent.modules.capabilities.files.api.files import ConfigurationDocument
 from zeekagent.modules.capabilities.models.api.embeddings import EmbeddingFactory
 from zeekagent.modules.contracts.api.provider_identity import provider_id
-from zeekagent.modules.execution.api.model_selection import ModelResolver, select_provider
+from zeekagent.modules.execution.api.model_selection import select_provider
 from zeekagent.modules.execution.api.providers import ProviderService
 from zeekagent.modules.storage.api.semantic_index import SemanticIndexBackend
 
@@ -74,6 +75,11 @@ class SemanticMemoryIndex:
         settings: AppSettings,
         factory: EmbeddingFactory,
         capacity: asyncio.Semaphore,
+        *,
+        storage: SemanticIndexBackend,
+        read_model_documents: Callable[
+            [], Awaitable[tuple[ConfigurationDocument, ConfigurationDocument]]
+        ],
     ) -> None:
         self.providers, self.settings, self.factory, self.capacity = (
             providers,
@@ -82,12 +88,11 @@ class SemanticMemoryIndex:
             capacity,
         )
         self.lock = asyncio.Lock()
-        self.storage = SemanticIndexBackend(providers.database, settings.data_dir / "zeek.db")
+        self.storage = storage
+        self._read_model_documents = read_model_documents
 
     async def selected(self) -> Provider | None:
-        user, workspace = await ModelResolver(self.providers.database, self.settings).documents(
-            None
-        )
+        user, workspace = await self._read_model_documents()
         raw = user.settings.get("memory", {})
         if not isinstance(raw, dict):
             raise ServiceError(ErrorCode.INVALID_REQUEST, "Memory settings must be an object.", 422)
