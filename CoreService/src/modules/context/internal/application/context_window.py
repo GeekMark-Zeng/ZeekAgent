@@ -16,7 +16,6 @@ from zeekagent.domain.runs import RunConfiguration
 from zeekagent.modules.context.internal.runtime.context import ContextAssembler
 from zeekagent.modules.context.internal.runtime.context_groups import growth_samples
 from zeekagent.modules.context.internal.runtime.context_plan import context_pressure
-from zeekagent.modules.context.internal.runtime.context_records import context_records
 from zeekagent.modules.context.internal.runtime.context_summary_index import project_summary_index
 from zeekagent.modules.context.internal.runtime.native_history import restore_native_history
 from zeekagent.modules.context.internal.runtime.settled_history import (
@@ -33,6 +32,7 @@ from zeekagent.modules.execution.api.write_history import (
     project_write_history,
 )
 from zeekagent.modules.storage.api.artifacts import ArtifactService
+from zeekagent.modules.storage.api.context_records import context_records
 from zeekagent.modules.storage.api.context_tables import contexts
 from zeekagent.modules.storage.api.conversation_tables import turns
 from zeekagent.modules.storage.api.execution_repository import nested_invocation_ids
@@ -192,7 +192,7 @@ class SessionContextWindowService:
                     and configuration.execution_scope_id is None
                 ):
                     records, settled = await completed_history_inputs(
-                        self.database, session_id, epoch, row["turn_id"]
+                        self.artifacts.history, session_id, epoch, row["turn_id"]
                     )
                     messages, _ = await project_settled_history(
                         messages,

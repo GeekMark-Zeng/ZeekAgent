@@ -14,6 +14,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.modules.contracts.api.blob_identity import content_digest
+from zeekagent.modules.storage.internal.application.context_history import ContextHistoryQueries
 from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
 from zeekagent.modules.storage.internal.persistence.blobs import BlobStore
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
@@ -78,6 +79,7 @@ def display_filename(value: str | None) -> str | None:
 class ArtifactService:
     def __init__(self, database: Database, settings: AppSettings) -> None:
         self.database = database
+        self.history = ContextHistoryQueries(database)
         self.blobs = BlobStore(
             settings.data_dir,
             max(
@@ -165,6 +167,13 @@ class ArtifactService:
         if value is None:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Artifact not found.", 404)
         return Artifact.model_validate(value)
+
+    async def metadata_many(self, identifiers: set[str]) -> dict[str, Artifact]:
+        async with self.database.engine.connect() as connection:
+            rows = await connection.scalars(
+                select(artifacts.c.snapshot_json).where(artifacts.c.id.in_(identifiers))
+            )
+            return {item["id"]: Artifact.model_validate(item) for item in rows}
 
     async def publish_generated(
         self,

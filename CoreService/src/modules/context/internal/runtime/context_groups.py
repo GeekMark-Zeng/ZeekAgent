@@ -11,8 +11,8 @@ from zeekagent.modules.context.internal.runtime.context_partition import (
     ContextGroup,
     protected_message,
 )
-from zeekagent.modules.context.internal.runtime.context_records import ContextRecord
 from zeekagent.modules.contracts.api.context_limits import estimate_input
+from zeekagent.modules.storage.api.context_records import ContextRecord
 
 
 def native_groups(messages: list[AnyMessage]) -> list[list[AnyMessage]]:

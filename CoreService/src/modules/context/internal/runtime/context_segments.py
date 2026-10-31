@@ -13,10 +13,7 @@ from zeekagent.domain.serialization import canonical_json, content_digest, sha25
 from zeekagent.modules.context.internal.application.context_artifacts import (
     publish_context_artifact,
 )
-from zeekagent.modules.context.internal.application.context_summaries import (
-    load_summary,
-    register_summary,
-)
+from zeekagent.modules.context.internal.application.context_summaries import load_summary
 from zeekagent.modules.context.internal.runtime.native_summary import (
     NativeSummary,
     combine_summaries,
@@ -26,6 +23,7 @@ from zeekagent.modules.context.internal.runtime.summary_runner import SummaryRun
 from zeekagent.modules.contracts.api.context_limits import estimate_input
 from zeekagent.modules.contracts.api.summary_chunks import pack_summary_fragments, token_fragments
 from zeekagent.modules.storage.api.artifacts import ArtifactService
+from zeekagent.modules.storage.api.context_summaries import register_summary
 
 
 class ContextSegments:

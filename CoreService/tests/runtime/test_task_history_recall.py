@@ -20,12 +20,12 @@ from zeekagent.modules.agent.internal.application.development_routing import rou
 from zeekagent.modules.context.internal.application.context_artifacts import (
     publish_context_artifact,
 )
-from zeekagent.modules.context.internal.application.context_summaries import register_summary
 from zeekagent.modules.context.internal.runtime.context import ContextAssembler
 from zeekagent.modules.context.internal.runtime.task_history_context import TaskHistoryContext
 from zeekagent.modules.execution.internal.application.resources import ResourceService
 from zeekagent.modules.execution.internal.runtime.artifact_tools import read_artifact
 from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
+from zeekagent.modules.storage.api.context_summaries import register_summary
 from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
 from zeekagent.modules.storage.internal.application.history import HistoryService
 from zeekagent.modules.storage.internal.persistence.development_repository import get_development

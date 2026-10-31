@@ -9,13 +9,12 @@ from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.context.internal.runtime.context_records import (
-    ContextRecord,
-    context_records,
-)
 from zeekagent.modules.context.internal.runtime.summary_restore import restore_summary_history
 from zeekagent.modules.execution.api.model_observer import ModelObserver
 from zeekagent.modules.storage.api.artifacts import ArtifactService
+from zeekagent.modules.storage.api.context_records import (
+    ContextRecord,
+)
 
 
 async def restore_summary_sources(
@@ -28,8 +27,7 @@ async def restore_summary_sources(
     records: Mapping[str, ContextRecord] | None = None,
 ) -> list[AnyMessage]:
     if context_epoch is not None and records is None:
-        async with artifacts.database.engine.connect() as connection:
-            records = await context_records(connection, session_id, context_epoch)
+        records = await artifacts.history.records(session_id, context_epoch)
     projected: list[AnyMessage] = []
     for message in messages:
         identifier = message.additional_kwargs.get("zeek_summary_artifact")

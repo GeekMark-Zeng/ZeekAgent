@@ -102,6 +102,8 @@ CoreService/
 
 **边界。** 上下文收到 `MemoryReadView`，不能通过该对象修改记忆或取得数据库。记忆注入的运行信息由 `RunContextReader` 提供；摘要执行接收明确列出的依赖，不再接收整个 `RunDriver`。召回事实不能变成授权，压缩摘要不能替代操作回执。部分旧上下文持久化适配仍在下文登记范围内。
 
+原生历史、已结束轮次、摘要恢复和压缩来源复核使用 `storage/api/context_history.py` 的范围化查询。精确历史身份和版本读取位于 `storage`，摘要登记及候选读取通过 `storage/api/context_summaries.py` 保留原子操作；摘要内容、来源适用性、压缩策略和消息投影仍属于 `context`。产物行数投影通过 `ArtifactService.metadata_many` 批量读取类型化元数据，不在 Agent 业务中查询产物表。
+
 **独立验证。** 检查压缩前后需求及来源保留、最新作用域读取、窗口一致性、旧任务恢复，以及摘要调用期间的权限、取消和有限重试。
 
 ### 长期记忆
@@ -340,9 +342,9 @@ flowchart TD
 
 能力子模块使用明确的单向公开接口依赖：`models → files / processes`，`browser → files / processes`，`mcp → processes / web`，`files → processes`，`processes → web`，`web` 不依赖其他能力。命令输出捕获和包准备位于 `files`；协议无关的 stdio 位于 `processes/api/native_stdio.py`，浏览器和 MCP 分别使用。`module-boundaries.toml` 的 `capabilities` 表单独声明这些依赖；边界检查同时核对顶层和能力子模块的运行时环。调用方仍使用公开接口，不能把模块边界当作运行时授权。
 
-当前仍登记 210 个 SQL／原生 Store／事务适配文件，精确访问项列在 [storage-adapters.json](../../../CoreService/storage-adapters.json)。这些文件属于各模块内部的存量适配实现；表定义、连接和提交基础设施已经归到 `storage`，但不能据此宣称所有 SQL 已从业务文件抽离。
+当前仍登记 203 个 SQL／原生 Store／事务适配文件，精确访问项列在 [storage-adapters.json](../../../CoreService/storage-adapters.json)。这些文件属于各模块内部的存量适配实现；表定义、连接和提交基础设施已经归到 `storage`，但不能据此宣称所有 SQL 已从业务文件抽离。
 
-当前清单按模块分别为 `agent` 90、`execution` 66、`service` 34、`context` 16、`memory` 4 个文件。该数量是源码导入适配项，不是表数、数据库连接数或独立仓储数；应随清单和代码变化重新统计，不作为允许新增直接 SQL 的额度。
+当前清单按模块分别为 `agent` 89、`execution` 66、`service` 34、`context` 10、`memory` 4 个文件。该数量是源码导入适配项，不是表数、数据库连接数或独立仓储数；应随清单和代码变化重新统计，不作为允许新增直接 SQL 的额度。
 
 保留这些访问是为了不把既有原子操作、锁顺序、Store 对账或回执前提拆散。后续修改这些适配时按完整业务操作提取仓储接口，并同步缩减清单；新增模块或新增直接存储导入会被边界检查拒绝。新增业务间通信仍使用窄类型接口，不能把清单当成任意传递数据库或扩大权限的依据。这是原方案“全部通过窄仓储访问”目标仍需逐链路完成的部分。
 

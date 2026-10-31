@@ -11,7 +11,7 @@ from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import canonical_json
-from zeekagent.modules.context.internal.runtime.context_records import ContextRecord
+from zeekagent.modules.storage.api.context_records import ContextRecord
 
 
 def quoted_history_profile(configuration: RunConfiguration) -> ModelProfile:

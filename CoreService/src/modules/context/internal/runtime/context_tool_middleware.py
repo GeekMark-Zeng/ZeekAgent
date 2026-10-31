@@ -71,7 +71,7 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
 
             records, settled = await completed_history_inputs(
-                self.artifacts.database, self.run.session_id, self.context_epoch, self.run.turn_id
+                self.artifacts.history, self.run.session_id, self.context_epoch, self.run.turn_id
             )
 
             async def archive(text: str) -> str:

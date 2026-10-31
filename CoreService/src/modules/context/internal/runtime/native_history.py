@@ -5,7 +5,6 @@ from typing import cast
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 from pydantic import JsonValue
-from sqlalchemy import select
 
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -13,12 +12,10 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.context.internal.runtime.context_groups import native_groups
-from zeekagent.modules.context.internal.runtime.context_records import (
-    ContextRecord,
-    hydrate_records,
-)
 from zeekagent.modules.storage.api.artifacts import ArtifactService
-from zeekagent.modules.storage.api.execution_tables import attempts
+from zeekagent.modules.storage.api.context_records import (
+    ContextRecord,
+)
 
 
 async def restore_native_history(
@@ -76,25 +73,14 @@ async def restore_native_history(
     }
     originals = {
         item.id: item
-        for item in await hydrate_records(
-            artifacts.database,
+        for item in await artifacts.history.hydrate(
             [records[key] for key in missing if key in records],
             artifacts.blobs.max_bytes,
         )
     }
-    async with artifacts.database.engine.connect() as connection:
-        models: dict[str, str | None] = {
-            identifier: model_ref
-            for identifier, model_ref in (
-                await connection.execute(
-                    select(attempts.c.id, attempts.c.snapshot_json["model_ref"].as_string()).where(
-                        attempts.c.id.in_(
-                            [item.attempt_id for item in originals.values() if item.attempt_id]
-                        )
-                    )
-                )
-            ).all()
-        }
+    models = await artifacts.history.attempt_models(
+        item.attempt_id for item in originals.values() if item.attempt_id
+    )
     projected: list[AnyMessage] = []
     restored = quoted = 0
     for group in native_groups(messages):

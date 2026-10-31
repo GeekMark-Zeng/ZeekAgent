@@ -5,14 +5,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
-
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import Run
 from zeekagent.modules.contracts.api.line_stats import MAX_MATCHES as MAX_MATCHES
 from zeekagent.modules.contracts.api.line_stats import count_lines as count_lines
 from zeekagent.modules.contracts.api.line_stats import text_lines as text_lines
-from zeekagent.modules.storage.api.artifact_tables import artifacts
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.blobs import BlobStore
 
@@ -43,13 +40,12 @@ async def enrich_files(
     if not pending:
         return files
     pending_ids = {id(item) for item in pending}
-    async with service.database.engine.connect() as connection:
-        rows = await connection.scalars(
-            select(artifacts.c.snapshot_json).where(
-                artifacts.c.id.in_(identifiers - {None}),
-            )
-        )
-        metadata = {item["id"]: item for item in rows}
+    metadata = {
+        identifier: item.model_dump(mode="json")
+        for identifier, item in (
+            await service.metadata_many({item for item in identifiers if isinstance(item, str)})
+        ).items()
+    }
 
     def render() -> list[dict[str, Any]]:
         result = []
@@ -61,7 +57,8 @@ async def enrich_files(
             sides: list[tuple[str, int] | None] = []
             for side in ("before", "after"):
                 absent = item.get("kind") == ("add" if side == "before" else "delete")
-                meta = metadata.get(item.get(f"{side}_artifact_id"))
+                identifier = item.get(f"{side}_artifact_id")
+                meta = metadata.get(identifier) if isinstance(identifier, str) else None
                 if absent:
                     sides.append(None)
                 elif (

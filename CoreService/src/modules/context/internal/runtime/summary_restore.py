@@ -3,18 +3,11 @@
 from typing import Any
 
 from langchain_core.messages import HumanMessage
-from sqlalchemy import select
 
-from zeekagent.domain.context_summaries import ContextSummaryRecord
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import canonical_json, content_digest
-from zeekagent.modules.context.internal.runtime.context_records import (
-    context_records,
-    hydrate_records,
-)
 from zeekagent.modules.storage.api.artifacts import ArtifactService
-from zeekagent.modules.storage.api.summary_tables import context_summaries
 
 
 async def restore_summary_history(
@@ -26,27 +19,18 @@ async def restore_summary_history(
 ) -> tuple[HumanMessage, list[ContextSource]]:
     marker = message.additional_kwargs
     identifier = marker["zeek_summary_artifact"]
-    async with artifacts.database.engine.connect() as connection:
-        value = await connection.scalar(
-            select(context_summaries.c.snapshot_json).where(
-                context_summaries.c.artifact_id == identifier,
-                context_summaries.c.session_id == session_id,
-                context_summaries.c.context_epoch == context_epoch,
-            )
-        )
-        if value is not None:
-            sources = ContextSummaryRecord.model_validate(value).sources
-        elif (
-            marker.get("zeek_summary_session") == session_id
-            and marker.get("zeek_summary_epoch") == context_epoch
-        ):
-            sources = [
-                ContextSource.model_validate(item)
-                for item in marker.get("zeek_summary_sources", [])
-            ]
-        else:
-            sources = []
-        records = await context_records(connection, session_id, context_epoch)
+    record, records = await artifacts.history.summary_inputs(identifier, session_id, context_epoch)
+    if record is not None:
+        sources = record.sources
+    elif (
+        marker.get("zeek_summary_session") == session_id
+        and marker.get("zeek_summary_epoch") == context_epoch
+    ):
+        sources = [
+            ContextSource.model_validate(item) for item in marker.get("zeek_summary_sources", [])
+        ]
+    else:
+        sources = []
     if not sources or any(
         source.id not in records
         or (records[source.id].version, records[source.id].content_digest)
@@ -58,8 +42,7 @@ async def restore_summary_history(
             "The unavailable summary has no matching original history in this scope.",
             409,
         )
-    originals = await hydrate_records(
-        artifacts.database,
+    originals = await artifacts.history.hydrate(
         [records[source.id] for source in sources],
         artifacts.blobs.max_bytes,
     )

@@ -3,18 +3,15 @@
 from collections.abc import Mapping
 
 from langchain_core.messages import AnyMessage
-from sqlalchemy import select
 
-from zeekagent.domain.context_summaries import ContextSummaryRecord
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.modules.context.internal.application.context_summaries import load_summary
-from zeekagent.modules.context.internal.runtime.context_records import ContextRecord
 from zeekagent.modules.execution.api.model_observer import ModelObserver
 from zeekagent.modules.storage.api.artifacts import ArtifactService
-from zeekagent.modules.storage.api.summary_tables import context_summaries
+from zeekagent.modules.storage.api.context_records import ContextRecord
 
 
 def supports_live_compression(configuration: RunConfiguration) -> bool:
@@ -45,21 +42,11 @@ async def adopt_manual_summary(
             "manual_summary_unavailable",
         }
     ]
-    async with artifacts.database.engine.connect() as connection:
-        raw = await connection.scalar(
-            select(context_summaries.c.snapshot_json)
-            .where(
-                context_summaries.c.session_id == run.session_id,
-                context_summaries.c.context_epoch == configuration.context_epoch,
-                context_summaries.c.kind == "manual",
-                context_summaries.c.active.is_(True),
-            )
-            .order_by(context_summaries.c.created_at.desc())
-            .limit(1)
-        )
-    if raw is None:
+    record = await artifacts.history.active_manual_summary(
+        run.session_id, configuration.context_epoch
+    )
+    if record is None:
         return messages
-    record = ContextSummaryRecord.model_validate(raw)
     if any(
         item.additional_kwargs.get("zeek_summary_artifact") == record.artifact_id
         for item in messages

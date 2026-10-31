@@ -45,7 +45,7 @@ def test_incomplete_tools_and_unresolved_errors_are_not_selected_for_summary():
     from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
     from zeekagent.modules.context.internal.runtime.context_groups import identify_groups
-    from zeekagent.modules.context.internal.runtime.context_records import ContextRecord
+    from zeekagent.modules.storage.api.context_records import ContextRecord
 
     messages = [
         HumanMessage(content="Preserve the keyboard controls.", id="user"),

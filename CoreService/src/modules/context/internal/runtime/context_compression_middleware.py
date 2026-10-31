@@ -22,7 +22,6 @@ from zeekagent.modules.context.internal.runtime.context_groups import (
     observed_summary_ratio,
 )
 from zeekagent.modules.context.internal.runtime.context_partition import partition_context
-from zeekagent.modules.context.internal.runtime.context_records import context_records
 from zeekagent.modules.context.internal.runtime.context_segments import ContextSegments
 from zeekagent.modules.context.internal.runtime.context_state_update import replace_model_context
 from zeekagent.modules.context.internal.runtime.context_summary_index import project_summary_index
@@ -41,7 +40,6 @@ from zeekagent.modules.execution.api.model_observer import ModelObserver
 from zeekagent.modules.execution.api.policy import SteeringBoundary
 from zeekagent.modules.execution.api.reasoning_projection import stateless_reasoning_projection
 from zeekagent.modules.storage.api.artifacts import ArtifactService
-from zeekagent.modules.storage.api.task_constraints import read_scope, scope_id
 
 
 class CompressionState(AgentState[Any]):
@@ -129,12 +127,9 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
             [[request.system_message] if request.system_message is not None else []],
             {"tools": request.tools, "response_format": response_schema(request.response_format)},
         ).total
-        async with self.artifacts.database.engine.connect() as connection:
-            records = await context_records(
-                connection, self.run.session_id, self.configuration.context_epoch
-            )
-            scope = await read_scope(connection, scope_id(self.run))
-        scope_version = (scope.sequence, scope.revision) if scope else None
+        records, scope_version = await self.artifacts.history.compression_inputs(
+            self.run, self.configuration.context_epoch
+        )
         messages = await restore_summary_sources(
             list(messages),
             artifacts=self.artifacts,
@@ -179,14 +174,10 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
         )
 
         async def verify_sources(sources: list[ContextSource]) -> None:
-            async with self.artifacts.database.engine.connect() as connection:
-                current = await context_records(
-                    connection, self.run.session_id, self.configuration.context_epoch
-                )
-                live_scope = await read_scope(connection, scope_id(self.run))
-            if (
-                (live_scope.sequence, live_scope.revision) if live_scope else None
-            ) != scope_version:
+            current, live_scope_version = await self.artifacts.history.compression_inputs(
+                self.run, self.configuration.context_epoch
+            )
+            if live_scope_version != scope_version:
                 raise SteeringBoundary()
             if any(
                 source.id not in current

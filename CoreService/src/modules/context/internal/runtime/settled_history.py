@@ -12,30 +12,19 @@ from langchain_core.messages import (
     messages_to_dict,
 )
 from pydantic import JsonValue
-from sqlalchemy import select
 
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.context.internal.runtime.context_groups import native_groups
-from zeekagent.modules.context.internal.runtime.context_records import (
+from zeekagent.modules.storage.api.context_history import ContextHistoryQueries
+from zeekagent.modules.storage.api.context_records import (
     ContextRecord,
-    context_records,
 )
-from zeekagent.modules.storage.api.run_tables import runs
-from zeekagent.modules.storage.api.transactions import Database
 
 
 async def completed_history_inputs(
-    database: Database, session_id: str, context_epoch: int, current_turn_id: str
+    history: ContextHistoryQueries, session_id: str, context_epoch: int, current_turn_id: str
 ) -> tuple[dict[str, ContextRecord], set[str]]:
-    async with database.engine.connect() as connection:
-        records = await context_records(connection, session_id, context_epoch)
-        states: dict[str, set[str]] = {}
-        for turn, status in await connection.execute(
-            select(runs.c.turn_id, runs.c.status).where(
-                runs.c.session_id == session_id, runs.c.turn_id != current_turn_id
-            )
-        ):
-            states.setdefault(turn, set()).add(status)
+    records, states = await history.completed_inputs(session_id, context_epoch, current_turn_id)
     return records, {turn for turn, values in states.items() if values == {"succeeded"}}
 
 

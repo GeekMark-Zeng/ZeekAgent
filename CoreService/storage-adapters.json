@@ -46,10 +46,6 @@
       "zeekagent.modules.storage.api.tables:service_meta",
       "zeekagent.modules.storage.api.transactions:Database,Transaction"
     ],
-    "modules/agent/internal/application/delivery_line_stats.py": [
-      "sqlalchemy:select",
-      "zeekagent.modules.storage.api.artifact_tables:artifacts"
-    ],
     "modules/agent/internal/application/development_candidates.py": [
       "sqlalchemy.ext.asyncio:AsyncConnection",
       "sqlalchemy:Integer,String,column,func,literal_column,table",
@@ -522,12 +518,6 @@
       "zeekagent.modules.storage.api.conversation_tables:sessions",
       "zeekagent.modules.storage.api.transactions:Database,MutationResult,Transaction"
     ],
-    "modules/context/internal/application/context_summaries.py": [
-      "sqlalchemy.dialects.sqlite:insert",
-      "sqlalchemy:literal,select",
-      "zeekagent.modules.storage.api.summary_tables:context_summaries",
-      "zeekagent.modules.storage.api.transactions:Database"
-    ],
     "modules/context/internal/application/context_window.py": [
       "sqlalchemy:exists,func,select",
       "zeekagent.modules.storage.api.context_tables:contexts",
@@ -555,24 +545,11 @@
       "sqlalchemy:func,select",
       "zeekagent.modules.storage.api.transactions:Database"
     ],
-    "modules/context/internal/runtime/context_records.py": [
-      "sqlalchemy.ext.asyncio:AsyncConnection",
-      "sqlalchemy:LargeBinary,cast,func,select",
-      "zeekagent.modules.storage.api.transactions:Database"
-    ],
     "modules/context/internal/runtime/history_preflight.py": [
       "sqlalchemy:LargeBinary,cast,func,select"
     ],
-    "modules/context/internal/runtime/live_compression.py": [
-      "sqlalchemy:select",
-      "zeekagent.modules.storage.api.summary_tables:context_summaries"
-    ],
     "modules/context/internal/runtime/manual_summary.py": [
       "zeekagent.modules.storage.api.transactions:Database"
-    ],
-    "modules/context/internal/runtime/native_history.py": [
-      "sqlalchemy:select",
-      "zeekagent.modules.storage.api.execution_tables:attempts"
     ],
     "modules/context/internal/runtime/run_delivery_context.py": [
       "sqlalchemy:exists,func,select",
@@ -582,15 +559,6 @@
       "zeekagent.modules.storage.api.execution_tables:invocations",
       "zeekagent.modules.storage.api.operation_tables:operations",
       "zeekagent.modules.storage.api.transactions:Database"
-    ],
-    "modules/context/internal/runtime/settled_history.py": [
-      "sqlalchemy:select",
-      "zeekagent.modules.storage.api.run_tables:runs",
-      "zeekagent.modules.storage.api.transactions:Database"
-    ],
-    "modules/context/internal/runtime/summary_restore.py": [
-      "sqlalchemy:select",
-      "zeekagent.modules.storage.api.summary_tables:context_summaries"
     ],
     "modules/execution/internal/application/approvals.py": [
       "sqlalchemy:insert,select",

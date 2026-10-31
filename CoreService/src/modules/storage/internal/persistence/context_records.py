@@ -9,9 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import Message
 from zeekagent.modules.contracts.api.context_limits import ContextProjectionLimit
-from zeekagent.modules.storage.api import conversation_tables as history
-from zeekagent.modules.storage.api.history_queries import message_view
-from zeekagent.modules.storage.api.transactions import Database
+from zeekagent.modules.storage.internal.persistence import conversation_tables as history
+from zeekagent.modules.storage.internal.persistence.history_queries import message_view
+from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
 @dataclass(frozen=True)

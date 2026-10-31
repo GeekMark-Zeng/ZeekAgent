@@ -9,11 +9,9 @@ from langchain_core.messages import AnyMessage, BaseMessage, HumanMessage
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import Run, RunConfiguration
-from zeekagent.modules.context.internal.application.context_summaries import (
-    load_summary,
-    summary_candidates,
-)
+from zeekagent.modules.context.internal.application.context_summaries import load_summary
 from zeekagent.modules.storage.api.artifacts import ArtifactService
+from zeekagent.modules.storage.api.context_summaries import summary_candidates
 
 
 @dataclass(frozen=True)

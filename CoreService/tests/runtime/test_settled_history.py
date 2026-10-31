@@ -7,8 +7,8 @@ from langchain_core.messages import HumanMessage
 
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_review_read_context import read_exchange
-from zeekagent.modules.context.internal.runtime.context_records import ContextRecord
 from zeekagent.modules.context.internal.runtime.settled_history import project_settled_history
+from zeekagent.modules.storage.api.context_records import ContextRecord
 
 
 @pytest.mark.parametrize(
