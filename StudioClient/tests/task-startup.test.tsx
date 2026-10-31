@@ -67,6 +67,15 @@ it.each([
     "Analyzing task requirements...",
   ],
   [
+    {
+      phases: [
+        { phase: "intent", generation: 1, status: "started" },
+        { phase: "context", generation: 1, status: "completed" },
+      ],
+    },
+    "Analyzing task requirements...",
+  ],
+  [
     { phases: [{ phase: "execute", generation: 1, status: "started" }] },
     "Preparing the first execution step...",
   ],

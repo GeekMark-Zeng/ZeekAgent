@@ -454,6 +454,7 @@ class RunService:
                 .join(history.turns, history.turns.c.id == tables.runs.c.turn_id)
                 .where(
                     tables.runs.c.status == "queued",
+                    tables.runs.c.id.not_in(excluded_run_ids),
                     history.sessions.c.active_run_id.is_(None),
                     history.sessions.c.archived_at.is_(None),
                     ~older_pending,

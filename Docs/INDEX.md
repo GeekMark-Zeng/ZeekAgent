@@ -24,7 +24,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-10-30 | bc8d7b437192 |
-| [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-10-31 | 1a86a8f08c0a |
+| [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-10-31 | 178cd46faac9 |
 | [当前客户端架构](design/architecture/studio-client.md) | current | 2026-10-28 | 9005745939c8 |
 | [当前系统架构](design/architecture/system.md) | current | 2026-10-31 | 243b3dca13d9 |
 | [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-10-31 | 693c102d96ab |
@@ -50,7 +50,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-10-31 | 83127d561825 |
-| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-31 | 03214bf4feef |
+| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-31 | eed091757296 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-31 | a15aa92bf3d1 |
 | [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-31 | 62e5e7304150 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-31 | 26944d213423 |
@@ -60,14 +60,14 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-31 | d0377365a77a |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-31 | 97368d146cb0 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-10-31 | 5e755af79084 |
-| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-31 | f24159596994 |
+| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-31 | 9173fbdb62de |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-28 | 4e0de6a37c7a |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-10-31 | be65eb3f28f7 |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-31 | ce2b09c76e8f |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-31 | 1afbdc94bf02 |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-31 | bd0e88e6e40e |
 | [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-10-31 | 59a76ce51699 |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 4eb2eb97e123 |
-| [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-31 | 544801fca0a5 |
+| [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-31 | b1b6cf1c6e77 |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-10-31 | 66f683f06905 |
 | [自动任务归属与极低置信度确认](implementation/core-service/task-relationship-routing.md) | current | 2026-10-31 | 2e14dde0927e |
 | [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-10-31 | a1fe09b28198 |

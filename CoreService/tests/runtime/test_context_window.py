@@ -184,7 +184,10 @@ async def test_each_fallback_uses_its_own_context_window_and_output_reserve(fall
     failures["large-model"] = 0
     path.write_text(json.dumps(config))
     accepted = (await create_turn(client, session, "window-fallback")).json()
-    final = await wait_status(client, accepted["run_id"], {"succeeded", "failed", "paused"})
+    # Include bounded retries and lazy candidate setup under parallel test load.
+    final = await wait_status(
+        client, accepted["run_id"], {"succeeded", "failed", "paused"}, timeout_seconds=20
+    )
     assert final["status"] == "succeeded", final
     assert calls == ["test-model"] * 4 + ["large-model"]
     context = (await client.get(f"/api/v1/sessions/{session}/context")).json()

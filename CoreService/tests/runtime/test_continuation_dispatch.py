@@ -16,6 +16,20 @@ from zeekagent.modules.storage.internal.persistence.operation_tables import oper
 from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
 
 
+async def test_claim_excludes_live_worker_ids_from_regular_queue(execution):
+    runs, _, session, *_ = execution
+    excluded = await accept(runs, session, "still-owned")
+    other = await ResourceService(runs.database).create_session(
+        SessionCreate(workspace_id=None, execution_mode="trusted_local"), "next-session"
+    )
+    available = await accept(runs, other.body["id"], "available")
+
+    claimed = await runs.claim("second-worker", excluded_run_ids=(excluded.id,))
+    assert claimed.id == available.id
+    assert (await runs.get(excluded.id)).status == "queued"
+    assert (await runs.claim("first-worker")).id == excluded.id
+
+
 @pytest.mark.parametrize("condition", ["unknown_effect", "copy_not_ready"])
 async def test_unavailable_continuation_does_not_block_other_sessions(
     execution, tmp_path, monkeypatch, condition

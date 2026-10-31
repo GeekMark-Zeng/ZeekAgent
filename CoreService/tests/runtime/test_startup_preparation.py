@@ -1,0 +1,228 @@
+"""Startup preparation overlaps pure analysis without moving scope admission outside the graph."""
+
+import asyncio
+from pathlib import Path
+
+from sqlalchemy import select
+
+from tests.integrations.test_models import chat_stream
+from tests.runtime.test_delegation import transport
+from tests.runtime.test_driver import execution as execution
+from tests.runtime.test_file_mutations import services
+from tests.runtime.test_file_tools import tool_stream, workspace_session
+from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_run_continuation import continuation
+from tests.runtime.test_task_constraint_lifecycle import steer
+from tests.runtime.test_task_constraints import is_scope_request, scope_decision
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.runs import TurnCreate
+from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.runtime.intent import IntentStage
+from zeekagent.modules.storage.api.contexts import ContextService
+from zeekagent.modules.storage.api.execution_tables import attempts
+from zeekagent.modules.storage.api.task_constraints import read_scope, scope_id
+
+
+async def test_first_turn_intent_overlaps_preparation_but_scope_is_admitted_before_tools(
+    execution, tmp_path, monkeypatch
+):
+    runs, driver, _, requests, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    analysis_started = asyncio.Event()
+    prepared = asyncio.Event()
+    original = FileToolMiddleware.prepare
+    observed = []
+
+    async def prepare(tools):
+        await asyncio.wait_for(analysis_started.wait(), timeout=2)
+        async with runs.database.engine.connect() as connection:
+            pending = await read_scope(connection, scope_id(tools.run))
+        observed.append(pending.pending)
+        await original(tools)
+        prepared.set()
+
+    monkeypatch.setattr(FileToolMiddleware, "prepare", prepare)
+
+    async def respond(payload):
+        if len(requests) == 1:
+            analysis_started.set()
+            return json_stream(decision())
+        assert prepared.is_set()
+        if len(requests) == 2:
+            return tool_stream([("write_file", {"path": "result.txt", "content": "Ready"})])
+        return chat_stream()
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": "Implement this game."}]}),
+        "overlapping-startup",
+    )
+    await driver.execute(await runs.claim("worker"))
+    final = await runs.get(accepted.body["run_id"])
+    assert final.status == "succeeded", final.reason
+    assert observed == [True]
+    copy, *_ = await services(execution, session)
+    assert (Path(copy.root_path) / "result.txt").read_text() == "Ready"
+    assert len(requests) == 3
+    timing = next(phase for phase in final.phases if phase.phase == "execute").details["startup"]
+    names = {step["name"] for step in timing["steps"]}
+    assert {"intent_preparation", "workspace_snapshot", "context_assembly"} <= names
+    assert timing["overlap_ms"] > 0
+    history = await ContextService(runs.database).history(session)
+    diagnostics = [
+        item
+        for context in history.items
+        for item in context.diagnostics
+        if item.code == "startup_preparation"
+    ]
+    assert len(diagnostics) == 1
+    assert diagnostics[0].details["steps"][-1]["name"] == "first_model_input"
+    assert diagnostics[0].details["wall_ms"] >= timing["wall_ms"]
+
+
+async def test_failed_local_preparation_cancels_inflight_analysis(execution, tmp_path, monkeypatch):
+    runs, driver, _, requests, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    analysis_started, analysis_cancelled = asyncio.Event(), asyncio.Event()
+
+    async def respond(payload):
+        analysis_started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            analysis_cancelled.set()
+
+    async def fail(tools):
+        await asyncio.wait_for(analysis_started.wait(), timeout=2)
+        raise ServiceError(ErrorCode.PERMISSION_DENIED, "Workspace access was revoked.", 403)
+
+    transport(execution, respond)
+    monkeypatch.setattr(FileToolMiddleware, "prepare", fail)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": "Implement this game."}]}),
+        "cancel-preparation",
+    )
+    await driver.execute(await runs.claim("worker"))
+    final = await runs.get(accepted.body["run_id"])
+    assert final.status == "failed" and "revoked" in final.reason
+    assert analysis_cancelled.is_set() and len(requests) == 1
+    async with runs.database.engine.connect() as connection:
+        records = (
+            (await connection.execute(select(attempts).where(attempts.c.run_id == final.id)))
+            .mappings()
+            .all()
+        )
+    assert not any(item["status"] == "running" for item in records)
+    graph = next(item for item in records if item["kind"] == "graph")
+    steps = graph["snapshot_json"]["error"]["details"]["startup"]["steps"]
+    assert {step["name"]: step["status"] for step in steps} == {
+        "primary_model_open": "completed",
+        "file_capabilities": "failed",
+        "intent_preparation": "cancelled",
+    }
+
+
+async def test_new_user_guidance_invalidates_unadmitted_preparation(
+    execution, tmp_path, monkeypatch
+):
+    runs, driver, _, requests, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    analysis_started, finish_analysis = asyncio.Event(), asyncio.Event()
+    original = FileToolMiddleware.prepare
+    changed = False
+    scope_calls = 0
+
+    async def prepare(tools):
+        nonlocal changed
+        if not changed:
+            changed = True
+            await asyncio.wait_for(analysis_started.wait(), timeout=2)
+            await steer(runs, tools.run, "Do not modify files.", "readonly-guidance")
+            finish_analysis.set()
+        await original(tools)
+
+    async def respond(payload):
+        nonlocal scope_calls
+        if is_scope_request(payload):
+            scope_calls += 1
+            if scope_calls == 1:
+                analysis_started.set()
+                await finish_analysis.wait()
+                return json_stream(decision())
+            from tests.runtime.test_intent_pipeline import with_steering
+
+            return json_stream(
+                with_steering(payload, scope_decision(evidence="Do not modify files."))
+            )
+        return chat_stream()
+
+    transport(execution, respond)
+    monkeypatch.setattr(FileToolMiddleware, "prepare", prepare)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": "Implement this game."}]}),
+        "changed-preparation",
+    )
+    await driver.execute(await runs.claim("worker"))
+    final = await runs.get(accepted.body["run_id"])
+    assert final.status == "succeeded", final.reason
+    async with runs.database.engine.connect() as connection:
+        scope = await read_scope(connection, scope_id(final))
+    assert not scope.pending and len(scope.restrictions) == 1
+    assert not scope.permits("result.txt", "create")
+    assert scope_calls == 2
+
+
+async def test_checkpoint_resume_reuses_completed_unadmitted_assessment(
+    execution, tmp_path, monkeypatch
+):
+    runs, driver, _, requests, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    original = IntentStage.analyze
+    record = IntentStage.record_phase
+    prepared = asyncio.Event()
+    fail = True
+
+    async def record_phase(stage, phase):
+        await record(stage, phase)
+        if phase.phase == "intent" and phase.status == "completed":
+            prepared.set()
+
+    async def analyze(stage, state):
+        nonlocal fail
+        if fail:
+            fail = False
+            await asyncio.wait_for(prepared.wait(), timeout=2)
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE, "Local preparation interrupted.", 503
+            )
+        return await original(stage, state)
+
+    async def respond(payload):
+        return json_stream(decision("question")) if is_scope_request(payload) else chat_stream()
+
+    transport(execution, respond)
+    monkeypatch.setattr(IntentStage, "analyze", analyze)
+    monkeypatch.setattr(IntentStage, "record_phase", record_phase)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": "Explain this project."}]}),
+        "resume-preparation",
+    )
+    await driver.execute(await runs.claim("worker"))
+    failed = await runs.get(accepted.body["run_id"])
+    assert failed.status == "failed" and failed.checkpoint_ref is not None
+    assert len(requests) == 1
+
+    await RunContinuationService(runs, driver.connections.saver).resume(
+        failed.id, continuation(failed), failed.version, "resume-with-receipt"
+    )
+    await driver.execute(await runs.claim("resumed-worker"))
+    final = await runs.get(failed.id)
+    assert final.status == "succeeded", final.reason
+    assert len(requests) == 2
+    assert sum(is_scope_request(payload) for payload in requests) == 1
+    assert any(phase.details.get("source") == "saved_preparation" for phase in final.phases)

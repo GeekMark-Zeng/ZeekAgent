@@ -37,12 +37,14 @@ from zeekagent.modules.agent.internal.runtime.file_tools import (
     FileToolMiddleware,
 )
 from zeekagent.modules.agent.internal.runtime.intent import IntentStage
+from zeekagent.modules.agent.internal.runtime.intent_preparation import preparing_intent
 from zeekagent.modules.agent.internal.runtime.memory_tools import MemoryTools
 from zeekagent.modules.agent.internal.runtime.repair import RepairRunner
 from zeekagent.modules.agent.internal.runtime.requested_tasks import (
     RequestedTasks,
     requested_task_set,
 )
+from zeekagent.modules.agent.internal.runtime.startup_timings import StartupTimings
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
 from zeekagent.modules.agent.internal.runtime.verification_baseline import steered_baseline
 from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
@@ -242,6 +244,7 @@ class RunDriver:
         | Literal["guided", "waiting_input", "waiting_approval", "awaiting_children"]
         | None
     ):
+        startup = StartupTimings(run)
         assert configuration.model_binding is not None
         resume = await read_continuation(self.runs.database, run)
         if resume is not None and resume.get("terminal_recovery_boundary"):
@@ -275,6 +278,12 @@ class RunDriver:
                 for binding in [configuration.model_binding, *configuration.fallback_bindings]
                 if binding is not None
             },
+            first_request=lambda: Diagnostic(
+                code="startup_preparation",
+                severity="info",
+                message="Observed invocation preparation before the first execution model input.",
+                details=startup.request_ready(),
+            ),
         )
         from zeekagent.modules.agent.internal.runtime.replay import (
             configure_replay_observer,
@@ -323,15 +332,23 @@ class RunDriver:
                     observer,
                     control.scope,
                     self.factory_builder(authorize),
+                    startup,
                 )
                 if (pipeline_enabled or configuration.task_scope_required)
                 else None
             )
             verification_stage = None
             with tracing_context(enabled=False):
-                async with open_run_models(
-                    self.factory_builder(authorize), configuration, [observer]
-                ) as (model, fallback_middleware):
+                async with (
+                    preparing_intent(intent_stage, enabled=resume is None),
+                    startup.opening(
+                        "primary_model_open",
+                        open_run_models(self.factory_builder(authorize), configuration, [observer]),
+                    ) as (
+                        model,
+                        fallback_middleware,
+                    ),
+                ):
                     model.metadata = {**(model.metadata or {}), "zeek_invocation_id": invocation.id}
                     file_middleware: list[Any] = []
                     if configuration.tool_permissions is not None:
@@ -346,23 +363,30 @@ class RunDriver:
                             self.web_transport,
                             self.mcp_connections,
                         )
-                        await file_tools.prepare()
+                        with startup.step("file_capabilities"):
+                            await file_tools.prepare()
                         if self.memories is not None:
                             MemoryTools(self.memories, file_tools).register()
-                        file_tools.initial_snapshot = await file_tools.capture_boundary(fresh=True)
-                        await prepare_main_baseline(file_tools)
+                        with startup.step("workspace_snapshot"):
+                            file_tools.initial_snapshot = await file_tools.capture_boundary(
+                                fresh=True
+                            )
+                        with startup.step("development_baseline"):
+                            await prepare_main_baseline(file_tools)
                         delegation = TaskExecutor(self, file_tools, control.scope)
                         delegations.append(delegation)
-                        await delegation.register()
-                        if delegation.tasks is not None:
-                            await delegation.tasks.restore()
+                        with startup.step("coordination_restore"):
+                            await delegation.register()
+                            if delegation.tasks is not None:
+                                await delegation.tasks.restore()
                         from zeekagent.modules.agent.internal.runtime.workflow_tools import (
                             WorkflowTools,
                         )
 
                         workflows = WorkflowTools(self, file_tools, control.scope)
                         workflows.capacity = delegation.capacity
-                        await workflows.register()
+                        with startup.step("workflow_registration"):
+                            await workflows.register()
                         delegations.append(workflows)
                         if assignment is not None:
                             forced = RequestedTasks(delegation, assignment)
@@ -494,6 +518,7 @@ class RunDriver:
                         intent_stage=intent_stage,
                         verification_stage=verification_stage,
                         task_coordinator=delegation.tasks if delegation is not None else None,
+                        startup=startup,
                     )
                     runtime = ZeekRuntime()
                     admitted = await runtime.admit(execution)
@@ -675,6 +700,10 @@ class RunDriver:
                 if error is not None
                 else None
             )
+            if diagnostic is not None and startup.finished is None:
+                diagnostic = diagnostic.model_copy(
+                    update={"details": {**diagnostic.details, "startup": startup.snapshot()}}
+                )
             await self.journal.finish_attempt(attempt.id, status, error=diagnostic)
             if not awaiting_children:
                 try:

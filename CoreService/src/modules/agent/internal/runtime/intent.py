@@ -8,6 +8,7 @@ from langchain.agents.structured_output import AutoStrategy
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import ValidationError
 
+from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.models import Diagnostic
@@ -32,6 +33,9 @@ from zeekagent.modules.execution.api.structured_output import StructuredOutputFo
 from zeekagent.modules.storage.api.conversation_tables import messages as message_table
 from zeekagent.modules.storage.api.history_queries import message_view
 from zeekagent.modules.storage.api.usage import aggregate_usage
+
+from .intent_preparation import IntentPreparation, PreparedIntent, fingerprint
+from .startup_timings import StartupTimings
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.driver import RunDriver
@@ -77,10 +81,13 @@ class IntentStage:
         observer: ModelObserver,
         scope: ModelCallScope,
         factory: ModelFactory,
+        startup: StartupTimings | None = None,
     ) -> None:
         self.driver, self.run, self.configuration = driver, run, configuration
         self.observer, self.scope, self.factory = observer, scope, factory
         self.settings = PipelineSettings.model_validate(configuration.pipeline)
+        self.startup = startup
+        self.preparation = IntentPreparation(self)
 
     async def record_phase(self, phase: PhaseSummary) -> None:
         scope = self.configuration.execution_scope_id
@@ -111,6 +118,21 @@ class IntentStage:
         )
 
     async def analyze(self, state: dict[str, Any]) -> dict[str, Any]:
+        prepared = await self.preparation.consume()
+        if prepared is not None:
+            from .task_constraint_intent import apply_scope
+
+            # Only this graph-owned boundary can admit constraints or ask a question.
+            # The speculative request never executes tools or changes authority.
+            await apply_scope(self, prepared.scope, prepared.proposal)
+            return {"intent": prepared.decision.model_dump(mode="json")}
+        result = await self._analyze(state)
+        assert isinstance(result, dict)
+        return result
+
+    async def _analyze(
+        self, state: dict[str, Any], *, prepare_only: bool = False
+    ) -> dict[str, Any] | PreparedIntent:
         from zeekagent.modules.execution.api.user_decisions import latest_completion
 
         if await latest_completion(self.driver.runs.database, self.run):
@@ -134,6 +156,8 @@ class IntentStage:
 
         constraint = await pending_scope(self)
         if constraint is not None and constraint.question:
+            if prepare_only:
+                return {}
             await resolve_question(self, constraint)
             constraint = await pending_scope(self)
         from zeekagent.modules.agent.internal.runtime.steering_intent import (
@@ -148,6 +172,10 @@ class IntentStage:
         if constraint is None and cached is not None:
             return interpretation_result(state, cached)
         guidance_ids = await steering_inputs(self, constraint)
+        if prepare_only and (
+            constraint is None or guidance_ids or constraint.restrictions or constraint.processed
+        ):
+            return {}
         guidance_sources = set(guidance_ids)
         guidance_tasks = await task_context(self) if guidance_ids else []
         schema = ScopedIntentDecision if constraint is not None else IntentDecision
@@ -214,20 +242,24 @@ class IntentStage:
 
             async with self.driver.runs.database.engine.connect() as connection:
                 fresh_texts = await input_texts(connection, constraint)
-            if not guidance_ids and all(
-                value.strip().casefold().rstrip(".!\u3002\uff01")
-                in {
-                    "hi",
-                    "hello",
-                    "hey",
-                    "thanks",
-                    "thank you",
-                    "continue",
-                    "\u4f60\u597d",
-                    "\u8c22\u8c22",
-                    "\u7ee7\u7eed",
-                }
-                for value in fresh_texts
+            if (
+                not prepare_only
+                and not guidance_ids
+                and all(
+                    value.strip().casefold().rstrip(".!\u3002\uff01")
+                    in {
+                        "hi",
+                        "hello",
+                        "hey",
+                        "thanks",
+                        "thank you",
+                        "continue",
+                        "\u4f60\u597d",
+                        "\u8c22\u8c22",
+                        "\u7ee7\u7eed",
+                    }
+                    for value in fresh_texts
+                )
             ):
                 await apply_scope(
                     self,
@@ -307,7 +339,15 @@ class IntentStage:
             stream_outputs=False,
             model_profiles={item.model_ref: item.profile for item in candidates},
         )
-        observer.message_sources = self.observer.message_sources
+        original_sources = [
+            ContextSource(id=item.id, version=item.version, digest=item.content_digest)
+            for item in originals
+        ]
+        observer.message_sources = list(
+            {
+                source.id: source for source in [*self.observer.message_sources, *original_sources]
+            }.values()
+        )
         observer.source_aliases = self.observer.source_aliases.copy()
         observer.checkpoint_sources = self.observer.checkpoint_sources
         observer.checkpoint_message_ids = self.observer.checkpoint_message_ids
@@ -321,6 +361,7 @@ class IntentStage:
         decision: IntentDecision | None = None
         failure: Diagnostic | None = None
         succeeded = False
+        prepared_result: PreparedIntent | None = None
         try:
             async with open_run_models(
                 self.factory,
@@ -390,6 +431,14 @@ class IntentStage:
                         details={"stage": "intent", "reason": "invalid_response"},
                     ) from None
                 succeeded = True
+                if prepare_only:
+                    assert constraint is not None and isinstance(parsed, ScopedIntentDecision)
+                    prepared_result = PreparedIntent(
+                        constraint,
+                        decision,
+                        parsed.task_constraint,
+                        fingerprint(self, constraint, fresh_texts, original_sources),
+                    )
         except Exception as error:
             failure = execution_failure_diagnostic(error)
             if failure.code == "model_structured_output_invalid":
@@ -448,7 +497,12 @@ class IntentStage:
                             ]
                         ),
                         details={
-                            "source": "model",
+                            "source": "prepared_model" if prepare_only else "model",
+                            **(
+                                {"preparation_receipt": prepared_result.receipt()}
+                                if prepared_result is not None
+                                else {}
+                            ),
                             **({"error": failure.model_dump(mode="json")} if failure else {}),
                             "public_outputs": [
                                 {
@@ -465,6 +519,9 @@ class IntentStage:
                     ),
                 )
         assert decision is not None
+        if prepare_only:
+            assert prepared_result is not None
+            return prepared_result
         if constraint is not None:
             assert isinstance(parsed, ScopedIntentDecision)
             await apply_scope(

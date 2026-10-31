@@ -36,6 +36,8 @@ reviewed: 2026-10-31
 
 [agent/runtime/driver.py](../../../CoreService/src/modules/agent/internal/runtime/driver.py) 负责模型资源、原生图、事件投影、取消和安全恢复。[agent/runtime/zeek_agent.py](../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py) 提供会话与 workflow 共用的完整图，[agent/runtime/agent_execution.py](../../../CoreService/src/modules/agent/internal/runtime/agent_execution.py) 绑定每次调用的上下文、意图、执行、验证/修复和答复。删除模式交接不改变这些阶段的质量职责。
 
+首轮普通会话的可信意图分析可以在资源准备期间预备，图内 intent 节点仍负责重新核对并正式接纳任务约束；后续轮次、引导、工作流、子任务及恢复保持原语义。后备模型改为有需要时才初始化，普通队列同样排除仍归现有 worker 持有的运行。条件、回执恢复和启动耗时拆分以[完整交付效率](agent-efficiency.md#启动等待与安全并行准备)为准；阶段节点和质量门禁没有移除。
+
 主图使用 LangGraph 的状态、检查点、中断和继续机制；后台任务由 `agent_task_scheduler.py`、`agent_task_coordinator.py`、`agent_task_tools.py` 运行。用户提问、权限确认或子任务等待仍保存到各自原生恢复边界，不新建一个“切换目标运行”。
 
 修复指令标记为内部 `verification_repair` 上下文，不能冒充新的用户输入。最终答复的 `FinalResponseContext` 去除这类已经消费的修复指令、旧失败报告和所交接检查源码，保留真实用户要求、记忆及最新交付与质量结论。它只改变最终模型的输入视图，不删除执行日志或检查点；修复指令在首次消费前仍按现有上下文保护规则完整保留。

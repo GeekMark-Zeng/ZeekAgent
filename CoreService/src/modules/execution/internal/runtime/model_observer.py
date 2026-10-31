@@ -154,6 +154,7 @@ class ModelObserver(AsyncCallbackHandler):
         source_ids: list[str] | None = None,
         model_profiles: dict[str, ModelProfile] | None = None,
         stream_outputs: bool = True,
+        first_request: Callable[[], Diagnostic] | None = None,
     ) -> None:
         self.journal = journal
         self.streams = MessageStreams(journal.database)
@@ -173,6 +174,7 @@ class ModelObserver(AsyncCallbackHandler):
         self.input_estimation_revisions: dict[str, str] = {}
         self.stream_outputs = stream_outputs
         self.completion_callback: Callable[[str], Awaitable[None]] | None = None
+        self.first_request = first_request
 
     async def on_chat_model_start(
         self,
@@ -246,6 +248,8 @@ class ModelObserver(AsyncCallbackHandler):
                     }
                 )
         message_sources = list(grouped.values())
+        initial = self.first_request() if self.first_request is not None else None
+        self.first_request = None
         await self.contexts.capture(
             attempt.id,
             output_budget_tokens=output_budget,
@@ -275,6 +279,7 @@ class ModelObserver(AsyncCallbackHandler):
             estimated_tokens=estimate.total,
             diagnostics=[
                 *self.context_diagnostics,
+                *([initial] if initial is not None else []),
                 *(injection.diagnostics if injection is not None else []),
                 estimate.diagnostic(),
                 *(

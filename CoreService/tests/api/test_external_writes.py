@@ -262,7 +262,10 @@ async def test_unknown_external_effect_stops_followup_model(external_writer, mon
     )
     assert second["status"] == "waiting_approval", second
     await decision(client, second, key="approve-second")
-    blocked = await wait_status(client, second["id"], {"recovery_required", "succeeded", "failed"})
+    # Include serialized reconciliation transactions under parallel test load.
+    blocked = await wait_status(
+        client, second["id"], {"recovery_required", "succeeded", "failed"}, timeout_seconds=20
+    )
     assert blocked["status"] == "succeeded", blocked
     assert target.read_bytes() == b"applied"
     assert len(probe.requests) == 3

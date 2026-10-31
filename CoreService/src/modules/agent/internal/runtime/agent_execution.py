@@ -1,6 +1,7 @@
 """Bind existing execution services to the shared complete Agent kernel."""
 
 import operator
+from contextlib import nullcontext
 from typing import TYPE_CHECKING, Annotated, Any, NotRequired, cast
 
 from langchain.agents import AgentState, create_agent
@@ -45,6 +46,7 @@ if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
     from zeekagent.modules.agent.internal.runtime.intent import IntentStage
     from zeekagent.modules.agent.internal.runtime.requested_tasks import RequestedTasks
+    from zeekagent.modules.agent.internal.runtime.startup_timings import StartupTimings
     from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
 
 
@@ -117,6 +119,7 @@ def prepare_agent_execution(
     response_format: Any = None,
     scope_id: str | None = None,
     initial: dict[str, Any] | None = None,
+    startup: "StartupTimings | None" = None,
 ) -> AgentExecution:
     pipeline = PipelineSettings.model_validate(configuration.pipeline)
     definition = configuration.execution_definition
@@ -167,6 +170,8 @@ def prepare_agent_execution(
         reason: str | None = None,
         details: dict[str, Any] | None = None,
     ) -> None:
+        if name == "execute" and startup is not None:
+            details = {"startup": startup.snapshot(), **(details or {})}
         summary = PhaseSummary.model_validate(
             {
                 "phase": name,
@@ -185,7 +190,8 @@ def prepare_agent_execution(
         await phase("context", "started")
         if input_messages is None and assembler is not None:
             assert configuration.model_binding is not None
-            prepared = await assembler.for_run(run.id, configuration.model_binding.profile)
+            with startup.step("context_assembly") if startup else nullcontext():
+                prepared = await assembler.for_run(run.id, configuration.model_binding.profile)
             observer.source_ids = prepared.source_ids
             observer.message_sources = prepared.message_sources
             observer.source_aliases = prepared.source_aliases
@@ -234,7 +240,7 @@ def prepare_agent_execution(
                 if forced
                 else "The main agent selects from its registered tools directly.",
             )
-        await phase("execute", "started")
+        await phase("execute", "started", details={"startup": startup.finish()} if startup else {})
         return {
             "zeek_workflow_stage": "implementation",
             "zeek_delivery": None,
