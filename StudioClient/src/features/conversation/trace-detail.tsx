@@ -150,7 +150,18 @@ export const TraceDetailRow = memo(function TraceDetailRow({
             ["Image", "Artifact"].includes(row.title) ? (
               <strong>{t(row.title)}</strong>
             ) : null}
-            <span data-no-i18n>{row.preview}</span>
+            <span
+              data-no-i18n
+              title={
+                row.category === "reasoning"
+                  ? t(
+                      "Time between the first and last observed thinking output fragments, not total model computation time.",
+                    )
+                  : undefined
+              }
+            >
+              {row.preview}
+            </span>
           </span>
           {row.status && (
             <span

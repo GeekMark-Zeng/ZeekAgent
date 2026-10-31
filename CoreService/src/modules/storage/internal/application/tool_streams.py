@@ -9,6 +9,7 @@ from zeekagent.domain.models import StrictModel
 from zeekagent.domain.resources import ContentBlock, Message, NonemptyString
 from zeekagent.domain.runs import NonnegativeInt, Run
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.modules.storage.internal.application.reasoning_timing import complete_reasoning
 from zeekagent.modules.storage.internal.persistence.execution_repository import execution_event
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 
@@ -116,6 +117,7 @@ async def complete_blocks(
             )
         if previous is not None:
             block = block.model_copy(update={"block_id": previous.block_id})
+        block = complete_reasoning(block, previous)
         used.add(block.block_id)
         if block.type == "tool_call" and block.tool_call_id and block.tool_name:
             cursor = next(

@@ -7,6 +7,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { contextAgentName } from "./context-owners";
+import { reasoningDurationMs } from "../../state/reasoning-timing";
 import { contextPreview, contextStatus } from "./trace-context";
 import {
   commandPresentation,
@@ -131,6 +132,33 @@ function reasoningStatus(
     : traceStatus(owner.status) || traceStatus(run.status) || "Interrupted";
 }
 
+function reasoningPreview(
+  block: RecordValue,
+  active: boolean,
+  translate: (value: string) => string,
+) {
+  const duration = reasoningDurationMs(block);
+  if (duration === null) return translate("Thinking time not recorded");
+  const seconds = Math.floor(duration / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const template =
+    hours > 0
+      ? "{hours}h {minutes}m {seconds}s"
+      : minutes > 0
+        ? "{minutes}m {seconds}s"
+        : seconds > 0
+          ? "{seconds}s"
+          : "less than a second";
+  const formatted = translate(template)
+    .replace("{hours}", String(hours))
+    .replace("{minutes}", String(minutes % 60))
+    .replace("{seconds}", String(seconds % 60));
+  return translate(
+    active ? "Thinking for {duration}" : "Thought for {duration}",
+  ).replace("{duration}", formatted);
+}
+
 export function buildTrace(
   {
     messages,
@@ -249,6 +277,12 @@ export function buildTrace(
             : { block }),
         ...(type === "reasoning" ? { message } : {}),
       };
+      if (type === "reasoning")
+        row.preview = reasoningPreview(
+          block,
+          row.status === "Thinking...",
+          translate,
+        );
       rows.push(row);
       if (key) tools.set(key, [...candidates, row]);
     });

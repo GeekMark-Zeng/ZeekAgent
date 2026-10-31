@@ -1,10 +1,11 @@
 """Commit a saved terminal reply only after the workflow issues delivery authority."""
 
+from collections.abc import Sequence
 from typing import Any
 
 from langchain_core.messages import AIMessage
 
-from zeekagent.domain.resources import Message
+from zeekagent.domain.resources import ContentBlock, Message
 from zeekagent.domain.runs import Run
 from zeekagent.modules.agent.internal.runtime.delivery_stage import delivery_error, require_delivery
 from zeekagent.modules.execution.api.model_observer import ModelObserver, public_blocks
@@ -15,6 +16,19 @@ from zeekagent.modules.storage.api.execution_repository import execution_event, 
 from zeekagent.modules.storage.api.history import HistoryService
 from zeekagent.modules.storage.api.history_queries import latest_message, message_view
 from zeekagent.modules.storage.api.run_repository import run_record, run_row
+
+
+def reply_payload(blocks: Sequence[ContentBlock]) -> list[dict[str, Any]]:
+    """Compare published content independently of service-only thinking observations."""
+    result = []
+    for block in blocks:
+        value = block.model_dump(mode="json", exclude={"block_id"})
+        if block.type == "reasoning" and isinstance(value["data"], dict):
+            data = dict(value["data"])
+            data.pop("reasoning_timing", None)
+            value["data"] = data or None
+        result.append(value)
+    return result
 
 
 async def publish_saved_reply(
@@ -44,7 +58,7 @@ async def publish_saved_reply(
     if not isinstance(attempt_id, str) or not isinstance(source, str):
         raise delivery_error("The saved execution handoff has no observed model attempt.")
     blocks = public_blocks(candidate)
-    payload = [block.model_dump(mode="json", exclude={"block_id"}) for block in blocks]
+    payload = reply_payload(blocks)
     history = HistoryService(observer.journal.database)
     async with observer.journal.database.transaction() as transaction:
         current = run_record(await run_row(transaction.connection, run.id))
@@ -60,9 +74,7 @@ async def publish_saved_reply(
             or original.invocation_id != observer.invocation_id
         ):
             raise delivery_error("The saved reply does not belong to this task.")
-        existing = [
-            block.model_dump(mode="json", exclude={"block_id"}) for block in original.content_blocks
-        ]
+        existing = reply_payload(original.content_blocks)
         if original.status == "completed" and existing == payload:
             return
         invocation = await get_invocation(transaction.connection, observer.invocation_id)
@@ -98,10 +110,7 @@ async def publish_saved_reply(
             )
             if previous is not None:
                 saved = Message.model_validate(previous)
-                if [
-                    block.model_dump(mode="json", exclude={"block_id"})
-                    for block in saved.content_blocks
-                ] != [block.model_dump(mode="json", exclude={"block_id"}) for block in published]:
+                if reply_payload(saved.content_blocks) != reply_payload(published):
                     raise delivery_error(
                         "The saved stream already contains a different published result."
                     )

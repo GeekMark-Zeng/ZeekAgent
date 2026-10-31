@@ -1,6 +1,7 @@
 import type { ServiceEvent } from "../bridge/protocol";
 import { record, records, text, number, type RecordValue } from "./records";
 import { mergeRunInputs } from "./run-inputs";
+import { reasoningDisplayData } from "./reasoning-timing";
 
 function displayMessage(message: RecordValue) {
   const blocks = records(message.content_blocks);
@@ -9,7 +10,7 @@ function displayMessage(message: RecordValue) {
         ...message,
         content_blocks: blocks.map((block) =>
           block.type === "reasoning"
-            ? { ...block, text: null, data: null }
+            ? { ...block, text: null, data: reasoningDisplayData(block.data) }
             : block,
         ),
       }
@@ -233,7 +234,11 @@ export class RunProjection {
       };
       const blocks = records(message.content_blocks);
       const previous = blocks.find((block) => block.block_id === blockId);
-      if (event.type === "reasoning.delta" && previous?.type === "reasoning") {
+      const isReasoning = event.type === "reasoning.delta";
+      const timingData = isReasoning
+        ? reasoningDisplayData({ reasoning_timing: payload.reasoning_timing })
+        : null;
+      if (isReasoning && previous?.type === "reasoning" && !timingData) {
         this.publish(patch, true);
         return true;
       }
@@ -251,6 +256,7 @@ export class RunProjection {
             ? null
             : (isTool && payload.arguments_reset ? "" : text(previous?.text)) +
               text(isTool ? payload.arguments_delta : payload.text),
+        ...(isReasoning ? { data: timingData } : {}),
         ...(isTool
           ? {
               tool_name: payload.tool_name,

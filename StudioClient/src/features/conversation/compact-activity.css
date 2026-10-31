@@ -81,9 +81,15 @@
   flex: 0 0 auto;
 }
 .compact-activity-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 3px 0 0 12px;
   padding-left: 10px;
   border-left: 1px solid var(--line);
+}
+.compact-activity-body > .compact-activity {
+  margin: 0;
 }
 .compact-operation-detail {
   min-width: 0;

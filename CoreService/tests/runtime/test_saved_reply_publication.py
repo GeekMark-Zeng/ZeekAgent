@@ -16,6 +16,7 @@ from zeekagent.modules.agent.internal.runtime.delivery_stage import (
     authorize_delivery,
     current_model_stage,
 )
+from zeekagent.modules.storage.api.history import HistoryService
 
 
 async def saved_reply(observed, *, streaming=False):
@@ -119,6 +120,29 @@ async def test_replay_cannot_replace_a_derived_reply_with_different_text(app, ob
     await publish_saved_reply(state, run, observer)
     before = await assistant_messages(app, run)
     reply.content[1]["text"] = "A different final reply."
+    with pytest.raises(ServiceError, match="different published result"):
+        await publish_saved_reply(state, run, observer)
+    assert await assistant_messages(app, run) == before
+
+
+async def test_service_timing_does_not_mask_unrelated_reasoning_metadata(app, observed):
+    run, observer, _ = observed
+    state, _ = await saved_reply(observed, streaming=True)
+    history = HistoryService(observer.journal.database)
+    original = await history.get_message(
+        state["messages"][0].additional_kwargs["zeek_workflow_output"]["message_id"]
+    )
+    block = original.content_blocks[0]
+    data = dict(block.data or {})
+    data["provider_metadata"] = "Different source content"
+    async with observer.journal.database.transaction() as transaction:
+        await history.update_message(
+            transaction,
+            original.id,
+            [block.model_copy(update={"data": data})],
+            original.status,
+        )
+    before = await assistant_messages(app, run)
     with pytest.raises(ServiceError, match="different published result"):
         await publish_saved_reply(state, run, observer)
     assert await assistant_messages(app, run) == before

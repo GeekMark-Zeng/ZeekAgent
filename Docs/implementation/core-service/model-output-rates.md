@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-10-31
 ---
 
 # 本地模型输出速率
@@ -37,6 +37,14 @@ Studio 在底部上下文 Token 数右侧显示输出速率，单位为 `tok/s`�
 - 客户端经 TypeScript HTTP 桥每秒读取一次；终态停止轮询。切换会话、Agent 或连接后清除显示关联，过期实时样本不继续展示。
 
 公开接口：`GET /api/v1/runs/{run_id}/output-rate?invocation_id=...`，返回 `Cache-Control: no-store`。`OutputRate` 的总量、总模型时长及调用次数用于终态平均；实时响应不扫描历史调用来填写这些汇总字段。完整字段以[当前机器契约](../../reference/api/openapi/openapi.json)为准；输出速度不等于上下文窗口或累计计费用量。
+
+## 轨迹中的思考输出时长
+
+该指标与上述 `tok/s` 和整个模型调用耗时分开。`storage` 模块的 `MessageStreams.append` 在接受非空思考片段时，随既有消息写入保存 `ContentBlock.data.reasoning_timing`：格式 `zeek.reasoning-timing/1`、首末 UTC 观测时间及片段数。已有 `reasoning.delta` 附带相同的小型摘要；不增加表、数据库版本、事务、SQL 查询或测速轮询。记录位置在已有输出批处理之后，因此包含批处理／调度带来的观测精度误差；不能据此推断 Provider 内部思考的起止时间。
+
+重复片段先按原始事件身份和摘要去重，再记录计时，不能通过重放延长时长。终结输出保留服务计时，并移除 Provider 冒充的同名字段；失败、取消及快照恢复保留已有观测。最终交付对比仅排除这项服务观测元数据，正文、其余元数据、调用／任务身份和来源仍严格核对，防止把计时变化误判为回答冲突。旧记录不回填、不重新请求模型；只有一个观测片段或时间无效时，客户端明确显示没有可测耗时。
+
+客户端常驻投影仅保留经校验的计时字段，继续剔除思考正文和其他任意数据。原消息及 SSE 的可扩展 JSON 已能承载这些字段，无须更新 HTTP／IPC 数据结构或清理开发数据。实现见 [reasoning_timing.py](../../../CoreService/src/modules/storage/internal/application/reasoning_timing.py)、[思考流回归](../../../CoreService/tests/api/test_reasoning_timing.py)及[交付复用回归](../../../CoreService/tests/runtime/test_saved_reply_publication.py)。
 
 ## 实现入口与验证
 
