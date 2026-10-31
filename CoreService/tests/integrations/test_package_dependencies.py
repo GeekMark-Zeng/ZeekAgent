@@ -14,11 +14,11 @@ import pytest
 
 from tests.api.test_installations import create_plan, execute, finished, write_plugin
 from tests.api.test_run_execution import running_service as running_service
+from zeekagent.modules.capabilities.files.internal.integrations.package_installation import (
+    environment_python,
+)
 from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
     NativeExecutor,
-)
-from zeekagent.modules.capabilities.processes.internal.integrations.package_installation import (
-    environment_python,
 )
 
 

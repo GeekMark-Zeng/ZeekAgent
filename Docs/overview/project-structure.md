@@ -71,7 +71,7 @@ CoreService/
 
 各模块使用 `api/` 暴露接口，`internal/` 保存自身实现；服务依赖在 `modules/service/bootstrap.py` 装配。跨模块私有导入、运行时循环及新增未登记的直接存储访问由静态检查拒绝。存量事务适配清单及完整职责见[模块说明](../design/architecture/core-service-modules.md)。服务不依赖 React 或 Electron 宿主内部代码。[独立服务手册](../guides/core-service.md)说明安装与验证；[总体架构](../design/architecture/system.md)说明请求和进程关系。
 
-这里的无循环约束针对 `module-boundaries.toml` 中八个顶层模块；六个能力子模块仍有明确的公开接口依赖。模块不是独立发布单元，部分业务文件仍通过已登记的存量适配直接访问存储，不能据目录结构推断所有耦合已经消除。各模块的完整位置、允许依赖、实际通信、端口注入和剩余边界见[服务端源码地图](../design/architecture/core-service-modules.md#源码地图)。
+无循环约束同时覆盖八个顶层模块和六个能力子模块，允许依赖分别由 `module-boundaries.toml` 的 `modules` 和 `capabilities` 表声明。模块不是独立发布单元，部分业务文件仍通过已登记的存量适配直接访问存储，不能据目录结构推断所有耦合已经消除。各模块的完整位置、允许依赖、实际通信、端口注入和剩余边界见[服务端源码地图](../design/architecture/core-service-modules.md#源码地图)。
 
 ## StudioClient
 

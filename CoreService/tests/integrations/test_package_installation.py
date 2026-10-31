@@ -6,7 +6,7 @@ import pytest
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.installations import InstallationSettings
-from zeekagent.modules.capabilities.processes.internal.integrations.package_installation import (
+from zeekagent.modules.capabilities.files.internal.integrations.package_installation import (
     prepare_content,
     publish_content,
 )

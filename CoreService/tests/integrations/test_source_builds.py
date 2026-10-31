@@ -15,15 +15,15 @@ from tests.integrations.test_sdk_environments import runtime_plan
 from tests.integrations.test_sdk_resolution import report
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.installations import InstallationSettings, PluginRequirements
+from zeekagent.modules.capabilities.files.internal.integrations.package_installation import (
+    environment_python,
+    prepare_dependency_environment,
+)
 from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
     SDKRuntimePlan,
 )
 from zeekagent.modules.capabilities.models.internal.integrations.sdk_resolution import (
     plan_from_report,
-)
-from zeekagent.modules.capabilities.processes.internal.integrations.package_installation import (
-    environment_python,
-    prepare_dependency_environment,
 )
 
 

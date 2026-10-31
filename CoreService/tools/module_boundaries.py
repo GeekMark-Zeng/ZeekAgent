@@ -98,6 +98,7 @@ def check_tree(
     rules: dict[str, list[str]],
     *,
     storage_imports: dict[str, list[str]] | None = None,
+    capability_rules: dict[str, list[str]] | None = None,
 ) -> list[Violation]:
     """Reject private imports, undeclared edges, stale paths and runtime dependency cycles."""
     sources: dict[str, Path] = {}
@@ -109,6 +110,7 @@ def check_tree(
     available = set(sources)
     violations = []
     edges: dict[str, set[str]] = defaultdict(set)
+    capability_edges: dict[str, set[str]] = defaultdict(set)
     for name, path in sorted(sources.items()):
         relative = path.relative_to(root).as_posix()
         owner = module_owner(name)
@@ -139,6 +141,14 @@ def check_tree(
             if owner is None:
                 continue
             source_root, target_root = owner.split(".")[0], other.split(".")[0]
+            if source_root == target_root == "capabilities" and not type_only:
+                capability_edges[owner].add(other)
+                if capability_rules is not None and other.removeprefix("capabilities.") not in (
+                    capability_rules.get(owner.removeprefix("capabilities."), [])
+                ):
+                    violations.append(
+                        Violation(relative, line, "forbidden_capability_dependency", target)
+                    )
             if source_root == target_root:
                 continue
             if type_only and source_root != "contracts":
@@ -162,6 +172,10 @@ def check_tree(
 
     for name in sorted(rules):
         visit(name, ())
+    edges = capability_edges
+    completed.clear()
+    for name in sorted(set(edges) | {item for values in edges.values() for item in values}):
+        visit(name, ())
     if storage_imports is not None:
         for relative in storage_imports:
             if not (root / relative).is_file():
@@ -177,7 +191,10 @@ def main() -> int:
         configuration = tomllib.load(stream)
     bridges = json.loads((args.root / "storage-adapters.json").read_text(encoding="utf-8"))
     violations = check_tree(
-        args.root / "src", configuration["modules"], storage_imports=bridges["imports"]
+        args.root / "src",
+        configuration["modules"],
+        storage_imports=bridges["imports"],
+        capability_rules=configuration["capabilities"],
     )
     for violation in violations:
         print(violation)

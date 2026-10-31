@@ -13,7 +13,7 @@ from zeekagent.domain.installations import InstallationSettings, PluginRequireme
 from zeekagent.modules.capabilities.files.api.package_files import read_directory
 from zeekagent.modules.capabilities.files.api.resource_files import resource_path
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
-from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+from zeekagent.modules.capabilities.processes.api.native_process import (
     NativeExecutor,
     OutputSink,
     StreamName,

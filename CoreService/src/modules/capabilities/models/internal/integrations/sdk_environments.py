@@ -17,16 +17,16 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.installations import InstallationSettings, PluginRequirements
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.serialization import sha256_hex
+from zeekagent.modules.capabilities.files.api.package_installation import (
+    environment_python,
+    prepare_dependency_environment,
+    require_plain_ancestors,
+)
 from zeekagent.modules.capabilities.processes.api.native_process import (
     NativeExecutor,
     OutputSink,
     StreamName,
     process_environment,
-)
-from zeekagent.modules.capabilities.processes.api.package_installation import (
-    environment_python,
-    prepare_dependency_environment,
-    require_plain_ancestors,
 )
 from zeekagent.sdk_catalog import SDK_ADAPTERS, SDK_PINNED_VERSIONS, reviewed_version_sets
 

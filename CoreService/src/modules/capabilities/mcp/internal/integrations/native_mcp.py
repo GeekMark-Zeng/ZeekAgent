@@ -12,10 +12,10 @@ from fastmcp.client.transports.base import ClientTransport, TransportOptions
 from mcp import ClientSession
 from mcp.shared.message import SessionMessage
 
-from zeekagent.modules.capabilities.mcp.internal.integrations.native_stdio import (
+from zeekagent.modules.capabilities.processes.api.native_stdio import (
     NativeStdioChannel as NativeMcpChannel,
 )
-from zeekagent.modules.capabilities.mcp.internal.integrations.native_stdio import NativeStdioSpec
+from zeekagent.modules.capabilities.processes.api.native_stdio import NativeStdioSpec
 from zeekagent.modules.contracts.api.threads import joined_thread
 
 

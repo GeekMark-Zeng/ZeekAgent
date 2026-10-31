@@ -28,9 +28,9 @@ from zeekagent.modules.agent.internal.runtime.task_file_policy import (
 )
 from zeekagent.modules.agent.internal.runtime.validation_failures import environment_digest
 from zeekagent.modules.agent.internal.runtime.validation_tools import ValidationTools
+from zeekagent.modules.capabilities.files.api.command_capture import capture_command_output
 from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
-from zeekagent.modules.capabilities.processes.api.command_capture import capture_command_output
 from zeekagent.modules.capabilities.processes.api.workspace_process import WorkspaceExecutor
 from zeekagent.modules.execution.api.file_mutations import FileMutationCall
 from zeekagent.modules.execution.api.task_read_view import TaskReadView

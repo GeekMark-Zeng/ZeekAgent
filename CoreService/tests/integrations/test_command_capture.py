@@ -13,7 +13,7 @@ from zeekagent.modules.storage.internal.persistence.file_snapshots import Snapsh
 
 
 def capture(tmp_path, root, **limits):
-    from zeekagent.modules.capabilities.processes.internal.integrations.command_capture import (
+    from zeekagent.modules.capabilities.files.internal.integrations.command_capture import (
         capture_command_output,
     )
 

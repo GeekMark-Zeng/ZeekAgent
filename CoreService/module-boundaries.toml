@@ -10,6 +10,14 @@ storage = ["capabilities", "contracts"]
 service = ["agent", "context", "memory", "execution", "capabilities", "storage", "contracts"]
 contracts = []
 
+[capabilities]
+models = ["files", "processes"]
+browser = ["files", "processes"]
+mcp = ["processes", "web"]
+files = ["processes"]
+processes = ["web"]
+web = []
+
 [tests]
 agent = [
     "tests/runtime/test_zeek_agent.py", "tests/runtime/test_delivery_stage.py",

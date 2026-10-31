@@ -16,8 +16,8 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import content_digest, sha256_hex, utc_now
 from zeekagent.domain.workflow_resources import Workflow
 from zeekagent.domain.workflows import WorkflowDocument
+from zeekagent.modules.capabilities.files.api.package_installation import environment_python
 from zeekagent.modules.capabilities.files.api.skill_files import parse_skill
-from zeekagent.modules.capabilities.processes.api.package_installation import environment_python
 from zeekagent.modules.contracts.api.packages import PackageComponent, PackageDefinition
 from zeekagent.modules.execution.api.skill_catalog import publish_skill
 from zeekagent.modules.execution.api.skill_discovery import DiscoveredSkill, SkillRoot

@@ -20,6 +20,11 @@ from zeekagent.domain.installations import (
     PackageRequirement,
     PluginRequirements,
 )
+from zeekagent.modules.capabilities.files.api.package_installation import (
+    environment_python,
+    prepare_dependency_environment,
+    require_plain_ancestors,
+)
 from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
     SDKRuntimePlan,
     worker_environment,
@@ -28,11 +33,6 @@ from zeekagent.modules.capabilities.processes.api.native_process import (
     NativeExecutor,
     OutputSink,
     StreamName,
-)
-from zeekagent.modules.capabilities.processes.api.package_installation import (
-    environment_python,
-    prepare_dependency_environment,
-    require_plain_ancestors,
 )
 from zeekagent.sdk_catalog import SDK_ADAPTERS, SDK_PINNED_DEPENDENCIES
 

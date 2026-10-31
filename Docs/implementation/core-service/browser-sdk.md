@@ -113,7 +113,7 @@ SDK worker 返回一个完整步骤后等待父级确认，父级检查停止请
 | [capabilities/browser/integrations/browser_sdk_runtime.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_sdk_runtime.py)、`browser_sdk_capability.py` | 固定版本、明确选引擎、环境指纹、真实点击预检及短期缓存 |
 | [capabilities/browser/integrations/browser_sdk_process.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_sdk_process.py) | 参数校验、原生执行、步骤确认、停止、证据导入及报告 |
 | [capabilities/browser/integrations/browser_security.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_security.py) | 所属 Job、AppContainer、渲染器缓解策略核对 |
-| [capabilities/mcp/integrations/native_stdio.py](../../../CoreService/src/modules/capabilities/mcp/internal/integrations/native_stdio.py) | 与协议无关的有归属双向进程；通用 MCP 也复用它 |
+| [capabilities/processes/integrations/native_stdio.py](../../../CoreService/src/modules/capabilities/processes/internal/integrations/native_stdio.py) | 与协议无关的有归属双向进程；浏览器与通用 MCP 分别使用 |
 | `builtin/browser_sdk/launch.cjs`、`actions.cjs`、`preview.cjs` | SDK 批次、公开动作实现与只读资源路由 |
 | `builtin/browser_sdk/webview2.cjs`、`native/host.cpp` | 匿名 CDP transport 与私有 COM 宿主 |
 | [agent/runtime/browser_tools.py](../../../CoreService/src/modules/agent/internal/runtime/browser_tools.py)、`verification_evidence.py` | 任务准入、产物、回执恢复、质量门禁 |

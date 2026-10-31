@@ -18,11 +18,14 @@ from zeekagent.modules.capabilities.browser.internal.integrations.browser_securi
 )
 from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
-from zeekagent.modules.capabilities.mcp.api.native_stdio import NativeStdioChannel, NativeStdioSpec
 from zeekagent.modules.capabilities.processes.api.native_process import (
     OutputSink,
     ProcessResult,
     TerminationReason,
+)
+from zeekagent.modules.capabilities.processes.api.native_stdio import (
+    NativeStdioChannel,
+    NativeStdioSpec,
 )
 from zeekagent.modules.capabilities.processes.api.workspace_process import probe_workspace_isolation
 from zeekagent.modules.contracts.api.threads import joined_thread

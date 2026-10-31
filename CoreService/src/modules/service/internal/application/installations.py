@@ -11,12 +11,12 @@ from zeekagent.domain.jobs import InstallationJobResult, JobResult
 from zeekagent.domain.mcp import McpFileEntry, StdioConnectionConfig
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.modules.capabilities.files.api.package_files import read_archive, read_directory
-from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
-from zeekagent.modules.capabilities.processes.api.package_installation import (
+from zeekagent.modules.capabilities.files.api.package_installation import (
     prepare_content,
     prepare_environment,
     publish_content,
 )
+from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
 from zeekagent.modules.service.internal.application.installation_plans import (
     InstallationPayload,
     InstallationPlanService,

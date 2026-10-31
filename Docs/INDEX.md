@@ -24,7 +24,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-10-30 | bc8d7b437192 |
-| [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-10-31 | 9af48bd8d832 |
+| [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-10-31 | b743077652d1 |
 | [当前客户端架构](design/architecture/studio-client.md) | current | 2026-10-28 | 9005745939c8 |
 | [当前系统架构](design/architecture/system.md) | current | 2026-10-31 | 243b3dca13d9 |
 | [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-10-31 | 693c102d96ab |
@@ -52,7 +52,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-10-31 | 1ee696c26bf2 |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-31 | 03214bf4feef |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-31 | a15aa92bf3d1 |
-| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-31 | 2f066e59a1d5 |
+| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-10-31 | d2cbf88c86e5 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-31 | 26944d213423 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-28 | f2bb36a2e6ef |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 220510276382 |
@@ -93,7 +93,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [当前服务与执行能力](overview/current-capabilities.md) | current | 2026-10-28 | cefca64eec0d |
-| [项目结构与模块职责](overview/project-structure.md) | current | 2026-10-31 | 00010bf364e2 |
+| [项目结构与模块职责](overview/project-structure.md) | current | 2026-10-31 | cb67bbf3a936 |
 | [当前客户端能力](overview/studio-capabilities.md) | current | 2026-10-28 | 35a451f2443e |
 
 ## reference

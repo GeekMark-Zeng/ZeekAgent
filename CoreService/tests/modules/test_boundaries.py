@@ -55,6 +55,43 @@ def test_declared_edges_still_cannot_form_a_runtime_cycle(tmp_path):
     ]
 
 
+def test_capability_dependencies_cannot_form_a_runtime_cycle(tmp_path):
+    source(
+        tmp_path,
+        "modules/capabilities/files/api/read.py",
+        "from zeekagent.modules.capabilities.processes.api.run import run\n",
+    )
+    source(
+        tmp_path,
+        "modules/capabilities/processes/api/run.py",
+        "from zeekagent.modules.capabilities.files.api.read import read\n",
+    )
+    errors = check_tree(tmp_path, {"capabilities": []})
+    assert [(item.code, item.target) for item in errors] == [
+        (
+            "dependency_cycle",
+            "capabilities.files -> capabilities.processes -> capabilities.files",
+        )
+    ]
+
+
+def test_undeclared_capability_dependency_is_rejected(tmp_path):
+    source(tmp_path, "modules/capabilities/processes/api/run.py")
+    source(
+        tmp_path,
+        "modules/capabilities/files/api/read.py",
+        "from zeekagent.modules.capabilities.processes.api.run import run\n",
+    )
+    errors = check_tree(
+        tmp_path,
+        {"capabilities": []},
+        capability_rules={"files": [], "processes": []},
+    )
+    assert [(item.line, item.code) for item in errors] == [
+        (1, "forbidden_capability_dependency")
+    ]
+
+
 def test_type_only_consumer_port_does_not_create_a_runtime_cycle(tmp_path):
     source(
         tmp_path,
@@ -100,9 +137,14 @@ def test_undeclared_dependency_is_reported_with_source_location(tmp_path):
 def test_repository_obeys_declared_module_boundaries():
     root = Path(__file__).resolve().parents[2]
     with (root / "module-boundaries.toml").open("rb") as stream:
-        rules = tomllib.load(stream)["modules"]
+        configuration = tomllib.load(stream)
     bridges = json.loads((root / "storage-adapters.json").read_text(encoding="utf-8"))
-    assert check_tree(root / "src", rules, storage_imports=bridges["imports"]) == []
+    assert check_tree(
+        root / "src",
+        configuration["modules"],
+        storage_imports=bridges["imports"],
+        capability_rules=configuration["capabilities"],
+    ) == []
 
 
 def test_new_sql_access_must_not_expand_an_existing_transaction_bridge(tmp_path):

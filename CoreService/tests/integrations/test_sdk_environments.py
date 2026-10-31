@@ -11,13 +11,13 @@ from pydantic import ValidationError
 from tests.integrations.test_models import binding
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
+from zeekagent.modules.capabilities.files.internal.integrations.package_installation import (
+    environment_python,
+)
 from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
     SDKEnvironments,
     SDKRuntimePlan,
     worker_environment,
-)
-from zeekagent.modules.capabilities.processes.internal.integrations.package_installation import (
-    environment_python,
 )
 
 

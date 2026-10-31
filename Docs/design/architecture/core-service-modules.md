@@ -148,8 +148,8 @@ CoreService/
 | `browser` | 固定快照内的浏览器场景、交互、截图和断言 | 保留现有隔离、网络准入、证据与环境失败语义 |
 | `mcp` | 工具目录、会话、通知和 OAuth 协议适配 | OAuth 只取得原生 TokenStorage 扩展端口，不取得凭据后台 |
 | `web` | 搜索、网页请求、内容转换及已授权发布后端 | 不把网页或服务商输出当作用户授权 |
-| `files` | 受限读取、搜索、编辑准备、Git、配置文件、稳定捕获 | 使用已准入路径及内容访问端口；不接入业务数据库 |
-| `processes` | 命令、原生隔离、容器、输出采集和进程终止 | 不自动回退到更宽松环境，也不盲目重放未知效果 |
+| `files` | 受限读取、搜索、编辑准备、Git、包准备、配置文件和稳定捕获 | 使用已准入路径及内容访问端口；命令输出捕获和包准备依赖受控进程，不接入业务数据库 |
+| `processes` | 命令、原生隔离、容器、通用 stdio、输出采集和进程终止 | 不反向依赖文件业务；不自动回退到更宽松环境，也不盲目重放未知效果 |
 
 **输入与输出。** 输入是能力专用请求、授权回调和受限访问器；输出是实际结果、类型化事件、内容引用与后端诊断。
 
@@ -338,7 +338,7 @@ flowchart TD
 
 图展示主链，完整关系以上表和 TOML 为准。静态依赖方向不等于方法调用的全部方向：注入的端口和回调可以返回信息，而无需反向导入实现。存储可以使用文件捕获等底层能力；能力只能通过契约取得由宿主提供的受限内容访问器，不能反向依赖存储服务。类型检查阶段的接口引用不作为运行时调用环，但跨模块私有导入仍被拒绝。
 
-能力子模块也并非六个完全独立的包。当前公开接口依赖为：`models → processes`，`browser → files / mcp / processes`，`mcp → processes / web`，`files → processes`，`processes → files / web`。例如浏览器复用 `mcp/api/native_stdio.py` 的受控原生传输，并不表示恢复浏览器专用 Playwright MCP 接入。`files` 与 `processes` 存在双向公开接口引用；顶层检查把它们归在同一个 `capabilities` 模块，不能把“顶层无运行时依赖环”解释为所有能力子模块均无耦合或都可独立拆包。
+能力子模块使用明确的单向公开接口依赖：`models → files / processes`，`browser → files / processes`，`mcp → processes / web`，`files → processes`，`processes → web`，`web` 不依赖其他能力。命令输出捕获和包准备位于 `files`；协议无关的 stdio 位于 `processes/api/native_stdio.py`，浏览器和 MCP 分别使用。`module-boundaries.toml` 的 `capabilities` 表单独声明这些依赖；边界检查同时核对顶层和能力子模块的运行时环。调用方仍使用公开接口，不能把模块边界当作运行时授权。
 
 当前仍登记 210 个 SQL／原生 Store／事务适配文件，精确访问项列在 [storage-adapters.json](../../../CoreService/storage-adapters.json)。这些文件属于各模块内部的存量适配实现；表定义、连接和提交基础设施已经归到 `storage`，但不能据此宣称所有 SQL 已从业务文件抽离。
 
