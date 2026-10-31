@@ -26,6 +26,12 @@ const provider = {
     base_url: "https://example.com/v1",
     credential_ref: "credential_saved",
     fallback_model_refs: ["backup/model"],
+    embedding_profile: {
+      base_url: "https://example.com/v1",
+      model: "embedding",
+      dimensions: 768,
+      credential_ref: "credential_saved",
+    },
     model_profiles: [
       {
         name: "model",
@@ -75,6 +81,7 @@ function setup(
     workspaceId: "different-workspace",
     dialog: {
       operation,
+      onSuccess: vi.fn(),
       options: {
         path: { provider_id: provider.id },
         headers: includeVersion ? { "If-Match": '"3"' } : undefined,
@@ -143,6 +150,53 @@ it("edits connection fields without exposing internal IDs and preserves model co
       }),
     ),
   );
+});
+
+it("opens the guarded scope migration from the provider editor without saving other changes", async () => {
+  const { context, mutate } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Change scope" }));
+  expect(context.openAction).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      operation: "migrateProviderScope",
+      options: { path: { provider_id: provider.id } },
+      onSuccess: context.dialog?.onSuccess,
+    }),
+  );
+  expect(mutate).not.toHaveBeenCalled();
+});
+
+it("keeps the editing draft when scope migration is attempted with unsaved changes", async () => {
+  const { context, mutate } = setup();
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Unsaved name" },
+  });
+  const migration = screen.getByRole("button", { name: "Change scope" });
+  expect(migration.hasAttribute("disabled")).toBe(true);
+  fireEvent.click(migration);
+  expect(context.openAction).not.toHaveBeenCalled();
+  expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(
+    "Unsaved name",
+  );
+  expect(mutate).not.toHaveBeenCalled();
+});
+
+it("keeps an unsaved authentication draft out of the scope migration flow", async () => {
+  const { context, mutate } = setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Authentication" }),
+  );
+  fireEvent.click(screen.getByRole("option", { name: "API Key" }));
+  fireEvent.change(screen.getByLabelText("API Key"), {
+    target: { value: "unsaved-test-key" },
+  });
+  const migration = screen.getByRole("button", { name: "Change scope" });
+  expect(migration.hasAttribute("disabled")).toBe(true);
+  fireEvent.click(migration);
+  expect(context.openAction).not.toHaveBeenCalled();
+  expect((screen.getByLabelText("API Key") as HTMLInputElement).value).toBe(
+    "unsaved-test-key",
+  );
+  expect(mutate).not.toHaveBeenCalled();
 });
 
 it("replaces a missing credential using a masked key and the provider's original scope", async () => {

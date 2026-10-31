@@ -7,6 +7,7 @@ import {
   text,
   versionHeaders,
   records,
+  sourceLabel,
   type RecordValue,
 } from "../../state/records";
 import { validateBody } from "../../contracts/schema-tools";
@@ -46,6 +47,7 @@ export function ProviderEditorDialog({
     endpoint,
     connected,
     serviceConnection,
+    openAction,
   } = useClient();
   const expectedHeaders = useRef({
     ...versionHeaders(provider),
@@ -100,6 +102,8 @@ export function ProviderEditorDialog({
     envVar: "",
     reference: text(record(initial.definition).credential_ref),
   }));
+  const [scopeBaseline] = useState(() => stableKey({ body, auth }));
+  const scopeDirty = stableKey({ body, auth }) !== scopeBaseline;
   const [savedCredential, setSavedCredential] = useState("");
   const [busy, setBusy] = useState(false);
   const [connectionChanged, setConnectionChanged] = useState(false);
@@ -226,7 +230,7 @@ export function ProviderEditorDialog({
             }
           : null;
     // Required SDK references are validated with local placeholders before
-    // installation; only the real references returned by Rust are submitted.
+    // installation; only the real references returned by the host are submitted.
     const checked = structuredClone(submitted);
     for (const task of installs) {
       if (task.target === "provider")
@@ -386,6 +390,44 @@ export function ProviderEditorDialog({
             />
           </header>
           <div className="modal-body">
+            {editing && (
+              <section className="settings-section-card provider-edit-scope">
+                <div className="settings-section-heading">
+                  <h3>Scope</h3>
+                  <p className="settings-section-description">
+                    {scopeDirty
+                      ? "Save your changes before changing scope."
+                      : "Move this provider between user and project settings."}
+                  </p>
+                </div>
+                <div className="settings-action-row">
+                  <span>{sourceLabel(provider.source)}</span>
+                  <Button
+                    icon="sync"
+                    iconOnly={false}
+                    disabled={
+                      busy || connectionChanged || !connected || scopeDirty
+                    }
+                    onClick={() => {
+                      if (
+                        pending.current ||
+                        connectionChanged ||
+                        !connected ||
+                        scopeDirty
+                      )
+                        return;
+                      openAction({
+                        operation: "migrateProviderScope",
+                        options: { path: { provider_id: text(provider.id) } },
+                        onSuccess: dialog?.onSuccess,
+                      });
+                    }}
+                  >
+                    Change scope
+                  </Button>
+                </div>
+              </section>
+            )}
             {records(provider?.diagnostics)
               .filter((item) => item.severity !== "info")
               .map((item, index) => (

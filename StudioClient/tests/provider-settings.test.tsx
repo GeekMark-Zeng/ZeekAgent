@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 const bridge = vi.hoisted(() => ({
   request: vi.fn(),
@@ -52,6 +53,67 @@ const definition = {
   ],
   fallback_model_refs: ["p1/second"],
 };
+
+function showConfiguredProvider() {
+  const provider = {
+    id: "p1",
+    version: 7,
+    definition,
+    enabled: true,
+    source: { scope: "user_zeek", scope_id: null, writable: true },
+  };
+  const context = clientContext();
+  context.api.set("listProviders", {}, { items: [provider] });
+  context.api.set(
+    "getProvider",
+    { path: { provider_id: provider.id } },
+    provider,
+  );
+  context.api.set(
+    "listProviderModels",
+    { path: { provider_id: provider.id } },
+    { items: [] },
+  );
+  render(
+    <ClientTestContext value={context}>
+      <ProviderSettings />
+    </ClientTestContext>,
+  );
+  return context;
+}
+
+it("offers direct edit and delete actions without the provider operation menu or scope shortcut", () => {
+  const context = showConfiguredProvider();
+  const actions = within(
+    screen.getByRole("group", { name: t("Provider actions") }),
+  );
+  expect(actions.getByRole("switch")).toBeTruthy();
+  fireEvent.click(actions.getByRole("button", { name: t("Edit provider") }));
+  expect(context.openAction).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      operation: "patchProvider",
+      options: { path: { provider_id: "p1" } },
+      onSuccess: expect.any(Function),
+    }),
+  );
+  fireEvent.click(actions.getByRole("button", { name: t("Delete provider") }));
+  expect(context.openAction).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      operation: "deleteProvider",
+      options: { path: { provider_id: "p1" } },
+    }),
+  );
+  expect(screen.queryByRole("button", { name: t("More actions") })).toBeNull();
+  expect(screen.queryByRole("button", { name: t("Change scope") })).toBeNull();
+});
+
+it("keeps only model and connection pages in the provider details", () => {
+  showConfiguredProvider();
+  expect(screen.getByRole("tab", { name: t("Models") })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: t("Connection") })).toBeTruthy();
+  expect(screen.queryByRole("tab", { name: t("Fallbacks") })).toBeNull();
+  expect(screen.queryByRole("tab", { name: t("Embeddings") })).toBeNull();
+});
 it("selects a remaining provider after the selected provider is removed", async () => {
   const context = clientContext({ connected: false });
   const first = { id: "p1", version: 1, definition, enabled: true };

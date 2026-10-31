@@ -1,4 +1,7 @@
 {
+  "Provider actions": "\u670d\u52a1\u5546\u64cd\u4f5c",
+  "Move this provider between user and project settings.": "\u5728\u7528\u6237\u7ea7\u4e0e\u9879\u76ee\u7ea7\u8bbe\u7f6e\u4e4b\u95f4\u8fc1\u79fb\u6b64\u670d\u52a1\u5546\u3002",
+  "Save your changes before changing scope.": "\u8bf7\u5148\u4fdd\u5b58\u4fee\u6539\uff0c\u518d\u8fc1\u79fb\u4f5c\u7528\u57df\u3002",
   "Affected configuration files": "\u6d89\u53ca\u7684\u914d\u7f6e\u6587\u4ef6",
   "Change provider scope": "\u8fc1\u79fb\u670d\u52a1\u5546\u4f5c\u7528\u57df",
   "Change scope": "\u8fc1\u79fb\u4f5c\u7528\u57df",

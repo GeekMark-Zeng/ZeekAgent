@@ -20,16 +20,11 @@ import {
   type ModelProfile,
 } from "./model-profiles";
 import { ProviderConnection } from "./ProviderConnection";
-import { FallbackEditor } from "./FallbackEditor";
 import { JobMonitor } from "../shared/JobMonitor";
-import { OperationMenu } from "../shared/OperationMenu";
 import { BuiltinProviders } from "./BuiltinProviders";
 import { DataView } from "../shared/DataView";
 import { LoadMore } from "../shared/LoadMore";
-import {
-  providerDefinitionIssues,
-  providerProtocols,
-} from "./provider-definition";
+import { providerDefinitionIssues } from "./provider-definition";
 import { modelIdentityHint, supportsModelDiscovery } from "./provider-options";
 export function ProviderSettings() {
   const { api, openAction, notice, workspaceId } = useClient();
@@ -134,7 +129,7 @@ export function ProviderSettings() {
         body:
           operation === "testProvider"
             ? {
-                test_kind: tab === "Embeddings" ? "embedding" : "chat",
+                test_kind: "chat",
                 ...(model ? { model_ref: `${id}/${model}` } : {}),
               }
             : {},
@@ -245,51 +240,66 @@ export function ProviderSettings() {
               {id ? (
                 <>
                   <div className="provider-heading">
-                    <div>
+                    <div className="provider-heading-summary">
                       <h2>{text(definition.name)}</h2>
                       <p>
                         {text(definition.protocol)} ·{" "}
                         {text(definition.base_url)}
                       </p>
                     </div>
-                    <Badge>{sourceLabel(provider.source)}</Badge>
-                    <Toggle
-                      label={`Enable provider ${text(definition.name)}`}
-                      checked={provider.enabled !== false}
-                      onChange={() =>
-                        void api
-                          .mutate("patchProvider", {
-                            path: { provider_id: id },
-                            headers: versionHeaders(
-                              provider,
-                              query.response?.headers.etag,
-                            ),
-                            body: { enabled: provider.enabled === false },
-                          })
-                          .catch((error) => notice(error.message))
-                      }
-                    />
-                    <Button
-                      icon="sync"
-                      iconOnly={false}
-                      disabled={busy}
-                      onClick={() =>
-                        openAction({
-                          operation: "migrateProviderScope",
-                          options: { path: { provider_id: id } },
-                          onSuccess: (row) => select(text(row.id)),
-                        })
-                      }
+                    <div
+                      className="provider-heading-actions"
+                      role="group"
+                      aria-label="Provider actions"
                     >
-                      Change scope
-                    </Button>
-                    <OperationMenu
-                      groups={["Providers"]}
-                      scope={{ provider_id: id }}
-                    />
+                      <Badge>{sourceLabel(provider.source)}</Badge>
+                      <Toggle
+                        label={`Enable provider ${text(definition.name)}`}
+                        checked={provider.enabled !== false}
+                        onChange={() =>
+                          void api
+                            .mutate("patchProvider", {
+                              path: { provider_id: id },
+                              headers: versionHeaders(
+                                provider,
+                                query.response?.headers.etag,
+                              ),
+                              body: { enabled: provider.enabled === false },
+                            })
+                            .catch((error) => notice(error.message))
+                        }
+                      />
+                      <Button
+                        icon="edit"
+                        iconOnly={false}
+                        disabled={busy || !provider.id}
+                        onClick={() =>
+                          openAction({
+                            operation: "patchProvider",
+                            options: { path: { provider_id: id } },
+                            onSuccess: (row) => select(text(row.id)),
+                          })
+                        }
+                      >
+                        Edit provider
+                      </Button>
+                      <Button
+                        icon="trash"
+                        iconOnly={false}
+                        disabled={busy || !provider.id}
+                        onClick={() =>
+                          openAction({
+                            operation: "deleteProvider",
+                            options: { path: { provider_id: id } },
+                          })
+                        }
+                      >
+                        Delete provider
+                      </Button>
+                    </div>
                   </div>
                   <Tabs
-                    items={["Models", "Connection", "Fallbacks", "Embeddings"]}
+                    items={["Models", "Connection"]}
                     value={tab}
                     onChange={(value) => {
                       setTab(value);
@@ -517,23 +527,11 @@ export function ProviderSettings() {
                           )}
                         </>
                       )
-                    ) : tab === "Fallbacks" ? (
-                      <FallbackEditor key={id} provider={provider} />
                     ) : (
                       <ProviderConnection
                         key={`${id}:${tab}`}
                         provider={provider}
-                        embedding={tab === "Embeddings"}
                       />
-                    )}{" "}
-                    {tab === "Embeddings" && (
-                      <Button
-                        icon="plug"
-                        disabled={busy || !definition.embedding_profile}
-                        onClick={() => void execute("testProvider")}
-                      >
-                        Test connection
-                      </Button>
                     )}
                     {job && (
                       <JobMonitor

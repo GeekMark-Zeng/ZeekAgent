@@ -76,11 +76,20 @@
   display: flex;
   gap: 12px;
   align-items: center;
+  flex-wrap: wrap;
   padding: 23px 24px 19px;
 }
-.provider-heading > div {
-  flex: 1;
+.provider-heading-summary {
+  flex: 1 1 160px;
   min-width: 0;
+}
+.provider-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
 }
 .provider-heading h2 {
   font-size: calc(20rem / 14);
@@ -340,6 +349,9 @@
 }
 .provider-scope-dialog {
   width: min(640px, calc(100vw - 48px));
+}
+.provider-edit-scope {
+  margin-bottom: 20px;
 }
 .provider-scope-dialog li {
   overflow-wrap: anywhere;
