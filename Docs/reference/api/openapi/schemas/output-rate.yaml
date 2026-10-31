@@ -104,10 +104,59 @@ OutputRate:
       format: date-time
       title: Sampled At
       type: string
+    model_activity:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/ModelActivity
+      - type: 'null'
+      default: null
+      description: Ephemeral model wait/retry state. Never persisted or restored from history.
   required:
   - run_id
   - mode
   - estimated
   - sampled_at
   title: OutputRate
+  type: object
+ModelActivity:
+  additionalProperties: false
+  properties:
+    state:
+      enum:
+      - waiting
+      - receiving
+      - retrying
+      title: State
+      type: string
+    invocation_id:
+      title: Invocation Id
+      type: string
+    attempt_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Attempt Id
+    retry_attempt:
+      default: 0
+      minimum: 0
+      title: Retry Attempt
+      type: integer
+    max_retries:
+      default: 0
+      minimum: 0
+      title: Max Retries
+      type: integer
+    reason:
+      anyOf:
+      - enum:
+        - timeout
+        - transient_error
+        type: string
+      - type: 'null'
+      default: null
+      title: Reason
+  required:
+  - state
+  - invocation_id
+  title: ModelActivity
   type: object

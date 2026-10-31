@@ -5,7 +5,6 @@ from pathlib import Path
 
 import httpx2
 import pytest
-from langchain.agents.middleware import ModelRetryMiddleware
 
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_driver import accept
@@ -18,7 +17,7 @@ from zeekagent.domain.runs import RunInputCreate
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
 from zeekagent.modules.capabilities.models.internal.integrations.models import (
     ModelFactory,
-    transient_model_error,
+    model_retry_middleware,
 )
 from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 from zeekagent.modules.storage.internal.application.contexts import ContextService
@@ -55,11 +54,14 @@ def fail_then_resume(execution, monkeypatch, *, write=False):
     driver.factory_builder = lambda authorize: ModelFactory(
         credentials, authorize, transport=httpx2.MockTransport(respond)
     )
+
+    def without_retries(**options):
+        middleware = model_retry_middleware(**options)
+        middleware.max_retries = 0
+        return middleware
+
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.driver.model_retry_middleware",
-        lambda: ModelRetryMiddleware(
-            max_retries=0, retry_on=transient_model_error, on_failure="error"
-        ),
+        "zeekagent.modules.agent.internal.runtime.driver.model_retry_middleware", without_retries
     )
     return state
 

@@ -1,11 +1,15 @@
 ---
 status: historical
-reviewed: 2026-10-31
+reviewed: 2026-11-01
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # Implementation
+
+## 2026-11-01 会话临时运行标签与真实重试计数
+
+用 `RunActivity` 替代只在首个输出前出现的 `TaskStartup`，在阶段回答后的内部执行和模型等待期间提供动态反馈，有真实流式活动时让位，结束或暂停后消失。主会话和子 Agent 分别读取既有输出速度查询缓存，不新增轮询、模型请求、消息或轨迹。服务端观察原生有界重试，超时显示真实 x/y，仍为每次模型调用最多三次重试；耗尽后保留原安全诊断和检查点恢复，不重放已完成工具。契约同步 rc.95，无数据库变更。后端 50 项、React 51 项、契约／生成器 7 项及 Windows 随包服务 5 项通过，构建与 Computer Use 只读任务完成；详见[本次验收](../../verification/studio-client/runtime-activity-and-retries-2026-11-01.md)，当前规则见[交付展示](../../../implementation/studio-client/execution-delivery.md)。
 
 ## 2026-10-31 窗口控制按钮保留直角
 

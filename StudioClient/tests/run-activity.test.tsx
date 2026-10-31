@@ -1,0 +1,255 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { request } from "../src/bridge/channel-client";
+import { RunActivity } from "../src/features/conversation/RunActivity";
+import { OutputRateStatus } from "../src/features/conversation/OutputRateStatus";
+import { PreferencesProvider } from "../src/preferences";
+import { ClientTestContext, clientContext } from "./client-test-context";
+import type { RecordValue } from "../src/state/records";
+
+vi.mock("../src/bridge/channel-client", () => ({ request: vi.fn() }));
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.resetAllMocks();
+  localStorage.clear();
+});
+
+const run = { id: "run", turn_id: "turn", generation: 1, status: "running" };
+const owners = {
+  main: { id: "main", run_id: "run", status: "running" },
+  child: { id: "child", parent_id: "main", run_id: "run", status: "running" },
+};
+const answer = {
+  id: "progress",
+  turn_id: "turn",
+  invocation_id: "main",
+  role: "assistant",
+  status: "completed",
+  content_blocks: [{ type: "text", text: "The initial checks passed." }],
+};
+
+function setup(activity: RecordValue, language = "en") {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language }));
+  const client = clientContext();
+  client.api.set(
+    "getRunOutputRate",
+    { path: { run_id: "run" } },
+    {
+      run_id: "run",
+      mode: "realtime",
+      sampled_at: new Date().toISOString(),
+      model_activity: activity,
+    },
+  );
+  const ui = (rows: RecordValue[], selected = "", status = "running") => (
+    <PreferencesProvider>
+      <ClientTestContext value={client}>
+        <RunActivity
+          run={{ ...run, status }}
+          messages={rows}
+          invocations={owners}
+          invocationId={selected}
+          streamState="live"
+        />
+      </ClientTestContext>
+    </PreferencesProvider>
+  );
+  const view = render(ui([answer]));
+  return {
+    client,
+    update: (
+      rows: RecordValue[] = [answer],
+      selected = "",
+      status = "running",
+    ) => view.rerender(ui(rows, selected, status)),
+  };
+}
+
+it("displays the actual timeout retry numerator and maximum", () => {
+  setup({
+    state: "retrying",
+    reason: "timeout",
+    retry_attempt: 2,
+    max_retries: 5,
+  });
+  expect(screen.getByRole("status", { name: "Run activity" }).textContent).toBe(
+    "Service request timed out, retrying (2/5)",
+  );
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("renders the requested Chinese timeout message", () => {
+  setup(
+    { state: "retrying", reason: "timeout", retry_attempt: 1, max_retries: 3 },
+    "zh-CN",
+  );
+  expect(screen.getByRole("status").textContent).toBe(
+    "\u670d\u52a1\u8bf7\u6c42\u8d85\u65f6\uff0c\u6b63\u5728\u91cd\u8bd5(1/3)",
+  );
+});
+
+it("does not mislabel another retryable failure as a timeout", () => {
+  setup({
+    state: "retrying",
+    reason: "transient_error",
+    retry_attempt: 1,
+    max_retries: 3,
+  });
+  expect(screen.getByRole("status").textContent).toBe(
+    "Service request failed, retrying (1/3)",
+  );
+});
+
+it("hides cached waiting feedback as soon as the current real reasoning is visible", () => {
+  const { update } = setup({ state: "waiting", attempt_id: "current" });
+  expect(screen.getByRole("status").textContent).toBe(
+    "Waiting for model response...",
+  );
+  update([
+    {
+      ...answer,
+      status: "streaming",
+      attempt_id: "current",
+      content_blocks: [{ type: "reasoning", text: "Observed thinking" }],
+    },
+  ]);
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("does not mistake an earlier incomplete stream for output from the next attempt", () => {
+  const { update } = setup({ state: "waiting", attempt_id: "new" });
+  update([
+    {
+      ...answer,
+      status: "streaming",
+      attempt_id: "old",
+      content_blocks: [{ type: "reasoning", text: "Old partial output" }],
+    },
+  ]);
+  expect(screen.getByRole("status").textContent).toBe(
+    "Waiting for model response...",
+  );
+});
+
+it("does not carry the main Agent retry badge into a child panel", () => {
+  const { client, update } = setup({
+    state: "retrying",
+    reason: "timeout",
+    retry_attempt: 2,
+    max_retries: 3,
+  });
+  update([answer], "child");
+  expect(screen.queryByText(/retrying/)).toBeNull();
+  act(() =>
+    client.api.set(
+      "getRunOutputRate",
+      {
+        path: { run_id: "run" },
+        query: { invocation_id: "child" },
+      },
+      {
+        run_id: "run",
+        invocation_id: "child",
+        mode: "realtime",
+        sampled_at: new Date().toISOString(),
+        model_activity: {
+          state: "retrying",
+          reason: "timeout",
+          retry_attempt: 1,
+          max_retries: 3,
+        },
+      },
+    ),
+  );
+  expect(screen.getByRole("status").textContent).toBe(
+    "Service request timed out, retrying (1/3)",
+  );
+});
+
+it("removes the badge at completion and does not add a message or request", () => {
+  const { update } = setup({
+    state: "retrying",
+    reason: "timeout",
+    retry_attempt: 3,
+    max_retries: 3,
+  });
+  const messages = [answer];
+  update(messages, "", "succeeded");
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(messages).toEqual([answer]);
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("ignores stale retry telemetry after progress updates become unavailable", () => {
+  const { client } = setup({
+    state: "retrying",
+    reason: "timeout",
+    retry_attempt: 1,
+    max_retries: 3,
+  });
+  act(() =>
+    client.api.set(
+      "getRunOutputRate",
+      { path: { run_id: "run" } },
+      {
+        run_id: "run",
+        mode: "realtime",
+        sampled_at: new Date(Date.now() - 6000).toISOString(),
+        model_activity: {
+          state: "retrying",
+          reason: "timeout",
+          retry_attempt: 1,
+          max_retries: 3,
+        },
+      },
+    ),
+  );
+  expect(screen.getByRole("status").textContent).toBe("Running...");
+});
+
+it("shares existing output-rate polling instead of introducing another timer or request", async () => {
+  vi.useFakeTimers();
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const client = clientContext();
+  vi.mocked(request).mockResolvedValue({
+    data: {
+      run_id: "run",
+      mode: "realtime",
+      estimated: true,
+      tokens_per_second: 0,
+      sampled_at: new Date().toISOString(),
+      model_activity: { state: "waiting" },
+    },
+  } as Awaited<ReturnType<typeof request>>);
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={client}>
+        <RunActivity run={run} messages={[answer]} invocations={owners} />
+        <OutputRateStatus
+          view={{
+            endpoint: client.endpoint,
+            sessionId: "s1",
+            runId: "run",
+            runStatus: "running",
+            invocationId: "main",
+            invocationStatus: "running",
+            agentName: "Main Agent",
+            isMain: true,
+          }}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  await act(async () => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getByRole("status").textContent).toBe(
+    "Waiting for model response...",
+  );
+  expect(request).toHaveBeenCalledTimes(1);
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+  expect(request).toHaveBeenCalledTimes(2);
+});

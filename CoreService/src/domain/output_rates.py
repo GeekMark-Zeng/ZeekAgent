@@ -17,6 +17,15 @@ class ModelOutputPerformance(StrictModel):
     source: Literal["provider", "local_estimate", "unavailable"]
 
 
+class ModelActivity(StrictModel):
+    state: Literal["waiting", "receiving", "retrying"]
+    invocation_id: str
+    attempt_id: str | None = None
+    retry_attempt: int = Field(default=0, ge=0)
+    max_retries: int = Field(default=0, ge=0)
+    reason: Literal["timeout", "transient_error"] | None = None
+
+
 class OutputRate(StrictModel):
     run_id: str
     invocation_id: str | None = None
@@ -30,3 +39,7 @@ class OutputRate(StrictModel):
     window_ms: int = 3000
     refresh_ms: int = 1000
     sampled_at: datetime
+    model_activity: ModelActivity | None = Field(
+        default=None,
+        description="Ephemeral model wait/retry state. Never persisted or restored from history.",
+    )

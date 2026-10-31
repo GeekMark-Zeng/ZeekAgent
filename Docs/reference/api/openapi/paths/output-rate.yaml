@@ -4,7 +4,7 @@
     - Runs
     operationId: getRunOutputRate
     summary: Read local Agent output speed
-    description: Returns a three-second rolling received-output estimate during execution and total output tokens divided by model call time after termination. Omitting invocation_id selects root Agent invocations across this run's generations, excluding children. No live samples are written to the event log.
+    description: Returns a three-second rolling received-output estimate during execution and total output tokens divided by model call time after termination. Omitting invocation_id selects root Agent invocations across this run's generations, excluding children. model_activity exposes ephemeral waiting, receiving or bounded retry state only while this owner is running. Counters reset for each logical model request; successful completion, cancellation and exhausted retries clear them. This activity is not written to messages, checkpoints or the event log and is not reconstructed after service restart.
     security: []
     parameters:
     - name: run_id

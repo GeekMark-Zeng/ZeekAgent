@@ -6,7 +6,7 @@ import json
 import httpx
 import httpx2
 import pytest
-from langchain.agents.middleware import ModelRequest, ModelResponse, ModelRetryMiddleware
+from langchain.agents.middleware import ModelRequest, ModelResponse
 from langchain.agents.structured_output import AutoStrategy, ProviderStrategy, ToolStrategy
 from langchain_core.exceptions import ModelAPIError
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
@@ -18,7 +18,6 @@ from tests.integrations.test_models import binding, chat_stream
 from tests.session_seeds import seed_session
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.modules.capabilities.models.internal.integrations.models import transient_model_error
 from zeekagent.modules.execution.internal.runtime.model_fallback import SafeModelFallback
 from zeekagent.modules.service.bootstrap import create_app
 
@@ -69,14 +68,7 @@ async def fallback_service(tmp_path, monkeypatch):
         )
 
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.driver.model_retry_middleware",
-        lambda: ModelRetryMiddleware(
-            max_retries=3,
-            initial_delay=0,
-            jitter=False,
-            retry_on=transient_model_error,
-            on_failure="error",
-        ),
+        "langchain.agents.middleware.model_retry.calculate_delay", lambda *args, **kwargs: 0
     )
     app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
     async with app.router.lifespan_context(app):

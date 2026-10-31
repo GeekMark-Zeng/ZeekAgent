@@ -21,6 +21,7 @@ class OutputRateService:
         async with self.database.engine.connect() as connection:
             run = run_record(await run_row(connection, run_id))
             active = run.status not in TERMINAL_STATUSES
+            live_activity = run.status == "running"
             if invocation_id:
                 owner = await get_invocation(connection, invocation_id)
                 if owner.run_id != run_id:
@@ -29,6 +30,7 @@ class OutputRateService:
                     )
                 identifiers = {invocation_id}
                 active = active and owner.status not in TERMINAL_STATUSES
+                live_activity = live_activity and owner.status == "running"
             else:
                 identifiers = set(
                     await connection.scalars(
@@ -46,6 +48,9 @@ class OutputRateService:
                     tokens_per_second=output_measurements(self.database).rate(identifiers),
                     estimated=True,
                     sampled_at=utc_now(),
+                    model_activity=output_measurements(self.database).activity(identifiers)
+                    if live_activity
+                    else None,
                 )
             rows = list(
                 await connection.execute(

@@ -5,6 +5,7 @@ from uuid import uuid4
 import httpx
 import httpx2
 import pytest
+from langchain_core.exceptions import ModelTimeoutError
 from langchain_core.messages import AIMessage, HumanMessage
 
 from tests.api.contracts import assert_design_schema
@@ -23,6 +24,7 @@ from zeekagent.modules.execution.internal.runtime.output_measurement import (
     output_measurements,
 )
 from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
@@ -244,3 +246,59 @@ async def test_output_rate_rejects_an_agent_from_another_run(app, observed):
         )
     assert result.status_code == 422
     assert "another run" in result.json()["error"]["message"]
+
+
+async def test_model_activity_is_live_and_retry_feedback_does_not_create_history(app, observed):
+    run, observer, _ = observed
+    identifier = uuid4()
+    await observer.on_chat_model_start({}, [[HumanMessage(content="Hello")]], run_id=identifier)
+    service = OutputRateService(observer.journal.database)
+    waiting = (await service.get(run.id)).model_activity
+    assert waiting.state == "waiting"
+    assert waiting.invocation_id == observer.invocation_id
+    await observer.on_stream_event(delta("thinking", kind="reasoning-delta"), run_id=identifier)
+    assert (await service.get(run.id)).model_activity.state == "receiving"
+    log = EventLog(observer.journal.database)
+    scope = EventScope(run_id=run.id)
+    cursor = await log.start(scope, cursor=None, initial="replay")
+    before = (await log.read(scope, cursor)).events
+    observer.retry("request", 2, 3, ModelTimeoutError("Secret request and response details"))
+    activity = (await service.get(run.id)).model_activity
+    assert activity.state == "retrying"
+    assert activity.reason == "timeout"
+    assert (activity.retry_attempt, activity.max_retries) == (2, 3)
+    assert "Secret" not in activity.model_dump_json()
+    assert (await log.read(scope, cursor)).events == before
+    assert (
+        await OutputRateService(Database(observer.journal.database.engine)).get(run.id)
+    ).model_activity is None
+    observer.retry("request", 2, 3, None)
+    assert (await service.get(run.id)).model_activity.state == "receiving"
+    await observer.finalize(cancelled=True)
+    assert (await service.get(run.id)).model_activity is None
+
+
+async def test_child_retry_feedback_never_appears_in_main_or_another_child(app, observed):
+    run, main, _ = observed
+    journal = main.journal
+    child = await journal.begin_invocation(
+        run.id, 1, "child", kind="subagent", parent_id=main.invocation_id
+    )
+    sibling = await journal.begin_invocation(
+        run.id, 1, "sibling", kind="subagent", parent_id=main.invocation_id
+    )
+    observer = ModelObserver(journal, child.id)
+    observer.retry("child-request", 1, 3, ModelTimeoutError("Timeout"))
+    service = OutputRateService(journal.database)
+    assert (await service.get(run.id)).model_activity is None
+    assert (await service.get(run.id, sibling.id)).model_activity is None
+    assert (await service.get(run.id, child.id)).model_activity.retry_attempt == 1
+    observer.retry("child-request", 1, 3, None)
+
+
+async def test_paused_run_does_not_display_a_stale_in_memory_retry(app, observed):
+    run, observer, _ = observed
+    observer.retry("request", 3, 3, ModelTimeoutError("Timeout"))
+    await app.state.runs.set_waiting(run.id, run.generation, "paused", "Request timed out")
+    assert (await OutputRateService(observer.journal.database).get(run.id)).model_activity is None
+    observer.retry("request", 3, 3, None)

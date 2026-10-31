@@ -91,12 +91,15 @@
 .compact-activity-body > .compact-activity {
   margin: 0;
 }
-.task-startup {
-  display: flex;
+.run-activity {
+  display: inline-flex;
   align-items: center;
   gap: 7px;
   min-height: 28px;
-  padding: 4px 6px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
 }
 .compact-operation-detail {
   min-width: 0;

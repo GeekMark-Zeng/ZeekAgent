@@ -176,6 +176,20 @@ class ModelObserver(AsyncCallbackHandler):
         self.completion_callback: Callable[[str], Awaitable[None]] | None = None
         self.first_request = first_request
 
+    def retry(self, key: str, attempt: int, maximum: int, error: Exception | None) -> None:
+        diagnostic = provider_failure_diagnostic(error) if error is not None else None
+        output_measurements(self.journal.database).retry(
+            key,
+            self.invocation_id,
+            attempt,
+            maximum,
+            None
+            if error is None
+            else "timeout"
+            if diagnostic is not None and diagnostic.code in {"model_timeout", "sdk_worker_timeout"}
+            else "transient_error",
+        )
+
     async def on_chat_model_start(
         self,
         serialized: dict[str, Any],

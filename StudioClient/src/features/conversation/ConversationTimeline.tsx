@@ -10,7 +10,7 @@ import { ExecutionProcess } from "./ExecutionProcess";
 import { DeliveredFiles } from "./DeliveredFiles";
 import { RunFailureNotice } from "./RunFailureNotice";
 import { ConversationLoading } from "./ConversationLoading";
-import { TaskStartup } from "./TaskStartup";
+import { RunActivity } from "./RunActivity";
 
 export function ConversationTimeline({
   messages,
@@ -70,11 +70,12 @@ export function ConversationTimeline({
           </Fragment>
         ),
       )}
-      <TaskStartup
+      <RunActivity
         run={run}
         messages={messages}
         invocations={invocations}
         streamState={streamState}
+        activeTools={activeTools}
       />
       {failed && (
         <button className="link-button" onClick={retry}>

@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.94; 356 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.95; 357 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -755,6 +755,20 @@ Additional properties: false. Conditional definitions: none.
 | window_ms | no | `number` | default: 3000 |
 | refresh_ms | no | `number` | default: 1000 |
 | sampled_at | yes | `string` | format: "date-time" |
+| model_activity | no | `(Schemas["ModelActivity"] \| null)` | Ephemeral model wait/retry state. Never persisted or restored from history.; default: null |
+
+## ModelActivity
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| state | yes | `"waiting" \| "receiving" \| "retrying"` |  |
+| invocation_id | yes | `string` |  |
+| attempt_id | no | `(string \| null)` | default: null |
+| retry_attempt | no | `number` | default: 0; minimum: 0 |
+| max_retries | no | `number` | default: 0; minimum: 0 |
+| reason | no | `("timeout" \| "transient_error" \| null)` | default: null |
 
 ## RunInput
 

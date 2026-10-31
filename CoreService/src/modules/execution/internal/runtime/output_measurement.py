@@ -5,12 +5,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from math import ceil, floor
 from time import monotonic
-from typing import Any
+from typing import Any, Literal
 from weakref import WeakKeyDictionary
 
 from langchain_core.messages import AIMessage
 
-from zeekagent.domain.output_rates import ModelOutputPerformance
+from zeekagent.domain.output_rates import ModelActivity, ModelOutputPerformance
 from zeekagent.modules.execution.internal.runtime.tool_event_projection import tool_fragment
 from zeekagent.modules.storage.api.transactions import Database
 
@@ -120,6 +120,8 @@ class OutputMeasurements:
         self.clock = clock
         self.recent: dict[str, deque[tuple[float, int]]] = {}
         self.active: dict[str, OutputMeasurement] = {}
+        self.owners: dict[str, str] = {}
+        self.retries: dict[str, ModelActivity] = {}
         self.next_prune = 0.0
 
     def _prune(self, now: float) -> None:
@@ -146,11 +148,54 @@ class OutputMeasurements:
 
         value = OutputMeasurement(started, self.clock, publish)
         self.active[attempt_id] = value
+        self.owners[attempt_id] = invocation_id
         return value
 
     def release(self, attempt_id: str) -> None:
         self.active.pop(attempt_id, None)
+        self.owners.pop(attempt_id, None)
         self._prune(self.clock())
+
+    def retry(
+        self,
+        key: str,
+        invocation_id: str,
+        attempt: int,
+        maximum: int,
+        reason: Literal["timeout", "transient_error"] | None,
+    ) -> None:
+        self.retries.pop(key, None)
+        if reason is not None:
+            self.retries[key] = ModelActivity(
+                state="retrying",
+                invocation_id=invocation_id,
+                retry_attempt=attempt,
+                max_retries=maximum,
+                reason=reason,
+            )
+
+    def activity(self, invocation_ids: set[str]) -> ModelActivity | None:
+        retry = next(
+            (
+                value
+                for value in reversed(self.retries.values())
+                if value.invocation_id in invocation_ids
+            ),
+            None,
+        )
+        selected = {retry.invocation_id} if retry else invocation_ids
+        attempt_id = next(
+            (key for key in reversed(self.owners) if self.owners[key] in selected), None
+        )
+        if retry is not None:
+            return retry.model_copy(update={"attempt_id": attempt_id})
+        if attempt_id is None:
+            return None
+        return ModelActivity(
+            state="receiving" if self.active[attempt_id].first_output is not None else "waiting",
+            invocation_id=self.owners[attempt_id],
+            attempt_id=attempt_id,
+        )
 
     def rate(self, invocation_ids: set[str]) -> float:
         now = self.clock()

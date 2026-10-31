@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
-from functools import cached_property
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +25,10 @@ from zeekagent.domain.provider_integrations import validate_integration_protocol
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.modules.capabilities.models.internal.integrations.model_capabilities import (
     managed_model_metadata,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.model_retry_activity import (
+    ObservedModelRetry,
+    RetryObserver,
 )
 from zeekagent.modules.capabilities.models.internal.integrations.provider_clients import (
     provider_clients,
@@ -117,8 +121,11 @@ def transient_model_error(error: Exception) -> bool:
     return isinstance(error, ModelError) and bool(error.is_retryable)
 
 
-def model_retry_middleware() -> ModelRetryMiddleware:
-    return ModelRetryMiddleware(
+def model_retry_middleware(*, on_retry: RetryObserver | None = None) -> ModelRetryMiddleware:
+    factory = (
+        partial(ObservedModelRetry, on_retry) if on_retry is not None else ModelRetryMiddleware
+    )
+    return factory(
         max_retries=3,
         retry_on=transient_model_error,
         on_failure="error",

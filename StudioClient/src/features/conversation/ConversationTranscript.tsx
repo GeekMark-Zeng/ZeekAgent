@@ -8,6 +8,7 @@ import { agentExecutionStatus } from "./agent-execution-status";
 import { AgentTaskOutput } from "./AgentTaskOutput";
 import { useContextOwners } from "./ContextOwner";
 import { contextAgentName } from "./context-owners";
+import { RunActivity } from "./RunActivity";
 
 function nestedInvocation(invocation: RecordValue) {
   return !!invocation.parent_id || invocation.kind === "subagent";
@@ -107,6 +108,16 @@ export function ConversationTranscript({
             run={run}
             invocations={known}
             streamState={streamState}
+          />
+        )}
+        {selected && (
+          <RunActivity
+            run={run}
+            messages={visible}
+            invocations={known}
+            streamState={streamState}
+            invocationId={selected}
+            activeTools={activeTools}
           />
         )}
         {selected &&
