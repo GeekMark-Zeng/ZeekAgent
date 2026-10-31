@@ -39,7 +39,11 @@ from zeekagent.modules.execution.api.tool_validation import tool_validation_mess
 
 class VerificationReportFailure(StructuredStageFailure):
     def __init__(
-        self, report_name: str = "VerificationReport", *, invalid_references: bool = False
+        self,
+        report_name: str = "VerificationReport",
+        *,
+        invalid_references: bool = False,
+        feedback: str | None = None,
     ) -> None:
         super().__init__(
             Diagnostic(
@@ -48,8 +52,9 @@ class VerificationReportFailure(StructuredStageFailure):
                 else "agent_report_invalid",
                 severity="error",
                 message=(
-                    f"Work is saved, but the {report_name} receipt citations could not be "
-                    "corrected after two report-only retries. Its outcome is unverified."
+                    f"Work is saved, but correction of unavailable or unowned {report_name} "
+                    "receipt citations did not converge after two report-only retries. "
+                    "Its outcome is unverified."
                     if invalid_references
                     else f"Work is saved, but the {report_name} format remained invalid after "
                     "two formatting retries. Its outcome is unverified."
@@ -60,6 +65,7 @@ class VerificationReportFailure(StructuredStageFailure):
                     ),
                     "formatting_retries": 2,
                     "report_name": report_name,
+                    **({"validation_feedback": feedback[:512]} if feedback else {}),
                 },
             )
         )
@@ -263,6 +269,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                 raise VerificationReportFailure(
                     self.report_name,
                     invalid_references=references is not None and references.repairing,
+                    feedback=feedback,
                 )
             data = report_data(output, self.report_name)
             if attempt == 0 and isinstance(data, dict):

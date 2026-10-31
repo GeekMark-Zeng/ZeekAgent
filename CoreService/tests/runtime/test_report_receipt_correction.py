@@ -143,6 +143,8 @@ async def test_unavailable_citations_exhaust_only_two_report_retries():
     assert failure.value.diagnostic.code == "verification_report_invalid"
     assert failure.value.diagnostic.details["reason"] == "invalid_receipt_references"
     assert "receipt citations" in failure.value.diagnostic.message
+    assert "unavailable or unowned" in failure.value.diagnostic.message
+    assert "process-typo" in failure.value.diagnostic.details["validation_feedback"]
 
 
 async def test_receipt_lookup_failure_is_not_misreported_as_a_format_error():
