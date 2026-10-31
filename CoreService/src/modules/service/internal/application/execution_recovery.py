@@ -18,6 +18,7 @@ from zeekagent.modules.execution.api.run_inputs import RunInputService
 from zeekagent.modules.storage.api import conversation_tables as conversation_tables
 from zeekagent.modules.storage.api import execution_tables as execution_tables
 from zeekagent.modules.storage.api import run_tables as run_tables
+from zeekagent.modules.storage.api.agent_task_recovery import AgentTaskRecoveryRepository
 from zeekagent.modules.storage.api.approval_tables import approvals
 from zeekagent.modules.storage.api.continuation_tables import run_continuations
 from zeekagent.modules.storage.api.execution import ExecutionJournal
@@ -124,7 +125,7 @@ class ExecutionRecovery:
             await self.journal.finish_invocation(
                 identifier, "failed", "The worker was interrupted."
             )
-        await reconcile_interrupted_tasks(self.database)
+        await reconcile_interrupted_tasks(AgentTaskRecoveryRepository(self.database))
         if self.saver is None:
             return
         for value in runs:

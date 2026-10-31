@@ -22,14 +22,6 @@
       "zeekagent.modules.storage.api.agent_task_tables:agent_tasks",
       "zeekagent.modules.storage.api.transactions:Database,MutationResult,Transaction"
     ],
-    "modules/agent/internal/application/agent_task_recovery.py": [
-      "sqlalchemy.ext.asyncio:AsyncConnection",
-      "sqlalchemy:select,update",
-      "zeekagent.modules.storage.api.agent_task_lease_tables:agent_task_leases",
-      "zeekagent.modules.storage.api.agent_task_tables:agent_tasks",
-      "zeekagent.modules.storage.api.operation_tables:operations",
-      "zeekagent.modules.storage.api.transactions:Database"
-    ],
     "modules/agent/internal/application/async_run_waits.py": [
       "sqlalchemy.dialects.sqlite:insert",
       "sqlalchemy:select",
@@ -519,11 +511,6 @@
       "zeekagent.modules.storage.api.transactions:Database,MutationResult,Transaction"
     ],
     "modules/context/internal/application/context_window.py": [
-      "sqlalchemy:exists,func,select",
-      "zeekagent.modules.storage.api.context_tables:contexts",
-      "zeekagent.modules.storage.api.conversation_tables:turns",
-      "zeekagent.modules.storage.api.run_tables:config_snapshots,runs",
-      "zeekagent.modules.storage.api.summary_tables:context_summaries",
       "zeekagent.modules.storage.api.transactions:Database"
     ],
     "modules/context/internal/application/large_compression_capture.py": [
@@ -552,12 +539,6 @@
       "zeekagent.modules.storage.api.transactions:Database"
     ],
     "modules/context/internal/runtime/run_delivery_context.py": [
-      "sqlalchemy:exists,func,select",
-      "zeekagent.modules.storage.api.agent_task_tables:agent_tasks",
-      "zeekagent.modules.storage.api.context_tables:contexts",
-      "zeekagent.modules.storage.api.conversation_tables:turns",
-      "zeekagent.modules.storage.api.execution_tables:invocations",
-      "zeekagent.modules.storage.api.operation_tables:operations",
       "zeekagent.modules.storage.api.transactions:Database"
     ],
     "modules/execution/internal/application/approvals.py": [
@@ -939,9 +920,9 @@
       "zeekagent.modules.storage.api.transactions:MutationResult"
     ],
     "modules/memory/internal/application/memories.py": [
-      "sqlalchemy:false,insert,or_,select,text",
+      "sqlalchemy:insert,or_,select,text",
       "zeekagent.modules.storage.api.conversation_tables:sessions,workspaces",
-      "zeekagent.modules.storage.api.memory_tables:memory_catalog,memory_mutations,memory_suppressions",
+      "zeekagent.modules.storage.api.memory_tables:memory_catalog,memory_suppressions",
       "zeekagent.modules.storage.api.tables:service_meta",
       "zeekagent.modules.storage.api.transactions:Database,MutationResult,Transaction"
     ],
@@ -953,9 +934,6 @@
       "zeekagent.modules.storage.api.operation_tables:retention_pins",
       "zeekagent.modules.storage.api.run_tables:config_snapshots,runs",
       "zeekagent.modules.storage.api.transactions:Transaction"
-    ],
-    "modules/memory/internal/application/semantic_memory.py": [
-      "langgraph.store.sqlite:AsyncSqliteStore"
     ],
     "modules/service/internal/api/agent_task_routes.py": [
       "zeekagent.modules.storage.api.transactions:Database"

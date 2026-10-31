@@ -104,6 +104,8 @@ CoreService/
 
 原生历史、已结束轮次、摘要恢复和压缩来源复核使用 `storage/api/context_history.py` 的范围化查询。精确历史身份和版本读取位于 `storage`，摘要登记及候选读取通过 `storage/api/context_summaries.py` 保留原子操作；摘要内容、来源适用性、压缩策略和消息投影仍属于 `context`。产物行数投影通过 `ArtifactService.metadata_many` 批量读取类型化元数据，不在 Agent 业务中查询产物表。
 
+窗口初始状态和完整执行包络由 `storage/api/session_window.py` 提供类型化只读值，窗口容量、压缩压力和估算解释仍由上下文计算。`storage/api/delivery_context.py` 只返回当前 Run 的原始输入、引导状态、主执行交接及验证事实；是否适用于当前 Workflow 作用域、如何形成最终交付上下文仍由 `RunDeliveryContext` 判断。
+
 **独立验证。** 检查压缩前后需求及来源保留、最新作用域读取、窗口一致性、旧任务恢复，以及摘要调用期间的权限、取消和有限重试。
 
 ### 长期记忆
@@ -119,6 +121,8 @@ CoreService/
 **公开接口。** [MemoryService](../../../CoreService/src/modules/memory/api/memories.py)、[MemoryReader / MemoryReadView](../../../CoreService/src/modules/memory/api/read.py)、[自动提取](../../../CoreService/src/modules/memory/api/memory_extraction.py)和[语义检索](../../../CoreService/src/modules/memory/api/semantic_memory.py)。读取视图只转发检索，不缓存成过期事实，也不暴露创建、修改或存储管理方法。
 
 **边界。** 把事实注入本轮输入属于上下文；工具写入仍经过执行准入；权威 Store、写入意图和删除抑制的数据结构由存储维护。现有提取与语义索引中的持久化适配保持原事务和日志顺序，列入存量适配清单。默认检索开启、自动提取关闭，未配置 Embedding 时使用关键词检索。
+
+权威事实的目录、待结算日志、Store 身份与删除抑制读取由 `storage/api/memory_facts.py` 封装；`memory` 保留事实修改、替代和检索策略。语义索引通过 `storage/api/semantic_index.py` 使用范围化会话，具体 `AsyncSqliteStore` 连接、初始化和发布日志仅在存储实现内出现。Embedding 选择、授权、查询向量复用、命名空间和重建期间的配置复核保留原位置；可重建索引不能变成事实权威。
 
 **独立验证。** 检查作用域隔离、替代与版本冲突、删除后不复活、提取来源、检索开关，以及跨 Store 中断后继续结算原变更。
 
@@ -306,6 +310,8 @@ flowchart LR
 
 恢复继续使用同一 Run／Invocation、任务合同、操作逻辑键和 LangGraph 检查点。缓存目录可以由持久字节重建，已完成的写入、命令和发布依原回执继续；未知结果先核对。服务层负责启动时对账和唤醒，不能通过调用一个模块的“重试”接口自动重做整条链路。
 
+子任务启动恢复使用 `storage/api/agent_task_recovery.py` 读取中断和未知效果事实。Agent 负责选择 `unknown`、`cancelled` 或 `blocked`；存储在原事务内一起更新任务、撤销旧 worker 租约并追加事件。该链路不再向业务层回传原始连接或 SQL 回调；事件失败和版本冲突不能留下半次 fencing，也不释放历史文件归属或创建替代执行。
+
 ## 依赖与存量事务适配
 
 下表列出八个顶层模块的**完整运行时导入方向**。截至本次核对，AST 观察到的顶层依赖与 TOML 白名单一致；`domain`、内置资源、第三方包和仅用于 `TYPE_CHECKING` 的类型引用不画作业务运行时边。
@@ -342,9 +348,9 @@ flowchart TD
 
 能力子模块使用明确的单向公开接口依赖：`models → files / processes`，`browser → files / processes`，`mcp → processes / web`，`files → processes`，`processes → web`，`web` 不依赖其他能力。命令输出捕获和包准备位于 `files`；协议无关的 stdio 位于 `processes/api/native_stdio.py`，浏览器和 MCP 分别使用。`module-boundaries.toml` 的 `capabilities` 表单独声明这些依赖；边界检查同时核对顶层和能力子模块的运行时环。调用方仍使用公开接口，不能把模块边界当作运行时授权。
 
-当前仍登记 203 个 SQL／原生 Store／事务适配文件，精确访问项列在 [storage-adapters.json](../../../CoreService/storage-adapters.json)。这些文件属于各模块内部的存量适配实现；表定义、连接和提交基础设施已经归到 `storage`，但不能据此宣称所有 SQL 已从业务文件抽离。
+当前仍登记 201 个 SQL／原生 Store／事务适配文件，精确访问项列在 [storage-adapters.json](../../../CoreService/storage-adapters.json)。这些文件属于各模块内部的存量适配实现；表定义、连接和提交基础设施已经归到 `storage`，但不能据此宣称所有 SQL 已从业务文件抽离。
 
-当前清单按模块分别为 `agent` 89、`execution` 66、`service` 34、`context` 10、`memory` 4 个文件。该数量是源码导入适配项，不是表数、数据库连接数或独立仓储数；应随清单和代码变化重新统计，不作为允许新增直接 SQL 的额度。
+当前清单按模块分别为 `agent` 88、`execution` 66、`service` 34、`context` 10、`memory` 3 个文件。该数量是源码导入适配项，不是表数、数据库连接数或独立仓储数；应随清单和代码变化重新统计，不作为允许新增直接 SQL 的额度。部分文件仅保留构造阶段的 `Database` 类型；实际导入 SQLAlchemy 的业务文件为 177 个、直接表引用为 164 个，业务模块不再导入具体 `AsyncSqliteStore`。后续仍按完整业务链缩减，不以批量改名或隐藏 SQL 代替解耦。
 
 保留这些访问是为了不把既有原子操作、锁顺序、Store 对账或回执前提拆散。后续修改这些适配时按完整业务操作提取仓储接口，并同步缩减清单；新增模块或新增直接存储导入会被边界检查拒绝。新增业务间通信仍使用窄类型接口，不能把清单当成任意传递数据库或扩大权限的依据。这是原方案“全部通过窄仓储访问”目标仍需逐链路完成的部分。
 

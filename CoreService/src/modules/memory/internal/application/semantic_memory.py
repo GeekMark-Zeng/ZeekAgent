@@ -5,7 +5,6 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from langchain_core.embeddings import Embeddings
-from langgraph.store.sqlite import AsyncSqliteStore
 from pydantic import ValidationError
 
 from zeekagent.config import AppSettings
@@ -19,7 +18,7 @@ from zeekagent.modules.capabilities.models.api.embeddings import EmbeddingFactor
 from zeekagent.modules.contracts.api.provider_identity import provider_id
 from zeekagent.modules.execution.api.model_selection import ModelResolver, select_provider
 from zeekagent.modules.execution.api.providers import ProviderService
-from zeekagent.modules.storage.api.semantic_writes import SemanticWriteJournal
+from zeekagent.modules.storage.api.semantic_index import SemanticIndexBackend
 
 
 class QueryCacheEmbeddings(Embeddings):
@@ -83,7 +82,7 @@ class SemanticMemoryIndex:
             capacity,
         )
         self.lock = asyncio.Lock()
-        self.writes = SemanticWriteJournal(providers.database)
+        self.storage = SemanticIndexBackend(providers.database, settings.data_dir / "zeek.db")
 
     async def selected(self) -> Provider | None:
         user, workspace = await ModelResolver(self.providers.database, self.settings).documents(
@@ -151,16 +150,10 @@ class SemanticMemoryIndex:
             async with self.factory.open(
                 provider, timeout_seconds=self.settings.limits.tool_timeout_seconds
             ) as session:
-                async with AsyncSqliteStore.from_conn_string(
-                    str(self.settings.data_dir / "zeek.db"),
-                    index={
-                        "dims": profile.dimensions,
-                        "embed": QueryCacheEmbeddings(session.model),
-                        "fields": ["content"],
-                    },
+                async with self.storage.open(
+                    profile.dimensions, QueryCacheEmbeddings(session.model)
                 ) as store:
-                    await store.conn.execute("PRAGMA foreign_keys=ON")
-                    await store.setup()
+                    await store.prepare()
                     for memory in memories:
                         namespace = (*namespace_prefix, memory.scope, memory.scope_id)
                         value = {
@@ -169,16 +162,16 @@ class SemanticMemoryIndex:
                             "source_version": memory.version,
                             "source_digest": content_digest(memory.content),
                         }
-                        existing = await store.aget(namespace, memory.id)
+                        existing = await store.read_source(namespace, memory.id)
                         if (
                             existing is None
                             or any(existing.value.get(key) != item for key, item in value.items())
-                            or await self.writes.pending(namespace, memory.id)
+                            or await store.pending(namespace, memory.id)
                         ):
-                            await self.writes.put(store, namespace, memory.id, value)
+                            await store.publish_source(namespace, memory.id, value)
                     matches = []
                     for scope, scope_id in groups:
-                        found = await store.asearch(
+                        found = await store.find_sources(
                             (*namespace_prefix, scope, scope_id), query=query, limit=candidate_limit
                         )
                         for item in found:
@@ -207,13 +200,9 @@ class SemanticMemoryIndex:
         async with self.factory.open(
             provider, timeout_seconds=self.settings.limits.tool_timeout_seconds
         ) as session:
-            async with AsyncSqliteStore.from_conn_string(
-                str(self.settings.data_dir / "zeek.db"),
-                index={"dims": profile.dimensions, "embed": session.model, "fields": ["content"]},
-            ) as store:
-                await store.conn.execute("PRAGMA foreign_keys=ON")
+            async with self.storage.open(profile.dimensions, session.model) as store:
                 async with self.lock:
-                    await store.setup()
+                    await store.prepare()
                 for memory in memories:
                     async with self.lock, self.capacity:
                         await authorize()
@@ -239,11 +228,11 @@ class SemanticMemoryIndex:
                             "source_digest": content_digest(memory.content),
                             "rebuild_job_id": job_id,
                         }
-                        current = await store.aget(namespace, memory.id)
+                        current = await store.read_source(namespace, memory.id)
                         if (
                             current is None
                             or current.value != value
-                            or await self.writes.pending(namespace, memory.id)
+                            or await store.pending(namespace, memory.id)
                         ):
-                            await self.writes.put(store, namespace, memory.id, value)
+                            await store.publish_source(namespace, memory.id, value)
                 return session.observer.usage, bool(session.observer.observations)

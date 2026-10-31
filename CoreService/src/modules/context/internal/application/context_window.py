@@ -4,15 +4,13 @@ from math import isfinite
 from typing import Any, cast
 
 from langchain_core.messages import AnyMessage
-from sqlalchemy import exists, func, select
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.context_calibration import input_calibration_revision
 from zeekagent.domain.context_compression import ContextSettings, read_context_settings
-from zeekagent.domain.contexts import Context, SessionContextWindow
+from zeekagent.domain.contexts import SessionContextWindow
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.models import Diagnostic
-from zeekagent.domain.runs import RunConfiguration
 from zeekagent.modules.context.internal.runtime.context import ContextAssembler
 from zeekagent.modules.context.internal.runtime.context_groups import growth_samples
 from zeekagent.modules.context.internal.runtime.context_plan import context_pressure
@@ -32,13 +30,7 @@ from zeekagent.modules.execution.api.write_history import (
     project_write_history,
 )
 from zeekagent.modules.storage.api.artifacts import ArtifactService
-from zeekagent.modules.storage.api.context_records import context_records
-from zeekagent.modules.storage.api.context_tables import contexts
-from zeekagent.modules.storage.api.conversation_tables import turns
-from zeekagent.modules.storage.api.execution_repository import nested_invocation_ids
-from zeekagent.modules.storage.api.resource_scope import require_session
-from zeekagent.modules.storage.api.run_tables import config_snapshots, runs
-from zeekagent.modules.storage.api.summary_tables import context_summaries
+from zeekagent.modules.storage.api.session_window import SessionWindowQueries
 from zeekagent.modules.storage.api.transactions import Database
 
 
@@ -52,53 +44,14 @@ class SessionContextWindowService:
         self.database, self.settings = database, settings
         self.artifacts = ArtifactService(database, settings)
         self.models = ModelResolver(database, settings)
+        self.queries = SessionWindowQueries(database)
 
     async def get(self, session_id: str) -> SessionContextWindow:
-        async with self.database.engine.connect() as connection:
-            session = await require_session(connection, session_id)
-            query = (
-                select(runs)
-                .join(turns, turns.c.id == runs.c.turn_id)
-                .where(runs.c.session_id == session_id)
-            )
-            if session["active_run_id"]:
-                query = query.where(runs.c.id == session["active_run_id"])
-            else:
-                query = query.where(turns.c.effective_run_id == runs.c.id)
-            row = (
-                (
-                    await connection.execute(
-                        query.order_by(turns.c.ordinal.desc(), runs.c.created_at.desc()).limit(1)
-                    )
-                )
-                .mappings()
-                .first()
-            )
-            configuration = (
-                RunConfiguration.model_validate(
-                    await connection.scalar(
-                        select(config_snapshots.c.snapshot_json).where(
-                            config_snapshots.c.id == row["config_snapshot_id"]
-                        )
-                    )
-                )
-                if row
-                else None
-            )
-            manual_ids = list(
-                await connection.scalars(
-                    select(context_summaries.c.artifact_id).where(
-                        context_summaries.c.session_id == session_id,
-                        context_summaries.c.context_epoch == session["context_epoch"],
-                        context_summaries.c.kind == "manual",
-                        context_summaries.c.active.is_(True),
-                    )
-                )
-            )
-        active = bool(session["active_run_id"] and configuration)
-        epoch = (
-            configuration.context_epoch if active and configuration else session["context_epoch"]
-        )
+        inputs = await self.queries.inputs(session_id)
+        session, row = inputs.session, inputs.run
+        configuration, manual_ids = inputs.configuration, inputs.manual_summary_ids
+        active = bool(session.active_run_id and configuration)
+        epoch = configuration.context_epoch if active and configuration else session.context_epoch
         policy = (
             read_context_settings(configuration.context) if configuration else self.settings.context
         )
@@ -106,7 +59,7 @@ class SessionContextWindowService:
         diagnostics: list[Diagnostic] = []
         if not active:
             try:
-                user, workspace = await self.models.documents(session["workspace_id"])
+                user, workspace = await self.models.documents(session.workspace_id)
                 policy = read_context_settings(
                     overlay(
                         self.settings.context,
@@ -117,10 +70,10 @@ class SessionContextWindowService:
                 binding = self.models.resolve_documents(
                     user,
                     workspace,
-                    workspace_id=session["workspace_id"],
+                    workspace_id=session.workspace_id,
                     turn_model=None,
                     turn_model_present=False,
-                    session_model=session["model_ref"],
+                    session_model=session.model_ref,
                     agent_model=configuration.agent_binding.definition.model_ref
                     if configuration and configuration.agent_binding
                     else None,
@@ -135,7 +88,7 @@ class SessionContextWindowService:
         result = SessionContextWindow(
             session_id=session_id,
             context_epoch=epoch,
-            context_version=session["context_revision"],
+            context_version=session.context_revision,
             status="unavailable",
             automatic_compression=policy.automatic_compression,
             diagnostics=diagnostics,
@@ -182,7 +135,7 @@ class SessionContextWindowService:
             )
             try:
                 prepared = await assembler.for_run(
-                    row["id"], profile, configuration=projection_configuration
+                    row.id, profile, configuration=projection_configuration
                 )
                 messages = cast(list[AnyMessage], list(prepared.messages))
                 result.diagnostics.extend(prepared.diagnostics)
@@ -192,19 +145,18 @@ class SessionContextWindowService:
                     and configuration.execution_scope_id is None
                 ):
                     records, settled = await completed_history_inputs(
-                        self.artifacts.history, session_id, epoch, row["turn_id"]
+                        self.artifacts.history, session_id, epoch, row.turn_id
                     )
                     messages, _ = await project_settled_history(
                         messages,
                         records,
                         prepared.source_aliases,
-                        row["turn_id"],
+                        row.turn_id,
                         count_reference,
                         settled_turns=settled,
                     )
                 else:
-                    async with self.database.engine.connect() as connection:
-                        records = await context_records(connection, session_id, epoch)
+                    records = await self.artifacts.history.records(session_id, epoch)
                 messages, _, native_diagnostic = await restore_native_history(
                     messages,
                     binding=binding,
@@ -252,38 +204,10 @@ class SessionContextWindowService:
     async def _overhead(self, session_id: str, epoch: int) -> dict[str, Any]:
         # Delivery-only requests intentionally remove tools and execution instructions.
         # Use the latest full execution envelope, never the small delivery envelope.
-        details = func.json_each(contexts.c.snapshot_json["diagnostics"]).table_valued("value")
-        execution = exists(
-            select(1)
-            .select_from(details)
-            .where(
-                func.json_extract(details.c.value, "$.code") == "context_token_estimate",
-                func.json_extract(details.c.value, "$.details.tool_tokens") > 0,
-            )
-        )
-        summary = exists(
-            select(1)
-            .select_from(details)
-            .where(func.json_extract(details.c.value, "$.code") == "summary_input_projection")
-        )
-        async with self.database.engine.connect() as connection:
-            query = (
-                select(contexts.c.snapshot_json)
-                .where(
-                    contexts.c.session_id == session_id,
-                    contexts.c.context_epoch == epoch,
-                    contexts.c.invocation_id.not_in(nested_invocation_ids()),
-                    ~summary,
-                )
-                .order_by(contexts.c.ordinal.desc())
-                .limit(1)
-            )
-            value = await connection.scalar(query.where(execution))
-            if value is None:
-                value = await connection.scalar(query)
+        value = await self.queries.execution_context(session_id, epoch)
         if value is None:
             return {}
-        observed = Context.model_validate(value)
+        observed = value
         item = next(
             (item for item in observed.diagnostics if item.code == "context_token_estimate"), None
         )

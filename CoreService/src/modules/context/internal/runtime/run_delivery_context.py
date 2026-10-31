@@ -4,101 +4,29 @@ from typing import Any, cast
 
 from langchain_core.messages import AIMessage
 from pydantic import JsonValue
-from sqlalchemy import exists, func, select
 
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json
-from zeekagent.modules.storage.api.agent_task_tables import agent_tasks
-from zeekagent.modules.storage.api.context_tables import contexts
-from zeekagent.modules.storage.api.conversation_tables import turns
-from zeekagent.modules.storage.api.execution_tables import invocations
-from zeekagent.modules.storage.api.operation_tables import operations
-from zeekagent.modules.storage.api.task_constraints import read_scope, scope_id
+from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
 from zeekagent.modules.storage.api.transactions import Database
 
 
 class RunDeliveryContext:
     def __init__(self, database: Database, run: Run, *, scope_id: str | None = None) -> None:
-        self.database, self.run, self.scope_id = database, run, scope_id
+        self.queries = RunDeliveryQueries(database)
+        self.run, self.scope_id = run, scope_id
 
     async def read(self, *, check_name: str | None = None) -> str:
         # A workflow node already has its own admitted assignment. Never expose the
         # enclosing conversation or another node's reports through this projection.
         if self.scope_id not in {None, self.run.id}:
             return ""
-        owners = select(invocations.c.id).where(
-            invocations.c.run_id == self.run.id,
-            invocations.c.parent_id.is_(None),
-            invocations.c.snapshot_json["kind"].as_string() == "main_agent",
-        )
-        diagnostics = func.json_each(contexts.c.snapshot_json["diagnostics"]).table_valued("value")
-        handoff = exists(
-            select(1)
-            .select_from(diagnostics)
-            .where(func.json_extract(diagnostics.c.value, "$.code") == "workflow_handoff")
-        )
-        async with self.database.engine.connect() as connection:
-            constraint = await read_scope(connection, scope_id(self.run))
-            guidance = constraint.steering if constraint is not None else None
-            guidance = guidance if guidance is not None and guidance.run_id == self.run.id else None
-            original = await connection.scalar(
-                select(turns.c.input_json).where(
-                    turns.c.id == self.run.turn_id,
-                    turns.c.session_id == self.run.session_id,
-                )
-            )
-            # A formal check already receives its handoff and complete previous
-            # report through verification context. Repeating them here can overflow
-            # the assignment contract without adding evidence or authority.
-            values = (
-                []
-                if check_name is not None
-                else list(
-                    await connection.scalars(
-                        select(contexts.c.snapshot_json)
-                        .where(
-                            contexts.c.invocation_id.in_(owners),
-                            handoff,
-                        )
-                        .order_by(contexts.c.ordinal)
-                    )
-                )
-            )
-            task_values = (
-                []
-                if check_name is not None
-                else list(
-                    await connection.scalars(
-                        select(agent_tasks.c.snapshot_json)
-                        .join(
-                            invocations,
-                            invocations.c.id
-                            == agent_tasks.c.snapshot_json["invocation_id"].as_string(),
-                        )
-                        .where(
-                            agent_tasks.c.run_id == self.run.id,
-                            invocations.c.parent_id.in_(owners),
-                            agent_tasks.c.snapshot_json["managed_by"].as_string() == "verification",
-                            agent_tasks.c.snapshot_json["status"].as_string() == "succeeded",
-                        )
-                        .order_by(invocations.c.ordinal)
-                    )
-                )
-            )
-            source_copies = await connection.scalar(
-                select(func.count())
-                .select_from(operations)
-                .where(
-                    operations.c.run_id == self.run.id,
-                    operations.c.status == "succeeded",
-                    operations.c.snapshot_json["invocation_id"].as_string().in_(owners),
-                    operations.c.snapshot_json["normalized_action"]["tool"].as_string()
-                    == "write_file",
-                    operations.c.snapshot_json["normalized_action"]["arguments"]["source_path"]
-                    .as_string()
-                    .is_not(None),
-                )
-            )
+        facts = await self.queries.read(self.run, check_name)
+        constraint = facts.constraint
+        guidance = constraint.steering if constraint is not None else None
+        guidance = guidance if guidance is not None and guidance.run_id == self.run.id else None
+        original, values = facts.original, facts.contexts
+        task_values, source_copies = facts.tasks, facts.source_copies
         objective = "\n".join(
             block["text"]
             for block in (original or {}).get("content_blocks", [])
