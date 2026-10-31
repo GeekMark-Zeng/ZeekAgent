@@ -137,16 +137,25 @@ exports.perform = async function perform(
       break;
     case "browser_wait_for":
       if (args.text)
-        await page.getByText(args.text).first().waitFor({ state: "visible" });
+        await page
+          .getByText(args.text)
+          .filter({ visible: true })
+          .first()
+          .waitFor({ state: "visible" });
       if (args.textGone)
         await page
           .getByText(args.textGone)
+          .filter({ visible: true })
           .first()
           .waitFor({ state: "hidden" });
       if (args.time) await page.waitForTimeout(args.time * 1000);
       break;
     case "browser_verify_text_visible":
-      await page.getByText(args.text).first().waitFor({ state: "visible" });
+      await page
+        .getByText(args.text)
+        .filter({ visible: true })
+        .first()
+        .waitFor({ state: "visible" });
       break;
     case "browser_verify_element_visible":
       await locator(args.target).waitFor({ state: "visible" });
@@ -155,6 +164,7 @@ exports.perform = async function perform(
       for (const text of args.items)
         await locator(args.target)
           .getByText(text)
+          .filter({ visible: true })
           .first()
           .waitFor({ state: "visible" });
       break;

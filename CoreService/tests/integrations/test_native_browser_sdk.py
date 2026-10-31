@@ -43,7 +43,9 @@ def test_native_webview_host_refuses_to_launch_outside_an_appcontainer(tmp_path)
     assert not profile.exists()
 
 
-async def execute(tmp_path, calls, *, engine="webview2", sink=None, stop=None, seconds=30):
+async def execute(
+    tmp_path, calls, *, engine="webview2", sink=None, stop=None, seconds=30, html=None
+):
     root = tmp_path / "snapshot"
     root.mkdir(exist_ok=True)
     source = (
@@ -54,6 +56,8 @@ async def execute(tmp_path, calls, *, engine="webview2", sink=None, stop=None, s
         "<script>document.querySelector('#state').textContent=localStorage.getItem('state')"
         "||'empty';document.onkeydown=e=>{window.keyCount=(window.keyCount||0)+1;window.keyTrusted=e.isTrusted;};</script></html>"
     )
+    if html is not None:
+        source = html
     (root / "index.html").write_text(source)
     denied = tmp_path / "original"
     denied.mkdir(exist_ok=True)
@@ -150,6 +154,60 @@ async def test_sdk_observes_trusted_input_storage_and_pixels_without_host_access
         assert report["security"]["all_in_owner_job"] is True
         assert report["security"]["all_appcontainer"] is True
         assert report["security"]["renderer_win32k_lockdown"] is True
+
+
+@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("visible", [True, False], ids=["visible-duplicate", "all-hidden"])
+@pytest.mark.parametrize(
+    "tool,arguments,expects_visible",
+    [
+        ("browser_verify_text_visible", {"text": "Repeated label"}, True),
+        ("browser_wait_for", {"text": "Repeated label"}, True),
+        ("browser_wait_for", {"textGone": "Repeated label"}, False),
+        (
+            "browser_verify_list_visible",
+            {"target": "#items", "items": ["Repeated label"]},
+            True,
+        ),
+    ],
+)
+async def test_sdk_text_visibility_checks_all_matches(
+    tmp_path, engine, visible, tool, arguments, expects_visible
+):
+    display = "block" if visible else "none"
+    html = (
+        "<!doctype html><title>Duplicate visibility</title><section id='items'>"
+        "<p hidden>Repeated label</p>"
+        f"<p style='display:{display}'>Repeated label</p></section>"
+    )
+    result, report, _ = await execute(
+        tmp_path,
+        [{"tool": tool, "arguments": arguments}],
+        engine=engine,
+        html=html,
+    )
+    passed = visible == expects_visible
+    assert result.exit_code == (0 if passed else 1), report
+    assert report["steps"][-1]["status"] == ("success" if passed else "error")
+    assert report["assertions"] == int(passed and tool.startswith("browser_verify_"))
+
+
+async def test_sdk_list_visibility_does_not_match_outside_its_target(tmp_path):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {
+                "tool": "browser_verify_list_visible",
+                "arguments": {"target": "#items", "items": ["Scoped label"]},
+            }
+        ],
+        html=(
+            "<!doctype html><section id='items'><p hidden>Scoped label</p></section>"
+            "<p>Scoped label</p>"
+        ),
+    )
+    assert result.exit_code == 1, report
+    assert report["assertions"] == 0 and report["steps"][-1]["status"] == "error"
 
 
 async def test_sdk_validates_the_entire_batch_before_any_navigation(tmp_path):

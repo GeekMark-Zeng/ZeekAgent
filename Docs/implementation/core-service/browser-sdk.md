@@ -86,6 +86,8 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 
 计算样式、页面几何或复杂状态条件使用 `browser_verify_expression`，参数同为 `function`，例如 `() => document.documentElement.scrollWidth <= document.documentElement.clientWidth`。页面内只执行一次，异步结果必须严格为布尔 `true`；`false`、数字 `1` 等非布尔值、异常和超时均失败，并停止后续动作。只有实际成功的该动作计入断言数。普通 `browser_evaluate` 即使包含自定义 `throw` 仍是观察动作，不静态猜测源码中是否包含断言，也不把旧观察回执追认为正式断言。该动作没有新增 Node 执行、宿主访问或文件权限。
 
+文本可见性按全部匹配项判断：`browser_verify_text_visible` 与 `browser_wait_for.text` 等待至少一个可见匹配；`browser_wait_for.textGone` 只有在不存在可见匹配时才通过。隐藏的菜单、模板或离屏页面内的同名文本不能造成误失败，也不能掩盖仍然可见的文本。`browser_verify_list_visible` 对每个条目应用同一规则，但查询仍限定在 `target` 内。实现先使用公开的 [Locator.filter({visible:true})](https://playwright.dev/docs/api/class-locator#locator-filter)，再执行 SDK 原生等待，不绕过超时或用观察值伪造断言。WebView2／WebKit 的隐藏同名元素、全隐藏、仍可见以及容器外匹配均有原生隔离回归覆盖。
+
 场景最多 128 个动作，单次场景最长 600 秒，并保留输出字节边界，不增加任务总时限或模型 Token 预算。动作顺序执行，首错停止。只有 `browser_verify_*` 的真实成功断言才计入执行验证；打开页面、求值和截图不能独自通过必需的执行质量门禁。
 
 页面树由真实 SDK 可访问性快照生成，截图由真实浏览器生成。完整文本、图片及长求值结果作为有操作归属的产物保留，模型预览沿用已有精确页面树差分。图片能力模型继续收到原生图片块；纯文本模型不能声称看过图片。
