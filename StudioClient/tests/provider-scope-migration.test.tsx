@@ -43,18 +43,29 @@ afterEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
 });
-function show() {
+function show(
+  initial?: {
+    write_scope: { scope: string; workspace_id?: string };
+  },
+  projectSource = false,
+) {
   const context = clientContext({
     workspaceId: "project-a",
     dialog: {
       operation: "migrateProviderScope",
+      initial,
       options: { path: { provider_id: provider.id } },
     },
   });
   context.api.set(
     "getProvider",
     { path: { provider_id: provider.id } },
-    provider,
+    projectSource
+      ? {
+          ...provider,
+          source: { scope: "workspace_zeek", scope_id: "project-a" },
+        }
+      : provider,
   );
   context.api.set(
     "listWorkspaces",
@@ -95,6 +106,27 @@ function show() {
   );
   return context;
 }
+
+it("previews the exact destination chosen in the editor instead of the current workspace", async () => {
+  show(
+    { write_scope: { scope: "workspace", workspace_id: "project-b" } },
+    true,
+  );
+  expect(
+    screen.getByRole("button", { name: "Destination project" }).textContent,
+  ).toContain("Project B");
+  fireEvent.click(screen.getByRole("button", { name: "Preview migration" }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith(
+      "previewProviderScopeMigration",
+      expect.objectContaining({
+        body: {
+          write_scope: { scope: "workspace", workspace_id: "project-b" },
+        },
+      }),
+    ),
+  );
+});
 
 it("requires a preview and explicit credential consent before moving scope", async () => {
   const context = show();

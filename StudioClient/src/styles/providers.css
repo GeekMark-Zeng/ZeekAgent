@@ -350,9 +350,6 @@
 .provider-scope-dialog {
   width: min(640px, calc(100vw - 48px));
 }
-.provider-edit-scope {
-  margin-bottom: 20px;
-}
 .provider-scope-dialog li {
   overflow-wrap: anywhere;
 }

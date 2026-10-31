@@ -42,7 +42,12 @@ export function ProviderScopeDialog() {
   const workspaces = useQuery("listWorkspaces", {}, endpoint === origin);
   const [saved] = useState(() => savedScopeAttempt(origin, id));
   const attempt = useRef<ScopeMigrationAttempt | null>(saved);
-  const [selected, setSelected] = useState(workspaceId);
+  const [requestedScope] = useState(() =>
+    record(record(dialog?.initial).write_scope),
+  );
+  const [selected, setSelected] = useState(
+    text(requestedScope.workspace_id) || workspaceId,
+  );
   const [plan, setPlan] = useState<RecordValue | null>(saved?.preview || null);
   const planHeaders = useRef<Record<string, string>>(saved?.headers || {});
   const [consent, setConsent] = useState(saved?.body.copy_credentials === true);
@@ -59,7 +64,11 @@ export function ProviderScopeDialog() {
   const savedTarget = record(attempt.current?.body.write_scope);
   const targetProject = attempt.current
     ? savedTarget.scope === "workspace"
-    : record(provider.row.source).scope !== "workspace_zeek";
+    : requestedScope.scope === "workspace"
+      ? true
+      : requestedScope.scope === "user"
+        ? false
+        : record(provider.row.source).scope !== "workspace_zeek";
   const projects = workspaces.rows.filter(
     (row) => !row.archived && !row.deleted_at,
   );

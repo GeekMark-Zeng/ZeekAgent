@@ -72,7 +72,18 @@ it("localizes known credential recovery errors in the failed run notice", () => 
 function setup(
   operation: "patchProvider" | "deleteProvider" = "patchProvider",
   includeVersion = true,
+  projectScope?: string,
 ) {
+  const configured = projectScope
+    ? {
+        ...provider,
+        source: {
+          ...provider.source,
+          scope: "workspace_zeek",
+          scope_id: projectScope,
+        },
+      }
+    : provider;
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -87,14 +98,25 @@ function setup(
         headers: includeVersion ? { "If-Match": '"3"' } : undefined,
       },
       ...(operation === "patchProvider"
-        ? { initial: { definition: provider.definition, enabled: false } }
+        ? { initial: { definition: configured.definition, enabled: false } }
         : {}),
     },
   });
   context.api.set(
     "getProvider",
     { path: { provider_id: provider.id } },
-    provider,
+    configured,
+  );
+  context.api.set(
+    "listWorkspaces",
+    {},
+    {
+      items: [
+        { id: "workspace_a", name: "Workspace A" },
+        { id: "workspace_b", name: "Workspace B" },
+        { id: "workspace_archived", name: "Archived", archived: true },
+      ],
+    },
   );
   const session = {
     id: "s1",
@@ -104,7 +126,7 @@ function setup(
   };
   context.api.set("getSession", { path: { session_id: "s1" } }, session);
   vi.spyOn(context.api, "read").mockImplementation(async (op) =>
-    op === "getSession" ? session : provider,
+    op === "getSession" ? session : configured,
   );
   const mutate = vi
     .spyOn(context.api, "mutate")
@@ -152,13 +174,23 @@ it("edits connection fields without exposing internal IDs and preserves model co
   );
 });
 
-it("opens the guarded scope migration from the provider editor without saving other changes", async () => {
+it("selects a destination from the current scope field before opening guarded migration", async () => {
   const { context, mutate } = setup();
-  fireEvent.click(await screen.findByRole("button", { name: "Change scope" }));
+  const scope = await screen.findByRole("button", { name: "Scope" });
+  expect(scope.textContent).toContain("User");
+  expect(screen.queryByRole("button", { name: "Change scope" })).toBeNull();
+  fireEvent.click(scope);
+  expect(screen.getByRole("option", { name: "User" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "Workspace A" })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: "Archived" })).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: "Workspace B" }));
   expect(context.openAction).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       operation: "migrateProviderScope",
       options: { path: { provider_id: provider.id } },
+      initial: {
+        write_scope: { scope: "workspace", workspace_id: "workspace_b" },
+      },
       onSuccess: context.dialog?.onSuccess,
     }),
   );
@@ -170,7 +202,7 @@ it("keeps the editing draft when scope migration is attempted with unsaved chang
   fireEvent.change(await screen.findByLabelText("Name"), {
     target: { value: "Unsaved name" },
   });
-  const migration = screen.getByRole("button", { name: "Change scope" });
+  const migration = screen.getByRole("button", { name: "Scope" });
   expect(migration.hasAttribute("disabled")).toBe(true);
   fireEvent.click(migration);
   expect(context.openAction).not.toHaveBeenCalled();
@@ -189,13 +221,62 @@ it("keeps an unsaved authentication draft out of the scope migration flow", asyn
   fireEvent.change(screen.getByLabelText("API Key"), {
     target: { value: "unsaved-test-key" },
   });
-  const migration = screen.getByRole("button", { name: "Change scope" });
+  const migration = screen.getByRole("button", { name: "Scope" });
   expect(migration.hasAttribute("disabled")).toBe(true);
   fireEvent.click(migration);
   expect(context.openAction).not.toHaveBeenCalled();
   expect((screen.getByLabelText("API Key") as HTMLInputElement).value).toBe(
     "unsaved-test-key",
   );
+  expect(mutate).not.toHaveBeenCalled();
+});
+
+it("shows the actual project scope and can select the user destination", async () => {
+  const { context, mutate } = setup("patchProvider", true, "workspace_a");
+  const scope = await screen.findByRole("button", { name: "Scope" });
+  expect(scope.textContent).toContain("Workspace A");
+  fireEvent.click(scope);
+  fireEvent.click(screen.getByRole("option", { name: "User" }));
+  expect(context.openAction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      operation: "migrateProviderScope",
+      initial: { write_scope: { scope: "user" } },
+    }),
+  );
+  expect(mutate).not.toHaveBeenCalled();
+});
+
+it("does not migrate when the current scope is selected again", async () => {
+  const { context, mutate } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Scope" }));
+  fireEvent.click(screen.getByRole("option", { name: "User" }));
+  expect(context.openAction).not.toHaveBeenCalled();
+  expect(mutate).not.toHaveBeenCalled();
+});
+
+it("loads additional workspaces from the scope menu without changing the provider", async () => {
+  const { context, mutate } = setup();
+  act(() =>
+    context.api.set(
+      "listWorkspaces",
+      {},
+      {
+        items: [{ id: "workspace_a", name: "Workspace A" }],
+        next_cursor: "next-page",
+      },
+    ),
+  );
+  const list = vi.spyOn(context.api, "list").mockResolvedValue([
+    { id: "workspace_a", name: "Workspace A" },
+    { id: "workspace_c", name: "Workspace C" },
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "Scope" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+  expect(
+    await screen.findByRole("option", { name: "Workspace C" }),
+  ).toBeTruthy();
+  expect(list).toHaveBeenCalledWith("listWorkspaces", {});
+  expect(context.openAction).not.toHaveBeenCalled();
   expect(mutate).not.toHaveBeenCalled();
 });
 

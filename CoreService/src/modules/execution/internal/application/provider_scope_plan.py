@@ -70,9 +70,9 @@ async def build_scope_plan(
     catalog: ProviderCatalog, source: Provider, entry: ProviderFileEntry, target: WriteScope
 ) -> ProviderScopePlan:
     source_id, target_id = source.source.scope_id, target.workspace_id
-    if (source_id is None) == (target_id is None):
+    if source_id == target_id:
         raise ServiceError(
-            ErrorCode.INVALID_REQUEST, "Choose the other scope: user or project.", 422
+            ErrorCode.INVALID_REQUEST, "Choose a different user or project scope.", 422
         )
     store = ProviderScopeStore(catalog.database)
     projects, consumers = await store.inventory()

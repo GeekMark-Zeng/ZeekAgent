@@ -10,6 +10,7 @@ import { providerProtocols } from "./provider-definition";
 import { ProviderTargetFields } from "./ProviderTargetFields";
 import { targetKeys } from "./provider-options";
 import { ProviderSelect } from "./ProviderSelect";
+import type { WriteScope } from "../../contracts/models/WriteScope";
 
 const connectionKeys = [
   "name",
@@ -36,11 +37,17 @@ export function ProviderCreateFields({
   onChange,
   children,
   editing = false,
+  scopeMigration,
 }: {
   value: RecordValue;
   onChange: (value: RecordValue) => void;
   children: ReactNode;
   editing?: boolean;
+  scopeMigration?: {
+    disabled: boolean;
+    hint?: string;
+    onSelect: (scope: WriteScope) => void;
+  };
 }) {
   const definition = record(value.definition);
   const scope = record(value.write_scope);
@@ -130,7 +137,56 @@ export function ProviderCreateFields({
               }
             />
           </Field>
+          {editing && scopeMigration && (
+            <Field label="Scope">
+              <ProviderSelect
+                label="Scope"
+                icon={scope.workspace_id ? "folder" : "person"}
+                value={text(scope.workspace_id) || "user"}
+                disabled={
+                  scopeMigration.disabled ||
+                  !workspaces.loaded ||
+                  !!workspaces.error
+                }
+                searchLabel="Search workspaces"
+                options={[
+                  { value: "user", label: "User" },
+                  ...workspaces.rows
+                    .filter(
+                      (row) =>
+                        !row.deleted_at &&
+                        (!row.archived || row.id === scope.workspace_id),
+                    )
+                    .map((row) => ({
+                      value: text(row.id),
+                      label: nameOf(row),
+                      literal: true,
+                      disabled: !!row.archived,
+                    })),
+                ]}
+                onChange={(value) => {
+                  if (value === (text(scope.workspace_id) || "user")) return;
+                  scopeMigration.onSelect(
+                    value === "user"
+                      ? { scope: "user" }
+                      : { scope: "workspace", workspace_id: value },
+                  );
+                }}
+                footer={
+                  <LoadMore operation="listWorkspaces" data={workspaces.data} />
+                }
+              />
+            </Field>
+          )}
         </div>
+        {editing && scopeMigration?.hint && (
+          <p className="muted small">{scopeMigration.hint}</p>
+        )}
+        {editing && scopeMigration && workspaces.error && (
+          <p className="error-panel" role="alert">
+            {workspaces.error.message}
+          </p>
+        )}
         {!editing && scope.scope === "workspace" && (
           <>
             <Field label="Workspace">

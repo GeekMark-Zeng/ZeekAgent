@@ -1,6 +1,7 @@
 import { MenuSelect, type MenuOption } from "../shared/MenuSelect";
 import type { IconName } from "../../ui";
 import { useTranslation } from "../../i18n";
+import type { ReactNode } from "react";
 
 export function ProviderSelect({
   label,
@@ -9,6 +10,8 @@ export function ProviderSelect({
   onChange,
   icon,
   searchLabel,
+  disabled,
+  footer,
 }: {
   label: string;
   value: string;
@@ -16,6 +19,8 @@ export function ProviderSelect({
   onChange: (value: string) => void;
   icon: IconName;
   searchLabel?: string;
+  disabled?: boolean;
+  footer?: ReactNode;
 }) {
   const t = useTranslation();
   const translated = options.map((option) => ({
@@ -33,6 +38,8 @@ export function ProviderSelect({
       onChange={onChange}
       icon={icon}
       searchLabel={searchLabel}
+      disabled={disabled}
+      footer={footer}
       panelWidth="trigger"
       className="settings-picker"
     />

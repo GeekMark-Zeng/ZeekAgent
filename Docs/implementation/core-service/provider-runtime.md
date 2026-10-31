@@ -33,7 +33,7 @@ Run接受时解析并冻结具体主/子/辅助/备用模型、Provider目标、
 
 ## 作用域迁移与恢复
 
-`previewProviderScopeMigration` 接收目标 `WriteScope` 和源 ETag，只读取当前配置、引用及凭据元数据，返回预览摘要和明确依赖。`migrateProviderScope` 需要同一源 ETag、预览摘要和幂等键；复制凭据另需 `copy_credentials=true`。只支持用户级与项目级之间迁移，不将项目之间移动混入此操作。
+`previewProviderScopeMigration` 接收目标 `WriteScope` 和源 ETag，只读取当前配置、引用及凭据元数据，返回预览摘要和明确依赖。`migrateProviderScope` 需要同一源 ETag、预览摘要和幂等键；复制凭据另需 `copy_credentials=true`。支持用户级与项目级互转以及项目之间迁移，相同目标返回 422。项目之间移动复用同一份计划、凭据复制和写入日志；源项目的会话或配置若因此失去访问仍构成阻塞，不偷偷改变会话所属项目。
 
 迁移业务由 `execution/api/provider_scope_migration.py` 暴露，内部 `provider_scope_plan.py` 检查目标冲突、当前有效模型身份、会话与配置引用、未完成任务和不可变工作流依赖。可迁移的配置、备用与包装引用及会话引用一并更新；缩小作用域会导致外部消费者失效时返回依赖，不能静默清空引用。原有冻结 Run、任务快照、工作流版本、权限、文件归属和检查点保持原值。
 

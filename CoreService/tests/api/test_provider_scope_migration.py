@@ -346,3 +346,110 @@ async def test_pending_migration_preserves_external_edits_and_keeps_model_use_bl
     assert conflict.status_code == 409, conflict.text
     assert target.read_bytes() == changed
     assert (await client.get("/api/v1/providers")).status_code == 503
+
+
+async def test_provider_can_move_between_projects_without_sharing_their_credentials(
+    migration_service,
+):
+    app, client, first, root = migration_service
+    first_scope = {"scope": "workspace", "workspace_id": first}
+    other_root = root.parent / "other-project"
+    other_root.mkdir()
+    registered = await client.post(
+        "/api/v1/workspaces",
+        json={"root_path": str(other_root), "name": "Other"},
+        headers={"Idempotency-Key": "other-project"},
+    )
+    assert registered.status_code == 201, registered.text
+    second = registered.json()["id"]
+    target = {"scope": "workspace", "workspace_id": second}
+    credential = await client.post(
+        "/api/v1/credentials",
+        json={
+            "source": "system_keyring",
+            "kind": "provider_api_key",
+            "write_scope": first_scope,
+            "secret": "project-move-secret",
+        },
+        headers={"Idempotency-Key": "project-key"},
+    )
+    assert credential.status_code == 201, credential.text
+    old_key = credential.json()["id"]
+    source = await make_provider(client, first_scope, credential=old_key)
+    plan = await preview(client, source, target)
+    assert plan["blockers"] == []
+    assert plan["credential_copies"] == [old_key]
+    denied = await migrate(client, source, target, plan)
+    assert denied.status_code == 422, denied.text
+    moved = await migrate(client, source, target, plan, copy_credentials=True)
+    assert moved.status_code == 200, moved.text
+    resource = moved.json()["provider"]
+    new_key = resource["definition"]["credential_ref"]
+    assert resource["source"]["scope_id"] == second
+    assert new_key != old_key
+    assert (
+        await app.state.credentials.resolve(new_key, kind="provider_api_key", workspace_id=second)
+        == "project-move-secret"
+    )
+    with pytest.raises(ServiceError):
+        await app.state.credentials.resolve(new_key, kind="provider_api_key", workspace_id=first)
+    with pytest.raises(ServiceError):
+        await app.state.credentials.resolve(old_key, kind="provider_api_key", workspace_id=second)
+    assert (
+        await app.state.credentials.resolve(old_key, kind="provider_api_key", workspace_id=first)
+        == "project-move-secret"
+    )
+    assert "AIHubMix" not in yaml.safe_load((root / ".zeek/config.yaml").read_text())["providers"]
+    assert "AIHubMix" in yaml.safe_load((other_root / ".zeek/config.yaml").read_text())["providers"]
+    assert (
+        await migrate(client, source, target, plan, copy_credentials=True)
+    ).json() == moved.json()
+
+
+async def test_project_migration_blocks_sessions_that_would_lose_model_access(migration_service):
+    _, client, first, root = migration_service
+    source = await make_provider(client, {"scope": "workspace", "workspace_id": first})
+    session = await seed_session(
+        client,
+        json={
+            "workspace_id": first,
+            "execution_mode": "trusted_local",
+            "model_ref": source.json()["id"] + "/test-model",
+        },
+        headers={"Idempotency-Key": "source-session"},
+    )
+    other_root = root.parent / "destination-project"
+    other_root.mkdir()
+    registered = await client.post(
+        "/api/v1/workspaces",
+        json={"root_path": str(other_root), "name": "Destination"},
+        headers={"Idempotency-Key": "destination-project"},
+    )
+    assert registered.status_code == 201, registered.text
+    target = {"scope": "workspace", "workspace_id": registered.json()["id"]}
+    before = (root / ".zeek/config.yaml").read_bytes()
+    plan = await preview(client, source, target)
+    assert "session:" + session.json()["id"] in plan["blockers"]
+    denied = await migrate(client, source, target, plan)
+    assert denied.status_code == 409, denied.text
+    assert (root / ".zeek/config.yaml").read_bytes() == before
+    assert not (other_root / ".zeek/config.yaml").exists()
+    assert (await client.get(session.headers["Location"])).json() == session.json()
+
+
+@pytest.mark.parametrize("project", [False, True])
+async def test_same_destination_is_rejected_without_mutating_provider(migration_service, project):
+    app, client, workspace, root = migration_service
+    scope = {"scope": "workspace", "workspace_id": workspace} if project else {"scope": "user"}
+    source = await make_provider(client, scope)
+    path = root / ".zeek/config.yaml" if project else app.state.settings.data_dir / "config.yaml"
+    before = path.read_bytes()
+    result = await client.post(
+        source.headers["Location"] + "/scope-preview",
+        json={"write_scope": scope},
+        headers={"If-Match": source.headers["ETag"]},
+    )
+    assert result.status_code == 422, result.text
+    assert result.json()["error"]["code"] == "invalid_request"
+    assert path.read_bytes() == before
+    assert (await client.get(source.headers["Location"])).json() == source.json()
