@@ -420,7 +420,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [右上角 Toast 队列验收](verification/studio-client/toast-queue-2026-10-26.md) | historical | 2026-10-26 | 012823c64385 |
 | [S61：UI 与客户端／服务端通信检查](verification/studio-client/ui-communication-audit.md) | historical | 2026-10-13 | d899009f4d51 |
 | [设置留白、整数字号与欢迎区验收](verification/studio-client/ui-refinements-2026-10-25.md) | historical | 2026-10-25 | 6acc3e7a6e37 |
-| [统一控件圆角与作用域菜单验收](verification/studio-client/unified-control-radius-2026-10-31.md) | historical | 2026-10-31 | 6e72b6050f50 |
+| [统一控件圆角与作用域菜单验收](verification/studio-client/unified-control-radius-2026-10-31.md) | historical | 2026-10-31 | 426ddebe4936 |
 | [一体式窗口外壳验收](verification/studio-client/unified-window-frame-2026-10-26.md) | historical | 2026-10-26 | bab25fa0d50d |
 | [VS Code 调试白屏与开发入口验收](verification/studio-client/vscode-development-startup-2026-10-25.md) | historical | 2026-10-25 | a260a083f01b |
 | [工作区入口与答复恢复](verification/studio-client/workspace-entry-2026-10-25.md) | historical | 2026-10-25 | 8f32bbb2ed43 |
