@@ -20,6 +20,10 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.agent.internal.runtime.report_json import read_report_json
+from zeekagent.modules.agent.internal.runtime.report_receipt_guard import (
+    ReceiptLookup,
+    ReportReceiptGuard,
+)
 from zeekagent.modules.agent.internal.runtime.report_references import (
     complete_verification_references,
     contradictory_pass,
@@ -34,17 +38,26 @@ from zeekagent.modules.execution.api.tool_validation import tool_validation_mess
 
 
 class VerificationReportFailure(StructuredStageFailure):
-    def __init__(self, report_name: str = "VerificationReport") -> None:
+    def __init__(
+        self, report_name: str = "VerificationReport", *, invalid_references: bool = False
+    ) -> None:
         super().__init__(
             Diagnostic(
                 code="verification_report_invalid"
                 if report_name == "VerificationReport"
                 else "agent_report_invalid",
                 severity="error",
-                message=f"Work is saved, but the {report_name} format remained invalid after "
-                "two formatting retries. Its outcome is unverified.",
+                message=(
+                    f"Work is saved, but the {report_name} receipt citations could not be "
+                    "corrected after two report-only retries. Its outcome is unverified."
+                    if invalid_references
+                    else f"Work is saved, but the {report_name} format remained invalid after "
+                    "two formatting retries. Its outcome is unverified."
+                ),
                 details={
-                    "reason": "invalid_report",
+                    "reason": (
+                        "invalid_receipt_references" if invalid_references else "invalid_report"
+                    ),
                     "formatting_retries": 2,
                     "report_name": report_name,
                 },
@@ -70,11 +83,13 @@ class ReportOutputFormat(StructuredOutputFormat):
         schema: type[BaseModel],
         *,
         immutable_fields: tuple[str, ...] = ("status", "summary", "findings", "process_ids"),
+        receipt_lookup: ReceiptLookup | None = None,
     ) -> None:
         super().__init__(schema, prefer_tool=True, repair_locally=False)
         self.report_model = schema
         self.report_name = str(self.schema["title"])
         self.immutable_fields = immutable_fields
+        self.receipt_lookup = receipt_lookup
         example = REPORT_EXAMPLES.get(self.report_name)
         if example is not None:
             schema.model_validate(example)
@@ -99,6 +114,7 @@ class ReportOutputFormat(StructuredOutputFormat):
         anchors: dict[str, Any] = {}
         original_report: dict[str, Any] = {}
         original = request
+        references = ReportReceiptGuard(self.receipt_lookup) if self.receipt_lookup else None
         for attempt in range(3):
             feedback = "Return exactly one complete report matching the declared schema."
             try:
@@ -163,6 +179,10 @@ class ReportOutputFormat(StructuredOutputFormat):
                     raise InvalidVerificationReport(
                         "Report formatting must preserve recorded facts."
                     )
+                if references is not None:
+                    assert isinstance(validated, VerificationReport)
+                    if reference_feedback := await references.check(validated):
+                        raise InvalidVerificationReport(reference_feedback)
                 if (
                     attempt
                     and "status" in self.schema["properties"]
@@ -208,18 +228,25 @@ class ReportOutputFormat(StructuredOutputFormat):
                     else:
                         # Native parsers can reject presentation while factual evidence
                         # is already valid. Preserve that result without another call.
-                        acknowledgments = [
-                            ToolMessage(
-                                content="Task report validated locally.",
-                                name=self.report_name,
-                                tool_call_id=call["id"],
+                        reference_feedback = None
+                        if references is not None:
+                            assert isinstance(validated, VerificationReport)
+                            reference_feedback = await references.check(validated)
+                        if reference_feedback:
+                            feedback = reference_feedback
+                        else:
+                            acknowledgments = [
+                                ToolMessage(
+                                    content="Task report validated locally.",
+                                    name=self.report_name,
+                                    tool_call_id=call["id"],
+                                )
+                                for call in output.tool_calls
+                            ]
+                            return ModelResponse(
+                                result=[output, *acknowledgments],
+                                structured_response=validated.model_dump(mode="json"),
                             )
-                            for call in output.tool_calls
-                        ]
-                        return ModelResponse(
-                            result=[output, *acknowledgments],
-                            structured_response=validated.model_dump(mode="json"),
-                        )
                 try:
                     self.validate_report(report_data(output, self.report_name))
                 except ValidationError as invalid:
@@ -233,7 +260,10 @@ class ReportOutputFormat(StructuredOutputFormat):
                     else str(error)[:512]
                 )
             if attempt == 2:
-                raise VerificationReportFailure(self.report_name)
+                raise VerificationReportFailure(
+                    self.report_name,
+                    invalid_references=references is not None and references.repairing,
+                )
             data = report_data(output, self.report_name)
             if attempt == 0 and isinstance(data, dict):
                 anchors = {
@@ -254,6 +284,11 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "Preserve every acceptance item and the other unchanged fields; "
                         "do not remove an unmet requirement to claim success.\n" + feedback
                     )
+            if references is not None and references.repairing:
+                # The guard freezes every non-reference fact and each known attribution.
+                # Whole-field anchors would also freeze the unavailable spelling itself.
+                anchors.pop("process_ids", None)
+                anchors.pop("acceptance_items", None)
             evidence: dict[str, Any] = {
                 "previous_report": output.text,
                 "proposed_tool_calls": output.tool_calls,
@@ -273,6 +308,12 @@ class ReportOutputFormat(StructuredOutputFormat):
                 else "Explain missing information as a limitation in the summary and user_answer; "
                 "this analysis report does not have a verification status. "
             )
+            if references is not None and references.repairing:
+                outcome_guidance = (
+                    "Correct unavailable process_ids using already observed receipts. Preserve "
+                    "all available references and their requirement attribution. Every other "
+                    "report field and acceptance item must remain identical. "
+                )
             prompt = HumanMessage(
                 content=f"Correct only the final {self.report_name} format using the assignment "
                 "and existing evidence above. No execution tools are available; do not rerun "
@@ -304,9 +345,10 @@ class VerificationOutputFormat(ReportOutputFormat):
     def validate_report(self, candidate: Any) -> VerificationReport:
         return VerificationReport.model_validate(complete_verification_references(candidate))
 
-    def __init__(self) -> None:
+    def __init__(self, *, receipt_lookup: ReceiptLookup | None = None) -> None:
         super().__init__(
             VerificationReport,
+            receipt_lookup=receipt_lookup,
             immutable_fields=(
                 "status",
                 "summary",

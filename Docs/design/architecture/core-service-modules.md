@@ -179,6 +179,8 @@ CoreService/
 
 **公开接口。** `storage/api/` 中的实体仓储与事实读取接口；新增明确的[运行上下文查询](../../../CoreService/src/modules/storage/api/run_context.py)、[冻结运行配置](../../../CoreService/src/modules/storage/api/run_configuration.py)、[恢复输入](../../../CoreService/src/modules/storage/api/replay_inputs.py)及[工作流活动查询](../../../CoreService/src/modules/storage/api/workflow_activity.py)。
 
+验证报告的引用存在性通过 [ReportReceiptQueries](../../../CoreService/src/modules/storage/api/report_receipts.py) 查询，实现在 `storage/internal/application/report_receipts.py`。Agent 仅传入当前 Run 和已声明 ID 集合，取得同会话已存在 ID 的子集；不直接查询进程表，不取得其他记录或执行权。Agent 内的 `report_receipt_guard.py` 负责有界引用修正及原报告事实冻结，最终证据是否适用仍由原验证门禁决定。这里没有新增持久字段、服务间 RPC 或数据库版本。
+
 **边界。** 业务规则不会因为一次数据库提交成功就被替代。稳定捕获、Git 和文件应用的实际文件系统操作归能力适配，存储继续拥有持久引用及事务。已有跨原生 Store 与业务表的写入日志继续保留，不宣称它们拥有一个不存在的共同事务。
 
 [Connections](../../../CoreService/src/modules/storage/internal/persistence/connections.py) 持有数据目录实例锁，为业务 SQLAlchemy、LangGraph Saver 和 Store 分别管理连接；三者使用同一个 `zeek.db`，并不共享一个连接或一个通用事务。检查点、Store 业务和回执的跨边界一致性仍依靠既有身份、写入日志与恢复核对。文件字节位于内容寻址存储，数据库保存引用，数据库回滚不会自动回滚项目文件或外部服务。

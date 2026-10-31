@@ -84,6 +84,7 @@ from zeekagent.modules.storage.api.agent_task_leases import TaskLease, TaskLease
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.execution_repository import execution_event, get_invocation
 from zeekagent.modules.storage.api.execution_tables import attempts
+from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
 from zeekagent.modules.storage.api.run_context import RunContextQueries
 
 if TYPE_CHECKING:
@@ -384,7 +385,9 @@ class ObservedAgentInvocation:
                     )
                 if self.response_schema is not None:
                     middleware.append(
-                        VerificationOutputFormat()
+                        VerificationOutputFormat(
+                            receipt_lookup=ReportReceiptQueries(journal.database, run.id).known_ids
+                        )
                         if (self.response_schema is VerificationReport)
                         else ReportOutputFormat(
                             DeliveryReport,

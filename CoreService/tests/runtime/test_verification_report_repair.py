@@ -1,6 +1,7 @@
 """Verification report formatting is bounded and cannot replay business tools."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,6 +13,98 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
+
+
+@pytest.mark.parametrize("native", [True, False])
+async def test_receipt_typo_is_repaired_in_the_same_verifier_without_repeating_its_command(
+    execution, tmp_path, monkeypatch, native
+):
+    import zeekagent.modules.agent.internal.runtime.validation_tools as module
+    from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+        ProcessResult,
+    )
+
+    session = await setup_review(execution, tmp_path, native=native)
+    configuration = json.loads(execution[4].read_text())
+    configuration["settings"]["pipeline"]["verification"]["checks"] = [
+        {
+            "name": "review",
+            "stage": "test",
+            "requires_process": True,
+            "instructions": "Check the saved guide with actual process evidence.",
+        }
+    ]
+    execution[4].write_text(json.dumps(configuration))
+    commands = []
+
+    class Executor:
+        def __init__(self, root, data_dir, **kwargs):
+            pass
+
+        async def prepare_shell(self, argv, cwd, **kwargs):
+            return argv
+
+        async def run(self, argv, cwd, sink, **kwargs):
+            commands.append(argv)
+            content = (cwd / "guide.md").read_bytes()
+            await sink("stdout", content)
+            return ProcessResult(0, "completed", content, b"")
+
+    monkeypatch.setattr(module, "WorkspaceExecutor", Executor)
+    monkeypatch.setattr(module, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(module, "shell_command", lambda request: ["test-runner", request.command])
+    report_calls = 0
+    observed = None
+
+    async def respond(payload):
+        nonlocal report_calls, observed
+        if len(execution[3]) == 2:
+            return tool_stream([("write_file", {"path": "guide.md", "content": "Verified guide."})])
+        if schema_name(payload) != "VerificationReport":
+            return chat_stream()
+        report_calls += 1
+        if report_calls == 1:
+            return tool_stream([("run_validation", {"command": "check"})])
+        if observed is None:
+            receipt = next(
+                json.loads(item["content"])
+                for item in reversed(payload["messages"])
+                if item["role"] == "tool"
+            )
+            observed = receipt["process_id"]
+        if report_calls > 2:
+            assert {item["function"]["name"] for item in payload.get("tools", [])} <= {
+                "VerificationReport"
+            }
+        value = {
+            **report(dependencies=["guide.md"]),
+            "process_ids": [observed],
+            "acceptance_items": [
+                {
+                    "requirement": "Check the saved guide",
+                    "status": "passed",
+                    "evidence": "The recorded command read the actual saved guide successfully.",
+                    "dependency_paths": ["guide.md"],
+                    "process_ids": [observed, "process-typo"] if report_calls == 2 else [observed],
+                }
+            ],
+        }
+        return json_stream(value) if native else tool_stream([("VerificationReport", value)])
+
+    transport(execution, respond)
+    run = await start(execution, session)
+
+    assert run.status == "succeeded"
+    assert report_calls == 3
+    assert commands == [["test-runner", "check"]]
+    verify = next(phase for phase in run.phases if phase.phase == "verify")
+    result = verify.details["reports"]["review"]["report"]
+    assert result["status"] == "passed"
+    assert result["process_ids"] == [observed]
+    attempts = await ExecutionReads(execution[0].database).page(
+        run.id, "attempts", limit=50, cursor=None, snapshot_cursor=None
+    )
+    assert sum(item["kind"] == "tool" for item in attempts.items) == 2
 
 
 def transport(execution, respond):
