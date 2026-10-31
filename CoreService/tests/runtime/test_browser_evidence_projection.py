@@ -57,6 +57,42 @@ def test_review_projection_exposes_all_outcomes_and_preserves_snapshot_artifact_
         ]
 
 
+def test_receipt_review_keeps_one_complete_page_without_hiding_failures_or_older_references():
+    source = report()
+    source["steps"][-1]["status"] = "error"
+    source["error"] = "The last assertion failed"
+    source["steps"].append(
+        {
+            "tool": "browser_snapshot",
+            "status": "error",
+            "text": "Snapshot was incomplete",
+            "snapshots": [{"artifact_id": "partial", "text": "Partial page", "complete": False}],
+        }
+    )
+    original = copy.deepcopy(source)
+    projected = project_browser_report(source, review=True, include_latest_snapshot=True)
+    assert projected["steps"][2]["snapshots"] == source["steps"][2]["snapshots"]
+    for index in (0, 1, 3):
+        snapshot = projected["steps"][index]["snapshots"][0]
+        assert "text" not in snapshot and snapshot["text_in_artifact"] is True
+        assert snapshot["artifact_id"] == source["steps"][index]["snapshots"][0]["artifact_id"]
+    assert projected["error"] == source["error"]
+    assert [(item["status"], item["text"]) for item in projected["steps"]] == [
+        (item["status"], item["text"]) for item in source["steps"]
+    ]
+    assert projected["assertions"] == source["assertions"]
+    assert source == original
+
+
+def test_receipt_review_does_not_present_an_incomplete_page_as_a_complete_observation():
+    source = report()
+    for step in source["steps"]:
+        step["snapshots"][0]["complete"] = False
+    projected = project_browser_report(source, review=True, include_latest_snapshot=True)
+    assert all("text" not in step["snapshots"][0] for step in projected["steps"])
+    assert all(step["snapshots"][0]["text_in_artifact"] for step in projected["steps"])
+
+
 def test_incomplete_or_unrecoverable_snapshots_are_never_used_as_delta_bases():
     source = report()
     source["steps"][0]["snapshots"][0]["complete"] = False

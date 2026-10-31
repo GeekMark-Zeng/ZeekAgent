@@ -218,7 +218,9 @@ async def reusable_processes(
                     # page trees. Offer every outcome; original stdout and trees remain durable.
                     summary.pop("stdout", None)
                     summary.pop("stdout_truncated", None)
-                    summary["browser"] = project_browser_report(browser, review=True)
+                    summary["browser"] = project_browser_report(
+                        browser, review=True, include_latest_snapshot=True
+                    )
             candidate = {
                 **summary,
                 "arguments": operation.normalized_action["arguments"],

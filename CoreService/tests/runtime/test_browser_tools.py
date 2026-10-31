@@ -1,6 +1,7 @@
 """Browser scenarios preserve normal permissions, immutable receipts and replay identity."""
 
 import json
+import sys
 
 import pytest
 from pydantic import ValidationError
@@ -138,6 +139,10 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
             return ProcessResult(exit_code, "completed", data, b"")
 
     monkeypatch.setattr(module, "BrowserSdkExecutor", Executor)
+    # Receipt replay uses a deterministic executor, not an installed browser runtime.
+    monkeypatch.setattr(
+        module, "browser_arguments", lambda scenario: [sys.executable, __file__, scenario]
+    )
     original = module.BrowserValidation.execute
 
     async def replay(self, *args, **kwargs):
@@ -209,7 +214,7 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
         candidate = offered[preview["process_id"]]
         assert candidate["browser"]["steps"][0]["text"] == "Verified saved state"
         assert candidate["browser"]["steps"][0]["requirement"] == "Saved state returns"
-        assert candidate["browser"]["steps"][0]["snapshots"][0]["text_in_artifact"] is True
+        assert candidate["browser"]["steps"][0]["snapshots"][0]["text"] == "- button\n" * 800
         assert "stdout" not in candidate and candidate["stdout_artifact_id"]
         from zeekagent.domain.verification import VerificationCheck, VerificationReport
         from zeekagent.modules.agent.internal.runtime.verification_evidence import validate_receipts
