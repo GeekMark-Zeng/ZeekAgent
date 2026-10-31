@@ -91,6 +91,13 @@
 .compact-activity-body > .compact-activity {
   margin: 0;
 }
+.task-startup {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 4px 6px;
+}
 .compact-operation-detail {
   min-width: 0;
   padding: 8px 5px 2px 12px;

@@ -10,6 +10,7 @@ import { ExecutionProcess } from "./ExecutionProcess";
 import { DeliveredFiles } from "./DeliveredFiles";
 import { RunFailureNotice } from "./RunFailureNotice";
 import { ConversationLoading } from "./ConversationLoading";
+import { TaskStartup } from "./TaskStartup";
 
 export function ConversationTimeline({
   messages,
@@ -69,6 +70,12 @@ export function ConversationTimeline({
           </Fragment>
         ),
       )}
+      <TaskStartup
+        run={run}
+        messages={messages}
+        invocations={invocations}
+        streamState={streamState}
+      />
       {failed && (
         <button className="link-button" onClick={retry}>
           {t("Retry loading run history")}

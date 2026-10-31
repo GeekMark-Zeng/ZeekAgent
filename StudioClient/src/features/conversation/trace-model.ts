@@ -7,7 +7,6 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { contextAgentName } from "./context-owners";
-import { reasoningDurationMs } from "../../state/reasoning-timing";
 import { contextPreview, contextStatus } from "./trace-context";
 import {
   commandPresentation,
@@ -133,30 +132,36 @@ function reasoningStatus(
 }
 
 function reasoningPreview(
-  block: RecordValue,
-  active: boolean,
+  blocks: RecordValue[],
+  index: number,
+  status: string,
   translate: (value: string) => string,
 ) {
-  const duration = reasoningDurationMs(block);
-  if (duration === null) return translate("Thinking time not recorded");
-  const seconds = Math.floor(duration / 1000);
-  const minutes = Math.floor(seconds / 60);
-  const hours = Math.floor(minutes / 60);
-  const template =
-    hours > 0
-      ? "{hours}h {minutes}m {seconds}s"
-      : minutes > 0
-        ? "{minutes}m {seconds}s"
-        : seconds > 0
-          ? "{seconds}s"
-          : "less than a second";
-  const formatted = translate(template)
-    .replace("{hours}", String(hours))
-    .replace("{minutes}", String(minutes % 60))
-    .replace("{seconds}", String(seconds % 60));
+  if (status === "Thinking...") return translate(status);
+  if (["Failed", "Cancelled", "Superseded", "Interrupted"].includes(status))
+    return translate("Thinking interrupted");
+  const actions: string[] = [];
+  let response = false;
+  for (const block of blocks.slice(index + 1)) {
+    if (block.type === "reasoning") break;
+    if (block.type === "tool_call")
+      actions.push(
+        translate(toolPresentation(text(block.tool_name) || "Tool")[0]),
+      );
+    else if (
+      (block.type === "text" && text(block.text).trim()) ||
+      ["image", "artifact"].includes(text(block.type))
+    )
+      response = true;
+  }
+  if (actions.length)
+    return translate("Subsequent: {actions}").replace(
+      "{actions}",
+      actions.slice(0, 3).join(", ") + (actions.length > 3 ? ", ..." : ""),
+    );
   return translate(
-    active ? "Thinking for {duration}" : "Thought for {duration}",
-  ).replace("{duration}", formatted);
+    response ? "Followed by a response" : "Expand to view the thinking record",
+  );
 }
 
 export function buildTrace(
@@ -278,11 +283,7 @@ export function buildTrace(
         ...(type === "reasoning" ? { message } : {}),
       };
       if (type === "reasoning")
-        row.preview = reasoningPreview(
-          block,
-          row.status === "Thinking...",
-          translate,
-        );
+        row.preview = reasoningPreview(blocks, index, row.status, translate);
       rows.push(row);
       if (key) tools.set(key, [...candidates, row]);
     });

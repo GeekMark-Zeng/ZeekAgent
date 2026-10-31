@@ -3,7 +3,6 @@
 from collections.abc import Sequence
 from typing import Literal
 
-from pydantic import JsonValue
 from sqlalchemy import insert, select, update
 from sqlalchemy.engine import RowMapping
 
@@ -11,10 +10,9 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.resources import ContentBlock, Message, NonemptyString
 from zeekagent.domain.runs import NonnegativeInt
-from zeekagent.domain.serialization import content_digest, utc_now
+from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.storage.internal.application.execution import require_running
 from zeekagent.modules.storage.internal.application.history import HistoryService
-from zeekagent.modules.storage.internal.application.reasoning_timing import observe_reasoning
 from zeekagent.modules.storage.internal.application.tool_streams import (
     BlockCursor,
     ToolCallFragment,
@@ -145,7 +143,6 @@ class MessageStreams:
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT, "A content block changed its type.", 409
                     )
-                timing: JsonValue = None
                 for index, block in enumerate(blocks):
                     if block.block_id == cursor.block_id:
                         if isinstance(fragment, ToolCallFragment):
@@ -163,12 +160,6 @@ class MessageStreams:
                             blocks[index] = block.model_copy(
                                 update={"text": (block.text or "") + fragment.text}
                             )
-                            if fragment.kind == "reasoning" and fragment.text:
-                                blocks[index] = observe_reasoning(blocks[index], utc_now())
-                            if fragment.kind == "reasoning":
-                                data = blocks[index].data
-                                if isinstance(data, dict):
-                                    timing = data.get("reasoning_timing")
                         break
                 if not isinstance(fragment, ToolCallFragment):
                     await execution_event(
@@ -181,7 +172,6 @@ class MessageStreams:
                             "block_id": cursor.block_id,
                             "delta_index": cursor.next_delta_index,
                             "text": fragment.text,
-                            **({"reasoning_timing": timing} if timing is not None else {}),
                         },
                         attempt_id,
                     )

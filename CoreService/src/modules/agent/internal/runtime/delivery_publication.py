@@ -19,7 +19,7 @@ from zeekagent.modules.storage.api.run_repository import run_record, run_row
 
 
 def reply_payload(blocks: Sequence[ContentBlock]) -> list[dict[str, Any]]:
-    """Compare published content independently of service-only thinking observations."""
+    """Ignore retired observation metadata only when comparing historical saved replies."""
     result = []
     for block in blocks:
         value = block.model_dump(mode="json", exclude={"block_id"})

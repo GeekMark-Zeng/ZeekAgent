@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ServiceEvent } from "../src/bridge/protocol";
 import type { RecordValue } from "../src/state/records";
-import traceTranslations from "../src/locales/trace.zh.json";
 import {
   buildTrace,
   filterTrace,
@@ -62,79 +61,6 @@ const result = {
 };
 
 describe("recorded execution trace", () => {
-  it.each([
-    [{ fragment_count: 1 }, "Thinking time not recorded"],
-    [{ fragment_count: Number.NaN }, "Thinking time not recorded"],
-    [{ format: "unrecognized" }, "Thinking time not recorded"],
-    [{ last_observed_at: "invalid" }, "Thinking time not recorded"],
-    [
-      { last_observed_at: "2026-10-30T00:00:00Z" },
-      "Thinking time not recorded",
-    ],
-    [
-      { last_observed_at: "2026-10-31T00:00:00.500Z" },
-      "Thought for less than a second",
-    ],
-    [{ last_observed_at: "2026-10-31T00:00:12Z" }, "Thought for 12s"],
-    [{ last_observed_at: "2026-10-31T01:02:03Z" }, "Thought for 1h 2m 3s"],
-  ])(
-    "formats observed thinking without inventing unavailable intervals: %j",
-    (overrides, expected) => {
-      const rows = buildTrace({
-        messages: [
-          message("timing", [
-            {
-              type: "reasoning",
-              data: {
-                reasoning_timing: {
-                  format: "zeek.reasoning-timing/1",
-                  first_observed_at: "2026-10-31T00:00:00Z",
-                  last_observed_at: "2026-10-31T00:01:12Z",
-                  fragment_count: 2,
-                  ...overrides,
-                },
-              },
-            },
-          ]),
-        ],
-        invocations,
-        run: {},
-        events: [],
-      });
-      expect(rows[0].preview).toBe(expected);
-    },
-  );
-  it("localizes ongoing thinking time using recorded output without adding a live timer", () => {
-    const dictionary: Record<string, string> = traceTranslations;
-    const rows = buildTrace(
-      {
-        messages: [
-          message(
-            "timing",
-            [
-              {
-                type: "reasoning",
-                data: {
-                  reasoning_timing: {
-                    format: "zeek.reasoning-timing/1",
-                    first_observed_at: "2026-10-31T00:00:00Z",
-                    last_observed_at: "2026-10-31T00:01:12Z",
-                    fragment_count: 2,
-                  },
-                },
-              },
-            ],
-            { status: "streaming" },
-          ),
-        ],
-        invocations,
-        run: { status: "running" },
-        events: [],
-      },
-      (value) => dictionary[value] || value,
-    );
-    expect(rows[0].preview).toBe("\u5df2\u601d\u8003 1\u520612\u79d2");
-  });
   it("settles earlier reasoning blocks and does not duplicate streamed deltas", () => {
     const thought = {
       type: "reasoning",
@@ -380,33 +306,6 @@ describe("recorded execution trace", () => {
     expect(rows[0].events[0].payload.status).toBe("running");
   });
 
-  it("shows the observed thinking interval and an explicit fallback for older records", () => {
-    const rows = buildTrace({
-      messages: [
-        message("timed", [
-          {
-            type: "reasoning",
-            data: {
-              reasoning_timing: {
-                format: "zeek.reasoning-timing/1",
-                first_observed_at: "2026-10-31T00:00:00Z",
-                last_observed_at: "2026-10-31T00:01:12Z",
-                fragment_count: 2,
-              },
-            },
-          },
-          { type: "reasoning", text: null },
-        ]),
-      ],
-      invocations,
-      run: { id: "run" },
-      events: [],
-    });
-    expect(rows.map((row) => row.preview)).toEqual([
-      "Thought for 1m 12s",
-      "Thinking time not recorded",
-    ]);
-  });
   it("keeps reasoning before replies while pairing tool requests and results", () => {
     const rows = buildTrace({
       messages: [

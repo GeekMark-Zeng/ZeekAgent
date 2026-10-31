@@ -136,7 +136,7 @@ export const TraceDetailRow = memo(function TraceDetailRow({
         <button
           type="button"
           className="trace-row-toggle"
-          aria-label={`${t(row.title)}${row.status ? ` · ${t(row.status)}` : ""}${row.preview ? ` · ${row.preview.slice(0, 100)}` : ""}`}
+          aria-label={`${t(row.title)}${row.status && !thinking ? ` · ${t(row.status)}` : ""}${row.preview ? ` · ${row.preview.slice(0, 100)}` : ""}`}
           aria-expanded={expanded}
           aria-controls={detailId}
           onClick={() => setExpanded((previous) => !previous)}
@@ -152,18 +152,12 @@ export const TraceDetailRow = memo(function TraceDetailRow({
             ) : null}
             <span
               data-no-i18n
-              title={
-                row.category === "reasoning"
-                  ? t(
-                      "Time between the first and last observed thinking output fragments, not total model computation time.",
-                    )
-                  : undefined
-              }
+              className={thinking ? "thinking-shimmer" : undefined}
             >
               {row.preview}
             </span>
           </span>
-          {row.status && (
+          {row.status && !thinking && (
             <span
               className={`trace-row-status${thinking ? " thinking-shimmer" : ""}`}
             >

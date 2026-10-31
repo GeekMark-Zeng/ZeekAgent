@@ -244,32 +244,8 @@ describe("Authoritative run projection", () => {
       ],
     });
   });
-  it("keeps only observed thinking timing through deltas and snapshot recovery", () => {
+  it("omits retired thinking telemetry from restored display data", () => {
     const p = ready();
-    const timing = {
-      format: "zeek.reasoning-timing/1",
-      first_observed_at: "2026-10-31T00:00:00Z",
-      last_observed_at: "2026-10-31T00:01:12Z",
-      fragment_count: 2,
-    };
-    p.apply(delta(11, 0, "Private notes", "reasoning.delta"), "first");
-    const next = delta(12, 1, "More notes", "reasoning.delta");
-    next.payload.reasoning_timing = timing;
-    p.apply(next, "next");
-    const expected = {
-      type: "reasoning",
-      text: null,
-      data: { reasoning_timing: timing },
-    };
-    expect(p.snapshot().messages[0]).toMatchObject({
-      content_blocks: [expected],
-    });
-    const stale = delta(13, 1, "Repeated", "reasoning.delta");
-    stale.payload.reasoning_timing = { ...timing, fragment_count: 99 };
-    p.apply(stale, "duplicate");
-    expect(p.snapshot().messages[0]).toMatchObject({
-      content_blocks: [expected],
-    });
     p.restore({
       run: { id: "r1" },
       snapshot_version: 20,
@@ -278,15 +254,21 @@ describe("Authoritative run projection", () => {
           id: "m1",
           content_blocks: [
             {
+              block_id: "b1",
               type: "reasoning",
-              text: "Long saved reasoning",
-              data: { reasoning_timing: timing, private_body: "Not retained" },
+              text: "Saved private notes",
+              data: {
+                reasoning_timing: { fragment_count: 2 },
+                private_body: "Not retained",
+              },
             },
           ],
         },
       ],
     });
-    expect(p.snapshot().messages[0].content_blocks).toEqual([expected]);
+    expect(p.snapshot().messages[0].content_blocks).toEqual([
+      { block_id: "b1", type: "reasoning", text: null, data: null },
+    ]);
     p.dispose();
   });
   it("tracks reasoning activity without accumulating its streamed body in browser memory", () => {

@@ -82,9 +82,28 @@ async def test_reasoning_only_handoff_publishes_one_reply_without_regeneration(a
     assert len(observer.calls) == 1
 
 
-async def test_live_reasoning_handoff_publishes_before_outer_graph_finalization(app, observed):
+@pytest.mark.parametrize("legacy_timing", [False, True])
+async def test_live_reasoning_handoff_publishes_before_outer_graph_finalization(
+    app, observed, legacy_timing
+):
     run, observer, projection = observed
     state, _ = await saved_reply(observed, streaming=True)
+    if legacy_timing:
+        history = HistoryService(observer.journal.database)
+        original = await history.get_message(
+            state["messages"][0].additional_kwargs["zeek_workflow_output"]["message_id"]
+        )
+        async with observer.journal.database.transaction() as transaction:
+            await history.update_message(
+                transaction,
+                original.id,
+                [
+                    original.content_blocks[0].model_copy(
+                        update={"data": {"reasoning_timing": {"fragment_count": 2}}}
+                    )
+                ],
+                original.status,
+            )
     before = await assistant_messages(app, run)
     assert before[0]["status"] == "streaming"
     assert [block["type"] for block in before[0]["content_blocks"]] == ["reasoning"]
@@ -125,7 +144,7 @@ async def test_replay_cannot_replace_a_derived_reply_with_different_text(app, ob
     assert await assistant_messages(app, run) == before
 
 
-async def test_service_timing_does_not_mask_unrelated_reasoning_metadata(app, observed):
+async def test_retired_timing_exception_does_not_mask_unrelated_reasoning_metadata(app, observed):
     run, observer, _ = observed
     state, _ = await saved_reply(observed, streaming=True)
     history = HistoryService(observer.journal.database)

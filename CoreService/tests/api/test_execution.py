@@ -326,11 +326,13 @@ async def test_public_reasoning_and_text_keep_distinct_blocks_through_final_proj
     assert [block.block_id for block in final.content_blocks] == [
         block.block_id for block in partial.content_blocks
     ]
+    assert final.content_blocks[0].data is None
     emitted = await events(app, run.id)
     assert [event.type for event in emitted if event.type.endswith(".delta")] == [
         "reasoning.delta",
         "message.delta",
     ]
+    assert all("reasoning_timing" not in event.payload for event in emitted)
     completed = next(event for event in emitted if event.type == "message.completed")
     assert_design_schema("MessageCompletedEvent", completed.model_dump(mode="json"))
     assert completed.payload["content_digest"] == final.content_digest
