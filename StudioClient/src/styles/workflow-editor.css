@@ -14,7 +14,7 @@
   place-items: center;
   width: 42px;
   height: 42px;
-  border-radius: 12px;
+  border-radius: var(--ui-radius);
   background: var(--blue-soft);
   color: var(--blue);
 }
@@ -33,7 +33,7 @@
 .node-identity {
   margin: 0 18px 20px;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: var(--ui-radius);
   background: var(--base);
   border: 1px solid var(--line-soft);
 }
@@ -66,7 +66,7 @@
   width: 100%;
   min-height: 30px;
   font: calc(11rem / 14) var(--code-font, Consolas, monospace);
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
 }
 .node-id-input .icon-button {
   flex-shrink: 0;
@@ -156,7 +156,7 @@
 .node-identity-actions .icon-button {
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--ui-radius);
 }
 .node-remove:hover {
   color: var(--red);
@@ -168,7 +168,7 @@
 .node-property-group {
   padding: 0;
   border: 1px solid var(--line-soft);
-  border-radius: 10px;
+  border-radius: var(--ui-radius);
   margin-bottom: 10px;
   overflow: hidden;
 }
@@ -216,7 +216,7 @@
 .node-property-fields input,
 .node-property-fields select,
 .node-property-fields textarea {
-  border-radius: 7px;
+  border-radius: var(--ui-radius);
   background: var(--base);
 }
 .node-property-fields .field > span {
@@ -225,7 +225,7 @@
 .node-property-fields .schema-add {
   border-style: solid;
   border-color: var(--line-soft);
-  border-radius: 7px;
+  border-radius: var(--ui-radius);
   font-size: calc(11rem / 14);
 }
 .node-property-fields .schema-add:hover {
@@ -296,7 +296,7 @@
   white-space: nowrap;
   background: var(--raised);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--ui-radius);
   box-shadow: 0 4px 18px #0002;
   font-size: calc(11rem / 14);
 }
@@ -308,7 +308,7 @@
   font-size: calc(10rem / 14);
 }
 .flow-edge-actions .icon-button {
-  border-radius: 7px;
+  border-radius: var(--ui-radius);
 }
 .flow-edge-actions button[aria-label]:hover {
   color: var(--blue);

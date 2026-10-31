@@ -26,6 +26,7 @@ export function ProviderSelect({
   const translated = options.map((option) => ({
     ...option,
     label: option.literal ? option.label : t(option.label),
+    group: option.group ? t(option.group) : undefined,
   }));
   const choices = options.some((option) => option.value === value)
     ? translated

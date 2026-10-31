@@ -150,7 +150,12 @@ export function ProviderCreateFields({
                 }
                 searchLabel="Search workspaces"
                 options={[
-                  { value: "user", label: "User" },
+                  {
+                    value: "user",
+                    label: "User",
+                    group: "User settings",
+                    icon: "person",
+                  },
                   ...workspaces.rows
                     .filter(
                       (row) =>
@@ -160,6 +165,8 @@ export function ProviderCreateFields({
                     .map((row) => ({
                       value: text(row.id),
                       label: nameOf(row),
+                      group: "Workspaces",
+                      icon: "folder" as const,
                       literal: true,
                       disabled: !!row.archived,
                     })),

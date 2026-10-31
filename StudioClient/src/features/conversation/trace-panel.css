@@ -71,7 +71,7 @@
   padding: 0 8px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   color: var(--muted);
 }
 .trace-search:focus-within {
@@ -98,7 +98,7 @@
   flex: 0 1 130px;
   height: 31px;
   padding: 3px 8px;
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
   font-size: calc(11rem / 14);
 }
@@ -129,7 +129,7 @@
   padding: 0;
   border: none;
   border-bottom: 4px solid var(--trace-color);
-  border-radius: 1px;
+  border-radius: var(--ui-radius);
   background: color-mix(in srgb, var(--trace-color) 10%, transparent);
 }
 .trace-overview-segment:hover {
@@ -180,7 +180,7 @@
   min-height: 33px;
   padding: 6px 10px;
   border: none;
-  border-radius: 0;
+  border-radius: var(--ui-radius);
   background: transparent;
   color: var(--text);
   text-align: left;
@@ -280,7 +280,7 @@
   overflow-wrap: anywhere;
   background: var(--base);
   border: 1px solid var(--line-soft);
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   font: calc(11rem / 14) / 1.65 var(--code-font, monospace);
 }
 .trace-detail-section .trace-detail-more {
@@ -326,7 +326,7 @@
   height: 25px;
   padding: 3px 5px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   background: transparent;
   color: var(--muted);
   font-size: calc(10rem / 14);

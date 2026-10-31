@@ -11,7 +11,7 @@
 .schema-section,
 .schema-array {
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   padding: 12px;
   margin: 12px 0;
 }
@@ -36,7 +36,7 @@
   background: transparent;
   border: 1px dashed var(--line);
   color: var(--muted);
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
 }
 .text-link {
   background: transparent;
@@ -78,7 +78,7 @@
   padding: 12px;
   border: 1px solid var(--red);
   background: var(--red-bg);
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   margin: 12px 0;
   font-size: calc(12rem / 14);
 }
@@ -107,7 +107,7 @@
   text-align: left;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--ui-radius);
 }
 .resource-card-top,
 .resource-card-bottom {
@@ -223,7 +223,7 @@
 .mcp-connection,
 .mcp-tool {
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   padding: 15px;
   margin: 12px 0;
 }

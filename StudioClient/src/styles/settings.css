@@ -37,7 +37,7 @@
   min-width: 0;
   padding: 22px;
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
 }
 .settings-section-heading {
@@ -167,7 +167,7 @@
   justify-content: flex-start;
   gap: 9px;
   padding: 0 11px;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   background: var(--base);
   color: var(--text);
   font-size: calc(12rem / 14);
@@ -176,16 +176,9 @@
   flex: 1;
   text-align: left;
 }
-.menu-select-popover[data-menu-trigger~="settings-picker"] {
-  border-radius: 4px;
-}
-.menu-select-popover[data-menu-trigger~="settings-picker"] .menu-select-option,
-.menu-select-popover[data-menu-trigger~="settings-picker"] .menu-select-search {
-  border-radius: 3px;
-}
 .menu-select-popover[data-menu-trigger~="settings-picker"]
   .menu-select-option
-  > .menu-glyph {
+  > .menu-glyph:not([data-menu-icon]) {
   display: none;
 }
 .settings-section-card input,
@@ -296,7 +289,7 @@
 .settings-empty-state {
   border: 1px dashed var(--line);
   padding: 20px;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   color: var(--muted);
 }
 .settings-empty-state p {
@@ -377,7 +370,7 @@
   margin-top: 6px;
 }
 .settings-page .configured-model {
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
 }
 .provider-reference-list {
   display: grid;
@@ -387,7 +380,7 @@
 }
 .provider-reference-list li {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
   padding: 12px;
 }
 .provider-reference-list code {

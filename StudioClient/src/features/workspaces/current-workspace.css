@@ -22,7 +22,7 @@
 .current-workspace:focus-visible {
   outline: 1px solid var(--blue);
   outline-offset: 4px;
-  border-radius: 3px;
+  border-radius: var(--ui-radius);
 }
 .breadcrumb > .current-workspace + .slash {
   display: inline;

@@ -21,7 +21,7 @@
   padding: 8px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--ui-radius);
   color: var(--muted);
   font-size: calc(12rem / 14);
 }
@@ -128,7 +128,7 @@
   min-height: 31px;
   padding: 6px 5px 6px calc(5px + var(--tree-depth) * 12px);
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   background: transparent;
   color: var(--text);
   text-align: left;
@@ -246,7 +246,7 @@
   height: 48px;
   margin-bottom: 6px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
   color: var(--muted);
 }

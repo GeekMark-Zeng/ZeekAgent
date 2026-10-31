@@ -15,7 +15,7 @@
   min-height: 78px;
   padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
   text-align: left;
 }

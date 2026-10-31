@@ -32,7 +32,7 @@
   min-height: 32px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 50%;
+  border-radius: var(--ui-radius);
   background: var(--raised);
   color: var(--text);
   box-shadow: 0 4px 16px #0003;
@@ -73,13 +73,13 @@
   min-height: 14px;
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--ui-radius);
   background: transparent;
 }
 .message-navigation button > span {
   width: 7px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--ui-radius);
   background: var(--faint);
   transition:
     width 120ms ease,
@@ -103,7 +103,7 @@
   background: var(--raised);
   color: var(--text);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--ui-radius);
   box-shadow: 0 8px 24px #0004;
   pointer-events: none;
 }

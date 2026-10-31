@@ -14,7 +14,7 @@
   padding: 18px;
   background: var(--raised);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
 }
 .provider-authentication .field:last-child,
 .provider-authentication > p {
@@ -47,7 +47,7 @@
   margin: 16px 0;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
 }
 .provider-target-section > .field:first-child {

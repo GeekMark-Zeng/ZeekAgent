@@ -197,6 +197,28 @@ it("selects a destination from the current scope field before opening guarded mi
   expect(mutate).not.toHaveBeenCalled();
 });
 
+it("separates the user scope from workspaces and keeps the destination search accurate", async () => {
+  const { context, mutate } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Scope" }));
+  expect(screen.getByText("User settings")).toBeTruthy();
+  expect(screen.getByText("Workspaces")).toBeTruthy();
+  expect(
+    screen.getByRole("option", { name: "User" }).getAttribute("aria-selected"),
+  ).toBe("true");
+
+  fireEvent.change(screen.getByRole("textbox", { name: "Search workspaces" }), {
+    target: { value: "Workspace B" },
+  });
+  expect(screen.queryByRole("option", { name: "User" })).toBeNull();
+  expect(screen.queryByText("User settings")).toBeNull();
+  expect(
+    screen.getAllByRole("option").map((option) => option.textContent),
+  ).toEqual(["Workspace B"]);
+  expect(screen.getByText("Workspaces")).toBeTruthy();
+  expect(context.openAction).not.toHaveBeenCalled();
+  expect(mutate).not.toHaveBeenCalled();
+});
+
 it("keeps the editing draft when scope migration is attempted with unsaved changes", async () => {
   const { context, mutate } = setup();
   fireEvent.change(await screen.findByLabelText("Name"), {

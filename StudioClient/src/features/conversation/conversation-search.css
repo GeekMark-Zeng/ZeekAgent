@@ -17,7 +17,7 @@
   min-height: 280px;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--ui-radius);
   box-shadow: var(--shadow);
   background: var(--surface);
 }
@@ -67,7 +67,7 @@
   min-height: 46px;
   padding: 12px 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--ui-radius);
   background: transparent;
   text-align: left;
 }
@@ -159,7 +159,7 @@
 .conversation-search-footer button,
 .conversation-search-error button {
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   padding: 5px 8px;
   background: transparent;
   color: var(--blue);

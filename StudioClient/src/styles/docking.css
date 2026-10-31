@@ -39,7 +39,7 @@
   --dv-tabs-overflow-background-color: var(--raised);
   --dv-tabs-overflow-color: var(--text);
   --dv-scrollbar-background-color: var(--line);
-  --dv-border-radius: 8px;
+  --dv-border-radius: var(--ui-radius);
 }
 .dockview-theme-studio .dv-tabs-and-actions-container {
   border-bottom: 0;
@@ -58,7 +58,7 @@
   margin: 2px;
   height: calc(100% - 4px);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
 }
 .dockview-theme-studio .dv-tab {
   cursor: default;
@@ -129,11 +129,11 @@
   outline-offset: -2px;
 }
 .dockview-theme-studio .dv-resize-container {
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
 }
 .dv-tab-ghost-drag {
   border: 1px solid var(--tab-border) !important;
-  border-radius: 8px !important;
+  border-radius: var(--ui-radius) !important;
   background: var(--tab-background) !important;
   box-shadow: var(--tab-shadow) !important;
   overflow: hidden;
@@ -144,7 +144,7 @@
 .dockview-theme-studio .dv-drop-target-anchor,
 .dockview-theme-studio .dv-drop-target-selection,
 .dockview-theme-studio .dv-dnd-compass-edge-preview {
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
 }
 .dockview-theme-studio .dv-tabs-overflow-container {
   min-width: 160px;
@@ -152,7 +152,7 @@
   max-width: min(260px, calc(100vw - 32px));
   padding: 6px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
   box-shadow:
     0 12px 32px #0003,
@@ -176,7 +176,7 @@
 .dockview-theme-studio .dv-tabs-overflow-container .dv-tab {
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
   background: transparent;
   color: var(--text);
   box-shadow: none;
@@ -342,7 +342,7 @@
   justify-content: center;
   border: 0;
   background: transparent;
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
   margin-right: 4px;
 }
 .dock-icon-menu > span,

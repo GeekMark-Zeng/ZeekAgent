@@ -52,7 +52,7 @@
   padding: 10px 14px;
   background: var(--blue-soft);
   border: 1px solid var(--line);
-  border-radius: 12px 4px 12px 12px;
+  border-radius: var(--ui-radius);
 }
 .message.user .markdown-body > :last-child {
   margin-bottom: 0;
@@ -67,7 +67,7 @@
   margin: 12px 0;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
 }
 .working-copy-notice.blocked {
@@ -89,7 +89,7 @@
   margin: 16px 0;
   padding: 16px;
   border: 1px solid color-mix(in srgb, var(--red) 45%, var(--line));
-  border-radius: 12px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
   overflow-wrap: anywhere;
 }
@@ -169,7 +169,7 @@
 .delegation-row {
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
   display: flex;
   align-items: center;
@@ -216,7 +216,7 @@ dd {
 
 .approval {
   border: 1px solid var(--amber);
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   padding: 15px;
   margin-top: 22px;
   background: color-mix(in srgb, var(--amber-bg) 17%, var(--base));
@@ -241,7 +241,7 @@ dd {
   padding: 12px;
   border: 1px solid var(--line);
   background: var(--base);
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   display: block;
   font-size: calc(11rem / 14);
   overflow-wrap: anywhere;
@@ -266,7 +266,7 @@ dd {
   color: var(--red);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
   font-size: calc(12rem / 14);
 }
 .composer-send-error p {
@@ -276,7 +276,7 @@ dd {
 .composer {
   border: 1px solid var(--line);
   background: var(--surface);
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   overflow: hidden;
 }
 .composer:focus-within {
@@ -327,7 +327,7 @@ dd {
 }
 .send-button {
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -362,7 +362,7 @@ dd {
   gap: 4px;
   border: 1px solid var(--line);
   background: var(--raised);
-  border-radius: 3px;
+  border-radius: var(--ui-radius);
   font-size: calc(10rem / 14);
 }
 .running-message {
@@ -415,7 +415,7 @@ dd {
   border: 1px solid transparent;
   border-bottom-color: var(--line-soft);
   background: none;
-  border-radius: 3px;
+  border-radius: var(--ui-radius);
   padding: 10px;
   font-size: calc(11rem / 14);
   text-align: left;
@@ -558,7 +558,7 @@ details p {
   gap: 3px;
   height: 8px;
   margin-bottom: 14px;
-  border-radius: 3px;
+  border-radius: var(--ui-radius);
   overflow: hidden;
 }
 .blue {
@@ -593,7 +593,7 @@ details p {
 .legend-dot {
   width: 7px;
   height: 7px;
-  border-radius: 2px;
+  border-radius: var(--ui-radius);
 }
 .context-owner-content > .actions {
   margin: 22px 0 12px;
@@ -751,7 +751,7 @@ details p {
 .starter-prompts button {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   padding: 14px;
   display: flex;
   justify-content: space-between;
@@ -836,7 +836,7 @@ details p {
   display: block;
   width: 82%;
   height: 9px;
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   background: var(--line);
   animation: conversation-loading-pulse 1.8s ease-in-out infinite;
 }
@@ -845,7 +845,7 @@ details p {
   width: 64%;
   height: 40px;
   margin-bottom: 20px;
-  border-radius: 9px;
+  border-radius: var(--ui-radius);
 }
 .conversation-loading-preview i:last-child {
   width: 56%;

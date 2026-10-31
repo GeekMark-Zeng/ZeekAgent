@@ -5,7 +5,7 @@
   justify-content: flex-start;
   gap: 9px;
   padding: 0 12px;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
   color: var(--text);
   font-size: calc(12rem / 14);
@@ -13,14 +13,6 @@
 .appearance-picker .menu-select-value {
   flex: 1;
   text-align: left;
-}
-.menu-select-popover[data-menu-trigger="appearance-picker"] {
-  border-radius: 4px;
-}
-.menu-select-popover[data-menu-trigger="appearance-picker"] .menu-select-search,
-.menu-select-popover[data-menu-trigger="appearance-picker"]
-  .menu-select-option {
-  border-radius: 3px;
 }
 .menu-select-popover[data-menu-trigger="appearance-picker"] .menu-glyph {
   display: none;
@@ -38,7 +30,7 @@
   margin: 8px 0 24px;
   padding: 18px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
 }
 .text-size-heading {
@@ -62,7 +54,7 @@
   color: var(--muted);
   font-size: calc(11rem / 14);
   padding: 4px 6px;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
 }
 .text-size-heading button:hover {
   background: var(--hover);
@@ -100,7 +92,7 @@
 .font-inventory-status button {
   padding: 3px 6px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--ui-radius);
   background: transparent;
   color: var(--blue);
 }

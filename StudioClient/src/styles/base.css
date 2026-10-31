@@ -1,6 +1,7 @@
 :root {
   font-family: var(--ui-font, "Segoe UI", sans-serif);
   font-size: var(--ui-font-size, 14px);
+  --ui-radius: 8px;
   --scrollbar-width: 7px;
   --list-scroll-gap: 6px;
   color-scheme: dark;
@@ -76,6 +77,7 @@ textarea {
 button {
   cursor: pointer;
   color: inherit;
+  border-radius: var(--ui-radius);
 }
 button:disabled {
   opacity: 0.42;
@@ -87,7 +89,7 @@ textarea {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   outline: none;
 }
 input,
@@ -161,7 +163,7 @@ pre {
   border: 1px solid var(--line);
   background: var(--surface);
   padding: 15px;
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   font-size: calc(12rem / 14);
   line-height: 1.7;
 }
@@ -177,7 +179,7 @@ button svg {
 }
 ::-webkit-scrollbar-thumb {
   background: var(--line);
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -291,7 +293,7 @@ kbd {
   font-size: calc(10rem / 14);
   padding: 1px 4px;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: var(--ui-radius);
   color: var(--muted);
 }
 .explorer-label {
@@ -324,7 +326,7 @@ kbd {
   gap: 9px;
   text-align: left;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   padding: 11px 8px;
   background: none;
   min-height: 61px;
@@ -390,7 +392,7 @@ kbd {
   gap: 10px;
   padding: 12px 9px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   background: none;
   font-size: calc(12rem / 14);
   text-align: left;
@@ -467,7 +469,7 @@ kbd {
   padding: 7px 12px;
   border: 1px solid var(--line);
   background: var(--raised);
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   font-size: calc(12rem / 14);
   line-height: 1.4;
   white-space: nowrap;
@@ -499,7 +501,7 @@ kbd {
   justify-content: center;
   width: 29px;
   height: 29px;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   color: var(--muted);
 }
 .icon-button:hover {
@@ -533,7 +535,7 @@ kbd {
   font-size: calc(10rem / 14);
   line-height: 1.5;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   background: var(--hover);
   color: var(--muted);
   white-space: nowrap;
@@ -617,7 +619,7 @@ kbd {
   padding: 13px;
   border: 1px solid var(--line);
   background: var(--surface);
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   font-size: calc(12rem / 14);
   color: var(--muted);
   line-height: 1.7;
@@ -635,7 +637,7 @@ kbd {
   border: 0;
   background: var(--line);
   display: flex;
-  border-radius: 10px;
+  border-radius: var(--ui-radius);
   flex-shrink: 0;
 }
 .toggle > span {

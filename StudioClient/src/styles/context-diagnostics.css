@@ -8,7 +8,7 @@
   min-width: 0;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
 }
 .context-diagnostic-card .context-heading {
@@ -49,7 +49,7 @@
   overflow-wrap: anywhere;
   font-size: calc(11rem / 14);
   border: 1px solid var(--line-soft);
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   padding: 3px 6px;
   color: var(--muted);
 }
@@ -68,7 +68,7 @@
   align-items: center;
   padding: 30px 22px 26px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
   text-align: center;
 }
@@ -79,7 +79,7 @@
   height: 48px;
   margin-bottom: 14px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--ui-radius);
   color: var(--blue);
   background: var(--hover);
 }
@@ -101,7 +101,7 @@
 }
 .context-empty-preview i {
   flex: 1;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   background: var(--line);
 }
 .context-empty-preview i:first-child {
@@ -120,7 +120,7 @@
   min-width: 0;
   margin-bottom: 14px;
   padding: 6px 9px;
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
   color: var(--muted);
   font-size: calc(12rem / 14);
@@ -146,7 +146,7 @@
   gap: 10px;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   color: var(--muted);
   line-height: 1.6;
   font-size: calc(12rem / 14);
@@ -171,7 +171,7 @@
   padding: 16px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--ui-radius);
 }
 .context-overview h3 {
   margin: 0;
@@ -206,7 +206,7 @@
   content: "";
   width: 7px;
   height: 7px;
-  border-radius: 2px;
+  border-radius: var(--ui-radius);
   background: var(--line);
 }
 .context-meter-legend .input::before {
@@ -247,7 +247,7 @@
   gap: 8px;
   padding: 12px;
   background: var(--base);
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
 }
 .context-location strong {
   font-size: calc(11rem / 14);
@@ -272,7 +272,7 @@
 }
 .context-source-group {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
   margin: 8px 0;
   overflow: hidden;
@@ -309,7 +309,7 @@
   line-height: 1.5;
 }
 .context-source-toggle .source-count {
-  border-radius: 12px;
+  border-radius: var(--ui-radius);
   padding: 2px 7px;
   background: var(--base);
   color: var(--muted);

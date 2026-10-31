@@ -50,7 +50,7 @@
   margin: 6px 0 0;
 }
 .button.new-session {
-  border-radius: 9px;
+  border-radius: var(--ui-radius);
 }
 .session-advanced {
   border-top: 1px solid var(--line);
@@ -91,11 +91,6 @@
   .session-workspace-row .field {
     flex-basis: 100%;
   }
-}
-.menu-select-options > div:has(> .menu-select-group):not(:first-child) {
-  border-top: 1px solid var(--line);
-  margin-top: 5px;
-  padding-top: 3px;
 }
 .menu-select-option:disabled {
   opacity: 0.45;

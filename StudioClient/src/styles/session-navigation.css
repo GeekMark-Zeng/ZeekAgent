@@ -12,7 +12,7 @@
   align-items: center;
   gap: 0;
   padding: 0;
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
   min-height: 34px;
   flex-shrink: 0;
 }
@@ -26,7 +26,7 @@
   background: none;
   border: 0;
   padding: 6px 14px 6px 29px;
-  border-radius: 7px;
+  border-radius: var(--ui-radius);
 }
 .session-open > svg {
   flex-shrink: 0;
@@ -90,7 +90,7 @@
   min-height: 32px;
   margin: 0;
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
   font-size: calc(13rem / 14);
   font-weight: 600;
   color: var(--muted);
@@ -144,7 +144,7 @@
   width: 24px;
   min-width: 24px;
   height: 24px;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
 }
 .session-workspace-actions .icon-button > svg {
   width: 15px;
@@ -164,7 +164,7 @@
 .session-workspace-heading [data-tooltip]:focus-visible {
   outline: 1px solid var(--blue);
   outline-offset: 3px;
-  border-radius: 3px;
+  border-radius: var(--ui-radius);
 }
 @media (hover: none) {
   .session-row-action,

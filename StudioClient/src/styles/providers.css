@@ -17,7 +17,7 @@
   display: grid;
   grid-template-columns: 215px minmax(0, 1fr);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
   overflow: hidden;
   min-height: 490px;
 }
@@ -34,7 +34,7 @@
   padding: 14px 10px;
   margin-bottom: 6px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   text-align: left;
   background: none;
 }
@@ -126,7 +126,7 @@
 }
 .configured-model {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
   padding: 16px;
   margin-bottom: 13px;
@@ -212,7 +212,7 @@
 }
 .image-types {
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   margin: 10px 0 20px;
   padding: 7px 14px;
   display: flex;
@@ -235,7 +235,7 @@
   gap: 15px;
   border: 1px dashed var(--line);
   padding: 14px;
-  border-radius: 5px;
+  border-radius: var(--ui-radius);
   margin: 18px 0;
 }
 .discovered-model strong {
@@ -316,7 +316,7 @@
 }
 .reasoning-fields {
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
   padding: 16px;
   margin: 0 0 20px;
   background: var(--raised);

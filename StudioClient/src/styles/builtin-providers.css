@@ -27,7 +27,7 @@
   padding: 20px;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
 }
 .builtin-provider-card-heading {
@@ -41,7 +41,7 @@
   place-items: center;
   width: 42px;
   height: 42px;
-  border-radius: 12px;
+  border-radius: var(--ui-radius);
   background: var(--blue-soft);
   color: var(--blue);
   flex-shrink: 0;
@@ -76,7 +76,7 @@
   align-items: center;
 }
 .builtin-provider-card-actions .button {
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
 }
 .builtin-provider-models {
   display: flex;
@@ -88,7 +88,7 @@
   color: var(--muted);
   padding: 5px 8px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--ui-radius);
   overflow-wrap: anywhere;
   min-width: 0;
 }
@@ -100,7 +100,7 @@
   margin-bottom: 20px;
   background: var(--raised);
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: var(--ui-radius);
 }
 .builtin-connect-summary > svg {
   color: var(--blue);
@@ -129,7 +129,7 @@
   font-size: calc(11rem / 14);
   line-height: 1.8;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
   background: var(--raised);
 }
 .builtin-sdk-note > svg {
