@@ -84,7 +84,7 @@
   flex-shrink: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--ui-radius);
+  border-radius: 0;
   background: transparent;
   color: var(--muted);
   cursor: default;
