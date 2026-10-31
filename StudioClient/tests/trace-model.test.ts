@@ -61,6 +61,72 @@ const result = {
 };
 
 describe("recorded execution trace", () => {
+  it("settles earlier reasoning blocks and does not duplicate streamed deltas", () => {
+    const thought = {
+      type: "reasoning",
+      block_id: "thought",
+      text: "Recorded analysis",
+    };
+    const snapshot = message("stream", [thought], {
+      status: "streaming",
+      version: 1,
+    });
+    const input = {
+      messages: [snapshot],
+      invocations,
+      run: { id: "run", status: "running" },
+      events: [event(1, "reasoning.delta", { text: "Already in the message" })],
+    };
+    expect(buildTrace(input)).toMatchObject([
+      { category: "reasoning", status: "Thinking...", messageId: "stream" },
+    ]);
+    const newer = {
+      ...snapshot,
+      version: 2,
+      content_blocks: [
+        thought,
+        { type: "text", text: "The answer is streaming." },
+      ],
+    };
+    expect(buildTrace({ ...input, messages: [snapshot, newer] })).toMatchObject(
+      [
+        { category: "reasoning", status: "Completed" },
+        { category: "response", status: "Streaming" },
+      ],
+    );
+    expect(buildTrace({ ...input, streamState: "disconnected" })).toMatchObject(
+      [{ category: "reasoning", status: "Run updates unavailable" }],
+    );
+  });
+
+  it("keeps reasoning scoped to the selected Agent", () => {
+    const input = {
+      messages: [
+        message("main-thought", [
+          { type: "reasoning", text: "Main observations" },
+        ]),
+        message(
+          "child-thought",
+          [{ type: "reasoning", text: "Child observations" }],
+          {
+            invocation_id: "child",
+          },
+        ),
+      ],
+      invocations,
+      run: {},
+      events: [],
+    };
+    expect(buildTrace(input).map((row) => row.messageId)).toEqual([
+      "main-thought",
+    ]);
+    expect(
+      buildTrace({ ...input, selectedInvocationId: "child" }).map(
+        (row) => row.messageId,
+      ),
+    ).toEqual(["child-thought"]);
+  });
+
   it.each(["run_shell", "run_validation", "run_browser"])(
     "shows a nonzero %s exit as failed even when tool delivery succeeded",
     (toolName) => {
@@ -240,7 +306,7 @@ describe("recorded execution trace", () => {
     expect(rows[0].events[0].payload.status).toBe("running");
   });
 
-  it("pairs tool requests and results while excluding reasoning and retaining replies", () => {
+  it("keeps reasoning before replies while pairing tool requests and results", () => {
     const rows = buildTrace({
       messages: [
         message("input", [{ type: "text", text: "Build a page" }], {
@@ -263,24 +329,28 @@ describe("recorded execution trace", () => {
     });
     expect(rows.map((row) => row.category)).toEqual([
       "input",
+      "reasoning",
       "response",
       "tool",
       "response",
     ]);
-    expect(rows[2]).toMatchObject({
+    expect(rows[3]).toMatchObject({
       title: "Write file",
       status: "Failed",
       request: call,
       result,
     });
-    expect(filterTrace(rows, "all", "current file digest")).toEqual([rows[2]]);
-    expect(filterTrace(rows, "all", "private file body")).toEqual([rows[2]]);
-    expect(filterTrace(rows, "all", "write_file")).toEqual([rows[2]]);
+    expect(filterTrace(rows, "all", "current file digest")).toEqual([rows[3]]);
+    expect(filterTrace(rows, "all", "private file body")).toEqual([rows[3]]);
+    expect(filterTrace(rows, "all", "write_file")).toEqual([rows[3]]);
+    expect(filterTrace(rows, "reasoning", "provider reasoning")).toEqual([
+      rows[1],
+    ]);
     expect(
       filterTrace(rows, "all", "Localized tool", (value) =>
         value === "Write file" ? "Localized tool" : value,
       ),
-    ).toEqual([rows[2]]);
+    ).toEqual([rows[3]]);
   });
 
   it("does not leak child or unresolved invocation content into the main trace", () => {
@@ -361,7 +431,11 @@ describe("recorded execution trace", () => {
       run: {},
       events: [],
     });
-    expect(rows.map((row) => row.messageId)).toEqual(["old", "new"]);
+    expect(rows.map((row) => row.messageId)).toEqual([
+      "old",
+      "empty-reasoning",
+      "new",
+    ]);
     expect(rows[0].preview.length).toBeLessThanOrEqual(240);
     expect(filterTrace(rows, "response", "hidden evidence")).toEqual([rows[0]]);
   });

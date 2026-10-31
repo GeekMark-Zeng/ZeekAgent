@@ -203,7 +203,7 @@ it("shows recorded reasoning as a collapsed timeline activity and reveals it on 
     ),
   );
   expect(screen.queryByText("Compare the actual UI states.")).toBeNull();
-  const button = screen.getByRole("button", { name: "Thinking" });
+  const button = screen.getByRole("button", { name: "Thinking..." });
   expect(button.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(button);
   expect(screen.getByText("Compare the actual UI states.")).toBeTruthy();

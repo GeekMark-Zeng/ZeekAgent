@@ -42,7 +42,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-10-31 | 576fabcd703e |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-28 | 949e21666bb5 |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-10-31 | 0cd30628a981 |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-10-31 | 58cbfd4cc9c3 |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-10-28 | 5e553ac3d67f |
 
 ## implementation/core-service
@@ -80,9 +80,9 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-10-28 | 29200cdef506 |
-| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-31 | 8253a058fe2d |
+| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-10-31 | 080fff83664f |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
-| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-31 | dbb43bebbeb8 |
+| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-31 | d41b3292fdf2 |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-10-26 | 2ec4d8dd61c3 |
 | [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-10-28 | 636526368557 |

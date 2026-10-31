@@ -33,6 +33,7 @@ const categoryIcons: Record<TraceFilter, IconName> = {
   all: "menu",
   input: "send",
   context: "files",
+  reasoning: "sparkle",
   tool: "terminal",
   response: "chat",
 };
@@ -136,6 +137,7 @@ export function RunTracePanel({
               events,
               selectedInvocationId,
               contexts,
+              streamState,
             },
             t,
           )
@@ -148,6 +150,7 @@ export function RunTracePanel({
       events,
       selectedInvocationId,
       contexts,
+      streamState,
       t,
     ],
   );

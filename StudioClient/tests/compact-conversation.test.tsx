@@ -116,8 +116,10 @@ it("updates a single group title from thinking to the currently running tool", (
     { status: "streaming" },
   );
   const { rerender } = render(transcript([thought]));
-  const first = screen.getByRole("button", { name: "Thinking" });
-  expect(first.querySelector(".activity-indicator")).toBeTruthy();
+  const first = screen.getByRole("button", { name: "Thinking..." });
+  expect(first.textContent).toBe("Thinking...");
+  expect(first.querySelector(".thinking-shimmer")).toBeTruthy();
+  expect(first.querySelector(".activity-indicator")).toBeNull();
   rerender(transcript([{ ...thought, status: "completed" }, call("a")]));
   const group = screen.getByRole("button", {
     name: "Tool activity: Read file",
@@ -151,9 +153,9 @@ it("freezes the first three tool names at a reply and abbreviates further tools"
     ]),
   );
   const group = screen.getByRole("button", {
-    name: "Tool activity: Read file, Edit file, Run shell...",
+    name: "Tool activity: Read file, Edit file, Run shell, ...",
   });
-  expect(group.textContent).toBe("Read file, Edit file, Run shell...");
+  expect(group.textContent).toBe("Read file, Edit file, Run shell, ...");
   expect(group.querySelector(".activity-indicator")).toBeNull();
   expect(screen.getByText("The change is ready for review.")).toBeTruthy();
   fireEvent.click(group);
@@ -161,6 +163,25 @@ it("freezes the first three tool names at a reply and abbreviates further tools"
   expect(within(group.closest("section")!).getAllByRole("button")).toHaveLength(
     5,
   );
+});
+
+it("returns thinking to a static label once the recorded thought ends", () => {
+  const thought = message(
+    "thought",
+    [{ type: "reasoning", block_id: "reason" }],
+    {
+      status: "streaming",
+    },
+  );
+  const view = render(transcript([thought]));
+  expect(screen.getByRole("button", { name: "Thinking..." }).textContent).toBe(
+    "Thinking...",
+  );
+  view.rerender(transcript([{ ...thought, status: "completed" }], "succeeded"));
+  const ended = screen.getByRole("button", { name: "Thinking" });
+  expect(ended.textContent).toBe("Thinking");
+  expect(ended.querySelector(".thinking-shimmer")).toBeNull();
+  expect(bridge.request).not.toHaveBeenCalled();
 });
 
 it("uses as many tool names as recorded and preserves repeated calls in their order", () => {

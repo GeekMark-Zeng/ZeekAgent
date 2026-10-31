@@ -14,6 +14,7 @@ import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
 const owners = vi.hoisted(() => ({ failed: false, retry: vi.fn() }));
+const runtime = vi.hoisted(() => ({ status: "succeeded" }));
 vi.mock("../src/features/conversation/ContextOwner", async (load) => {
   const actual =
     await load<typeof import("../src/features/conversation/ContextOwner")>();
@@ -59,7 +60,7 @@ vi.mock("../src/state/use-run-stream", () => ({
   useRunStream: () => ({
     loaded: true,
     revision: 1,
-    run: { id: "run", status: "succeeded", generation: 1 },
+    run: { id: "run", status: runtime.status, generation: 1 },
     messages: [
       {
         id: "answer",
@@ -92,6 +93,7 @@ vi.mock("../src/state/use-run-stream", () => ({
 }));
 beforeEach(() => {
   owners.failed = false;
+  runtime.status = "succeeded";
   owners.retry.mockClear();
   localStorage.setItem(
     "zeek-studio-appearance",
@@ -140,6 +142,14 @@ it("removes the stage strip while retaining session actions", () => {
   expect(
     controls.getByRole("button", { name: "Fork this session" }),
   ).toBeTruthy();
+});
+
+it("does not place an Agent-running status banner above the composer", () => {
+  runtime.status = "running";
+  mount();
+  expect(screen.queryByLabelText("Agent activity")).toBeNull();
+  expect(screen.queryByText("Agent is running")).toBeNull();
+  expect(screen.getByText("The result is ready.")).toBeTruthy();
 });
 
 it("follows the visible Agent in the trace and returns to main on child close", () => {

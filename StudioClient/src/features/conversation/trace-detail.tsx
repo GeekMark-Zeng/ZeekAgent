@@ -5,6 +5,7 @@ import { Button, Glyph } from "../../ui";
 import { ContextDiagnostics } from "./ContextDiagnostics";
 import { ContextSources } from "./ContextSources";
 import { traceCategories, type TraceRow } from "./trace-model";
+import { ReasoningDetails } from "./ReasoningActivity";
 import {
   contextDiagnostic,
   contextPurpose,
@@ -125,6 +126,7 @@ export const TraceDetailRow = memo(function TraceDetailRow({
   const date = new Date(row.timestamp);
   const validDate = Number.isFinite(date.getTime());
   const failed = row.status === "Failed" || row.status === "Unknown effect";
+  const thinking = row.category === "reasoning" && row.status === "Thinking...";
   return (
     <Localized>
       <li
@@ -151,7 +153,11 @@ export const TraceDetailRow = memo(function TraceDetailRow({
             <span data-no-i18n>{row.preview}</span>
           </span>
           {row.status && (
-            <span className="trace-row-status">{t(row.status)}</span>
+            <span
+              className={`trace-row-status${thinking ? " thinking-shimmer" : ""}`}
+            >
+              {t(row.status)}
+            </span>
           )}
           {validDate && (
             <time dateTime={row.timestamp}>
@@ -174,10 +180,21 @@ export const TraceDetailRow = memo(function TraceDetailRow({
             <BlockDetail block={row.request} label="Arguments" />
             <BlockDetail block={row.result} label="Result" />
             {row.context && <ContextDetail context={row.context} />}
-            <BlockDetail
-              block={row.block}
-              label={traceCategories[row.category]}
-            />
+            {row.category === "reasoning" ? (
+              <ReasoningDetails
+                message={row.message || { id: row.messageId }}
+                block={row.block || {}}
+                active={thinking}
+                renderBody={(body) => (
+                  <TraceContent label="Reasoning" value={body} />
+                )}
+              />
+            ) : (
+              <BlockDetail
+                block={row.block}
+                label={traceCategories[row.category]}
+              />
+            )}
             {row.events.map((event) => (
               <TraceContent
                 key={event.event_id}

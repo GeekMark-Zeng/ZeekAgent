@@ -138,17 +138,20 @@ export function CompactActivityGroup({
   const names = group.operations
     .slice(0, 3)
     .map((operation) => t(operationPresentation(operation)[0]));
+  const running =
+    !settled && group.items.some((item) => stepRunning(item, isPending));
+  const thinking = current.kind === "reasoning" && running;
   const label = settled
     ? (names.join(", ") || t("Thinking")) +
-      (group.operations.length > 3 ? "..." : "")
-    : t(stepPresentation(current)[0]);
+      (group.operations.length > 3 ? ", ..." : "")
+    : thinking
+      ? t("Thinking...")
+      : t(stepPresentation(current)[0]);
   const icon = settled
     ? group.operations.length
       ? operationPresentation(group.operations[0])[1]
       : "sparkle"
     : stepPresentation(current)[1];
-  const running =
-    !settled && group.items.some((item) => stepRunning(item, isPending));
   return (
     <section className="compact-activity" aria-busy={running}>
       <button
@@ -156,14 +159,22 @@ export function CompactActivityGroup({
         className="compact-activity-toggle"
         aria-label={
           single?.kind === "reasoning"
-            ? t("Thinking")
+            ? label
             : `${t("Tool activity")}: ${label}`
         }
         aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
       >
-        {running ? <ActivityIndicator tool /> : <Glyph name={icon} size={14} />}
-        <span className="compact-activity-name">{label}</span>
+        {running && !thinking ? (
+          <ActivityIndicator tool />
+        ) : (
+          <Glyph name={icon} size={14} />
+        )}
+        <span
+          className={`compact-activity-name${thinking ? " thinking-shimmer" : ""}`}
+        >
+          {label}
+        </span>
         <Glyph name={expanded ? "caret" : "chevron"} size={13} />
       </button>
       {expanded &&

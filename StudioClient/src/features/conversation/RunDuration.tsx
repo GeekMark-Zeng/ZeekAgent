@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { number, text, type RecordValue } from "../../state/records";
 
@@ -11,70 +10,6 @@ export function formatRuntime(milliseconds: number) {
     return `${hours}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
   if (minutes) return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
   return `${seconds}s`;
-}
-
-export function RunDuration({
-  run,
-  ticking = false,
-}: {
-  run: RecordValue;
-  ticking?: boolean;
-}) {
-  const t = useTranslation();
-  const elapsed = number(run.prior_elapsed_ms) + number(run.elapsed_ms);
-  const [additional, setAdditional] = useState(0);
-  useEffect(() => {
-    setAdditional(0);
-    if (!ticking) return;
-    const started = performance.now();
-    const timer = window.setInterval(
-      () => setAdditional(performance.now() - started),
-      1000,
-    );
-    return () => window.clearInterval(timer);
-  }, [run.id, elapsed, ticking]);
-  if (typeof run.elapsed_ms !== "number") return null;
-  return (
-    <span
-      className="run-duration"
-      aria-label={t("Active runtime")}
-      aria-live="off"
-      data-no-i18n
-    >
-      {formatRuntime(elapsed + (ticking ? additional : 0))}
-    </span>
-  );
-}
-
-export function QueueDuration({
-  run,
-  ticking,
-}: {
-  run: RecordValue;
-  ticking: boolean;
-}) {
-  const t = useTranslation();
-  const queuedAt = [run.updated_at, run.created_at]
-    .map((value) => Date.parse(text(value)))
-    .find(Number.isFinite);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    setNow(Date.now());
-    if (!ticking || queuedAt === undefined) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [run.id, queuedAt, ticking]);
-  if (queuedAt === undefined) return null;
-  return (
-    <span
-      className="run-duration"
-      aria-label={t("Queue wait time")}
-      aria-live="off"
-      data-no-i18n
-    >
-      {formatRuntime(now - queuedAt)}
-    </span>
-  );
 }
 
 export function RunCompletion({ run }: { run: RecordValue }) {

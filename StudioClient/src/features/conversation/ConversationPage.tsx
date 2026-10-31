@@ -31,7 +31,6 @@ import { showPanel } from "../docking/layout";
 import type { DockviewApi } from "dockview-react";
 import { resourceUnavailable } from "../../state/resource-errors";
 import { RunFailureNotice } from "./RunFailureNotice";
-import { RunActivity } from "./RunActivity";
 import { currentTools } from "./tool-presentation";
 import { ActivityIndicator } from "./ActivityIndicator";
 import { ConversationLoading } from "./ConversationLoading";
@@ -493,12 +492,6 @@ function SessionConversation({
                     )}
                   </ConversationViewport>
                   <div hidden={!!viewingAgent}>
-                    <RunActivity
-                      run={run}
-                      messages={history}
-                      streamState={view.streamState}
-                      activeTools={activeTools}
-                    />
                     {(!selectedSessionId || !!session.id) && (
                       <Composer
                         session={selectedSessionId ? session : draftSettings}

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "../../state/queries";
 import { records, text, type RecordValue } from "../../state/records";
 import { useTranslation } from "../../i18n";
 import { Glyph } from "../../ui";
-import { ActivityIndicator } from "./ActivityIndicator";
+import "./compact-activity.css";
 
 type ReasoningProps = {
   message: RecordValue;
@@ -11,7 +11,12 @@ type ReasoningProps = {
   active: boolean;
 };
 
-export function ReasoningDetails({ message, block, active }: ReasoningProps) {
+export function ReasoningDetails({
+  message,
+  block,
+  active,
+  renderBody,
+}: ReasoningProps & { renderBody?: (body: string) => ReactNode }) {
   const t = useTranslation();
   const inline = text(block.text);
   const details = useQuery(
@@ -20,7 +25,7 @@ export function ReasoningDetails({ message, block, active }: ReasoningProps) {
     false,
   );
   useEffect(() => {
-    if (inline) return;
+    if (inline || !text(message.id)) return;
     void details.reload().catch(() => {});
     if (!active) return;
     // This component exists only while explicitly expanded. Closing stops all polling.
@@ -41,7 +46,11 @@ export function ReasoningDetails({ message, block, active }: ReasoningProps) {
       {details.error ? (
         <p role="alert">{details.error.message}</p>
       ) : body ? (
-        <pre data-no-i18n>{body}</pre>
+        renderBody ? (
+          renderBody(body)
+        ) : (
+          <pre data-no-i18n>{body}</pre>
+        )
       ) : (
         <p>
           {t(
@@ -63,16 +72,14 @@ export function ReasoningActivity({ message, block, active }: ReasoningProps) {
       <button
         type="button"
         className="compact-activity-toggle"
-        aria-label={t("Thinking")}
+        aria-label={t(active ? "Thinking..." : "Thinking")}
         aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
       >
-        {active ? (
-          <ActivityIndicator tool />
-        ) : (
-          <Glyph name="sparkle" size={14} />
-        )}
-        <span className="compact-activity-name">
+        <Glyph name="sparkle" size={14} />
+        <span
+          className={`compact-activity-name${active ? " thinking-shimmer" : ""}`}
+        >
           {t(active ? "Thinking..." : "Thinking")}
         </span>
         <Glyph name={expanded ? "caret" : "chevron"} size={13} />

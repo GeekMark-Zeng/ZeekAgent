@@ -8,10 +8,15 @@ import {
 } from "../../state/records";
 import { contextAgentName } from "./context-owners";
 import { contextPreview, contextStatus } from "./trace-context";
-import { commandPresentation, toolPresentation } from "./tool-presentation";
+import {
+  commandPresentation,
+  messageActivityPending,
+  toolPresentation,
+} from "./tool-presentation";
 import { toolResultStatus } from "./tool-result-status";
 
-export type TraceCategory = "input" | "context" | "tool" | "response";
+export type TraceCategory =
+  "input" | "context" | "reasoning" | "tool" | "response";
 export type TraceFilter = TraceCategory | "all";
 export interface TraceRow {
   id: string;
@@ -27,6 +32,7 @@ export interface TraceRow {
   request?: RecordValue;
   result?: RecordValue;
   block?: RecordValue;
+  message?: RecordValue;
   context?: RecordValue;
   events: ServiceEvent[];
 }
@@ -37,11 +43,13 @@ export interface TraceInput {
   events: ServiceEvent[];
   selectedInvocationId?: string;
   contexts?: RecordValue[];
+  streamState?: string;
 }
 
 export const traceCategories: Record<TraceCategory, string> = {
   input: "Input",
   context: "Context assembly",
+  reasoning: "Reasoning",
   tool: "Tool",
   response: "Response",
 };
@@ -102,6 +110,27 @@ function lastMatch<T>(
   return undefined;
 }
 
+function reasoningStatus(
+  message: RecordValue,
+  owner: RecordValue,
+  run: RecordValue,
+  streamState: string,
+  lastBlock: boolean,
+) {
+  if (message.status !== "streaming" || !lastBlock)
+    return lastBlock &&
+      ["failed", "cancelled", "superseded"].includes(text(message.status))
+      ? traceStatus(message.status)
+      : "Completed";
+  if (["disconnected", "failed", "reset_required"].includes(streamState))
+    return "Run updates unavailable";
+  if (["reconnecting", "recovering"].includes(streamState))
+    return "Reconnecting to run updates";
+  return messageActivityPending(message, run, owner, streamState)
+    ? "Thinking..."
+    : traceStatus(owner.status) || traceStatus(run.status) || "Interrupted";
+}
+
 export function buildTrace(
   {
     messages,
@@ -110,6 +139,7 @@ export function buildTrace(
     events,
     selectedInvocationId = "",
     contexts = [],
+    streamState = "",
   }: TraceInput,
   translate: (value: string) => string = (value) => value,
 ): TraceRow[] {
@@ -148,8 +178,7 @@ export function buildTrace(
     const blocks = records(message.content_blocks);
     blocks.forEach((block, index) => {
       const type = text(block.type);
-      if (type === "reasoning" || (type === "text" && !text(block.text).trim()))
-        return;
+      if (type === "text" && !text(block.text).trim()) return;
       const isTool = type === "tool_call" || type === "tool_result";
       const callId = text(block.tool_call_id);
       const key = callId ? toolKey(invocationId, callId) : "";
@@ -167,45 +196,58 @@ export function buildTrace(
       }
       const category: TraceCategory = isTool
         ? "tool"
-        : message.role === "user"
-          ? "input"
-          : "response";
+        : type === "reasoning"
+          ? "reasoning"
+          : message.role === "user"
+            ? "input"
+            : "response";
       const name = text(block.tool_name);
       const row: TraceRow = {
         id: `${text(message.id)}:${text(block.block_id) || index}`,
         category,
         title: isTool
           ? toolPresentation(name || "Tool")[0]
-          : type === "image"
-            ? "Image"
-            : type === "artifact"
-              ? "Artifact"
-              : traceCategories[category],
+          : type === "reasoning"
+            ? "Thinking"
+            : type === "image"
+              ? "Image"
+              : type === "artifact"
+                ? "Artifact"
+                : traceCategories[category],
         preview: blockPreview(block),
         agent: agentName(invocationId),
         invocationId,
         timestamp: text(message.created_at),
         messageId: text(message.id),
         status:
-          type === "tool_result"
-            ? traceStatus(toolResultStatus(block)) || "Result received"
-            : type === "tool_call"
-              ? message.status === "failed"
-                ? "Failed"
-                : message.status === "streaming"
-                  ? "Preparing"
-                  : "Requested"
-              : ["streaming", "failed", "superseded"].includes(
-                    text(message.status),
-                  )
-                ? traceStatus(message.status)
-                : "",
+          type === "reasoning"
+            ? reasoningStatus(
+                message,
+                owners.get(invocationId) || {},
+                run,
+                streamState,
+                index === blocks.length - 1,
+              )
+            : type === "tool_result"
+              ? traceStatus(toolResultStatus(block)) || "Result received"
+              : type === "tool_call"
+                ? message.status === "failed"
+                  ? "Failed"
+                  : message.status === "streaming"
+                    ? "Preparing"
+                    : "Requested"
+                : ["streaming", "failed", "superseded"].includes(
+                      text(message.status),
+                    )
+                  ? traceStatus(message.status)
+                  : "",
         events: [],
         ...(type === "tool_call"
           ? { request: block }
           : type === "tool_result"
             ? { result: block }
             : { block }),
+        ...(type === "reasoning" ? { message } : {}),
       };
       rows.push(row);
       if (key) tools.set(key, [...candidates, row]);

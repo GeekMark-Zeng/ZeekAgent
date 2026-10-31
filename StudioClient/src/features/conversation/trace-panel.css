@@ -141,6 +141,9 @@
 .trace-context {
   --trace-color: var(--violet);
 }
+.trace-reasoning {
+  --trace-color: color-mix(in srgb, var(--violet) 65%, var(--blue));
+}
 .trace-tool {
   --trace-color: var(--amber);
 }
@@ -246,6 +249,11 @@
   padding: 10px 14px 14px 22px;
   background: var(--surface);
   border-top: 1px solid var(--line-soft);
+}
+.trace-row-detail .reasoning-activity-body {
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .trace-detail-metadata {
   display: flex;

@@ -6,10 +6,15 @@ import {
   render,
   screen,
   within,
+  waitFor,
 } from "@testing-library/react";
 import { PreferencesProvider } from "../src/preferences";
 import { RunTracePanel } from "../src/features/conversation/RunTracePanel";
 import type { RecordValue } from "../src/state/records";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+const bridge = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("../src/bridge/channel-client", () => bridge);
 
 const invocations = [
   { id: "main", kind: "main_agent" },
@@ -58,6 +63,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.unstubAllGlobals();
+  vi.resetAllMocks();
 });
 
 function setup(
@@ -69,16 +75,19 @@ function setup(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
   );
+  const client = clientContext();
   const component = (selected: string, nextRows = rows) => (
     <PreferencesProvider>
-      <RunTracePanel
-        messages={nextRows}
-        invocations={invocations}
-        events={[]}
-        run={{ id: "r1" }}
-        selectedInvocationId={selected}
-        contexts={contexts}
-      />
+      <ClientTestContext value={client}>
+        <RunTracePanel
+          messages={nextRows}
+          invocations={invocations}
+          events={[]}
+          run={{ id: "r1" }}
+          selectedInvocationId={selected}
+          contexts={contexts}
+        />
+      </ClientTestContext>
     </PreferencesProvider>
   );
   const view = render(component(selectedInvocationId));
@@ -339,25 +348,74 @@ it("limits rendered rows while allowing navigation through all recorded history"
   expect(screen.getByText("Recorded response 229")).toBeTruthy();
 });
 
-it("does not mount oversized details until expansion and reveals them in chunks", () => {
-  const long = `Start ${"x".repeat(18000)} final recorded detail`;
+it.each(["text", "reasoning"])(
+  "loads oversized %s details only on expansion and in chunks",
+  (type) => {
+    const long = `Start ${"x".repeat(18000)} final recorded detail`;
+    setup([
+      {
+        id: "long",
+        invocation_id: "main",
+        role: "assistant",
+        content_blocks: [{ type, text: long }],
+      },
+    ]);
+    expect(document.querySelector("pre")).toBeNull();
+    fireEvent.click(
+      within(screen.getByRole("list", { name: "Recorded trace" })).getByRole(
+        "button",
+        { name: type === "reasoning" ? /^Thinking/ : /^Response/ },
+      ),
+    );
+    expect(document.querySelector("pre")?.textContent?.length).toBe(16000);
+    expect(screen.queryByText(/final recorded detail/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show more detail" }));
+    expect(document.querySelector("pre")?.textContent).toBe(long);
+  },
+);
+
+it("loads the selected recorded thought only when expanded and keeps it out of responses", async () => {
+  bridge.request.mockResolvedValue({
+    status: 200,
+    headers: {},
+    data: {
+      id: "thought-message",
+      content_blocks: [
+        { type: "reasoning", block_id: "earlier", text: "Earlier thought." },
+        {
+          type: "reasoning",
+          block_id: "chosen",
+          text: "Recorded reasoning detail.",
+        },
+      ],
+    },
+  });
   setup([
     {
-      id: "long",
+      id: "thought-message",
+      status: "completed",
       invocation_id: "main",
-      role: "assistant",
-      content_blocks: [{ type: "text", text: long }],
+      content_blocks: [
+        { type: "reasoning", block_id: "chosen" },
+        { type: "text", text: "The public response." },
+      ],
     },
   ]);
-  expect(document.querySelector("pre")).toBeNull();
-  fireEvent.click(
-    within(screen.getByRole("list", { name: "Recorded trace" })).getByRole(
-      "button",
-      { name: /^Response/ },
-    ),
+  expect(bridge.request).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Trace category" }));
+  fireEvent.click(screen.getByRole("option", { name: "Reasoning" }));
+  expect(screen.queryByText("The public response.")).toBeNull();
+  const toggle = screen.getByRole("button", { name: /^Thinking/ });
+  fireEvent.click(toggle);
+  await waitFor(() =>
+    expect(screen.getByText("Recorded reasoning detail.")).toBeTruthy(),
   );
-  expect(document.querySelector("pre")?.textContent?.length).toBe(16000);
-  expect(screen.queryByText(/final recorded detail/)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Show more detail" }));
-  expect(document.querySelector("pre")?.textContent).toBe(long);
+  expect(screen.queryByText("Earlier thought.")).toBeNull();
+  expect(bridge.request).toHaveBeenCalledOnce();
+  expect(bridge.request).toHaveBeenCalledWith("getMessage", {
+    path: { message_id: "thought-message" },
+  });
+  fireEvent.click(toggle);
+  expect(screen.queryByText("Recorded reasoning detail.")).toBeNull();
+  expect(bridge.request).toHaveBeenCalledOnce();
 });
