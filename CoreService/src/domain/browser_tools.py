@@ -84,7 +84,18 @@ class BrowserCall(StrictModel):
             )
         return value
 
-    arguments: dict[str, Any] = Field(default_factory=dict)
+    arguments: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Parameters for this action. For browser_verify_expression, put function and "
+        "optional expected inside this arguments object, never beside tool. A returned object "
+        "needs an explicit expected value; without expected the function must return boolean true.",
+        examples=[
+            {
+                "function": "() => ({title:document.title})",
+                "expected": {"title": "Task Board"},
+            }
+        ],
+    )
     requirement: Annotated[str, Field(max_length=256)] = ""
 
     @model_validator(mode="after")

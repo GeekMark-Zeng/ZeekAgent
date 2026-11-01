@@ -38,6 +38,29 @@ class StructuredResultSchema:
         return deepcopy(value)
 
 
+async def report_only_response(
+    request: ModelRequest[Any],
+    handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
+    schema: type[BaseModel],
+) -> ModelResponse[Any]:
+    """Consume a correction result locally without changing graph-bound output tool names."""
+    request = request.override(tools=[])
+    if (request.model.profile or {}).get("tool_calling") is True:
+        result = StructuredResultSchema(schema)
+        return await validated_json(
+            request,
+            handler,
+            result.schema,
+            json_mode=False,
+            report_recovery=True,
+            report_tool=True,
+            validate=result.validate,
+        )
+    return await StructuredOutputFormat(schema, repair_locally=False).awrap_model_call(
+        request, handler
+    )
+
+
 class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
     def __init__(
         self,

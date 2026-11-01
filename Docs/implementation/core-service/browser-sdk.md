@@ -58,7 +58,7 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 
 ## 场景合同和证据
 
-单场景接受最多 128 个有序动作，长航线可直接使用 SDK 原生按键逐步通关，避免为了旧的 32 步上限另造测试交互或合成键盘事件。整批仍先校验再执行，首个错误停止；单工具超时、最大 600 秒场景超时、输出边界、只读输入及 AppContainer／Job／Win32k 检查不变。每次场景仍从空存储开始，需要连续状态的动作应放在同一场景。
+单场景接受最多 128 个有序动作，长航线可直接使用 SDK 原生按键逐步通关，避免为了旧的 32 步上限另造测试交互或合成键盘事件。整批仍先校验再执行，首个错误停止；单工具超时、最大 600 秒场景超时、输出边界、只读输入及 AppContainer／Job／Win32k 检查不变。每次场景仍从空存储开始，需要连续状态的动作应放在同一场景。结果的 `context_lifecycle` 明确区分入口加载前的空环境、同场景刷新保留存储，以及不同调用之间不继承页面和存储；这只是对现有隔离语义的说明，不引入共享浏览器状态。
 
 入口与输入均以工作区根为基准：`entry_path="game/index.html"` 对应 `input_paths=["game"]` 或该页面及资源的精确路径，不能把子目录内入口 `index.html` 与根相对输入混用。未覆盖入口时，错误定位到 `input_paths`，给出配套示例；不自动改写路径或扩大文件范围。场景成功只证明记录中的检查，正式验收与最终交付仍由运行时质量门禁决定。
 
@@ -88,7 +88,7 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 
 `browser_evaluate.arguments.function` 接受零参数函数或页面表达式，例如 `() => document.title`、`async () => { return document.title; }`、`(() => document.title)()`。允许末尾分号。固定包装函数通过 SDK 在页面里解析一次：函数调用一次，已执行表达式直接返回其结果；不再给结果盲目拼接 `()`。不会在 Node 中执行用户源码，也不会捕获错误后换一种包装重新执行。语法错误、运行错误、单次超时继续产生失败回执，不能因函数返回而伪造 `browser_verify_*` 断言。
 
-计算样式、页面几何或复杂状态条件使用 `browser_verify_expression`，参数同为 `function`，例如 `() => document.documentElement.scrollWidth <= document.documentElement.clientWidth`。页面内只执行一次；未提供 `expected` 时，异步结果必须严格为布尔 `true`，`false`、数字 `1` 等非布尔值、异常和超时均失败，并停止后续动作。非布尔结果明确提示这是断言返回类型问题，应比较真实观察值或使用 `Boolean(...)`，不得用常量 `true` 代替检查；不对结果做隐式真值转换。只有实际成功的该动作计入断言数。普通 `browser_evaluate` 即使包含自定义 `throw` 仍是观察动作，不静态猜测源码中是否包含断言，也不把旧观察回执追认为正式断言。该动作没有新增 Node 执行、宿主访问或文件权限。
+计算样式、页面几何或复杂状态条件使用 `browser_verify_expression`，参数同为 `function`，例如 `() => document.documentElement.scrollWidth <= document.documentElement.clientWidth`。页面内只执行一次；未提供 `expected` 时，异步结果必须严格为布尔 `true`，`false`、数字 `1` 等非布尔值、异常和超时均失败，并停止后续动作。非布尔结果保留真实观察值，并提示在 `arguments.expected` 中提供明确预期或比较所观察的状态；不得把对象强转为 true，也不得用常量 true 代替检查。只有实际成功的该动作计入断言数。普通 `browser_evaluate` 即使包含自定义 `throw` 仍是观察动作，不静态猜测源码中是否包含断言，也不把旧观察回执追认为正式断言。该动作没有新增 Node 执行、宿主访问或文件权限。
 
 需要观察具体数量、文本或复合状态时，可提供显式 JSON `expected`，例如 `{"function":"() => document.title","expected":"Task Board"}`。结果与预期进行严格深比较，失败保留 actual／expected 差异、步骤序号和要求标签，避免只有 `false` 而不得不重跑整个场景获取实际值。预期来自需求和确认的测试前置条件，不能复制失败观察来放宽结果；原有无 `expected` 调用语义不变。真实交互结论应使用原生指针／键盘动作，脚本派发的合成事件不能证明焦点或指针捕获行为。
 

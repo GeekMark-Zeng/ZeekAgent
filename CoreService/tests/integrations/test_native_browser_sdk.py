@@ -150,6 +150,27 @@ async def test_sdk_delivers_first_keyboard_input_without_a_pointer_warmup(tmp_pa
 
 
 @pytest.mark.parametrize("engine", ["webview2", "webkit"])
+async def test_sdk_explains_and_enforces_fresh_storage_between_scenarios(tmp_path, engine):
+    first, first_report, _ = await execute(
+        tmp_path,
+        [{"tool": "browser_click", "arguments": {"target": "button"}}],
+        engine=engine,
+    )
+    second, report, _ = await execute(
+        tmp_path,
+        [{"tool": "browser_verify_text_visible", "arguments": {"text": "empty"}}],
+        engine=engine,
+    )
+    assert first.exit_code == second.exit_code == 0
+    assert report["assertions"] == 1
+    assert report["context_lifecycle"] == first_report["context_lifecycle"] == {
+        "before_entry": "fresh_browser_with_empty_storage",
+        "within_scenario": "reload_retains_storage",
+        "between_calls": "no_page_or_storage_carryover",
+    }
+
+
+@pytest.mark.parametrize("engine", ["webview2", "webkit"])
 async def test_sdk_observes_trusted_input_storage_and_pixels_without_host_access(tmp_path, engine):
     result, report, blobs = await execute(
         tmp_path,

@@ -42,6 +42,10 @@ def corrected_report():
     return value
 
 
+def citation_patch():
+    return {"replacements": [{"unavailable_id": "process-typo", "process_ids": []}]}
+
+
 def request():
     return ModelRequest(
         model=FakeListChatModel(responses=[], profile={"tool_calling": True}),
@@ -51,6 +55,98 @@ def request():
 
 async def available(identifiers):
     return frozenset(identifiers) & {"process-tests", "process-browser"}
+
+
+@pytest.mark.parametrize("tool_calling", [True, False])
+async def test_citation_repair_accepts_only_a_small_patch_and_reuses_all_original_facts(
+    tool_calling,
+):
+    original = result_report()
+    retained = copy.deepcopy(original)
+    calls = 0
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            value = original
+        else:
+            assert [tool["function"]["name"] for tool in actual.tools] == (
+                ["ReceiptCitationPatch"] if tool_calling else []
+            )
+            value = {"replacements": [{"unavailable_id": "process-typo", "process_ids": []}]}
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    current = request()
+    current.model.profile = {"tool_calling": tool_calling, "structured_output": True}
+    result = await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(
+        current, handle
+    )
+    assert calls == 2
+    assert result.structured_response == corrected_report()
+    assert original == retained
+
+
+async def test_citation_patch_can_replace_an_unavailable_id_with_an_observed_receipt():
+    calls = 0
+
+    async def lookup(identifiers):
+        return identifiers & {"process-tests", "process-browser", "process-observed"}
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        value = (
+            result_report()
+            if calls == 1
+            else {
+                "replacements": [
+                    {"unavailable_id": "process-typo", "process_ids": ["process-observed"]}
+                ]
+            }
+        )
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    result = await VerificationOutputFormat(receipt_lookup=lookup).awrap_model_call(
+        request(), handle
+    )
+    expected = result_report()
+    expected["process_ids"].append("process-observed")
+    expected["acceptance_items"][0]["process_ids"] = ["process-browser", "process-observed"]
+    assert result.structured_response == expected
+    assert calls == 2
+
+
+async def test_native_patch_parser_recovery_cannot_establish_an_originally_missing_verdict():
+    calls = 0
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        value = result_report()
+        value["process_ids"].append("process-typo")
+        if calls == 1:
+            value.pop("status")
+        if calls == 3:
+            raise StructuredOutputValidationError(
+                "ReceiptCitationPatch",
+                ValueError("parser"),
+                AIMessage(content=json.dumps(citation_patch())),
+            )
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    result = await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(
+        request(), handle
+    )
+    assert result.structured_response["status"] == "blocked"
+    assert result.structured_response["process_ids"] == ["process-tests", "process-browser"]
+    assert calls == 3
 
 
 @pytest.mark.parametrize("native_parse_error", [False, True])
@@ -64,15 +160,15 @@ async def test_unavailable_citation_is_corrected_without_repeating_execution(nat
 
     async def handle(actual):
         calls.append(actual)
-        report = result_report() if len(calls) == 1 else corrected_report()
+        report = result_report() if len(calls) == 1 else citation_patch()
         message = AIMessage(content=json.dumps(report))
         if len(calls) == 1 and native_parse_error:
             raise StructuredOutputValidationError(
                 "VerificationReport", ValueError("parser"), message
             )
         if len(calls) > 1:
-            assert actual.tools == []
-            assert "process-typo" in actual.messages[-1].text
+            assert [tool["function"]["name"] for tool in actual.tools] == ["ReceiptCitationPatch"]
+            assert any("process-typo" in message.text for message in actual.messages)
         return ModelResponse(result=[message], structured_response=report)
 
     result = await VerificationOutputFormat(receipt_lookup=lookup).awrap_model_call(
@@ -97,20 +193,14 @@ async def test_citation_correction_preserves_verdict_requirements_and_known_evid
     async def handle(actual):
         nonlocal calls
         calls += 1
-        value = result_report() if calls == 1 else corrected_report()
+        value = result_report() if calls == 1 else citation_patch()
         if calls == 2:
-            if change == "status":
-                value["status"] = "blocked"
-            elif change in {"summary", "user_answer"}:
-                value[change] = "Different facts."
-            elif change == "paths":
-                value["dependency_paths"] = ["app.js", "other.js"]
-            elif change == "known_citation":
-                value["acceptance_items"][0]["process_ids"] = ["process-tests"]
+            if change == "known_citation":
+                value["replacements"][0]["unavailable_id"] = "process-browser"
             else:
-                value["acceptance_items"][0][change] = "Different facts."
+                value[change] = "Forbidden replacement of established facts."
         if calls > 1:
-            assert actual.tools == []
+            assert [tool["function"]["name"] for tool in actual.tools] == ["ReceiptCitationPatch"]
         return ModelResponse(
             result=[AIMessage(content=json.dumps(value))], structured_response=value
         )
@@ -130,8 +220,16 @@ async def test_unavailable_citations_exhaust_only_two_report_retries():
         nonlocal calls
         calls += 1
         if calls > 1:
-            assert actual.tools == []
-        value = result_report()
+            assert [tool["function"]["name"] for tool in actual.tools] == ["ReceiptCitationPatch"]
+        value = (
+            result_report()
+            if calls == 1
+            else {
+                "replacements": [
+                    {"unavailable_id": "process-typo", "process_ids": ["process-missing"]}
+                ]
+            }
+        )
         return ModelResponse(
             result=[AIMessage(content=json.dumps(value))], structured_response=value
         )
@@ -144,7 +242,7 @@ async def test_unavailable_citations_exhaust_only_two_report_retries():
     assert failure.value.diagnostic.details["reason"] == "invalid_receipt_references"
     assert "receipt citations" in failure.value.diagnostic.message
     assert "unavailable or unowned" in failure.value.diagnostic.message
-    assert "process-typo" in failure.value.diagnostic.details["validation_feedback"]
+    assert "process-missing" in failure.value.diagnostic.details["validation_feedback"]
 
 
 async def test_receipt_lookup_failure_is_not_misreported_as_a_format_error():
@@ -188,3 +286,42 @@ async def test_valid_citations_need_no_report_repair_and_do_not_mutate_the_repor
     assert calls == 1
     assert value == original
     assert result.structured_response == original
+
+
+async def test_citation_patch_uses_the_automatic_report_tool_without_exposing_execution_tools():
+    calls = 0
+    model = FakeListChatModel(
+        responses=[],
+        profile={"tool_calling": True},
+        metadata={
+            "zeek_capabilities": {"native_schema": False, "forced_tools": False, "json_mode": False}
+        },
+    )
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        name = "VerificationReport" if calls == 1 else "ReceiptCitationPatch"
+        assert actual.tool_choice == "auto"
+        assert [tool["function"]["name"] for tool in actual.tools] == [name]
+        value = result_report() if calls == 1 else citation_patch()
+        return ModelResponse(
+            result=[
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "id": f"report-{calls}",
+                            "name": name,
+                            "args": value,
+                        }
+                    ],
+                )
+            ]
+        )
+
+    result = await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(
+        request().override(model=model), handle
+    )
+    assert calls == 2
+    assert result.structured_response == corrected_report()

@@ -136,6 +136,9 @@ async def test_auto_report_citation_repair_preserves_the_actual_findings():
     }
     first = {**failed, "process_ids": ["process-typo"]}
     final = {**failed, "process_ids": ["process-observed"]}
+    patch = {
+        "replacements": [{"unavailable_id": "process-typo", "process_ids": ["process-observed"]}]
+    }
     calls = []
 
     async def available(identifiers):
@@ -146,11 +149,14 @@ async def test_auto_report_citation_repair_preserves_the_actual_findings():
         responses=[
             AIMessage(
                 content="",
-                tool_calls=[
-                    {"name": "VerificationReport", "args": deepcopy(value), "id": f"report-{index}"}
-                ],
+                tool_calls=[{"name": name, "args": deepcopy(value), "id": f"report-{index}"}],
             )
-            for index, value in enumerate([first, final])
+            for index, (name, value) in enumerate(
+                [
+                    ("VerificationReport", first),
+                    ("ReceiptCitationPatch", patch),
+                ]
+            )
         ],
         profile={"tool_calling": True, "structured_output": False},
         metadata={"zeek_capabilities": {"native_schema": False, "forced_tools": False}},

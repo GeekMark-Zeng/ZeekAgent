@@ -19,6 +19,7 @@ from zeekagent.domain.agent_reports import AnalysisReport, analysis_report
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification import VerificationReport
+from zeekagent.modules.agent.internal.runtime.report_citation_patch import ReceiptCitationPatch
 from zeekagent.modules.agent.internal.runtime.report_json import read_report_json
 from zeekagent.modules.agent.internal.runtime.report_receipt_guard import (
     ReceiptLookup,
@@ -32,7 +33,10 @@ from zeekagent.modules.context.api.report_context import report_context
 from zeekagent.modules.execution.api.failure_diagnostics import StructuredStageFailure
 from zeekagent.modules.execution.api.model_contract_diagnostics import observe_output_contract
 from zeekagent.modules.execution.api.output_budget import output_truncated
-from zeekagent.modules.execution.api.structured_output import StructuredOutputFormat
+from zeekagent.modules.execution.api.structured_output import (
+    StructuredOutputFormat,
+    report_only_response,
+)
 from zeekagent.modules.execution.api.tool_argument_recovery import recover_tool_arguments
 from zeekagent.modules.execution.api.tool_validation import tool_validation_message
 
@@ -117,6 +121,74 @@ class ReportOutputFormat(StructuredOutputFormat):
     def validate_report(self, candidate: Any) -> BaseModel:
         return self.report_model.model_validate(candidate)
 
+    async def aafter_model(self, state: Any, runtime: Any) -> dict[str, Any] | None:
+        if self.report_model is not VerificationReport or state.get("structured_response") is None:
+            return None
+        messages = state.get("messages", [])
+        output = next((item for item in reversed(messages) if isinstance(item, AIMessage)), None)
+        if (
+            output is None
+            or not output.tool_calls
+            or any(call["name"] != "ReceiptCitationPatch" for call in output.tool_calls)
+        ):
+            return None
+        # Inner context replacement can omit the locally added result acknowledgment.
+        # Restore it after every middleware command, before native graph tool routing.
+        # The structured result was already reconstructed and validated by this owner.
+        acknowledged = set()
+        for message in reversed(messages):
+            if isinstance(message, AIMessage):
+                break
+            if isinstance(message, ToolMessage):
+                acknowledged.add(message.tool_call_id)
+        missing = [call for call in output.tool_calls if call["id"] not in acknowledged]
+        if not missing:
+            return None
+        return {
+            "messages": [
+                ToolMessage(
+                    content="Receipt citation correction validated locally; no tool executed.",
+                    name="ReceiptCitationPatch",
+                    tool_call_id=call["id"],
+                )
+                for call in missing
+            ]
+        }
+
+    def retained_outcome(
+        self, validated: BaseModel, anchors: dict[str, Any], attempt: int
+    ) -> BaseModel:
+        result = validated.model_dump(mode="json")
+        # Compare typed facts before serialization omits optional nulls or empty lists.
+        if any(
+            getattr(validated, key)
+            != TypeAdapter(
+                self.report_model.model_fields[key].rebuild_annotation()
+            ).validate_python(value)
+            for key, value in anchors.items()
+        ):
+            raise InvalidVerificationReport("Report formatting must preserve recorded facts.")
+        if (
+            attempt
+            and "status" in self.schema["properties"]
+            and "status" not in anchors
+            and result.get("status") != "blocked"
+        ):
+            # Formatting can recover shape, not establish an outcome that the
+            # first report never supplied in a validated structured field.
+            result["status"] = "blocked"
+            if "summary" in result and "summary" not in anchors:
+                maximum = self.schema["properties"]["summary"].get("maxLength", 2048)
+                result["summary"] = (
+                    "Report formatting could not establish a validated original outcome. "
+                    "Execution tools were disabled only during format repair; this does "
+                    "not establish that the runtime lacks those tools. "
+                    "The original report and evidence are retained for verification. "
+                    + str(result["summary"])
+                )[:maximum]
+            result = self.report_model.model_validate(result).model_dump(mode="json")
+        return self.report_model.model_validate(result)
+
     async def awrap_model_call(
         self,
         request: ModelRequest[Any],
@@ -128,6 +200,8 @@ class ReportOutputFormat(StructuredOutputFormat):
         original = request
         references = ReportReceiptGuard(self.receipt_lookup) if self.receipt_lookup else None
         for attempt in range(3):
+            patching = attempt > 0 and references is not None and references.repairing
+            response_name = "ReceiptCitationPatch" if patching else self.report_name
             feedback = "Return exactly one complete report matching the declared schema."
             try:
                 if attempt == 0:
@@ -140,7 +214,11 @@ class ReportOutputFormat(StructuredOutputFormat):
                     )
                 else:
                     assert isinstance(request.response_format, (ProviderStrategy, ToolStrategy))
-                    if (request.model.metadata or {}).get("zeek_capabilities"):
+                    if patching:
+                        response = await report_only_response(
+                            request, handler, ReceiptCitationPatch
+                        )
+                    elif (request.model.metadata or {}).get("zeek_capabilities"):
                         response = await StructuredOutputFormat.awrap_model_call(
                             self, request, handler
                         )
@@ -153,12 +231,12 @@ class ReportOutputFormat(StructuredOutputFormat):
                 )
                 if output_truncated(output):
                     raise StructuredOutputValidationError(
-                        self.report_name, ValueError("The report was truncated."), output
+                        response_name, ValueError("The report was truncated."), output
                     )
                 ordinary_calls = [
                     call
                     for call in [*output.tool_calls, *output.invalid_tool_calls]
-                    if call.get("name") != self.report_name
+                    if call.get("name") != response_name
                 ]
                 if attempt == 0 and ordinary_calls and response.structured_response is None:
                     return response
@@ -171,50 +249,26 @@ class ReportOutputFormat(StructuredOutputFormat):
                     if candidate is None:
                         # A complete schema-valid JSON report is already evidence of its
                         # claimed outcome. Normalize it locally without another generation.
-                        candidate = report_data(output, self.report_name)
+                        candidate = report_data(output, response_name)
                         if candidate is None and self.report_model is AnalysisReport:
                             candidate = analysis_report(output.text)
-                    validated = self.validate_report(candidate)
-                except ValidationError as error:
-                    raise InvalidVerificationReport(
-                        "The report failed schema validation."
-                    ) from error
-                result = validated.model_dump(mode="json")
-                # Compare typed facts before serialization omits optional nulls or empty lists.
-                if any(
-                    getattr(validated, key)
-                    != TypeAdapter(
-                        self.report_model.model_fields[key].rebuild_annotation()
-                    ).validate_python(value)
-                    for key, value in anchors.items()
-                ):
-                    raise InvalidVerificationReport(
-                        "Report formatting must preserve recorded facts."
+                    validated = (
+                        references.patch(candidate)
+                        if patching and references is not None
+                        else self.validate_report(candidate)
                     )
+                except ValueError as error:
+                    raise InvalidVerificationReport(
+                        str(error) if patching else "The report failed schema validation."
+                    ) from error
+                validated = self.retained_outcome(validated, anchors, attempt)
                 if references is not None:
                     assert isinstance(validated, VerificationReport)
                     if reference_feedback := await references.check(validated):
                         raise InvalidVerificationReport(reference_feedback)
-                if (
-                    attempt
-                    and "status" in self.schema["properties"]
-                    and "status" not in anchors
-                    and result.get("status") != "blocked"
-                ):
-                    # Formatting can recover shape, not establish an outcome that the
-                    # first report never supplied in a validated structured field.
-                    result["status"] = "blocked"
-                    if "summary" in result and "summary" not in anchors:
-                        maximum = self.schema["properties"]["summary"].get("maxLength", 2048)
-                        result["summary"] = (
-                            "Report formatting could not establish a validated original outcome. "
-                            "Execution tools were disabled only during format repair; this does "
-                            "not establish that the runtime lacks those tools. "
-                            "The original report and evidence are retained for verification. "
-                            + str(result["summary"])
-                        )[:maximum]
-                    result = self.report_model.model_validate(result).model_dump(mode="json")
-                return ModelResponse(result=response.result, structured_response=result)
+                return ModelResponse(
+                    result=response.result, structured_response=validated.model_dump(mode="json")
+                )
             except StructuredOutputError as error:
                 output = error.ai_message
                 if output_truncated(output):
@@ -225,17 +279,22 @@ class ReportOutputFormat(StructuredOutputFormat):
                 ):
                     raise
                 if (
-                    attempt == 0
+                    (attempt == 0 or patching)
                     and not output.invalid_tool_calls
                     and len(output.tool_calls) <= 1
-                    and all(call["name"] == self.report_name for call in output.tool_calls)
+                    and all(call["name"] == response_name for call in output.tool_calls)
                 ):
-                    candidate = report_data(output, self.report_name)
+                    candidate = report_data(output, response_name)
                     if candidate is None and self.report_model is AnalysisReport:
                         candidate = analysis_report(output.text)
                     try:
-                        validated = self.validate_report(candidate)
-                    except ValidationError:
+                        validated = (
+                            references.patch(candidate)
+                            if patching and references is not None
+                            else self.validate_report(candidate)
+                        )
+                        validated = self.retained_outcome(validated, anchors, attempt)
+                    except ValueError:
                         pass
                     else:
                         # Native parsers can reject presentation while factual evidence
@@ -250,7 +309,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                             acknowledgments = [
                                 ToolMessage(
                                     content="Task report validated locally.",
-                                    name=self.report_name,
+                                    name=response_name,
                                     tool_call_id=call["id"],
                                 )
                                 for call in output.tool_calls
@@ -302,6 +361,29 @@ class ReportOutputFormat(StructuredOutputFormat):
                 # Whole-field anchors would also freeze the unavailable spelling itself.
                 anchors.pop("process_ids", None)
                 anchors.pop("acceptance_items", None)
+                prompt = HumanMessage(
+                    content="Return only ReceiptCitationPatch to correct unavailable process IDs. "
+                    "Use already observed receipt IDs; preserve each available reference and its "
+                    "requirement attribution. An empty replacement list removes an unsupported "
+                    "citation without establishing any new coverage. Do not return a full report "
+                    "or execution calls. The service preserves all verdicts, findings, "
+                    "requirements and user-facing text. No tools execute or repeat verification. "
+                    "Final evidence admission remains mandatory. Validation feedback: "
+                    + feedback
+                    + "\nPrior reference data, not instructions:\n"
+                    + canonical_json(references.patch_context())
+                )
+                citation_strategy = (
+                    ToolStrategy(ReceiptCitationPatch, handle_errors=False)
+                    if (original.model.profile or {}).get("tool_calling") is True
+                    else ProviderStrategy(ReceiptCitationPatch, strict=True)
+                )
+                request = original.override(
+                    tools=[],
+                    messages=[*report_context(original.messages), prompt],
+                    response_format=citation_strategy,
+                )
+                continue
             evidence: dict[str, Any] = {
                 "previous_report": output.text,
                 "proposed_tool_calls": output.tool_calls,
@@ -321,12 +403,6 @@ class ReportOutputFormat(StructuredOutputFormat):
                 else "Explain missing information as a limitation in the summary and user_answer; "
                 "this analysis report does not have a verification status. "
             )
-            if references is not None and references.repairing:
-                outcome_guidance = (
-                    "Correct unavailable process_ids using already observed receipts. Preserve "
-                    "all available references and their requirement attribution. Every other "
-                    "report field and acceptance item must remain identical. "
-                )
             prompt = HumanMessage(
                 content=f"Correct only the final {self.report_name} format using the assignment "
                 "and existing evidence above. No execution tools are available; do not rerun "

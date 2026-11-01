@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from zeekagent.domain.verification import VerificationReport
+from zeekagent.modules.agent.internal.runtime.report_citation_patch import apply_citation_patch
 
 ReceiptLookup = Callable[[frozenset[str]], Awaitable[frozenset[str]]]
 
@@ -23,10 +24,34 @@ class ReportReceiptGuard:
         self._facts: dict[str, Any] | None = None
         self._known: frozenset[str] = frozenset()
         self._item_references: tuple[frozenset[str], ...] = ()
+        self._original: VerificationReport | None = None
+        self._unavailable: frozenset[str] = frozenset()
 
     @property
     def repairing(self) -> bool:
         return self._facts is not None
+
+    def patch(self, candidate: Any) -> VerificationReport:
+        if self._original is None:
+            raise ValueError("No citation repair is pending.")
+        return apply_citation_patch(self._original, self._unavailable, candidate)
+
+    def patch_context(self) -> dict[str, Any]:
+        assert self._original is not None
+        return {
+            "unavailable_ids": sorted(self._unavailable),
+            "available_ids": sorted(self._known),
+            "summary": self._original.summary,
+            "reference_sites": [
+                {
+                    "requirement": item.requirement,
+                    "evidence": item.evidence,
+                    "process_ids": item.process_ids,
+                }
+                for item in self._original.acceptance_items
+                if self._unavailable.intersection(item.process_ids)
+            ],
+        }
 
     async def check(self, report: VerificationReport) -> str | None:
         identifiers = frozenset(report.process_ids)
@@ -49,6 +74,8 @@ class ReportReceiptGuard:
         if not unknown:
             return None
         if self._facts is None:
+            self._original = report.model_copy(deep=True)
+            self._unavailable = unknown
             self._facts = report_facts(report)
             self._known = available
             self._item_references = tuple(

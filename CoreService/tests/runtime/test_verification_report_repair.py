@@ -60,6 +60,13 @@ async def test_receipt_typo_is_repaired_in_the_same_verifier_without_repeating_i
         nonlocal report_calls, observed
         if len(execution[3]) == 2:
             return tool_stream([("write_file", {"path": "guide.md", "content": "Verified guide."})])
+        if schema_name(payload) == "ReceiptCitationPatch":
+            report_calls += 1
+            assert {item["function"]["name"] for item in payload.get("tools", [])} <= {
+                "ReceiptCitationPatch"
+            }
+            value = {"replacements": [{"unavailable_id": "process-typo", "process_ids": []}]}
+            return json_stream(value) if native else tool_stream([("ReceiptCitationPatch", value)])
         if schema_name(payload) != "VerificationReport":
             return chat_stream()
         report_calls += 1

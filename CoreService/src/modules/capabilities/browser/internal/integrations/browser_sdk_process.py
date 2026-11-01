@@ -268,6 +268,11 @@ class BrowserSdkExecutor:
         report = {
             "backend": "playwright_sdk",
             "engine": scenario.engine,
+            "context_lifecycle": {
+                "before_entry": "fresh_browser_with_empty_storage",
+                "within_scenario": "reload_retains_storage",
+                "between_calls": "no_page_or_storage_carryover",
+            },
             "version": version,
             "error": error,
             "completed_calls": len(records),
