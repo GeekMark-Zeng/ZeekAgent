@@ -138,12 +138,12 @@ it.each(["checkpoint", "verification"])(
     );
     const view = render(ui(waitingRun));
     expect(screen.getByRole("status").textContent).toBe(
-      "Waiting for sub-agents...",
+      "Waiting for sub-agent results...",
     );
     view.rerender(ui(run));
     expect(screen.getByRole("status").textContent).toBe("Running...");
     view.rerender(ui(waitingRun, "child"));
-    expect(screen.queryByText("Waiting for sub-agents...")).toBeNull();
+    expect(screen.queryByText("Waiting for sub-agent results...")).toBeNull();
     view.rerender(ui({ ...waitingRun, status: "succeeded" }));
     expect(screen.queryByRole("status")).toBeNull();
     expect(request).not.toHaveBeenCalled();
@@ -193,7 +193,7 @@ it.each([
         </ClientTestContext>
       </PreferencesProvider>,
     );
-    expect(screen.queryByText("Waiting for sub-agents...")).toBeNull();
+    expect(screen.queryByText("Waiting for sub-agent results...")).toBeNull();
   },
 );
 

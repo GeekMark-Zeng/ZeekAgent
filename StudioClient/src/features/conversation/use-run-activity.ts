@@ -144,7 +144,7 @@ export function useRunActivity({
           : activity?.state === "waiting"
             ? "Waiting for model response..."
             : awaitingChildren
-              ? "Waiting for sub-agents..."
+              ? "Waiting for sub-agent results..."
               : hasOutput
                 ? "Running..."
                 : phase?.phase === "intent"
