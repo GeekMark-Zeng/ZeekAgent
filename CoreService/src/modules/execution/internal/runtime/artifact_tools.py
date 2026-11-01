@@ -109,7 +109,18 @@ async def read_artifact(
     invocation_id: str | None = None,
 ) -> dict[str, JsonValue]:
     request = ReadArtifactInput.model_validate(arguments)
-    artifact = await service.get(request.artifact_id)
+    try:
+        artifact = await service.get(request.artifact_id)
+    except ServiceError as error:
+        if error.code != ErrorCode.RESOURCE_NOT_FOUND:
+            raise
+        raise ServiceError(
+            ErrorCode.RESOURCE_NOT_FOUND,
+            "Artifact not found. Copy artifact_id, stdout_artifact_id or stderr_artifact_id "
+            "from the owned tool result. A process ID cannot become an artifact ID by "
+            "changing its prefix; use get_process for process details when available.",
+            404,
+        ) from None
     process_output = await require_artifact_access(
         service, session_id, artifact, invocation_id=invocation_id
     )

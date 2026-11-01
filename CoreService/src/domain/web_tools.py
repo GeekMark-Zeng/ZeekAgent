@@ -19,7 +19,11 @@ class WebFetchInput(StrictModel):
 
 
 class ReadArtifactInput(StrictModel):
-    artifact_id: Annotated[str, Field(min_length=1, max_length=256)]
+    artifact_id: Annotated[str, Field(min_length=1, max_length=256)] = Field(
+        description="Copy an actual artifact_id, stdout_artifact_id or stderr_artifact_id from "
+        "an owned tool result. A process_id identifies a process, not an artifact; never "
+        "convert an ID by replacing its prefix."
+    )
     offset: Annotated[int, Field(strict=True, ge=0)] = 0
     max_chars: Annotated[int, Field(strict=True, ge=1, le=16384)] | None = None
 

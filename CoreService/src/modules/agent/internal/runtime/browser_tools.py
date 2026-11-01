@@ -11,6 +11,7 @@ from pydantic import JsonValue
 from sqlalchemy.dialects.sqlite import insert
 
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
+from zeekagent.domain.browser_revisions import BrowserScenarioInput
 from zeekagent.domain.browser_tools import BrowserScenario
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.operations import Operation
@@ -68,6 +69,9 @@ BROWSER_DESCRIPTION = (
     "For layout, assert required visibility, alignment and overflow; exact pixel values need "
     "an explicit design requirement, not a guessed width. browser_evaluate accepts function "
     "only and records observations, as do screenshots; neither is a passing assertion. Reuse "
+    "an owned scenario_reference with reuse.replacements to fix action arguments without "
+    "regenerating the calls list. Keep the entry, inputs, engine and required outcomes. "
+    "This reruns every step on fresh inputs; an old failure is never a pass. Reuse "
     "sufficient matching receipts for unchanged inputs; a successful scenario proves only its "
     "checks, subject to formal acceptance. Mobile viewport is emulation; text-only models "
     "cannot judge screenshot aesthetics."
@@ -76,6 +80,12 @@ BROWSER_DESCRIPTION = (
 
 class BrowserValidation(ValidationTools):
     permission_tool = "run_browser"
+
+    def __init__(
+        self, tools: "FileToolMiddleware", *, request: BrowserScenarioInput | None = None
+    ) -> None:
+        super().__init__(tools)
+        self.browser_request = request
 
     def executor(self, root: Path, data_dir: Path, **options: Any) -> BrowserSdkExecutor:
         call = self.tools.active_call.get()
@@ -132,10 +142,30 @@ class BrowserValidation(ValidationTools):
             "browser_engine": scenario.engine,
             "browser_assertions": sum(call.tool in ASSERTION_TOOLS for call in scenario.calls),
             "browser_scenario": scenario.model_dump(mode="json"),
+            **(
+                {
+                    "browser_request_digest": content_digest(
+                        self.browser_request.model_dump(mode="json")
+                    ),
+                    **(
+                        {"browser_revision": self.browser_request.reuse.model_dump(mode="json")}
+                        if self.browser_request.reuse is not None
+                        else {}
+                    ),
+                }
+                if self.browser_request is not None
+                else {}
+            ),
         }
 
     async def result(self, operation: Operation) -> dict[str, JsonValue]:
         result = await super().result(operation)
+        scenario = BrowserScenario.model_validate(operation.normalized_action["browser_scenario"])
+        result["scenario_reference"] = {
+            "process_id": result["process_id"],
+            "digest": content_digest(scenario.model_dump(mode="json")),
+            "call_count": len(scenario.calls),
+        }
         artifact_id = result.get("stdout_artifact_id")
         if isinstance(artifact_id, str):
             _, data = await self.service.artifacts.content(artifact_id)
@@ -152,7 +182,12 @@ class BrowserValidation(ValidationTools):
 
 
 async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]) -> ToolMessage:
-    scenario = BrowserScenario.model_validate(arguments)
+    from zeekagent.modules.agent.internal.runtime.browser_scenario_revisions import (
+        resolve_browser_scenario,
+    )
+
+    browser_request = BrowserScenarioInput.model_validate(arguments)
+    scenario = await resolve_browser_scenario(tools, browser_request)
     argv = await asyncio.to_thread(browser_arguments, scenario.model_dump_json())
     request = ValidationInput(
         program=argv[0],
@@ -166,7 +201,7 @@ async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "Browser validation needs an owned workspace.", 403
         )
-    result = await BrowserValidation(tools).execute(
+    result = await BrowserValidation(tools, request=browser_request).execute(
         request.model_dump(mode="json"), copy, tools.files, call
     )
     blocks: list[Any] = [{"type": "text", "text": canonical_json(result)}]
@@ -224,6 +259,7 @@ async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]
                         "validation_snapshot_digest",
                         "stdout_artifact_id",
                         "stderr_artifact_id",
+                        "scenario_reference",
                     )
                 },
                 **({"browser_error": browser_error} if not passed and browser_error else {}),

@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 
 def register_snapshot_tools(tools: "FileToolMiddleware") -> None:
-    from zeekagent.domain.browser_tools import BrowserScenario
+    from zeekagent.domain.browser_revisions import BrowserScenarioInput
     from zeekagent.modules.agent.internal.runtime.browser_tools import (
         BROWSER_DESCRIPTION,
         execute_browser,
@@ -37,7 +37,7 @@ def register_snapshot_tools(tools: "FileToolMiddleware") -> None:
 
     for name, description, schema, handler in (
         ("run_validation", VALIDATION_DESCRIPTION, ValidationInput, run_validation),
-        ("run_browser", BROWSER_DESCRIPTION, BrowserScenario, run_browser),
+        ("run_browser", BROWSER_DESCRIPTION, BrowserScenarioInput, run_browser),
     ):
         tools.external[name] = handler
         if all(

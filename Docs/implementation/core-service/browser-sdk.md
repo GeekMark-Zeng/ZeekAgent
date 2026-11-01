@@ -19,6 +19,34 @@ reviewed: 2026-11-01
 
 ## 控制链路
 
+### 已有场景的局部参数修订
+
+`run_browser` 结果及失败预览提供 `scenario_reference`，包含真实 `process_id`、场景摘要 `digest` 和原始 `calls` 数量。修正长场景时可以在同一个工具传入 `reuse`，省略 `calls`，仅提供原步骤的完整新 `arguments`；`replacements[].index` 从 0 开始，不包含自动插入的首次导航。不能同时提交新调用列表，也不能删除、插入或改名原动作，原 `requirement` 保留。动作 Schema、输入字节、当前权限和实际断言继续验证，不把修改期望值当成通过证据。
+
+```json
+{
+  "entry_path": "board/index.html",
+  "input_paths": ["board/index.html", "board/app.js", "board/styles.css"],
+  "reuse": {
+    "process_id": "<copy scenario_reference.process_id>",
+    "digest": "<copy scenario_reference.digest>",
+    "replacements": [
+      {
+        "index": 1,
+        "arguments": {
+          "function": "() => document.title",
+          "expected": "Required board title"
+        }
+      }
+    ]
+  }
+}
+```
+
+上面的占位值必须替换为当前工具实际返回值。来源必须是同 Run、generation、Invocation 的已确定完成浏览器进程及操作；未知结果、其他智能体或其他会话不能被借用。入口、引擎和输入路径必须与来源完全一致，新执行仍捕获当前字节并执行原完整步骤。复用的是场景描述，不保留旧页面状态，也不跳过失败场景中先前通过的步骤；宿主文件、网络和下载边界保持原样。
+
+修订来源与原请求摘要写入已有操作元数据。相同调用从检查点恢复时直接使用已经冻结的完整场景，再由原操作回执去重或未知结果协调，不重新访问可能已回收的来源，也不重新执行已完成的工具。参数身份不符仍拒绝恢复。没有新增数据库表、开发库初始化、外部依赖或模型调用；收益是减少长 JSON 的重复生成，真正通过且输入仍有效的旧回执仍优先复用。
+
 ```mermaid
 flowchart TD
     A[主 Agent 或已准入的工作 Agent 调用 run_browser] --> B[任务权限、文件归属、代际与操作账本]

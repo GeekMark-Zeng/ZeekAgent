@@ -17,6 +17,17 @@ from zeekagent.modules.storage.internal.application.artifacts import ArtifactSer
 from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
 
+async def test_missing_artifact_explains_reference_kinds_without_resolving_guessed_ids(execution):
+    runs, driver, session, *_ = execution
+    service = ArtifactService(runs.database, driver.settings)
+    with pytest.raises(ServiceError) as failure:
+        await read_artifact(service, session, {"artifact_id": "artifact_guessed_from_process"})
+    assert failure.value.code == ErrorCode.RESOURCE_NOT_FOUND
+    assert "stdout_artifact_id" in failure.value.message
+    assert "process ID" in failure.value.message
+    assert "changing its prefix" in failure.value.message
+
+
 @pytest.mark.asyncio
 async def test_same_session_sibling_artifact_requires_an_explicit_grant(pipeline):
     _, reader = await candidate(pipeline, "a.py")
