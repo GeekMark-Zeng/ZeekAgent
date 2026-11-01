@@ -9,6 +9,7 @@ process.env.TEMP = process.env.TMP = process.env.TMPDIR = scratch;
 process.env.PLAYWRIGHT_BROWSERS_PATH = "0";
 const { chromium, webkit } = require("playwright-core");
 const { perform, snapshot } = require("./actions.cjs");
+const { observe, readDocumentFocus } = require("./observations.cjs");
 const output = path.join(scratch, "browser-output");
 fs.mkdirSync(output);
 const lines = createInterface({ input: process.stdin });
@@ -69,7 +70,7 @@ async function main() {
     page.setDefaultTimeout(5000);
     page.setDefaultNavigationTimeout(15000);
     await require("./preview.cjs").default({ page });
-    const observations = require("./observations.cjs").observe(page, output);
+    const observations = observe(page, output);
     send({
       type: "ready",
       version: browser.version(),
@@ -117,6 +118,8 @@ async function main() {
           text: error.message.slice(0, 8000),
           files: [],
         };
+        const focus = await readDocumentFocus(page);
+        if (focus) step.document_focus = focus;
       }
       try {
         step.files.push(await snapshot(page, output, index));

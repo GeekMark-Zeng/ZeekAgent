@@ -192,6 +192,10 @@ class BrowserSdkExecutor:
                                     f"{record['text']}"
                                 )[:1600],
                             )
+                            if isinstance(record.get("document_focus"), dict):
+                                error += " Document focus at failure: " + json.dumps(
+                                    record["document_focus"], ensure_ascii=True
+                                )[:800]
                             if record["tool"] == "browser_verify_expression":
                                 error += (
                                     " Inspect existing step observations before repeating the "

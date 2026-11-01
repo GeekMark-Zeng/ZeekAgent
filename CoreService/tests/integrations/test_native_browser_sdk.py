@@ -223,6 +223,60 @@ async def test_sdk_validates_the_entire_batch_before_any_navigation(tmp_path):
 
 
 @pytest.mark.parametrize("engine", ["webview2", "webkit"])
+async def test_sdk_failed_check_reports_document_focus_without_input_values(tmp_path, engine):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_click", "arguments": {"target": "#query"}},
+            {
+                "tool": "browser_verify_expression",
+                "arguments": {"function": "() => document.activeElement.id === 'other'"},
+                "requirement": "The expected control has focus",
+            },
+            {"tool": "browser_click", "arguments": {"target": "#other"}},
+        ],
+        engine=engine,
+        html=(
+            "<!doctype html><input id='query' type='search' value='private-input-value'>"
+            "<button id='other'>Other</button>"
+        ),
+    )
+    assert result.exit_code == 1 and report["assertions"] == 0
+    assert report["completed_calls"] == 3
+    assert report["steps"][-1]["document_focus"] == {
+        "tag": "input",
+        "id": "query",
+        "role": "",
+        "type": "search",
+        "content_editable": False,
+    }
+    assert '"id": "query"' in report["error"]
+    assert "private-input-value" not in report["error"]
+
+
+async def test_sdk_unavailable_focus_does_not_replace_the_failed_check(tmp_path):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {
+                "tool": "browser_evaluate",
+                "arguments": {
+                    "function": "() => { Object.defineProperty(document, 'activeElement', {"
+                    "get() { throw new Error('focus-observation-unavailable'); }}); return null; }"
+                },
+            },
+            {"tool": "browser_verify_expression", "arguments": {"function": "() => false"}},
+            {"tool": "browser_click", "arguments": {"target": "button"}},
+        ],
+    )
+    assert result.exit_code == 1 and report["assertions"] == 0
+    assert report["completed_calls"] == 3
+    assert "document_focus" not in report["steps"][-1]
+    assert "false !== true" in report["error"]
+    assert "focus-observation-unavailable" not in report["error"]
+
+
+@pytest.mark.parametrize("engine", ["webview2", "webkit"])
 async def test_sdk_applies_page_setup_before_real_entry_initialization(tmp_path, engine):
     result, report, _ = await execute(
         tmp_path,

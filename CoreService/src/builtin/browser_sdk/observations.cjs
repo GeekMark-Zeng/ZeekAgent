@@ -2,6 +2,24 @@
 const { appendFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 
+exports.readDocumentFocus = async function readDocumentFocus(page) {
+  try {
+    return await page.evaluate(() => {
+      const element = document.activeElement;
+      if (!element) return null;
+      return {
+        tag: element.tagName.toLowerCase().slice(0, 40),
+        id: element.id.slice(0, 160),
+        role: (element.getAttribute("role") || "").slice(0, 80),
+        type: (element.getAttribute("type") || "").slice(0, 40),
+        content_editable: element.isContentEditable === true,
+      };
+    });
+  } catch {
+    return null;
+  }
+};
+
 exports.observe = function observe(page, output) {
   const result = {
     console: [],
