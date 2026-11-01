@@ -55,6 +55,7 @@ export function OperationMenu({
         "streamWorkspaceFileEvents",
         "completeAuthorizationCallback",
         "searchMessages",
+        "listAttempts",
       ].includes(operation.id),
   );
   return (

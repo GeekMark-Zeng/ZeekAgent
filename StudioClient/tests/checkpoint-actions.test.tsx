@@ -48,6 +48,10 @@ it("offers explicit checkpoint continuation after cancellation without restartin
   );
   expect(screen.getByText("Run cancelled")).toBeTruthy();
   expect(screen.queryByText("Run failed")).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "View execution details" }),
+  ).toBeNull();
+  expect(screen.getByRole("status").textContent).toContain("Run cancelled");
   expect(screen.queryByRole("button", { name: "Restart task" })).toBeNull();
   expect(bridge.request).not.toHaveBeenCalled();
   fireEvent.click(

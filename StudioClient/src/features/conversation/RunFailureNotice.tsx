@@ -1,11 +1,9 @@
-import { useClient } from "../../state/client-context";
 import { record, records, text, type RecordValue } from "../../state/records";
-import { Button, Glyph } from "../../ui";
+import { Glyph } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { CheckpointActions } from "./CheckpointActions";
 
 export function RunFailureNotice({ run }: { run: RecordValue }) {
-  const { openAction } = useClient();
   const t = useTranslation();
   const failedPhase = records(run.phases)
     .filter(
@@ -30,7 +28,13 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
   return (
     <Localized>
       <section
-        className={`run-failure-notice${budgetPaused ? " run-budget-notice" : ""}`}
+        className={`run-failure-notice${
+          cancelled
+            ? " run-cancelled-notice"
+            : budgetPaused
+              ? " run-budget-notice"
+              : ""
+        }`}
         role={cancelled ? "status" : "alert"}
       >
         <div className="run-failure-heading">
@@ -54,14 +58,10 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
           </p>
         ) : paused ? (
           <p>
-            The run is paused. Progress is saved. Open the execution details to
-            inspect the cause.
+            The run is paused. Progress is saved. Check the trace for its cause.
           </p>
         ) : (
-          <p>
-            The run failed. Open the failure details to inspect the execution
-            attempts.
-          </p>
+          <p>The run failed. Check the trace for execution details.</p>
         )}
         {capabilityFailure && (
           <p className="muted">
@@ -70,20 +70,6 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
           </p>
         )}
         <CheckpointActions run={run} />
-        <Button
-          icon="activity"
-          iconOnly={false}
-          onClick={() =>
-            openAction({
-              operation: "listAttempts",
-              options: { path: { run_id: text(run.id) } },
-            })
-          }
-        >
-          {paused || cancelled
-            ? "View execution details"
-            : "View failure details"}
-        </Button>
       </section>
     </Localized>
   );

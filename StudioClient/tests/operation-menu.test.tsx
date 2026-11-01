@@ -17,6 +17,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("omits the retired execution details panel from run actions", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={clientContext()}>
+        <OperationMenu
+          ids={["listAttempts", "previewResume"]}
+          scope={{ run_id: "run" }}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+  expect(screen.queryByRole("menuitem", { name: /attempts/i })).toBeNull();
+  expect(screen.getByRole("menuitem", { name: /resume/i })).toBeTruthy();
+});
+
 function mount(versioned = false) {
   localStorage.setItem(
     "zeek-studio-appearance",

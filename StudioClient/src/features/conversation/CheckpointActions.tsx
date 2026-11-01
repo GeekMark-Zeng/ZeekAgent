@@ -65,31 +65,6 @@ export function CheckpointActions({ run }: { run: RecordValue }) {
           Continue preserves the saved execution and completed operations.
           Safety checks run before it starts.
         </p>
-        <div className="decision-actions">
-          <Button
-            icon="play"
-            primary
-            disabled={!ready || !connected || busy}
-            onClick={() => void resume()}
-          >
-            {busy ? "Checking checkpoint…" : "Continue from checkpoint"}
-          </Button>
-          {run.status === "failed" && (
-            <Button
-              icon="refresh"
-              disabled={!connected || busy || !run.turn_id}
-              onClick={() =>
-                openAction({
-                  operation: "retryTurn",
-                  options: { path: { turn_id: text(run.turn_id) } },
-                  initial: { retry_of_run_id: run.id },
-                })
-              }
-            >
-              Restart task
-            </Button>
-          )}
-        </div>
         {run.status === "failed" && (
           <p className="muted small">
             Restart creates a new execution and may repeat completed work.
@@ -113,6 +88,31 @@ export function CheckpointActions({ run }: { run: RecordValue }) {
             </Button>
           </>
         )}
+        <div className="decision-actions">
+          {run.status === "failed" && (
+            <Button
+              icon="refresh"
+              disabled={!connected || busy || !run.turn_id}
+              onClick={() =>
+                openAction({
+                  operation: "retryTurn",
+                  options: { path: { turn_id: text(run.turn_id) } },
+                  initial: { retry_of_run_id: run.id },
+                })
+              }
+            >
+              Restart task
+            </Button>
+          )}
+          <Button
+            icon="play"
+            primary
+            disabled={!ready || !connected || busy}
+            onClick={() => void resume()}
+          >
+            {busy ? "Checking checkpoint…" : "Continue from checkpoint"}
+          </Button>
+        </div>
       </div>
     </Localized>
   );

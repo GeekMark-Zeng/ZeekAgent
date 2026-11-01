@@ -153,7 +153,7 @@ it("shows a failed follow-up from the native event stream and permits another tu
   ).toBe(false);
 });
 
-it("shows the failed phase after reopening and opens diagnostics for that run", async () => {
+it("shows the failed phase after reopening without an execution details dialog", async () => {
   const { context, streams } = setup({
     status: "failed",
     phases: [
@@ -169,18 +169,17 @@ it("shows the failed phase after reopening and opens diagnostics for that run", 
   expect(screen.getByRole("alert").textContent).toContain(
     "Intent analysis did not return a valid decision.",
   );
-  fireEvent.click(screen.getByRole("button", { name: "View failure details" }));
-  expect(context.openAction).toHaveBeenCalledWith({
-    operation: "listAttempts",
-    options: { path: { run_id: "first" } },
-  });
+  expect(
+    screen.queryByRole("button", { name: "View failure details" }),
+  ).toBeNull();
+  expect(context.openAction).not.toHaveBeenCalled();
 });
 
 it("identifies a failed run even when no detailed reason is available", async () => {
   const { streams } = setup({ status: "failed" });
   await waitFor(() => expect(streams.has("first")).toBe(true));
   expect(screen.getByRole("alert").textContent).toContain(
-    "The run failed. Open the failure details to inspect the execution attempts.",
+    "The run failed. Check the trace for execution details.",
   );
 });
 

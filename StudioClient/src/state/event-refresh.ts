@@ -29,8 +29,6 @@ const operations: Record<string, OperationId[]> = {
     "listAgentTasks",
     "listInvocations",
   ],
-  "attempt.started": ["listAttempts"],
-  "attempt.finished": ["listAttempts"],
   "message.completed": ["listMessages", "getSessionContextWindow"],
   "message.failed": ["listMessages"],
   "tool.execution": ["listRunOperations"],

@@ -109,6 +109,12 @@
 .run-budget-notice .run-failure-heading {
   color: var(--text);
 }
+.run-cancelled-notice {
+  border-color: color-mix(in srgb, var(--amber) 50%, var(--line));
+}
+.run-cancelled-notice .run-failure-heading {
+  color: var(--amber);
+}
 @media (max-width: 760px) {
   .message.user {
     max-width: 95%;

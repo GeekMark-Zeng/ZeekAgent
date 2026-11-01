@@ -151,5 +151,13 @@
 }
 
 .checkpoint-actions {
-  margin: 12px 0;
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 0;
+}
+.checkpoint-actions > p {
+  margin: 0;
+}
+.checkpoint-actions > .decision-actions {
+  justify-content: flex-end;
 }
