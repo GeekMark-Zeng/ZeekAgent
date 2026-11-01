@@ -17,6 +17,10 @@ from zeekagent.modules.capabilities.browser.internal.integrations import browser
         ("browser_resize", {"width": "390", "height": 844}, "width"),
         ("browser_press_keys", {"keys": []}, "keys"),
         ("browser_press_keys", {"keys": "ArrowRight"}, "keys"),
+        ("browser_press_key", {"key": "ArrowRight", "hold_ms": -1}, "hold_ms"),
+        ("browser_press_key", {"key": "ArrowRight", "hold_ms": 5001}, "hold_ms"),
+        ("browser_press_key", {"key": "ArrowRight", "hold_ms": "350"}, "hold_ms"),
+        ("browser_press_key", {"key": "ArrowRight", "hold_ms": True}, "hold_ms"),
     ],
 )
 def test_invalid_later_action_reports_its_path_before_runtime_preparation(
@@ -64,4 +68,25 @@ def test_valid_explicit_expected_value_is_forwarded_without_rewriting_the_scenar
     argv = browser_arguments(serialized)
     assert argv[0] == "test-node"
     assert argv[-1] == serialized
+    assert prepared == ["webview2"]
+
+
+@pytest.mark.parametrize("hold_ms", [0, 350, 5000])
+def test_native_key_hold_preserves_the_requested_duration(monkeypatch, hold_ms):
+    prepared = []
+    monkeypatch.setattr(browser_sdk_runtime, "runtime_fingerprint", prepared.append)
+    monkeypatch.setattr(browser_sdk_runtime, "node_executable", lambda: "test-node")
+    serialized = json.dumps(
+        {
+            "entry_path": "index.html",
+            "input_paths": ["index.html"],
+            "calls": [
+                {
+                    "tool": "browser_press_key",
+                    "arguments": {"key": "ArrowRight", "hold_ms": hold_ms},
+                }
+            ],
+        }
+    )
+    assert browser_arguments(serialized)[-1] == serialized
     assert prepared == ["webview2"]

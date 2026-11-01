@@ -146,14 +146,22 @@
   },
   "browser_press_key": {
     "type": "object",
+    "description": "Send one native key or chord. Default is a tap; hold_ms delays keyup for continuous input, then releases it.",
     "properties": {
       "key": {
         "type": "string",
         "minLength": 1
+      },
+      "hold_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 5000,
+        "description": "Native keydown-to-keyup duration in milliseconds. This is not an assertion or a request to wait for page readiness."
       }
     },
     "required": ["key"],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "examples": [{"key": "ArrowRight", "hold_ms": 350}]
   },
   "browser_press_keys": {
     "type": "object",

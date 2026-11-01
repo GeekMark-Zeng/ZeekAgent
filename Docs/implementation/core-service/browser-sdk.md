@@ -100,7 +100,7 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 
 入口与输入均以工作区根为基准：`entry_path="game/index.html"` 对应 `input_paths=["game"]` 或该页面及资源的精确路径，不能把子目录内入口 `index.html` 与根相对输入混用。未覆盖入口时，错误定位到 `input_paths`，给出配套示例；不自动改写路径或扩大文件范围。场景成功只证明记录中的检查，正式验收与最终交付仍由运行时质量门禁决定。
 
-`browser_press_key.key` 表示一个按键或组合键（例如 `ArrowRight`、`Control+Z`），不是整串航线。连续移动应重复动作，而非传入 `RRDD` 之类的自定义字符串；工具说明明确这一点，避免启动浏览器后才发现非法按键。
+`browser_press_key.key` 表示一个按键或组合键（例如 `ArrowRight`、`Control+Z`），不是整串航线。离散步进使用重复点按或 `browser_press_keys`，不能传入 `RRDD` 之类的自定义字符串。需要让连续游戏循环观察按住状态时，使用 `{"tool":"browser_press_key","arguments":{"key":"ArrowRight","hold_ms":350}}`，经 SDK 原生 `keyboard.press(..., {delay})` 在按下与松开之间保留指定时长，随后释放。`hold_ms` 为可选整数，范围 0～5000 毫秒，省略或 0 保持原点按语义；不是等待页面就绪，也不是通过断言。它不模拟系统自动重复按键，依赖重复 `keydown` 的页面仍应明确发送点按。场景总时限、动作数量、原生输入和所属清理边界不变，不新增长驻的按住会话或执行工具。
 
 同场景内的 `browser_reload` 接受空参数对象，刷新当前页面并保留该场景的浏览器存储，不要求模型重写入口 URL。需要在真实入口初始化前设置测试条件时，先用 `browser_add_init_script` 的 `script` 字符串注册页面 JavaScript，再刷新并执行实际断言。例如 `{"tool":"browser_add_init_script","arguments":{"script":"localStorage.setItem('draft','saved');"}}` 后跟 `{"tool":"browser_reload","arguments":{}}`，可以直接测试入口恢复，无需为设置存储另造 HTML 页面。脚本不会在注册时执行，且同一场景后续页面加载会继续应用；需要不同条件的独立场景应分开运行。
 

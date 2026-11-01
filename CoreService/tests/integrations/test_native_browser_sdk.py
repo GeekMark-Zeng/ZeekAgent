@@ -151,6 +151,52 @@ async def test_key_sequence_delivers_ordered_trusted_down_and_up_events(tmp_path
     assert report["assertions"] == 1
 
 
+@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+async def test_native_key_hold_updates_a_running_loop_and_releases_the_key(tmp_path, engine):
+    html = (
+        "<!doctype html><title>Held native input</title><body><p>Ready</p><script>"
+        "window.held=false;window.moves=0;window.downCount=0;window.upCount=0;window.trusted=true;"
+        "document.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){"
+        "window.held=true;window.downAt=performance.now();window.downCount++;"
+        "window.trusted=window.trusted&&e.isTrusted;}});"
+        "document.addEventListener('keyup',e=>{if(e.key==='ArrowRight'){"
+        "window.held=false;window.heldFor=performance.now()-window.downAt;window.upCount++;"
+        "window.trusted=window.trusted&&e.isTrusted;}});"
+        "setInterval(()=>{if(window.held)window.moves++;},20);</script></body>"
+    )
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_press_key", "arguments": {"key": "ArrowRight", "hold_ms": 350}},
+            {
+                "tool": "browser_verify_expression",
+                "arguments": {
+                    "function": "() => ({moved:window.moves>0,released:!window.held,"
+                    "trusted:window.trusted,down:window.downCount,up:window.upCount,"
+                    "heldLongEnough:window.heldFor>=300})",
+                    "expected": {
+                        "moved": True, "released": True, "trusted": True,
+                        "down": 1, "up": 1, "heldLongEnough": True,
+                    },
+                },
+                "requirement": (
+                    "Native held input updates the live loop before its matching release"
+                ),
+            },
+        ],
+        engine=engine,
+        html=html,
+    )
+    assert result.exit_code == 0, report
+    assert report["assertions"] == 1
+    if engine == "webview2":
+        assert report["security"] == {
+            "all_in_owner_job": True,
+            "all_appcontainer": True,
+            "renderer_win32k_lockdown": True,
+        }
+
+
 async def test_failed_key_sequence_preserves_the_completed_prefix_without_running_assertions(
     tmp_path,
 ):

@@ -61,7 +61,10 @@ exports.perform = async function perform(
       const keys = tool === "browser_press_keys" ? args.keys : [args.key];
       for (let keyIndex = 0; keyIndex < keys.length; keyIndex += 1) {
         try {
-          await page.keyboard.press(keys[keyIndex]);
+          await page.keyboard.press(
+            keys[keyIndex],
+            args.hold_ms === undefined ? {} : { delay: args.hold_ms },
+          );
         } catch (error) {
           if (tool === "browser_press_key") throw error;
           throw new Error(
