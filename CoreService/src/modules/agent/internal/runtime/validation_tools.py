@@ -51,7 +51,8 @@ VALIDATION_DESCRIPTION = (
     "fails without host fallback. Test files must already exist in your assigned input snapshot."
     ' Prefer the project\'s documented test entry, e.g. {"program":"node",'
     '"argv":["--test","tests/core.test.js"]}; argv contains arguments only, not the program '
-    "name. Inspect real export names before writing ad hoc import probes. On Windows, Node ESM "
+    "name. program is an executable, not a shell alias or cmdlet. "
+    "Inspect real export names before writing ad hoc import probes. On Windows, Node ESM "
     "dynamic imports of absolute filesystem paths require node:url pathToFileURL(...).href. "
     "Alternatively use command for shell text, without "
     "program or argv; shell scripts undergo startup preflight. "

@@ -104,6 +104,8 @@ MCP 和工作流的业务输入由外部目录决定，不能替用户猜出凭�
 
 `run_browser.entry_path` 与 `input_paths` 共用工作区根相对路径。例如入口为 `game/index.html`，输入可以声明 `['game']` 或该页面实际依赖的精确文件。入口没有被覆盖时，校验错误定位到 `input_paths` 并给出配套示例；不会把入口自动改写或扩大输入范围。
 
+目录范围有效但目录内尚无入口文件时，固定快照预检返回 `browser_entry_unavailable`，不准备浏览器、借用工作区文件或生成进程回执。UTF-8 `read_file` 只用行分页，`offset`、`max_bytes` 和 `expected_digest` 属于 base64 字节分页。命令的 `program` 需要真实可执行文件，shell 别名和 cmdlet 不能当作程序；目录与正文读取优先使用对应文件工具。错误反馈不自动改写命令、安装依赖或切换权限边界。见[本轮工具审查](../../archive/verification/core-service/browser-action-lookup-2026-11-02.md)。
+
 两个报告工具提供经模型验证的格式示例，明确要求使用实际结果和证据。示例采用证据不足的 `blocked` 状态，不伪造通过；模型应根据真实任务返回状态，不能照抄示例结论。格式修复继续保留原结果、发现和进程回执的约束，证据不足不能被修复成成功。
 
 `VerificationReport` 的合法分项已经声明、但汇总 `dependency_paths` 或 `process_ids` 漏列的引用，可在本地按首次出现顺序补入总索引。仅当补齐后的整份报告通过原领域校验时采用；原始消息不修改，状态、摘要、发现和分项事实保持原样。补齐的是已有引用的索引，不是生成或批准进程回执，不纠正 ID／路径拼写，不取消发现，不把 blocked 改为 passed。

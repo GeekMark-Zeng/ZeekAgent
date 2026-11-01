@@ -64,7 +64,12 @@ def shell_command(request: ShellInput) -> list[str]:
         )
         if executable is None:
             raise ServiceError(
-                ErrorCode.DEPENDENCY_UNAVAILABLE, "The requested program is not installed.", 503
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "The requested executable could not be resolved. program requires an executable, "
+                "not a shell alias or cmdlet. Prefer the advertised file tools for listings and "
+                "reads, or use command for shell syntax. No process was started; do not install "
+                "software or switch execution boundaries to bypass this error.",
+                503,
             )
         return [executable, *request.argv]
     assert request.command is not None
