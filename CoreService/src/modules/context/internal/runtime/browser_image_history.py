@@ -12,7 +12,9 @@ from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.context.internal.runtime.browser_history import completed_browser_outcome
 
 
-def index_browser_images(message: ToolMessage) -> ToolMessage:
+def index_browser_images(
+    message: ToolMessage, *, readable_media_types: frozenset[str] | None = None
+) -> ToolMessage:
     blocks = message.content
     if (
         not isinstance(blocks, list)
@@ -61,6 +63,8 @@ def index_browser_images(message: ToolMessage) -> ToolMessage:
             return message
         digest = "sha256:" + hashlib.sha256(data).hexdigest()
         media_type = header[5:-7]
+        if readable_media_types is not None and media_type not in readable_media_types:
+            return message
         source = next(
             (
                 item

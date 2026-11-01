@@ -14,6 +14,7 @@ from langchain_core.tools import Tool
 from tests.api.test_artifacts import PNG
 from tests.integrations.test_models import binding
 from zeekagent.modules.context.api.context_tool_middleware import ContextToolMiddleware
+from zeekagent.modules.context.internal.runtime import context_tool_middleware
 from zeekagent.modules.context.internal.runtime.settled_history import project_settled_history
 from zeekagent.modules.storage.api.context_records import ContextRecord
 
@@ -80,6 +81,56 @@ def history(*, failed=False):
     ]
     records = {key: ContextRecord(key, 1, "digest", "old", []) for key in ("call", "result")}
     return messages, records
+
+
+async def test_projection_keeps_pixels_that_the_frozen_reader_cannot_decode(monkeypatch):
+    messages, records = history()
+    primary = binding("openai_chat")
+    primary = primary.model_copy(
+        update={"profile": primary.profile.model_copy(update={"image_media_types": ["image/jpeg"]})}
+    )
+    service = SimpleNamespace(
+        history=SimpleNamespace(
+            completed_inputs=AsyncMock(return_value=(records, {"old": {"succeeded"}}))
+        )
+    )
+    observer = SimpleNamespace(context_diagnostics=[], source_aliases={}, invocation_id="owner")
+    middleware = ContextToolMiddleware(
+        service,
+        SimpleNamespace(session_id="session", turn_id="current"),
+        observer,
+        0,
+        100000,
+        configuration=SimpleNamespace(
+            model_binding=primary,
+            fallback_bindings=[],
+            parent_agent_binding=None,
+            workflow_parent=None,
+            execution_scope_id=None,
+        ),
+    )
+    monkeypatch.setattr(
+        context_tool_middleware,
+        "publish_context_artifact",
+        AsyncMock(return_value=SimpleNamespace(id="archive")),
+    )
+    request = SimpleNamespace(
+        messages=messages,
+        model=SimpleNamespace(metadata={"zeek_model_ref": primary.model_ref}),
+        tools=[Tool(name="read_artifact", description="Read evidence.", func=lambda value: value)],
+        override=lambda **values: SimpleNamespace(**values),
+    )
+    handler = AsyncMock()
+    await middleware.awrap_model_call(request, handler)
+    output = handler.call_args.args[0].messages
+    assert any(
+        isinstance(message.content, list)
+        and any(
+            isinstance(block, dict) and block.get("type") == "image_url"
+            for block in message.content
+        )
+        for message in output
+    )
 
 
 async def project(messages, records, *, readback=True, settled=True):

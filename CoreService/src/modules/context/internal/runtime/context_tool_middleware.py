@@ -74,6 +74,16 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
         )
 
+    def readable_image_types(self) -> frozenset[str] | None:
+        if self.configuration is None or self.configuration.model_binding is None:
+            return frozenset()
+        restrictions = [
+            frozenset(binding.profile.image_media_types)
+            for binding in [self.configuration.model_binding, *self.configuration.fallback_bindings]
+            if binding.profile.image_media_types
+        ]
+        return frozenset.intersection(*restrictions) if restrictions else None
+
     def file_page_fits(self, request: ModelRequest[Any], messages: list[AnyMessage]) -> bool:
         if self.configuration is None or self.configuration.model_binding is None:
             return False
@@ -133,6 +143,7 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 archive,
                 settled_turns=settled,
                 image_readback=self.image_readback_available(request),
+                readable_image_types=self.readable_image_types(),
                 settled_source_ids=self.settled_source_ids,
             )
             if saved:

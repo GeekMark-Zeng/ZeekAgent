@@ -156,6 +156,7 @@ class SessionContextWindowService:
                         settled_turns=settled,
                         image_readback=profile.vision
                         and "read_artifact" in overhead.get("tool_names", []),
+                        readable_image_types=frozenset(profile.image_media_types) or None,
                     )
                 else:
                     records = await self.artifacts.history.records(session_id, epoch)

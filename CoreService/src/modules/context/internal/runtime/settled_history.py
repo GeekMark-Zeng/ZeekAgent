@@ -52,6 +52,7 @@ async def project_settled_history(
     *,
     settled_turns: set[str],
     image_readback: bool = False,
+    readable_image_types: frozenset[str] | None = None,
     settled_source_ids: frozenset[str] = frozenset(),
 ) -> tuple[list[AnyMessage], int]:
     projected: list[AnyMessage] = []
@@ -80,7 +81,7 @@ async def project_settled_history(
         if image_readback:
             names = {call.get("id"): call["name"] for call in first.tool_calls}
             replaced = [
-                index_browser_images(item)
+                index_browser_images(item, readable_media_types=readable_image_types)
                 if isinstance(item, ToolMessage) and names.get(item.tool_call_id) == "run_browser"
                 else item
                 for item in group
