@@ -105,8 +105,9 @@ async def test_schema_validated_intent_precedes_execution_without_a_classifier_m
     history = await HistoryService(runs.database).list_messages(
         session, role="assistant", invocation_id=None, limit=50, cursor=None, snapshot_cursor=None
     )
-    assert len(history.items) == 1
-    assert history.items[0]["content_blocks"][0]["text"] == "Hello"
+    blocks = [block for message in history.items for block in message["content_blocks"]]
+    assert len(blocks) == 1
+    assert blocks[0]["text"] == "Hello"
     assert len(requests) == 2
     if native:
         assert requests[0]["response_format"]["type"] == "json_schema"

@@ -16,7 +16,7 @@ from zeekagent.modules.storage.internal.persistence.history_queries import messa
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
-async def observed_main_files(
+async def observed_verification_files(
     database: Database,
     session_id: str,
     run_id: str,
@@ -24,6 +24,7 @@ async def observed_main_files(
     *,
     scope_id: str | None = None,
 ) -> set[str]:
+    """Collect exact successful reads by the owner and its accepted current task executions."""
     async with database.engine.connect() as connection:
         owners = select(invocations.c.id).where(
             invocations.c.run_id == run_id,
@@ -35,14 +36,42 @@ async def observed_main_files(
                 & invocations.c.parent_id.is_(None)
             ),
         )
+        children = {
+            task.invocation_id: task
+            for value in await connection.scalars(
+                select(agent_tasks.c.snapshot_json)
+                .join(
+                    invocations,
+                    invocations.c.id == agent_tasks.c.snapshot_json["invocation_id"].as_string(),
+                )
+                .where(
+                    agent_tasks.c.run_id == run_id,
+                    agent_tasks.c.snapshot_json["generation"].as_integer() == generation,
+                    agent_tasks.c.snapshot_json["status"].as_string() == "accepted",
+                    invocations.c.run_id == run_id,
+                    invocations.c.generation == generation,
+                    invocations.c.parent_id.in_(owners),
+                    invocations.c.status == "succeeded",
+                    invocations.c.snapshot_json["task_id"].as_string() == agent_tasks.c.id,
+                )
+            )
+            if (task := AgentTask.model_validate(value)).managed_by == "coordinator"
+            and task.execution_epoch > 0
+            and not task.retired
+        }
         records = list(
             await connection.scalars(
-                message_view(session_id, role="tool").where(messages.c.invocation_id.in_(owners))
+                message_view(session_id, role="tool").where(
+                    messages.c.invocation_id.in_(owners)
+                    | messages.c.invocation_id.in_(list(children))
+                )
             )
         )
     paths = set()
     for value in records:
-        for block in Message.model_validate(value).content_blocks:
+        message = Message.model_validate(value)
+        child = children.get(message.invocation_id)
+        for block in message.content_blocks:
             if (
                 block.type != "tool_result"
                 or block.tool_name != "read_file"
@@ -54,8 +83,15 @@ async def observed_main_files(
                 result = json.loads(block.text or "")
             except ValueError:
                 continue
-            if isinstance(result, dict) and isinstance(result.get("path"), str):
-                paths.add(result["path"])
+            if not isinstance(result, dict) or not isinstance(result.get("path"), str):
+                continue
+            path = result["path"]
+            if (
+                child is None
+                or child.contract.read_paths is None
+                or any(target.matches(path) for target in child.contract.read_paths)
+            ):
+                paths.add(path)
     return paths
 
 

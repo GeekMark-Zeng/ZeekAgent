@@ -1,7 +1,7 @@
-"""Public read model for source observations owned by the current main execution."""
+"""Public read model for current owner observations and accepted delegated inputs."""
 
 from zeekagent.modules.storage.internal.persistence.verification_inputs import (
-    observed_main_files as observed_main_files,
+    observed_verification_files as observed_verification_files,
 )
 from zeekagent.modules.storage.internal.persistence.verification_inputs import (
     replay_verification_targets as replay_verification_targets,

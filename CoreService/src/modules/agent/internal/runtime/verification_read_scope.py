@@ -7,7 +7,7 @@ from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.task_constraints import ScopeTarget
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.storage.api.verification_inputs import (
-    observed_main_files,
+    observed_verification_files,
     replay_verification_targets,
 )
 
@@ -25,7 +25,7 @@ async def verification_read_paths(
 ) -> tuple[list[dict[str, str]], list[str]]:
     """A changed top-level unit stays complete; unrelated units never enter discovery.
 
-    Source reads by the owning main invocation can admit exact shared dependencies.
+    Reads by the owner and its accepted tasks can admit exact shared dependencies.
     A root listing, prose path or broad command snapshot cannot grant the whole workspace.
     Missing dependencies remain a coordination obligation, not an automatic scope expansion.
     """
@@ -51,7 +51,7 @@ async def verification_read_paths(
         validate_snapshot_path(path)
         root, separator, _ = path.partition("/")
         selected[root] = ScopeTarget(kind="subtree" if separator else "file", path=root)
-    paths = await observed_main_files(
+    paths = await observed_verification_files(
         parent.journal.database,
         parent.run.session_id,
         parent.run.id,
