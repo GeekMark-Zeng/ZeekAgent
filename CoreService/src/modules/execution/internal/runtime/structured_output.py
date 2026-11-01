@@ -70,6 +70,7 @@ class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
                     self.schema,
                     json_mode=capabilities.get("json_mode") is True,
                     report_recovery=not self.repair_locally,
+                    report_tool=self.prefer_tool and profile.get("tool_calling") is True,
                     validate=self.result_schema.validate,
                 )
         prefer_tool = self.prefer_tool and (

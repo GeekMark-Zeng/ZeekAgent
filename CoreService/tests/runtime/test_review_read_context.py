@@ -128,3 +128,60 @@ async def test_ambiguous_provider_call_ids_do_not_create_references():
     request = await project(messages)
     assert request.messages == messages
     assert request.system_message is None
+
+
+def artifact_exchange(identifier, text=SOURCE, *, offset=0, **changes):
+    data = {
+        "artifact_id": "receipt-source",
+        "digest": content_digest(SOURCE.encode()),
+        "text": text,
+        "offset": offset,
+        "total_chars": len(SOURCE),
+        "next_offset": offset + len(text) if offset + len(text) < len(SOURCE) else None,
+        **changes,
+    }
+    return [
+        AIMessage(
+            content="",
+            tool_calls=[
+                {
+                    "id": identifier,
+                    "name": "read_artifact",
+                    "args": {"artifact_id": data["artifact_id"]},
+                }
+            ],
+        ),
+        ToolMessage(content=json.dumps(data), tool_call_id=identifier, name="read_artifact"),
+    ]
+
+
+async def test_artifact_subpage_uses_same_request_complete_receipt_without_duplicate_bytes():
+    messages = [
+        *artifact_exchange("receipt"),
+        *artifact_exchange("fragment", SOURCE[100:1600], offset=100),
+    ]
+    original = [message.model_dump() for message in messages]
+    request = await project(messages)
+    reference = json.loads(request.messages[-1].content)
+    assert reference["retained_read_tool_call_id"] == "receipt"
+    assert reference["artifact_id"] == "receipt-source"
+    assert reference["offset"] == 100 and reference["end_offset"] == 1600
+    assert json.loads(request.messages[1].content)["text"] == SOURCE
+    assert [message.model_dump() for message in messages] == original
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"artifact_id": "different-owner"},
+        {"digest": content_digest(b"changed")},
+        {"offset": -1},
+        {"next_offset": 3},
+        {"total_chars": 5},
+        {"total_chars": len(SOURCE) + 1, "next_offset": len(SOURCE)},
+    ],
+)
+async def test_artifact_identity_and_invalid_page_boundaries_never_create_references(change):
+    messages = [*artifact_exchange("first"), *artifact_exchange("second", **change)]
+    request = await project(messages)
+    assert request.messages == messages

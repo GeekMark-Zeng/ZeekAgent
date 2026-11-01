@@ -414,11 +414,14 @@
       "function": {
         "type": "string",
         "minLength": 1,
-        "description": "A zero-argument function or expression evaluated exactly once in the isolated browser page. It must return boolean true, including after an awaited promise. False, truthy non-booleans, undefined, exceptions and timeout fail the scenario. Check observed application behavior or layout; never manufacture passing state.",
+        "description": "A zero-argument function or expression evaluated exactly once in the isolated browser page. Without expected it must return boolean true, including after an awaited promise. With expected the observed result must match that JSON value exactly. Exceptions and timeout fail the scenario. Check actual application behavior or layout; never manufacture passing state.",
         "examples": [
           "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth",
           "() => getComputedStyle(document.querySelector('h1')).fontSize === '21px'"
         ]
+      },
+      "expected": {
+        "description": "Optional explicit JSON expectation. Strict deep comparison preserves actual and expected values in a failure; no truthy coercion. Derive the expectation from the requirement and known fixture, not by copying a failing observation."
       }
     },
     "required": ["function"],

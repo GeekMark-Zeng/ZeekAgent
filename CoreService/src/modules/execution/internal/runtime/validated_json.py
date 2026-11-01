@@ -6,6 +6,7 @@ from typing import Any, cast
 
 from jsonschema import Draft202012Validator
 from langchain.agents.middleware import ModelRequest, ModelResponse
+from langchain.agents.structured_output import ToolStrategy
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 from pydantic import ValidationError
 
@@ -14,6 +15,7 @@ from zeekagent.modules.capabilities.models.api.sdk_error_details import safe_err
 from zeekagent.modules.execution.internal.runtime.model_contract_diagnostics import (
     LOCAL_JSON_INSTRUCTION,
     observe_local_output_contract,
+    observe_output_contract,
 )
 
 
@@ -24,21 +26,49 @@ async def validated_json(
     *,
     json_mode: bool,
     report_recovery: bool,
+    report_tool: bool = False,
     validate: Callable[[Any], dict[str, Any]] | None = None,
     initial_response: ModelResponse[Any] | None = None,
 ) -> ModelResponse[Any]:
     validator = Draft202012Validator(schema)
+    name = str(schema.get("title", "response_format"))
+    report_tool = report_tool and report_recovery
     directive = HumanMessage(
         content=(
-            LOCAL_JSON_INSTRUCTION + json.dumps(schema, ensure_ascii=True, separators=(",", ":"))
+            f"Use the available execution tools only when needed. When the assigned work is "
+            f"concluded, call {name} once with the complete observed report. It returns data "
+            "to the coordinator and has no execution authority. Preserve every requirement, "
+            "finding, limitation and actual receipt. Do not repeat source code or tool logs "
+            "in the report; cite the relevant evidence and explain its coverage."
+            if report_tool
+            else LOCAL_JSON_INSTRUCTION
+            + json.dumps(schema, ensure_ascii=True, separators=(",", ":"))
         )
     )
     settings = dict(request.model_settings)
+    if report_tool:
+        # Automatic tool choice is supported even when reasoning models reject forced tools
+        # or native JSON schemas. This result channel is consumed here, never dispatched.
+        json_mode = False
+        settings.pop("response_format", None)
+    tools = list(request.tools)
+    if report_tool:
+        tools.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "description": "Return the completed task report; no action is executed.",
+                    "parameters": schema,
+                },
+            }
+        )
     if json_mode:
         settings["response_format"] = {"type": "json_object"}
     prepared = request.override(
         response_format=None,
-        tool_choice="auto" if request.tools else None,
+        tools=tools,
+        tool_choice="auto" if tools else None,
         model_settings=settings,
         messages=[*request.messages, directive],
     )
@@ -49,7 +79,11 @@ async def validated_json(
             if attempt == 0 and initial_response is not None:
                 response = initial_response
             else:
-                with observe_local_output_contract(str(schema.get("title", "response_format"))):
+                with (
+                    observe_output_contract(ToolStrategy(schema, handle_errors=False))
+                    if report_tool
+                    else observe_local_output_contract(name)
+                ):
                     response = await handler(prepared)
         except Exception as error:
             details = safe_error_details(error)

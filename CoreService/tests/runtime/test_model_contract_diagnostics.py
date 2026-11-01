@@ -72,7 +72,8 @@ async def test_rejected_native_output_preserves_observed_contract_and_completion
     assert "Private" not in json.dumps(diagnostics)
 
 
-async def test_tool_output_contract_records_actual_strategy(app, observed):
+@pytest.mark.parametrize("automatic", [False, True])
+async def test_tool_output_contract_records_actual_strategy(app, observed, automatic):
     run, observer, _ = observed
 
     async def authorize(selected):
@@ -88,15 +89,31 @@ async def test_tool_output_contract_records_actual_strategy(app, observed):
             lambda request: httpx2.Response(
                 200,
                 headers={"Content-Type": "text/event-stream"},
-                text=tool_stream([("VerificationReport", report())]),
+                text=tool_stream(
+                    [
+                        (
+                            "VerificationReport",
+                            {**report(), "user_answer": "The source check passed."},
+                        )
+                    ]
+                ),
             )
         ),
     )
     async with factory.open(selected, callbacks=[observer]) as model:
+        if automatic:
+            model.metadata = {
+                **(model.metadata or {}),
+                "zeek_capabilities": {"native_schema": False, "forced_tools": False},
+            }
         result = await create_agent(
             model,
             response_format=AutoStrategy(VerificationReport.model_json_schema()),
-            middleware=[StructuredOutputFormat(VerificationReport, prefer_tool=True)],
+            middleware=[
+                StructuredOutputFormat(
+                    VerificationReport, prefer_tool=True, repair_locally=not automatic
+                )
+            ],
         ).ainvoke({"messages": [HumanMessage(content="Verify the change.")]})
     assert result["structured_response"]["status"] == "passed"
     context = await observer.contexts.get(session_id=run.session_id)
@@ -107,7 +124,7 @@ async def test_tool_output_contract_records_actual_strategy(app, observed):
         "schema_name": "VerificationReport",
         "strict": None,
         "tools_count": 1,
-        "tool_choice": "required",
+        "tool_choice": "auto" if automatic else "required",
         "observation_scope": "bound_model_parameters",
     }
     assert diagnostics["model_output_completion"]["tool_call_count"] == 1

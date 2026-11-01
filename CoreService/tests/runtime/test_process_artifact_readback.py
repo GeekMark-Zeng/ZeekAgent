@@ -12,15 +12,22 @@ from zeekagent.modules.storage.internal.application.process_records import outpu
 
 
 @pytest.mark.parametrize("repetitions", [600, 4000])
-async def test_default_artifact_pages_finish_short_logs_without_expanding_long_pages(
+async def test_default_artifact_pages_use_full_page_and_preserve_explicit_small_reads(
     app, running, tmp_path, repetitions
 ):
     process, _ = await launch(app, running, tmp_path, f"print('proof' * {repetitions}, end='')")
     completed = await app.state.processes.wait(process.id)
     arguments = {"artifact_id": completed.stdout_artifact_id}
     page = await read_artifact(app.state.artifacts, running.session_id, arguments)
-    assert page["text"] == "proof" * (repetitions if repetitions <= 3276 else 400)
-    assert page["next_offset"] == (None if repetitions <= 3276 else 2000)
+    text = "proof" * repetitions
+    assert page["text"] == text[:16384]
+    assert page["next_offset"] == (None if len(text) <= 16384 else 16384)
+    if page["next_offset"] is not None:
+        rest = await read_artifact(
+            app.state.artifacts, running.session_id, {**arguments, "offset": page["next_offset"]}
+        )
+        assert page["text"] + rest["text"] == text
+        assert rest["next_offset"] is None
     explicit = await read_artifact(
         app.state.artifacts, running.session_id, {**arguments, "max_chars": 1000}
     )

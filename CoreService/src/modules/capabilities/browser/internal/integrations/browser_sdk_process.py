@@ -186,7 +186,11 @@ class BrowserSdkExecutor:
                         if record["status"] == "error":
                             reason, error = (
                                 "error",
-                                f"{record['tool']} failed: {record['text']}"[:1600],
+                                (
+                                    f"Step {len(records) - 1}: {record['tool']} failed "
+                                    f"({record.get('requirement') or 'unlabelled check'}): "
+                                    f"{record['text']}"
+                                )[:1600],
                             )
                             if record["tool"] == "browser_verify_expression":
                                 error += (

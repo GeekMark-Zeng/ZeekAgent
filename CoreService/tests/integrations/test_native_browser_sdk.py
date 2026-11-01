@@ -394,6 +394,44 @@ async def test_sdk_failed_assertion_keeps_cause_and_does_not_run_later_actions(t
 
 
 @pytest.mark.parametrize(
+    "expected,passed",
+    [
+        ({"title": "SDK verification", "buttons": 1}, True),
+        ({"title": "SDK verification", "buttons": 2}, False),
+        ({"title": "SDK verification", "buttons": "1"}, False),
+    ],
+)
+async def test_sdk_explicit_expectation_keeps_actual_values_and_strict_failure(
+    tmp_path, expected, passed
+):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {
+                "tool": "browser_verify_expression",
+                "requirement": "One visible start control",
+                "arguments": {
+                    "function": "() => ({title:document.title,"
+                    "buttons:document.querySelectorAll('button').length})",
+                    "expected": expected,
+                },
+            },
+            {"tool": "browser_click", "arguments": {"target": "button"}},
+        ],
+    )
+    assert result.exit_code == (0 if passed else 1)
+    assert report["assertions"] == int(passed)
+    assert len(report["steps"]) == (3 if passed else 2)
+    if passed:
+        assert json.loads(report["steps"][1]["text"]) == expected
+    else:
+        assert "Step 1" in report["error"]
+        assert "One visible start control" in report["error"]
+        assert "buttons" in report["error"] and "actual" in report["error"]
+        assert report["steps"][-1]["status"] == "error"
+
+
+@pytest.mark.parametrize(
     "expression,passed",
     [("() => true", True), ("() => false", False), ("() => 1", False), ("() => 'task-4'", False)],
 )

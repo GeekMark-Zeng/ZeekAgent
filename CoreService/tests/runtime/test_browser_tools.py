@@ -14,6 +14,21 @@ from zeekagent.domain.browser_tools import BrowserScenario
 from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
     ProcessResult,
 )
+from zeekagent.modules.execution.api.tool_validation import tool_validation_message
+
+
+def test_browser_wrong_call_envelope_returns_a_complete_valid_example():
+    with pytest.raises(ValidationError) as failure:
+        BrowserScenario.model_validate(
+            {
+                "entry_path": "game/index.html",
+                "input_paths": ["game"],
+                "calls": [{"name": "browser_click", "target": "button#start"}],
+            }
+        )
+    feedback = tool_validation_message(failure.value)
+    assert '"tool":"browser_click","arguments":{"target":"button#start"}' in feedback
+    assert "No action" in feedback
 
 
 def test_browser_path_mismatch_identifies_input_field_and_shared_workspace_root():

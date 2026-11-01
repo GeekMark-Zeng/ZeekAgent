@@ -119,6 +119,14 @@ exports.perform = async function perform(
         return typeof result === "function" ? result() : result;
       }, args.function);
       if (tool === "browser_verify_expression") {
+        if (Object.hasOwn(args, "expected")) {
+          assert.deepStrictEqual(
+            value,
+            args.expected,
+            "The observed page value does not match the explicit expected value.",
+          );
+          break;
+        }
         assert.equal(
           typeof value,
           "boolean",

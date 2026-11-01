@@ -50,7 +50,22 @@ ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
 
 
 class BrowserCall(StrictModel):
-    tool: Annotated[str, Field(pattern=r"^browser_[a-z_]+$")]
+    tool: Annotated[str, Field(pattern=r"^browser_[a-z_]+$")] = Field(
+        description="Action name. Use the tool field, with action parameters inside arguments."
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def explicit_call_envelope(cls, value: Any) -> Any:
+        if isinstance(value, dict) and (
+            "tool" not in value or set(value) - {"tool", "arguments", "requirement"}
+        ):
+            raise ValueError(
+                'Each calls item uses {"tool":"browser_click","arguments":{"target":'
+                '"button#start"},"requirement":"Start the game"}. Put parameters inside '
+                "arguments; name/action are not tool aliases. No action was executed."
+            )
+        return value
 
     @field_validator("tool")
     @classmethod
@@ -104,7 +119,10 @@ class BrowserScenario(StrictModel):
         "all page dependencies. For entry_path='game/index.html', use ['game'] or its exact files. "
         "The browser cannot borrow missing files from the live workspace."
     )
-    calls: Annotated[list[BrowserCall], Field(max_length=128)] = Field(default_factory=list)
+    calls: Annotated[list[BrowserCall], Field(max_length=128)] = Field(
+        default_factory=list,
+        examples=[[{"tool": "browser_click", "arguments": {"target": "button#start"}}]],
+    )
     timeout_seconds: Annotated[int, Field(strict=True, ge=1, le=600)] = 120
 
     @field_validator("entry_path")

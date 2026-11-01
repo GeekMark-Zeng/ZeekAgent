@@ -134,12 +134,7 @@ async def read_artifact(
             "The offset exceeds total_chars; use the returned next_offset.",
             422,
         )
-    remaining = len(text) - request.offset
-    page_size = (
-        request.max_chars
-        if request.max_chars is not None
-        else (16384 if remaining <= 16384 else 2000)
-    )
+    page_size = request.max_chars if request.max_chars is not None else 16384
     end = min(len(text), request.offset + page_size)
     return {
         "artifact_id": artifact.id,

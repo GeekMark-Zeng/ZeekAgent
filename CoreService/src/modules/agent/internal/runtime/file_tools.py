@@ -269,8 +269,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             (
                 "read_artifact",
                 "Read UTF-8 text from an immutable artifact owned by this session. "
-                "Without max_chars, return the remaining text when it fits 16384 characters, "
-                "otherwise 2000 characters. Use offset and explicit max_chars for selected pages.",
+                "Without max_chars, return up to 16384 characters. Follow next_offset for the "
+                "rest; use explicit offset and max_chars for a smaller selected passage.",
                 ReadArtifactInput,
             ),
             (

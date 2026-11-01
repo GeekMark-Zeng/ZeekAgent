@@ -23,6 +23,7 @@ class ReadPage:
     total: int
     identity: str
     text: str
+    artifact: bool = False
 
 
 def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
@@ -43,7 +44,7 @@ def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
             )
         if (
             not isinstance(message, ToolMessage)
-            or calls.get(message.tool_call_id) != "read_file"
+            or calls.get(message.tool_call_id) not in {"read_file", "read_artifact"}
             or message.status != "success"
             or not isinstance(message.content, str)
             or "zeek_tool_preview" in message.additional_kwargs
@@ -53,27 +54,38 @@ def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
             data = json.loads(message.content)
         except ValueError:
             continue
+        artifact = calls[message.tool_call_id] == "read_artifact"
+        path_key = "artifact_id" if artifact else "path"
         if not isinstance(data, dict) or not all(
-            isinstance(data.get(key), str) for key in ("path", "digest", "text")
+            isinstance(data.get(key), str) for key in (path_key, "digest", "text")
         ):
             continue
-        start, total = data.get("start_line"), data.get("total_lines")
-        if type(start) is not int or type(total) is not int or start < 1 or total < 0:
+        start = data.get("offset" if artifact else "start_line")
+        total = data.get("total_chars" if artifact else "total_lines")
+        if (
+            type(start) is not int
+            or type(total) is not int
+            or start < int(not artifact)
+            or total < 0
+        ):
             continue
-        end = start + len(data["text"].splitlines()) - 1
+        end = start + (len(data["text"]) if artifact else len(data["text"].splitlines()) - 1)
         if end > total or not data["digest"].startswith("sha256:"):
+            continue
+        if artifact and data.get("next_offset", True) != (end if end < total else None):
             continue
         pages.append(
             ReadPage(
                 index,
                 message.tool_call_id,
-                data["path"],
+                data[path_key],
                 data["digest"],
                 start,
                 end,
                 total,
                 content_digest(message.content),
                 data["text"],
+                artifact,
             )
         )
     return pages
@@ -81,9 +93,9 @@ def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
 
 def retained_read_pages(pages: list[ReadPage]) -> dict[int, ReadPage]:
     """A reference must retain the exact page bytes in a covering page of this request."""
-    groups: dict[tuple[str, str], list[ReadPage]] = defaultdict(list)
+    groups: dict[tuple[bool, str, str, int], list[ReadPage]] = defaultdict(list)
     for page in pages:
-        groups[(page.path, page.digest)].append(page)
+        groups[(page.artifact, page.path, page.digest, page.total)].append(page)
     result = {}
     for candidates in groups.values():
         anchors: list[ReadPage] = []
@@ -96,10 +108,14 @@ def retained_read_pages(pages: list[ReadPage]) -> dict[int, ReadPage]:
                     for item in anchors
                     if item.start <= page.start
                     and item.end >= page.end
-                    and "".join(
-                        item.text.splitlines(keepends=True)[
-                            page.start - item.start : page.end - item.start + 1
-                        ]
+                    and (
+                        item.text[page.start - item.start : page.end - item.start]
+                        if page.artifact
+                        else "".join(
+                            item.text.splitlines(keepends=True)[
+                                page.start - item.start : page.end - item.start + 1
+                            ]
+                        )
                     )
                     == page.text
                 ),
@@ -132,9 +148,12 @@ class ReviewReadContext(AgentMiddleware[AgentState[Any], Any]):
                 continue
             reference = canonical_json(
                 {
-                    "path": page.path,
+                    **(
+                        {"artifact_id": page.path, "offset": page.start, "end_offset": page.end}
+                        if page.artifact
+                        else {"path": page.path, "lines": [page.start, page.end]}
+                    ),
                     "digest": page.digest,
-                    "lines": [page.start, page.end],
                     "retained_read_tool_call_id": anchor.call_id,
                 }
             )
@@ -145,7 +164,7 @@ class ReviewReadContext(AgentMiddleware[AgentState[Any], Any]):
                 saved += reduction
                 projected[page.index] = original_message.model_copy(update={"content": reference})
         notice = (
-            "Identical read pages reference retained_read_tool_call_id: the complete data "
+            "Identical file or artifact pages reference retained_read_tool_call_id: complete data "
             "remains in that tool result in this request. This is not a new observation or a "
             "passing conclusion. Reuse those bytes; inspect missing evidence normally."
         )
