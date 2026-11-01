@@ -80,11 +80,13 @@
     "properties": {
       "startTarget": {
         "type": "string",
-        "minLength": 1
+        "minLength": 1,
+        "description": "Observed unique CSS or role selector for the drag source."
       },
       "endTarget": {
         "type": "string",
-        "minLength": 1
+        "minLength": 1,
+        "description": "Observed drop target. A visible point is used; this does not mean append, before or after."
       }
     },
     "required": ["startTarget", "endTarget"],

@@ -19,6 +19,8 @@ reviewed: 2026-11-01
 
 可见性优先使用 `browser_verify_element_visible`／`browser_verify_element_hidden`，参数为实际观察到的 `target`。后者通过真实渲染器确认元素不可见或已移除，而不是只检查 `hidden` 属性，或猜测 computed style 的 `display`／`visibility` 文本。`display:none` 的元素仍可能有 `visibility:visible`，这不表示它被绘制。CSS 将 `[hidden]` 元素重新显示时，隐藏断言必须失败；普通样式值观察也不会被记为通过断言。
 
+`browser_drag` 的 `startTarget`／`endTarget` 是实际观察到的选择器，SDK 使用终点元素的一个可见位置，并不表示“追加到该列末尾”或“放在该卡片之前”。验证精确插入顺序时，应先核对落位区域及几何信息，再用 `browser_mouse_drag_xy` 或分步指针动作选择明确落点。预期顺序必须对应真实落点；没有顺序变化要求的点击／取消回归也不能凭猜测加入整列排序预期。工具执行、权限及断言规则不因这项说明改变。
+
 ## 控制链路
 
 ### 已有场景的局部参数修订
