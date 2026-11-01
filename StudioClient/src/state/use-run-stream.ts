@@ -51,6 +51,19 @@ export function useRunStream(runId: string) {
               (previousRun.status !== "running" ||
                 (event.event.generation !== undefined &&
                   event.event.generation !== previousRun.generation));
+            const snapshot = projection.snapshot();
+            const restartedInvocation =
+              type === "attempt.started" &&
+              event.event.payload.kind === "graph" &&
+              snapshot.run.status === "running" &&
+              event.event.generation === snapshot.run.generation &&
+              snapshot.invocations.some(
+                (invocation) =>
+                  invocation.id === event.event.invocation_id &&
+                  ["cancelled", "failed", "paused"].includes(
+                    text(invocation.status),
+                  ),
+              );
             if (
               ["run.status", "run.finished"].includes(type) &&
               ["paused", "failed"].includes(text(event.event.payload.status)) &&
@@ -107,6 +120,7 @@ export function useRunStream(runId: string) {
               type.startsWith("subagent.") ||
               type === "run.finished" ||
               type === "recovery.required" ||
+              restartedInvocation ||
               (type === "run.status" &&
                 (event.event.payload.status !== "running" || resumed))
             )

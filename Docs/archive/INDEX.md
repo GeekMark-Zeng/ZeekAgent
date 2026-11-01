@@ -221,7 +221,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-02 | 402b9affb3e0 |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-02 | 62ddcea8c10c |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service
@@ -389,7 +389,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 |---|---|---|---|
 | [会话活动精简与思考轨迹验收](verification/studio-client/activity-and-thinking-2026-10-31.md) | historical | 2026-10-31 | 0bb89811a644 |
 | [回答间活动组与真实交付行数验收](verification/studio-client/activity-groups-and-line-stats-2026-10-28.md) | historical | 2026-10-28 | ec3bdbfcd0ae |
-| [活动动效、取消恢复与单次输出配置复验](verification/studio-client/activity-recovery-and-output-2026-11-02.md) | historical | 2026-11-02 | d034102ed2a6 |
+| [活动动效、取消恢复与单次输出配置复验](verification/studio-client/activity-recovery-and-output-2026-11-02.md) | historical | 2026-11-02 | dfe1d85776fb |
 | [MCP 浏览器与完整交付优化验收](verification/studio-client/browser-mcp-2026-10-24.md) | historical | 2026-10-24 | 8e8718d5400c |
 | [变更文件树、事件更新与窗口布局验收](verification/studio-client/change-tree-and-window-chrome-2026-10-26.md) | historical | 2026-10-26 | 11e6edb8aa2e |
 | [双来源变更页验收](verification/studio-client/change-views-2026-10-25.md) | historical | 2026-10-25 | d776b99f56d6 |

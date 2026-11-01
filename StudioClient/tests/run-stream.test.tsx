@@ -215,3 +215,76 @@ it("refreshes cancelled invocations on resume without refreshing each running he
     path: { run_id: "run" },
   });
 });
+
+it("refreshes a resumed invocation after execution reopens it", async () => {
+  const context = clientContext();
+  const previous = {
+    id: "main",
+    run_id: "run",
+    generation: 1,
+    status: "cancelled",
+    version: 2,
+  };
+  const current = { ...previous, status: "running", version: 3 };
+  const list = vi
+    .spyOn(context.api, "list")
+    .mockResolvedValueOnce([previous])
+    .mockResolvedValue([current]);
+  let onEvent!: (event: BridgeEvent) => void;
+  bridge.subscribe.mockImplementation((_scope, callback) => {
+    onEvent = callback;
+    return () => {};
+  });
+  bridge.request.mockImplementation(async (operation) => ({
+    status: 200,
+    headers: {},
+    data:
+      operation === "getRun"
+        ? { id: "run", status: "running", version: 3, generation: 1 }
+        : {
+            run: { id: "run", status: "cancelled", version: 2, generation: 1 },
+            invocations: [previous],
+            snapshot_version: 10,
+            snapshot_cursor: "snapshot",
+          },
+  }));
+  const { result } = renderHook(() => useRunStream("run"), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <ClientTestContext value={context}>{children}</ClientTestContext>
+    ),
+  });
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  const event = (
+    sequence: number,
+    type: string,
+    payload: Record<string, unknown>,
+  ): BridgeEvent => ({
+    type: "stream_event",
+    subscription_id: "stream",
+    cursor: String(sequence),
+    event: {
+      event_id: `event-${sequence}`,
+      sequence,
+      type,
+      timestamp: "",
+      run_id: "run",
+      invocation_id: type === "attempt.started" ? "main" : undefined,
+      generation: 1,
+      payload,
+    },
+  });
+  act(() =>
+    onEvent(event(11, "run.status", { status: "running", version: 3 })),
+  );
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+  act(() =>
+    onEvent(event(12, "attempt.started", { kind: "graph", status: "running" })),
+  );
+  await waitFor(() =>
+    expect(result.current.invocations[0]).toMatchObject(current),
+  );
+  act(() =>
+    onEvent(event(13, "run.status", { status: "running", version: 4 })),
+  );
+  expect(list).toHaveBeenCalledTimes(2);
+});
