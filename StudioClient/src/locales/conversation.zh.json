@@ -243,6 +243,7 @@
   "Run activity": "\u8fd0\u884c\u72b6\u6001",
   "Running...": "\u8fd0\u884c\u4e2d...",
   "Waiting for model response...": "\u7b49\u5f85\u6a21\u578b\u54cd\u5e94...",
+  "Waiting for sub-agents...": "\u7b49\u5f85\u5b50 Agent...",
   "Service request timed out, retrying ({current}/{max})": "\u670d\u52a1\u8bf7\u6c42\u8d85\u65f6\uff0c\u6b63\u5728\u91cd\u8bd5({current}/{max})",
   "Service request failed, retrying ({current}/{max})": "\u670d\u52a1\u8bf7\u6c42\u5931\u8d25\uff0c\u6b63\u5728\u91cd\u8bd5({current}/{max})",
   "Network connection failed, retrying ({current}/{max})": "\u7f51\u7edc\u8fde\u63a5\u5931\u8d25\uff0c\u6b63\u5728\u91cd\u8bd5({current}/{max})",

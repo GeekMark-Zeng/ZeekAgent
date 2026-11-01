@@ -49,10 +49,10 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-10-31 | 200e46a94180 |
-| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-01 | bdb7a9f3c759 |
+| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-10-31 | c90deb724594 |
+| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-01 | 8afa6329d6e3 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-31 | a15aa92bf3d1 |
-| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-11-01 | dc2aa782dbab |
+| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-11-01 | 8f21307dcda8 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-31 | 29681a1a8ae4 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-28 | f2bb36a2e6ef |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 220510276382 |
@@ -60,7 +60,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-31 | d0377365a77a |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-31 | 97368d146cb0 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-01 | 0c3cd11d0d87 |
-| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-11-01 | 30123284c491 |
+| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-11-01 | 40a9a7e8a8df |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-28 | 4e0de6a37c7a |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-10-31 | be65eb3f28f7 |
 | [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-11-01 | 6dbe18cbf793 |
@@ -70,7 +70,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-31 | b1b6cf1c6e77 |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-10-31 | 66f683f06905 |
 | [自动任务归属与极低置信度确认](implementation/core-service/task-relationship-routing.md) | current | 2026-10-31 | 2e14dde0927e |
-| [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-10-31 | a1fe09b28198 |
+| [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-10-31 | 35d3efaa53ea |
 | [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-10-31 | ce9bbbec9286 |
 | [工作区目录状态与重新关联](implementation/core-service/workspace-availability.md) | current | 2026-10-31 | 68bad6dc56fc |
 
@@ -80,7 +80,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-10-31 | d1a1718e1836 |
-| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-01 | d6e3f8f231d1 |
+| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-01 | dd163e0e2401 |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-01 | 07502c98cfa2 |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |

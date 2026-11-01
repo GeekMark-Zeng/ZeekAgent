@@ -13,6 +13,7 @@ export function useRunActivity({
   streamState,
   invocationId = "",
   activeTools = [],
+  tasks = [],
 }: {
   run: RecordValue;
   messages: RecordValue[];
@@ -20,6 +21,7 @@ export function useRunActivity({
   streamState?: string;
   invocationId?: string;
   activeTools?: ServiceEvent[];
+  tasks?: RecordValue[];
 }): LiveActivity | undefined {
   const t = useTranslation();
   const { connected } = useClient();
@@ -112,6 +114,18 @@ export function useRunActivity({
     Number.isInteger(activity.max_retries) &&
     Number(activity.retry_attempt) > 0 &&
     Number(activity.retry_attempt) <= Number(activity.max_retries);
+  const awaitingChildren =
+    !invocationId &&
+    !activity &&
+    (run.awaiting_children === true ||
+      (phase?.phase === "verify" &&
+        tasks.some(
+          (task) =>
+            task.run_id === run.id &&
+            task.generation === run.generation &&
+            task.managed_by === "verification" &&
+            ["queued", "running"].includes(text(task.status)),
+        )));
   if (
     !recovering &&
     !disconnected &&
@@ -129,15 +143,17 @@ export function useRunActivity({
           ? "Queued for execution..."
           : activity?.state === "waiting"
             ? "Waiting for model response..."
-            : hasOutput
-              ? "Running..."
-              : phase?.phase === "intent"
-                ? "Analyzing task requirements..."
-                : phase?.phase === "context"
-                  ? "Preparing task context..."
-                  : phase?.phase === "execute"
-                    ? "Preparing the first execution step..."
-                    : "Preparing task...";
+            : awaitingChildren
+              ? "Waiting for sub-agents..."
+              : hasOutput
+                ? "Running..."
+                : phase?.phase === "intent"
+                  ? "Analyzing task requirements..."
+                  : phase?.phase === "context"
+                    ? "Preparing task context..."
+                    : phase?.phase === "execute"
+                      ? "Preparing the first execution step..."
+                      : "Preparing task...";
   const ownerId =
     invocationId ||
     text(activity?.invocation_id) ||

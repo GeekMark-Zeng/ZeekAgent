@@ -76,6 +76,7 @@ export function ConversationTranscript({
     streamState,
     invocationId: selected,
     activeTools,
+    tasks,
   });
   return (
     <div className="conversation-transcript">

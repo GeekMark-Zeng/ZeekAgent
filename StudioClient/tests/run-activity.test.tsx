@@ -98,6 +98,105 @@ it("displays the actual timeout retry numerator and maximum", () => {
   expect(request).not.toHaveBeenCalled();
 });
 
+it.each(["checkpoint", "verification"])(
+  "shows child waiting from the actual %s boundary, then clears it",
+  (boundary) => {
+    localStorage.setItem(
+      "zeek-studio-appearance",
+      JSON.stringify({ language: "en" }),
+    );
+    const client = clientContext();
+    const waitingRun =
+      boundary === "checkpoint"
+        ? { ...run, awaiting_children: true }
+        : {
+            ...run,
+            phases: [{ phase: "verify", generation: 1, status: "started" }],
+          };
+    const tasks = [
+      {
+        id: "task",
+        run_id: "run",
+        generation: 1,
+        status: "running",
+        managed_by: "verification",
+      },
+    ];
+    const ui = (current: RecordValue, selected = "") => (
+      <PreferencesProvider>
+        <ClientTestContext value={client}>
+          <ActivityTranscript
+            run={current}
+            messages={[answer]}
+            invocations={owners}
+            tasks={tasks}
+            invocationId={selected}
+            streamState="live"
+          />
+        </ClientTestContext>
+      </PreferencesProvider>
+    );
+    const view = render(ui(waitingRun));
+    expect(screen.getByRole("status").textContent).toBe(
+      "Waiting for sub-agents...",
+    );
+    view.rerender(ui(run));
+    expect(screen.getByRole("status").textContent).toBe("Running...");
+    view.rerender(ui(waitingRun, "child"));
+    expect(screen.queryByText("Waiting for sub-agents...")).toBeNull();
+    view.rerender(ui({ ...waitingRun, status: "succeeded" }));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  {
+    run_id: "old",
+    generation: 1,
+    status: "running",
+    managed_by: "verification",
+  },
+  {
+    run_id: "run",
+    generation: 0,
+    status: "running",
+    managed_by: "verification",
+  },
+  {
+    run_id: "run",
+    generation: 1,
+    status: "succeeded",
+    managed_by: "verification",
+  },
+  { run_id: "run", generation: 1, status: "running", managed_by: "agent" },
+])(
+  "does not infer child waiting from unrelated or settled work: %j",
+  (task) => {
+    localStorage.setItem(
+      "zeek-studio-appearance",
+      JSON.stringify({ language: "en" }),
+    );
+    render(
+      <PreferencesProvider>
+        <ClientTestContext value={clientContext()}>
+          <ActivityTranscript
+            run={{
+              ...run,
+              phases: [{ phase: "verify", generation: 1, status: "started" }],
+            }}
+            messages={[answer]}
+            invocations={owners}
+            tasks={[task]}
+            streamState="live"
+          />
+        </ClientTestContext>
+      </PreferencesProvider>,
+    );
+    expect(screen.queryByText("Waiting for sub-agents...")).toBeNull();
+  },
+);
+
 it("renders the requested Chinese timeout message", () => {
   setup(
     { state: "retrying", reason: "timeout", retry_attempt: 1, max_retries: 3 },

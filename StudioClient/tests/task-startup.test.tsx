@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { ConversationTimeline } from "../src/features/conversation/ConversationTimeline";
+import { ConversationTranscript } from "../src/features/conversation/ConversationTranscript";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import type { RecordValue } from "../src/state/records";
@@ -39,11 +39,12 @@ function setup(
   ) => (
     <PreferencesProvider>
       <ClientTestContext value={client}>
-        <ConversationTimeline
+        <ConversationTranscript
           run={{ ...base, ...nextRun }}
           messages={rows}
-          invocations={{ main: owner }}
+          invocations={[owner]}
           session={{}}
+          onRun={vi.fn()}
           activeTools={[]}
           streamState={connection}
         />
