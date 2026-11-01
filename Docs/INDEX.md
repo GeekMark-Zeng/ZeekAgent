@@ -70,7 +70,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-31 | b1b6cf1c6e77 |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-10-31 | 66f683f06905 |
 | [自动任务归属与极低置信度确认](implementation/core-service/task-relationship-routing.md) | current | 2026-10-31 | 2e14dde0927e |
-| [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-11-02 | 8b5423673d11 |
+| [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-11-02 | a44a3a95283f |
 | [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-10-31 | ce9bbbec9286 |
 | [工作区目录状态与重新关联](implementation/core-service/workspace-availability.md) | current | 2026-10-31 | 68bad6dc56fc |
 

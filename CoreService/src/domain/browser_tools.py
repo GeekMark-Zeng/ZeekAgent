@@ -1,5 +1,6 @@
 """Small scenario contracts for controlled SDK browser actions."""
 
+from difflib import get_close_matches
 from pathlib import PureWindowsPath
 from typing import Annotated, Any, Literal, Self
 from urllib.parse import quote
@@ -81,8 +82,14 @@ class BrowserCall(StrictModel):
     @classmethod
     def admitted_tool(cls, value: str) -> str:
         if value not in ALLOWED_TOOLS:
+            matches = get_close_matches(value, sorted(ALLOWED_TOOLS), n=3, cutoff=0.6)
+            hint = (
+                "Closest admitted actions: " + ", ".join(matches) + ". "
+                if matches
+                else "Use the action names documented by run_browser. "
+            )
             raise ValueError(
-                "Use an admitted browser observation/action: " + ", ".join(sorted(ALLOWED_TOOLS))
+                "Unknown browser action. " + hint + "No action was executed."
             )
         return value
 

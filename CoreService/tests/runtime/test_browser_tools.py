@@ -1,6 +1,7 @@
 """Browser scenarios preserve normal permissions, immutable receipts and replay identity."""
 
 import json
+import re
 import sys
 
 import pytest
@@ -10,7 +11,7 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows
 from tests.runtime.test_file_tools import install_transport, workspace_session
-from zeekagent.domain.browser_tools import BrowserScenario
+from zeekagent.domain.browser_tools import ALLOWED_TOOLS, BrowserScenario
 from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
     ProcessResult,
 )
@@ -28,6 +29,38 @@ def test_browser_wrong_call_envelope_returns_a_complete_valid_example():
         )
     feedback = tool_validation_message(failure.value)
     assert '"tool":"browser_click","arguments":{"target":"button#start"}' in feedback
+    assert "No action" in feedback
+
+
+def test_unknown_browser_action_feedback_suggests_only_a_few_admitted_names():
+    with pytest.raises(ValidationError) as failure:
+        BrowserScenario.model_validate(
+            {
+                "entry_path": "game/index.html",
+                "input_paths": ["game"],
+                "calls": [{"tool": "browser_pres_key", "arguments": {"key": "Enter"}}],
+            }
+        )
+    feedback = tool_validation_message(failure.value)
+    suggestions = set(re.findall(r"browser_[a-z_]+", feedback))
+    assert "browser_press_key" in suggestions
+    assert 1 <= len(suggestions) <= 3
+    assert suggestions <= ALLOWED_TOOLS
+    assert "No action" in feedback
+
+
+def test_unknown_browser_action_without_a_close_match_does_not_dump_the_catalog():
+    with pytest.raises(ValidationError) as failure:
+        BrowserScenario.model_validate(
+            {
+                "entry_path": "game/index.html",
+                "input_paths": ["game"],
+                "calls": [{"tool": "browser_" + "z" * 80, "arguments": {}}],
+            }
+        )
+    feedback = tool_validation_message(failure.value)
+    assert "run_browser" in feedback
+    assert not any(name in feedback for name in ALLOWED_TOOLS)
     assert "No action" in feedback
 
 
