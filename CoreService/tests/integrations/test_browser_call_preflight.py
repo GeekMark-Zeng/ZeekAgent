@@ -15,6 +15,8 @@ from zeekagent.modules.capabilities.browser.internal.integrations import browser
         ("browser_evaluate", {"function": "() => 1", "expected": 1}, "Declared fields"),
         ("browser_press_key", {"keys": ["Enter"]}, "key"),
         ("browser_resize", {"width": "390", "height": 844}, "width"),
+        ("browser_press_keys", {"keys": []}, "keys"),
+        ("browser_press_keys", {"keys": "ArrowRight"}, "keys"),
     ],
 )
 def test_invalid_later_action_reports_its_path_before_runtime_preparation(

@@ -115,6 +115,58 @@ async def execute(
 
 
 @pytest.mark.parametrize("engine", ["webview2", "webkit"])
+async def test_key_sequence_delivers_ordered_trusted_down_and_up_events(tmp_path, engine):
+    html = (
+        "<!doctype html><title>Native key sequence</title><body><p>Ready</p><script>"
+        "window.events=[];window.trusted=true;"
+        "for(const type of ['keydown','keyup'])document.addEventListener(type,e=>{"
+        "window.events.push(type+':'+e.key);window.trusted=window.trusted&&e.isTrusted;});"
+        "</script></body>"
+    )
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_press_keys", "arguments": {"keys": ["ArrowRight", "ArrowDown", "z"]}},
+            {
+                "tool": "browser_verify_expression",
+                "arguments": {
+                    "function": "() => ({events:window.events,trusted:window.trusted})",
+                    "expected": {
+                        "events": [
+                            "keydown:ArrowRight", "keyup:ArrowRight",
+                            "keydown:ArrowDown", "keyup:ArrowDown", "keydown:z", "keyup:z",
+                        ],
+                        "trusted": True,
+                    },
+                },
+                "requirement": (
+                    "Every requested key arrives in order as native input and is released"
+                ),
+            },
+        ],
+        engine=engine,
+        html=html,
+    )
+    assert result.exit_code == 0, report
+    assert report["assertions"] == 1
+
+
+async def test_failed_key_sequence_preserves_the_completed_prefix_without_running_assertions(
+    tmp_path,
+):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_press_keys", "arguments": {"keys": ["K", "NotAKnownBrowserKey"]}},
+            {"tool": "browser_verify_expression", "arguments": {"function": "() => true"}},
+        ],
+    )
+    assert result.exit_code != 0
+    assert "stopped after 1 of 2 presses" in report["error"]
+    assert report["assertions"] == 0
+
+
+@pytest.mark.parametrize("engine", ["webview2", "webkit"])
 async def test_sdk_delivers_first_keyboard_input_without_a_pointer_warmup(tmp_path, engine):
     result, report, _ = await execute(
         tmp_path,

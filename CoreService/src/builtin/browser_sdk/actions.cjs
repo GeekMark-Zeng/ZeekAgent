@@ -57,8 +57,22 @@ exports.perform = async function perform(
       if (args.submit) await locator(args.target).press("Enter");
       break;
     case "browser_press_key":
-      await page.keyboard.press(args.key);
+    case "browser_press_keys": {
+      const keys = tool === "browser_press_keys" ? args.keys : [args.key];
+      for (let keyIndex = 0; keyIndex < keys.length; keyIndex += 1) {
+        try {
+          await page.keyboard.press(keys[keyIndex]);
+        } catch (error) {
+          if (tool === "browser_press_key") throw error;
+          throw new Error(
+            `Native key sequence stopped after ${keyIndex} of ${keys.length} presses: ${error.message}`,
+            { cause: error },
+          );
+        }
+      }
+      if (tool === "browser_press_keys") value = { keys_pressed: keys };
       break;
+    }
     case "browser_select_option":
       await locator(args.target).selectOption(args.values);
       break;

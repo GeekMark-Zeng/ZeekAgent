@@ -30,6 +30,7 @@ ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
         "browser_fill_form",
         "browser_type",
         "browser_press_key",
+        "browser_press_keys",
         "browser_select_option",
         "browser_mouse_click_xy",
         "browser_mouse_drag_xy",
@@ -175,12 +176,24 @@ class BrowserScenario(StrictModel):
     @model_validator(mode="after")
     def fixed_entry_actions(self) -> Self:
         entry_url = ORIGIN + "/" + quote(self.entry_path, safe="/")
+        expanded_actions = 0
         for index, call in enumerate(self.calls):
+            keys = call.arguments.get("keys")
+            expanded_actions += (
+                len(keys)
+                if call.tool == "browser_press_keys" and isinstance(keys, list)
+                else 1
+            )
             if call.tool == "browser_navigate" and call.arguments.get("url") != entry_url:
                 raise ValueError(
                     f"calls[{index}].arguments.url must reopen this scenario's fixed entry: "
                     + entry_url
                 )
+        if expanded_actions > 128:
+            raise ValueError(
+                "A scenario supports at most 128 expanded actions; every key in "
+                "browser_press_keys counts as one action. Split independent checks."
+            )
         if len(self.model_dump_json().encode()) > 24000:
             raise ValueError(
                 "Split this browser scenario into smaller independently meaningful checks."

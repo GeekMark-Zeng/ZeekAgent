@@ -155,6 +155,20 @@
     "required": ["key"],
     "additionalProperties": false
   },
+  "browser_press_keys": {
+    "type": "object",
+    "description": "Native taps in order, releasing each key. Observe asynchronous transitions between batches.",
+    "properties": {
+      "keys": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "minItems": 1,
+        "maxItems": 128
+      }
+    },
+    "required": ["keys"],
+    "additionalProperties": false
+  },
   "browser_select_option": {
     "type": "object",
     "properties": {

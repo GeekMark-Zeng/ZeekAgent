@@ -295,6 +295,18 @@ def test_browser_scenario_still_rejects_unbounded_action_batches():
         )
 
 
+def test_key_sequences_retain_the_expanded_action_limit():
+    request = {
+        "entry_path": "index.html",
+        "input_paths": ["index.html"],
+        "calls": [{"tool": "browser_press_keys", "arguments": {"keys": ["ArrowRight"] * 128}}],
+    }
+    assert len(BrowserScenario.model_validate(request).calls) == 1
+    request["calls"].append({"tool": "browser_snapshot", "arguments": {}})
+    with pytest.raises(ValidationError, match="128"):
+        BrowserScenario.model_validate(request)
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows native browser boundary")
 async def test_missing_entry_in_a_directory_scope_rejects_before_browser_preparation(
     execution, tmp_path, monkeypatch
