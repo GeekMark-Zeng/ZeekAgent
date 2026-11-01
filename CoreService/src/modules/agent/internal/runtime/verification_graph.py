@@ -252,11 +252,11 @@ def build_verification_graph(
         status = (
             "unstable"
             if unstable or obligations_changed
+            else "failed"
+            if any(item["report"]["status"] == "failed" for item in reports.values())
             else "blocked"
             if any(item["report"]["status"] == "blocked" for item in reports.values())
             or any(check["name"] not in reports for check in checks)
-            else "failed"
-            if any(item["report"]["status"] == "failed" for item in reports.values())
             else "completed"
         )
         updated: VerificationState = {

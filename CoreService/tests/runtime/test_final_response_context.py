@@ -6,6 +6,7 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from zeekagent.modules.context.internal.runtime.final_response_context import FinalResponseContext
+from zeekagent.modules.execution.api.task_errors import TaskModelFailure
 
 
 async def test_late_refinement_does_not_erase_the_current_runs_original_delivery():
@@ -162,3 +163,94 @@ async def test_finalization_keeps_real_user_as_user_and_conclusions_as_service_d
         ),
         handler,
     )
+
+
+PROTOCOL_REPLY = '<tool_call>{"name":"run_browser","arguments":{"calls":[]}}</tool_call>'
+
+
+async def test_protocol_only_handoff_is_not_a_recorded_delivery_conclusion():
+    user = HumanMessage(content="Deliver the board and state remaining limitations.")
+    handoff = AIMessage(content=PROTOCOL_REPLY)
+    kickoff = HumanMessage(
+        content="Summarize the recorded outcome without new actions.",
+        additional_kwargs={"zeek_runtime_context": "final_response"},
+    )
+
+    async def handler(request):
+        assert PROTOCOL_REPLY not in str(request.messages)
+        assert "<tool_call>" not in request.system_message.text
+        assert user in request.messages
+        return ModelResponse(result=[AIMessage(content="Saved; visual review remains unverified.")])
+
+    await FinalResponseContext().awrap_model_call(
+        ModelRequest(model=FakeListChatModel(responses=[]), messages=[user, handoff, kickoff]),
+        handler,
+    )
+
+
+async def test_protocol_text_is_corrected_as_prose_without_executing_its_tool():
+    user = HumanMessage(content="Deliver the board; preserve files and state failed checks.")
+    original = [user, AIMessage(content="The drag check still fails.")]
+    calls = 0
+
+    async def handler(request):
+        nonlocal calls
+        calls += 1
+        assert not request.tools
+        assert user in request.messages
+        if calls == 1:
+            return ModelResponse(result=[AIMessage(content=PROTOCOL_REPLY)])
+        assert calls == 2
+        assert "not executed" in request.messages[-1].text
+        assert "language" in request.messages[-1].text
+        return ModelResponse(
+            result=[AIMessage(content="The board is saved; drag verification failed.")]
+        )
+
+    result = await FinalResponseContext().awrap_model_call(
+        ModelRequest(model=FakeListChatModel(responses=[]), messages=original), handler
+    )
+    assert calls == 2
+    assert result.result[-1].text == "The board is saved; drag verification failed."
+    assert original[1].text == "The drag check still fails."
+    assert len(original) == 2
+
+
+async def test_protocol_reply_correction_is_bounded_and_preserves_progress():
+    calls = 0
+
+    async def handler(request):
+        nonlocal calls
+        calls += 1
+        assert not request.tools
+        return ModelResponse(result=[AIMessage(content=PROTOCOL_REPLY)])
+
+    with pytest.raises(TaskModelFailure) as caught:
+        await FinalResponseContext().awrap_model_call(
+            ModelRequest(
+                model=FakeListChatModel(responses=[]), messages=[HumanMessage(content="Deliver.")]
+            ),
+            handler,
+        )
+    assert calls == 3
+    assert caught.value.diagnostic.code == "model_reply_invalid"
+    assert caught.value.diagnostic.details["recovery"] == "resume_same_task"
+
+
+async def test_quoted_protocol_example_remains_a_valid_explanation():
+    answer = "A protocol example:\n```xml\n" + PROTOCOL_REPLY + "\n```"
+    calls = 0
+
+    async def handler(request):
+        nonlocal calls
+        calls += 1
+        return ModelResponse(result=[AIMessage(content=answer)])
+
+    result = await FinalResponseContext().awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[]), messages=[HumanMessage(content="Explain XML.")]
+        ),
+        handler,
+    )
+    assert result.result[-1].text == answer
+    assert calls == 1

@@ -153,6 +153,73 @@ async def test_repair_reruns_only_failed_or_affected_checks():
     assert backend.calls == ["tests", "review", "tests"]
 
 
+@pytest.mark.parametrize("with_findings", [True, False])
+async def test_failed_items_are_repaired_before_recovering_a_mixed_environment_blocker(
+    with_findings,
+):
+    async def check(backend, selected, state):
+        return {
+            **report("blocked"),
+            "findings": ["The rendered order differs from the drop marker."]
+            if not backend.repairs and with_findings
+            else [],
+            "acceptance_items": [
+                {
+                    "requirement": "The drop position matches its marker.",
+                    "status": "failed" if not backend.repairs else "passed",
+                    "evidence": "Observed actual order on the current snapshot.",
+                    "dependency_paths": ["app.py"],
+                    "process_ids": [],
+                },
+                {
+                    "requirement": "Review visual composition from rendered pixels.",
+                    "status": "blocked",
+                    "evidence": "The current model cannot inspect images.",
+                    "dependency_paths": ["app.py"],
+                    "process_ids": [],
+                },
+            ],
+        }
+
+    backend = Backend(check)
+    recovered = []
+
+    async def recover(state):
+        recovered.append(state["snapshot"]["digest"])
+        return []
+
+    backend.recover = recover
+    result = await execute(backend, [("acceptance", "review")])
+    assert backend.repairs == 1
+    assert len(recovered) == 1
+    assert backend.calls == ["acceptance"] * 3
+    assert result["status"] == "incomplete"
+    items = result["reports"]["acceptance"]["report"]["acceptance_items"]
+    assert [item["status"] for item in items] == ["passed", "blocked"]
+
+
+async def test_failed_check_is_repaired_before_a_separate_environment_only_check():
+    async def check(backend, selected, state):
+        if selected.name == "code":
+            return report("failed" if not backend.repairs else "passed")
+        return report("blocked", dependencies=["other.py"])
+
+    backend = Backend(check)
+    recovered = []
+
+    async def recover(state):
+        recovered.append(state["snapshot"]["digest"])
+        return []
+
+    backend.recover = recover
+    result = await execute(backend, [("code", "review"), ("visual", "review")])
+    assert backend.repairs == 1
+    assert len(recovered) == 1
+    assert result["status"] == "incomplete"
+    assert result["reports"]["code"]["report"]["status"] == "passed"
+    assert result["reports"]["visual"]["report"]["status"] == "blocked"
+
+
 async def test_fourth_failed_verification_returns_limits_without_a_fourth_automatic_repair():
     async def check(backend, selected, state):
         return report("failed")

@@ -8,6 +8,10 @@ from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResp
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from zeekagent.modules.context.internal.runtime.context_partition import runtime_context
+from zeekagent.modules.execution.api.tool_argument_recovery import (
+    is_protocol_reply,
+    recover_tool_arguments,
+)
 
 
 class FinalResponseContext(AgentMiddleware[Any, Any]):
@@ -28,6 +32,7 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
             if isinstance(message, AIMessage)
             and not message.tool_calls
             and not message.invalid_tool_calls
+            and not is_protocol_reply(message)
             and not runtime_context(message)
             and message.text.strip()
         ]
@@ -103,4 +108,8 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
                 content=blocks,
                 additional_kwargs=dict(system.additional_kwargs) if system else {},
             )
-        return await handler(request.override(messages=messages, tools=[], system_message=system))
+        return await recover_tool_arguments(
+            request.override(messages=messages, tools=[], system_message=system),
+            handler,
+            reply_only=True,
+        )

@@ -1,5 +1,7 @@
 """A completed delivery identifies its answer and immutable, coalesced workspace files."""
 
+import json
+
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
@@ -97,3 +99,58 @@ async def test_delivery_receipt_identifies_the_saved_answer_and_net_file_changes
     assert (historical["added_lines"], historical["deleted_lines"]) == (1, 0)
     assert "added_lines" not in old_files[0]
     assert enriched.version == legacy.version
+
+
+async def test_final_protocol_reply_is_corrected_without_repeating_a_completed_write(
+    execution, tmp_path
+):
+    session = await configure(
+        execution,
+        tmp_path,
+        checks=[{"name": "review", "stage": "review", "instructions": "Review the guide."}],
+    )
+    final_calls = 0
+    implementation_calls = 0
+
+    async def respond(payload):
+        nonlocal final_calls, implementation_calls
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
+        if schema_name(payload) == "VerificationReport":
+            if not any(message["role"] == "tool" for message in payload["messages"]):
+                return tool_stream([("read_file", {"path": "guide.md"})])
+            return json_stream(report(dependencies=["guide.md"]))
+        if "Produce the final response concisely" in json.dumps(payload["messages"]):
+            final_calls += 1
+            if final_calls == 1:
+                return reply(
+                    '<tool_call>{"name":"write_file","arguments":'
+                    '{"path":"unexpected.txt","content":"Do not execute"}}</tool_call>'
+                )
+            return reply("The guide is saved and its check passed.")
+        implementation_calls += 1
+        if implementation_calls == 1:
+            return tool_stream([("write_file", {"path": "guide.md", "content": "Ready."})])
+        return reply("The guide is ready for review.")
+
+    transport(execution, respond)
+    run = await start(execution, session)
+    assert run.status == "succeeded", run.reason
+    assert final_calls == 2
+    assert implementation_calls == 2
+    assert (tmp_path / "project" / "guide.md").read_text() == "Ready."
+    assert not (tmp_path / "project" / "unexpected.txt").exists()
+    delivery = next(
+        phase.details["delivery"]
+        for phase in reversed(run.phases)
+        if phase.phase == "response" and phase.status == "completed"
+    )
+    messages = await HistoryService(execution[0].database).list_messages(
+        session, role="assistant", limit=100, cursor=None, snapshot_cursor=None
+    )
+    final = next(item for item in messages.items if item["id"] == delivery["final_message_id"])
+    assert [block["text"] for block in final["content_blocks"] if block["type"] == "text"] == [
+        "The guide is saved and its check passed."
+    ]
+    assert len(delivery["files"]) == 1
+    assert run.checkpoint_sync == "confirmed"

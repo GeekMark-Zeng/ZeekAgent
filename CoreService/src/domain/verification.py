@@ -126,12 +126,23 @@ class VerificationReport(AgentReport):
 def enforce_check_requirement(
     check: VerificationCheck, report: VerificationReport
 ) -> VerificationReport:
-    """Only configured optional checks can be waived by a specialist."""
+    """Preserve required checks and prioritize observed failures over missing evidence."""
     if check.required and report.status == "skipped":
-        return report.model_copy(
+        report = report.model_copy(
             update={
                 "status": "blocked",
                 "summary": ("This required check cannot be skipped. " + report.summary)[:32768],
+            }
+        )
+    failed = [item for item in report.acceptance_items if item.status == "failed"]
+    if report.status == "blocked" and failed:
+        # Missing environment cannot mask a demonstrated defect or consume its repair chance.
+        # Keep every blocked item, receipt and source constraint; this never grants a pass.
+        return report.model_copy(
+            update={
+                "status": "failed",
+                "findings": report.findings
+                or [item.requirement + ": " + item.evidence for item in failed],
             }
         )
     return report

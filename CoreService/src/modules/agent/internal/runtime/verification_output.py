@@ -94,6 +94,12 @@ class ReportOutputFormat(StructuredOutputFormat):
         super().__init__(schema, prefer_tool=True, repair_locally=False)
         self.report_model = schema
         self.report_name = str(self.schema["title"])
+        if schema is VerificationReport:
+            self.schema["properties"]["status"]["description"] = (
+                "Observed failed acceptance items require failed even when other items are "
+                "blocked by missing environment. Preserve each blocked item and its limitation; "
+                "missing evidence never overrides a demonstrated failure or establishes a pass."
+            )
         self.immutable_fields = immutable_fields
         self.receipt_lookup = receipt_lookup
         example = REPORT_EXAMPLES.get(self.report_name)

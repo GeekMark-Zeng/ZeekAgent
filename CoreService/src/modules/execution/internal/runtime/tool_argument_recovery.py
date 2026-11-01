@@ -1,6 +1,7 @@
 """Repair non-executable tool arguments before an agent mistakes them for completion."""
 
 import json
+import re
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, cast
@@ -22,6 +23,14 @@ def tool_name(value: Any) -> str | None:
         specification = value.get("function", value)
         name = specification.get("name") if isinstance(specification, dict) else None
     return name if isinstance(name, str) else None
+
+
+def is_protocol_reply(message: AIMessage) -> bool:
+    """Recognize a standalone protocol envelope, never executable instructions or quoted code."""
+    return (
+        re.fullmatch(r"<tool_call(?:\s[^>]*)?>[\s\S]*</tool_call>", message.text.strip())
+        is not None
+    )
 
 
 def invalid_execution_only(
@@ -69,10 +78,12 @@ async def recover_tool_arguments(
     handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     *,
     report_name: str | None = None,
+    reply_only: bool = False,
 ) -> ModelResponse[Any]:
     current = request
     pending: Counter[str] = Counter()
     last_invalid: AIMessage | None = None
+    reply_recovery = False
     for attempt in range(3):
         try:
             response = await handler(current)
@@ -81,6 +92,19 @@ async def recover_tool_arguments(
             if invalid_execution_only(response, report_name) is None:
                 raise
         output = invalid_execution_only(response, report_name)
+        latest = next(
+            (item for item in reversed(response.result) if isinstance(item, AIMessage)), None
+        )
+        if (
+            reply_only
+            and latest is not None
+            and not latest.tool_calls
+            and not latest.invalid_tool_calls
+            and response.structured_response is None
+            and is_protocol_reply(latest)
+        ):
+            output = latest
+            reply_recovery = True
         if attempt == 0 and output is None:
             return response
         if attempt == 0:
@@ -90,10 +114,18 @@ async def recover_tool_arguments(
             )
             last_invalid = output
         else:
-            latest = next(
-                (item for item in reversed(response.result) if isinstance(item, AIMessage)), None
-            )
-            if latest is not None and output_truncated(latest):
+            if latest is not None and output_truncated(latest) and not reply_recovery:
+                return response
+            if (
+                reply_recovery
+                and latest is not None
+                and latest.text.strip()
+                and not latest.tool_calls
+                and not latest.invalid_tool_calls
+                and response.structured_response is None
+                and not output_truncated(latest)
+                and not is_protocol_reply(latest)
+            ):
                 return response
             proposed = (
                 Counter(
@@ -119,21 +151,45 @@ async def recover_tool_arguments(
         if attempt == 2:
             raise TaskModelFailure(
                 Diagnostic(
-                    code="model_tool_arguments_invalid",
+                    code="model_reply_invalid"
+                    if reply_recovery
+                    else "model_tool_arguments_invalid",
                     severity="error",
-                    message="The model returned malformed execution-tool arguments after two "
+                    message="The model returned a tool protocol envelope instead of a final reply "
+                    "after two correction attempts. No embedded call was executed; progress is "
+                    "retained. Resume the same task to finish its answer."
+                    if reply_recovery
+                    else "The model returned malformed execution-tool arguments after two "
                     "correction attempts. Those calls were not executed; completed work and "
                     "receipts are retained. Resume the same task after correcting the model/tool "
                     "protocol or choose another available model; do not restart completed work.",
                     details={
-                        "argument_retries": 2,
+                        "formatting_retries" if reply_recovery else "argument_retries": 2,
                         "tools_executed": False,
                         "tool_names": cast(JsonValue, names),
                         "recovery": "resume_same_task",
-                        "failure_stage": "tool_arguments",
+                        "failure_stage": "final_reply" if reply_recovery else "tool_arguments",
                     },
                 )
             )
+        if reply_recovery:
+            current = request.override(
+                tools=[],
+                tool_choice=None,
+                response_format=None,
+                messages=[
+                    *request.messages,
+                    HumanMessage(
+                        content="The previous response was a tool protocol envelope, not a final "
+                        "answer. Its embedded call was not executed. Return concise natural prose "
+                        "in the actual user's conversational language, based only on the recorded "
+                        "outcome and its failed or unverified checks. Do not perform or propose "
+                        "another tool call, change verification facts, or repeat completed work. "
+                        "Execution tools remain unavailable during this answer-only correction."
+                    ),
+                ],
+            )
+            continue
         invalid = [argument_feedback(call) for call in output.invalid_tool_calls[:8]]
 
         current = request.override(
