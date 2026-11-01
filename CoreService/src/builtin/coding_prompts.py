@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/45"
+PROMPT_REVISION = "zeek.coding/46"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -23,7 +23,7 @@ and report the missing prerequisite; a different stack requires the user's agree
 
 PRODUCT_QUALITY = """
 Visible product quality is part of a UI delivery, not optional polish after tests pass.
-For user-facing work, choose a coherent, task-appropriate visual direction before expanding the
+When implementing user-facing software, choose a coherent visual direction before expanding the
 implementation: composition, hierarchy, typography, spacing, palette and asset style should work
 together. Respect an existing design system and the user's requested fidelity; reuse code only
 when it also fits the intended experience. A game should have a readable playfield, deliberate
@@ -89,6 +89,12 @@ only for missing facts. Reuse successful write receipts instead of listing files
 the writes occurred. A directory check remains useful for unknown files or an explicit inventory.
 Test required observable behavior and actual entry points; do not add implementation-shaped
 assertions merely for reassurance after a pass.
+For documentation-only work, check its claims against actual sources and existing evidence.
+Make focused, coherent corrections; do not add unsupported promises or rewrite accurate sections
+just to expand the deliverable. Run a behavior check when an unresolved claim requires it, not
+an entire product acceptance journey solely because the document describes that product.
+During a documentation repair, reassess the changed claims and affected references; reuse the
+unchanged behavior evidence. Explicitly requested execution coverage still takes precedence.
 For a repair, identify the shared state or handler behind the defect and check its affected entry
 paths together, using existing assertions. Keep independently resettable browser requirements in
 separate scenarios with explicit initial state, while retaining required end-to-end journeys.

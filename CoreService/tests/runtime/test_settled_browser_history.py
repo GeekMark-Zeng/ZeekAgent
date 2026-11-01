@@ -175,6 +175,34 @@ async def test_failed_browser_keeps_failure_inline_when_prior_pixels_become_refe
     assert messages == original
 
 
+@pytest.mark.parametrize("latest_completed", [True, False])
+async def test_current_phase_indexes_older_pixels_only_after_a_new_completed_observation(
+    latest_completed,
+):
+    messages, records = history()
+    records = {key: ContextRecord(key, 1, "digest", "current", []) for key in records}
+    newer = deepcopy(messages[1:3])
+    newer[0].id = "new-call"
+    newer[0].tool_calls[0]["id"] = "new-browser-call"
+    newer[1].id = "new-result"
+    newer[1].tool_call_id = "new-browser-call"
+    if not latest_completed:
+        data = json.loads(newer[1].content[0]["text"])
+        data.update(status="unknown", exit_code=None)
+        newer[1].content[0]["text"] = json.dumps(data)
+    for message in newer:
+        records[message.id] = ContextRecord(message.id, 1, "digest", "current", [])
+    messages = [*messages[:-1], *newer, messages[-1]]
+    original = deepcopy(messages)
+    result, _, archive = await project(messages, records, settled=False)
+    assert result[0] == original[0] and result[-1] == original[-1]
+    assert result[-2].content == original[-2].content
+    assert "image-proof" in result[2].text
+    assert isinstance(result[2].content, str) is latest_completed
+    archive.assert_not_awaited()
+    assert messages == original
+
+
 @pytest.mark.parametrize("case", ["no_reader", "active", "current", "unknown", "wrong_digest"])
 async def test_uncertain_or_unreadable_browser_history_retains_original_pixels(case):
     messages, records = history()

@@ -43,6 +43,24 @@ def unresolved_result(message: ToolMessage) -> bool:
     )
 
 
+def _recorded_sources(
+    group: list[AnyMessage], records: Mapping[str, ContextRecord], aliases: Mapping[str, str]
+) -> list[ContextRecord] | None:
+    first = group[0]
+    sources = [records.get(aliases.get(item.id or "", item.id or "")) for item in group]
+    results = [item for item in group if isinstance(item, ToolMessage)]
+    if (
+        not isinstance(first, AIMessage)
+        or not first.tool_calls
+        or first.invalid_tool_calls
+        or any(item is None or item.turn_id is None for item in sources)
+        or len(results) != len(first.tool_calls)
+        or {item.tool_call_id for item in results} != {item.get("id") for item in first.tool_calls}
+    ):
+        return None
+    return [item for item in sources if item is not None]
+
+
 async def project_settled_history(
     messages: list[AnyMessage],
     records: Mapping[str, ContextRecord],
@@ -57,45 +75,49 @@ async def project_settled_history(
 ) -> tuple[list[AnyMessage], int]:
     projected: list[AnyMessage] = []
     saved = 0
-    for group in native_groups(messages):
+    groups = [
+        (group, _recorded_sources(group, records, aliases)) for group in native_groups(messages)
+    ]
+    image_groups: dict[int, list[AnyMessage]] = {}
+    latest_current_image = -1
+    for index, (group, sources) in enumerate(groups):
+        if not image_readback or sources is None:
+            continue
         first = group[0]
-        sources = [records.get(aliases.get(item.id or "", item.id or "")) for item in group]
-        results = [item for item in group if isinstance(item, ToolMessage)]
-        earlier_phase = all(
-            item is not None and item.id in settled_source_ids and item.turn_id == current_turn_id
-            for item in sources
-        )
-        if (
-            not isinstance(first, AIMessage)
-            or not first.tool_calls
-            or first.invalid_tool_calls
-            or any(item is None or item.turn_id is None for item in sources)
-            or not earlier_phase
-            and any(item is not None and item.turn_id not in settled_turns for item in sources)
-            or len(results) != len(first.tool_calls)
-            or {item.tool_call_id for item in results}
-            != {item.get("id") for item in first.tool_calls}
-        ):
+        assert isinstance(first, AIMessage)
+        names = {call.get("id"): call["name"] for call in first.tool_calls}
+        replaced = [
+            index_browser_images(item, readable_media_types=readable_image_types)
+            if isinstance(item, ToolMessage) and names.get(item.tool_call_id) == "run_browser"
+            else item
+            for item in group
+        ]
+        if replaced != group:
+            image_groups[index] = replaced
+            if all(item.turn_id == current_turn_id for item in sources):
+                latest_current_image = index
+    for index, (group, sources) in enumerate(groups):
+        if sources is None:
             projected.extend(group)
             continue
-        if image_readback:
-            names = {call.get("id"): call["name"] for call in first.tool_calls}
-            replaced = [
-                index_browser_images(item, readable_media_types=readable_image_types)
-                if isinstance(item, ToolMessage) and names.get(item.tool_call_id) == "run_browser"
-                else item
-                for item in group
-            ]
-            if replaced != group:
-                saved += max(
-                    0,
-                    len(canonical_json(cast(JsonValue, messages_to_dict(group))))
-                    - len(canonical_json(cast(JsonValue, messages_to_dict(replaced)))),
-                )
-                group = replaced
-                results = [item for item in group if isinstance(item, ToolMessage)]
+        first = group[0]
+        assert isinstance(first, AIMessage)
+        current = all(item.turn_id == current_turn_id for item in sources)
+        settled = (current and all(item.id in settled_source_ids for item in sources)) or all(
+            item.turn_id in settled_turns for item in sources
+        )
+        if index in image_groups and (settled or current and index < latest_current_image):
+            replaced = image_groups[index]
+            saved += max(
+                0,
+                len(canonical_json(cast(JsonValue, messages_to_dict(group))))
+                - len(canonical_json(cast(JsonValue, messages_to_dict(replaced)))),
+            )
+            group = replaced
+        results = [item for item in group if isinstance(item, ToolMessage)]
         if (
-            any(item.status != "success" for item in results)
+            not settled
+            or any(item.status != "success" for item in results)
             or any(unresolved_result(item) for item in results)
             or any(not isinstance(item.content, str) for item in results)
         ):
