@@ -27,9 +27,13 @@ def tool_name(value: Any) -> str | None:
 
 def is_protocol_reply(message: AIMessage) -> bool:
     """Recognize a standalone protocol envelope, never executable instructions or quoted code."""
-    return (
-        re.fullmatch(r"<tool_call(?:\s[^>]*)?>[\s\S]*</tool_call>", message.text.strip())
-        is not None
+    return any(
+        re.fullmatch(pattern, message.text.strip()) is not None
+        for pattern in (
+            r"<tool_call(?:\s[^>]*)?>[\s\S]*</tool_call>",
+            r"<[|\uff5c]DSML[|\uff5c]\s*(?P<envelope>function_calls|calls)>[\s\S]*"
+            r"</[|\uff5c]DSML[|\uff5c]\s*(?P=envelope)>",
+        )
     )
 
 

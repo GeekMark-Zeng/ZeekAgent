@@ -167,18 +167,28 @@ async def test_finalization_keeps_real_user_as_user_and_conclusions_as_service_d
 
 
 PROTOCOL_REPLY = '<tool_call>{"name":"run_browser","arguments":{"calls":[]}}</tool_call>'
+DSML_REPLY = (
+    '<\uff5cDSML\uff5c calls> <\uff5cDSML\uff5c invoke name="run_browser">'
+    '{"calls":[]} </\uff5cDSML\uff5c invoke> </\uff5cDSML\uff5c calls>'
+)
+ASCII_DSML_REPLY = (
+    '<|DSML|function_calls><|DSML|invoke name="run_browser">'
+    '{"calls":[]}</|DSML|invoke></|DSML|function_calls>'
+)
 
 
-async def test_protocol_only_handoff_is_not_a_recorded_delivery_conclusion():
+@pytest.mark.parametrize("protocol_reply", [PROTOCOL_REPLY, DSML_REPLY, ASCII_DSML_REPLY])
+async def test_protocol_only_handoff_is_not_a_recorded_delivery_conclusion(protocol_reply):
     user = HumanMessage(content="Deliver the board and state remaining limitations.")
-    handoff = AIMessage(content=PROTOCOL_REPLY)
+    handoff = AIMessage(content=protocol_reply)
     kickoff = HumanMessage(
         content="Summarize the recorded outcome without new actions.",
         additional_kwargs={"zeek_runtime_context": "final_response"},
     )
 
     async def handler(request):
-        assert PROTOCOL_REPLY not in str(request.messages)
+        assert protocol_reply not in str(request.messages)
+        assert "DSML" not in request.system_message.text
         assert "<tool_call>" not in request.system_message.text
         assert user in request.messages
         return ModelResponse(result=[AIMessage(content="Saved; visual review remains unverified.")])
@@ -189,7 +199,8 @@ async def test_protocol_only_handoff_is_not_a_recorded_delivery_conclusion():
     )
 
 
-async def test_protocol_text_is_corrected_as_prose_without_executing_its_tool():
+@pytest.mark.parametrize("protocol_reply", [PROTOCOL_REPLY, DSML_REPLY, ASCII_DSML_REPLY])
+async def test_protocol_text_is_corrected_as_prose_without_executing_its_tool(protocol_reply):
     user = HumanMessage(content="Deliver the board; preserve files and state failed checks.")
     original = [user, AIMessage(content="The drag check still fails.")]
     calls = 0
@@ -200,7 +211,7 @@ async def test_protocol_text_is_corrected_as_prose_without_executing_its_tool():
         assert not request.tools
         assert user in request.messages
         if calls == 1:
-            return ModelResponse(result=[AIMessage(content=PROTOCOL_REPLY)])
+            return ModelResponse(result=[AIMessage(content=protocol_reply)])
         assert calls == 2
         assert "not executed" in request.messages[-1].text
         assert "language" in request.messages[-1].text
@@ -217,14 +228,15 @@ async def test_protocol_text_is_corrected_as_prose_without_executing_its_tool():
     assert len(original) == 2
 
 
-async def test_protocol_reply_correction_is_bounded_and_preserves_progress():
+@pytest.mark.parametrize("protocol_reply", [PROTOCOL_REPLY, DSML_REPLY, ASCII_DSML_REPLY])
+async def test_protocol_reply_correction_is_bounded_and_preserves_progress(protocol_reply):
     calls = 0
 
     async def handler(request):
         nonlocal calls
         calls += 1
         assert not request.tools
-        return ModelResponse(result=[AIMessage(content=PROTOCOL_REPLY)])
+        return ModelResponse(result=[AIMessage(content=protocol_reply)])
 
     with pytest.raises(TaskModelFailure) as caught:
         await FinalResponseContext().awrap_model_call(
@@ -238,8 +250,9 @@ async def test_protocol_reply_correction_is_bounded_and_preserves_progress():
     assert caught.value.diagnostic.details["recovery"] == "resume_same_task"
 
 
-async def test_quoted_protocol_example_remains_a_valid_explanation():
-    answer = "A protocol example:\n```xml\n" + PROTOCOL_REPLY + "\n```"
+@pytest.mark.parametrize("protocol_reply", [PROTOCOL_REPLY, DSML_REPLY, ASCII_DSML_REPLY])
+async def test_quoted_protocol_example_remains_a_valid_explanation(protocol_reply):
+    answer = "A protocol example:\n```xml\n" + protocol_reply + "\n```"
     calls = 0
 
     async def handler(request):

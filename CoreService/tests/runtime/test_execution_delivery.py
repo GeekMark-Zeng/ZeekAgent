@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
@@ -101,8 +103,9 @@ async def test_delivery_receipt_identifies_the_saved_answer_and_net_file_changes
     assert enriched.version == legacy.version
 
 
+@pytest.mark.parametrize("envelope", ["xml", "dsml"])
 async def test_final_protocol_reply_is_corrected_without_repeating_a_completed_write(
-    execution, tmp_path
+    execution, tmp_path, envelope
 ):
     session = await configure(
         execution,
@@ -123,9 +126,16 @@ async def test_final_protocol_reply_is_corrected_without_repeating_a_completed_w
         if "Produce the final response concisely" in json.dumps(payload["messages"]):
             final_calls += 1
             if final_calls == 1:
+                arguments = (
+                    '{"name":"write_file","arguments":'
+                    '{"path":"unexpected.txt","content":"Do not execute"}}'
+                )
                 return reply(
-                    '<tool_call>{"name":"write_file","arguments":'
-                    '{"path":"unexpected.txt","content":"Do not execute"}}</tool_call>'
+                    "<tool_call>" + arguments + "</tool_call>"
+                    if envelope == "xml"
+                    else '<\uff5cDSML\uff5c calls> <\uff5cDSML\uff5c invoke name="write_file">'
+                    + arguments
+                    + "</\uff5cDSML\uff5c invoke> </\uff5cDSML\uff5c calls>"
                 )
             return reply("The guide is saved and its check passed.")
         implementation_calls += 1

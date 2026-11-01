@@ -22,8 +22,14 @@ async def test_outcome_context_recovers_main_handoff_without_private_reasoning_o
     child = await journal.begin_invocation(
         run.id, 1, "child-outcome", kind="subagent", parent_id=main.id
     )
-    for owner, text in ((main, "Created the complete requested game."), (child, "PRIVATE_CHILD")):
-        attempt = await journal.begin_attempt(owner.id, "handoff-" + owner.id, kind="model")
+    handoffs = (
+        (main, "Created the complete requested game."),
+        (child, "PRIVATE_CHILD"),
+        (main, "<tool_call>RAW_PROTOCOL_PAYLOAD</tool_call>"),
+        (main, "<\uff5cDSML\uff5c calls>RAW_PROTOCOL_PAYLOAD</\uff5cDSML\uff5c calls>"),
+    )
+    for index, (owner, text) in enumerate(handoffs):
+        attempt = await journal.begin_attempt(owner.id, "handoff-" + str(index), kind="model")
         message = AIMessage(
             content=[
                 {"type": "reasoning", "reasoning": "PRIVATE_REASONING"},
@@ -55,6 +61,7 @@ async def test_outcome_context_recovers_main_handoff_without_private_reasoning_o
     assert "Created the complete requested game." in context
     assert "PRIVATE_CHILD" not in context
     assert "PRIVATE_REASONING" not in context
+    assert "RAW_PROTOCOL_PAYLOAD" not in context
     verification_context = await RunDeliveryContext(runs.database, run).read(
         check_name="acceptance"
     )

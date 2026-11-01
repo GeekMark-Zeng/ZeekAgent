@@ -7,6 +7,7 @@ from pydantic import JsonValue
 
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.modules.execution.api.tool_argument_recovery import is_protocol_reply
 from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
 from zeekagent.modules.storage.api.transactions import Database
 
@@ -39,7 +40,12 @@ class RunDeliveryContext:
                 if item.get("code") != "workflow_handoff" or not detail.get("native_message"):
                     continue
                 message = AIMessage.model_validate(detail["native_message"])
-                if message.tool_calls or message.invalid_tool_calls or not message.text.strip():
+                if (
+                    message.tool_calls
+                    or message.invalid_tool_calls
+                    or not message.text.strip()
+                    or is_protocol_reply(message)
+                ):
                     continue
                 stage = str(detail.get("stage", "implementation"))
                 stages.setdefault(stage, []).append(
