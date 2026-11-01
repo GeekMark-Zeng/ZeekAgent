@@ -112,10 +112,14 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 | authentication_failed / permission_denied | 真实密钥、账号和模型权限 |
 | model_not_found | 模型名称、协议、base_url和资源路由 |
 | request_invalid | 能力、参数、输入/输出限额及协议组合 |
-| rate_limited / timeout / connection_failed | 配额、网络、TLS、服务连接与请求期限 |
-| service_unavailable | 服务商返回错误，按明确重试规则处理 |
+| timeout | 连接或读取在请求期限内未完成；不证明远端没有处理请求 |
+| connection_failed | DNS、TLS、连接拒绝／重置等传输故障；可能在请求发送前或发送后出现 |
+| rate_limited | 远端明确限流或容量不足，按暂时错误重试 |
+| service_unavailable | 远端明确返回服务端暂时故障，按明确重试规则处理 |
 
 诊断沿异常链优先保留安全的本地ServiceError，SDK分类不输出异常原文、HTTP正文/头、密钥或请求内容。无已知分类时保留通用失败，不伪造确定根因。
+
+网络中断既可能立即表现为连接失败，也可能因连接没有及时断开而最终超时，不能统一归为后者。超时、传输失败和明确服务端错误分开提示；本地存储故障即使使用相同 HTTP 状态，也不冒充外部网络错误或进入外部重试。
 
 Provider删除检查当前配置默认值、会话模型引用、Agent绑定、活动Run/Job、不可变工作流依赖、包装模型和备用引用。删除受阻返回依赖，不以服务商暂不可用作为绕过依赖的理由。先结束在途任务，明确清除/替换相应引用；无需保留历史旧配置兼容，但仍不能破坏当前任务冻结绑定。
 

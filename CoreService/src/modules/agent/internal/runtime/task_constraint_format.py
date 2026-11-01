@@ -50,6 +50,12 @@ def grounded_scope_schema(
                     raise ValueError(
                         "steering.affected_task_ids must name supplied existing tasks."
                     )
+                if self.steering.finish_evidence and (
+                    not trusted or self.steering.finish_evidence not in trusted[-1]
+                ):
+                    raise ValueError(
+                        "steering.finish_evidence must quote the latest pending user input."
+                    )
                 return self
 
         return SteeredIntent

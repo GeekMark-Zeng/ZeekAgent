@@ -19,6 +19,7 @@ from zeekagent.modules.storage.api.conversation_tables import messages
 from zeekagent.modules.storage.api.history_queries import message_view
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.run_tables import run_inputs, run_questions
+from zeekagent.modules.storage.api.task_constraints import read_scope, scope_id
 from zeekagent.modules.storage.api.transactions import Database
 
 
@@ -101,7 +102,23 @@ async def saved_completion(
     if latest.expected_generation != run.generation and latest.applied_generation != run.generation:
         return None
     content = "\n".join(block.text for block in latest.input.content_blocks if block.type == "text")
-    return latest.id if explicit_completion(content) else None
+    if explicit_completion(content):
+        return latest.id
+    if pending or latest.kind != "steer":
+        return None
+    scope = await read_scope(connection, scope_id(run))
+    resolved = scope.steering if scope is not None and not scope.pending else None
+    if (
+        scope is not None
+        and resolved is not None
+        and resolved.run_id == run.id
+        and resolved.sequence == scope.processed
+        and latest.id in resolved.input_ids
+        and resolved.assessment.finish_evidence
+        and resolved.assessment.finish_evidence in content
+    ):
+        return latest.id
+    return None
 
 
 async def guard_completion_tool(database: Database, run: Run, name: str, logical_key: str) -> None:

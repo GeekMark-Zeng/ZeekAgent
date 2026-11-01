@@ -270,6 +270,8 @@ async def apply_scope(
                     input_ids,
                     observed_tasks or [],
                 )
+    if steering is not None and steering.finish_evidence and not updated.question:
+        await stage.driver.task_scheduler.suspend(stage.run.id, reason="user_ended")
     if updated.question:
         await resolve_question(stage, updated)
         # Consume the newly accepted answer through the same input boundary before parsing again.

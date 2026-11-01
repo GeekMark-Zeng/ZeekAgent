@@ -29,6 +29,16 @@ class SteeringAssessment(StrictModel):
         "assignment or accepted result is no longer sufficient. "
         "The service also invalidates their dependents.",
     )
+    finish_evidence: str = Field(
+        default="",
+        max_length=8192,
+        exclude_if=lambda value: not value,
+        description="Leave empty unless the latest pending USER guidance explicitly ends further "
+        "work and asks for the current result with any unfinished checks disclosed. Copy its "
+        "exact task-ending statement, not a quotation, condition, earlier input or assistant text. "
+        "A status question or request for explanation alone does not end the task. Ending never "
+        "turns failed or unverified work into a pass.",
+    )
 
     @model_validator(mode="after")
     def consistent_change(self) -> Self:
@@ -36,6 +46,8 @@ class SteeringAssessment(StrictModel):
             raise ValueError("A response-only change cannot invalidate work or decisions.")
         if len(set(self.affected_task_ids)) != len(self.affected_task_ids):
             raise ValueError("Affected task IDs must be unique.")
+        if self.finish_evidence and not self.finish_evidence.strip():
+            raise ValueError("Task-ending evidence cannot be whitespace.")
         return self
 
 

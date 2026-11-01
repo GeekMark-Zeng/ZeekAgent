@@ -76,3 +76,66 @@ async def test_joined_scope_evidence_is_repaired_or_stopped_before_execution(
     assert scope is not None
     assert scope.pending is not corrected
     assert not scope.permits("forbidden.txt", "create")
+
+
+@pytest.mark.parametrize(
+    "inputs,evidence,accepted",
+    [
+        (
+            ["Preserve the saved work.", "Deliver the current evidence and stop."],
+            "Deliver the current evidence and stop.",
+            True,
+        ),
+        (["Explain current progress."], "Deliver the current evidence and stop.", False),
+        (
+            ["Deliver the current evidence and stop.", "Continue implementation."],
+            "Deliver the current evidence and stop.",
+            False,
+        ),
+        (
+            ["Stop new checks.", "Summarize the result."],
+            "Stop new checks. / Summarize the result.",
+            False,
+        ),
+        (["Explain current progress."], " ", False),
+        (["Explain current progress."], "", True),
+        (
+            [
+                "\u4e0d\u518d\u8c03\u7528\u4efb\u4f55\u5de5\u5177\uff0c\u76f4\u63a5\u7ed9\u51fa\u6700\u7ec8\u7ed3\u679c"
+            ],
+            "\u4e0d\u518d\u8c03\u7528\u4efb\u4f55\u5de5\u5177\uff0c\u76f4\u63a5\u7ed9\u51fa\u6700\u7ec8\u7ed3\u679c",
+            True,
+        ),
+    ],
+    ids=["latest-user", "unrelated", "superseded", "joined", "whitespace", "ordinary", "chinese"],
+)
+def test_task_ending_evidence_must_be_grounded_in_latest_pending_user_input(
+    inputs, evidence, accepted
+):
+    from pydantic import ValidationError
+
+    from tests.runtime.test_steering_understanding import understanding
+    from zeekagent.modules.agent.internal.runtime.task_constraint_format import (
+        grounded_scope_schema,
+    )
+
+    schema = grounded_scope_schema(inputs, task_ids=[])
+    data = {
+        **scope_decision(evidence=""),
+        "task_constraint": {
+            "action": "keep",
+            "evidence": "",
+            "write_scope": None,
+            "release_ids": [],
+            "question": "",
+        },
+        "steering": understanding(finish_evidence=evidence),
+    }
+    if accepted:
+        result = schema.model_validate(data)
+        assert result.steering.finish_evidence == evidence
+        if not evidence:
+            assert "finish_evidence" not in result.model_dump(mode="json")["steering"]
+    else:
+        with pytest.raises(ValidationError):
+            schema.model_validate(data)
