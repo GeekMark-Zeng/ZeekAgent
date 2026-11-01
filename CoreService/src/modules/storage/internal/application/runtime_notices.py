@@ -7,7 +7,10 @@ from zeekagent.domain.output_rates import ModelRetryNotice
 from zeekagent.domain.resources import ContentBlock, Message
 from zeekagent.modules.storage.internal.application.execution import require_running
 from zeekagent.modules.storage.internal.application.history import HistoryService
-from zeekagent.modules.storage.internal.persistence.conversation_tables import messages
+from zeekagent.modules.storage.internal.persistence.conversation_tables import (
+    messages,
+    session_messages,
+)
 from zeekagent.modules.storage.internal.persistence.execution_repository import (
     execution_event,
     get_invocation,
@@ -23,9 +26,16 @@ class RuntimeNotices:
 
     async def record_retry(self, invocation_id: str, notice: ModelRetryNotice) -> Message:
         async with self.database.transaction() as transaction:
+            invocation = await get_invocation(transaction.connection, invocation_id)
+            run = run_record(await run_row(transaction.connection, invocation.run_id))
             data = messages.c.content_json[0]["data"]
             previous = await transaction.connection.scalar(
-                select(messages.c.id).where(
+                select(messages.c.id)
+                .select_from(
+                    session_messages.join(messages, session_messages.c.message_id == messages.c.id)
+                )
+                .where(
+                    session_messages.c.session_id == run.session_id,
                     messages.c.invocation_id == invocation_id,
                     messages.c.role == "system",
                     data["kind"].as_string() == "model_retry",
@@ -40,8 +50,6 @@ class RuntimeNotices:
                         ErrorCode.DEPENDENCY_CONFLICT, "A retry notice identity was reused.", 409
                     )
                 return message
-            invocation = await get_invocation(transaction.connection, invocation_id)
-            run = run_record(await run_row(transaction.connection, invocation.run_id))
             require_running(run, invocation.generation)
             if invocation.status != "running":
                 raise ServiceError(

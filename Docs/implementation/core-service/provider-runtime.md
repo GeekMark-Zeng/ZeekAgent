@@ -67,7 +67,7 @@ Run接受时解析并冻结具体主/子/辅助/备用模型、Provider目标、
 
 现有 `GET /api/v1/runs/{run_id}/output-rate` 返回可空的 `model_activity`，按 Run／Invocation 归属返回等待、接收内容或重试，以及 timeout、connection、service_unavailable、rate_limited 或一般暂时错误分类。根 Agent 查询排除子 Agent，显式子 Agent 不能读取另一 Run 的状态。暂停、终态与非运行的子 Agent 不返回旧活动，服务重启后不从历史推测当前重试状态。运行／等待仍不写数据库、消息、事件日志或检查点。
 
-已安排的重试由 `ModelObserver.record_retry()` 通过 `storage/api/runtime_notices.py` 持久化：异步重试回调必须完成保存，再进入下一次请求；复用现有系统消息和同事务的 `message.completed` 事件，无新表或独立通知队列。内容只含 `model_retry` 类型、逻辑请求键、真实次数／上限及安全原因枚举；不保存异常原文、请求正文或凭据。按 Invocation＋请求键＋次数去重，同身份冲突拒绝，新增记录核对运行状态与 generation。已存记录可幂等读取，终态不能追加新记录。退避中取消保留已安排记录，但不宣称下一次请求已执行或成功。记录失败属于本地存储失败，不能借原模型异常触发外部请求重放。
+已安排的重试由 `ModelObserver.record_retry()` 通过 `storage/api/runtime_notices.py` 持久化：异步重试回调必须完成保存，再进入下一次请求；复用现有系统消息和同事务的 `message.completed` 事件，无新表或独立通知队列。内容只含 `model_retry` 类型、逻辑请求键、真实次数／上限及安全原因枚举；不保存异常原文、请求正文或凭据。通过现有会话消息索引限定查询范围，再按 Invocation＋请求键＋次数去重；不扫描所有会话的消息。同身份冲突拒绝，新增记录核对运行状态与 generation。已存记录可幂等读取，终态不能追加新记录。退避中取消保留已安排记录，但不宣称下一次请求已执行或成功。记录失败属于本地存储失败，不能借原模型异常触发外部请求重放。
 
 规范上下文组装排除这些系统通知，因此展示不增加模型调用或输入 Token。客户端按原消息顺序将重试加入工具／思考活动组，并在轨迹保留；普通等待仅更新同一标题。API 字段仍兼容 rc.96，数据库仍为 current-10，无需清理开发数据；旧版本未保存的次数不回填。
 
