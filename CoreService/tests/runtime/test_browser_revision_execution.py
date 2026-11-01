@@ -37,9 +37,13 @@ async def test_browser_revision_runs_all_steps_once_and_keeps_the_failed_receipt
             data = json.dumps(
                 {
                     "error": None if passed else "The observed title did not match.",
-                    "steps": [
-                        {"tool": item["tool"], "status": "success" if passed else "failed"}
-                        for item in scenario["calls"]
+                    "steps": [{"tool": "browser_navigate", "status": "success"}]
+                    + [
+                        {
+                            "tool": item["tool"],
+                            "status": "error" if index == 1 and not passed else "success",
+                        }
+                        for index, item in enumerate(scenario["calls"])
                     ],
                 }
             ).encode()
@@ -94,6 +98,8 @@ async def test_browser_revision_runs_all_steps_once_and_keeps_the_failed_receipt
                 )
             )
             assert result["exit_code"] == 1
+            assert result["failed_call_index"] == 1
+            assert result["scenario_call_count"] == 2
             reference = result["scenario_reference"]
             return tool_stream(
                 [
@@ -103,8 +109,7 @@ async def test_browser_revision_runs_all_steps_once_and_keeps_the_failed_receipt
                             "entry_path": "file.txt",
                             "input_paths": ["file.txt"],
                             "reuse": {
-                                "process_id": reference["process_id"],
-                                "digest": reference["digest"],
+                                **reference,
                                 "replacements": [
                                     {
                                         "index": 1,

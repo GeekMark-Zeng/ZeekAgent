@@ -48,11 +48,16 @@ IntentDecision:
       title: Estimated Files
       type: integer
     needs_verification:
+      description: Whether the requested work needs additional post-execution acceptance.
+        Read-only inspection, explanation or evidence gathering is the primary work itself;
+        delegating that work does not by itself require a second review.
       title: Needs Verification
       type: boolean
     independent_verification:
       default: false
-      description: An explicit user or project requirement for independent review; never an execution grant.
+      description: Whether the user or project explicitly requires a separate independent
+        acceptance review after the primary work. Asking a child to perform the primary
+        read-only analysis is not itself an additional independent acceptance requirement.
       title: Independent Verification
       type: boolean
     verification_risks:
@@ -243,13 +248,17 @@ VerificationReport:
       title: Status
       type: string
     summary:
-      description: Technical evidence and coverage limits for the coordinator, separate
-        from user_answer.
+      description: Concise coordinator verdict and material coverage limits, separate from
+        user_answer. Put requirement-specific evidence in acceptance_items and actionable
+        defects in findings; do not repeat their full inventories, logs or source text here.
       maxLength: 32768
       minLength: 1
       title: Summary
       type: string
     findings:
+      description: Actionable gaps in required outcomes, with concrete evidence and affected
+        paths. Keep completed coverage in acceptance_items and non-blocking limitations in
+        summary, not in this repair list. Do not invent a defect to populate findings.
       items:
         maxLength: 32768
         minLength: 1
@@ -282,8 +291,8 @@ VerificationReport:
     acceptance_items:
       description: Evidence for distinct required outcomes. Keep each item's actual
         dependencies and cited process IDs so unaffected evidence can be reused after
-        a focused repair. This refines one report and does not request additional
-        agents or test layers.
+        a focused repair. Describe each requirement's evidence once, without duplicating
+        the full summary. This refines one report and does not request additional agents or test layers.
       items:
         $ref: ../openapi.yaml#/components/schemas/AcceptanceEvidence
       maxItems: 64

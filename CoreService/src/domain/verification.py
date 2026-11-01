@@ -80,13 +80,14 @@ class AcceptanceEvidence(StrictModel):
 class VerificationReport(AgentReport):
     status: Literal["passed", "failed", "blocked", "skipped"]
     summary: Text = Field(
-        description="Technical evidence and coverage limits for the coordinator, "
-        "separate from user_answer."
+        description="Concise coordinator verdict and material coverage limits, separate from "
+        "user_answer. Put requirement-specific evidence in acceptance_items and actionable "
+        "defects in findings; do not repeat their full inventories, logs or source text here."
     )
     findings: Annotated[list[Text], Field(max_length=64)] = Field(
         description="Actionable gaps in required outcomes, with concrete evidence and affected "
-        "paths. Keep passed-check inventories, optional cleanup and non-blocking observations "
-        "in summary, not in this repair list. Do not invent a defect to populate findings."
+        "paths. Keep completed coverage in acceptance_items and non-blocking limitations in "
+        "summary, not in this repair list. Do not invent a defect to populate findings."
     )
     affected_paths: Annotated[list[str], Field(max_length=256)]
     dependency_paths: Annotated[list[str], Field(max_length=1024)]
@@ -100,6 +101,7 @@ class VerificationReport(AgentReport):
         exclude_if=lambda value: not value,
         description="Evidence for distinct required outcomes. Keep each item's actual dependencies "
         "and cited process IDs so unaffected evidence can be reused after a focused repair. "
+        "Describe each requirement's evidence once, without duplicating the full summary. "
         "This refines one report and does not request additional agents or test layers.",
     )
 

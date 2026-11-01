@@ -23,7 +23,7 @@ reviewed: 2026-11-01
 
 ### 已有场景的局部参数修订
 
-`run_browser` 结果及失败预览提供 `scenario_reference`，包含真实 `process_id`、场景摘要 `digest` 和原始 `calls` 数量。修正长场景时可以在同一个工具传入 `reuse`，省略 `calls`，仅提供原步骤的完整新 `arguments`；`replacements[].index` 从 0 开始，不包含自动插入的首次导航。不能同时提交新调用列表，也不能删除、插入或改名原动作，原 `requirement` 保留。动作 Schema、输入字节、当前权限和实际断言继续验证，不把修改期望值当成通过证据。
+`run_browser` 结果及失败预览提供可直接复制进 `reuse` 的 `scenario_reference`，其中只有真实 `process_id` 和场景摘要 `digest`；原步骤数单列为 `scenario_call_count`，已执行动作失败时还提供零起始的 `failed_call_index`。修正长场景时省略 `calls`，复制引用并加入 `replacements`，仅提供原步骤的完整新 `arguments`；`replacements[].index` 不包含自动插入的首次导航。不能同时提交新调用列表，也不能删除、插入或改名原动作，原 `requirement` 保留。动作 Schema、输入字节、当前权限和实际断言继续验证，不把修改期望值当成通过证据。
 
 ```json
 {

@@ -166,8 +166,8 @@ class BrowserValidation(ValidationTools):
         result["scenario_reference"] = {
             "process_id": result["process_id"],
             "digest": content_digest(scenario.model_dump(mode="json")),
-            "call_count": len(scenario.calls),
         }
+        result["scenario_call_count"] = len(scenario.calls)
         artifact_id = result.get("stdout_artifact_id")
         if isinstance(artifact_id, str):
             _, data = await self.service.artifacts.content(artifact_id)
@@ -178,6 +178,22 @@ class BrowserValidation(ValidationTools):
                     "error": "The browser SDK output is incomplete; inspect the process receipt."
                 }
             result["browser"] = project_browser_report(report)
+            steps = report.get("steps", [])
+            if (
+                isinstance(steps, list)
+                and steps
+                and isinstance(steps[0], dict)
+                and steps[0].get("tool") == "browser_navigate"
+            ):
+                for index, step in enumerate(steps[1:]):
+                    if (
+                        isinstance(step, dict)
+                        and step.get("status") == "error"
+                        and index < len(scenario.calls)
+                        and step.get("tool") == scenario.calls[index].tool
+                    ):
+                        result["failed_call_index"] = index
+                        break
         # The structured browser report owns its preview; avoid duplicating the same stdout.
         result.pop("stdout", None)
         return result
@@ -262,6 +278,8 @@ async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]
                         "stdout_artifact_id",
                         "stderr_artifact_id",
                         "scenario_reference",
+                        "scenario_call_count",
+                        "failed_call_index",
                     )
                 },
                 **({"browser_error": browser_error} if not passed and browser_error else {}),

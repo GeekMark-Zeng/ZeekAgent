@@ -31,8 +31,8 @@ def is_protocol_reply(message: AIMessage) -> bool:
         re.fullmatch(pattern, message.text.strip()) is not None
         for pattern in (
             r"<tool_call(?:\s[^>]*)?>[\s\S]*</tool_call>",
-            r"<[|\uff5c]DSML[|\uff5c]\s*(?P<envelope>function_calls|calls)>[\s\S]*"
-            r"</[|\uff5c]DSML[|\uff5c]\s*(?P=envelope)>",
+            r"<[|\uff5c]+DSML[|\uff5c]+\s*(?P<envelope>function_calls|calls)>[\s\S]*"
+            r"</[|\uff5c]+DSML[|\uff5c]+\s*(?P=envelope)>",
         )
     )
 

@@ -175,9 +175,16 @@ ASCII_DSML_REPLY = (
     '<|DSML|function_calls><|DSML|invoke name="run_browser">'
     '{"calls":[]}</|DSML|invoke></|DSML|function_calls>'
 )
+PROTOCOL_REPLIES = [
+    PROTOCOL_REPLY,
+    DSML_REPLY,
+    ASCII_DSML_REPLY,
+    DSML_REPLY.replace("\uff5c", "\uff5c\uff5c"),
+    ASCII_DSML_REPLY.replace("|", "||"),
+]
 
 
-@pytest.mark.parametrize("protocol_reply", [PROTOCOL_REPLY, DSML_REPLY, ASCII_DSML_REPLY])
+@pytest.mark.parametrize("protocol_reply", PROTOCOL_REPLIES)
 async def test_protocol_only_handoff_is_not_a_recorded_delivery_conclusion(protocol_reply):
     user = HumanMessage(content="Deliver the board and state remaining limitations.")
     handoff = AIMessage(content=protocol_reply)
@@ -199,7 +206,7 @@ async def test_protocol_only_handoff_is_not_a_recorded_delivery_conclusion(proto
     )
 
 
-@pytest.mark.parametrize("protocol_reply", [PROTOCOL_REPLY, DSML_REPLY, ASCII_DSML_REPLY])
+@pytest.mark.parametrize("protocol_reply", PROTOCOL_REPLIES)
 async def test_protocol_text_is_corrected_as_prose_without_executing_its_tool(protocol_reply):
     user = HumanMessage(content="Deliver the board; preserve files and state failed checks.")
     original = [user, AIMessage(content="The drag check still fails.")]
@@ -228,7 +235,7 @@ async def test_protocol_text_is_corrected_as_prose_without_executing_its_tool(pr
     assert len(original) == 2
 
 
-@pytest.mark.parametrize("protocol_reply", [PROTOCOL_REPLY, DSML_REPLY, ASCII_DSML_REPLY])
+@pytest.mark.parametrize("protocol_reply", PROTOCOL_REPLIES)
 async def test_protocol_reply_correction_is_bounded_and_preserves_progress(protocol_reply):
     calls = 0
 
@@ -250,7 +257,7 @@ async def test_protocol_reply_correction_is_bounded_and_preserves_progress(proto
     assert caught.value.diagnostic.details["recovery"] == "resume_same_task"
 
 
-@pytest.mark.parametrize("protocol_reply", [PROTOCOL_REPLY, DSML_REPLY, ASCII_DSML_REPLY])
+@pytest.mark.parametrize("protocol_reply", PROTOCOL_REPLIES)
 async def test_quoted_protocol_example_remains_a_valid_explanation(protocol_reply):
     answer = "A protocol example:\n```xml\n" + protocol_reply + "\n```"
     calls = 0

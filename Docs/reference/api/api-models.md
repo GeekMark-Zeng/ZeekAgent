@@ -1165,8 +1165,8 @@ Additional properties: false. Conditional definitions: none.
 | intent | yes | `"code_change" \| "question" \| "debug" \| "research"` |  |
 | complexity | yes | `"simple" \| "moderate" \| "complex"` |  |
 | estimated_files | yes | `number` | minimum: 0; maximum: 100000 |
-| needs_verification | yes | `boolean` |  |
-| independent_verification | no | `boolean` | An explicit user or project requirement for independent review; never an execution grant.; default: false |
+| needs_verification | yes | `boolean` | Whether the requested work needs additional post-execution acceptance. Read-only inspection, explanation or evidence gathering is the primary work itself; delegating that work does not by itself require a second review. |
+| independent_verification | no | `boolean` | Whether the user or project explicitly requires a separate independent acceptance review after the primary work. Asking a child to perform the primary read-only analysis is not itself an additional independent acceptance requirement.; default: false |
 | verification_risks | no | `Array<"permissions" \| "credentials" \| "isolation" \| "data_integrity" \| "recovery" \| "destructive_effects">` | Requested sensitive behavior changes that strengthen verification requirements.; default: [] |
 | reason | yes | `string` | minLength: 1; maxLength: 2048 |
 
@@ -3887,12 +3887,12 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | user_answer | no | `(string \| null)` | A brief natural answer for the user, in their conversational language. Explain this assignment's result and concrete remaining limitation in a few sentences; do not claim overall delivery. Keep machine identifiers, receipt inventories and detailed findings in the other report fields. This answer is presentation, never acceptance evidence.; default: null |
 | status | yes | `"passed" \| "failed" \| "blocked" \| "skipped"` |  |
-| summary | yes | `string` | Technical evidence and coverage limits for the coordinator, separate from user_answer.; minLength: 1; maxLength: 32768 |
-| findings | yes | `Array<string>` | maxItems: 64 |
+| summary | yes | `string` | Concise coordinator verdict and material coverage limits, separate from user_answer. Put requirement-specific evidence in acceptance_items and actionable defects in findings; do not repeat their full inventories, logs or source text here.; minLength: 1; maxLength: 32768 |
+| findings | yes | `Array<string>` | Actionable gaps in required outcomes, with concrete evidence and affected paths. Keep completed coverage in acceptance_items and non-blocking limitations in summary, not in this repair list. Do not invent a defect to populate findings.; maxItems: 64 |
 | affected_paths | yes | `Array<string>` | maxItems: 256 |
 | dependency_paths | yes | `Array<string>` | maxItems: 1024 |
 | process_ids | yes | `Array<string>` | Managed process receipts supporting this verdict. For passed, cite only successful completed checks. Explain superseded harness failures in summary, not as passing evidence. Never omit an unresolved relevant failure to claim success.; maxItems: 256 |
-| acceptance_items | no | `Array<Schemas["AcceptanceEvidence"]>` | Evidence for distinct required outcomes. Keep each item's actual dependencies and cited process IDs so unaffected evidence can be reused after a focused repair. This refines one report and does not request additional agents or test layers.; maxItems: 64 |
+| acceptance_items | no | `Array<Schemas["AcceptanceEvidence"]>` | Evidence for distinct required outcomes. Keep each item's actual dependencies and cited process IDs so unaffected evidence can be reused after a focused repair. Describe each requirement's evidence once, without duplicating the full summary. This refines one report and does not request additional agents or test layers.; maxItems: 64 |
 
 ## ForkSettings
 
