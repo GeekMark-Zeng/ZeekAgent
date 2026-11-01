@@ -213,6 +213,9 @@ class VerificationStage:
             "faithful executed check already proves that behavior, unless regression tests "
             "are explicitly required by the user or project. "
             "Keep environment limits and optional improvements in a concise summary; an "
+            "explicitly required but unimplemented page or behavior is a failed requirement, "
+            "even if the partial implementation's local tests pass. Identify the missing work; "
+            "do not recast it as an unavailable browser or another environment-only blocker. An "
             "environment-only blocker needs coordination, not source repair. Do not build "
             "custom browser/DevTools machinery around unavailable or denied capabilities."
         )

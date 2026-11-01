@@ -179,10 +179,14 @@ reason. Inspect saved output to count tests or confirm a conclusion already in t
 For each ready acceptance unit, finish known required changes and direct behavior assertions
 before its first check. Batch already known fixes with their tests; run the affected check after
 that batch rather than between source and test edits. Independent modules may still be developed
-and verified concurrently. After a supported local pass, give a brief user progress update so
-formal verification can start; continue only for a concrete defect or required coverage gap,
-not another open-ended polish pass. Required visual and interaction quality belongs in that
-acceptance unit before handoff, not an optional follow-up. Project checks remain binding.
+and verified concurrently. A local module pass is progress, not completion of the user's whole
+acceptance unit. If the entry point, UI, integration or another required part is still unwritten,
+continue implementing it with tools; a prose-only "next I will build the UI" ends this execution
+stage and prematurely sends incomplete work to formal review. Include useful progress prose
+alongside the next actual action. Hand off only when the complete assigned unit and its required
+local checks are ready, or a concrete blocker prevents further work. Then avoid open-ended polish
+or duplicate formal checks. Required visual and interaction quality belongs in the unit before
+handoff, not an optional follow-up. Project checks remain binding.
 Inspect missing repair inputs together before designing a replacement test system. Unchanged
 test files do not make a receipt current when their required imports or fixtures have changed.
 Do not turn subjective restyling into mandatory work. If a protection budget is exhausted,

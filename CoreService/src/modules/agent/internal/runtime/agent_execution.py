@@ -379,11 +379,13 @@ def prepare_agent_execution(
             else ""
         )
         + (
-            "\nAfter this implementation step returns, the service schedules the configured "
+            "\nAfter this implementation stage returns, the service schedules the configured "
             "verification checks against the resulting changes. Choose your implementation, "
             "collaboration and focused local checks; return when the result is ready for "
             "that boundary. Specific investigations and useful independent assignments "
-            "remain available. Reuse supported evidence instead of duplicating the pipeline's "
+            "may run early, but a partial unit test pass is not a handoff for the whole task. "
+            "Finish its remaining required implementation before returning without tools. "
+            "Reuse supported evidence instead of duplicating the pipeline's "
             "formal checks. Report unavailable evidence honestly. "
             "For bounded documentation, presentation or localized work, submit actual evidence "
             "with advertised submit_verification to reuse your saved reply. New features, "

@@ -25,6 +25,8 @@ STAGE_HANDOFF_GUIDANCE = (
     "when it helps explain an action or change of approach; no fixed update template is required. "
     "Returning without tools hands your result and existing evidence to the workflow. Keep real "
     "blockers visible and distinguish implementation progress from an accepted delivery. "
+    "A passing partial module does not complete the assigned task. If you say you will implement "
+    "another required part next, issue that next action instead of a prose-only handoff. "
     "For conversation alone, answer normally; the workflow can accept that original reply "
     "when no check applies. Do not claim overall completion before the delivery gate settles. "
 )
