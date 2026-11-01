@@ -265,6 +265,7 @@ async def test_sdk_rejects_host_setup_files_and_reload_destinations_before_navig
     result, report, _ = await execute(tmp_path, [call])
     assert result.exit_code == 1 and report["completed_calls"] == 0
     assert "calls[0]" in report["error"]
+    assert call["tool"] in report["tool_schemas"]
 
 
 async def test_sdk_discovery_exposes_supported_native_pointer_actions(tmp_path):
@@ -412,6 +413,7 @@ async def test_sdk_expression_assertion_requires_boolean_true_and_stops_on_failu
     assert result.exit_code == (0 if passed else 1), report
     assert report["assertions"] == int(passed)
     assert report["completed_calls"] == (3 if passed else 2)
+    assert "tool_schemas" not in report
     if passed:
         snapshot = report["steps"][-1]["snapshots"][0]
         assert "passed" in blobs[snapshot["artifact_id"]].decode()

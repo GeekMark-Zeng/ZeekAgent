@@ -281,7 +281,7 @@ class BrowserSdkExecutor:
                         )
                     }
                 }
-                if not scenario.calls or not passed
+                if not scenario.calls or not records
                 else {}
             ),
         }

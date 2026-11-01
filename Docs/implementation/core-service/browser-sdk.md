@@ -80,7 +80,7 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 }
 ```
 
-动作名称继续使用 `browser_*`，属于 ZeekAgent 场景合同，不代表 MCP 调用。精确参数在 `builtin/browser_sdk/schemas.json` 中维护；整批在启动浏览器之前校验。使用观察到的唯一 CSS 或 role selector，不接受其他工具产生的临时 ref。错误给出具体 `calls[n].arguments` 字段与相应 schema。显式使用空 `calls` 时返回初始观察及全部已实现动作的 schema，包含原生鼠标移动、按下／抬起、坐标拖动、表单及选择动作；部分常用参数不能被误认为能力上限。正常成功场景不重复返回 schema，失败仍只返回涉及的 schema。能力发现不是每次请求自动注入的额外模型调用。
+动作名称继续使用 `browser_*`，属于 ZeekAgent 场景合同，不代表 MCP 调用。精确参数在 `builtin/browser_sdk/schemas.json` 中维护；整批在启动浏览器之前校验。使用观察到的唯一 CSS 或 role selector，不接受其他工具产生的临时 ref。参数错误给出具体 `calls[n].arguments` 字段与涉及的 schema；启动前未能执行步骤时仍保留相应定义。显式使用空 `calls` 时返回初始观察及全部已实现动作的 schema，包含原生鼠标移动、按下／抬起、坐标拖动、表单及选择动作；部分常用参数不能被误认为能力上限。已执行场景不重复返回通过预校验的 schema，包括普通断言失败；动作、失败原因、页面证据和隔离证明照常保留。能力发现不是每次请求自动注入的额外模型调用。
 
 `browser_evaluate.arguments.function` 接受零参数函数或页面表达式，例如 `() => document.title`、`async () => { return document.title; }`、`(() => document.title)()`。允许末尾分号。固定包装函数通过 SDK 在页面里解析一次：函数调用一次，已执行表达式直接返回其结果；不再给结果盲目拼接 `()`。不会在 Node 中执行用户源码，也不会捕获错误后换一种包装重新执行。语法错误、运行错误、单次超时继续产生失败回执，不能因函数返回而伪造 `browser_verify_*` 断言。
 
