@@ -30,14 +30,20 @@ async def publish_snapshot(
     run_id: str | None = None,
     preferred_path: str | None = None,
     repository: Repository | None = None,
-) -> None:
+) -> dict[str, str] | None:
+    """Return digest-to-artifact handles for fresh publication, or None for an existing snapshot.
+
+    Callers that need a fresh receipt can use the handles created in this transaction
+    instead of searching the entire artifact history. Existing snapshots keep their
+    original artifacts; recovery callers may resolve those stored references as before.
+    """
     existing = await transaction.connection.scalar(
         select(file_snapshots.c.snapshot_json).where(file_snapshots.c.id == identifier)
     )
     if existing is not None:
         if existing["manifest"] != reference.model_dump(mode="json"):
             raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The snapshot identity changed.", 409)
-        return
+        return None
     await transaction.connection.execute(
         insert(file_snapshots).values(
             id=identifier,
@@ -62,8 +68,10 @@ async def publish_snapshot(
     sources[reference.digest] = (reference, "manifest.json")
     now = utc_now()
     artifact_rows, pins = [], []
+    handles = {}
     for blob, name in sources.values():
         artifact_id = new_id("artifact")
+        handles[blob.digest] = artifact_id
         artifact = Artifact(
             id=artifact_id,
             created_at=now,
@@ -109,3 +117,4 @@ async def publish_snapshot(
             reason="Immutable review dependency",
         )
     )
+    return handles

@@ -9,6 +9,9 @@ import sys
 from pathlib import Path
 
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS as ASSERTION_TOOLS
+from zeekagent.domain.browser_tools import BrowserScenario
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.schema_validation import schema_validation_message
 
 SDK_VERSION = "1.64.1"
 
@@ -100,6 +103,21 @@ def runtime_fingerprint(engine: str = "webview2") -> str:
 
 
 def browser_arguments(scenario_json: str) -> list[str]:
-    engine = json.loads(scenario_json).get("engine", "webview2")
-    runtime_fingerprint(engine)
+    scenario = BrowserScenario.model_validate_json(scenario_json)
+    schemas = json.loads((runtime_directory() / "schemas.json").read_text(encoding="utf-8"))
+    for index, call in enumerate(scenario.calls):
+        schema = schemas.get(call.tool)
+        if not isinstance(schema, dict):
+            raise OSError("The packaged browser action schema is missing. Repair the installation.")
+        problem = schema_validation_message(
+            schema, call.arguments, path=f"calls[{index}].arguments"
+        )
+        if problem:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                problem + " No browser action or snapshot preparation was performed.",
+                422,
+                details={"step": index, "tool": call.tool},
+            )
+    runtime_fingerprint(scenario.engine)
     return [str(node_executable()), str(runtime_directory() / "launch.cjs"), scenario_json]

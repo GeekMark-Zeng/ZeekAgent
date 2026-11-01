@@ -411,7 +411,7 @@ class FileMutationService:
         manifest: FileManifest,
     ) -> tuple[str, str | None]:
         async with self.database.transaction() as transaction:
-            await publish_snapshot(
+            handles = await publish_snapshot(
                 transaction,
                 identifier=identifier,
                 workspace_id=copy.workspace_id,
@@ -426,14 +426,16 @@ class FileMutationService:
                 preferred_path=str(operation.target["path"]),
                 repository=tree.repository,
             )
+            entry = next(
+                (entry for entry in manifest.files if entry.path == operation.target["path"]), None
+            )
+            if handles is not None:
+                return handles[tree.manifest.digest], handles[entry.digest] if entry else None
             artifact_id = await transaction.connection.scalar(
                 select(artifacts.c.id).where(
                     artifacts.c.snapshot_json["origin"]["snapshot_id"].as_string() == identifier,
                     artifacts.c.snapshot_json["digest"].as_string() == tree.manifest.digest,
                 )
-            )
-            entry = next(
-                (entry for entry in manifest.files if entry.path == operation.target["path"]), None
             )
             file_id = (
                 await transaction.connection.scalar(
