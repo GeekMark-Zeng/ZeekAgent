@@ -1,41 +1,38 @@
-.activity-shimmer {
-  color: var(--muted);
+.activity-loading {
+  color: var(--text);
+  animation: activity-breathe 1.8s ease-in-out infinite !important;
 }
-@supports (background-clip: text) or (-webkit-background-clip: text) {
-  .activity-shimmer {
-    color: transparent;
-    -webkit-text-fill-color: transparent;
-    background-image: linear-gradient(
-      110deg,
-      var(--muted) 30%,
-      var(--text) 46%,
-      var(--text) 50%,
-      var(--muted) 66%
-    );
-    background-size: 240% 100%;
-    background-clip: text;
-    -webkit-background-clip: text;
-    animation: activity-shimmer 2.2s linear infinite;
+@keyframes activity-breathe {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
   }
 }
-@keyframes activity-shimmer {
-  from {
-    background-position: 160% 0;
-  }
-  to {
-    background-position: -160% 0;
+@media (prefers-reduced-motion: reduce) {
+  .activity-loading {
+    animation-duration: 2.8s !important;
+    animation-name: activity-breathe-reduced !important;
   }
 }
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .activity-shimmer {
-    animation: none;
-    background: none;
-    color: var(--muted);
-    -webkit-text-fill-color: currentColor;
+@keyframes activity-breathe-reduced {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
   }
 }
 @media (forced-colors: active) {
-  .activity-shimmer {
+  .activity-loading {
+    animation: none !important;
+    opacity: 1;
     color: CanvasText;
+  }
+  .agent-menu-spinner {
+    animation: none !important;
   }
 }

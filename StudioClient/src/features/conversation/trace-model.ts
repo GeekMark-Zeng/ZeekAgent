@@ -315,7 +315,13 @@ export function buildTrace(
     if (!previous || number(context.version) > number(previous.version))
       contextVersions.set(text(context.id), context);
   }
+  const limitedAttempts = new Set<string>();
   for (const context of contextVersions.values()) {
+    const status = contextStatus(context);
+    if (status === "Output limit reached" && text(context.attempt_id))
+      limitedAttempts.add(
+        JSON.stringify([text(context.invocation_id), text(context.attempt_id)]),
+      );
     rows.push({
       id: `context:${text(context.id)}`,
       category: "context",
@@ -324,10 +330,21 @@ export function buildTrace(
       agent: agentName(text(context.invocation_id)),
       invocationId: text(context.invocation_id),
       timestamp: text(context.created_at),
-      status: contextStatus(context),
+      status,
       context,
       events: [],
     });
+  }
+  for (const row of rows) {
+    if (
+      row.category === "reasoning" &&
+      limitedAttempts.has(
+        JSON.stringify([row.invocationId, text(row.message?.attempt_id)]),
+      )
+    ) {
+      row.status = "Output limit reached";
+      row.preview = translate("Thinking interrupted");
+    }
   }
   const seenEvents = new Set<string>();
   for (const event of [...events].sort(

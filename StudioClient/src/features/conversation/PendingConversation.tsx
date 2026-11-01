@@ -27,7 +27,7 @@ export function PendingConversation({ input }: { input: RecordValue }) {
           aria-label="Submitting first message"
         >
           <Glyph name="send" size={14} />
-          <strong className="activity-shimmer">Submitting first message</strong>
+          <strong className="activity-loading">Submitting first message</strong>
           <span>{elapsed}s</span>
           <p>Waiting for the background service to accept the message</p>
           {elapsed >= 10 && (

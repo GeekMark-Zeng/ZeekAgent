@@ -122,7 +122,7 @@ function CompactOperation({
       >
         <Glyph name={icon} size={14} />
         <span
-          className={`compact-activity-name${running ? " activity-shimmer" : ""}`}
+          className={`compact-activity-name${running ? " activity-loading" : ""}`}
         >
           {t(label)}
         </span>
@@ -198,7 +198,7 @@ export function CompactActivityGroup({
       >
         <Glyph name={icon} size={14} />
         <span
-          className={`compact-activity-name${running ? " activity-shimmer" : ""}`}
+          className={`compact-activity-name${running ? " activity-loading" : ""}`}
           role={live ? "status" : undefined}
           aria-label={live ? t("Run activity") : undefined}
           aria-live={live ? "polite" : undefined}

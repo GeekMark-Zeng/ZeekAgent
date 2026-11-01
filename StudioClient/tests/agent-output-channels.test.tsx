@@ -85,7 +85,7 @@ it("shows the human answer and check outcome without exposing a machine informat
   expect(screen.getByText("Execution finished")).toBeTruthy();
   expect(screen.getByText("Check blocked")).toBeTruthy();
   expect(screen.queryByText(/process-123/)).toBeNull();
-  expect(container.querySelector(".agent-error, .activity-shimmer")).toBeNull();
+  expect(container.querySelector(".agent-error, .activity-loading")).toBeNull();
   expect(screen.queryByRole("tab", { name: "Agent information" })).toBeNull();
   expect(
     screen.queryByRole("tablist", { name: "Agent output channels" }),

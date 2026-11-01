@@ -61,6 +61,37 @@ const result = {
 };
 
 describe("recorded execution trace", () => {
+  it("marks reasoning interrupted when its own model response reached the output limit", () => {
+    const rows = buildTrace({
+      messages: [
+        message("limited", [{ type: "reasoning", block_id: "thought" }], {
+          attempt_id: "limited-attempt",
+          status: "completed",
+        }),
+      ],
+      invocations,
+      run: { id: "run", status: "running" },
+      events: [],
+      contexts: [
+        {
+          id: "limited-context",
+          invocation_id: "main",
+          attempt_id: "limited-attempt",
+          diagnostics: [
+            {
+              code: "model_output_completion",
+              details: { incomplete_reason: "max_output_tokens" },
+            },
+          ],
+        },
+      ],
+    });
+    expect(rows.find((row) => row.category === "reasoning")).toMatchObject({
+      status: "Output limit reached",
+      preview: "Thinking interrupted",
+    });
+  });
+
   it("settles earlier reasoning blocks and does not duplicate streamed deltas", () => {
     const thought = {
       type: "reasoning",

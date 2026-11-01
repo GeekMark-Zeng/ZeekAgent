@@ -150,7 +150,7 @@ export const TraceDetailRow = memo(function TraceDetailRow({
             ["Image", "Artifact"].includes(row.title) ? (
               <strong
                 className={
-                  row.status === "Running" ? "activity-shimmer" : undefined
+                  row.status === "Running" ? "activity-loading" : undefined
                 }
               >
                 {t(row.title)}
@@ -158,7 +158,7 @@ export const TraceDetailRow = memo(function TraceDetailRow({
             ) : null}
             <span
               data-no-i18n
-              className={thinking ? "activity-shimmer" : undefined}
+              className={thinking ? "activity-loading" : undefined}
             >
               {row.preview}
             </span>

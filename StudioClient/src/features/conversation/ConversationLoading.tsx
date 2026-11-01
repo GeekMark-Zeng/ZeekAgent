@@ -17,7 +17,7 @@ export function ConversationLoading({
     >
       <div className="conversation-loading-heading">
         <Glyph name={error ? "warning" : "chat"} size={16} />
-        <span className={!error ? "activity-shimmer" : undefined}>
+        <span className={!error ? "activity-loading" : undefined}>
           {t(error ? "Unable to load the session." : "Loading session")}
         </span>
       </div>

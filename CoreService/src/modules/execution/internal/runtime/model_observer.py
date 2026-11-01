@@ -450,11 +450,7 @@ class ModelObserver(AsyncCallbackHandler):
                         and call.model_ref in self.input_estimation_errors
                         else []
                     ),
-                    *(
-                        [output_completion_diagnostic(call.output)]
-                        if call.structured_output
-                        else []
-                    ),
+                    output_completion_diagnostic(call.output),
                     *(
                         [
                             Diagnostic(

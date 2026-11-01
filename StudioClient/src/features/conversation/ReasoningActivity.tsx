@@ -78,7 +78,7 @@ export function ReasoningActivity({ message, block, active }: ReasoningProps) {
       >
         <Glyph name="sparkle" size={14} />
         <span
-          className={`compact-activity-name${active ? " activity-shimmer" : ""}`}
+          className={`compact-activity-name${active ? " activity-loading" : ""}`}
         >
           {t(active ? "Thinking..." : "Thinking")}
         </span>

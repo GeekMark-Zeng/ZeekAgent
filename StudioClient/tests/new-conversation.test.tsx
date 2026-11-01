@@ -254,7 +254,7 @@ it("shows the first message and animated submission state while session admissio
     document.querySelector(".pending-first-message .markdown-body")
       ?.textContent,
   ).toContain("Fix the build");
-  expect(pending.querySelector(".activity-shimmer")).not.toBeNull();
+  expect(pending.querySelector(".activity-loading")).not.toBeNull();
   expect(
     (
       screen.getByRole("button", {

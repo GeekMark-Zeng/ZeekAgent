@@ -96,7 +96,7 @@ it("supports keyboard selection and dismisses the menu back to its trigger", () 
   expect(document.activeElement).toBe(trigger);
 });
 
-it("animates running agent status text and stops when the run pauses", () => {
+it("spins running agent indicators and stops when the run pauses", () => {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -125,12 +125,56 @@ it("animates running agent status text and stops when the run pauses", () => {
   const running = screen.getAllByText("Running");
   expect(running).toHaveLength(2);
   for (const label of running)
-    expect(label.classList.contains("activity-shimmer")).toBe(true);
-  expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(label.classList.contains("activity-loading")).toBe(false);
+  expect(screen.getAllByRole("progressbar", { name: "Running" })).toHaveLength(
+    2,
+  );
   rerender(view("paused"));
   expect(screen.queryByRole("progressbar")).toBeNull();
   const paused = screen.getAllByText("Run paused");
   expect(paused).toHaveLength(2);
   for (const label of paused)
-    expect(label.classList.contains("activity-shimmer")).toBe(false);
+    expect(label.classList.contains("activity-loading")).toBe(false);
+});
+
+it("uses the resumed run for main status without reviving cancelled children", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const invocations = [
+    {
+      id: "main",
+      kind: "main_agent",
+      run_id: "run",
+      generation: 1,
+      status: "cancelled",
+    },
+    {
+      id: "child",
+      kind: "subagent",
+      run_id: "run",
+      parent_id: "main",
+      title: "Worker",
+      status: "cancelled",
+    },
+  ];
+  const view = (status: string, generation: number) => (
+    <PreferencesProvider>
+      <SessionAgentHeader
+        invocations={invocations}
+        run={{ id: "run", status, generation }}
+        onSelect={vi.fn()}
+      />
+    </PreferencesProvider>
+  );
+  const { rerender } = render(view("cancelled", 1));
+  fireEvent.click(screen.getByRole("button", { name: "Agent list" }));
+  expect(screen.getAllByText("Cancelled")).toHaveLength(2);
+  rerender(view("running", 2));
+  expect(screen.getByText("Running")).toBeTruthy();
+  expect(screen.getByText("Cancelled")).toBeTruthy();
+  expect(screen.getAllByRole("progressbar", { name: "Running" })).toHaveLength(
+    1,
+  );
 });

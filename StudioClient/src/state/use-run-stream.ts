@@ -38,12 +38,19 @@ export function useRunStream(runId: string) {
                 );
               return;
             }
+            const previousRun = projection.snapshot().run;
             if (
               event.type !== "stream_event" ||
               !projection.apply(event.event, event.cursor)
             )
               return;
             const type = event.event.type;
+            const resumed =
+              type === "run.status" &&
+              event.event.payload.status === "running" &&
+              (previousRun.status !== "running" ||
+                (event.event.generation !== undefined &&
+                  event.event.generation !== previousRun.generation));
             if (
               ["run.status", "run.finished"].includes(type) &&
               ["paused", "failed"].includes(text(event.event.payload.status)) &&
@@ -101,7 +108,7 @@ export function useRunStream(runId: string) {
               type === "run.finished" ||
               type === "recovery.required" ||
               (type === "run.status" &&
-                event.event.payload.status !== "running")
+                (event.event.payload.status !== "running" || resumed))
             )
               refresh("invocations", "listInvocations");
           },

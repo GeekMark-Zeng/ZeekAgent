@@ -130,7 +130,10 @@ async def test_tool_output_contract_records_actual_strategy(app, observed, autom
     assert diagnostics["model_output_completion"]["tool_call_count"] == 1
 
 
-async def test_completion_metadata_allowlist_excludes_secrets_and_free_form_reasons(app, observed):
+@pytest.mark.parametrize("structured", [False, True])
+async def test_completion_metadata_allowlist_excludes_secrets_and_free_form_reasons(
+    app, observed, structured
+):
     run, observer, _ = observed
     identifier = uuid4()
     await observer.on_chat_model_start(
@@ -138,14 +141,20 @@ async def test_completion_metadata_allowlist_excludes_secrets_and_free_form_reas
         [[HumanMessage(content="Private assignment")]],
         run_id=identifier,
         invocation_params={
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "VerificationReport",
-                    "strict": True,
-                    "schema": {"description": "Private schema text", "type": "object"},
-                },
-            },
+            **(
+                {
+                    "response_format": {
+                        "type": "json_schema",
+                        "json_schema": {
+                            "name": "VerificationReport",
+                            "strict": True,
+                            "schema": {"description": "Private schema text", "type": "object"},
+                        },
+                    }
+                }
+                if structured
+                else {}
+            ),
             "api_key": "Private request secret",
         },
     )
@@ -229,10 +238,13 @@ async def test_nested_plain_summary_does_not_inherit_outer_report_contract(app, 
         ).ainvoke({"messages": [HumanMessage(content="Verify the change.")]})
     assert result["structured_response"]["status"] == "passed"
     assert len(nested_contexts) == 1
-    assert not any(
-        item.code in {"model_output_contract", "model_output_completion"}
+    assert not any(item.code == "model_output_contract" for item in nested_contexts[0].diagnostics)
+    completion = next(
+        item.details
         for item in nested_contexts[0].diagnostics
+        if item.code == "model_output_completion"
     )
+    assert completion["text_characters"] == len("Plain summary")
     outer = await observer.contexts.get(session_id=run.session_id)
     assert any(item.code == "model_output_contract" for item in outer.diagnostics)
     if not native:

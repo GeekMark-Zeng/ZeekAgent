@@ -118,7 +118,7 @@ it("updates a single group title from thinking to the currently running tool", (
   const { rerender } = render(transcript([thought]));
   const first = screen.getByRole("button", { name: "Thinking..." });
   expect(first.textContent).toBe("Thinking...");
-  expect(first.querySelector(".activity-shimmer")).toBeTruthy();
+  expect(first.querySelector(".activity-loading")).toBeTruthy();
   expect(first.querySelector(".activity-indicator")).toBeNull();
   rerender(transcript([{ ...thought, status: "completed" }, call("a")]));
   const group = screen.getByRole("button", {
@@ -126,7 +126,7 @@ it("updates a single group title from thinking to the currently running tool", (
   });
   expect(group).toBe(first);
   expect(screen.getAllByRole("button")).toHaveLength(1);
-  expect(group.querySelector(".activity-shimmer")).toBeTruthy();
+  expect(group.querySelector(".activity-loading")).toBeTruthy();
   expect(group.querySelector(".activity-indicator")).toBeNull();
   expect(screen.queryByText("Inspect the actual inputs.")).toBeNull();
   fireEvent.click(group);
@@ -157,7 +157,7 @@ it("freezes the first three tool names at a reply and abbreviates further tools"
     name: "Tool activity: Read file, Edit file, Run shell, ...",
   });
   expect(group.textContent).toBe("Read file, Edit file, Run shell, ...");
-  expect(group.querySelector(".activity-shimmer")).toBeNull();
+  expect(group.querySelector(".activity-loading")).toBeNull();
   expect(screen.getByText("The change is ready for review.")).toBeTruthy();
   fireEvent.click(group);
   expect(screen.getByRole("button", { name: "Search content" })).toBeTruthy();
@@ -181,7 +181,7 @@ it("returns thinking to a static label once the recorded thought ends", () => {
   view.rerender(transcript([{ ...thought, status: "completed" }], "succeeded"));
   const ended = screen.getByRole("button", { name: "Thinking" });
   expect(ended.textContent).toBe("Thinking");
-  expect(ended.querySelector(".activity-shimmer")).toBeNull();
+  expect(ended.querySelector(".activity-loading")).toBeNull();
   expect(bridge.request).not.toHaveBeenCalled();
 });
 
@@ -206,7 +206,7 @@ it("keeps failure badges out of the conversation without changing the recorded r
   const row = screen.getByRole("button", { name: "Tool activity: Read file" });
   expect(row.textContent).toBe("Read file");
   expect(screen.queryByText(/Failed/)).toBeNull();
-  expect(row.querySelector(".activity-shimmer")).toBeNull();
+  expect(row.querySelector(".activity-loading")).toBeNull();
   fireEvent.click(row);
   expect(screen.getByText("Output for a")).toBeTruthy();
   expect(
@@ -277,8 +277,8 @@ it("starts a new group after an answer instead of reopening the previous one", (
   const second = screen.getByRole("button", {
     name: "Tool activity: Write file",
   });
-  expect(first.querySelector(".activity-shimmer")).toBeNull();
-  expect(second.querySelector(".activity-shimmer")).toBeTruthy();
+  expect(first.querySelector(".activity-loading")).toBeNull();
+  expect(second.querySelector(".activity-loading")).toBeTruthy();
   expect(
     first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();

@@ -62,7 +62,7 @@ export const ToolCallCard = memo(function ToolCallCard({
             <span className="tool-card-kind">
               {result ? "Tool result" : "Tool call"}
             </span>
-            <strong className={active ? "activity-shimmer" : undefined}>
+            <strong className={active ? "activity-loading" : undefined}>
               {t(label)}
             </strong>
           </span>

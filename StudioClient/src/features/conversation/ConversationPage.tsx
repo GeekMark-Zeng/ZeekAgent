@@ -427,7 +427,7 @@ function SessionConversation({
                                     aria-atomic="true"
                                   >
                                     <Glyph name="plug" size={16} />
-                                    <span className="activity-shimmer">
+                                    <span className="activity-loading">
                                       Connecting…
                                     </span>
                                   </div>

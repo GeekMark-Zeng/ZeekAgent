@@ -27,7 +27,7 @@ function AgentStatus({
       <span className={indicator} aria-hidden="true" />
       <span
         className={
-          indicator === "agent-active" ? "activity-shimmer" : undefined
+          indicator === "agent-active" ? "activity-loading" : undefined
         }
       >
         {t(label)}

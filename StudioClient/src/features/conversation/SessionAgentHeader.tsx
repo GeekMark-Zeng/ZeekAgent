@@ -66,29 +66,54 @@ export function SessionAgentHeader({
           const task = tasks.find(
             (item) => item.invocation_id === invocation?.id,
           );
-          const status = invocation
-            ? agentExecutionStatus(
-                invocation,
-                task,
-                run,
-                connected,
-                streamState,
-              )
+          const owner =
+            value === "main" && run.id && text(run.status)
+              ? {
+                  ...invocation,
+                  run_id: run.id,
+                  status: run.status,
+                  generation: run.generation,
+                }
+              : invocation;
+          const status = owner
+            ? agentExecutionStatus(owner, task, run, connected, streamState)
             : { label: "Ready", indicator: "agent-idle" };
           return {
             value,
             label,
             description: t(status.label),
-            descriptionClassName:
-              status.indicator === "agent-active"
-                ? "activity-shimmer"
-                : undefined,
-            leading: (
-              <span
-                className={`agent-menu-indicator ${status.indicator}`}
-                aria-hidden="true"
-              />
-            ),
+            leading:
+              status.indicator === "agent-active" ? (
+                <svg
+                  className="agent-menu-spinner"
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  role="progressbar"
+                  aria-label={t(status.label)}
+                >
+                  <circle
+                    cx="8"
+                    cy="8"
+                    r="6"
+                    stroke="currentColor"
+                    strokeOpacity="0.25"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M8 2a6 6 0 0 1 6 6"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              ) : (
+                <span
+                  className={`agent-menu-indicator ${status.indicator}`}
+                  aria-hidden="true"
+                />
+              ),
           };
         })}
         onChange={(id) => onSelect(id === "main" ? "" : id)}

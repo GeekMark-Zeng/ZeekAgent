@@ -66,7 +66,7 @@ it.each([
     );
     selectSessionAgent("Implement controls");
     expect(screen.getByText(label)).toBeTruthy();
-    expect(container.querySelector(".activity-shimmer")).toBeNull();
+    expect(container.querySelector(".activity-loading")).toBeNull();
   },
 );
 

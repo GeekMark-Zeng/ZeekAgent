@@ -222,7 +222,7 @@ export function RunTracePanel({
             label="Trace owner"
           />
           <span
-            className={`trace-heading-status${status === "running" ? " activity-shimmer" : ""}`}
+            className={`trace-heading-status${status === "running" ? " activity-loading" : ""}`}
           >
             {t(traceStatus(status) || streamState)}
           </span>

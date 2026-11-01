@@ -153,3 +153,65 @@ it("loads authoritative runtime after a terminal event and ignores older snapsho
   await waitFor(() => expect(result.current.run.elapsed_ms).toBe(87500));
   expect(result.current.run.status).toBe("succeeded");
 });
+
+it("refreshes cancelled invocations on resume without refreshing each running heartbeat", async () => {
+  const context = clientContext();
+  const previous = {
+    id: "main",
+    run_id: "run",
+    generation: 1,
+    status: "cancelled",
+    version: 2,
+  };
+  const current = { ...previous, generation: 2, status: "running", version: 3 };
+  const list = vi.spyOn(context.api, "list").mockResolvedValue([current]);
+  let onEvent!: (event: BridgeEvent) => void;
+  bridge.subscribe.mockImplementation((_scope, callback) => {
+    onEvent = callback;
+    return () => {};
+  });
+  bridge.request.mockImplementation(async (operation) => ({
+    status: 200,
+    headers: {},
+    data:
+      operation === "getRun"
+        ? { id: "run", status: "running", version: 3, generation: 2 }
+        : {
+            run: { id: "run", status: "cancelled", version: 2, generation: 1 },
+            invocations: [previous],
+            snapshot_version: 10,
+            snapshot_cursor: "snapshot",
+          },
+  }));
+  const { result } = renderHook(() => useRunStream("run"), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <ClientTestContext value={context}>{children}</ClientTestContext>
+    ),
+  });
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  const event = (sequence: number): BridgeEvent => ({
+    type: "stream_event",
+    subscription_id: "stream",
+    cursor: String(sequence),
+    event: {
+      event_id: `running-${sequence}`,
+      sequence,
+      type: "run.status",
+      timestamp: "",
+      run_id: "run",
+      generation: 2,
+      payload: { status: "running", version: 3 },
+    },
+  });
+  act(() => onEvent(event(11)));
+  await waitFor(() =>
+    expect(result.current.invocations[0]).toMatchObject(current),
+  );
+  act(() => {
+    onEvent(event(12));
+    onEvent(event(12));
+  });
+  expect(list).toHaveBeenCalledExactlyOnceWith("listInvocations", {
+    path: { run_id: "run" },
+  });
+});
