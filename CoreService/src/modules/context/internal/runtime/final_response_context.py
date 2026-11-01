@@ -111,5 +111,5 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
         return await recover_tool_arguments(
             request.override(messages=messages, tools=[], system_message=system),
             handler,
-            reply_only=True,
+            reply_only=request.response_format is None,
         )

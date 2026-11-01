@@ -2,6 +2,7 @@
 
 import pytest
 from langchain.agents.middleware import ModelRequest, ModelResponse
+from langchain.agents.structured_output import ToolStrategy
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
@@ -254,3 +255,32 @@ async def test_quoted_protocol_example_remains_a_valid_explanation():
     )
     assert result.result[-1].text == answer
     assert calls == 1
+
+
+async def test_declared_structured_output_keeps_its_existing_format_recovery_owner():
+    contract = ToolStrategy(
+        {
+            "title": "WorkflowResult",
+            "type": "object",
+            "properties": {"result": {"type": "string"}},
+            "required": ["result"],
+        }
+    )
+    calls = 0
+
+    async def handler(request):
+        nonlocal calls
+        calls += 1
+        assert request.response_format is contract
+        return ModelResponse(result=[AIMessage(content=PROTOCOL_REPLY)])
+
+    result = await FinalResponseContext().awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[]),
+            messages=[HumanMessage(content="Return the workflow's declared result.")],
+            response_format=contract,
+        ),
+        handler,
+    )
+    assert calls == 1
+    assert result.result[-1].text == PROTOCOL_REPLY
