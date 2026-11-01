@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
+from zeekagent.domain.browser_tools import ALLOWED_TOOLS
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import McpServer
 from zeekagent.domain.serialization import canonical_json
@@ -74,7 +75,9 @@ class ToolFeedback:
                 description="Find currently available tools by name or keyword after a tool "
                 "selection error. Returns up to five matches. For parameters, use the exact "
                 "tool name with include_schema=true. Metadata only; never executes a match "
-                "or grants access. Use the advertised tools directly when already known.",
+                "or grants access. A nested browser action uses query="
+                "'run_browser.browser_press_key' and include_schema=true. "
+                "Use the advertised tools directly when already known.",
                 args_schema=SearchToolsInput,
                 coroutine=source.executor("search_tools"),
             )
@@ -179,6 +182,12 @@ class ToolFeedback:
         message += "Choose an advertised tool and submit a new explicit call."
         if any(tool.name == "search_tools" for tool in tools):
             message += " If unclear, use search_tools with a relevant keyword."
+        if name in ALLOWED_TOOLS and "run_browser" in names:
+            message += (
+                " Browser actions are nested calls of run_browser, not standalone tools. "
+                "For an action's parameters query search_tools with "
+                "query='run_browser." + name + "', include_schema=true."
+            )
         raise ServiceError(
             ErrorCode.INVALID_REQUEST,
             canonical_json(
@@ -197,6 +206,25 @@ class ToolFeedback:
         tools = [tool for tool in await self.available(call_id) if tool.name != "search_tools"]
         exact = next((tool for tool in tools if tool.name == query.query), None)
         if query.include_schema:
+            if exact is None and query.query.startswith("run_browser.") and any(
+                tool.name == "run_browser" for tool in tools
+            ):
+                from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import (
+                    browser_action_schema,
+                )
+
+                action = query.query.removeprefix("run_browser.")
+                schema = browser_action_schema(action)
+                if schema is not None:
+                    return {
+                        "matches": [
+                            {"name": action, "parent_tool": "run_browser", "parameters": schema}
+                        ],
+                        "message": "Metadata only; no page, snapshot or browser was started. "
+                        "Use this action inside run_browser.calls with tool and arguments. "
+                        "The action is not a standalone tool. All execution permissions, "
+                        "input snapshots and evidence checks still apply.",
+                    }
             if exact is None:
                 return {
                     "matches": [],

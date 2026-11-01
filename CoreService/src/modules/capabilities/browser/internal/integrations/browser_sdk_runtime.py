@@ -8,8 +8,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from zeekagent.domain.browser_tools import ALLOWED_TOOLS, BrowserScenario
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS as ASSERTION_TOOLS
-from zeekagent.domain.browser_tools import BrowserScenario
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.schema_validation import schema_validation_message
 
@@ -18,6 +18,17 @@ SDK_VERSION = "1.64.1"
 
 def runtime_directory() -> Path:
     return Path(__file__).resolve().parents[5] / "builtin/browser_sdk"
+
+
+def browser_action_schema(name: str) -> dict[str, object] | None:
+    """Read one pinned action contract without preparing a renderer or workspace."""
+    if name not in ALLOWED_TOOLS:
+        return None
+    schemas = json.loads((runtime_directory() / "schemas.json").read_text(encoding="utf-8"))
+    schema = schemas.get(name)
+    if not isinstance(schema, dict):
+        raise OSError("The packaged browser action schema is missing. Repair the installation.")
+    return schema
 
 
 def node_executable() -> Path:

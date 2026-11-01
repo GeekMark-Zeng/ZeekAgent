@@ -199,6 +199,48 @@ async def test_unrelated_unknown_name_has_no_guess_and_keyword_lookup_is_bounded
     executor.assert_not_awaited()
 
 
+async def test_browser_action_schema_lookup_needs_no_page_or_browser_process(monkeypatch):
+    source, executor = feedback_source(monkeypatch, ["run_browser", "read_file"])
+    feedback = ToolFeedback(source)
+    result = await feedback.search(
+        "call", SearchToolsInput(query="run_browser.browser_press_key", include_schema=True)
+    )
+    assert len(result["matches"]) == 1
+    action = result["matches"][0]
+    assert action["name"] == "browser_press_key"
+    assert action["parent_tool"] == "run_browser"
+    assert action["parameters"]["required"] == ["key"]
+    assert action["parameters"]["properties"]["key"]["type"] == "string"
+    assert "calls" in result["message"]
+    assert "browser_click" not in json.dumps(result)
+    executor.assert_not_awaited()
+
+
+async def test_standalone_browser_action_feedback_keeps_execution_explicit(monkeypatch):
+    source, executor = feedback_source(monkeypatch, ["run_browser", "search_tools"])
+    with pytest.raises(ServiceError) as captured:
+        await ToolFeedback(source).reject("browser_press_key", "call")
+    feedback = json.loads(captured.value.message)
+    assert feedback["executed"] is False
+    assert "not standalone tools" in feedback["message"]
+    assert "run_browser.browser_press_key" in feedback["message"]
+    executor.assert_not_awaited()
+
+
+@pytest.mark.parametrize("advertised,allowed", [([], ["run_browser"]), (["run_browser"], [])])
+async def test_browser_action_lookup_cannot_reveal_an_unavailable_parent(
+    monkeypatch, advertised, allowed
+):
+    source, executor = feedback_source(
+        monkeypatch, ["run_browser"], advertised=advertised, allowed=allowed
+    )
+    result = await ToolFeedback(source).search(
+        "call", SearchToolsInput(query="run_browser.browser_press_key", include_schema=True)
+    )
+    assert result["matches"] == []
+    executor.assert_not_awaited()
+
+
 @pytest.mark.parametrize("level", ["workspace_readonly", "workspace_full"])
 async def test_live_workspace_restriction_removes_write_suggestions_without_a_workspace(
     monkeypatch, level

@@ -4,6 +4,9 @@ from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_ru
     ASSERTION_TOOLS as ASSERTION_TOOLS,
 )
 from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
+    browser_action_schema as browser_action_schema,
+)
+from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
     browser_arguments as browser_arguments,
 )
 from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
