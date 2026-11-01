@@ -83,7 +83,11 @@ class VerificationReport(AgentReport):
         description="Technical evidence and coverage limits for the coordinator, "
         "separate from user_answer."
     )
-    findings: Annotated[list[Text], Field(max_length=64)]
+    findings: Annotated[list[Text], Field(max_length=64)] = Field(
+        description="Actionable gaps in required outcomes, with concrete evidence and affected "
+        "paths. Keep passed-check inventories, optional cleanup and non-blocking observations "
+        "in summary, not in this repair list. Do not invent a defect to populate findings."
+    )
     affected_paths: Annotated[list[str], Field(max_length=256)]
     dependency_paths: Annotated[list[str], Field(max_length=1024)]
     process_ids: Annotated[list[str], Field(max_length=256)] = Field(

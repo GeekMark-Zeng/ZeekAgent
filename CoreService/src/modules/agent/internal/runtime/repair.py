@@ -70,6 +70,9 @@ class RepairRunner:
                 )
                 + "Resolve the verification gaps for the existing task. Assess whether they "
                 "need a local fix or expose a design flaw; choose the effective approach. "
+                "Prefer the least complex complete correction that preserves required behavior. "
+                "Optional cleanup is not a failed requirement; do not expand product semantics "
+                "or add machinery merely to address it. "
                 "A justified redesign may change modules and dependencies within authorized "
                 "scope. Implement necessary tests and execute affected checks, including newly "
                 "affected behavior. Keep the original acceptance requirements. "
