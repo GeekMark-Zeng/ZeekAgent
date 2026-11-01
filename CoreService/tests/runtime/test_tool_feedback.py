@@ -216,14 +216,18 @@ async def test_browser_action_schema_lookup_needs_no_page_or_browser_process(mon
     executor.assert_not_awaited()
 
 
-async def test_standalone_browser_action_feedback_keeps_execution_explicit(monkeypatch):
-    source, executor = feedback_source(monkeypatch, ["run_browser", "search_tools"])
+@pytest.mark.parametrize("lookup_allowed", [True, False])
+async def test_standalone_browser_action_feedback_keeps_execution_explicit(
+    monkeypatch, lookup_allowed
+):
+    names = ["run_browser", *(["search_tools"] if lookup_allowed else [])]
+    source, executor = feedback_source(monkeypatch, names)
     with pytest.raises(ServiceError) as captured:
         await ToolFeedback(source).reject("browser_press_key", "call")
     feedback = json.loads(captured.value.message)
     assert feedback["executed"] is False
     assert "not standalone tools" in feedback["message"]
-    assert "run_browser.browser_press_key" in feedback["message"]
+    assert ("run_browser.browser_press_key" in feedback["message"]) is lookup_allowed
     executor.assert_not_awaited()
 
 

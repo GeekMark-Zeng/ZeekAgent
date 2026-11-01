@@ -184,10 +184,13 @@ class ToolFeedback:
             message += " If unclear, use search_tools with a relevant keyword."
         if name in ALLOWED_TOOLS and "run_browser" in names:
             message += (
-                " Browser actions are nested calls of run_browser, not standalone tools. "
-                "For an action's parameters query search_tools with "
-                "query='run_browser." + name + "', include_schema=true."
+                " Browser actions are nested calls of run_browser, not standalone tools."
             )
+            if any(tool.name == "search_tools" for tool in tools):
+                message += (
+                    " For an action's parameters query search_tools with "
+                    "query='run_browser." + name + "', include_schema=true."
+                )
         raise ServiceError(
             ErrorCode.INVALID_REQUEST,
             canonical_json(
