@@ -15,6 +15,8 @@ reviewed: 2026-11-01
 
 输入范围优先使用已经确认完整依赖的精确文件列表，包含页面、脚本、样式、图片及实际 fetch 的资源。资源集合需要目录时仍可使用子树，但目录下无关的 README 等文件变化也会使该目录回执失效。不能遗漏真实依赖来保持复用，服务也不会替模型猜测并裁剪目录。每个动作和断言都必须单独声明 `tool`；表单字段放在 `browser_fill_form.arguments.fields` 内，整批参数不合法时不执行页面动作。
 
+该入口使用隔离的 HTTPS 源，不是 `file://`。通过此处验收不能证明直接双击文件也可运行；交付文档必须准确说明实际支持的启动方式和所需运行时。外部 ES module 导入在普通浏览器安全策略下需要 HTTP 源，应提供本地服务启动步骤，不通过关闭浏览器安全设置来兑现未经验证的双击启动说明。此区别同时写入 Coding 提示和工具描述，没有额外模型调用或环境降级。
+
 页面动作或断言失败后，SDK 在同一受限页面只读观察 `document.activeElement`，将可取得的 tag、id、role、type 和 content_editable 写入失败步骤与错误反馈。标识长度有界，不读取输入值或正文；这是主文档当时的焦点，不能声称已检查 iframe 或封闭 Shadow DOM 内部焦点。页面已关闭或无法观察时不伪造焦点，也不覆盖原错误。该观察不增加模型调用、页面交互或通过断言；原整批停止、超时、取消和进程树清理继续适用。
 
 可见性优先使用 `browser_verify_element_visible`／`browser_verify_element_hidden`，参数为实际观察到的 `target`。后者通过真实渲染器确认元素不可见或已移除，而不是只检查 `hidden` 属性，或猜测 computed style 的 `display`／`visibility` 文本。`display:none` 的元素仍可能有 `visibility:visible`，这不表示它被绘制。CSS 将 `[hidden]` 元素重新显示时，隐藏断言必须失败；普通样式值观察也不会被记为通过断言。

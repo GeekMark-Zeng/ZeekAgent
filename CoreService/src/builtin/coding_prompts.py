@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/43"
+PROMPT_REVISION = "zeek.coding/44"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -89,6 +89,9 @@ only for missing facts. Reuse successful write receipts instead of listing files
 the writes occurred. A directory check remains useful for unknown files or an explicit inventory.
 Test required observable behavior and actual entry points; do not add implementation-shaped
 assertions merely for reassurance after a pass.
+Document the supported launch method and its runtime prerequisites. An isolated HTTPS browser
+check does not prove file:// launch. External ES module imports need an HTTP origin under normal
+browser security settings; provide local serving steps instead of an unverified double-click claim.
 Preserve existing regression coverage when fixing code. Do not delete, skip or weaken a failing
 test to obtain a green suite. If a fixture is wrong or tests are consolidated, retain equivalent
 assertions of the required behavior and identify their replacements and valid receipts in handoff.

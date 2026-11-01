@@ -132,17 +132,35 @@ async def precheck_primary_receipts(
         )
         if checked.status != "passed":
             reason = checked.summary
-        elif (
-            requires_rendered_evidence(submission, report.affected_paths)
-            and not has_rendered_evidence(candidates)
-        ):
+        elif requires_rendered_evidence(
+            submission, report.affected_paths
+        ) and not has_rendered_evidence(candidates):
             reason = "Rendered evidence needs a successful browser assertion and screenshot."
     if reason:
+        if submission.change_scope == "documentation" and not requires_execution(
+            report.affected_paths
+        ):
+            guidance = (
+                "Documentation-only changes do not require process receipts. Review changed "
+                "text against its sources; omit unrelated or unavailable receipts instead of "
+                "rerunning completed behavior checks. "
+            )
+        elif requires_rendered_evidence(submission, report.affected_paths):
+            guidance = (
+                "For page conditions use browser_verify_expression returning boolean true "
+                "and retain a screenshot. "
+            )
+        else:
+            guidance = (
+                "For changed behavior cite successful checks of the relevant current inputs. "
+            )
         raise ServiceError(
             ErrorCode.INVALID_REQUEST,
-            "Primary evidence is incomplete: " + reason + " For page conditions use "
-            "browser_verify_expression returning boolean true and retain a screenshot. "
-            "Reuse valid unchanged receipts; correct only the missing evidence or hand off "
+            "Primary evidence is incomplete: "
+            + reason
+            + " "
+            + guidance
+            + "Reuse valid unchanged receipts; correct only the missing evidence or hand off "
             "the actual blocker. No delivery authority was issued.",
             422,
             details={"reason": "primary_evidence_incomplete"},

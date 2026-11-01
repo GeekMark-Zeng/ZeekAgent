@@ -125,6 +125,50 @@ async def test_invalid_primary_receipt_returns_feedback_before_the_main_agent_ha
     assert verify.details["reports"]["acceptance"]["report"]["status"] == "blocked"
 
 
+async def test_document_receipt_feedback_allows_source_review_without_reexecuting_checks(
+    execution, tmp_path
+):
+    session = await configure(execution, tmp_path, checks=[])
+    calls = 0
+
+    async def respond(payload):
+        nonlocal calls
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision("question"))
+        assert schema_name(payload) != "VerificationReport"
+        calls += 1
+        if calls == 1:
+            return tool_stream(
+                [
+                    ("read_file", {"path": "file.txt"}),
+                    ("write_file", {"path": "guide.md", "content": "A source-checked guide."}),
+                ]
+            )
+        if calls == 2:
+            return tool_stream(
+                [("submit_verification", submission(process_ids=["process_unavailable"]))]
+            )
+        if calls == 3:
+            feedback = next(m for m in reversed(payload["messages"]) if m["role"] == "tool")
+            assert "do not require process receipts" in feedback["content"]
+            assert "browser_verify_expression" not in feedback["content"]
+            return tool_stream([("submit_verification", submission())])
+        assert calls == 4
+        return chat_stream()
+
+    transport(execution, respond)
+    run = await start(execution, session)
+    assert run.status == "succeeded", run.reason
+    assert calls == 4
+    verify = next(phase for phase in run.phases if phase.phase == "verify")
+    assert verify.details["verification_executor"] == "main"
+    assert verify.details["reports"]["acceptance"]["report"]["status"] == "passed"
+    async with execution[0].database.engine.connect() as connection:
+        assert not list(await connection.scalars(select(agent_tasks.c.id)))
+    assert (tmp_path / "project" / "guide.md").read_text() == "A source-checked guide."
+    assert run.checkpoint_sync == "confirmed"
+
+
 async def test_changed_inputs_after_submission_still_require_independent_verification(
     execution, tmp_path
 ):
