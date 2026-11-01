@@ -241,9 +241,7 @@ it.each([
 
 it("hides cached waiting feedback as soon as the current real reasoning is visible", () => {
   const { update } = setup({ state: "waiting", attempt_id: "current" });
-  expect(screen.getByRole("status").textContent).toBe(
-    "Waiting for model response...",
-  );
+  expect(screen.getByRole("status").textContent).toBe("Running...");
   update([
     {
       ...answer,
@@ -265,9 +263,7 @@ it("does not mistake an earlier incomplete stream for output from the next attem
       content_blocks: [{ type: "reasoning", text: "Old partial output" }],
     },
   ]);
-  expect(screen.getByRole("status").textContent).toBe(
-    "Waiting for model response...",
-  );
+  expect(screen.getByRole("status").textContent).toBe("Running...");
 });
 
 it("switches the retry header to real thinking when the retried request starts streaming", () => {
@@ -410,9 +406,7 @@ it("shares existing output-rate polling instead of introducing another timer or 
     </PreferencesProvider>,
   );
   await act(async () => vi.advanceTimersByTimeAsync(0));
-  expect(screen.getByRole("status").textContent).toBe(
-    "Waiting for model response...",
-  );
+  expect(screen.getByRole("status").textContent).toBe("Running...");
   expect(request).toHaveBeenCalledTimes(1);
   await act(async () => vi.advanceTimersByTimeAsync(1000));
   expect(request).toHaveBeenCalledTimes(2);
@@ -447,7 +441,7 @@ it("updates the existing tool label while waiting and retains retries after comp
   update([tool, result]);
   expect(document.querySelectorAll(".compact-activity")).toHaveLength(1);
   fireEvent.click(
-    screen.getByRole("button", { name: /Tool activity: Waiting/ }),
+    screen.getByRole("button", { name: "Tool activity: Running..." }),
   );
   expect(screen.getByText("Read result")).toBeTruthy();
   const retry = {

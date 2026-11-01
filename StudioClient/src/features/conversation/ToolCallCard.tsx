@@ -4,7 +4,6 @@ import { Glyph } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { record, text, type RecordValue } from "../../state/records";
 
-import { ActivityIndicator } from "./ActivityIndicator";
 import { commandPresentation, toolPresentation } from "./tool-presentation";
 import { toolResultStatus } from "./tool-result-status";
 
@@ -23,6 +22,7 @@ export const ToolCallCard = memo(function ToolCallCard({
   const data = record(block.data);
   const name = text(block.tool_name) || text(block.type);
   const [label, icon] = toolPresentation(name);
+  const active = (running || streaming) && !result;
   const resultStatus = toolResultStatus(block);
   const failed = ["error", "failed"].includes(resultStatus);
   const succeeded = ["success", "succeeded", "completed"].includes(
@@ -46,7 +46,7 @@ export const ToolCallCard = memo(function ToolCallCard({
   return (
     <Localized>
       <div
-        className={`tool-card ${failed ? "failed" : ""} ${(running || streaming) && !result ? "active" : ""}`}
+        className={`tool-card ${failed ? "failed" : ""} ${active ? "active" : ""}`}
       >
         <button
           type="button"
@@ -56,17 +56,15 @@ export const ToolCallCard = memo(function ToolCallCard({
           onClick={() => setExpanded((value) => !value)}
         >
           <span className="tool-card-icon">
-            {(running || streaming) && !result ? (
-              <ActivityIndicator tool />
-            ) : (
-              <Glyph name={icon} size={18} />
-            )}
+            <Glyph name={icon} size={18} />
           </span>
           <span className="tool-card-heading">
             <span className="tool-card-kind">
               {result ? "Tool result" : "Tool call"}
             </span>
-            <strong>{t(label)}</strong>
+            <strong className={active ? "activity-shimmer" : undefined}>
+              {t(label)}
+            </strong>
           </span>
           <span
             className={`tool-card-status ${failed ? "failed" : succeeded ? "succeeded" : ""}`}

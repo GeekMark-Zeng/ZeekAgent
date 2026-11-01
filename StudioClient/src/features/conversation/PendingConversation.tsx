@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MessageView } from "./MessageView";
 import { Localized } from "../../i18n";
 import { type RecordValue } from "../../state/records";
+import { Glyph } from "../../ui";
 
 export function PendingConversation({ input }: { input: RecordValue }) {
   const [submittedAt] = useState(() => new Date().toISOString());
@@ -25,8 +26,8 @@ export function PendingConversation({ input }: { input: RecordValue }) {
           role="status"
           aria-label="Submitting first message"
         >
-          <span className="agent-spinner" aria-hidden="true" />
-          <strong>Submitting first message</strong>
+          <Glyph name="send" size={14} />
+          <strong className="activity-shimmer">Submitting first message</strong>
           <span>{elapsed}s</span>
           <p>Waiting for the background service to accept the message</p>
           {elapsed >= 10 && (

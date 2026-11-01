@@ -19,6 +19,7 @@ export interface MenuOption {
   value: string;
   label: string;
   description?: string;
+  descriptionClassName?: string;
   group?: string;
   icon?: MenuIcon | null;
   leading?: ReactNode;
@@ -344,7 +345,9 @@ export function MenuSelect({
                     <span className="menu-select-option-copy" data-no-i18n>
                       <strong>{option.label}</strong>
                       {option.description && (
-                        <small>{option.description}</small>
+                        <small className={option.descriptionClassName}>
+                          {option.description}
+                        </small>
                       )}
                     </span>
                     {variant === "select" && option.value === value && (

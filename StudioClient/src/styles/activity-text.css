@@ -1,0 +1,41 @@
+.activity-shimmer {
+  color: var(--muted);
+}
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .activity-shimmer {
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    background-image: linear-gradient(
+      110deg,
+      var(--muted) 30%,
+      var(--text) 46%,
+      var(--text) 50%,
+      var(--muted) 66%
+    );
+    background-size: 240% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    animation: activity-shimmer 2.2s linear infinite;
+  }
+}
+@keyframes activity-shimmer {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -160% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .activity-shimmer {
+    animation: none;
+    background: none;
+    color: var(--muted);
+    -webkit-text-fill-color: currentColor;
+  }
+}
+@media (forced-colors: active) {
+  .activity-shimmer {
+    color: CanvasText;
+  }
+}

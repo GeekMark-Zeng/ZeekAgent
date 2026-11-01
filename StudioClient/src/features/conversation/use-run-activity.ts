@@ -147,7 +147,7 @@ export function useRunActivity({
         : run.status === "queued"
           ? "Queued for execution..."
           : activity?.state === "waiting"
-            ? "Waiting for model response..."
+            ? "Running..."
             : awaitingChildren
               ? "Waiting for sub-agent results..."
               : hasOutput

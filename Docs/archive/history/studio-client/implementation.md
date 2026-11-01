@@ -1,11 +1,21 @@
 ---
 status: historical
-reviewed: 2026-11-01
+reviewed: 2026-11-02
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # Implementation
+
+## 2026-11-02 统一活动文字动效与精简轨迹顶部
+
+思考、工具、临时运行／重试、智能体列表与子会话状态统一使用共享的 `activity-shimmer` 文字浮光波浪样式，保留静态类型图标；移除 `ActivityIndicator`、旋转圆环、柱状动画及仅供思考使用的独立样式。动画不拆分文字、不引入 JavaScript 帧循环、轮询或请求，沿用真实运行状态；结束、暂停、失败及失联按原规则停止，减少动态效果和强制高对比度时显示静态可读文字。模型等待改为“运行中...”／`Running...`，仅更改展示文案，后台等待、重试和净耗时记录保留。
+
+删除轨迹顶部的 `PhaseTimings` 组件、专属样式、翻译和旧组件测试。归属与状态下直接显示搜索和筛选栏，不再保留阶段耗时的标题、分隔线或占位；服务端阶段记录与评测导出未改。共享菜单仅增加可选的描述文字样式，不改变搜索、选项名称、键盘选择或原生弹窗定位。
+
+思考／工具、运行文案、智能体状态与有真实阶段记录的轨迹回归先观察旧实现不符要求，再实施修改。受影响的会话、分组、活动、智能体列表、输出、首消息、菜单和轨迹共 118 项通过；初次 117 项通过，剩余一项仍按旧 `Waiting` 文案查找按钮，更新断言后仅复验该项通过。类型、本地化与生产构建通过；本次为客户端展示调整，未重复运行全仓库测试。
+
+另用隐藏的 Electron 测试窗口加载实际主题与共享动画样式，保留 `sandbox: true`、`contextIsolation: true`、`nodeIntegration: false`。六种中英文活动文字在深浅主题的两个动画帧分别有 3,555／3,620 个像素变化，布局尺寸和位置完全一致；结束文字无动画。减少动态效果与强制高对比度时均停止动画且文字填充可读。该检查是独立的样式渲染检查，不冒充一次真实模型任务或完整应用交互验收。JSON 证据与截图保留于 `.dev/studio-client/reports/activity-label-20261102/` 和 `.dev/studio-client/screenshots/activity-label-20261102/`；一次性检查脚本已删除，不进入产品。
 
 ## 2026-11-01 智能体列表加载动效与中文术语
 

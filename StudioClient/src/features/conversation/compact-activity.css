@@ -37,47 +37,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.thinking-shimmer {
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  background: linear-gradient(
-    100deg,
-    var(--muted) 20%,
-    var(--text) 45%,
-    var(--muted) 70%
-  );
-  background-size: 220% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  animation: thinking-shimmer 1.8s linear infinite;
-}
-@keyframes thinking-shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -20% 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .thinking-shimmer {
-    animation: none;
-    background: none;
-    color: var(--muted);
-    -webkit-text-fill-color: currentColor;
-  }
-}
-@media (forced-colors: active) {
-  .thinking-shimmer {
-    animation: none;
-    background: none;
-    color: CanvasText;
-    -webkit-text-fill-color: currentColor;
-  }
-}
 .compact-activity-toggle > svg,
-.compact-operation-toggle > svg,
-.compact-activity .activity-indicator {
+.compact-operation-toggle > svg {
   flex: 0 0 auto;
 }
 .compact-activity-body {

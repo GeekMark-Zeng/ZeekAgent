@@ -96,7 +96,7 @@ it("supports keyboard selection and dismisses the menu back to its trigger", () 
   expect(document.activeElement).toBe(trigger);
 });
 
-it("shows indeterminate loading for running agents and removes it when the run stops", () => {
+it("animates running agent status text and stops when the run pauses", () => {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -122,10 +122,15 @@ it("shows indeterminate loading for running agents and removes it when the run s
   );
   const { rerender } = render(view("running"));
   fireEvent.click(screen.getByRole("button", { name: "Agent list" }));
-  expect(screen.getAllByRole("progressbar", { name: "Running" })).toHaveLength(
-    2,
-  );
+  const running = screen.getAllByText("Running");
+  expect(running).toHaveLength(2);
+  for (const label of running)
+    expect(label.classList.contains("activity-shimmer")).toBe(true);
+  expect(screen.queryByRole("progressbar")).toBeNull();
   rerender(view("paused"));
   expect(screen.queryByRole("progressbar")).toBeNull();
-  expect(screen.getAllByText("Run paused")).toHaveLength(2);
+  const paused = screen.getAllByText("Run paused");
+  expect(paused).toHaveLength(2);
+  for (const label of paused)
+    expect(label.classList.contains("activity-shimmer")).toBe(false);
 });

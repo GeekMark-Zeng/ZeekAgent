@@ -223,7 +223,7 @@ it("animates a pending tool before dispatch and stops when the result arrives", 
   expect(
     screen
       .getByRole("button", { name: "Tool activity: Read file" })
-      .querySelector(".activity-indicator"),
+      .querySelector(".activity-shimmer"),
   ).toBeTruthy();
   rerender(
     view([
@@ -247,7 +247,7 @@ it("animates a pending tool before dispatch and stops when the result arrives", 
   expect(
     screen
       .getByRole("button", { name: "Tool activity: Read file" })
-      .querySelector(".activity-indicator"),
+      .querySelector(".activity-shimmer"),
   ).toBeNull();
 });
 
@@ -266,7 +266,7 @@ it.each(["cancelled", "failed", "paused", "recovery_required"])(
     expect(
       screen
         .getByRole("button", { name: "Tool activity: Read file" })
-        .querySelector(".activity-indicator"),
+        .querySelector(".activity-shimmer"),
     ).toBeNull();
   },
 );
@@ -338,7 +338,7 @@ it("does not let a stale dispatch event animate a failed child invocation", () =
   expect(
     screen
       .getByRole("button", { name: "Tool activity: Read file" })
-      .querySelector(".activity-indicator"),
+      .querySelector(".activity-shimmer"),
   ).toBeNull();
 });
 

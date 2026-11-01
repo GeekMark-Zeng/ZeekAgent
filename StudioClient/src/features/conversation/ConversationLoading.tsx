@@ -1,6 +1,5 @@
 import { useTranslation } from "../../i18n";
 import { Button, Glyph } from "../../ui";
-import { ActivityIndicator } from "./ActivityIndicator";
 
 export function ConversationLoading({
   error,
@@ -17,8 +16,8 @@ export function ConversationLoading({
       aria-label={t("Loading session")}
     >
       <div className="conversation-loading-heading">
-        {error ? <Glyph name="warning" size={16} /> : <ActivityIndicator />}
-        <span>
+        <Glyph name={error ? "warning" : "chat"} size={16} />
+        <span className={!error ? "activity-shimmer" : undefined}>
           {t(error ? "Unable to load the session." : "Loading session")}
         </span>
       </div>

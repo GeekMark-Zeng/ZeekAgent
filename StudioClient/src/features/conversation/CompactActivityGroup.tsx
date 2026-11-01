@@ -3,7 +3,6 @@ import type { ServiceEvent } from "../../bridge/protocol";
 import { useTranslation } from "../../i18n";
 import { records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
-import { ActivityIndicator } from "./ActivityIndicator";
 import { MessageView } from "./MessageView";
 import type {
   ActivityGroup,
@@ -111,6 +110,7 @@ function CompactOperation({
   const t = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const [label, icon] = operationPresentation(operation);
+  const running = operationRunning(operation, pending);
   return (
     <div className="compact-operation">
       <button
@@ -120,12 +120,12 @@ function CompactOperation({
         aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
       >
-        {operationRunning(operation, pending) ? (
-          <ActivityIndicator tool />
-        ) : (
-          <Glyph name={icon} size={14} />
-        )}
-        <span className="compact-activity-name">{t(label)}</span>
+        <Glyph name={icon} size={14} />
+        <span
+          className={`compact-activity-name${running ? " activity-shimmer" : ""}`}
+        >
+          {t(label)}
+        </span>
         <Glyph name={expanded ? "caret" : "chevron"} size={12} />
       </button>
       {expanded && (
@@ -196,13 +196,9 @@ export function CompactActivityGroup({
         disabled={!expandable}
         onClick={() => setExpanded((value) => !value)}
       >
-        {running && !thinking ? (
-          <ActivityIndicator tool />
-        ) : (
-          <Glyph name={icon} size={14} />
-        )}
+        <Glyph name={icon} size={14} />
         <span
-          className={`compact-activity-name${thinking ? " thinking-shimmer" : ""}`}
+          className={`compact-activity-name${running ? " activity-shimmer" : ""}`}
           role={live ? "status" : undefined}
           aria-label={live ? t("Run activity") : undefined}
           aria-live={live ? "polite" : undefined}

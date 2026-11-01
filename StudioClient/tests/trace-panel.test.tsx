@@ -70,6 +70,7 @@ function setup(
   rows = messages,
   selectedInvocationId = "",
   contexts: RecordValue[] = [],
+  run: RecordValue = { id: "r1" },
 ) {
   localStorage.setItem(
     "zeek-studio-appearance",
@@ -83,7 +84,7 @@ function setup(
           messages={nextRows}
           invocations={invocations}
           events={[]}
-          run={{ id: "r1" }}
+          run={run}
           selectedInvocationId={selected}
           contexts={contexts}
         />
@@ -98,6 +99,23 @@ function setup(
       view.rerender(component(selectedInvocationId, nextRows)),
   };
 }
+
+it("keeps trace controls without a phase timing section", () => {
+  setup(messages, "", [], {
+    id: "r1",
+    generation: 2,
+    phases: [
+      {
+        phase: "execute",
+        generation: 2,
+        status: "completed",
+        details: { timing: { format: "zeek.phase-timing/1", wall_ms: 10000 } },
+      },
+    ],
+  });
+  expect(screen.getByRole("searchbox", { name: "Search trace" })).toBeTruthy();
+  expect(screen.queryByText("Stage timings")).toBeNull();
+});
 
 it("expands a summary input into its purpose, budget and diagnostics without empty skill lists", () => {
   setup([], "", [

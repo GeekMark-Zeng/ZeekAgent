@@ -74,7 +74,7 @@ export function agentExecutionStatus(
       taskState === "cancelling" || status === "cancelling"
         ? "Stopping"
         : "Running",
-      "agent-spinner",
+      "agent-active",
     );
   return display("Run updates unavailable");
 }

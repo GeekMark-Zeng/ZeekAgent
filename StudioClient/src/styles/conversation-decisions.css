@@ -1,13 +1,4 @@
-.agent-spinner {
-  display: inline-block;
-  flex: 0 0 12px;
-  width: 12px;
-  height: 12px;
-  border: 2px solid color-mix(in srgb, var(--blue) 25%, transparent);
-  border-top-color: var(--blue);
-  border-radius: 50%;
-  animation: agent-spin 900ms linear infinite !important;
-}
+.agent-active,
 .agent-finished,
 .agent-warning,
 .agent-error,
@@ -17,6 +8,9 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
+}
+.agent-active {
+  background: var(--blue);
 }
 .agent-finished {
   background: var(--green);
@@ -43,11 +37,6 @@
   align-items: center;
   min-width: 0;
   height: 100%;
-}
-@keyframes agent-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .question-card {
   margin: 16px 0;

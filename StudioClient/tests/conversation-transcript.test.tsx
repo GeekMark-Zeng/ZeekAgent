@@ -150,7 +150,7 @@ it.each([
     );
     const chip = sessionAgentOption("tester");
     expect(chip.querySelector(`.${indicator}`)).not.toBeNull();
-    expect(chip.querySelector(".agent-spinner")).toBeNull();
+    expect(chip.querySelector(".activity-shimmer")).toBeNull();
     fireEvent.click(chip);
     expect(screen.getByText(label)).toBeTruthy();
   },
@@ -187,7 +187,7 @@ it("keeps an active verification running even when an older report was passed", 
     },
   ]);
   const chip = sessionAgentOption("tester");
-  expect(chip.querySelector(".agent-spinner")).not.toBeNull();
+  expect(chip.querySelector(".activity-shimmer")).not.toBeNull();
   fireEvent.click(chip);
   expect(screen.getByText("Running")).toBeTruthy();
 });
@@ -303,7 +303,7 @@ it("keeps child messages out of the main conversation and opens a streaming agen
   expect(screen.queryByText("Private tester output")).toBeNull();
   const chip = sessionAgentOption("tester");
   expect(chip.getAttribute("aria-label")).toBe("tester");
-  expect(chip.querySelector(".agent-spinner")).not.toBeNull();
+  expect(chip.querySelector(".activity-shimmer")).not.toBeNull();
   fireEvent.click(chip);
   expect(screen.getByRole("heading", { name: "tester" }).textContent).toBe(
     "tester",
@@ -319,7 +319,7 @@ it("keeps child messages out of the main conversation and opens a streaming agen
   expect(
     screen
       .getByRole("heading", { name: "tester" })
-      .querySelector(".agent-spinner"),
+      .querySelector(".activity-shimmer"),
   ).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Back to main session" }));
   expect(sessionAgentOption("tester").getAttribute("aria-label")).toBe(

@@ -32,7 +32,6 @@ import type { DockviewApi } from "dockview-react";
 import { resourceUnavailable } from "../../state/resource-errors";
 import { RunFailureNotice } from "./RunFailureNotice";
 import { currentTools } from "./tool-presentation";
-import { ActivityIndicator } from "./ActivityIndicator";
 import { ConversationLoading } from "./ConversationLoading";
 import { withQuestionAnswers } from "./question-answers";
 import { withSteeringInputs } from "./steering-messages";
@@ -427,8 +426,10 @@ function SessionConversation({
                                     role="status"
                                     aria-atomic="true"
                                   >
-                                    <ActivityIndicator />
-                                    <span>Connecting…</span>
+                                    <Glyph name="plug" size={16} />
+                                    <span className="activity-shimmer">
+                                      Connecting…
+                                    </span>
                                   </div>
                                 ) : (
                                   <Button

@@ -281,9 +281,6 @@
     animation: none !important;
     transition: none !important;
   }
-  .activity-indicator:not(.tool-orbit) {
-    animation: activity-fade 1.8s ease-in-out infinite !important;
-  }
 }
 @media (max-width: 1200px) {
   .session-toolbar > .actions {

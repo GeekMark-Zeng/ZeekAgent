@@ -148,21 +148,23 @@ export const TraceDetailRow = memo(function TraceDetailRow({
           <span className="trace-row-text">
             {row.category === "tool" ||
             ["Image", "Artifact"].includes(row.title) ? (
-              <strong>{t(row.title)}</strong>
+              <strong
+                className={
+                  row.status === "Running" ? "activity-shimmer" : undefined
+                }
+              >
+                {t(row.title)}
+              </strong>
             ) : null}
             <span
               data-no-i18n
-              className={thinking ? "thinking-shimmer" : undefined}
+              className={thinking ? "activity-shimmer" : undefined}
             >
               {row.preview}
             </span>
           </span>
           {row.status && !thinking && (
-            <span
-              className={`trace-row-status${thinking ? " thinking-shimmer" : ""}`}
-            >
-              {t(row.status)}
-            </span>
+            <span className="trace-row-status">{t(row.status)}</span>
           )}
           {validDate && (
             <time dateTime={row.timestamp}>
