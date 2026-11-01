@@ -9,7 +9,7 @@ from pydantic import Field, JsonValue
 from sqlalchemy import select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.file_snapshots import SnapshotBlob
+from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob
 from zeekagent.domain.models import Limits
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import ExecutionContext, Operation
@@ -223,6 +223,7 @@ class ValidationTools:
                 )
 
                 snapshot = await project_validation_snapshot(tools, snapshot, scoped)
+        self.check_snapshot(snapshot["manifest"], arguments)
         environment = await asyncio.to_thread(environment_digest, argv)
         for blocker in await blocked_commands(tools, None):
             if (
@@ -354,6 +355,9 @@ class ValidationTools:
 
     def executor(self, root: Path, data_dir: Path, **options: Any) -> Any:
         return WorkspaceExecutor(root, data_dir, **options)
+
+    def check_snapshot(self, manifest: FileManifest, arguments: dict[str, Any]) -> None:
+        """Let specialized checks reject unusable fixed inputs before preparing a process."""
 
     def action_details(self, arguments: dict[str, Any]) -> dict[str, JsonValue]:
         return {}

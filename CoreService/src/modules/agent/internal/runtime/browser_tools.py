@@ -14,6 +14,7 @@ from zeekagent.domain.artifacts import ArtifactUploadMetadata
 from zeekagent.domain.browser_revisions import BrowserScenarioInput
 from zeekagent.domain.browser_tools import BrowserScenario
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.modules.agent.internal.runtime.validation_tools import (
@@ -95,6 +96,19 @@ class BrowserValidation(ValidationTools):
     ) -> None:
         super().__init__(tools)
         self.browser_request = request
+
+    def check_snapshot(self, manifest: FileManifest, arguments: dict[str, Any]) -> None:
+        entry = BrowserScenario.model_validate_json(arguments["argv"][-1]).entry_path
+        if not any(item.path == entry for item in manifest.files):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "The browser entry '" + entry + "' is absent from the fixed input snapshot. "
+                "Create the entry first or correct its exact snapshot-relative path and inputs. "
+                "Use search_tools for action parameters when it is offered. "
+                "No browser process was started; existing receipts and progress are preserved.",
+                409,
+                details={"reason": "browser_entry_unavailable", "entry_path": entry},
+            )
 
     def executor(self, root: Path, data_dir: Path, **options: Any) -> BrowserSdkExecutor:
         call = self.tools.active_call.get()

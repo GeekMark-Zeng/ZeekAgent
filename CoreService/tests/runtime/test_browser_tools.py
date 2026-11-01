@@ -293,3 +293,44 @@ def test_browser_scenario_still_rejects_unbounded_action_batches():
                 ],
             }
         )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows native browser boundary")
+async def test_missing_entry_in_a_directory_scope_rejects_before_browser_preparation(
+    execution, tmp_path, monkeypatch
+):
+    import zeekagent.modules.agent.internal.runtime.browser_tools as module
+    from tests.runtime.test_file_tools import messages
+
+    runs, driver, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    prepared = []
+
+    class Executor:
+        def __init__(self, root, data_dir, **kwargs):
+            prepared.append(root)
+            raise AssertionError("A missing entry must not prepare a browser.")
+
+    monkeypatch.setattr(module, "BrowserSdkExecutor", Executor)
+    monkeypatch.setattr(
+        module, "browser_arguments", lambda scenario: [sys.executable, __file__, scenario]
+    )
+    install_transport(
+        execution,
+        [("run_browser", {"entry_path": "index.html", "input_paths": ["."], "calls": []})],
+    )
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("missing-browser-entry"))
+    assert prepared == []
+    assert await effect_rows(runs, run.id) == []
+    history = await messages(runs, session)
+    result = next(
+        block
+        for item in history
+        for block in item["content_blocks"]
+        if block["type"] == "tool_result" and block["tool_name"] == "run_browser"
+    )
+    assert result["data"]["status"] == "error"
+    assert "index.html" in result["text"]
+    assert "fixed input snapshot" in result["text"]
+    assert "No browser process" in result["text"]
