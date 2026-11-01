@@ -47,13 +47,33 @@ def main() -> None:
                 (args.run_id,),
             )
         ]
+        tool_names = dict(
+            connection.execute(
+                "SELECT attempt_id, json_extract(payload_json, '$.tool_name') FROM zeek_events "
+                "WHERE run_id=? AND type='tool.execution' AND attempt_id IS NOT NULL",
+                (args.run_id,),
+            )
+        )
+        attempts = records("zeek_attempts")
+        for attempt in attempts:
+            if attempt["kind"] == "tool":
+                attempt["tool_name"] = tool_names.get(attempt["id"])
+        lifecycle = [
+            {"at": timestamp, "status": status}
+            for timestamp, status in connection.execute(
+                "SELECT committed_at, json_extract(payload_json, '$.status') FROM zeek_events "
+                "WHERE run_id=? AND type IN ('run.status', 'run.finished') ORDER BY sequence",
+                (args.run_id,),
+            )
+        ]
         output = evaluate_run(
             run,
-            records("zeek_attempts"),
+            attempts,
             usage,
             records("zeek_processes"),
             phases,
             records("zeek_run_inputs"),
+            run_events=lifecycle,
         )
     print(json.dumps(output, ensure_ascii=True, indent=2))
 

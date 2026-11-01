@@ -4,6 +4,7 @@ from collections import Counter
 from datetime import datetime
 from typing import Any
 
+from zeekagent.modules.storage.internal.application.evaluation_wait_time import adjusted_time
 from zeekagent.modules.storage.internal.application.phase_timings import covered
 
 
@@ -14,6 +15,8 @@ def evaluate_run(
     processes: list[dict[str, Any]],
     phases: list[dict[str, Any]],
     inputs: list[dict[str, Any]],
+    *,
+    run_events: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     unique = {item["id"]: item for item in attempts}
     models = [item for item in unique.values() if item["kind"] == "model"]
@@ -62,6 +65,7 @@ def evaluate_run(
         "run_id": run["id"],
         "status": run["status"],
         "active_elapsed_ms": run.get("elapsed_ms"),
+        "time_excluding_model_wait": adjusted_time(run, list(unique.values()), run_events or []),
         "model_attempts": dict(Counter(item["status"] for item in models)),
         "tool_attempts": dict(Counter(item["status"] for item in tools)),
         "model_interval_union_ms": round(covered(intervals)),

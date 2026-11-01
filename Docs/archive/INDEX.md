@@ -368,7 +368,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [用户执行的发布验收](verification/core-service/user-acceptance.md) | historical | 2026-10-13 | d15d54823576 |
 | [验证环境与主 Agent 协调执行修复](verification/core-service/validation-environment-2026-10-13.md) | historical | 2026-10-13 | cb1e78b0d096 |
 | [验证收敛、目录依赖与同夹具复测](verification/core-service/verification-efficiency-2026-10-30.md) | historical | 2026-10-30 | f69492e5fd17 |
-| [长任务验证效率：报告通道、浏览器反馈与回执读取](verification/core-service/verification-efficiency-2026-11-01.md) | historical | 2026-11-01 | fc070cde407c |
+| [长任务验证效率：报告通道、浏览器反馈与回执读取](verification/core-service/verification-efficiency-2026-11-01.md) | historical | 2026-11-01 | 031c80cb9659 |
 | [正式验收模型耗时分析与对照](verification/core-service/verification-model-latency-2026-10-19.md) | historical | 2026-10-19 | aea1bcbe2381 |
 | [异步验证恢复边界修复](verification/core-service/verification-resume-boundary-2026-10-17.md) | historical | 2026-10-17 | dd16e5ade0bf |
 | [WebView2 在现有 Windows 隔离策略内的可行性验证](verification/core-service/webview2-isolation-2026-10-24.md) | historical | 2026-10-24 | e4f9e9c86428 |
