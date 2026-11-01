@@ -221,7 +221,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-01 | 0f9ab4de9d95 |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-01 | 074e236513d9 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service
@@ -336,7 +336,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [Plan 模式完整移除与验证](verification/core-service/plan-mode-removal-2026-10-13.md) | expired | 2026-10-13 | b73c2225c3a2 |
 | [Playwright SDK → WebView2 完整链路验收](verification/core-service/playwright-webview2-2026-10-24.md) | historical | 2026-10-24 | a95e894eae05 |
 | [Provider 用户级与项目级双向迁移验收](verification/core-service/provider-scope-migration-2026-10-31.md) | historical | 2026-10-31 | 2e5452cb7188 |
-| [只读验收收敛与复杂任务复测](verification/core-service/readonly-convergence-2026-11-01.md) | historical | 2026-11-01 | ef095c79e0c8 |
+| [只读验收收敛与复杂任务复测](verification/core-service/readonly-convergence-2026-11-01.md) | historical | 2026-11-01 | 320468b05305 |
 | [本地全服务回归与发布缺口](verification/core-service/release-regression.md) | historical | 2026-10-13 | c543836e65e7 |
 | [SDK 活性、任务收尾与完整执行链复核](verification/core-service/runtime-audit-2026-10-18.md) | historical | 2026-10-18 | 7f324a4559c2 |
 | [SDK 推理／工具流索引冲突与执行收尾修复](verification/core-service/sdk-stream-finalization-2026-10-18.md) | historical | 2026-10-18 | 49c390f85748 |

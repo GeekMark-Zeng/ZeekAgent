@@ -49,7 +49,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-11-01 | 26482920fbaf |
+| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-11-01 | b84072f98608 |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-01 | 0cb3e864fdf0 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-31 | a15aa92bf3d1 |
 | [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-11-01 | 61857a40202a |
