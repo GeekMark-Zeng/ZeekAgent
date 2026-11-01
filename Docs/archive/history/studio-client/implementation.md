@@ -7,6 +7,10 @@ reviewed: 2026-11-01
 
 # Implementation
 
+## 2026-11-01 启动期停止与思考完成边界
+
+真实复杂任务揭示主模型结束、等待独立验收时仍可能保留流式思考状态。服务投影现及时结束真实思考，暂存的最终正文继续受原交付门禁约束；原生流和 SDK 回调的两种顺序回归均先复现后通过。启动阶段另发现意图预备的等待未被既有控制监视覆盖，将同一个监视任务前移到图准备开始，取消不再等待外部服务或退避。相关流式交付／回执 20 项、启动／取消／恢复 11 项通过，模块边界、Ruff 及源模块类型检查通过。当前规则见[交付展示](../../../implementation/studio-client/execution-delivery.md)及[启动等待](../../../implementation/core-service/agent-efficiency.md)，真实任务结果继续记录于[本次验收](../../verification/core-service/external-request-recovery-2026-11-01.md)。
+
 ## 2026-11-01 外部错误分类与五次共享重试
 
 临时标签新增连接失败、服务不可用和限流说明，继续显示服务真实 x/y，不产生历史或轨迹。外部模型调用最多重试五次，按 0、10、30、60、120 秒等待；候选模型共用计数，耗尽后复用既有父子任务收尾和检查点机制。长退避可响应 Steer／取消，大上下文请求审计改用已有受控线程，权限和质量门禁不变。当前规则见[模型运行时](../../../implementation/core-service/provider-runtime.md)，复现、定向回归和后续真实验证见[本次记录](../../verification/core-service/external-request-recovery-2026-11-01.md)。

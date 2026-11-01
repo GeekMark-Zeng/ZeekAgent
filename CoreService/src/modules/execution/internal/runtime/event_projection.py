@@ -124,7 +124,8 @@ class GraphEventProjection:
     async def _seal_completed(self, native_id: str) -> None:
         await self._flush(native_id)
         call = self.observer.calls[native_id]
-        if call.completed.is_set() and not call.sealed and not call.holds_terminal_output:
+        if call.completed.is_set() and not call.sealed:
+            # End real reasoning when the model ends. public_output still withholds delivery prose.
             await self.observer.streams.seal(
                 call.attempt_id,
                 call.public_output() if call.output is not None else None,

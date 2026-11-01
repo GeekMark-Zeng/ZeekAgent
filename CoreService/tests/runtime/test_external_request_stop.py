@@ -4,6 +4,7 @@ import asyncio
 import json
 
 import httpx2
+import pytest
 
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
@@ -11,7 +12,9 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_run_continuation import continuation
 from tests.runtime.test_task_constraint_lifecycle import steer
+from zeekagent.domain.runs import RunCancel, TurnCreate
 from zeekagent.modules.agent.api.run_continuations import RunContinuationService
+from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 from zeekagent.modules.execution.api.output_rates import OutputRateService
 from zeekagent.modules.storage.api.agent_task_repository import AgentTaskRepository
 
@@ -140,6 +143,83 @@ async def test_steering_interrupts_retry_backoff_without_waiting_for_its_deadlin
         await steer(runs, accepted, "Reconsider the approach before continuing.", "steer-backoff")
         await asyncio.wait_for(interrupted.wait(), 2)
     finally:
+        if not runner.done():
+            runner.cancel()
+        await asyncio.gather(runner, return_exceptions=True)
+        await driver.task_scheduler.close()
+
+
+@pytest.mark.parametrize("during_backoff", [False, True])
+async def test_cancelling_initial_intent_does_not_wait_for_the_provider_or_retry_delay(
+    execution, tmp_path, monkeypatch, during_backoff
+):
+    waiting = asyncio.Event()
+    interrupted = asyncio.Event()
+    prepared = asyncio.Event()
+    release_preparation = asyncio.Event()
+    original_prepare = FileToolMiddleware.prepare
+
+    async def prepare(tools):
+        await waiting.wait()
+        prepared.set()
+        await release_preparation.wait()
+        await original_prepare(tools)
+
+    monkeypatch.setattr(FileToolMiddleware, "prepare", prepare)
+
+    async def wait(seconds):
+        if not seconds:
+            return
+        waiting.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            interrupted.set()
+
+    monkeypatch.setattr(
+        "zeekagent.modules.capabilities.models.internal.integrations.model_retry_activity.wait_for_retry",
+        wait,
+    )
+    runs, driver, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    original_files = {path.name: path.read_bytes() for path in (tmp_path / "project").iterdir()}
+
+    async def respond(payload):
+        if during_backoff:
+            raise httpx2.ReadTimeout("Transient intent request failure")
+        waiting.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            interrupted.set()
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(
+            input={"content_blocks": [{"type": "text", "text": "Implement a new application."}]}
+        ),
+        "initial-intent-cancel",
+    )
+    runner = asyncio.create_task(driver.execute(await runs.claim("initial-intent-cancel")))
+    try:
+        await asyncio.wait_for(prepared.wait(), 5)
+        current = await runs.get(accepted.body["run_id"])
+        await runs.cancel(
+            current.id,
+            RunCancel(expected_version=current.version, expected_generation=current.generation),
+            current.version,
+            "cancel-initial-intent",
+        )
+        await asyncio.wait_for(interrupted.wait(), 2)
+        release_preparation.set()
+        await asyncio.wait_for(asyncio.shield(runner), 2)
+        assert (await runs.get(current.id)).status == "cancelled"
+        assert {
+            path.name: path.read_bytes() for path in (tmp_path / "project").iterdir()
+        } == original_files
+    finally:
+        release_preparation.set()
         if not runner.done():
             runner.cancel()
         await asyncio.gather(runner, return_exceptions=True)

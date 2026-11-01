@@ -321,6 +321,7 @@ class RunDriver:
         try:
             if self.stopping:
                 raise asyncio.CancelledError("The service stopped before graph preparation.")
+            monitor = asyncio.create_task(self._monitor(run, configuration, control))
             assert self.connections.saver is not None and self.connections.store is not None
             assignment = await requested_task_set(self.runs.database, run, configuration)
             forced = None
@@ -569,7 +570,6 @@ class RunDriver:
                         context=admitted.context,
                     ) as stream:
                         control.stream = stream
-                        monitor = asyncio.create_task(self._monitor(run, configuration, control))
                         try:
                             async for event in stream:
                                 await projection.consume(dict(event))
