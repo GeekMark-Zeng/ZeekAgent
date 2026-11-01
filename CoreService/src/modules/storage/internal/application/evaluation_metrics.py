@@ -17,10 +17,15 @@ def evaluate_run(
     inputs: list[dict[str, Any]],
     *,
     run_events: list[dict[str, Any]] | None = None,
+    argument_rejections: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     unique = {item["id"]: item for item in attempts}
     models = [item for item in unique.values() if item["kind"] == "model"]
     tools = [item for item in unique.values() if item["kind"] == "tool"]
+    rejected = {
+        (item["invocation_id"], item["attempt_id"], item["tool_call_id"]): item
+        for item in argument_rejections or []
+    }
     token_fields = ("input_tokens", "output_tokens", "total_tokens")
     totals = {}
     for field in token_fields:
@@ -68,6 +73,11 @@ def evaluate_run(
         "time_excluding_model_wait": adjusted_time(run, list(unique.values()), run_events or []),
         "model_attempts": dict(Counter(item["status"] for item in models)),
         "tool_attempts": dict(Counter(item["status"] for item in tools)),
+        "tool_argument_rejections": {
+            "observed": argument_rejections is not None,
+            "count": len(rejected) if argument_rejections is not None else None,
+            "by_tool": dict(Counter(item["tool_name"] for item in rejected.values())),
+        },
         "model_interval_union_ms": round(covered(intervals)),
         "tokens": totals,
         "processes": {
@@ -91,6 +101,8 @@ def evaluate_run(
         ],
         "notice": "One run including child attempts. Token totals are known subtotals, "
         "not billing. "
+        "Malformed argument rejections are separate from tool attempts because they executed "
+        "no tool; their count includes only retained native rejection records. "
         "Parallel model intervals are unioned. First formal pass is not a product-quality score; "
         "external acceptance and interventions must be recorded separately.",
     }

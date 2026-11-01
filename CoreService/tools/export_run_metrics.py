@@ -4,6 +4,7 @@ import argparse
 import json
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 from zeekagent.modules.storage.internal.application.evaluation_metrics import evaluate_run
 
@@ -24,7 +25,7 @@ def main() -> None:
             parser.error("The selected run does not exist.")
         run = json.loads(row[0])
 
-        def records(table: str) -> list[dict]:
+        def records(table: str) -> list[dict[str, Any]]:
             return [
                 json.loads(row[0])
                 for row in connection.execute(
@@ -66,6 +67,29 @@ def main() -> None:
                 (args.run_id,),
             )
         ]
+        argument_rejections = []
+        for invocation_id, attempt_id, raw in connection.execute(
+            "SELECT m.invocation_id, m.attempt_id, v.snapshot_json FROM zeek_messages m "
+            "JOIN zeek_message_versions v ON v.message_id=m.id AND v.version=m.version "
+            "JOIN zeek_invocations i ON i.id=m.invocation_id "
+            "WHERE i.run_id=? AND m.role='tool'",
+            (args.run_id,),
+        ):
+            for block in json.loads(raw).get("content_blocks", []):
+                data = block.get("data")
+                if (
+                    block.get("type") == "tool_result"
+                    and isinstance(data, dict)
+                    and data.get("native_invalid_tool_call") is True
+                ):
+                    argument_rejections.append(
+                        {
+                            "invocation_id": invocation_id,
+                            "attempt_id": attempt_id,
+                            "tool_call_id": block["tool_call_id"],
+                            "tool_name": block["tool_name"],
+                        }
+                    )
         output = evaluate_run(
             run,
             attempts,
@@ -74,6 +98,7 @@ def main() -> None:
             phases,
             records("zeek_run_inputs"),
             run_events=lifecycle,
+            argument_rejections=argument_rejections,
         )
     print(json.dumps(output, ensure_ascii=True, indent=2))
 
