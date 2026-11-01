@@ -17,6 +17,8 @@ reviewed: 2026-11-01
 
 页面动作或断言失败后，SDK 在同一受限页面只读观察 `document.activeElement`，将可取得的 tag、id、role、type 和 content_editable 写入失败步骤与错误反馈。标识长度有界，不读取输入值或正文；这是主文档当时的焦点，不能声称已检查 iframe 或封闭 Shadow DOM 内部焦点。页面已关闭或无法观察时不伪造焦点，也不覆盖原错误。该观察不增加模型调用、页面交互或通过断言；原整批停止、超时、取消和进程树清理继续适用。
 
+可见性优先使用 `browser_verify_element_visible`／`browser_verify_element_hidden`，参数为实际观察到的 `target`。后者通过真实渲染器确认元素不可见或已移除，而不是只检查 `hidden` 属性，或猜测 computed style 的 `display`／`visibility` 文本。`display:none` 的元素仍可能有 `visibility:visible`，这不表示它被绘制。CSS 将 `[hidden]` 元素重新显示时，隐藏断言必须失败；普通样式值观察也不会被记为通过断言。
+
 ## 控制链路
 
 ### 已有场景的局部参数修订

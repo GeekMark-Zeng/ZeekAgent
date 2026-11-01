@@ -362,6 +362,19 @@
     "required": ["target"],
     "additionalProperties": false
   },
+  "browser_verify_element_hidden": {
+    "type": "object",
+    "description": "Assert that the target is not rendered or is detached. This checks actual visibility, not a guessed computed CSS visibility value.",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "An observed unique CSS or role selector, for example button#delete-card."
+      }
+    },
+    "required": ["target"],
+    "additionalProperties": false
+  },
   "browser_verify_list_visible": {
     "type": "object",
     "properties": {

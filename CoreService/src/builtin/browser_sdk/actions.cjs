@@ -180,6 +180,9 @@ exports.perform = async function perform(
     case "browser_verify_element_visible":
       await locator(args.target).waitFor({ state: "visible" });
       break;
+    case "browser_verify_element_hidden":
+      await locator(args.target).waitFor({ state: "hidden" });
+      break;
     case "browser_verify_list_visible":
       for (const text of args.items)
         await locator(args.target)

@@ -14,6 +14,8 @@ from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_pr
 )
 from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
     browser_arguments,
+    node_executable,
+    runtime_directory,
 )
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows native browser boundary")
@@ -44,7 +46,15 @@ def test_native_webview_host_refuses_to_launch_outside_an_appcontainer(tmp_path)
 
 
 async def execute(
-    tmp_path, calls, *, engine="webview2", sink=None, stop=None, seconds=30, html=None
+    tmp_path,
+    calls,
+    *,
+    engine="webview2",
+    sink=None,
+    stop=None,
+    seconds=30,
+    html=None,
+    prevalidate=True,
 ):
     root = tmp_path / "snapshot"
     root.mkdir(exist_ok=True)
@@ -83,7 +93,13 @@ async def execute(
     result = await BrowserSdkExecutor(
         root, tmp_path / "service", denied_paths=(denied,), publish=publish
     ).run(
-        browser_arguments(scenario.model_dump_json()),
+        browser_arguments(scenario.model_dump_json())
+        if prevalidate
+        else [
+            str(node_executable()),
+            str(runtime_directory() / "launch.cjs"),
+            scenario.model_dump_json(),
+        ],
         root,
         sink or discard,
         timeout_seconds=seconds,
@@ -163,11 +179,15 @@ async def test_sdk_explains_and_enforces_fresh_storage_between_scenarios(tmp_pat
     )
     assert first.exit_code == second.exit_code == 0
     assert report["assertions"] == 1
-    assert report["context_lifecycle"] == first_report["context_lifecycle"] == {
-        "before_entry": "fresh_browser_with_empty_storage",
-        "within_scenario": "reload_retains_storage",
-        "between_calls": "no_page_or_storage_carryover",
-    }
+    assert (
+        report["context_lifecycle"]
+        == first_report["context_lifecycle"]
+        == {
+            "before_entry": "fresh_browser_with_empty_storage",
+            "within_scenario": "reload_retains_storage",
+            "between_calls": "no_page_or_storage_carryover",
+        }
+    )
 
 
 @pytest.mark.parametrize("engine", ["webview2", "webkit"])
@@ -289,9 +309,32 @@ async def test_sdk_validates_the_entire_batch_before_any_navigation(tmp_path):
             {"tool": "browser_click", "arguments": {"target": "button"}},
             {"tool": "browser_click", "arguments": {"target": 123}},
         ],
+        prevalidate=False,
     )
     assert result.exit_code == 1 and report["completed_calls"] == 0
     assert "calls[1]" in report["error"] and "target" in report["error"]
+
+
+@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("overridden", [False, True])
+async def test_sdk_hidden_assertion_uses_rendered_visibility_not_the_attribute(
+    tmp_path, engine, overridden
+):
+    style = "button{display:inline-flex}" if overridden else ""
+    html = (
+        "<!doctype html><html><style>"
+        + style
+        + "</style><button id='delete' hidden>Delete task</button></html>"
+    )
+    result, report, _ = await execute(
+        tmp_path,
+        [{"tool": "browser_verify_element_hidden", "arguments": {"target": "button#delete"}}],
+        engine=engine,
+        html=html,
+    )
+    assert result.exit_code == (1 if overridden else 0), report
+    assert report["assertions"] == (0 if overridden else 1)
+    assert report["steps"][-1]["status"] == ("error" if overridden else "success")
 
 
 @pytest.mark.parametrize("engine", ["webview2", "webkit"])
@@ -388,7 +431,7 @@ async def test_sdk_applies_page_setup_before_real_entry_initialization(tmp_path,
 async def test_sdk_rejects_host_setup_files_and_reload_destinations_before_navigation(
     tmp_path, call
 ):
-    result, report, _ = await execute(tmp_path, [call])
+    result, report, _ = await execute(tmp_path, [call], prevalidate=False)
     assert result.exit_code == 1 and report["completed_calls"] == 0
     assert "calls[0]" in report["error"]
     assert call["tool"] in report["tool_schemas"]

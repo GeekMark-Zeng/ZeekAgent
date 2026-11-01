@@ -14,6 +14,7 @@ ORIGIN = "https://preview.zeek.invalid"
 ASSERTION_TOOLS = frozenset(
     {
         "browser_verify_element_visible",
+        "browser_verify_element_hidden",
         "browser_verify_list_visible",
         "browser_verify_text_visible",
         "browser_verify_value",
