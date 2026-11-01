@@ -21,10 +21,18 @@ from zeekagent.modules.execution.internal.application.approvals import ApprovalS
 from zeekagent.modules.memory.internal.application.memories import MemoryService
 
 
+async def test_static_verifier_receives_existing_valid_receipts_without_requiring_new_execution(
+    execution, tmp_path
+):
+    await test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_is_current(
+        execution, tmp_path, "never", "aggregate", requires_process=False
+    )
+
+
 @pytest.mark.parametrize("change_at", ["never", "before_check", "during_check"])
 @pytest.mark.parametrize("citation", ["aggregate", "item", "unknown_item"])
 async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_is_current(
-    execution, tmp_path, change_at, citation
+    execution, tmp_path, change_at, citation, requires_process=True
 ):
     runs, driver, _, requests, *_ = execution
     session = await configure(
@@ -34,7 +42,7 @@ async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_i
             {
                 "name": "tests",
                 "stage": "test",
-                "requires_process": True,
+                "requires_process": requires_process,
                 "instructions": "Verify the current app.py assertion and cite its process.",
             }
         ],
@@ -67,6 +75,14 @@ async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_i
         nonlocal implementation_calls, parent_process_id, offered
         if schema_name(payload) == "IntentDecision":
             return json_stream(decision())
+        if schema_name(payload) == "ReceiptCitationPatch":
+            return json_stream(
+                {
+                    "replacements": [
+                        {"unavailable_id": "process-missing", "process_ids": ["process-missing"]}
+                    ]
+                }
+            )
         if schema_name(payload) == "VerificationReport":
             offered = offered or "Reusable implementation command evidence" in json.dumps(
                 payload["messages"]

@@ -157,12 +157,9 @@ class VerificationStage:
 
         current_acceptance = await acceptance_revision(self.parent)
         run = self.parent.run
-        reusable = (
-            await reusable_processes(self.parent, state["snapshot"])
-            if check.requires_process
-            or state["reports"].get(check.name, {}).get("execution_requests")
-            else {}
-        )
+        # Requiring a new execution and offering existing safe evidence are independent.
+        # Static/documentation checks can assess owned receipts without rerunning them.
+        reusable = await reusable_processes(self.parent, state["snapshot"])
         key = content_digest(
             {
                 "check": check.name,
