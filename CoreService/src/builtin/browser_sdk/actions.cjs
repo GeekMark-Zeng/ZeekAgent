@@ -128,15 +128,14 @@ exports.perform = async function perform(
           break;
         }
         assert.equal(
-          typeof value,
-          "boolean",
-          "The verification expression returned a non-boolean value; compare the observed values " +
-            "or use Boolean(...). Do not substitute constant true for a real check.",
-        );
-        assert.equal(
           value,
           true,
-          "The page condition must return boolean true.",
+          typeof value === "boolean"
+            ? "The page condition must return boolean true."
+            : "The verification expression returned a non-boolean value; compare the observed values " +
+                "in a boolean condition or supply arguments.expected for strict JSON comparison. " +
+                "Use browser_evaluate for observation alone. Do not coerce an object to true " +
+                "or substitute constant true for a real check.",
         );
       }
       break;

@@ -137,7 +137,7 @@ SDK worker 返回一个完整步骤后等待父级确认，父级检查停止请
 
 已有[历史长任务实测](../../archive/verification/core-service/browser-sdk-long-task-2026-10-24.md)保留当时的场景、修复和耗时。它不能证明当前环境或所有 Runtime 版本已通过，新的真实验证按[当前验收方法](../../verification/README.md)记录。
 
-验证调用形状错误时仍整批拒绝、零动作执行。若 `browser_verify_expression` 将 `expected` 错放在调用顶层，反馈明确指向 `arguments.expected` 并提供完整正确调用，要求保持原预期值，不回显可能私密的夹具值。复合断言优先返回具名状态对象并显式严格比较，以便失败回执定位具体不一致；不自动纠正、忽略或放宽断言。
+验证调用形状错误时仍整批拒绝、零动作执行。若 `browser_verify_expression` 将 `expected` 错放在调用顶层，反馈明确指向 `arguments.expected` 并提供完整正确调用，要求保持原预期值，不回显可能私密的夹具值。复合断言优先返回具名状态对象并显式严格比较，以便失败回执定位具体不一致；不自动纠正、忽略或放宽断言。对象结果漏填预期时，失败回执保留实际对象并提示 `arguments.expected`；不能把对象强转为 true，也不会自动补预期或继续后续动作。
 
 ## 官方参考
 

@@ -572,6 +572,29 @@ async def test_sdk_expression_assertion_requires_boolean_true_and_stops_on_failu
             assert "constant true" in report["error"]
 
 
+@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+async def test_sdk_object_assertion_without_expected_reports_values_without_passing(
+    tmp_path, engine
+):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {
+                "tool": "browser_verify_expression",
+                "arguments": {"function": "() => ({ready:false,buttonCount:1})"},
+                "requirement": "The caller must specify the expected state",
+            },
+            {"tool": "browser_click", "arguments": {"target": "button"}},
+        ],
+        engine=engine,
+    )
+    assert result.exit_code == 1 and report["assertions"] == 0
+    assert report["completed_calls"] == 2
+    assert "arguments.expected" in report["error"]
+    assert "ready: false" in report["error"] and "buttonCount: 1" in report["error"]
+    assert not any(step["tool"] == "browser_click" for step in report["steps"])
+
+
 async def test_reusing_a_screenshot_name_preserves_each_observed_page_state(tmp_path):
     result, report, blobs = await execute(
         tmp_path,
