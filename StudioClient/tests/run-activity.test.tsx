@@ -106,6 +106,16 @@ it.each(["checkpoint", "verification"])(
       JSON.stringify({ language: "en" }),
     );
     const client = clientContext();
+    client.api.set(
+      "getRunOutputRate",
+      { path: { run_id: "run" } },
+      {
+        run_id: "run",
+        mode: "realtime",
+        sampled_at: new Date().toISOString(),
+        model_activity: null,
+      },
+    );
     const waitingRun =
       boundary === "checkpoint"
         ? { ...run, awaiting_children: true }

@@ -56,7 +56,12 @@ export function useRunActivity({
     text(row.invocation_id) === invocationId &&
     row.mode === "realtime" &&
     Date.now() - Date.parse(text(row.sampled_at)) <= 5000;
-  const activity = fresh ? records([row.model_activity])[0] : undefined;
+  const observedActivity = records([row.model_activity])[0];
+  const activity =
+    fresh &&
+    ["waiting", "receiving", "retrying"].includes(text(observedActivity?.state))
+      ? observedActivity
+      : undefined;
   const scoped = messages.filter(
     (message) =>
       message.turn_id === run.turn_id &&
