@@ -49,11 +49,11 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-11-01 | b84072f98608 |
-| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-01 | 0cb3e864fdf0 |
+| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-11-01 | eb9b8d9c8ecd |
+| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-01 | 149ffe024fbe |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-31 | a15aa92bf3d1 |
-| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-11-01 | 61857a40202a |
-| [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-31 | 29681a1a8ae4 |
+| [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-11-01 | 6eb9cc2538cc |
+| [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-31 | ce3370e0a7b3 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-28 | f2bb36a2e6ef |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 220510276382 |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-10-31 | 0b11461d4853 |
@@ -85,7 +85,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-01 | 81bfde81d381 |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-10-31 | 2eda8aceeabc |
-| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-10-28 | 4dde0a1df80a |
+| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-10-28 | fbecb264aa34 |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-10-31 | f66899e00374 |
 
 ## overview
@@ -108,21 +108,21 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-10-28 | 6b8baf62709d |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 1dc4bc72d032 |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | aab35ea6b9cd |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-10-28 | ffb45dbf05fe |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 1857cb42f709 |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 2c370495ac07 |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-01 | 1e9edfd50bbc |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-01 | 6a0cbdf090bf |
 
 ## verification
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-10-28 | 41ae655fc807 |
-| [当前验证方法与验收要求](verification/README.md) | current | 2026-11-01 | f316768524f8 |
+| [当前验证方法与验收要求](verification/README.md) | current | 2026-11-01 | 9e5585526ae8 |

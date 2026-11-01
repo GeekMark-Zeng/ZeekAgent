@@ -1,10 +1,12 @@
 """Bound tool text before provider dispatch while retaining reversible source artifacts."""
 
 from collections.abc import Awaitable, Callable
+from copy import copy
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from langchain_core.messages import AnyMessage, ToolMessage
+from langchain_core.tools import BaseTool
 
 from zeekagent.domain.model_budgets import requested_input_capacity
 from zeekagent.domain.models import Diagnostic
@@ -38,6 +40,39 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.context_epoch, self.max_chars = context_epoch, max_chars
         self.configuration = configuration
         self.input_artifacts: dict[str, str] = {}
+        self.settled_source_ids: frozenset[str] = frozenset()
+
+    def for_settled_phase(self, messages: list[AnyMessage]) -> "ContextToolMiddleware":
+        """Bind the service's handoff prefix, never a marker supplied by model or user text."""
+        scoped = copy(self)
+        scoped.settled_source_ids = frozenset(
+            self.observer.source_aliases.get(message.id, message.id)
+            for message in messages
+            if message.id is not None
+        )
+        return scoped
+
+    def image_readback_available(self, request: ModelRequest[Any]) -> bool:
+        if (
+            self.configuration is None
+            or self.configuration.model_binding is None
+            or not self.configuration.model_binding.profile.vision
+        ):
+            return False
+        candidates = [self.configuration.model_binding, *self.configuration.fallback_bindings]
+        reference = (request.model.metadata or {}).get("zeek_model_ref")
+        binding = next(
+            (item for item in candidates if item.model_ref == reference),
+            candidates[0] if reference is None else None,
+        )
+        return (
+            binding is not None
+            and binding.profile.vision
+            and any(
+                isinstance(tool, BaseTool) and tool.name == "read_artifact"
+                for tool in request.tools
+            )
+        )
 
     def file_page_fits(self, request: ModelRequest[Any], messages: list[AnyMessage]) -> bool:
         if self.configuration is None or self.configuration.model_binding is None:
@@ -59,6 +94,11 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
         messages = list(request.messages)
+        self.observer.context_diagnostics = [
+            item
+            for item in self.observer.context_diagnostics
+            if item.code != "settled_history_index"
+        ]
         if (
             self.configuration is not None
             and self.configuration.parent_agent_binding is None
@@ -92,14 +132,16 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 self.run.turn_id,
                 archive,
                 settled_turns=settled,
+                image_readback=self.image_readback_available(request),
+                settled_source_ids=self.settled_source_ids,
             )
             if saved:
                 self.observer.context_diagnostics.append(
                     Diagnostic(
                         code="settled_history_index",
                         severity="info",
-                        message="Completed prior-turn tool exchanges are indexed; requirements, "
-                        "replies, unresolved effects and exact recoverable sources are retained.",
+                        message="Completed prior-turn or settled phase tools are indexed; "
+                        "requirements, replies, unresolved effects and exact sources are retained.",
                         details={"saved_characters": saved},
                     )
                 )

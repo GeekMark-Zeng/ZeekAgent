@@ -220,6 +220,13 @@ class VerificationStage:
             "custom browser/DevTools machinery around unavailable or denied capabilities."
         )
         instructions += "\n" + evidence_instructions(check, sorted(reusable))
+        instructions += (
+            "\nFor a failed acceptance item, use failure_origin=test_harness only when concrete "
+            "observations diagnose an incorrect fixture, selector or probe. Correct such methods "
+            "in this assignment when possible, preserving the requirement and meaningful "
+            "assertions. A real mismatch in required behavior is product; uncertainty is not "
+            "proof that the harness is wrong. Unclassified failures remain conservative."
+        )
         previous = state["reports"].get(check.name)
         saved = (
             await existing_verification_task(

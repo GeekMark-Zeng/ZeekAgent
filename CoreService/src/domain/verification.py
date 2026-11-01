@@ -56,6 +56,15 @@ class VerificationSettings(StrictModel):
 
 
 class AcceptanceEvidence(StrictModel):
+    failure_origin: Literal["product", "test_harness"] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="For a failed item only: product means required behavior is defective; "
+        "test_harness means observed fixture, selector or probe code is wrong and has not "
+        "established a product defect. Explain the concrete diagnosis in evidence. Unknown "
+        "origins retain conservative source-repair routing. This never grants a pass or "
+        "waives the requirement; corrected evidence must still be independently assessed.",
+    )
     obligation_id: Annotated[str, Field(pattern=r"^test-change:[a-f0-9]{64}$")] | None = Field(
         default=None,
         exclude_if=lambda value: value is None,
@@ -68,6 +77,12 @@ class AcceptanceEvidence(StrictModel):
     evidence: Annotated[str, Field(min_length=1, max_length=4096)]
     dependency_paths: Annotated[list[str], Field(max_length=256)]
     process_ids: Annotated[list[str], Field(max_length=64)] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def failure_classification(self) -> Self:
+        if self.failure_origin is not None and self.status != "failed":
+            raise ValueError("Only failed acceptance items can declare a failure origin.")
+        return self
 
     @field_validator("dependency_paths")
     @classmethod

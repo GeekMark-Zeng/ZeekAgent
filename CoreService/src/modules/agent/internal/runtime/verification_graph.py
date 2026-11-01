@@ -17,6 +17,7 @@ from zeekagent.modules.agent.internal.runtime.validation_failures import pending
 from zeekagent.modules.agent.internal.runtime.verification_evidence import invalidated
 from zeekagent.modules.agent.internal.runtime.verification_items import collected_report
 from zeekagent.modules.agent.internal.runtime.verification_recovery import (
+    harness_only_failures,
     pending_recovery_keys,
     recovery_keys,
 )
@@ -312,6 +313,9 @@ def build_verification_graph(
         reason = (
             "Verification could not obtain a stable file snapshot."
             if state["status"] == "unstable"
+            else "The verification harness still cannot establish the required result after "
+            "its bounded correction. Product changes and existing evidence are preserved."
+            if harness_only_failures(dict(state))
             else "Verification remains unchanged after repair; no new input or evidence "
             "justifies another automatic repair."
             if state.get("repaired_evidence") == evidence_identity(state)
@@ -350,7 +354,7 @@ def build_verification_graph(
             # repair budget or repeatedly dispatch a denied/unavailable command.
             # Other independent gaps may still have a supported recovery path below.
         failures = recovery_keys(dict(state))
-        if state["status"] == "blocked" and failures:
+        if failures and (state["status"] == "blocked" or harness_only_failures(dict(state))):
             if (
                 callable(getattr(backend, "recover", None))
                 and state.get("recovery_round", 0) < MAX_STRATEGY_RECOVERIES

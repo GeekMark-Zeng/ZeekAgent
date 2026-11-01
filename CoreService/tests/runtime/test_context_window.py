@@ -173,6 +173,8 @@ async def test_each_fallback_uses_its_own_context_window_and_output_reserve(fall
     app, client, session, calls, failures, _ = fallback_service
     path = app.state.settings.data_dir / "config.yaml"
     config = json.loads(path.read_text())
+    # Leave room for the current tool catalog so the primary really reaches its API error.
+    window(config["providers"]["test"]["definition"]["model_profiles"][0], 32768, 128)
     small = config["providers"]["backup"]["definition"]
     large = json.loads(json.dumps(small))
     window(small["model_profiles"][0], 8192, 8191)

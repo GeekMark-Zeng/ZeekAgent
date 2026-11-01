@@ -49,6 +49,34 @@ ENVIRONMENT_INSTRUCTIONS = (
     "do not ask the user whether to end the run. Preserve quality requirements and file ownership. "
 )
 
+HARNESS_INSTRUCTIONS = (
+    "Correct diagnosed verification-harness failures as the MAIN agent. The failed items "
+    "identify an incorrect fixture, selector or probe, not an established product defect. "
+    "Inspect their exact prior arguments and observations; correct only that verification "
+    "method, retaining the original requirement and meaningful assertions. Use the existing "
+    "scenario revision or existing test entry when applicable; do not rebuild a whole test "
+    "suite or rerun unrelated checks. Preserve product sources unless new direct evidence "
+    "demonstrates a real defect. Do not turn expected values into observed values merely to "
+    "pass, remove assertions, or reset state that the requirement needs to retain. Return "
+    "corrected evidence for independent assessment; the old failure is not a passing receipt. "
+    "If the method still cannot establish the requirement, keep its specific blocker. "
+)
+
+
+def harness_failure(report: dict[str, Any]) -> bool:
+    """Only explicit diagnoses can select evidence repair; old/unknown reports stay conservative."""
+    if report.get("status") != "failed":
+        return False
+    failed = [item for item in report.get("acceptance_items", []) if item.get("status") == "failed"]
+    return bool(failed) and all(item.get("failure_origin") == "test_harness" for item in failed)
+
+
+def harness_only_failures(state: dict[str, Any]) -> bool:
+    reports = [
+        item["report"] for item in state["reports"].values() if item["report"]["status"] == "failed"
+    ]
+    return bool(reports) and all(harness_failure(report) for report in reports)
+
 
 def recovery_keys(state: dict[str, Any]) -> list[str]:
     """Try each unchanged evidence gap once, independently of source repair limits."""
@@ -75,7 +103,8 @@ def _recovery_groups(
 ) -> list[tuple[str, ...]]:
     groups = []
     for name, item in sorted(state["reports"].items()):
-        if item["report"]["status"] != "blocked":
+        harness = not failures_only and harness_failure(item["report"])
+        if item["report"]["status"] != "blocked" and not harness:
             continue
         failure = item.get("failure")
         if not failure and (failures_only or item.get("execution_requests") or item.get("stale")):
@@ -92,6 +121,7 @@ def _recovery_groups(
                 "check": name,
                 "definition": item.get("check_digest"),
                 "environment": item["snapshot"].get("capture_config_digest"),
+                **({"failure_origin": "test_harness"} if harness else {}),
             }
         )
         # Receipt IDs and more precise report shape do not replenish an unchanged gap.

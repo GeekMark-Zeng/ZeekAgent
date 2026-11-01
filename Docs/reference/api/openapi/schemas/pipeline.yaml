@@ -178,6 +178,20 @@ VerificationCheck:
 AcceptanceEvidence:
   additionalProperties: false
   properties:
+    failure_origin:
+      anyOf:
+      - enum:
+        - product
+        - test_harness
+        type: string
+      - type: 'null'
+      default: null
+      description: 'For a failed item only: product means required behavior is defective;
+        test_harness means observed fixture, selector or probe code is wrong and has not
+        established a product defect. Explain the concrete diagnosis in evidence. Unknown
+        origins retain conservative source-repair routing. This never grants a pass or
+        waives the requirement; corrected evidence must still be independently assessed.'
+      title: Failure Origin
     obligation_id:
       anyOf:
       - pattern: ^test-change:[a-f0-9]{64}$

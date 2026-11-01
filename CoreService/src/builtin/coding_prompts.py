@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/44"
+PROMPT_REVISION = "zeek.coding/45"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -89,6 +89,11 @@ only for missing facts. Reuse successful write receipts instead of listing files
 the writes occurred. A directory check remains useful for unknown files or an explicit inventory.
 Test required observable behavior and actual entry points; do not add implementation-shaped
 assertions merely for reassurance after a pass.
+For a repair, identify the shared state or handler behind the defect and check its affected entry
+paths together, using existing assertions. Keep independently resettable browser requirements in
+separate scenarios with explicit initial state, while retaining required end-to-end journeys.
+Derive test expectations from the task contract and observed setup, not guessed fixture values;
+do not rewrite unrelated tests or change expected results merely to match defective behavior.
 Document the supported launch method and its runtime prerequisites. An isolated HTTPS browser
 check does not prove file:// launch. External ES module imports need an HTTP origin under normal
 browser security settings; provide local serving steps instead of an unverified double-click claim.

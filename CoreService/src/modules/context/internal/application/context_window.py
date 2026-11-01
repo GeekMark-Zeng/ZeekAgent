@@ -154,6 +154,8 @@ class SessionContextWindowService:
                         row.turn_id,
                         count_reference,
                         settled_turns=settled,
+                        image_readback=profile.vision
+                        and "read_artifact" in overhead.get("tool_names", []),
                     )
                 else:
                     records = await self.artifacts.history.records(session_id, epoch)
@@ -219,6 +221,10 @@ class SessionContextWindowService:
             and value >= 0
         }
         result["model_ref"] = observed.model_ref
+        names = item.details.get("tool_names") if item else None
+        result["tool_names"] = (
+            [name for name in names if isinstance(name, str)] if isinstance(names, list) else []
+        )
         result["calibration_revision"] = next(
             (
                 diagnostic.details.get("calibration_revision", "1")

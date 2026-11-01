@@ -1,0 +1,87 @@
+"""Replace settled browser pixels only when exact image artifacts can restore them."""
+
+import base64
+import binascii
+import hashlib
+import json
+
+from langchain_core.messages import ToolMessage
+from pydantic import JsonValue
+
+from zeekagent.domain.serialization import canonical_json
+from zeekagent.modules.context.internal.runtime.browser_history import completed_browser_outcome
+
+
+def index_browser_images(message: ToolMessage) -> ToolMessage:
+    blocks = message.content
+    if (
+        not isinstance(blocks, list)
+        or len(blocks) < 2
+        or not isinstance(blocks[0], dict)
+        or blocks[0].get("type") != "text"
+        or not isinstance(blocks[0].get("text"), str)
+    ):
+        return message
+    try:
+        value = json.loads(blocks[0]["text"])
+    except (ValueError, RecursionError):
+        return message
+    if (
+        not isinstance(value, dict)
+        or not completed_browser_outcome(message, value)
+        or not isinstance(value.get("browser"), dict)
+        or value["browser"].get("backend") != "playwright_sdk"
+        or not isinstance(value["browser"].get("steps"), list)
+    ):
+        return message
+    references = [
+        artifact
+        for step in value["browser"].get("steps", [])
+        if isinstance(step, dict) and isinstance(step.get("artifacts", []), list)
+        for artifact in step.get("artifacts", [])
+        if isinstance(artifact, dict)
+        and isinstance(artifact.get("artifact_id"), str)
+        and isinstance(artifact.get("digest"), str)
+        and isinstance(artifact.get("media_type"), str)
+    ]
+    images: list[JsonValue] = []
+    for block in blocks[1:]:
+        if not isinstance(block, dict) or block.get("type") != "image_url":
+            return message
+        image = block.get("image_url")
+        url = image.get("url") if isinstance(image, dict) else image
+        if not isinstance(url, str) or not url.startswith("data:image/"):
+            return message
+        header, separator, encoded = url.partition(",")
+        if not separator or not header.endswith(";base64"):
+            return message
+        try:
+            data = base64.b64decode(encoded, validate=True)
+        except (ValueError, binascii.Error):
+            return message
+        digest = "sha256:" + hashlib.sha256(data).hexdigest()
+        media_type = header[5:-7]
+        source = next(
+            (
+                item
+                for item in references
+                if item["digest"] == digest and item["media_type"] == media_type
+            ),
+            None,
+        )
+        if source is None:
+            return message
+        images.append({key: source[key] for key in ("artifact_id", "digest", "media_type")})
+    return message.model_copy(
+        update={
+            "content": canonical_json(
+                {
+                    **value,
+                    "archived_images": images,
+                    "image_readback": "Use read_artifact with the image artifact_id to inspect "
+                    "these exact original pixels. No browser replay is needed. Historical failures "
+                    "remain failed; an image reference does not prove visual correctness.",
+                }
+            )
+        }
+    )

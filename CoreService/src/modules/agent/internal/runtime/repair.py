@@ -29,9 +29,12 @@ from zeekagent.modules.agent.internal.runtime.verification_graph import Verifica
 from zeekagent.modules.agent.internal.runtime.verification_handoff import repair_check_sources
 from zeekagent.modules.agent.internal.runtime.verification_recovery import (
     ENVIRONMENT_INSTRUCTIONS,
+    HARNESS_INSTRUCTIONS,
     RECOVERY_INSTRUCTIONS,
     failure_keys,
+    harness_only_failures,
 )
+from zeekagent.modules.context.api.context_tool_middleware import ContextToolMiddleware
 from zeekagent.modules.execution.api.graph_budgets import invoke_agent
 from zeekagent.modules.execution.api.run_inputs import RunInputService
 
@@ -62,8 +65,10 @@ class RepairRunner:
             *state["messages"],
             HumanMessage(
                 content=(
-                    RECOVERY_INSTRUCTIONS
-                    if failure_keys(dict(state))
+                    HARNESS_INSTRUCTIONS
+                    if harness_only_failures(dict(state))
+                    else RECOVERY_INSTRUCTIONS
+                    if state.get("status") == "blocked" and failure_keys(dict(state))
                     else ENVIRONMENT_INSTRUCTIONS
                     if state.get("status") == "blocked"
                     else ""
@@ -130,7 +135,12 @@ class RepairRunner:
                     inputs, self.parent.run, scope_id=self.parent.configuration.execution_scope_id
                 ),
                 *user_reply_middleware(
-                    self.middleware,
+                    [
+                        item.for_settled_phase(state["messages"])
+                        if isinstance(item, ContextToolMiddleware)
+                        else item
+                        for item in self.middleware
+                    ],
                     pending_verification=True,
                     stage=WorkflowStageMiddleware(
                         self.parent.run,

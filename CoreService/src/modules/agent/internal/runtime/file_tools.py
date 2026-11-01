@@ -76,7 +76,6 @@ from zeekagent.modules.contracts.api.permissions import ActionFacts, HardLimit
 from zeekagent.modules.execution.api.agent_policy import AgentPolicy
 from zeekagent.modules.execution.api.approval_editing import editable_review
 from zeekagent.modules.execution.api.approvals import ApprovalService
-from zeekagent.modules.execution.api.artifact_tools import read_artifact
 from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.event_projection import GraphEventProjection
 from zeekagent.modules.execution.api.external_reads import READ_NAMES, ExternalReads
@@ -268,7 +267,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         for name, description, web_schema in (
             (
                 "read_artifact",
-                "Read UTF-8 text from an immutable artifact owned by this session. "
+                "Read owned immutable text or an image with a vision-capable model. "
+                "Image reads return the original pixels; omit offset and max_chars for images. "
+                "Inspect saved screenshots by artifact_id instead of rerunning browser actions. "
                 "Without max_chars, return up to 16384 characters. Follow next_offset for the "
                 "rest; use explicit offset and max_chars for a smaller selected passage.",
                 ReadArtifactInput,
@@ -638,14 +639,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         )
                 return result if isinstance(result, ToolMessage) else canonical_json(result)
             if name == "read_artifact":
-                return canonical_json(
-                    await read_artifact(
-                        self.web.artifacts,
-                        self.run.session_id,
-                        arguments,
-                        invocation_id=self.observer.invocation_id,
-                    )
+                from zeekagent.modules.agent.internal.runtime.artifact_readback import (
+                    read_artifact_result,
                 )
+
+                return await read_artifact_result(self, arguments)
             if name in {"web_fetch", "web_search"}:
                 active = self.active_call.get()
                 assert active is not None

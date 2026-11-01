@@ -109,6 +109,43 @@ async def test_quoted_evidence_rechecks_provenance_after_switching_provider():
         )
 
 
+@pytest.mark.parametrize("kind", ["bound", "partial", "unknown", "unbound"])
+async def test_phase_boundary_indexes_only_complete_explicitly_bound_sources(kind):
+    before = read_exchange("before", "Earlier source.\n" * 500)
+    after = read_exchange("after", "Current repair source.\n" * 500)
+    for prefix, exchange in (("before", before), ("after", after)):
+        exchange[0].id, exchange[1].id = prefix + "-call", prefix + "-result"
+    records = {
+        item.id: ContextRecord(item.id, 1, "digest", "current", []) for item in [*before, *after]
+    }
+    bound = {"before-call", "before-result"}
+    if kind == "partial":
+        bound.remove("before-result")
+    elif kind == "unbound":
+        bound.clear()
+    elif kind == "unknown":
+        before.pop()
+    user = HumanMessage(content="Keep the original scope and correct only the defect.")
+    messages = [user, *before, *after]
+    publish = AsyncMock(return_value="saved-phase")
+    result, saved = await project_settled_history(
+        messages,
+        records,
+        {},
+        "current",
+        publish,
+        settled_turns=set(),
+        settled_source_ids=frozenset(bound),
+    )
+    assert result[0] == user and result[-2:] == after
+    if kind == "bound":
+        assert saved > 5000 and "saved-phase" in result[1].text
+        assert "Earlier source." in publish.call_args.args[0]
+    else:
+        assert result == messages and saved == 0
+        publish.assert_not_awaited()
+
+
 async def test_coding_followup_indexes_old_reads_without_reexecution_or_history_mutation(
     execution,
     tmp_path,

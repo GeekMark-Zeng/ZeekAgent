@@ -1,4 +1,4 @@
-"""Read complete text artifacts with immutable identity and session ownership checks."""
+"""Read immutable text and image evidence with session and task ownership checks."""
 
 from typing import Any
 
@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.web_tools import ReadArtifactInput
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.execution_repository import get_invocation
@@ -107,6 +108,7 @@ async def read_artifact(
     arguments: dict[str, Any],
     *,
     invocation_id: str | None = None,
+    image_profile: ModelProfile | None = None,
 ) -> dict[str, JsonValue]:
     request = ReadArtifactInput.model_validate(arguments)
     try:
@@ -124,6 +126,35 @@ async def read_artifact(
     process_output = await require_artifact_access(
         service, session_id, artifact, invocation_id=invocation_id
     )
+    if artifact.media_type.startswith("image/") and image_profile is not None:
+        if not image_profile.vision:
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "The selected model cannot inspect image artifacts.",
+                422,
+            )
+        if (
+            image_profile.image_media_types
+            and artifact.media_type not in image_profile.image_media_types
+        ):
+            raise ServiceError(
+                ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+                "The selected model does not support this image format.",
+                415,
+            )
+        if request.offset != 0 or request.max_chars is not None:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "Images are read whole; omit offset and max_chars for an image artifact.",
+                422,
+            )
+        return {
+            "artifact_id": artifact.id,
+            "digest": artifact.digest,
+            "media_type": artifact.media_type,
+            "byte_length": artifact.byte_length,
+            "image": await service.image_input(artifact.id, "high"),
+        }
     if not (
         artifact.media_type.startswith("text/")
         or artifact.media_type == "application/json"
