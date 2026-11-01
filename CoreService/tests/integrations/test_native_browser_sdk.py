@@ -99,6 +99,57 @@ async def execute(
 
 
 @pytest.mark.parametrize("engine", ["webview2", "webkit"])
+async def test_sdk_delivers_first_keyboard_input_without_a_pointer_warmup(tmp_path, engine):
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {
+                "tool": "browser_navigate",
+                "arguments": {"url": "https://preview.zeek.invalid/index.html"},
+            },
+            {"tool": "browser_press_key", "arguments": {"key": "K"}},
+            {
+                "tool": "browser_verify_expression",
+                "arguments": {
+                    "function": "() => ({count:window.keyCount||0,"
+                    "trusted:window.keyTrusted===true})",
+                    "expected": {"count": 1, "trusted": True},
+                },
+                "requirement": "The first native key reaches the loaded page without a click",
+            },
+            {
+                "tool": "browser_evaluate",
+                "arguments": {"function": "() => document.querySelector('button').focus()"},
+            },
+            {"tool": "browser_press_key", "arguments": {"key": "Enter"}},
+            {
+                "tool": "browser_verify_expression",
+                "arguments": {
+                    "function": "() => ({label:document.querySelector('button').textContent,"
+                    "trusted:window.trusted===true})",
+                    "expected": {"label": "passed", "trusted": True},
+                },
+                "requirement": "Native Enter activates the focused control",
+            },
+            {"tool": "browser_reload", "arguments": {}},
+            {"tool": "browser_press_key", "arguments": {"key": "K"}},
+            {
+                "tool": "browser_verify_expression",
+                "arguments": {
+                    "function": "() => ({count:window.keyCount||0,"
+                    "trusted:window.keyTrusted===true})",
+                    "expected": {"count": 1, "trusted": True},
+                },
+                "requirement": "A reload retains native keyboard delivery",
+            },
+        ],
+        engine=engine,
+    )
+    assert result.exit_code == 0, report
+    assert report["assertions"] == 3
+
+
+@pytest.mark.parametrize("engine", ["webview2", "webkit"])
 async def test_sdk_observes_trusted_input_storage_and_pixels_without_host_access(tmp_path, engine):
     result, report, blobs = await execute(
         tmp_path,
