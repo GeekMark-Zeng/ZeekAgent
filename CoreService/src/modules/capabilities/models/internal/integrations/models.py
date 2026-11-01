@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
-from functools import cached_property, partial
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +32,9 @@ from zeekagent.modules.capabilities.models.internal.integrations.model_retry_act
 )
 from zeekagent.modules.capabilities.models.internal.integrations.provider_clients import (
     provider_clients,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.provider_failures import (
+    provider_failure_diagnostic,
 )
 from zeekagent.modules.contracts.api.credentials import CredentialReader, CredentialReadView
 from zeekagent.modules.contracts.api.threads import joined_thread
@@ -118,20 +121,27 @@ def transient_model_error(error: Exception) -> bool:
             # A retryable local transaction is not permission to repeat model I/O.
             return False
         cause = cause.__cause__ or cause.__context__
+    diagnostic = provider_failure_diagnostic(error)
+    if diagnostic is not None:
+        return diagnostic.code in {
+            "model_timeout",
+            "sdk_worker_timeout",
+            "model_connection_failed",
+            "sdk_worker_connection_failed",
+            "model_rate_limited",
+            "model_service_unavailable",
+        }
     return isinstance(error, ModelError) and bool(error.is_retryable)
 
 
 def model_retry_middleware(*, on_retry: RetryObserver | None = None) -> ModelRetryMiddleware:
-    factory = (
-        partial(ObservedModelRetry, on_retry) if on_retry is not None else ModelRetryMiddleware
-    )
-    return factory(
-        max_retries=3,
+    return ObservedModelRetry(
+        on_retry,
+        max_retries=5,
         retry_on=transient_model_error,
         on_failure="error",
-        initial_delay=1,
-        backoff_factor=2,
-        max_delay=8,
+        initial_delay=0,
+        jitter=False,
     )
 
 

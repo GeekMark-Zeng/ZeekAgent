@@ -162,7 +162,10 @@ class OutputMeasurements:
         invocation_id: str,
         attempt: int,
         maximum: int,
-        reason: Literal["timeout", "transient_error"] | None,
+        reason: Literal[
+            "timeout", "connection", "service_unavailable", "rate_limited", "transient_error"
+        ]
+        | None,
     ) -> None:
         self.retries.pop(key, None)
         if reason is not None:

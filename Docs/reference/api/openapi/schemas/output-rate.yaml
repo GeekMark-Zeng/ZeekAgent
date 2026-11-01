@@ -150,6 +150,9 @@ ModelActivity:
       anyOf:
       - enum:
         - timeout
+        - connection
+        - service_unavailable
+        - rate_limited
         - transient_error
         type: string
       - type: 'null'

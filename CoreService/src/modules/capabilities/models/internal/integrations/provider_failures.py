@@ -3,6 +3,7 @@
 import anthropic
 import openai
 from langchain_core.exceptions import (
+    ModelAPIError,
     ModelAuthenticationError,
     ModelConnectionError,
     ModelError,
@@ -84,8 +85,9 @@ def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
                 "sdk_worker_connection_failed",
                 "The SDK worker disconnected before completing the response. Progress is retained.",
             )
-        elif isinstance(
-            item, (ModelTimeoutError, openai.APITimeoutError, anthropic.APITimeoutError)
+        elif (
+            isinstance(item, (ModelTimeoutError, openai.APITimeoutError, anthropic.APITimeoutError))
+            or status == 408
         ):
             code, message = (
                 "model_timeout",
@@ -105,7 +107,7 @@ def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
                 "The provider rejected the request parameters. "
                 "Check the protocol and model capabilities or limits.",
             )
-        elif isinstance(status, int) and 500 <= status <= 599:
+        elif isinstance(item, ModelAPIError) or isinstance(status, int) and 500 <= status <= 599:
             code, message = (
                 "model_service_unavailable",
                 "The provider reported a server error. Try again later.",

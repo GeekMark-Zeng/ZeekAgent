@@ -32,7 +32,7 @@ async def test_small_fallback_is_skipped_and_larger_fallback_can_complete(fallba
     accepted = (await create_turn(client, session, "fallback")).json()
     final = await wait_status(client, accepted["run_id"], {"succeeded", "failed", "paused"})
     assert final["status"] == "succeeded"
-    assert calls == ["test-model"] * 4 + ["large-model"]
+    assert calls == ["test-model", "large-model"]
     context = (await client.get(f"/api/v1/sessions/{session}/context")).json()
     assert context["model_ref"] == "large/large-model"
 

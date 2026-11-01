@@ -30,6 +30,7 @@ from zeekagent.modules.contracts.api.observations import (
     current_memory,
     current_model_stage,
 )
+from zeekagent.modules.contracts.api.threads import joined_thread
 from zeekagent.modules.execution.internal.runtime.model_contract_diagnostics import (
     output_completion_diagnostic,
     output_contract_diagnostic,
@@ -187,6 +188,13 @@ class ModelObserver(AsyncCallbackHandler):
             if error is None
             else "timeout"
             if diagnostic is not None and diagnostic.code in {"model_timeout", "sdk_worker_timeout"}
+            else "connection"
+            if diagnostic is not None
+            and diagnostic.code in {"model_connection_failed", "sdk_worker_connection_failed"}
+            else "service_unavailable"
+            if diagnostic is not None and diagnostic.code == "model_service_unavailable"
+            else "rate_limited"
+            if diagnostic is not None and diagnostic.code == "model_rate_limited"
             else "transient_error",
         )
 
@@ -205,7 +213,7 @@ class ModelObserver(AsyncCallbackHandler):
             await record_native_tool_errors(self, messages)
         model_ref = (kwargs.get("metadata") or {}).get("zeek_model_ref")
         parameters = kwargs.get("invocation_params") or {}
-        estimate = estimate_input(messages, parameters)
+        estimate = await joined_thread(estimate_input, messages, parameters)
         contract = output_contract_diagnostic(parameters, messages)
         profile = self.model_profiles.get(model_ref) if isinstance(model_ref, str) else None
         output_budget = (
@@ -287,8 +295,10 @@ class ModelObserver(AsyncCallbackHandler):
                 message.id in self.checkpoint_message_ids for group in messages for message in group
             )
             else [],
-            input_digest=content_digest(
-                [[message.model_dump(mode="json") for message in group] for group in messages]
+            input_digest=await joined_thread(
+                lambda: content_digest(
+                    [[message.model_dump(mode="json") for message in group] for group in messages]
+                )
             ),
             estimated_tokens=estimate.total,
             diagnostics=[

@@ -189,7 +189,7 @@ async def test_each_fallback_uses_its_own_context_window_and_output_reserve(fall
         client, accepted["run_id"], {"succeeded", "failed", "paused"}, timeout_seconds=20
     )
     assert final["status"] == "succeeded", final
-    assert calls == ["test-model"] * 4 + ["large-model"]
+    assert calls == ["test-model", "large-model"]
     context = (await client.get(f"/api/v1/sessions/{session}/context")).json()
     assert context["model_ref"] == "large/large-model"
     assert context["context_window_tokens"] == 32768 and context["max_input_tokens"] == 32640

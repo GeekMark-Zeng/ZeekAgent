@@ -21,7 +21,11 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.modules.capabilities.files.api.image_content import image_media_type
-from zeekagent.modules.capabilities.models.api.models import ModelFactory, transient_model_error
+from zeekagent.modules.capabilities.models.api.models import (
+    ModelFactory,
+    model_retry_attempt,
+    transient_model_error,
+)
 from zeekagent.modules.contracts.api.context_limits import is_context_overflow
 from zeekagent.modules.execution.internal.runtime.output_budget import OutputBudgetMiddleware
 
@@ -98,9 +102,7 @@ class SafeModelFallback(AgentMiddleware[AgentState[Any], Any]):
             try:
                 return await handler(candidate)
             except Exception as error:
-                if not transient_model_error(error) and not (
-                    candidate.model is not request.model and is_context_overflow(error)
-                ):
+                if not transient_model_error(error) and not is_context_overflow(error):
                     blocked = error
                 raise
 
@@ -115,14 +117,19 @@ class LazyModelFallback(AgentMiddleware[AgentState[Any], Any]):
         count: int,
         acquire: Callable[[int], Awaitable[BaseChatModel]],
         image_types: list[list[str]],
+        recheck_selection: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self.count, self.acquire, self.image_types = count, acquire, image_types
+        self.recheck_selection = recheck_selection
 
     async def awrap_model_call(
         self,
         request: ModelRequest[Any],
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any] | AIMessage:
+        scheduled = model_retry_attempt()
+        if scheduled is not None:
+            return await self._scheduled_call(request, handler, *scheduled)
         try:
             return await handler(request)
         except Exception as error:
@@ -149,6 +156,39 @@ class LazyModelFallback(AgentMiddleware[AgentState[Any], Any]):
                     or isinstance(error, FallbackInputUnsupported)
                     or is_context_overflow(error)
                 ):
+                    raise
+                last_failure = error
+        raise last_failure
+
+    async def _scheduled_call(
+        self,
+        request: ModelRequest[Any],
+        handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
+        retry_number: int,
+        previous_error: Exception | None,
+    ) -> ModelResponse[Any] | AIMessage:
+        # Select one compatible candidate per external attempt. Native retry owns the total cap.
+        if retry_number and self.recheck_selection is not None:
+            await self.recheck_selection()
+        preferred = min(retry_number, self.count - 1)
+        last_failure = previous_error or FallbackInputUnsupported()
+
+        async def dispatch(candidate: ModelRequest[Any]) -> ModelResponse[Any]:
+            if candidate.model is request.model:
+                # Native fallback conversion sees the prior failure without repeating its I/O.
+                raise previous_error or last_failure
+            return await handler(candidate)
+
+        for index in [*range(preferred, self.count), *range(preferred)]:
+            try:
+                if index == 0:
+                    return await handler(request)
+                model = await self.acquire(index)
+                return await SafeModelFallback(
+                    model, image_types={id(model): self.image_types[index]}
+                ).awrap_model_call(request, dispatch)
+            except Exception as error:
+                if not (isinstance(error, FallbackInputUnsupported) or is_context_overflow(error)):
                     raise
                 last_failure = error
         raise last_failure
@@ -192,6 +232,7 @@ async def open_run_models(
                     len(bindings),
                     acquire,
                     [binding.profile.image_media_types for binding in bindings],
+                    recheck_selection=lambda: factory.authorize(bindings[0]),
                 )
             )
         middleware.append(OutputBudgetMiddleware(bindings, output_policy))

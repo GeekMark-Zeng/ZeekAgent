@@ -1,5 +1,8 @@
 """Public exports for integrations.models."""
 
+from zeekagent.modules.capabilities.models.internal.integrations.model_retry_activity import (
+    model_retry_attempt as model_retry_attempt,
+)
 from zeekagent.modules.capabilities.models.internal.integrations.models import (
     ModelAuthorizer as ModelAuthorizer,
 )

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
-from zeekagent.domain.runs import PhaseSummary
+from zeekagent.domain.runs import PhaseSummary, Run
 from zeekagent.domain.serialization import new_id
 from zeekagent.modules.agent.internal.application.async_run_waits import (
     queue_task_wakeup,
@@ -45,6 +45,7 @@ class AgentTaskScheduler:
         self.coordination_failures: dict[str, int] = {}
         self.dirty: set[str] = set()
         self.next_reconcile: dict[str, float] = {}
+        self.external_failures: dict[str, Diagnostic] = {}
 
     def attach(self, tools: "AgentTaskTools") -> None:
         existing = self.entries.get(tools.parent.run.id)
@@ -58,6 +59,7 @@ class AgentTaskScheduler:
             tools.coordinator.accept_main = current.accept_main
             tools.coordinator.recover = current.recover
             tools.coordinator.on_changed = current.on_changed
+            tools.coordinator.on_external_failure = current.on_external_failure
             tools.coordinator.settle_result = current.settle_result
             tools.coordinator.ready = current.ready
             tools.coordinator.scheduling_enabled = current.scheduling_enabled
@@ -86,6 +88,11 @@ class AgentTaskScheduler:
     async def notify(self, run_id: str) -> None:
         self.dirty.add(run_id)
         self.wake.set()
+
+    async def external_failure(self, run_id: str, diagnostic: Diagnostic) -> None:
+        # Only a new failure notifies this boundary; historical failed reports cannot retrigger it.
+        self.external_failures.setdefault(run_id, diagnostic)
+        await self.notify(run_id)
 
     async def notify_task(self, task_id: str) -> None:
         async with self.driver.runs.database.engine.connect() as connection:
@@ -124,6 +131,7 @@ class AgentTaskScheduler:
             self.coordination_failures.pop(run_id, None)
             self.dirty.discard(run_id)
             self.next_reconcile.pop(run_id, None)
+            self.external_failures.pop(run_id, None)
             self.wake.set()
 
     async def recover(self) -> None:
@@ -236,6 +244,10 @@ class AgentTaskScheduler:
         if run.status != "running":
             await self.release(run_id, cancelled=True)
             return
+        failure = self.external_failures.get(run_id)
+        if failure is not None:
+            await self._stop_external_request(run, failure)
+            return
         from zeekagent.modules.agent.internal.application.task_message_delivery import (
             confirm_pending_messages,
         )
@@ -259,6 +271,37 @@ class AgentTaskScheduler:
             self.last_accounted[run_id] = now
         assert self.driver.connections.saver is not None
         await queue_task_wakeup(self.driver.runs, self.driver.connections.saver, run_id)
+
+    async def _stop_external_request(self, run: Run, diagnostic: Diagnostic) -> None:
+        control = self.driver.controls.get(run.id)
+        if control is not None:
+            control.failure = ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                diagnostic.message,
+                503,
+                details=diagnostic.details,
+            )
+            self.driver.processes.request_stop_run(run.id)
+            await control.stop("shutdown")
+        await self.suspend(run.id, reason="external_request_exhausted")
+        await self.driver.processes.stop_run(run.id)
+        current = await self.driver.runs.get(run.id)
+        if current.status == "running":
+            phase = next(
+                (item for item in reversed(current.phases) if item.status == "started"), None
+            )
+            await self.driver.journal.phase(
+                run.id,
+                run.generation,
+                PhaseSummary(
+                    phase=phase.phase if phase is not None else "execute",
+                    iteration=phase.iteration if phase is not None else 0,
+                    status="failed",
+                    reason=diagnostic.message,
+                    details={"diagnostic": diagnostic.model_dump(mode="json")},
+                ),
+            )
+            await self.driver.runs.set_waiting(run.id, run.generation, "paused", diagnostic.message)
 
     async def _loop(self) -> None:
         while not self.stopping and self.entries:

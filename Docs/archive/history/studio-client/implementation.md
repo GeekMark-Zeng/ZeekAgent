@@ -7,6 +7,10 @@ reviewed: 2026-11-01
 
 # Implementation
 
+## 2026-11-01 外部错误分类与五次共享重试
+
+临时标签新增连接失败、服务不可用和限流说明，继续显示服务真实 x/y，不产生历史或轨迹。外部模型调用最多重试五次，按 0、10、30、60、120 秒等待；候选模型共用计数，耗尽后复用既有父子任务收尾和检查点机制。长退避可响应 Steer／取消，大上下文请求审计改用已有受控线程，权限和质量门禁不变。当前规则见[模型运行时](../../../implementation/core-service/provider-runtime.md)，复现、定向回归和后续真实验证见[本次记录](../../verification/core-service/external-request-recovery-2026-11-01.md)。
+
 ## 2026-11-01 会话临时运行标签与真实重试计数
 
 用 `RunActivity` 替代只在首个输出前出现的 `TaskStartup`，在阶段回答后的内部执行和模型等待期间提供动态反馈，有真实流式活动时让位，结束或暂停后消失。主会话和子 Agent 分别读取既有输出速度查询缓存，不新增轮询、模型请求、消息或轨迹。服务端观察原生有界重试，超时显示真实 x/y，仍为每次模型调用最多三次重试；耗尽后保留原安全诊断和检查点恢复，不重放已完成工具。契约同步 rc.95，无数据库变更。后端 50 项、React 51 项、契约／生成器 7 项及 Windows 随包服务 5 项通过，构建与 Computer Use 只读任务完成；详见[本次验收](../../verification/studio-client/runtime-activity-and-retries-2026-11-01.md)，当前规则见[交付展示](../../../implementation/studio-client/execution-delivery.md)。

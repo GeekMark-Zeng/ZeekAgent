@@ -23,7 +23,10 @@ class ModelActivity(StrictModel):
     attempt_id: str | None = None
     retry_attempt: int = Field(default=0, ge=0)
     max_retries: int = Field(default=0, ge=0)
-    reason: Literal["timeout", "transient_error"] | None = None
+    reason: (
+        Literal["timeout", "connection", "service_unavailable", "rate_limited", "transient_error"]
+        | None
+    ) = None
 
 
 class OutputRate(StrictModel):

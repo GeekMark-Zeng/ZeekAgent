@@ -39,7 +39,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-01 | 4921784b112f |
+| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-01 | bd7954d38f7e |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-31 | 5aa314424eb0 |
 | [Studio 使用指南](guides/studio-client.md) | current | 2026-10-31 | bb1504afcf8f |
@@ -50,7 +50,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-10-31 | 83127d561825 |
-| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-10-31 | eed091757296 |
+| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-01 | e37fbedfe420 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-31 | a15aa92bf3d1 |
 | [固定快照浏览器验证：Playwright SDK 与 WebView2](implementation/core-service/browser-sdk.md) | current | 2026-11-01 | 7f8fe29b1099 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-10-31 | 26944d213423 |
@@ -60,7 +60,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-31 | d0377365a77a |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-31 | 97368d146cb0 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-10-31 | 5e755af79084 |
-| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-11-01 | 52692a132ade |
+| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-11-01 | 0bd48ca70aee |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-28 | 4e0de6a37c7a |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-10-31 | be65eb3f28f7 |
 | [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-11-01 | 6dbe18cbf793 |
@@ -80,12 +80,12 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-10-31 | d1a1718e1836 |
-| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-01 | 7428f719f28c |
+| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-01 | bff73225d606 |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-01 | 005905a6d289 |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-10-31 | 2eda8aceeabc |
-| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-10-28 | 9de44e60f458 |
+| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-10-28 | 4dde0a1df80a |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-10-31 | f66899e00374 |
 
 ## overview
@@ -108,17 +108,17 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-10-28 | 6b8baf62709d |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | ff32f64e2230 |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 5c80e08006c5 |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-10-28 | ffb45dbf05fe |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 7c9fa9460694 |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 1857cb42f709 |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-01 | 9612be3f4ecc |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-01 | 1e9edfd50bbc |
 
 ## verification
 

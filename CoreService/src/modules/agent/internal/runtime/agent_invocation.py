@@ -300,9 +300,9 @@ class ObservedAgentInvocation:
                         register_module_tools(tools, self.owner.module_pipeline, child=True)
                 middleware: list[Any] = [
                     TaskFailureBoundary(),
-                    *fallbacks,
-                    model_retry_middleware(on_retry=observer.retry),
                     self.scope,
+                    model_retry_middleware(on_retry=observer.retry),
+                    *fallbacks,
                     AgentDispatchGate(policy),
                     tools
                     if configuration.model_binding.profile.tool_calling

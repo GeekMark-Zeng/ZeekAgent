@@ -5,7 +5,12 @@ from uuid import uuid4
 import httpx
 import httpx2
 import pytest
-from langchain_core.exceptions import ModelTimeoutError
+from langchain_core.exceptions import (
+    ModelAPIError,
+    ModelConnectionError,
+    ModelRateLimitError,
+    ModelTimeoutError,
+)
 from langchain_core.messages import AIMessage, HumanMessage
 
 from tests.api.contracts import assert_design_schema
@@ -302,3 +307,23 @@ async def test_paused_run_does_not_display_a_stale_in_memory_retry(app, observed
     await app.state.runs.set_waiting(run.id, run.generation, "paused", "Request timed out")
     assert (await OutputRateService(observer.journal.database).get(run.id)).model_activity is None
     observer.retry("request", 3, 3, None)
+
+
+@pytest.mark.parametrize(
+    ("failure", "reason"),
+    [
+        (ModelConnectionError, "connection"),
+        (ModelAPIError, "service_unavailable"),
+        (ModelRateLimitError, "rate_limited"),
+    ],
+)
+async def test_external_retry_reason_is_specific_without_disclosing_provider_details(
+    app, observed, failure, reason
+):
+    run, observer, _ = observed
+    observer.retry("request", 4, 5, failure("Private provider details"))
+    activity = (await OutputRateService(observer.journal.database).get(run.id)).model_activity
+    assert activity.reason == reason
+    assert (activity.retry_attempt, activity.max_retries) == (4, 5)
+    assert "Private" not in activity.model_dump_json()
+    observer.retry("request", 4, 5, None)

@@ -102,6 +102,16 @@ it("does not mislabel another retryable failure as a timeout", () => {
   );
 });
 
+it.each([
+  ["connection", "Network connection failed, retrying (2/5)"],
+  ["service_unavailable", "Service temporarily unavailable, retrying (2/5)"],
+  ["rate_limited", "Service rate limit reached, retrying (2/5)"],
+])("shows a specific reason and real retry counts for %s", (reason, label) => {
+  setup({ state: "retrying", reason, retry_attempt: 2, max_retries: 5 });
+  expect(screen.getByRole("status").textContent).toBe(label);
+  expect(request).not.toHaveBeenCalled();
+});
+
 it("hides cached waiting feedback as soon as the current real reasoning is visible", () => {
   const { update } = setup({ state: "waiting", attempt_id: "current" });
   expect(screen.getByRole("status").textContent).toBe(

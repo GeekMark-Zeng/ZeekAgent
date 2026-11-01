@@ -376,9 +376,9 @@ class IntentStage:
                     + ("\n" + pending_text if constraint is not None else ""),
                     response_format=AutoStrategy(schema.model_json_schema()),
                     middleware=[
-                        *fallback,
-                        model_retry_middleware(on_retry=observer.retry),
                         self.scope,
+                        model_retry_middleware(on_retry=observer.retry),
+                        *fallback,
                         AgentDispatchGate(
                             AgentPolicy(
                                 self.driver.runs.database, self.driver.settings, self.configuration

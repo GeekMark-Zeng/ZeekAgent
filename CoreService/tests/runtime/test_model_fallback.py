@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from unittest.mock import AsyncMock
 
 import httpx
 import httpx2
@@ -68,7 +69,8 @@ async def fallback_service(tmp_path, monkeypatch):
         )
 
     monkeypatch.setattr(
-        "langchain.agents.middleware.model_retry.calculate_delay", lambda *args, **kwargs: 0
+        "zeekagent.modules.capabilities.models.internal.integrations.model_retry_activity.wait_for_retry",
+        AsyncMock(),
     )
     app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
     async with app.router.lifespan_context(app):
@@ -90,18 +92,18 @@ async def fallback_service(tmp_path, monkeypatch):
             yield app, client, session["id"], calls, failures, on_primary
 
 
-async def test_fallback_follows_primary_retries_and_records_the_selected_model(fallback_service):
+async def test_first_retry_can_select_a_compatible_fallback_without_resetting_the_total(
+    fallback_service,
+):
     _, client, session_id, calls, _, _ = fallback_service
     accepted = (await create_turn(client, session_id, "fallback")).json()
     final = await wait_status(client, accepted["run_id"], {"succeeded", "failed", "paused"})
     assert final["status"] == "succeeded"
-    assert calls == ["test-model"] * 4 + ["fallback"]
+    assert calls == ["test-model", "fallback"]
     attempts = (await client.get(f"/api/v1/runs/{final['id']}/attempts")).json()["items"]
     model_attempts = [item for item in attempts if item["kind"] == "model"]
-    assert [item["model_ref"] for item in model_attempts] == ["test/test-model"] * 4 + [
-        "backup/fallback"
-    ]
-    assert [item["status"] for item in model_attempts] == ["failed"] * 4 + ["succeeded"]
+    assert [item["model_ref"] for item in model_attempts] == ["test/test-model", "backup/fallback"]
+    assert [item["status"] for item in model_attempts] == ["failed", "succeeded"]
     assert final["usage"]["total_tokens"] is None
 
 
@@ -136,10 +138,12 @@ async def test_all_transient_model_failures_pause_for_user_recovery(fallback_ser
     accepted = (await create_turn(client, session_id, "all-failed")).json()
     final = await wait_status(client, accepted["run_id"], {"failed", "paused"})
     assert final["status"] == "paused"
-    assert calls == ["test-model"] * 4 + ["fallback"] * 4
+    assert calls == ["test-model"] + ["fallback"] * 5
 
 
-async def test_fallback_profile_and_order_are_frozen_before_model_dispatch(fallback_service):
+async def test_frozen_fallback_settings_still_select_the_original_compatible_candidate(
+    fallback_service,
+):
     app, client, session_id, calls, _, on_primary = fallback_service
 
     async def edit_next_turn_configuration():
@@ -153,7 +157,9 @@ async def test_fallback_profile_and_order_are_frozen_before_model_dispatch(fallb
     accepted = (await create_turn(client, session_id, "frozen-fallback")).json()
     final = await wait_status(client, accepted["run_id"], {"succeeded", "failed", "paused"})
     assert final["status"] == "succeeded"
-    assert calls == ["test-model"] * 4 + ["fallback"]
+    assert calls == ["test-model", "fallback"]
+    frozen = await app.state.runs.configuration(accepted["run_id"])
+    assert [binding.model_ref for binding in frozen.fallback_bindings] == ["backup/fallback"]
 
 
 class Answer(BaseModel):

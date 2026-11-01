@@ -104,6 +104,7 @@ class ExecutionControl:
     scope: ModelCallScope
     stream: AsyncGraphRunStream | None = None
     reason: StopReason | None = None
+    failure: ServiceError | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     async def stop(self, reason: StopReason) -> None:
@@ -417,9 +418,9 @@ class RunDriver:
                         ),
                     )
                     middleware = [
-                        *fallback_middleware,
-                        model_retry_middleware(on_retry=observer.retry),
                         control.scope,
+                        model_retry_middleware(on_retry=observer.retry),
+                        *fallback_middleware,
                         AgentDispatchGate(agent_policy),
                         *file_middleware,
                         *(
@@ -622,6 +623,10 @@ class RunDriver:
         finally:
             if runtime is not None and admitted is not None:
                 runtime.release(admitted)
+            if control.failure is not None and (
+                error is None or isinstance(error, asyncio.CancelledError)
+            ):
+                error = control.failure
             for active_delegation in delegations:
                 if active_delegation.tasks is not None:
                     try:
@@ -633,6 +638,13 @@ class RunDriver:
                             continue
                         if native_user_waiting:
                             await self.task_scheduler.suspend(run.id, reason="parent_waiting")
+                            continue
+                        if isinstance(error, ServiceError) and error.details.get(
+                            "external_request_exhausted"
+                        ):
+                            await self.task_scheduler.suspend(
+                                run.id, reason="external_request_exhausted"
+                            )
                             continue
                         if error is not None:
                             from zeekagent.modules.agent.internal.runtime.task_scope_guard import (
@@ -654,6 +666,7 @@ class RunDriver:
                 await self.processes.stop_run(run.id)
             if (await self.runs.get(run.id)).status == "cancelling":
                 control.reason = "cancelled"
+                control.failure = None
             if monitor is not None:
                 monitor.cancel()
                 with suppress(asyncio.CancelledError):
@@ -685,7 +698,7 @@ class RunDriver:
                             )
             except Exception as exc:
                 error = finalization_failure(error, exc)
-            cancelled = control.reason is not None or guided
+            cancelled = (control.reason is not None and control.failure is None) or guided
             status: Literal["succeeded", "failed", "cancelled"] = (
                 "cancelled" if cancelled else ("failed" if error else "succeeded")
             )
@@ -867,6 +880,8 @@ class RunDriver:
                 )
                 if not recovery and (
                     transient_model_error(error)
+                    or isinstance(error, ServiceError)
+                    and error.details.get("external_request_exhausted") is True
                     or is_context_overflow(error)
                     or isinstance(error, GraphRecursionError)
                 ):

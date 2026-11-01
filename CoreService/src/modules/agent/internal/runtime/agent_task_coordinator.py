@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.agent_task_actions import task_actions
 from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract, needs_task_acceptance
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.steering import TaskContractUpdate
 from zeekagent.modules.agent.internal.runtime.agent_task_priority import ReadyTaskOrder
 from zeekagent.modules.storage.api.agent_task_leases import TaskLease, TaskLeaseStore
@@ -35,6 +36,7 @@ class AgentTaskCoordinator:
         leases: TaskLeaseStore | None = None,
         recover: Callable[[AgentTask], Awaitable[AgentTask]] | None = None,
         on_changed: Callable[[str], Awaitable[None]] | None = None,
+        on_external_failure: Callable[[Diagnostic], Awaitable[None]] | None = None,
         settle_result: TaskMutation | None = None,
         ready: Callable[[AgentTask], Awaitable[bool]] | None = None,
     ) -> None:
@@ -44,6 +46,7 @@ class AgentTaskCoordinator:
         self.accept_main = accept_main
         self.leases, self.recover = leases, recover
         self.on_changed = on_changed
+        self.on_external_failure = on_external_failure
         self.settle_result = settle_result
         self.ready = ready
         self.held_leases: dict[str, TaskLease] = {}
@@ -250,6 +253,9 @@ class AgentTaskCoordinator:
                 return
             task = await self.repository.get(identifier)
             diagnostic = execution_failure_diagnostic(error)
+            if isinstance(error, ServiceError) and error.details.get("external_request_exhausted"):
+                self.scheduling_enabled = False
+                self.allow_verification = False
             if isinstance(error, ServiceError):
                 diagnostic = diagnostic.model_copy(
                     update={
@@ -263,6 +269,10 @@ class AgentTaskCoordinator:
                                 "operation_id",
                                 "recovery_required",
                                 "resume_required",
+                                "external_request_exhausted",
+                                "retry_count",
+                                "max_retries",
+                                "cause",
                             }
                         }
                     }
@@ -283,6 +293,12 @@ class AgentTaskCoordinator:
                 },
                 mutation=self.settle_result if lease is not None else None,
             )
+            if (
+                isinstance(error, ServiceError)
+                and error.details.get("external_request_exhausted")
+                and self.on_external_failure is not None
+            ):
+                await self.on_external_failure(diagnostic)
         finally:
             publish = changed
             if heartbeat is not None:

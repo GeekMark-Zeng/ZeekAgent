@@ -358,6 +358,9 @@ class AgentTaskTools:
             admit=self.admit,
             accept_main=self.accept_main,
             on_changed=(self.changed),
+            on_external_failure=lambda diagnostic: (
+                delegation.driver.task_scheduler.external_failure(self.parent.run.id, diagnostic)
+            ),
             settle_result=(self.settle_result),
             ready=self.module_ready,
         )
