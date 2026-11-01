@@ -394,7 +394,8 @@ async def test_sdk_failed_assertion_keeps_cause_and_does_not_run_later_actions(t
 
 
 @pytest.mark.parametrize(
-    "expression,passed", [("() => true", True), ("() => false", False), ("() => 1", False)]
+    "expression,passed",
+    [("() => true", True), ("() => false", False), ("() => 1", False), ("() => 'task-4'", False)],
 )
 async def test_sdk_expression_assertion_requires_boolean_true_and_stops_on_failure(
     tmp_path, expression, passed
@@ -423,6 +424,9 @@ async def test_sdk_expression_assertion_requires_boolean_true_and_stops_on_failu
         assert "Do not weaken required outcomes" in report["error"]
         assert report["steps"][-1]["status"] == "error"
         assert not any(step["tool"] == "browser_click" for step in report["steps"])
+        if expression != "() => false":
+            assert "compare the observed values" in report["error"]
+            assert "constant true" in report["error"]
 
 
 async def test_reusing_a_screenshot_name_preserves_each_observed_page_state(tmp_path):
