@@ -116,11 +116,17 @@ class BrowserScenario(StrictModel):
     )
     input_paths: Annotated[list[str], Field(min_length=1, max_length=256)] = Field(
         description="Workspace-root-relative snapshot files/subtrees including entry_path and "
-        "all page dependencies. For entry_path='game/index.html', use ['game'] or its exact files. "
-        "The browser cannot borrow missing files from the live workspace."
+        "all page dependencies. Prefer exact files when their complete resource set is known; "
+        "a directory also captures unrelated documentation and invalidates its receipt when "
+        "those files change. Include every actual script, style, asset and fetched resource; "
+        "use a subtree when needed for the resource set. The browser cannot borrow missing "
+        "files from the live workspace.",
+        examples=[["game/index.html", "game/app.js", "game/styles.css"]],
     )
     calls: Annotated[list[BrowserCall], Field(max_length=128)] = Field(
         default_factory=list,
+        description="Every step, including assertions, needs its own tool field. Put action "
+        "parameters inside arguments; form fields belong in browser_fill_form arguments.fields.",
         examples=[[{"tool": "browser_click", "arguments": {"target": "button#start"}}]],
     )
     timeout_seconds: Annotated[int, Field(strict=True, ge=1, le=600)] = 120
