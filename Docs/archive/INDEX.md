@@ -312,7 +312,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [协作路线按并行收益选择：2026-10-17](verification/core-service/collaboration-benefit-2026-10-17.md) | expired | 2026-10-17 | f54e4593398a |
 | [Computer Use 镜面解谜开发与局部补修验收](verification/core-service/computer-use-prism-2026-10-28.md) | historical | 2026-10-29 | 283f424934ec |
 | [上下文压缩重设计验收](verification/core-service/context-compression-2026-10-23.md) | historical | 2026-10-23 | 14251a3b6ced |
-| [验证收敛、阶段上下文与固定案例](verification/core-service/convergence-routing-2026-11-01.md) | historical | 2026-11-01 | 0b33e4f12f3c |
+| [验证收敛、阶段上下文与固定案例](verification/core-service/convergence-routing-2026-11-01.md) | historical | 2026-11-01 | 3c3d092e9195 |
 | [阶段交接与对话语言连贯性](verification/core-service/conversation-stages-2026-10-19.md) | historical | 2026-10-19 | fe5fc62ddd7f |
 | [完整 Agent 内核验证记录](verification/core-service/create-zeek-agent-2026-10-20.md) | historical | 2026-10-21 | aa724a971be1 |
 | [默认 current-7 启动与全量回归](verification/core-service/current7-default-full-regression-2026-10-18.md) | expired | 2026-10-18 | f431753b1058 |
