@@ -31,6 +31,28 @@ def test_browser_wrong_call_envelope_returns_a_complete_valid_example():
     assert "No action" in feedback
 
 
+def test_browser_misplaced_expected_names_the_correct_argument_without_echoing_its_value():
+    with pytest.raises(ValidationError) as failure:
+        BrowserScenario.model_validate(
+            {
+                "entry_path": "game/index.html",
+                "input_paths": ["game"],
+                "calls": [
+                    {
+                        "tool": "browser_verify_expression",
+                        "arguments": {"function": "() => document.title"},
+                        "expected": "Private fixture title",
+                    }
+                ],
+            }
+        )
+    feedback = tool_validation_message(failure.value)
+    assert "calls.0" in feedback
+    assert "arguments.expected" in feedback
+    assert "Private fixture title" not in feedback
+    assert "No action" in feedback
+
+
 def test_browser_path_mismatch_identifies_input_field_and_shared_workspace_root():
     with pytest.raises(ValidationError) as failure:
         BrowserScenario.model_validate(

@@ -60,6 +60,14 @@ class BrowserCall(StrictModel):
         if isinstance(value, dict) and (
             "tool" not in value or set(value) - {"tool", "arguments", "requirement"}
         ):
+            if "expected" in value and value.get("tool") == "browser_verify_expression":
+                raise ValueError(
+                    "Move expected inside arguments.expected, beside arguments.function; "
+                    "expected is not a calls item field. Use "
+                    '{"tool":"browser_verify_expression","arguments":'
+                    '{"function":"() => document.title","expected":"Task Board"}}. '
+                    "Keep the intended expected value unchanged. No action was executed."
+                )
             raise ValueError(
                 'Each calls item uses {"tool":"browser_click","arguments":{"target":'
                 '"button#start"},"requirement":"Start the game"}. Put parameters inside '

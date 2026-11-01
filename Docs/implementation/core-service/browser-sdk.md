@@ -137,6 +137,8 @@ SDK worker 返回一个完整步骤后等待父级确认，父级检查停止请
 
 已有[历史长任务实测](../../archive/verification/core-service/browser-sdk-long-task-2026-10-24.md)保留当时的场景、修复和耗时。它不能证明当前环境或所有 Runtime 版本已通过，新的真实验证按[当前验收方法](../../verification/README.md)记录。
 
+验证调用形状错误时仍整批拒绝、零动作执行。若 `browser_verify_expression` 将 `expected` 错放在调用顶层，反馈明确指向 `arguments.expected` 并提供完整正确调用，要求保持原预期值，不回显可能私密的夹具值。复合断言优先返回具名状态对象并显式严格比较，以便失败回执定位具体不一致；不自动纠正、忽略或放宽断言。
+
 ## 官方参考
 
 - [Playwright WebView2](https://playwright.dev/docs/webview2)、[connectOverCDP 与 noDefaults](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp)。自定义 transport 的准确签名由固定 1.64.1 发行包的公开 `ConnectOverCDPTransport` 类型及实际连接核验。
