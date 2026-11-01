@@ -79,12 +79,38 @@ export function SessionAgentHeader({
             value,
             label,
             description: t(status.label),
-            leading: (
-              <span
-                className={`agent-menu-indicator ${status.indicator}`}
-                aria-hidden="true"
-              />
-            ),
+            leading:
+              status.indicator === "agent-spinner" ? (
+                <svg
+                  className="agent-menu-indicator agent-spinner"
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  role="progressbar"
+                  aria-label={t(status.label)}
+                >
+                  <circle
+                    cx="8"
+                    cy="8"
+                    r="6"
+                    stroke="currentColor"
+                    strokeOpacity="0.25"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M8 2a6 6 0 0 1 6 6"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              ) : (
+                <span
+                  className={`agent-menu-indicator ${status.indicator}`}
+                  aria-hidden="true"
+                />
+              ),
           };
         })}
         onChange={(id) => onSelect(id === "main" ? "" : id)}

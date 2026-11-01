@@ -61,7 +61,7 @@ it("shows the slash command and its localized purpose without changing the inser
   fireEvent.change(input, { target: { value: "/" } });
   const option = await screen.findByRole("option", { name: /\/agents/ });
   expect(option.textContent).toContain(
-    "\u67e5\u770b\u53ef\u7528 Agent \u5217\u8868\u3002",
+    "\u67e5\u770b\u53ef\u7528\u667a\u80fd\u4f53\u5217\u8868\u3002",
   );
   fireEvent.click(option);
   expect(input.value).toBe("/agents ");

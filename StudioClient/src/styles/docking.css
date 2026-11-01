@@ -307,8 +307,14 @@
 .agent-menu-indicator {
   margin: 0 5px;
 }
-.agent-menu-indicator.agent-spinner {
-  margin: 0 2.5px;
+svg.agent-menu-indicator.agent-spinner {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--blue);
 }
 .dock-changes-panel {
   overflow: auto;

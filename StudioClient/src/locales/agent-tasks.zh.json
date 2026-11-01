@@ -2,7 +2,7 @@
   "Accepted": "\u5df2\u63a5\u53d7",
   "This task returned a report without a verification verdict.": "\u672c\u6b21\u5b50\u4efb\u52a1\u5df2\u8fd4\u56de\u62a5\u544a\uff0c\u5176\u4e2d\u672a\u5305\u542b\u9a8c\u8bc1\u7ed3\u8bba\u3002",
   "Result based on the recorded report": "\u6839\u636e\u5df2\u4fdd\u5b58\u62a5\u544a\u6574\u7406\u7684\u4efb\u52a1\u7ed3\u679c",
-  "The assigned work was delivered for review. Overall acceptance is still separate.": "\u672c\u9879\u5de5\u4f5c\u5df2\u63d0\u4ea4\u5ba1\u6838\uff0c\u6574\u9879\u4efb\u52a1\u662f\u5426\u901a\u8fc7\u9a8c\u6536\u4ecd\u7531\u4e3b Agent \u548c\u9a8c\u8bc1\u6d41\u7a0b\u786e\u8ba4\u3002",
+  "The assigned work was delivered for review. Overall acceptance is still separate.": "\u672c\u9879\u5de5\u4f5c\u5df2\u63d0\u4ea4\u5ba1\u6838\uff0c\u6574\u9879\u4efb\u52a1\u662f\u5426\u901a\u8fc7\u9a8c\u6536\u4ecd\u7531\u4e3b\u667a\u80fd\u4f53\u548c\u9a8c\u8bc1\u6d41\u7a0b\u786e\u8ba4\u3002",
   "This check reported a pass. Overall acceptance is decided by the verification process.": "\u672c\u6b21\u68c0\u67e5\u62a5\u544a\u901a\u8fc7\uff1b\u6574\u9879\u4efb\u52a1\u662f\u5426\u5b8c\u6210\uff0c\u4ecd\u4ee5\u6700\u7ec8\u9a8c\u6536\u7ed3\u8bba\u4e3a\u51c6\u3002",
   "This task reported issues that still need attention.": "\u672c\u6b21\u5b50\u4efb\u52a1\u53d1\u73b0\u4e86\u4ecd\u9700\u5904\u7406\u7684\u95ee\u9898\u3002",
   "This task remains blocked. Required evidence or prerequisites are still missing.": "\u672c\u6b21\u5b50\u4efb\u52a1\u4ecd\u53d7\u963b\uff0c\u6240\u9700\u8bc1\u636e\u6216\u524d\u7f6e\u6761\u4ef6\u5c1a\u672a\u9f50\u5907\u3002",
@@ -15,11 +15,11 @@
   "Validate fixed snapshot": "\u9a8c\u8bc1\u56fa\u5b9a\u5feb\u7167",
   "Verify in browser": "\u6d4f\u89c8\u5668\u9a8c\u8bc1",
   "Submit verification evidence": "\u63d0\u4ea4\u9a8c\u8bc1\u8bc1\u636e",
-  "Start agent task": "\u542f\u52a8 Agent \u5b50\u4efb\u52a1",
-  "Inspect agent tasks": "\u67e5\u770b Agent \u4efb\u52a1",
-  "Wait for agent progress": "\u7b49\u5f85 Agent \u8fdb\u5c55",
-  "Coordinate agent task": "\u534f\u8c03 Agent \u4efb\u52a1",
-  "Cancel agent task": "\u53d6\u6d88 Agent \u4efb\u52a1",
+  "Start agent task": "\u542f\u52a8\u667a\u80fd\u4f53\u5b50\u4efb\u52a1",
+  "Inspect agent tasks": "\u67e5\u770b\u667a\u80fd\u4f53\u4efb\u52a1",
+  "Wait for agent progress": "\u7b49\u5f85\u667a\u80fd\u4f53\u8fdb\u5c55",
+  "Coordinate agent task": "\u534f\u8c03\u667a\u80fd\u4f53\u4efb\u52a1",
+  "Cancel agent task": "\u53d6\u6d88\u667a\u80fd\u4f53\u4efb\u52a1",
   "Report task blocker": "\u62a5\u544a\u4efb\u52a1\u963b\u585e",
   "Coordinate parallel development when it benefits the task": "\u6839\u636e\u4efb\u52a1\u6536\u76ca\u534f\u8c03\u5e76\u884c\u5f00\u53d1",
   "Saved in this session's working copy. Changes reach the original project only after review and apply.": "\u6587\u4ef6\u4fdd\u5b58\u5728\u6b64\u4f1a\u8bdd\u7684\u5de5\u4f5c\u526f\u672c\u4e2d\uff0c\u5ba1\u6838\u5e76\u5e94\u7528\u53d8\u66f4\u540e\u624d\u4f1a\u5199\u5165\u539f\u9879\u76ee\u3002",
@@ -47,5 +47,5 @@
   "Execution finished": "\u6267\u884c\u5df2\u7ed3\u675f",
   "Delivery not accepted": "\u4ea4\u4ed8\u672a\u88ab\u63a5\u53d7",
   "Answer": "\u56de\u7b54",
-  "The agent execution failed.": "Agent \u6267\u884c\u5931\u8d25\u3002"
+  "The agent execution failed.": "\u667a\u80fd\u4f53\u6267\u884c\u5931\u8d25\u3002"
 }

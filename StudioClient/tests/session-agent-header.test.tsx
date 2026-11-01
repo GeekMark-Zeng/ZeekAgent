@@ -95,3 +95,37 @@ it("supports keyboard selection and dismisses the menu back to its trigger", () 
   expect(screen.queryByRole("listbox")).toBeNull();
   expect(document.activeElement).toBe(trigger);
 });
+
+it("shows indeterminate loading for running agents and removes it when the run stops", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const invocations = [
+    { id: "main", kind: "main_agent", run_id: "run", status: "running" },
+    {
+      id: "child",
+      kind: "subagent",
+      run_id: "run",
+      title: "Worker",
+      status: "running",
+    },
+  ];
+  const view = (status: string) => (
+    <PreferencesProvider>
+      <SessionAgentHeader
+        invocations={invocations}
+        run={{ id: "run", status }}
+        onSelect={vi.fn()}
+      />
+    </PreferencesProvider>
+  );
+  const { rerender } = render(view("running"));
+  fireEvent.click(screen.getByRole("button", { name: "Agent list" }));
+  expect(screen.getAllByRole("progressbar", { name: "Running" })).toHaveLength(
+    2,
+  );
+  rerender(view("paused"));
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(screen.getAllByText("Run paused")).toHaveLength(2);
+});

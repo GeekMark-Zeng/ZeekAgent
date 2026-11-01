@@ -10,7 +10,7 @@
   "Checking deletion\u2026": "\u6b63\u5728\u68c0\u67e5\u5220\u9664\u6761\u4ef6\u2026",
   "Finish or cancel active work and reconcile uncertain operations before deletion.": "\u8bf7\u5148\u7ed3\u675f\u6216\u505c\u6b62\u6d3b\u52a8\u4efb\u52a1\uff0c\u5e76\u6838\u5bf9\u7ed3\u679c\u672a\u77e5\u7684\u64cd\u4f5c\uff0c\u518d\u5220\u9664\u4f1a\u8bdd\u3002",
   "Development task": "\u5f00\u53d1\u4efb\u52a1",
-  "Agent task": "Agent \u5b50\u4efb\u52a1",
+  "Agent task": "\u667a\u80fd\u4f53\u5b50\u4efb\u52a1",
   "Background job": "\u540e\u53f0\u4efb\u52a1",
   "Active file lease": "\u6587\u4ef6\u4ecd\u5728\u4f7f\u7528",
   "Worker not released": "\u6267\u884c\u5668\u5c1a\u672a\u91ca\u653e",
