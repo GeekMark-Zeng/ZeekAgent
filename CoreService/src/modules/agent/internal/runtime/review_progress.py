@@ -10,7 +10,14 @@ from sqlalchemy import select
 
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import Usage
-from zeekagent.modules.agent.internal.runtime.implementation_progress import repeated_observations
+from zeekagent.modules.agent.internal.runtime.implementation_progress import (
+    OBSERVATION_TOOLS,
+    repeated_observations,
+)
+from zeekagent.modules.agent.internal.runtime.review_observations import (
+    VALIDATION_TOOLS,
+    review_observations,
+)
 from zeekagent.modules.execution.api.task_errors import TaskModelFailure
 from zeekagent.modules.storage.api.context_tables import contexts
 from zeekagent.modules.storage.api.contexts import ContextService
@@ -192,7 +199,10 @@ class ReviewProgressMiddleware(AgentMiddleware[AgentState[Any], Any]):
         ]
         # A larger requested page that returns identical evidence is not progress.
         # Keep paths, starting lines and actual results in the unchanged-cycle key.
-        cycles, _ = repeated_observations(observations)
+        cycles, _ = repeated_observations(
+            review_observations(observations),
+            observation_tools=OBSERVATION_TOOLS | VALIDATION_TOOLS,
+        )
         reason = "repeated_unchanged_observations" if cycles >= REVIEW_REPEATED_CYCLES else ""
         boundary = await self.boundary(identifiers, facts, reason)
         if boundary is None:

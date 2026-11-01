@@ -165,6 +165,123 @@ def repeated_read_messages():
     return messages
 
 
+def validation_messages(tool, *, changed=None, truncated=False, exit_code=0):
+    messages = [HumanMessage(content="Verify the fixed input and preserve existing evidence.")]
+    for index in range(REVIEW_REPEATED_CYCLES):
+        result = {
+            "process_id": f"process-{index}",
+            "operation_id": f"operation-{index}",
+            "created_at": f"time-{index}",
+            "status": "exited",
+            "exit_code": exit_code,
+            "termination_reason": "completed",
+            "validation_snapshot_id": f"snapshot-{index}",
+            "validation_snapshot_digest": "sha256:" + "1" * 64,
+            "stdout_artifact_id": f"stdout-{index}",
+            "stdout": "Check failed." if exit_code else "All checks passed.",
+            "stdout_truncated": truncated,
+            "stderr_artifact_id": None,
+        }
+        if tool == "run_browser":
+            result["browser"] = {
+                "backend": "playwright_sdk",
+                "steps": [
+                    {"tool": "browser_verify_expression", "status": "success", "text": "true"}
+                ],
+                "assertions": 1,
+                "security": {"all_appcontainer": True},
+            }
+        if changed == "inputs":
+            result["validation_snapshot_digest"] = "sha256:" + str(index) * 64
+        elif changed == "output":
+            result["stdout"] = f"Observed state {index}."
+        elif changed == "browser":
+            result["browser"]["steps"][0]["text"] = f"Observed state {index}."
+        elif changed == "image":
+            result["browser"]["steps"][0]["artifacts"] = [
+                {"artifact_id": f"image-{index}", "digest": "sha256:" + str(index) * 64}
+            ]
+        arguments = {"program": "node", "argv": ["--test", "src/check.js"], "input_paths": ["src"]}
+        if tool == "run_browser":
+            arguments = {
+                "entry_path": "src/index.html",
+                "input_paths": ["src"],
+                "calls": [
+                    {"tool": "browser_verify_expression", "arguments": {"function": "() => true"}}
+                ],
+            }
+        messages.extend(
+            [
+                AIMessage(
+                    content="",
+                    tool_calls=[{"id": str(index), "name": tool, "args": arguments}],
+                ),
+                ToolMessage(
+                    content=json.dumps(result),
+                    tool_call_id=str(index),
+                    name=tool,
+                    status="error" if exit_code else "success",
+                ),
+            ]
+        )
+    return messages
+
+
+@pytest.mark.parametrize("tool", ["run_validation", "run_browser"])
+@pytest.mark.parametrize("exit_code", [0, 1])
+async def test_only_unchanged_failed_checks_converge_while_fresh_successful_trials_stay_open(
+    execution, tool, exit_code
+):
+    runs, driver, invocation = await reviewer_journal(execution)
+    await record_output(driver, invocation, "retained-validation")
+    original = validation_messages(tool, exit_code=exit_code)
+
+    async def handler(request):
+        assert request.tools == ([] if exit_code else [{"name": tool}])
+        assert ("Review synthesis boundary" in str(request.system_message)) is bool(exit_code)
+        assert request.messages == original
+        return ModelResponse(result=[AIMessage(content="Conclude from the retained evidence.")])
+
+    await ReviewProgressMiddleware(runs.database, invocation.id).awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[]), messages=original, tools=[{"name": tool}]
+        ),
+        handler,
+    )
+
+
+@pytest.mark.parametrize(
+    "tool,changed,truncated",
+    [
+        ("run_validation", "inputs", False),
+        ("run_validation", "output", False),
+        ("run_browser", "browser", False),
+        ("run_browser", "image", False),
+        ("run_validation", None, True),
+    ],
+)
+async def test_new_or_incompletely_observed_validation_evidence_keeps_review_open(
+    execution, tool, changed, truncated
+):
+    runs, driver, invocation = await reviewer_journal(execution)
+    await record_output(driver, invocation, "new-validation")
+    tools = [{"name": tool}]
+
+    async def handler(request):
+        assert request.tools == tools
+        assert "Review synthesis boundary" not in str(request.system_message)
+        return ModelResponse(result=[AIMessage(content="Inspect the new evidence.")])
+
+    await ReviewProgressMiddleware(runs.database, invocation.id).awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[]),
+            messages=validation_messages(tool, changed=changed, truncated=truncated, exit_code=1),
+            tools=tools,
+        ),
+        handler,
+    )
+
+
 async def test_native_checkpoint_recovery_does_not_restart_stalled_review_synthesis(execution):
     runs, driver, invocation = await reviewer_journal(execution)
     await record_output(driver, invocation, "retained-evidence")

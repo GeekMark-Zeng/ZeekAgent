@@ -1,6 +1,6 @@
 """Interrupt demonstrably repeated observations without limiting productive implementation."""
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from typing import Any, NotRequired, cast
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
@@ -37,7 +37,9 @@ class ImplementationProgressState(AgentState[Any]):
     zeek_progress_tail: NotRequired[str]
 
 
-def observation_progress(messages: Sequence[BaseMessage]) -> tuple[int, list[str]]:
+def observation_progress(
+    messages: Sequence[BaseMessage], *, observation_tools: Collection[str] = OBSERVATION_TOOLS
+) -> tuple[int, list[str]]:
     """Count identical one-to-three-turn cycles, resetting on new user input or effects."""
     turns: list[str] = []
     calls: dict[str, ToolCall] = {}
@@ -73,7 +75,7 @@ def observation_progress(messages: Sequence[BaseMessage]) -> tuple[int, list[str
                 )
             )
             if any(
-                call["name"] not in OBSERVATION_TOOLS and results[identifier].status != "error"
+                call["name"] not in observation_tools and results[identifier].status != "error"
                 for identifier, call in calls.items()
             ):
                 # Successful effects, process polling, and delegation may make real progress.
@@ -105,8 +107,10 @@ def observation_progress(messages: Sequence[BaseMessage]) -> tuple[int, list[str
     return cycles, completed
 
 
-def repeated_observations(messages: Sequence[BaseMessage]) -> tuple[int, int]:
-    cycles, completed = observation_progress(messages)
+def repeated_observations(
+    messages: Sequence[BaseMessage], *, observation_tools: Collection[str] = OBSERVATION_TOOLS
+) -> tuple[int, int]:
+    cycles, completed = observation_progress(messages, observation_tools=observation_tools)
     return cycles, len(completed)
 
 
