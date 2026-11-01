@@ -147,7 +147,7 @@ Electron 宿主监听 renderer 退出、无响应和子进程失败，保留安�
 | 布局、当前面板和恢复 | `src/features/docking/layout.ts`、`DockLayout.tsx`、`responsive-inspector.ts` |
 | 固定会话和智能体列表 | `SessionAgentHeader.tsx`、`ConversationTranscript.tsx`、布局目录的 `fixed-session.ts` |
 | 会话紧凑活动与思考正文 | `conversation-activity.ts`、`CompactActivityGroup.tsx`、`ReasoningActivity.tsx` |
-| 启动阶段与运行间隙的临时反馈、实时重试计数 | `RunActivity.tsx`、`ConversationTimeline.tsx`、`ConversationTranscript.tsx`；复用输出速度查询，不写轨迹 |
+| 活动组中的运行／等待与重试 | `use-run-activity.ts`、`CompactActivityGroup.tsx`、`retry-activity.ts`；复用输出速度查询，等待临时展示，重试使用持久系统通知并进入轨迹 |
 | 消息操作 | `MessageFooter.tsx` |
 | 共享 Agent 归属 | `ContextOwner.tsx`、`context-owners.ts`、`ConversationPage.tsx` |
 | 上下文及状态栏 | `ContextPanel.tsx`、`ContextStatus.tsx` |

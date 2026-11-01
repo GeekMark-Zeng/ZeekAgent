@@ -14,6 +14,7 @@ from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.model_budgets import requested_input_capacity, requested_output_tokens
 from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.output_rates import ModelRetryNotice, RetryReason
 from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import CheckpointRef, Usage
@@ -46,6 +47,21 @@ from zeekagent.modules.execution.internal.runtime.output_measurement import (
 from zeekagent.modules.storage.api.contexts import ContextService
 from zeekagent.modules.storage.api.execution import ExecutionJournal
 from zeekagent.modules.storage.api.message_streams import MessageStreams
+from zeekagent.modules.storage.api.runtime_notices import RuntimeNotices
+
+
+def retry_reason(error: Exception) -> RetryReason:
+    diagnostic = provider_failure_diagnostic(error)
+    code = diagnostic.code if diagnostic is not None else ""
+    if code in {"model_timeout", "sdk_worker_timeout"}:
+        return "timeout"
+    if code in {"model_connection_failed", "sdk_worker_connection_failed"}:
+        return "connection"
+    if code == "model_service_unavailable":
+        return "service_unavailable"
+    if code == "model_rate_limited":
+        return "rate_limited"
+    return "transient_error"
 
 
 def public_blocks(message: AIMessage) -> list[ContentBlock]:
@@ -178,24 +194,19 @@ class ModelObserver(AsyncCallbackHandler):
         self.first_request = first_request
 
     def retry(self, key: str, attempt: int, maximum: int, error: Exception | None) -> None:
-        diagnostic = provider_failure_diagnostic(error) if error is not None else None
         output_measurements(self.journal.database).retry(
-            key,
+            key, self.invocation_id, attempt, maximum, retry_reason(error) if error else None
+        )
+
+    async def record_retry(self, key: str, attempt: int, maximum: int, error: Exception) -> None:
+        await RuntimeNotices(self.journal.database).record_retry(
             self.invocation_id,
-            attempt,
-            maximum,
-            None
-            if error is None
-            else "timeout"
-            if diagnostic is not None and diagnostic.code in {"model_timeout", "sdk_worker_timeout"}
-            else "connection"
-            if diagnostic is not None
-            and diagnostic.code in {"model_connection_failed", "sdk_worker_connection_failed"}
-            else "service_unavailable"
-            if diagnostic is not None and diagnostic.code == "model_service_unavailable"
-            else "rate_limited"
-            if diagnostic is not None and diagnostic.code == "model_rate_limited"
-            else "transient_error",
+            ModelRetryNotice(
+                request_id=key,
+                retry_attempt=attempt,
+                max_retries=maximum,
+                reason=retry_reason(error),
+            ),
         )
 
     async def on_chat_model_start(

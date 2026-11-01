@@ -4,6 +4,7 @@ import { useTranslation } from "../../i18n";
 import { record, records, text, type RecordValue } from "../../state/records";
 import { CompactConversationMessages } from "./CompactConversationMessages";
 import { RecordedTaskAnswer } from "./RecordedTaskAnswer";
+import type { LiveActivity } from "./conversation-activity";
 import { ExecutionProcess } from "./ExecutionProcess";
 
 function reportMessage(message: RecordValue) {
@@ -29,11 +30,13 @@ export function AgentTaskOutput({
   messages,
   activeTools,
   streamState,
+  liveActivity,
 }: {
   invocation: RecordValue;
   messages: RecordValue[];
   activeTools: ServiceEvent[];
   streamState?: string;
+  liveActivity?: LiveActivity;
 }) {
   const t = useTranslation();
   const succeeded = invocation.status === "succeeded";
@@ -79,6 +82,7 @@ export function AgentTaskOutput({
           activeTools={activeTools}
           invocations={{ [text(invocation.id)]: invocation }}
           streamState={streamState}
+          liveActivity={liveActivity}
         />
       )}
     </section>

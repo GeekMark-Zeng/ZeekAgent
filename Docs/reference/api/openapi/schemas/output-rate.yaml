@@ -109,7 +109,7 @@ OutputRate:
       - $ref: ../openapi.yaml#/components/schemas/ModelActivity
       - type: 'null'
       default: null
-      description: Ephemeral model wait/retry state. Never persisted or restored from history.
+      description: Live model activity. Scheduled retries are separately retained in message history.
   required:
   - run_id
   - mode

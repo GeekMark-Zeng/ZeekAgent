@@ -121,6 +121,34 @@ function setup(
   };
 }
 
+it("keeps retry records inside the completed process while leaving only the final answer outside", () => {
+  const retry = {
+    ...progress,
+    id: "retry",
+    role: "system",
+    content_blocks: [
+      {
+        type: "text",
+        data: {
+          kind: "model_retry",
+          request_id: "request",
+          retry_attempt: 2,
+          max_retries: 5,
+          reason: "timeout",
+        },
+      },
+    ],
+  };
+  setup(run, [user, progress, retry, final]);
+  expect(screen.queryByText(/retry scheduled/)).toBeNull();
+  expect(screen.getByText("The verified board is ready.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Execution process" }));
+  expect(
+    screen.getByText("Service request timed out, retry scheduled (2/5)"),
+  ).toBeTruthy();
+  expect(screen.queryByRole("status", { name: "Run activity" })).toBeNull();
+});
+
 it("folds applied steering and the agent's interpretation into the same completed task", () => {
   setup(run, [
     user,

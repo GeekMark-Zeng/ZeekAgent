@@ -13,10 +13,11 @@ import {
   messageActivityPending,
   toolPresentation,
 } from "./tool-presentation";
+import { retryLabel, retryNotice } from "./retry-activity";
 import { toolResultStatus } from "./tool-result-status";
 
 export type TraceCategory =
-  "input" | "context" | "reasoning" | "tool" | "response";
+  "input" | "context" | "reasoning" | "tool" | "response" | "retry";
 export type TraceFilter = TraceCategory | "all";
 export interface TraceRow {
   id: string;
@@ -52,6 +53,7 @@ export const traceCategories: Record<TraceCategory, string> = {
   reasoning: "Reasoning",
   tool: "Tool",
   response: "Response",
+  retry: "Retry service request",
 };
 
 const statusLabels: Record<string, string> = {
@@ -211,6 +213,23 @@ export function buildTrace(
     const blocks = records(message.content_blocks);
     blocks.forEach((block, index) => {
       const type = text(block.type);
+      const retry = retryNotice(message, block);
+      if (retry) {
+        rows.push({
+          id: `${text(message.id)}:${text(block.block_id) || index}`,
+          category: "retry",
+          title: "Retry service request",
+          preview: retryLabel(retry, translate),
+          agent: agentName(invocationId),
+          invocationId,
+          timestamp: text(message.created_at),
+          messageId: text(message.id),
+          status: "Retry scheduled",
+          block,
+          events: [],
+        });
+        return;
+      }
       if (type === "text" && !text(block.text).trim()) return;
       const isTool = type === "tool_call" || type === "tool_result";
       const callId = text(block.tool_call_id);

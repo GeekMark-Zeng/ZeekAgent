@@ -1,4 +1,5 @@
 import { record, records, text, type RecordValue } from "../../state/records";
+import { retryNotice } from "./retry-activity";
 
 export type ActivitySource = { message: RecordValue; block: RecordValue };
 export type ToolActivity = {
@@ -8,7 +9,16 @@ export type ToolActivity = {
 };
 export type ReasoningStep = ActivitySource & { kind: "reasoning"; key: string };
 export type ActivityStep =
-  ReasoningStep | { kind: "tool"; key: string; operation: ToolActivity };
+  | ReasoningStep
+  | { kind: "tool"; key: string; operation: ToolActivity }
+  | (ActivitySource & { kind: "retry"; key: string });
+export type LiveActivity = {
+  key: string;
+  label: string;
+  running: boolean;
+  turnId: string;
+  invocationId: string;
+};
 export type ActivityGroup = {
   kind: "activity";
   key: string;
@@ -16,6 +26,7 @@ export type ActivityGroup = {
   closed: boolean;
   operations: ToolActivity[];
   items: ActivityStep[];
+  live?: LiveActivity;
 };
 export type ConversationEntry =
   | ActivityGroup
@@ -56,6 +67,7 @@ function ownership(message: RecordValue) {
 export function conversationEntries(
   messages: RecordValue[],
   boundaryAfter: ReadonlySet<string> = new Set(),
+  live?: LiveActivity,
 ): ConversationEntry[] {
   const entries: ConversationEntry[] = [];
   let group: ActivityGroup | undefined;
@@ -127,7 +139,15 @@ export function conversationEntries(
       body = [];
     };
     for (const [index, block] of blocks.entries()) {
-      if (block.type === "reasoning") {
+      if (retryNotice(message, block)) {
+        flush();
+        currentGroup(index, block).items.push({
+          kind: "retry",
+          key: `retry:${id}:${text(block.block_id) || index}`,
+          message,
+          block,
+        });
+      } else if (block.type === "reasoning") {
         flush();
         currentGroup(index, block).items.push({
           kind: "reasoning",
@@ -184,6 +204,33 @@ export function conversationEntries(
     if (boundaryAfter.has(id)) {
       entries.push({ kind: "boundary", key: `boundary:${id}`, messageId: id });
       reset();
+    }
+  }
+  if (live) {
+    const tail = entries.at(-1);
+    const last = tail?.kind === "activity" ? tail.items.at(-1) : undefined;
+    const source =
+      last?.kind === "tool"
+        ? last.operation.call || last.operation.result
+        : last;
+    if (
+      tail?.kind === "activity" &&
+      !tail.closed &&
+      source &&
+      source.message.invocation_id === live.invocationId &&
+      source.message.turn_id === live.turnId
+    ) {
+      tail.live = live;
+    } else {
+      entries.push({
+        kind: "activity",
+        key: live.key,
+        owner: live.invocationId,
+        closed: false,
+        operations: [],
+        items: [],
+        live,
+      });
     }
   }
   return entries;

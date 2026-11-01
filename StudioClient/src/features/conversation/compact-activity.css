@@ -91,15 +91,10 @@
 .compact-activity-body > .compact-activity {
   margin: 0;
 }
-.run-activity {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 28px;
-  max-width: 100%;
-  padding: 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
+.compact-activity-toggle:disabled {
+  cursor: default;
+  background: transparent;
+  color: inherit;
 }
 .compact-operation-detail {
   min-width: 0;

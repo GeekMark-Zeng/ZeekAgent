@@ -30,6 +30,7 @@ import "./trace-panel.css";
 const pageSize = 100;
 const overviewSize = 72;
 const categoryIcons: Record<TraceFilter, IconName> = {
+  retry: "refresh",
   all: "menu",
   input: "send",
   context: "files",

@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { request } from "../src/bridge/channel-client";
-import { RunActivity } from "../src/features/conversation/RunActivity";
+import { useRunActivity } from "../src/features/conversation/use-run-activity";
+import { CompactConversationMessages } from "../src/features/conversation/CompactConversationMessages";
 import { OutputRateStatus } from "../src/features/conversation/OutputRateStatus";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
@@ -30,6 +37,17 @@ const answer = {
   content_blocks: [{ type: "text", text: "The initial checks passed." }],
 };
 
+function ActivityTranscript(props: Parameters<typeof useRunActivity>[0]) {
+  const liveActivity = useRunActivity(props);
+  return (
+    <CompactConversationMessages
+      {...props}
+      activeTools={props.activeTools || []}
+      liveActivity={liveActivity}
+    />
+  );
+}
+
 function setup(activity: RecordValue, language = "en") {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language }));
   const client = clientContext();
@@ -46,7 +64,7 @@ function setup(activity: RecordValue, language = "en") {
   const ui = (rows: RecordValue[], selected = "", status = "running") => (
     <PreferencesProvider>
       <ClientTestContext value={client}>
-        <RunActivity
+        <ActivityTranscript
           run={{ ...run, status }}
           messages={rows}
           invocations={owners}
@@ -141,6 +159,29 @@ it("does not mistake an earlier incomplete stream for output from the next attem
   expect(screen.getByRole("status").textContent).toBe(
     "Waiting for model response...",
   );
+});
+
+it("switches the retry header to real thinking when the retried request starts streaming", () => {
+  const { update } = setup({
+    state: "retrying",
+    reason: "timeout",
+    retry_attempt: 1,
+    max_retries: 5,
+    attempt_id: "current",
+  });
+  update([
+    {
+      ...answer,
+      status: "streaming",
+      attempt_id: "current",
+      content_blocks: [
+        { type: "reasoning", block_id: "thinking", text: "Observed thinking" },
+      ],
+    },
+  ]);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByRole("button", { name: "Thinking..." })).toBeTruthy();
+  expect(document.querySelectorAll(".compact-activity")).toHaveLength(1);
 });
 
 it("does not carry the main Agent retry badge into a child panel", () => {
@@ -239,7 +280,11 @@ it("shares existing output-rate polling instead of introducing another timer or 
   render(
     <PreferencesProvider>
       <ClientTestContext value={client}>
-        <RunActivity run={run} messages={[answer]} invocations={owners} />
+        <ActivityTranscript
+          run={run}
+          messages={[answer]}
+          invocations={owners}
+        />
         <OutputRateStatus
           view={{
             endpoint: client.endpoint,
@@ -262,4 +307,93 @@ it("shares existing output-rate polling instead of introducing another timer or 
   expect(request).toHaveBeenCalledTimes(1);
   await act(async () => vi.advanceTimersByTimeAsync(1000));
   expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("updates the existing tool label while waiting and retains retries after completion", () => {
+  const { client, update } = setup({ state: "waiting", attempt_id: "next" });
+  const tool = {
+    ...answer,
+    id: "tool",
+    content_blocks: [
+      {
+        type: "tool_call",
+        tool_name: "read_file",
+        tool_call_id: "call",
+      },
+    ],
+  };
+  const result = {
+    ...answer,
+    id: "result",
+    role: "tool",
+    content_blocks: [
+      {
+        type: "tool_result",
+        tool_name: "read_file",
+        tool_call_id: "call",
+        text: "Read result",
+      },
+    ],
+  };
+  update([tool, result]);
+  expect(document.querySelectorAll(".compact-activity")).toHaveLength(1);
+  fireEvent.click(
+    screen.getByRole("button", { name: /Tool activity: Waiting/ }),
+  );
+  expect(screen.getByText("Read result")).toBeTruthy();
+  const retry = {
+    ...answer,
+    id: "retry",
+    role: "system",
+    content_blocks: [
+      {
+        type: "text",
+        data: {
+          kind: "model_retry",
+          request_id: "request",
+          retry_attempt: 1,
+          max_retries: 5,
+          reason: "timeout",
+        },
+      },
+    ],
+  };
+  act(() =>
+    client.api.set(
+      "getRunOutputRate",
+      { path: { run_id: "run" } },
+      {
+        run_id: "run",
+        mode: "realtime",
+        sampled_at: new Date().toISOString(),
+        model_activity: {
+          state: "retrying",
+          invocation_id: "main",
+          request_id: "request",
+          retry_attempt: 1,
+          max_retries: 5,
+          reason: "timeout",
+        },
+      },
+    ),
+  );
+  update([tool, result, retry]);
+  expect(document.querySelectorAll(".compact-activity")).toHaveLength(1);
+  expect(screen.getByRole("status").textContent).toBe(
+    "Service request timed out, retrying (1/5)",
+  );
+  expect(
+    screen.getByText("Service request timed out, retry scheduled (1/5)"),
+  ).toBeTruthy();
+  update(
+    JSON.parse(JSON.stringify([tool, result, retry, answer])),
+    "",
+    "succeeded",
+  );
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(
+    screen.getByText("Service request timed out, retry scheduled (1/5)"),
+  ).toBeTruthy();
+  expect(screen.getByText("The initial checks passed.")).toBeTruthy();
+  expect(request).not.toHaveBeenCalled();
 });

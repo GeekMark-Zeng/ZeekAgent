@@ -16,6 +16,7 @@ from zeekagent.modules.capabilities.models.internal.integrations.provider_failur
 )
 
 type RetryObserver = Callable[[str, int, int, Exception | None], None]
+type AsyncRetryObserver = Callable[[str, int, int, Exception], Awaitable[None]]
 RETRY_DELAYS = (0, 10, 30, 60, 120)
 _retry_attempt: ContextVar[tuple[int, Exception | None] | None] = ContextVar(
     "model_retry_attempt", default=None
@@ -40,10 +41,12 @@ class ObservedModelRetry(ModelRetryMiddleware):
         on_retry: RetryObserver | None,
         *,
         retry_on: Callable[[Exception], bool],
+        on_retry_async: AsyncRetryObserver | None = None,
         **options: Any,
     ) -> None:
         super().__init__(retry_on=retry_on, **options)
         self.on_retry = on_retry
+        self.on_retry_async = on_retry_async
         self.retryable = retry_on
 
     def _notify(self, key: str, attempt: int, error: Exception | None) -> None:
@@ -119,6 +122,16 @@ class ObservedModelRetry(ModelRetryMiddleware):
                 if retries < self.max_retries and self.retryable(error):
                     retries += 1
                     self._notify(key, retries, error)
+                    if self.on_retry_async is not None:
+                        try:
+                            await self.on_retry_async(key, retries, self.max_retries, error)
+                        except Exception as notice_error:
+                            # A local persistence failure must never replay external model I/O.
+                            raise ServiceError(
+                                ErrorCode.INTERNAL_ERROR,
+                                "The scheduled retry could not be recorded; progress is retained.",
+                                500,
+                            ) from notice_error
                 raise
             finally:
                 _retry_attempt.reset(token)

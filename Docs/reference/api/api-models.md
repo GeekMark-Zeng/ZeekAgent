@@ -755,7 +755,7 @@ Additional properties: false. Conditional definitions: none.
 | window_ms | no | `number` | default: 3000 |
 | refresh_ms | no | `number` | default: 1000 |
 | sampled_at | yes | `string` | format: "date-time" |
-| model_activity | no | `(Schemas["ModelActivity"] \| null)` | Ephemeral model wait/retry state. Never persisted or restored from history.; default: null |
+| model_activity | no | `(Schemas["ModelActivity"] \| null)` | Live model activity. Scheduled retries are separately retained in message history.; default: null |
 
 ## ModelActivity
 

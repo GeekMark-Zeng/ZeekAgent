@@ -116,7 +116,9 @@ class SummaryRunner:
                     + ("\n" + parser.get_format_instructions() if not native_format else ""),
                     middleware=[
                         self.scope,
-                        model_retry_middleware(on_retry=observer.retry),
+                        model_retry_middleware(
+                            on_retry=observer.retry, on_retry_async=observer.record_retry
+                        ),
                         *fallback,
                         AgentDispatchGate(self.environment.agent_policy(self.configuration)),
                         ModelDispatchGate(

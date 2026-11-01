@@ -12,6 +12,7 @@ import type {
 } from "./conversation-activity";
 import { ReasoningActivity, ReasoningDetails } from "./ReasoningActivity";
 import { toolPresentation } from "./tool-presentation";
+import { retryLabel, retryNotice } from "./retry-activity";
 import "./compact-activity.css";
 
 type Pending = (message: RecordValue) => boolean;
@@ -35,7 +36,9 @@ function stepPresentation(
 ): ReturnType<typeof toolPresentation> {
   return step.kind === "tool"
     ? operationPresentation(step.operation)
-    : ["Thinking", "sparkle"];
+    : step.kind === "retry"
+      ? ["Retry service request", "refresh"]
+      : ["Thinking", "sparkle"];
 }
 
 function stepMessage(step: ActivityStep) {
@@ -46,11 +49,28 @@ function stepMessage(step: ActivityStep) {
 
 function stepRunning(step: ActivityStep, pending: Pending) {
   if (step.kind === "tool") return operationRunning(step.operation, pending);
+  if (step.kind === "retry") return false;
   return (
     step.message.status === "streaming" &&
     pending(step.message) &&
     records(step.message.content_blocks).at(-1)?.block_id ===
       step.block.block_id
+  );
+}
+
+function RetryActivity({
+  step,
+}: {
+  step: Extract<ActivityStep, { kind: "retry" }>;
+}) {
+  const t = useTranslation();
+  return (
+    <div className="compact-operation-toggle">
+      <Glyph name="refresh" size={14} />
+      <span className="compact-activity-name">
+        {retryLabel(retryNotice(step.message, step.block)!, t)}
+      </span>
+    </div>
   );
 }
 
@@ -127,31 +147,41 @@ export function CompactActivityGroup({
   const t = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const single = group.items.length === 1 ? group.items[0] : undefined;
+  const live = group.live;
   const settled =
     group.closed || !group.items.some((item) => pending(stepMessage(item)));
-  const isPending: Pending = (message) => !settled && pending(message);
-  const last = group.items.at(-1)!;
+  const isPending: Pending = (message) => !live && !settled && pending(message);
+  const last = group.items.at(-1);
   const current = settled
     ? last
     : [...group.items].reverse().find((item) => stepRunning(item, isPending)) ||
       last;
-  const names = group.operations
-    .slice(0, 3)
-    .map((operation) => t(operationPresentation(operation)[0]));
+  const named = group.items.filter((step) => step.kind !== "reasoning");
+  const names = named.slice(0, 3).map((step) => t(stepPresentation(step)[0]));
   const running =
-    !settled && group.items.some((item) => stepRunning(item, isPending));
-  const thinking = current.kind === "reasoning" && running;
-  const label = settled
-    ? (names.join(", ") || t("Thinking")) +
-      (group.operations.length > 3 ? ", ..." : "")
-    : thinking
-      ? t("Thinking...")
-      : t(stepPresentation(current)[0]);
+    live?.running ||
+    (!settled && group.items.some((item) => stepRunning(item, isPending)));
+  const thinking = !live && current?.kind === "reasoning" && running;
+  const label = live
+    ? live.label
+    : single?.kind === "retry"
+      ? retryLabel(retryNotice(single.message, single.block)!, t)
+      : settled
+        ? (names.join(", ") || t("Thinking")) +
+          (named.length > 3 ? ", ..." : "")
+        : thinking
+          ? t("Thinking...")
+          : current
+            ? t(stepPresentation(current)[0])
+            : "";
   const icon = settled
     ? group.operations.length
       ? operationPresentation(group.operations[0])[1]
       : "sparkle"
-    : stepPresentation(current)[1];
+    : current
+      ? stepPresentation(current)[1]
+      : "refresh";
+  const expandable = group.items.length > 0;
   return (
     <section className="compact-activity" aria-busy={running}>
       <button
@@ -162,7 +192,8 @@ export function CompactActivityGroup({
             ? label
             : `${t("Tool activity")}: ${label}`
         }
-        aria-expanded={expanded}
+        aria-expanded={expandable ? expanded : undefined}
+        disabled={!expandable}
         onClick={() => setExpanded((value) => !value)}
       >
         {running && !thinking ? (
@@ -172,23 +203,32 @@ export function CompactActivityGroup({
         )}
         <span
           className={`compact-activity-name${thinking ? " thinking-shimmer" : ""}`}
+          role={live ? "status" : undefined}
+          aria-label={live ? t("Run activity") : undefined}
+          aria-live={live ? "polite" : undefined}
+          aria-atomic={live ? true : undefined}
         >
           {label}
         </span>
-        <Glyph name={expanded ? "caret" : "chevron"} size={13} />
+        {expandable && (
+          <Glyph name={expanded ? "caret" : "chevron"} size={13} />
+        )}
       </button>
       {expanded &&
+        expandable &&
         (single?.kind === "reasoning" ? (
           <ReasoningDetails
             message={single.message}
             block={single.block}
-            active={running}
+            active={stepRunning(single, isPending)}
           />
         ) : single?.kind === "tool" ? (
           <OperationDetails
             operation={single.operation}
             activeTools={activeTools}
           />
+        ) : single?.kind === "retry" ? (
+          <RetryActivity step={single} />
         ) : (
           <div className="compact-activity-body">
             {group.items.map((item) =>
@@ -199,6 +239,8 @@ export function CompactActivityGroup({
                   activeTools={activeTools}
                   pending={isPending}
                 />
+              ) : item.kind === "retry" ? (
+                <RetryActivity key={item.key} step={item} />
               ) : (
                 <ReasoningActivity
                   key={item.key}

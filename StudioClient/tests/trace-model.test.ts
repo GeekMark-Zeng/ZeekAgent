@@ -478,3 +478,42 @@ describe("recorded execution trace", () => {
     ).toMatchObject([{ category: "context", context: contexts[1] }]);
   });
 });
+
+it("keeps scoped retry history searchable without inventing waiting records", () => {
+  const retry = {
+    type: "text",
+    data: {
+      kind: "model_retry",
+      request_id: "request",
+      retry_attempt: 2,
+      max_retries: 5,
+      reason: "timeout",
+    },
+  };
+  const input = {
+    messages: [
+      message("retry", [retry], { role: "system" }),
+      message("child-retry", [retry], {
+        role: "system",
+        invocation_id: "child",
+      }),
+    ],
+    invocations,
+    run: { id: "run", status: "succeeded" },
+    events: [],
+  };
+  const rows = buildTrace(input);
+  expect(rows).toMatchObject([
+    {
+      category: "retry",
+      messageId: "retry",
+      preview: "Service request timed out, retry scheduled (2/5)",
+      status: "Retry scheduled",
+    },
+  ]);
+  expect(rows).toHaveLength(1);
+  expect(filterTrace(rows, "retry", "2/5")).toHaveLength(1);
+  expect(buildTrace({ ...input, selectedInvocationId: "child" })).toMatchObject(
+    [{ category: "retry", messageId: "child-retry" }],
+  );
+});

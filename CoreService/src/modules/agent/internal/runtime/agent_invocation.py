@@ -301,7 +301,9 @@ class ObservedAgentInvocation:
                 middleware: list[Any] = [
                     TaskFailureBoundary(),
                     self.scope,
-                    model_retry_middleware(on_retry=observer.retry),
+                    model_retry_middleware(
+                        on_retry=observer.retry, on_retry_async=observer.record_retry
+                    ),
                     *fallbacks,
                     AgentDispatchGate(policy),
                     tools

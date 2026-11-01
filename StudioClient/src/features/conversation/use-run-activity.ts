@@ -2,11 +2,11 @@ import { useTranslation } from "../../i18n";
 import { records, text, type RecordValue } from "../../state/records";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { ActivityIndicator } from "./ActivityIndicator";
 import type { ServiceEvent } from "../../bridge/protocol";
-import "./compact-activity.css";
+import type { LiveActivity } from "./conversation-activity";
+import { retryLabel } from "./retry-activity";
 
-export function RunActivity({
+export function useRunActivity({
   run,
   messages,
   invocations,
@@ -20,7 +20,7 @@ export function RunActivity({
   streamState?: string;
   invocationId?: string;
   activeTools?: ServiceEvent[];
-}) {
+}): LiveActivity | undefined {
   const t = useTranslation();
   const { connected } = useClient();
   // The existing output-rate widget polls this cache. This view adds no requests.
@@ -37,7 +37,7 @@ export function RunActivity({
     !run.turn_id ||
     !["queued", "running"].includes(text(run.status))
   )
-    return null;
+    return undefined;
   const owner = invocations[invocationId];
   if (
     invocationId &&
@@ -45,7 +45,7 @@ export function RunActivity({
       owner.run_id !== run.id ||
       !["queued", "running"].includes(text(owner.status)))
   )
-    return null;
+    return undefined;
   const row = telemetry.row;
   const fresh =
     telemetry.loaded &&
@@ -112,22 +112,19 @@ export function RunActivity({
     Number.isInteger(activity.max_retries) &&
     Number(activity.retry_attempt) > 0 &&
     Number(activity.retry_attempt) <= Number(activity.max_retries);
-  if (!recovering && !disconnected && !retrying && (activeOutput || activeTool))
-    return null;
+  if (
+    !recovering &&
+    !disconnected &&
+    ((!retrying && (activeOutput || activeTool)) ||
+      (retrying && activity.attempt_id && activeOutput))
+  )
+    return undefined;
   const label = recovering
     ? "Reconnecting to run updates"
     : disconnected
       ? "Run updates unavailable"
       : retrying
-        ? activity.reason === "timeout"
-          ? "Service request timed out, retrying ({current}/{max})"
-          : activity.reason === "connection"
-            ? "Network connection failed, retrying ({current}/{max})"
-            : activity.reason === "service_unavailable"
-              ? "Service temporarily unavailable, retrying ({current}/{max})"
-              : activity.reason === "rate_limited"
-                ? "Service rate limit reached, retrying ({current}/{max})"
-                : "Service request failed, retrying ({current}/{max})"
+        ? retryLabel(activity, t, true)
         : run.status === "queued"
           ? "Queued for execution..."
           : activity?.state === "waiting"
@@ -141,20 +138,22 @@ export function RunActivity({
                   : phase?.phase === "execute"
                     ? "Preparing the first execution step..."
                     : "Preparing task...";
-  return (
-    <div
-      className="compact-activity run-activity"
-      role="status"
-      aria-label={t("Run activity")}
-      aria-live="polite"
-      aria-atomic="true"
-    >
-      {!disconnected && <ActivityIndicator />}
-      <span>
-        {t(label)
-          .replace("{current}", String(activity?.retry_attempt))
-          .replace("{max}", String(activity?.max_retries))}
-      </span>
-    </div>
-  );
+  const ownerId =
+    invocationId ||
+    text(activity?.invocation_id) ||
+    text(
+      [...scoped].reverse().find((message) => {
+        const invocation = invocations[text(message.invocation_id)];
+        return (
+          invocation && !invocation.parent_id && invocation.kind !== "subagent"
+        );
+      })?.invocation_id,
+    );
+  return {
+    key: `live:${run.id}:${invocationId}`,
+    label: retrying && !recovering && !disconnected ? label : t(label),
+    running: !disconnected,
+    turnId: text(run.turn_id),
+    invocationId: ownerId,
+  };
 }

@@ -36,6 +36,41 @@ function activities(messages: RecordValue[]) {
   );
 }
 
+it("retains retry notices in the same activity group across history reload", () => {
+  const retry = call("retry", 1, {
+    role: "system",
+    content_blocks: [
+      {
+        type: "text",
+        data: {
+          kind: "model_retry",
+          request_id: "request",
+          retry_attempt: 2,
+          max_retries: 5,
+          reason: "timeout",
+        },
+      },
+    ],
+  });
+  const messages = [
+    call("a", 0),
+    retry,
+    call("b", 2),
+    call("answer", 3, {
+      content_blocks: [{ type: "text", text: "Checks passed." }],
+    }),
+  ];
+  const groups = activities(JSON.parse(JSON.stringify(messages)));
+  expect(groups).toHaveLength(1);
+  expect(groups[0].items.map((item) => item.kind)).toEqual([
+    "tool",
+    "retry",
+    "tool",
+  ]);
+  expect(groups[0].closed).toBe(true);
+  expect(groups[0].items[1]).toMatchObject({ message: { id: "retry" } });
+});
+
 it("groups uninterrupted activity until a reply regardless of elapsed time", () => {
   const groups = activities([call("a", 0), call("b", 29), call("c", 31)]);
   expect(groups.map((group) => group.operations.length)).toEqual([3]);

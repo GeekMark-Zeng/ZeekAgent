@@ -10,7 +10,7 @@ import { ExecutionProcess } from "./ExecutionProcess";
 import { DeliveredFiles } from "./DeliveredFiles";
 import { RunFailureNotice } from "./RunFailureNotice";
 import { ConversationLoading } from "./ConversationLoading";
-import { RunActivity } from "./RunActivity";
+import type { LiveActivity } from "./conversation-activity";
 
 export function ConversationTimeline({
   messages,
@@ -19,6 +19,7 @@ export function ConversationTimeline({
   session,
   activeTools,
   streamState,
+  liveActivity,
 }: {
   messages: RecordValue[];
   invocations: Record<string, RecordValue>;
@@ -26,6 +27,7 @@ export function ConversationTimeline({
   session: RecordValue;
   activeTools: ServiceEvent[];
   streamState?: string;
+  liveActivity?: LiveActivity;
 }) {
   const t = useTranslation();
   const { runs, failed, retry, ready } = useConversationRuns(
@@ -41,9 +43,12 @@ export function ConversationTimeline({
       />
     );
   const sections = executionSections(messages, runs, invocations);
+  // Live activity belongs only to the current tail, never a completed task section.
+  if (liveActivity && sections.at(-1)?.kind !== "messages")
+    sections.push({ kind: "messages", key: liveActivity.key, messages: [] });
   return (
     <>
-      {sections.map((entry) =>
+      {sections.map((entry, index) =>
         entry.kind === "messages" ? (
           <CompactConversationMessages
             key={entry.key}
@@ -52,6 +57,9 @@ export function ConversationTimeline({
             run={run}
             invocations={invocations}
             streamState={streamState}
+            liveActivity={
+              index === sections.length - 1 ? liveActivity : undefined
+            }
           />
         ) : entry.kind === "process" ? (
           <ExecutionProcess
@@ -70,13 +78,6 @@ export function ConversationTimeline({
           </Fragment>
         ),
       )}
-      <RunActivity
-        run={run}
-        messages={messages}
-        invocations={invocations}
-        streamState={streamState}
-        activeTools={activeTools}
-      />
       {failed && (
         <button className="link-button" onClick={retry}>
           {t("Retry loading run history")}

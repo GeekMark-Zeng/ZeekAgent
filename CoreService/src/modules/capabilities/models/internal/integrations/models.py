@@ -27,6 +27,7 @@ from zeekagent.modules.capabilities.models.internal.integrations.model_capabilit
     managed_model_metadata,
 )
 from zeekagent.modules.capabilities.models.internal.integrations.model_retry_activity import (
+    AsyncRetryObserver,
     ObservedModelRetry,
     RetryObserver,
 )
@@ -134,9 +135,14 @@ def transient_model_error(error: Exception) -> bool:
     return isinstance(error, ModelError) and bool(error.is_retryable)
 
 
-def model_retry_middleware(*, on_retry: RetryObserver | None = None) -> ModelRetryMiddleware:
+def model_retry_middleware(
+    *,
+    on_retry: RetryObserver | None = None,
+    on_retry_async: AsyncRetryObserver | None = None,
+) -> ModelRetryMiddleware:
     return ObservedModelRetry(
         on_retry,
+        on_retry_async=on_retry_async,
         max_retries=5,
         retry_on=transient_model_error,
         on_failure="error",

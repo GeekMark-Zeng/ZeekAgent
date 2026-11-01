@@ -8,7 +8,7 @@ import { agentExecutionStatus } from "./agent-execution-status";
 import { AgentTaskOutput } from "./AgentTaskOutput";
 import { useContextOwners } from "./ContextOwner";
 import { contextAgentName } from "./context-owners";
-import { RunActivity } from "./RunActivity";
+import { useRunActivity } from "./use-run-activity";
 
 function nestedInvocation(invocation: RecordValue) {
   return !!invocation.parent_id || invocation.kind === "subagent";
@@ -69,6 +69,14 @@ export function ConversationTranscript({
     if (!id) return true;
     return !!known[id] && !nestedInvocation(known[id]);
   });
+  const liveActivity = useRunActivity({
+    run,
+    messages: visible,
+    invocations: known,
+    streamState,
+    invocationId: selected,
+    activeTools,
+  });
   return (
     <div className="conversation-transcript">
       <div
@@ -91,6 +99,7 @@ export function ConversationTranscript({
             messages={visible}
             activeTools={activeTools}
             streamState={streamState}
+            liveActivity={liveActivity}
           />
         ) : !selected && session && onRun ? (
           <ConversationTimeline
@@ -100,6 +109,7 @@ export function ConversationTranscript({
             session={session}
             activeTools={activeTools}
             streamState={streamState}
+            liveActivity={liveActivity}
           />
         ) : (
           <CompactConversationMessages
@@ -108,19 +118,11 @@ export function ConversationTranscript({
             run={run}
             invocations={known}
             streamState={streamState}
-          />
-        )}
-        {selected && (
-          <RunActivity
-            run={run}
-            messages={visible}
-            invocations={known}
-            streamState={streamState}
-            invocationId={selected}
-            activeTools={activeTools}
+            liveActivity={liveActivity}
           />
         )}
         {selected &&
+          !liveActivity &&
           !visible.length &&
           !selectedInvocation?.structured_result &&
           selectedInvocation?.status !== "failed" && (

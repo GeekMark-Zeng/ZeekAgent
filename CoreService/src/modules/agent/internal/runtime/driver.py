@@ -420,7 +420,9 @@ class RunDriver:
                     )
                     middleware = [
                         control.scope,
-                        model_retry_middleware(on_retry=observer.retry),
+                        model_retry_middleware(
+                            on_retry=observer.retry, on_retry_async=observer.record_retry
+                        ),
                         *fallback_middleware,
                         AgentDispatchGate(agent_policy),
                         *file_middleware,

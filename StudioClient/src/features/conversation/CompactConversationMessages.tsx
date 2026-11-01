@@ -1,7 +1,10 @@
 import type { ServiceEvent } from "../../bridge/protocol";
 import type { RecordValue } from "../../state/records";
 import { CompactActivityGroup } from "./CompactActivityGroup";
-import { conversationEntries } from "./conversation-activity";
+import {
+  conversationEntries,
+  type LiveActivity,
+} from "./conversation-activity";
 import { MessageView } from "./MessageView";
 import { messageActivityPending } from "./tool-presentation";
 
@@ -11,14 +14,16 @@ export function CompactConversationMessages({
   run = {},
   invocations = {},
   streamState,
+  liveActivity,
 }: {
   messages: RecordValue[];
   activeTools: ServiceEvent[];
   run?: RecordValue;
   invocations?: Record<string, RecordValue>;
   streamState?: string;
+  liveActivity?: LiveActivity;
 }) {
-  return conversationEntries(messages).map((entry) =>
+  return conversationEntries(messages, undefined, liveActivity).map((entry) =>
     entry.kind === "activity" ? (
       <CompactActivityGroup
         key={entry.key}

@@ -377,7 +377,9 @@ class IntentStage:
                     response_format=AutoStrategy(schema.model_json_schema()),
                     middleware=[
                         self.scope,
-                        model_retry_middleware(on_retry=observer.retry),
+                        model_retry_middleware(
+                            on_retry=observer.retry, on_retry_async=observer.record_retry
+                        ),
                         *fallback,
                         AgentDispatchGate(
                             AgentPolicy(

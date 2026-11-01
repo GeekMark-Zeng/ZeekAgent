@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from zeekagent.domain.models import StrictModel
 
@@ -17,16 +17,32 @@ class ModelOutputPerformance(StrictModel):
     source: Literal["provider", "local_estimate", "unavailable"]
 
 
+type RetryReason = Literal[
+    "timeout", "connection", "service_unavailable", "rate_limited", "transient_error"
+]
+
+
+class ModelRetryNotice(StrictModel):
+    kind: Literal["model_retry"] = "model_retry"
+    request_id: str = Field(min_length=1, max_length=128)
+    retry_attempt: int = Field(gt=0)
+    max_retries: int = Field(gt=0)
+    reason: RetryReason
+
+    @model_validator(mode="after")
+    def bounded_attempt(self) -> "ModelRetryNotice":
+        if self.retry_attempt > self.max_retries:
+            raise ValueError("The retry attempt exceeds the configured maximum.")
+        return self
+
+
 class ModelActivity(StrictModel):
     state: Literal["waiting", "receiving", "retrying"]
     invocation_id: str
     attempt_id: str | None = None
     retry_attempt: int = Field(default=0, ge=0)
     max_retries: int = Field(default=0, ge=0)
-    reason: (
-        Literal["timeout", "connection", "service_unavailable", "rate_limited", "transient_error"]
-        | None
-    ) = None
+    reason: RetryReason | None = None
 
 
 class OutputRate(StrictModel):
@@ -44,5 +60,6 @@ class OutputRate(StrictModel):
     sampled_at: datetime
     model_activity: ModelActivity | None = Field(
         default=None,
-        description="Ephemeral model wait/retry state. Never persisted or restored from history.",
+        description="Live model activity. Scheduled retries are separately retained "
+        "in message history.",
     )

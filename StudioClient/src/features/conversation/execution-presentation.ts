@@ -1,10 +1,14 @@
 import { record, records, text, type RecordValue } from "../../state/records";
 import { conversationBlocks } from "./conversation-activity";
 import { steeringReceipt } from "./steering-messages";
+import { retryNotice } from "./retry-activity";
 
 function visibleMessage(message: RecordValue) {
   return conversationBlocks(message).some(
-    (block) => block.type !== "text" || text(block.text).trim(),
+    (block) =>
+      block.type !== "text" ||
+      text(block.text).trim() ||
+      retryNotice(message, block),
   );
 }
 
