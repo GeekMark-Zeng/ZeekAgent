@@ -177,7 +177,7 @@ def project_browser_history(messages: list[AnyMessage]) -> list[AnyMessage]:
             if isinstance(message.content, str)
             else [{"type": "text", "text": text}, *message.content[1:]]
         )
-        # Images stay native until an authorized image readback capability exists.
-        # Only tree bodies with existing complete artifact references are projected.
+        # Authorized image eligibility is handled by the settled-history projection.
+        # This projection only replaces tree bodies with their complete artifact references.
         projected.append(message.model_copy(update={"content": content}))
     return projected

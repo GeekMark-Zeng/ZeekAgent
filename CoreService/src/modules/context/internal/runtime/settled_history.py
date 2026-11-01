@@ -1,4 +1,4 @@
-"""Index completed prior-turn exchanges without changing requirements or live effects."""
+"""Index settled evidence without changing requirements, live effects or latest observations."""
 
 import json
 from collections.abc import Awaitable, Callable, Mapping
