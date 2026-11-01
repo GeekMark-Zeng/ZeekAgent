@@ -16,6 +16,7 @@ from zeekagent.modules.context.internal.runtime.review_read_context import (
     read_pages,
     retained_read_pages,
 )
+from zeekagent.modules.context.internal.runtime.tool_image_projection import project_tool_images
 from zeekagent.modules.execution.api.tool_previews import ToolPreview, project_tool_previews
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 
@@ -185,4 +186,4 @@ async def project_tool_messages(
     projected = project_browser_history(projected)
     if publish_input is not None:
         projected = await project_browser_inputs(projected, publish_input)
-    return projected, previews
+    return project_tool_images(projected), previews

@@ -8,7 +8,7 @@ import httpx2
 import pytest
 from langchain.agents import create_agent
 from langchain.agents.middleware import ModelRetryMiddleware
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.configuration import WriteScope
@@ -260,6 +260,61 @@ async def test_native_adapters_preserve_streamed_text_usage_and_scoped_auth(
         "x-api-key" if protocol == "anthropic_messages" else "authorization"
     ) == ("scoped-test-key" if protocol == "anthropic_messages" else "Bearer scoped-test-key")
     assert "zeek-managed-credential" not in str(sent[0].headers)
+
+
+@pytest.mark.parametrize("canonical", [False, True])
+async def test_responses_tool_screenshots_remain_image_input_without_changing_saved_history(
+    credentials, canonical
+):
+    requests = []
+
+    async def authorize(model):
+        pass
+
+    def handler(request):
+        requests.append(json.loads(request.content))
+        return httpx2.Response(
+            200, headers={"content-type": "text/event-stream"}, text=responses_stream()
+        )
+
+    image = (
+        {"type": "image", "base64": "AA==", "mime_type": "image/png"}
+        if canonical
+        else {
+            "type": "image_url",
+            "image_url": {"url": "data:image/png;base64,AA==", "detail": "high"},
+        }
+    )
+    messages = [
+        HumanMessage(content="Inspect the actual browser screenshot."),
+        AIMessage(
+            content="",
+            tool_calls=[{"id": "browser-1", "name": "run_browser", "args": {}}],
+        ),
+        ToolMessage(
+            content=[{"type": "text", "text": "Saved browser receipt"}, image],
+            tool_call_id="browser-1",
+        ),
+    ]
+    saved = [message.model_dump() for message in messages]
+    factory = ModelFactory(credentials, authorize, transport=httpx2.MockTransport(handler))
+    async with factory.open(binding("openai_responses")) as model:
+        assert (await model.ainvoke(messages)).text == "Hello"
+    assert len(requests) == 1
+    (output,) = [item for item in requests[0]["input"] if item["type"] == "function_call_output"]
+    assert output == {
+        "type": "function_call_output",
+        "call_id": "browser-1",
+        "output": [
+            {"type": "input_text", "text": "Saved browser receipt"},
+            {
+                "type": "input_image",
+                "image_url": "data:image/png;base64,AA==",
+                **({"detail": "high"} if not canonical else {}),
+            },
+        ],
+    }
+    assert [message.model_dump() for message in messages] == saved
 
 
 @pytest.mark.parametrize("protocol", list(STREAMS))
