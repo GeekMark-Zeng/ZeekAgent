@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-11-02
+reviewed: 2026-11-03
 ---
 
 # Archived Documentation Catalog
@@ -222,7 +222,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-02 | 13167dc46935 |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-03 | e6b7b5a322e5 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service
@@ -401,7 +401,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [浏览器图标、地址栏和多标签验收](verification/studio-client/browser-tabs-2026-11-02.md) | historical | 2026-11-02 | da255f4165fa |
 | [变更文件树、事件更新与窗口布局验收](verification/studio-client/change-tree-and-window-chrome-2026-10-26.md) | historical | 2026-10-26 | 11e6edb8aa2e |
 | [双来源变更页验收](verification/studio-client/change-views-2026-10-25.md) | historical | 2026-10-25 | d776b99f56d6 |
-| [Electron Chromium 真实开发任务与上下文整理复核](verification/studio-client/chromium-real-task-2026-11-02.md) | historical | 2026-11-02 | e286dee98b10 |
+| [Electron Chromium 真实开发任务与上下文整理复核](verification/studio-client/chromium-real-task-2026-11-02.md) | historical | 2026-11-03 | 858ee4c61b59 |
 | [输入区指标与导航栏验收](verification/studio-client/composer-status-and-rail-2026-10-26.md) | historical | 2026-10-26 | 19d5a7f90944 |
 | [复杂长任务、压缩与 steer 实测](verification/studio-client/context-long-task-2026-10-23.md) | historical | 2026-10-23 | 28ea91dcb842 |
 | [会话窗口与复杂 Coding 产品交付验收](verification/studio-client/context-quality-2026-10-23.md) | historical | 2026-10-23 | 34fcd8c7aff7 |

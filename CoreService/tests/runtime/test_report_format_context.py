@@ -104,6 +104,77 @@ async def test_identical_duplicate_field_does_not_erase_outcome_during_id_format
     assert result.structured_response == valid
 
 
+@pytest.mark.parametrize("native_rejection", [False, True])
+@pytest.mark.parametrize("original_answer", [None, "The pause control still needs correction."])
+async def test_format_repair_restores_frozen_facts_without_requiring_the_model_to_copy_them(
+    native_rejection,
+    original_answer,
+):
+    from langchain.agents.structured_output import StructuredOutputValidationError
+
+    original = {
+        "status": "failed",
+        "summary": "The observed pause control has an incorrect accessible name.",
+        "findings": ["The paused control announces the wrong action."],
+        "affected_paths": ["../app.js"],
+        "dependency_paths": ["app.js"],
+        "process_ids": ["process-original"],
+        "acceptance_items": [
+            {
+                "requirement": "The control announces its actual action",
+                "status": "failed",
+                "evidence": "The executed observation found a mismatched name.",
+                "dependency_paths": ["app.js"],
+                "process_ids": ["process-original"],
+            }
+        ],
+    }
+    if original_answer:
+        original["user_answer"] = original_answer
+    reformatted = {
+        **original,
+        "status": "passed",
+        "summary": "A rewritten summary is not authoritative.",
+        "findings": [],
+        "affected_paths": ["app.js"],
+        "process_ids": [],
+        "acceptance_items": [],
+        "user_answer": "All checks passed; no issues remain.",
+    }
+    calls = []
+
+    async def handle(request):
+        calls.append(request)
+        if len(calls) > 1:
+            assert request.tools == []
+            if native_rejection:
+                output = AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "id": "report-format",
+                            "name": "VerificationReport",
+                            "args": {**reformatted, "status": "invalid-proposed-value"},
+                        }
+                    ],
+                )
+                raise StructuredOutputValidationError(
+                    "VerificationReport", ValueError("Invalid proposed status."), output
+                )
+        value = original if len(calls) == 1 else reformatted
+        return ModelResponse(result=[AIMessage(content=json.dumps(value))])
+
+    result = await VerificationOutputFormat().awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[], profile={"tool_calling": True}),
+            messages=[HumanMessage(content="Report the already observed failure.")],
+        ),
+        handle,
+    )
+    assert len(calls) == 2
+    assert result.structured_response == {**original, "affected_paths": ["app.js"]}
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -192,6 +263,7 @@ async def test_unstructured_first_report_cannot_be_repaired_into_a_success_claim
             "process_ids": [],
         }
     )
+    claimed["user_answer"] = "Everything passed and is ready."
     first = "## Result\nFAILED: the collision test failed; do not claim completion."
     calls = []
 
@@ -213,6 +285,7 @@ async def test_unstructured_first_report_cannot_be_repaired_into_a_success_claim
     )
     assert len(calls) == 2
     assert result.structured_response["status"] == "blocked"
+    assert "user_answer" not in result.structured_response
     assert "format" in result.structured_response["summary"].lower()
 
 
@@ -320,5 +393,5 @@ async def test_generic_report_repair_preserves_fields_with_nested_schema_referen
         ),
         handle,
     )
-    assert calls == 3
+    assert calls == 2
     assert output.structured_response == {**invalid, "detail": 1}

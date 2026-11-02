@@ -146,9 +146,10 @@ async def test_item_references_complete_the_report_without_regenerating_facts(na
 
 
 @pytest.mark.parametrize("invalid", ["outside_path", "passing_blocked_item"])
-async def test_reference_completion_preserves_invalid_evidence_and_the_retry_bound(invalid):
+async def test_reference_completion_preserves_invalid_or_unmet_evidence(invalid):
     payload = {
         **report("passed", dependencies=["main.py"]),
+        "user_answer": "Every required check passed.",
         "acceptance_items": [
             {
                 "requirement": "Required entry behavior.",
@@ -172,6 +173,14 @@ async def test_reference_completion_preserves_invalid_evidence_and_the_retry_bou
         model=FakeMessagesListChatModel(responses=[], profile={"tool_calling": True}),
         messages=[HumanMessage(content="Report the existing evidence.")],
     )
-    with pytest.raises(VerificationReportFailure):
-        await VerificationOutputFormat().awrap_model_call(request, handler)
-    assert calls == 3
+    if invalid == "outside_path":
+        with pytest.raises(VerificationReportFailure):
+            await VerificationOutputFormat().awrap_model_call(request, handler)
+        assert calls == 3
+    else:
+        result = await VerificationOutputFormat().awrap_model_call(request, handler)
+        assert calls == 2
+        assert result.structured_response == {
+            **{key: value for key, value in payload.items() if key != "user_answer"},
+            "status": "blocked",
+        }

@@ -250,11 +250,12 @@ async def test_formatting_cannot_turn_a_recorded_failure_into_a_pass(execution, 
     transport(execution, respond)
     run = await start(execution, session)
     assert run.status == "succeeded"
-    assert report_calls == 4
+    assert report_calls == 3
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     result = verify.details["reports"]["review"]["report"]
     assert result["status"] == "failed"
     assert result["findings"] == original["findings"]
+    assert result["summary"] == original["summary"]
 
 
 async def test_hallucinated_execution_tool_during_formatting_is_never_dispatched(

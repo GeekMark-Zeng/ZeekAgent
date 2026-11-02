@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-02
+reviewed: 2026-11-03
 ---
 
 # Current Documentation Catalog
@@ -49,9 +49,9 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-11-01 | d471626dbef9 |
+| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-11-03 | 4a30c5a19147 |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-02 | 8fccc0a44d94 |
-| [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-31 | a15aa92bf3d1 |
+| [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-11-03 | eccd23b1f2d9 |
 | [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-11-02 | d092e8c1670a |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-11-02 | 57dbe9372e02 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-28 | f2bb36a2e6ef |

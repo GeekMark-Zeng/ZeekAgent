@@ -1,11 +1,17 @@
 ---
 status: historical
-reviewed: 2026-11-02
+reviewed: 2026-11-03
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # Implementation
+
+## 2026-11-03 浏览器复核报告的事实保留
+
+新构建的只读复核合同已实际收到两份当前 Chromium 成功回执，证明宿主环境身份修复进入真实交接。复核进一步暴露格式模型重写冻结字段而导致整份报告无效的问题：格式修复改由服务保留已校验原值，只合并其余修复字段；原可读回答同步保留，保守纠正结论时使用已有事实回退，避免展示与机器结论矛盾。两次格式重试、引用专用补丁、完整报告校验和最终证据准入仍保留，不重放执行工具。
+
+报告链路共 73 项定向测试通过，新增回归先复现事实及用户回答被替换的问题；分析分支失败项修正后仅复验受影响案例。Ruff、格式与 Mypy 通过。附加审计仍有大量错误探针和重复浏览器旅程，不能将回执交接修复宣称为整体提速；准确成本、重建恢复及剩余限制接续记录于[本轮验收](../../verification/studio-client/chromium-real-task-2026-11-02.md)。
 
 ## 2026-11-02 集成 Chromium 真实游戏任务与检查点续跑
 

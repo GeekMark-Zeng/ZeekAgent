@@ -121,6 +121,17 @@ class ReportOutputFormat(StructuredOutputFormat):
     def validate_report(self, candidate: Any) -> BaseModel:
         return self.report_model.model_validate(candidate)
 
+    def validate_format_report(
+        self, candidate: Any, anchors: dict[str, Any], attempt: int
+    ) -> BaseModel:
+        if attempt and anchors:
+            if isinstance(candidate, BaseModel):
+                candidate = candidate.model_dump(mode="json")
+            if isinstance(candidate, dict):
+                # The service owns frozen facts; the formatter supplies only other fields.
+                candidate = {**candidate, **anchors}
+        return self.validate_report(candidate)
+
     async def aafter_model(self, state: Any, runtime: Any) -> dict[str, Any] | None:
         if self.report_model is not VerificationReport or state.get("structured_response") is None:
             return None
@@ -177,6 +188,7 @@ class ReportOutputFormat(StructuredOutputFormat):
             # Formatting can recover shape, not establish an outcome that the
             # first report never supplied in a validated structured field.
             result["status"] = "blocked"
+            result.pop("user_answer", None)
             if "summary" in result and "summary" not in anchors:
                 maximum = self.schema["properties"]["summary"].get("maxLength", 2048)
                 result["summary"] = (
@@ -255,7 +267,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                     validated = (
                         references.patch(candidate)
                         if patching and references is not None
-                        else self.validate_report(candidate)
+                        else self.validate_format_report(candidate, anchors, attempt)
                     )
                 except ValueError as error:
                     raise InvalidVerificationReport(
@@ -279,7 +291,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                 ):
                     raise
                 if (
-                    (attempt == 0 or patching)
+                    (attempt == 0 or patching or anchors)
                     and not output.invalid_tool_calls
                     and len(output.tool_calls) <= 1
                     and all(call["name"] == response_name for call in output.tool_calls)
@@ -291,7 +303,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                         validated = (
                             references.patch(candidate)
                             if patching and references is not None
-                            else self.validate_report(candidate)
+                            else self.validate_format_report(candidate, anchors, attempt)
                         )
                         validated = self.retained_outcome(validated, anchors, attempt)
                     except ValueError:
@@ -356,6 +368,18 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "Preserve every acceptance item and the other unchanged fields; "
                         "do not remove an unmet requirement to claim success.\n" + feedback
                     )
+                if "user_answer" in self.schema["properties"] and (
+                    anchors or "status" in self.schema["properties"]
+                ):
+                    # Keep presentation from the same observation as the frozen facts.
+                    # A conservative verdict correction uses the recorded-result fallback.
+                    answer = data.get("user_answer")
+                    same_outcome = "status" not in self.schema["properties"] or (
+                        "status" in anchors and anchors["status"] == data.get("status")
+                    )
+                    anchors["user_answer"] = (
+                        answer.strip() if same_outcome and isinstance(answer, str) else None
+                    ) or None
             if references is not None and references.repairing:
                 # The guard freezes every non-reference fact and each known attribution.
                 # Whole-field anchors would also freeze the unavailable spelling itself.
@@ -409,7 +433,9 @@ class ReportOutputFormat(StructuredOutputFormat):
                 "commands, read or write files, or delegate work. Return exactly one report via "
                 "the required schema. Do not invent results or remove findings. Preserve recorded "
                 "outcomes except a conservative blocked correction explicitly required below. "
-                "The unchanged_fields below must remain identical. "
+                "The service restores unchanged_fields below verbatim; their proposed "
+                "replacements cannot change the outcome. Focus on the fields identified by "
+                "validation feedback, and keep user_answer consistent with the retained facts. "
                 + outcome_guidance
                 + "Validation feedback:\n"
                 + feedback
