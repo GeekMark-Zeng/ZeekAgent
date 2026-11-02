@@ -19,6 +19,8 @@ reviewed: 2026-11-03
 
 标签栏使用控件公开的原生滚动模式，活动定位按列表与外层视口的交集计算，并在标签实际挂载或换组后重新绑定；不修改第三方包、窗口位置或页面缩放。隐藏滚动条不影响滚轮、触摸滚动及溢出菜单。
 
+提示的关闭仅跟随所属滚动容器、整个文档、窗口尺寸或焦点变化；独立会话面板的流式自动滚动不会清除工具标签正在等待或已显示的提示。
+
 ## 状态和生命周期
 
 每个普通标签持有独立 WebContentsView、导航历史和加载状态。同一应用周期内，用户标签共享专用的非持久 Session，支持同站点常规 Cookie／存储；该 Session 与 Studio、智能体验证及系统浏览器分离。刷新保留当前浏览会话，切到其他工具或设置时隐藏原生表面，不主动刷新、重新导航或重建页面。
@@ -51,6 +53,6 @@ reviewed: 2026-11-03
 
 协议仍为版本 1，握手增量声明 `browser-tabs-v1`，与 `browser-preview-v1` 分开。`browsing.request` 只接受 state／create／navigate／back／forward／reload／stop／display／close。状态事件仅传递标题、地址、加载和历史可用性；新窗口事件只携带已由宿主创建的用户标签 ID。用户标签 ID 不能代替验证执行 ID，反之亦然。宿主校验后才调用公开 Electron API，不向服务端增加浏览工具、持久表或路由，开发数据库不变。
 
-Electron 官方公开 API：[WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view)、[NavigationHistory](https://www.electronjs.org/docs/latest/api/navigation-history)。安全配置依据[Electron 安全指南](https://www.electronjs.org/docs/latest/tutorial/security)核对；正式验证与真实界面范围按本批[验收记录](../../archive/verification/studio-client/browser-tabs-2026-11-02.md)记载，不以实现说明代替实测。
+Electron 官方公开 API：[WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view)、[NavigationHistory](https://www.electronjs.org/docs/latest/api/navigation-history)。安全配置依据[Electron 安全指南](https://www.electronjs.org/docs/latest/tutorial/security)核对；普通浏览初始接入见[多标签验收记录](../../archive/verification/studio-client/browser-tabs-2026-11-02.md)，当前统一标签、活动可见性与真实会话验证的范围见[统一标签验收记录](../../archive/verification/studio-client/unified-browser-tabs-2026-11-03.md)，不以实现说明代替实测。
 
 另通过 Computer Use 提交双关港口装箱游戏的真实开发任务，检查集成 Chromium 的键盘、指针、窄屏、暂停、撤销、存档刷新和结束截图，并在重建后从同一检查点继续。任务发现的问题、源代码补修、耗时限制和恢复身份核对见[真实开发记录](../../archive/verification/studio-client/chromium-real-task-2026-11-02.md)；普通浏览多标签与自动验证仍采用各自的权限和证据边界。

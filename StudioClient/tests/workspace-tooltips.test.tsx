@@ -43,6 +43,28 @@ it("shows a tab title with its separate description below it", () => {
   );
 });
 
+it("keeps a tab tooltip available while another panel scrolls", () => {
+  vi.useFakeTimers();
+  render(
+    <PreferencesProvider>
+      <header data-testid="tab-strip">
+        <div data-tooltip="Page title">Page tab</div>
+      </header>
+      <section aria-label="Session output">Streaming response</section>
+      <TooltipLayer />
+    </PreferencesProvider>,
+  );
+  fireEvent.pointerOver(screen.getByText("Page tab"));
+  act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS / 2));
+  fireEvent.scroll(screen.getByRole("region", { name: "Session output" }));
+  act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS / 2));
+  expect(screen.getByRole("tooltip").textContent).toBe("Page title");
+  fireEvent.scroll(screen.getByRole("region", { name: "Session output" }));
+  expect(screen.getByRole("tooltip").textContent).toBe("Page title");
+  fireEvent.scroll(screen.getByTestId("tab-strip"));
+  expect(screen.queryByRole("tooltip")).toBeNull();
+});
+
 it.each([
   "Project",
   "A workspace with a name that is far longer than the sidebar width",

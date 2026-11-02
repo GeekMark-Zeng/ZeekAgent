@@ -113,11 +113,16 @@ export function TooltipLayer({
     };
     const document = ownerDocument;
     const viewport = document.defaultView;
+    const scroll = (event: Event) => {
+      const scroller = event.target as Node | null;
+      if (scroller === document || (target && scroller?.contains?.(target)))
+        hide();
+    };
     document.addEventListener("pointerover", show);
     document.addEventListener("pointerout", leave);
     document.addEventListener("focusin", show);
     document.addEventListener("focusout", hide);
-    document.addEventListener("scroll", hide, true);
+    document.addEventListener("scroll", scroll, true);
     document.addEventListener("keydown", key);
     viewport?.addEventListener("resize", hide);
     return () => {
@@ -126,7 +131,7 @@ export function TooltipLayer({
       document.removeEventListener("pointerout", leave);
       document.removeEventListener("focusin", show);
       document.removeEventListener("focusout", hide);
-      document.removeEventListener("scroll", hide, true);
+      document.removeEventListener("scroll", scroll, true);
       document.removeEventListener("keydown", key);
       viewport?.removeEventListener("resize", hide);
     };
