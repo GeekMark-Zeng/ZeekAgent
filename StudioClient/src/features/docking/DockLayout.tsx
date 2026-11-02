@@ -373,11 +373,13 @@ export function DockLayout({
               disabled={!api}
               hint="Drag to dock. Shift-drag to float."
               options={[
-                ...panelIds.map((id) => ({
-                  value: id,
-                  label: t(panelTitles[id]),
-                  icon: panelIcons[id],
-                })),
+                ...panelIds
+                  .filter((id) => id !== "conversation")
+                  .map((id) => ({
+                    value: id,
+                    label: t(panelTitles[id]),
+                    icon: panelIcons[id],
+                  })),
                 {
                   value: "reset",
                   label: t("Restore default layout"),

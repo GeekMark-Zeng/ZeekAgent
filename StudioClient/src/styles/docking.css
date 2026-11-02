@@ -54,11 +54,26 @@
   align-items: center;
 }
 .dockview-theme-studio .dv-tabs-container .dv-tab {
+  position: relative;
   padding: 0;
   margin: 2px;
   height: calc(100% - 4px);
   border: 1px solid transparent;
   border-radius: var(--ui-radius);
+}
+.dockview-theme-studio
+  .dv-tabs-container[aria-orientation="horizontal"]
+  > .dv-tab:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -3px;
+  width: 1px;
+  height: 12px;
+  transform: translateY(-50%);
+  border-radius: 1px;
+  background-color: var(--line);
+  pointer-events: none;
 }
 .dockview-theme-studio .dv-tab {
   cursor: default;

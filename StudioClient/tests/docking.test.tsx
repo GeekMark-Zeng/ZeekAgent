@@ -255,6 +255,25 @@ it("never offers the main session as a merge target", () => {
   ).toBeNull();
 });
 
+it("lists only inspector panels in the layout menu while keeping the fixed main session", () => {
+  const { api } = mount();
+  fireEvent.click(screen.getByRole("button", { name: "Panel layout" }));
+  expect(screen.queryByRole("option", { name: "Main session" })).toBeNull();
+  expect(
+    screen.getAllByRole("option").map((option) => option.textContent),
+  ).toEqual([
+    "Changes",
+    "Context",
+    "Trace",
+    "Processes",
+    "Checkpoints",
+    "Browser",
+    "Verification preview",
+    "Restore default layout",
+  ]);
+  expect(api.getPanel("conversation")).toBeTruthy();
+});
+
 it("separates legacy inspection tabs from the main session when restoring", () => {
   const first = mount();
   act(() => {
