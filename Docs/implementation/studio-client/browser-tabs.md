@@ -45,3 +45,5 @@ reviewed: 2026-11-02
 协议仍为版本 1，握手增量声明 `browser-tabs-v1`，与 `browser-preview-v1` 分开。`browsing.request` 只接受 state／create／navigate／back／forward／reload／stop／display／close。状态事件仅传递标题、地址、加载和历史可用性；新窗口事件只携带已由宿主创建的用户标签 ID。用户标签 ID 不能代替验证执行 ID，反之亦然。宿主校验后才调用公开 Electron API，不向服务端增加浏览工具、持久表或路由，开发数据库不变。
 
 Electron 官方公开 API：[WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view)、[NavigationHistory](https://www.electronjs.org/docs/latest/api/navigation-history)。安全配置依据[Electron 安全指南](https://www.electronjs.org/docs/latest/tutorial/security)核对；正式验证与真实界面范围按本批[验收记录](../../archive/verification/studio-client/browser-tabs-2026-11-02.md)记载，不以实现说明代替实测。
+
+另通过 Computer Use 提交双关港口装箱游戏的真实开发任务，检查集成 Chromium 的键盘、指针、窄屏、暂停、撤销、存档刷新和结束截图，并在重建后从同一检查点继续。任务发现的问题、源代码补修、耗时限制和恢复身份核对见[真实开发记录](../../archive/verification/studio-client/chromium-real-task-2026-11-02.md)；普通浏览多标签与自动验证仍采用各自的权限和证据边界。

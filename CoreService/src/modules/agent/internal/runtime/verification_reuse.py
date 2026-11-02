@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import and_, or_, select, true
 
+from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
@@ -120,9 +121,23 @@ async def reusable_processes(
                 or not all(isinstance(item, str) for item in argv)
             ):
                 continue
-            if operation.normalized_action.get("environment_digest") != await asyncio.to_thread(
-                environment_digest, cast(list[str], argv)
-            ):
+            try:
+                if operation.normalized_action.get("validation_backend") == "playwright_sdk":
+                    from zeekagent.modules.agent.internal.runtime.browser_tools import (
+                        BrowserValidation,
+                    )
+
+                    current_environment = await BrowserValidation(parent).environment(
+                        cast(list[str], argv)
+                    )
+                else:
+                    current_environment = await asyncio.to_thread(
+                        environment_digest, cast(list[str], argv)
+                    )
+            except (OSError, ServiceError, ValueError):
+                # Unavailable or invalid runtimes cannot validate retained evidence.
+                continue
+            if operation.normalized_action.get("environment_digest") != current_environment:
                 continue
             source = previous.get(process.run_id or "")
             child = children.get(process.invocation_id or "")

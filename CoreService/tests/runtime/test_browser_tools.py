@@ -177,8 +177,9 @@ def test_browser_request_cannot_expand_snapshot_or_execution_authority(patch):
 
 @pytest.mark.parametrize("exit_code", [0, 1])
 @pytest.mark.parametrize("assertions", [False, True])
+@pytest.mark.parametrize("engine", ["webkit", "chromium"])
 async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
-    execution, tmp_path, monkeypatch, exit_code, assertions
+    execution, tmp_path, monkeypatch, exit_code, assertions, engine
 ):
     import zeekagent.modules.agent.internal.runtime.browser_tools as module
 
@@ -218,7 +219,14 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
             await sink("stdout", data)
             return ProcessResult(exit_code, "completed", data, b"")
 
+    class DesktopExecutor(Executor):
+        def __init__(self, root, host, owner, publish):
+            assert host is driver.processes.browser_host
+            self.root = root
+
     monkeypatch.setattr(module, "BrowserSdkExecutor", Executor)
+    monkeypatch.setattr(module, "DesktopBrowserExecutor", DesktopExecutor)
+    monkeypatch.setattr(driver.processes.browser_host, "available", lambda: "sha256:" + "a" * 64)
     # Receipt replay uses a deterministic executor, not an installed browser runtime.
     monkeypatch.setattr(
         module, "browser_arguments", lambda scenario: [sys.executable, __file__, scenario]
@@ -238,7 +246,7 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
             (
                 "run_browser",
                 {
-                    "engine": "webkit",
+                    "engine": engine,
                     "entry_path": "file.txt",
                     "input_paths": ["file.txt"],
                     "calls": [
@@ -324,6 +332,22 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
         assert checked.status == ("passed" if assertions else "blocked")
         if not assertions:
             assert "Browser observations alone" in checked.summary
+        if engine == "chromium":
+            monkeypatch.setattr(
+                driver.processes.browser_host, "available", lambda: "sha256:" + "b" * 64
+            )
+            assert await reusable_processes(parent, await PipelineSnapshots(parent).capture()) == {}
+
+            def disconnected():
+                raise OSError("The paired browser host is unavailable.")
+
+            monkeypatch.setattr(driver.processes.browser_host, "available", disconnected)
+            assert await reusable_processes(parent, await PipelineSnapshots(parent).capture()) == {}
+            monkeypatch.setattr(
+                driver.processes.browser_host, "available", lambda: "sha256:" + "a" * 64
+            )
+            (parent.files.root / "file.txt").write_text("Changed browser input.")
+            assert await reusable_processes(parent, await PipelineSnapshots(parent).capture()) == {}
 
 
 def test_browser_scenario_still_rejects_unbounded_action_batches():
