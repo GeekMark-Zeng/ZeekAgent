@@ -27,8 +27,10 @@ import { RunRecoveryNotice } from "./RunRecoveryNotice";
 import { RunAuxiliaryPanel } from "./RunAuxiliaryPanel";
 import { SessionTracePanel } from "./SessionTracePanel";
 import { BrowserPanel } from "../browser/BrowserPanel";
+import { VerificationBrowserPanel } from "../browser/VerificationBrowserPanel";
 import { DockLayout } from "../docking/DockLayout";
-import { showPanel } from "../docking/layout";
+import { showPanel, addBrowserTab } from "../docking/layout";
+import { isBrowserTabId } from "../../../desktop/browser/tab-contract";
 import type { DockviewApi } from "dockview-react";
 import { resourceUnavailable } from "../../state/resource-errors";
 import { RunFailureNotice } from "./RunFailureNotice";
@@ -533,7 +535,21 @@ function SessionConversation({
                 </section>
               </Localized>
             ),
-            browser: <BrowserPanel sessionId={selectedSessionId} />,
+            browser: (api) =>
+              isBrowserTabId(api.id) && (
+                <BrowserPanel
+                  tabId={api.id}
+                  onTitle={(title) => {
+                    if (api.title !== title) api.setTitle(title);
+                  }}
+                  onNewTab={() => {
+                    if (dock.current) addBrowserTab(dock.current, t);
+                  }}
+                />
+              ),
+            verification: (
+              <VerificationBrowserPanel sessionId={selectedSessionId} />
+            ),
             changes: (
               <div className="dock-changes-panel">
                 <ChangesPanel session={session} />

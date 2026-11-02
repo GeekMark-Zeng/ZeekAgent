@@ -1,276 +1,172 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type {
+  BrowserRectangle,
+  BrowserTabId,
+  BrowserTabRequest,
+  BrowserTabState,
+} from "../../../desktop/browser/tab-contract";
 import { useTranslation } from "../../i18n";
-import { Glyph } from "../../ui";
-import { MenuSelect } from "../shared/MenuSelect";
+import { Glyph, IconButton } from "../../ui";
 import { usePanelVisible } from "../docking/panel-visibility";
-import { ArtifactPreview } from "../conversation/ArtifactPreview";
-import type { BrowserState } from "../../../desktop/browser/contract";
+import { useBrowserSurface } from "./use-browser-surface";
 import "./browser-panel.css";
 
-export function BrowserPanel({ sessionId }: { sessionId: string }) {
+export function BrowserPanel({
+  tabId,
+  onNewTab,
+  onTitle,
+}: {
+  tabId: BrowserTabId;
+  onNewTab(): void;
+  onTitle(title: string): void;
+}) {
   const t = useTranslation();
   const visible = usePanelVisible();
   const surface = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<BrowserState>({
-    available: false,
-    error: "",
-    executions: [],
-  });
-  const [selected, select] = useState("");
-  const [background, setBackground] = useState(false);
+  const [tab, setTab] = useState<BrowserTabState>();
+  const [tabCount, setTabCount] = useState(0);
+  const [address, setAddress] = useState("");
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
-  const [scroll, setScroll] = useState({ x: 0, y: 0 });
-  const executions = state.executions.filter(
-    (execution) => execution.session_id === sessionId,
-  );
-  const execution =
-    executions.find((item) => item.id === selected) || executions[0];
-  const screenshot = state.screenshots?.find(
-    (item) => item.session_id === sessionId,
-  );
+  const browsing = window.zeekDesktop?.browsing;
   useEffect(() => {
-    const browser = window.zeekDesktop?.browser;
-    if (!browser) return;
+    if (!browsing) return;
     let alive = true;
-    void browser
-      .state()
-      .then((value) => {
-        if (alive) setState(value);
-      })
-      .catch((error) => setError(error.message));
-    const unsubscribe = browser.onChanged(setState);
-    return () => {
-      alive = false;
-      unsubscribe();
-    };
-  }, []);
-  useEffect(() => {
-    const browser = window.zeekDesktop?.browser;
-    const element = surface.current;
-    if (!browser || !element || !sessionId) return;
-    let frame = 0;
-    let previous = "";
-    let dragging = false;
-    const update = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const obstructed = !!document.querySelector(
-          '[aria-modal="true"], [role="dialog"], .menu-surface, .toast-region .toast',
-        );
-        const rect = element.getBoundingClientRect();
-        const show =
-          visible &&
-          !dragging &&
-          !background &&
-          !obstructed &&
-          execution &&
-          element.clientWidth > 0 &&
-          element.clientHeight > 0;
-        const request = {
-          sessionId,
-          executionId: show ? execution.id : null,
-          offset: scroll,
-          ...(show
-            ? {
-                rectangle: {
-                  x: Math.max(0, Math.ceil(rect.x)),
-                  y: Math.max(0, Math.ceil(rect.y)),
-                  width: Math.min(
-                    element.clientWidth,
-                    window.innerWidth - Math.ceil(rect.x),
-                  ),
-                  height: Math.min(
-                    element.clientHeight,
-                    window.innerHeight - Math.ceil(rect.y),
-                  ),
-                },
-              }
-            : {}),
-        };
-        const identity = JSON.stringify(request);
-        if (previous === identity) return;
-        previous = identity;
-        void browser.display(request).catch((error) => setError(error.message));
-      });
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    const mutations = new MutationObserver(update);
-    mutations.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["aria-modal", "class"],
-    });
-    window.addEventListener("resize", update);
-    const dragStart = (event: PointerEvent) => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest(".dv-tab, .dv-floating-titlebar, .dv-sash, .sash")
-      ) {
-        dragging = true;
-        update();
+    const update = (state: { tabs: BrowserTabState[] }) => {
+      if (alive) {
+        setTab(state.tabs.find((item) => item.id === tabId));
+        setTabCount(state.tabs.length);
       }
     };
-    const dragEnd = () => {
-      dragging = false;
-      update();
-    };
-    window.addEventListener("pointerdown", dragStart, true);
-    window.addEventListener("pointerup", dragEnd);
-    window.addEventListener("pointercancel", dragEnd);
-    window.addEventListener("blur", dragEnd);
-    update();
+    const release = browsing.onChanged(update);
+    void browsing
+      .request({ action: "create", id: tabId })
+      .then(update)
+      .catch((error) => {
+        if (alive) setError(error.message);
+      });
     return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      mutations.disconnect();
-      window.removeEventListener("resize", update);
-      window.removeEventListener("pointerdown", dragStart, true);
-      window.removeEventListener("pointerup", dragEnd);
-      window.removeEventListener("pointercancel", dragEnd);
-      window.removeEventListener("blur", dragEnd);
-      void browser.display({ sessionId, executionId: null }).catch(() => {});
+      alive = false;
+      release();
     };
-  }, [
-    sessionId,
-    execution?.id,
-    execution?.viewport.width,
-    execution?.viewport.height,
-    visible,
-    background,
-    scroll,
-  ]);
+  }, [browsing, tabId]);
+  const blank = !tab?.url || tab.url === "about:blank";
+  useEffect(() => {
+    if (!editing) setAddress(blank ? "" : tab!.url);
+  }, [tab?.url, blank, editing]);
+  useEffect(() => {
+    onTitle(
+      blank ? t("New browser tab") : tab?.title || tab?.url || t("Browser"),
+    );
+  }, [blank, tab?.title, tab?.url, onTitle, t]);
+  const display = useCallback(
+    (rectangle?: BrowserRectangle) => {
+      void browsing
+        ?.request({ action: "display", id: tabId, rectangle })
+        .catch((error) => setError(error.message));
+    },
+    [browsing, tabId],
+  );
+  useBrowserSurface(surface, visible && !blank, display);
+  const perform = (request: BrowserTabRequest) => {
+    setError("");
+    void browsing
+      ?.request(request)
+      .then((state) => {
+        setTab(state.tabs.find((item) => item.id === tabId));
+      })
+      .catch((error) => setError(error.message));
+  };
+  const loadingError = error || tab?.error;
   return (
-    <section className="browser-panel">
-      <header className="browser-panel-controls">
-        <div>
-          <strong>{t("Browser preview")}</strong>
-          <small>{t("Chromium · isolated page")}</small>
-          {execution?.entry_path && (
-            <small title={execution.entry_path}>{execution.entry_path}</small>
-          )}
+    <section
+      className="browser-panel user-browser-panel"
+      aria-label={t("Browser tab")}
+    >
+      <form
+        className="browser-navigation"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setEditing(false);
+          perform({ action: "navigate", id: tabId, url: address });
+        }}
+      >
+        <IconButton
+          type="button"
+          icon="back"
+          label="Back"
+          disabled={!tab?.canGoBack}
+          onClick={() => perform({ action: "back", id: tabId })}
+        />
+        <IconButton
+          type="button"
+          icon="right"
+          label="Forward"
+          disabled={!tab?.canGoForward}
+          onClick={() => perform({ action: "forward", id: tabId })}
+        />
+        <IconButton
+          type="button"
+          icon={tab?.loading ? "close" : "refresh"}
+          label={tab?.loading ? "Stop loading" : "Reload page"}
+          disabled={!tab || blank}
+          onClick={() =>
+            perform({ action: tab?.loading ? "stop" : "reload", id: tabId })
+          }
+        />
+        <div className="browser-address">
+          <Glyph
+            name={tab?.url.startsWith("https:") ? "shield" : "globe"}
+            size={15}
+          />
+          <input
+            aria-label={t("Browser address")}
+            placeholder={t("Enter a website address")}
+            value={address}
+            spellCheck={false}
+            autoCapitalize="off"
+            inputMode="url"
+            disabled={!browsing}
+            onFocus={() => setEditing(true)}
+            onBlur={() => setEditing(false)}
+            onChange={(event) => setAddress(event.target.value)}
+          />
         </div>
-        {!!execution && (
-          <div className="browser-panel-actions">
-            <button
-              className="button secondary"
-              onClick={() => setBackground((value) => !value)}
-            >
-              {t(background ? "Show preview" : "Run in background")}
-            </button>
-            {!background && visible && (
-              <button
-                className="button secondary"
-                disabled={execution.control === "requested"}
-                onClick={() =>
-                  void window.zeekDesktop?.browser
-                    ?.inspect(
-                      {
-                        sessionId,
-                        executionId: execution.id,
-                      },
-                      execution.control === "manual",
-                    )
-                    .catch((error) => setError(error.message))
-                }
-              >
-                {t(
-                  execution.control === "manual"
-                    ? "End inspection"
-                    : execution.control === "requested"
-                      ? "Waiting for step boundary"
-                      : "Inspect manually",
-                )}
-              </button>
-            )}
-          </div>
-        )}
-      </header>
-      {executions.length > 1 && (
-        <MenuSelect
-          label={t("Browser execution")}
-          icon="files"
-          value={execution?.id || ""}
-          options={executions.map((item) => ({
-            value: item.id,
-            label:
-              item.entry_path ||
-              (item.step.startsWith("browser_")
-                ? t("Browser verification")
-                : t(item.step || "Running")),
-          }))}
-          onChange={select}
+        <IconButton
+          type="button"
+          icon="plus"
+          label="New browser tab"
+          disabled={tabCount >= 32}
+          onClick={onNewTab}
+        />
+      </form>
+      {tab?.loading && (
+        <div
+          className="browser-loading-line"
+          role="progressbar"
+          aria-label={t("Loading page")}
         />
       )}
-      <div className="browser-panel-status" role="status">
-        {execution
-          ? t(
-              execution.step.startsWith("browser_")
-                ? "Browser verification"
-                : execution.step || "Running",
-            )
-          : t(
-              screenshot
-                ? "Last captured screenshot"
-                : "No browser verification is running",
-            )}
-      </div>
-      <div
-        className="browser-panel-surface"
-        ref={surface}
-        onScroll={(event) =>
-          setScroll({
-            x: Math.round(event.currentTarget.scrollLeft),
-            y: Math.round(event.currentTarget.scrollTop),
-          })
-        }
-      >
-        {execution && !background && (
-          <div
-            aria-hidden="true"
-            style={{
-              width: execution.viewport.width,
-              height: execution.viewport.height,
-            }}
-          />
-        )}
-        {!execution && screenshot ? (
-          <ArtifactPreview id={screenshot.artifact_id} image />
-        ) : (
-          (!execution || background) && (
-            <div className="browser-panel-empty">
-              <Glyph name="files" size={30} />
-              <strong>
-                {t(
-                  execution
-                    ? "Verification continues in the background"
-                    : "Preview appears during browser verification",
-                )}
-              </strong>
-              <p>
-                {error ||
-                  state.error ||
-                  t(
-                    state.available
-                      ? "The same page is used for verification and live preview."
-                      : "Connect the paired desktop service to enable Chromium preview.",
-                  )}
-              </p>
-            </div>
-          )
+      <div className="browser-page-surface" ref={surface}>
+        {blank && (
+          <div className="browser-panel-empty">
+            <Glyph name="globe" size={42} />
+            <strong>{t("New browser tab")}</strong>
+            <p>
+              {t(
+                browsing
+                  ? "Enter an address to browse the web."
+                  : "Desktop browser is unavailable.",
+              )}
+            </p>
+          </div>
         )}
       </div>
-      <footer>
-        {t(
-          execution?.control === "manual"
-            ? "Manual inspection · fresh verification will be required"
-            : "Viewing only · automatic verification owns the page input",
-        )}
-        {execution && !background && (
-          <span> · {t("Original viewport · scroll to view")}</span>
-        )}
-      </footer>
+      {!!loadingError && (
+        <p className="browser-navigation-error" role="alert">
+          {loadingError}
+        </p>
+      )}
     </section>
   );
 }

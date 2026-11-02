@@ -70,3 +70,80 @@
   flex: 1;
   object-fit: contain;
 }
+.browser-navigation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.browser-navigation .icon-button {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.browser-address {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: var(--base);
+  color: var(--muted);
+}
+.browser-address:focus-within {
+  border-color: var(--blue);
+}
+.browser-address input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: var(--text);
+}
+.browser-address input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.browser-address svg {
+  flex-shrink: 0;
+}
+.browser-page-surface {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: var(--base);
+}
+.browser-navigation-error {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+}
+.browser-loading-line {
+  height: 2px;
+  flex: none;
+  background: linear-gradient(90deg, transparent, var(--blue), transparent);
+  background-size: 200% 100%;
+  animation: browser-loading 1.2s linear infinite;
+}
+@keyframes browser-loading {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .browser-loading-line {
+    animation: none;
+    background: var(--blue);
+  }
+}

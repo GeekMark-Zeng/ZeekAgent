@@ -7,6 +7,8 @@ import {
 } from "electron";
 import type { StudioWindow } from "../main/window";
 import { BrowserHost } from "../browser/host";
+import { BrowserTabs } from "../browser/tabs";
+import { validateBrowserTabRequest } from "../browser/tab-contract";
 import {
   validateBrowserDisplay,
   validateBrowserControl,
@@ -45,6 +47,7 @@ import { validateMenuRequest } from "./menu-validation";
 export class DesktopHost {
   readonly menus: MenuWindows;
   readonly browser: BrowserHost;
+  readonly browsing: BrowserTabs;
   readonly activity = new ActivityRegistry();
   private client?: CoreClient;
   private connecting?: Promise<BridgeEvent>;
@@ -60,6 +63,7 @@ export class DesktopHost {
     private statePath: string,
   ) {
     this.menus = new MenuWindows(window, development);
+    this.browsing = new BrowserTabs(window);
     this.browser = new BrowserHost(
       window,
       join(
@@ -151,6 +155,8 @@ export class DesktopHost {
   }
   private async call(input: IpcCall): Promise<unknown> {
     const { method, id, args } = input;
+    if (method === "browsing")
+      return this.browsing.request(validateBrowserTabRequest(args.request));
     if (method === "browser") {
       if (args.action === "state") return this.browser.state();
       if (args.action === "inspect" || args.action === "finish") {
@@ -181,7 +187,7 @@ export class DesktopHost {
     if (method === "handshake")
       return {
         version: desktopProtocolVersion,
-        capabilities: ["browser-preview-v1"],
+        capabilities: ["browser-preview-v1", "browser-tabs-v1"],
         state: await readTransferredState(this.statePath),
       };
     if (method === "diagnostic") {
@@ -217,6 +223,7 @@ export class DesktopHost {
               args.mode as ConnectionMode | null,
             );
             this.client = new CoreClient(info.endpoint);
+            this.browsing.protectService(info.endpoint);
             await this.browser
               .attach(
                 this.client,
@@ -454,6 +461,7 @@ export class DesktopHost {
       });
   }
   async shutdown() {
+    await this.browsing.shutdown();
     await this.browser.shutdown();
     this.closing = true;
     this.menus.closeAll();

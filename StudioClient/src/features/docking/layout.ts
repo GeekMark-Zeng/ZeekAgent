@@ -2,6 +2,10 @@ import type { DockviewApi, SerializedDockview } from "dockview-react";
 import type { IconName } from "../../ui";
 import { restoreDockLayout } from "./layout-serialization";
 import { fixSessionGroup } from "./fixed-session";
+import {
+  isBrowserTabId,
+  type BrowserTabId,
+} from "../../../desktop/browser/tab-contract";
 
 export const panelTitles = {
   conversation: "Main session",
@@ -11,18 +15,36 @@ export const panelTitles = {
   processes: "Processes",
   checkpoints: "Checkpoints",
   browser: "Browser",
+  verification: "Verification preview",
 } as const;
-export type PanelId = keyof typeof panelTitles;
-export const panelIcons: Record<PanelId, IconName> = {
+export type PanelKind = keyof typeof panelTitles;
+export type PanelId = PanelKind | BrowserTabId;
+export const panelIcons: Record<PanelKind, IconName> = {
   conversation: "chat",
   changes: "diff",
-  browser: "files",
+  browser: "globe",
+  verification: "browser",
   context: "files",
   trace: "activity",
   processes: "cpu",
   checkpoints: "history",
 };
-export const panelIds = Object.keys(panelTitles) as PanelId[];
+export const panelIds = Object.keys(panelTitles) as PanelKind[];
+export function panelKind(id: string): PanelKind | undefined {
+  return isBrowserTabId(id)
+    ? "browser"
+    : Object.hasOwn(panelTitles, id)
+      ? (id as PanelKind)
+      : undefined;
+}
+export function panelTitle(id: string, t: (value: string) => string) {
+  const kind = panelKind(id);
+  return kind === "browser"
+    ? t("New browser tab")
+    : kind
+      ? t(panelTitles[kind])
+      : "";
+}
 export const layoutStorageKey = "zeek-studio-dock-layout";
 type Translate = (value: string) => string;
 export interface PersistedDockLayout {
@@ -34,11 +56,13 @@ export interface PersistedDockLayout {
 export function addPanel(api: DockviewApi, id: PanelId, t: Translate) {
   const existing = api.getPanel(id);
   if (existing) return existing;
+  const browsers = api.panels.filter((panel) => isBrowserTabId(panel.id));
+  if (isBrowserTabId(id) && browsers.length >= 32) return browsers[0];
   const inspector = api.panels.find((panel) => panel.id !== "conversation");
   return api.addPanel({
     id,
     component: "studio",
-    title: t(panelTitles[id]),
+    title: panelTitle(id, t),
     renderer: "always",
     minimumWidth: id === "conversation" ? 440 : 0,
     minimumHeight: 0,
@@ -49,6 +73,22 @@ export function addPanel(api: DockviewApi, id: PanelId, t: Translate) {
           ? { referencePanel: "conversation", direction: "right" }
           : undefined,
   });
+}
+
+export function addBrowserTab(
+  api: DockviewApi,
+  t: Translate,
+  id: BrowserTabId = `browser:${crypto.randomUUID()}`,
+) {
+  const reference =
+    api.activePanel && panelKind(api.activePanel.id) === "browser"
+      ? api.activePanel
+      : api.getPanel("browser");
+  const panel = addPanel(api, id, t);
+  if (panel.id === id && reference?.id !== id)
+    panel.api.moveTo({ group: reference?.group || panel.group, index: 0 });
+  panel.api.setActive();
+  return panel;
 }
 
 export function defaultLayout(
@@ -63,6 +103,7 @@ export function defaultLayout(
     "processes",
     "checkpoints",
     "browser",
+    "verification",
   ] as const) {
     addPanel(api, id, t).api.moveTo({ group: api.getPanel("changes")!.group });
   }
@@ -126,18 +167,22 @@ export function decodeLayout(raw: string | null): SerializedDockview | null {
       saved.version === 2 &&
       (!Array.isArray(saved.openPanels) ||
         !saved.openPanels.includes("conversation") ||
+        saved.openPanels.length > panelIds.length + 31 ||
+        saved.openPanels.filter(isBrowserTabId).length > 32 ||
         saved.openPanels.some(
-          (id: unknown) => !panelIds.includes(id as PanelId),
+          (id: unknown) => typeof id !== "string" || !panelKind(id),
         ) ||
         new Set(saved.openPanels).size !== saved.openPanels.length ||
         (saved.activeInspector !== undefined &&
-          !panelIds.includes(saved.activeInspector)))
+          (typeof saved.activeInspector !== "string" ||
+            !panelKind(saved.activeInspector))))
     )
       return null;
     const ids = Object.keys(layout.panels);
     if (
-      ids.length > panelIds.length ||
-      ids.some((id) => !panelIds.includes(id as PanelId))
+      ids.length > panelIds.length + 31 ||
+      ids.filter(isBrowserTabId).length > 32 ||
+      ids.some((id) => !panelKind(id))
     )
       return null;
     // Persist layout only. Service data, component parameters and external windows are never restored.
@@ -182,7 +227,8 @@ export function restoreLayout(
   }
   if (!api.getPanel("conversation")) restoreDockLayout(api, fallback);
   for (const panel of api.panels)
-    panel.api.setTitle(t(panelTitles[panel.id as PanelId]));
+    if (panelKind(panel.id) !== "browser" || !panel.api.title)
+      panel.api.setTitle(panelTitle(panel.id, t));
 }
 
 export function saveLayout(
@@ -190,14 +236,23 @@ export function saveLayout(
   state?: PersistedDockLayout,
 ): boolean {
   try {
+    const persisted = state || {
+      layout: api.toJSON(),
+      openPanels: api.panels.map((panel) => panel.id as PanelId),
+    };
+    const layout = structuredClone(persisted.layout);
+    for (const [id, panel] of Object.entries(layout.panels)) {
+      if (isBrowserTabId(id)) {
+        delete panel.title;
+        delete panel.params;
+      }
+    }
     localStorage.setItem(
       layoutStorageKey,
       JSON.stringify({
         version: 2,
-        ...(state || {
-          layout: api.toJSON(),
-          openPanels: api.panels.map((panel) => panel.id),
-        }),
+        ...persisted,
+        layout,
       }),
     );
     return true;

@@ -14,6 +14,7 @@ import type { DockviewApi } from "dockview-react";
 import { DockLayout } from "../src/features/docking/DockLayout";
 import {
   decodeLayout,
+  addBrowserTab,
   layoutStorageKey,
   movePanel,
   panelIds,
@@ -49,6 +50,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  delete window.zeekDesktop;
   style.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -145,6 +147,7 @@ function mount() {
           conversation: <Draft />,
           changes: <p>Changes content</p>,
           browser: <p>Browser content</p>,
+          verification: <p>Verification content</p>,
           context: <p>Context content</p>,
           trace: <p>Trace content</p>,
           processes: <p>Processes content</p>,
@@ -156,6 +159,68 @@ function mount() {
   act(() => controller.current!.layout(1100, 750));
   return { ...result, api: controller.current! };
 }
+
+it("restores multiple browser tabs without persisting browsing addresses or merging into the main session", () => {
+  const first = mount();
+  const id = "browser:00000000-0000-4000-8000-000000000001";
+  act(() => {
+    addBrowserTab(first.api, (value) => value, id);
+    first.api
+      .getPanel(id)!
+      .api.setTitle("Private https://private.example/token");
+    saveLayout(first.api);
+  });
+  expect(localStorage.getItem(layoutStorageKey)).not.toContain(
+    "private.example",
+  );
+  first.unmount();
+  const { api } = mount();
+  expect(api.getPanel(id)).toBeTruthy();
+  expect(api.getPanel(id)!.group).not.toBe(api.getPanel("conversation")!.group);
+  act(() => api.layout(760, 600));
+  act(() => api.layout(1100, 750));
+  expect(api.getPanel(id)).toBeTruthy();
+});
+
+it("closes only the removed browser page and keeps other tabs during responsive restoration", async () => {
+  const request = vi.fn().mockResolvedValue({ tabs: [] });
+  window.zeekDesktop = {
+    browsing: { request, onOpened: () => () => {} },
+  } as never;
+  const { api } = mount();
+  const id = "browser:00000000-0000-4000-8000-000000000002";
+  act(() => addBrowserTab(api, (value) => value, id));
+  act(() => api.getPanel(id)!.api.close());
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith({ action: "close", id }),
+  );
+  expect(
+    request.mock.calls.filter(([value]) => value.action === "close"),
+  ).toHaveLength(1);
+  expect(api.getPanel("browser")).toBeTruthy();
+  expect(api.getPanel("verification")).toBeTruthy();
+});
+
+it("keeps repeated new-tab requests within the browser resource boundary", () => {
+  const { api } = mount();
+  act(() => {
+    for (let index = 0; index < 33; index++)
+      addBrowserTab(api, (value) => value);
+    saveLayout(api);
+  });
+  expect(
+    api.panels.filter((panel) => panel.id.startsWith("browser")),
+  ).toHaveLength(32);
+  expect(decodeLayout(localStorage.getItem(layoutStorageKey))).toBeTruthy();
+});
+
+it("places a newly active browser tab at the leading edge instead of behind overflowing tool tabs", () => {
+  const { api } = mount();
+  const id = "browser:00000000-0000-4000-8000-000000000003";
+  act(() => addBrowserTab(api, (value) => value, id));
+  expect(api.getPanel(id)!.group.panels[0].id).toBe(id);
+  expect(api.getPanel(id)!.group.activePanel?.id).toBe(id);
+});
 
 it("keeps the main session as a fixed heading without tab or panel actions", async () => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
@@ -418,7 +483,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   );
   expect(
     api.getPanel("changes")!.group.panels.map((panel) => panel.id),
-  ).toEqual(["changes", "processes", "checkpoints", "browser"]);
+  ).toEqual(["changes", "processes", "checkpoints", "browser", "verification"]);
   expect(api.getPanel("trace")!.api.width).toBeCloseTo(230, -1);
   expect(api.getPanel("context")!.api.location.type).toBe("floating");
   await waitFor(() =>
@@ -432,7 +497,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   expect(restored.getPanel("context")!.api.location.type).toBe("floating");
   expect(
     restored.getPanel("changes")!.group.panels.map((panel) => panel.id),
-  ).toEqual(["changes", "processes", "checkpoints", "browser"]);
+  ).toEqual(["changes", "processes", "checkpoints", "browser", "verification"]);
   const structure = (value: unknown) =>
     JSON.parse(
       JSON.stringify(value, (key, item) => (key === "size" ? undefined : item)),
@@ -536,7 +601,7 @@ it("recovers from broken saved layouts and refuses unknown panels and external w
     JSON.stringify({ ...saved, layout: { ...saved.layout, grid: {} } }),
   );
   const restored = mount().api;
-  expect(restored.panels).toHaveLength(7);
+  expect(restored.panels).toHaveLength(panelIds.length);
   expect(restored.getPanel("conversation")!.api.isVisible).toBe(true);
   const write = vi
     .spyOn(Storage.prototype, "setItem")

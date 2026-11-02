@@ -33,7 +33,7 @@ flowchart LR
 | `StudioClient/desktop/ipc` | 主 frame/来源鉴权、参数校验、请求生命周期和背压 |
 | `StudioClient/desktop/transport` | 共享契约、HTTP、SSE、multipart、原子下载 |
 | `StudioClient/desktop/service` | 固定资源路径、内置服务拥有关系、SDK 入口 |
-| `StudioClient/desktop/browser` | 所属 Chromium 页面、独立 Session、受限 CDP、输入屏障、预览与后台／人工检查 |
+| `StudioClient/desktop/browser` | 验证宿主与独立的用户浏览标签管理；各自 Session，受限 CDP／输入屏障只用于验证，用户地址栏不接入验证执行 |
 | `StudioClient/desktop/shared` | bridge 类型及偏好白名单 |
 | `StudioClient/sidecar` | 桌面专属 Python 启动监督与进程诊断；不是服务业务层 |
 | `StudioClient/src/bridge` | 保持 React 业务调用接口，接入新 bridge |
@@ -80,7 +80,7 @@ HTTP 只连接回环 origin，不经过代理或跟随重定向。保留 5 秒�
 
 ## 数据与构建
 
-开发/正式服务数据继续分别使用 `%LOCALAPPDATA%\dev.zeekagent.studio\core-dev` 与 `core`；连接文件仍在 `%APPDATA%\dev.zeekagent.studio\connection.json`。新的 Chromium 本地状态使用 `electron-dev` / `electron`，不与旧 WebView 存储混写。
+开发/正式服务数据继续分别使用 `%LOCALAPPDATA%\dev.zeekagent.studio\core-dev` 与 `core`；连接文件仍在 `%APPDATA%\dev.zeekagent.studio\connection.json`。Studio 的 Chromium 本地状态使用 `electron-dev` / `electron`，不与旧 WebView 存储混写。普通[浏览器标签](browser-tabs.md)共用独立的非持久用户 Session，应用退出后清空；验证继续逐场景使用空 Session。
 
 旧偏好导入只接受外观、主题、布局、工作流草稿和后台任务观察白名单，校验格式、大小与 SHA-256，冲突时保留已有值；同一导入身份只执行一次，失败回滚。它不复制 Provider 密钥或数据库。
 

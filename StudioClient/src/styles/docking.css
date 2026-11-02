@@ -102,6 +102,10 @@
   flex-shrink: 0;
   color: var(--muted);
 }
+.studio-dock-tab[data-dock-tab^="browser"] {
+  width: 200px;
+  max-width: 200px;
+}
 .dv-active-tab .studio-dock-tab-icon {
   color: inherit;
 }

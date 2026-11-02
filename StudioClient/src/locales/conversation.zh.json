@@ -276,5 +276,16 @@
   "Waiting for step boundary": "\u7b49\u5f85\u5f53\u524d\u6b65\u9aa4\u7ed3\u675f",
   "Inspect manually": "\u624b\u52a8\u68c0\u67e5",
   "Manual inspection \u00b7 fresh verification will be required": "\u624b\u52a8\u68c0\u67e5\u4e2d \u00b7 \u7ed3\u675f\u540e\u9700\u8981\u91cd\u65b0\u81ea\u52a8\u9a8c\u8bc1",
-  "Original viewport \u00b7 scroll to view": "\u539f\u59cb\u89c6\u53e3 \u00b7 \u53ef\u6eda\u52a8\u67e5\u770b"
+  "Original viewport \u00b7 scroll to view": "\u539f\u59cb\u89c6\u53e3 \u00b7 \u53ef\u6eda\u52a8\u67e5\u770b",
+  "Verification preview": "\u9a8c\u8bc1\u9884\u89c8",
+  "New browser tab": "\u65b0\u5efa\u6d4f\u89c8\u5668\u6807\u7b7e\u9875",
+  "Browser tab": "\u6d4f\u89c8\u5668\u6807\u7b7e\u9875",
+  "Browser address": "\u7f51\u9875\u5730\u5740",
+  "Enter a website address": "\u8f93\u5165\u7f51\u9875\u5730\u5740",
+  "Enter an address to browse the web.": "\u5728\u5730\u5740\u680f\u8f93\u5165\u7f51\u5740\uff0c\u5f00\u59cb\u6d4f\u89c8\u3002",
+  "Desktop browser is unavailable.": "\u5f53\u524d\u73af\u5883\u4e0d\u652f\u6301\u5185\u7f6e\u6d4f\u89c8\u5668\u3002",
+  "Forward": "\u524d\u8fdb",
+  "Stop loading": "\u505c\u6b62\u52a0\u8f7d",
+  "Reload page": "\u5237\u65b0\u7f51\u9875",
+  "Loading page": "\u6b63\u5728\u52a0\u8f7d\u7f51\u9875"
 }

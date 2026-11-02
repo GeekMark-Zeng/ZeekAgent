@@ -8,7 +8,8 @@ import { inspectorBreakpoint } from "../../layout/layout-breakpoints";
 import { restoreDockLayout } from "./layout-serialization";
 import {
   addPanel,
-  panelTitles,
+  panelTitle,
+  panelKind,
   type PanelId,
   type PersistedDockLayout,
 } from "./layout";
@@ -129,7 +130,8 @@ export class ResponsiveInspector {
           if (!ids.includes(panel.id as PanelId)) panel.api.close();
         for (const id of ids) addPanel(this.api, id, this.translate);
         for (const panel of this.api.panels)
-          panel.api.setTitle(this.translate(panelTitles[panel.id as PanelId]));
+          if (panelKind(panel.id) !== "browser" || !panel.api.title)
+            panel.api.setTitle(panelTitle(panel.id, this.translate));
         this.api.getPanel(this.selected)?.api.setActive();
         this.api.updateOptions({ disableDnd: false });
       }
@@ -231,7 +233,8 @@ export class ResponsiveInspector {
       this.height || this.api.height,
     );
     for (const panel of this.api.panels)
-      panel.api.setTitle(this.translate(panelTitles[panel.id as PanelId]));
+      if (panelKind(panel.id) !== "browser" || !panel.api.title)
+        panel.api.setTitle(panelTitle(panel.id, this.translate));
     this.api.updateOptions({ disableDnd: false });
     this.applying = false;
     this.sync();

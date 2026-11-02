@@ -29,6 +29,8 @@ import {
   FolderOpen,
   GitDiff,
   Files,
+  GlobeSimple,
+  Browsers,
   GitBranch,
   Robot,
   PuzzlePiece,
@@ -151,6 +153,8 @@ export const resourceGlyphs = {
   catalog: BookOpen,
   jobs: Briefcase,
   layout: Layout,
+  browserPages: GlobeSimple,
+  browserVerification: Browsers,
 } as const;
 
 export const actionGlyphs = {

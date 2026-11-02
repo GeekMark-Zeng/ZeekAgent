@@ -7,7 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { BrowserPanel } from "../src/features/browser/BrowserPanel";
+import { VerificationBrowserPanel } from "../src/features/browser/VerificationBrowserPanel";
 import { PreferencesProvider } from "../src/preferences";
 
 afterEach(() => {
@@ -74,7 +74,7 @@ it("hides native preview while docking or showing a modal and restores only the 
   render(
     <PreferencesProvider>
       <button className="dv-tab">Dock header</button>
-      <BrowserPanel sessionId="s1" />
+      <VerificationBrowserPanel sessionId="s1" />
     </PreferencesProvider>,
   );
   await waitFor(() =>

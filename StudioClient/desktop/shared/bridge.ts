@@ -8,6 +8,11 @@ import type { RuntimeRequest } from "../service/provider-runtime";
 import type { Subscription } from "../transport/sse";
 import type { DesktopMenus } from "./menus";
 import type { BrowserDisplay, BrowserState } from "../browser/contract";
+import type {
+  BrowserTabId,
+  BrowserTabRequest,
+  BrowserTabsState,
+} from "../browser/tab-contract";
 export const desktopProtocolVersion = 1;
 export type TerminalEvent = Extract<
   BridgeEvent,
@@ -29,6 +34,11 @@ export interface DesktopWindow {
   onResized(callback: () => void): Promise<() => void>;
 }
 export interface DesktopBridge {
+  readonly browsing?: {
+    request(request: BrowserTabRequest): Promise<BrowserTabsState>;
+    onChanged(callback: (state: BrowserTabsState) => void): () => void;
+    onOpened(callback: (id: BrowserTabId) => void): () => void;
+  };
   readonly browser?: {
     state(): Promise<BrowserState>;
     display(request: BrowserDisplay): Promise<void>;

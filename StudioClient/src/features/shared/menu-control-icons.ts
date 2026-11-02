@@ -1,5 +1,5 @@
 import type { MenuIcon } from "./MenuGlyph";
-import type { PanelId } from "../docking/layout";
+import { panelKind, type PanelId, type PanelKind } from "../docking/layout";
 import type { ResourceMenuIcon } from "./MenuGlyph";
 
 export const menuControlIcons = {
@@ -24,10 +24,11 @@ export const dockDirectionIcons = {
   bottom: menuControlIcons.dockBottom,
 } as const;
 
-const panelResources: Record<PanelId, ResourceMenuIcon["resource"]> = {
+const panelResources: Record<PanelKind, ResourceMenuIcon["resource"]> = {
   conversation: "sessions",
   changes: "changeSets",
-  browser: "processes",
+  browser: "browserPages",
+  verification: "browserVerification",
   context: "sessionContext",
   trace: "events",
   processes: "processes",
@@ -35,5 +36,5 @@ const panelResources: Record<PanelId, ResourceMenuIcon["resource"]> = {
 };
 
 export function mergePanelIcon(panel: PanelId): ResourceMenuIcon {
-  return { resource: panelResources[panel], action: "merge" };
+  return { resource: panelResources[panelKind(panel)!], action: "merge" };
 }

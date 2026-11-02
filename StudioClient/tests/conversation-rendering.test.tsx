@@ -147,6 +147,6 @@ it("animates tool argument preparation before a dispatch event exists", () => {
   expect(
     screen
       .getByRole("button", { name: "Read file \u00b7 Preparing" })
-      .querySelector(".activity-indicator"),
+      .querySelector(".activity-loading"),
   ).toBeTruthy();
 });

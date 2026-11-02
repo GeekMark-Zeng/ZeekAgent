@@ -10,6 +10,19 @@ import {
 import type { BridgeEvent } from "../../src/bridge/protocol";
 import type { Delivery } from "../ipc/delivery";
 import type { BrowserState } from "../browser/contract";
+import {
+  isBrowserTabId,
+  type BrowserTabId,
+  type BrowserTabsState,
+} from "../browser/tab-contract";
+const browsingListeners = new Set<(state: BrowserTabsState) => void>();
+const browsingOpened = new Set<(id: BrowserTabId) => void>();
+ipcRenderer.on("studio:browsing-state", (_event, state: BrowserTabsState) => {
+  for (const listener of browsingListeners) listener(state);
+});
+ipcRenderer.on("studio:browsing-opened", (_event, id: unknown) => {
+  if (isBrowserTabId(id)) for (const listener of browsingOpened) listener(id);
+});
 const browserListeners = new Set<(state: BrowserState) => void>();
 ipcRenderer.on("studio:browser-state", (_event, state: BrowserState) => {
   for (const listener of browserListeners) listener(state);
@@ -96,6 +109,21 @@ ipcRenderer.on("studio:resized", () => {
   for (const callback of resized) callback();
 });
 const bridge: DesktopBridge = {
+  browsing: {
+    request: (request) => call("browsing", crypto.randomUUID(), { request }),
+    onChanged: (callback) => {
+      browsingListeners.add(callback);
+      return () => {
+        browsingListeners.delete(callback);
+      };
+    },
+    onOpened: (callback) => {
+      browsingOpened.add(callback);
+      return () => {
+        browsingOpened.delete(callback);
+      };
+    },
+  },
   browser: {
     state: () => call("browser", crypto.randomUUID(), { action: "state" }),
     display: (request) =>

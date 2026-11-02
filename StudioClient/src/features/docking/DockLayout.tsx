@@ -10,6 +10,7 @@ import {
 import {
   DockviewReact,
   type DockviewApi,
+  type DockviewPanelApi,
   type DockviewReadyEvent,
   type IDockviewPanelProps,
   type IDockviewPanelHeaderProps,
@@ -37,16 +38,24 @@ import {
   panelTitles,
   panelIcons,
   panelIds,
+  panelKind,
+  panelTitle,
+  addBrowserTab,
   defaultLayout,
   restoreLayout,
   saveLayout,
   showPanel,
   movePanel,
   type PanelId,
+  type PanelKind,
   type DockDestination,
 } from "./layout";
+import { isBrowserTabId } from "../../../desktop/browser/tab-contract";
 
-const ContentContext = createContext<Partial<Record<PanelId, ReactNode>>>({});
+type PanelContent = ReactNode | ((api: DockviewPanelApi) => ReactNode);
+const ContentContext = createContext<Partial<Record<PanelKind, PanelContent>>>(
+  {},
+);
 const InspectorContext = createContext({ transient: false, close: () => {} });
 const SessionHeaderContext = createContext<ReactNode>(null);
 function Panel({ api }: IDockviewPanelProps) {
@@ -54,6 +63,7 @@ function Panel({ api }: IDockviewPanelProps) {
   const header = useContext(SessionHeaderContext);
   const t = useTranslation();
   const [visible, setVisible] = useState(api.isVisible);
+  const entry = content[panelKind(api.id)!];
   useEffect(() => {
     setVisible(api.isVisible);
     const listener = api.onDidVisibilityChange((event) =>
@@ -69,7 +79,7 @@ function Panel({ api }: IDockviewPanelProps) {
             {header || <h2>{t("Main session")}</h2>}
           </header>
         )}
-        {content[api.id as PanelId]}
+        {typeof entry === "function" ? entry(api) : entry}
       </div>
     </PanelVisibility.Provider>
   );
@@ -87,8 +97,19 @@ const theme = {
 function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
   const t = useTranslation();
   const { transient } = useContext(InspectorContext);
+  const [customTitle, setCustomTitle] = useState(api.title);
+  useEffect(() => {
+    setCustomTitle(api.title);
+    const listener = api.onDidTitleChange((event) =>
+      setCustomTitle(event.title),
+    );
+    return () => listener.dispose();
+  }, [api]);
   if (api.id === "conversation") return null;
-  const title = t(panelTitles[api.id as PanelId]);
+  const title =
+    panelKind(api.id) === "browser"
+      ? customTitle || panelTitle(api.id, t)
+      : panelTitle(api.id, t);
   return (
     <div
       className="studio-dock-tab"
@@ -106,7 +127,7 @@ function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
       }}
     >
       <Glyph
-        name={panelIcons[api.id as PanelId]}
+        name={panelIcons[panelKind(api.id)!]}
         size={16}
         className="studio-dock-tab-icon"
       />
@@ -189,7 +210,7 @@ function HeaderActions({
             )
             .map((target) => ({
               value: `merge:${target.id}`,
-              label: `${t("Merge with")}: ${target.panels.map((panel) => t(panelTitles[panel.id as PanelId])).join(" / ")}`,
+              label: `${t("Merge with")}: ${target.panels.map((panel) => panel.api.title || panelTitle(panel.id, t)).join(" / ")}`,
               icon: mergePanelIcon(target.panels[0].id as PanelId),
             })),
           {
@@ -226,7 +247,7 @@ export function DockLayout({
   controller,
   sessionHeader,
 }: {
-  panels: Record<PanelId, ReactNode>;
+  panels: Record<PanelKind, PanelContent>;
   toolbar: ReactNode;
   controller: RefObject<DockviewApi | null>;
   sessionHeader?: ReactNode;
@@ -263,9 +284,25 @@ export function DockLayout({
       saveLayout(next, sidebar.persistence());
     };
     const listener = next.onDidLayoutChange(save);
+    const removed = next.onDidRemovePanel((panel) => {
+      if (!isBrowserTabId(panel.id)) return;
+      const id = panel.id;
+      // Responsive restoration may briefly detach a panel before reusing it.
+      queueMicrotask(() => {
+        if (!next.getPanel(id))
+          void window.zeekDesktop?.browsing
+            ?.request({ action: "close", id })
+            .catch(() => {});
+      });
+    });
+    const opened = window.zeekDesktop?.browsing?.onOpened((id) => {
+      addBrowserTab(next, translator.current, id);
+    });
     window.addEventListener("pagehide", save);
     cleanup.current = () => {
       listener.dispose();
+      removed.dispose();
+      opened?.();
       releaseSession();
       sidebar.dispose();
       window.removeEventListener("pagehide", save);
@@ -277,7 +314,8 @@ export function DockLayout({
   useEffect(() => () => cleanup.current(), []);
   useEffect(() => {
     for (const panel of api?.panels || [])
-      panel.api.setTitle(t(panelTitles[panel.id as PanelId]));
+      if (panelKind(panel.id) !== "browser")
+        panel.api.setTitle(panelTitle(panel.id, t));
   }, [api, preferences.language]);
   useEffect(() => {
     if (!inspector.compact || !inspector.open) return;

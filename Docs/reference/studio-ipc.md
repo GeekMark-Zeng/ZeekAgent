@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-26
+reviewed: 2026-11-02
 ---
 
 # Studio 桌面桥接协议
@@ -11,7 +11,7 @@ reviewed: 2026-10-26
 
 | 方法 | 语义 |
 |---|---|
-| `handshake` | 校验宿主/preload 版本；返回可选能力 `browser-preview-v1` 及已验证的偏好白名单导入 |
+| `handshake` | 校验宿主/preload 版本；返回可选能力 `browser-preview-v1`、`browser-tabs-v1` 及已验证的偏好白名单导入 |
 | `serviceRequest` | 按生成的 operation ID 请求服务，返回真实 HTTP 终态 |
 | `configure` | 选择 managed/external 回环连接并等待内置服务就绪 |
 | `providerRuntime` | 目录内 SDK inspect/install，保留拥有关系、超时与取消 |
@@ -24,6 +24,7 @@ reviewed: 2026-10-26
 | `diagnostic` | 受限前端异常类别与栈，宿主脱敏落盘 |
 | `window` | 最小化、最大化/还原、关闭、状态及尺寸事件 |
 | `browser` | `state`／`onChanged` 读取所属执行状态；`display` 接收会话、执行 ID、窗口内 DIP 矩形与滚动偏移；`inspect` 请求步骤边界后的人工检查或结束检查 |
+| `browsing` | 用户网页的 state／create／navigate／back／forward／reload／stop／display／close，状态订阅和受控新标签事件；只接受用户标签 ID 与已准入 HTTP(S) 地址 |
 
 普通请求保留 UUID `request_id`。结果类型仍包括 `response`、`connection`、`selection`、`file_saved`、`error`；错误保留 code/message/retryable/status/request_id/details。HTTP status、ETag、Location、Retry-After、二进制 base64 和 204 语义不变。
 
@@ -55,6 +56,8 @@ SDK 操作只接受内置 catalog 的 integration ID、inspect/install 和代理
 
 ## 浏览器宿主边界
 
-浏览器能力是版本 1 的可选、增量具名接口，不向 renderer 暴露原始 CDP、URL 导航、页面脚本或主机路径。主 frame／来源鉴权不变；宿主再核对 session 与 execution 归属、矩形和偏移范围，不能用其他会话的 ID 展示或接管页面。前后台切换不创建页面或改变测试视口；原生输入屏障在自动验证期间保持独占，人工检查会使该场景的自动证明失效。
+浏览器能力是版本 1 的可选、增量具名接口。`browser` 只用于验证预览，不向 renderer 暴露 CDP、URL 导航、页面脚本或主机路径；主 frame／来源鉴权不变，宿主核对 session 与 execution 归属、矩形和偏移范围，不能用其他会话的 ID 展示或接管页面。前后台切换不创建页面或改变测试视口；原生输入屏障在自动验证期间保持独占，人工检查会使该场景的自动证明失效。
+
+独立的 `browsing` 允许可信 Studio 用户界面导航普通标签页。`browser`／`browser:<UUID>` 身份与验证执行 ID 不互通，网页没有 preload／IPC／Node 权限，不共享 Studio 或验证 Session。请求、页面跳转、重定向和弹窗经过 HTTP(S) 与服务地址准入，拒绝主机文件和系统协议。状态和新标签事件不进入智能体轨迹、回执或检查点；完整语义见[浏览器标签页](../implementation/studio-client/browser-tabs.md)。
 
 Electron 主进程与内建服务之间另有配对 HTTP／SSE 通道。密钥经私有 stdin 下发、epoch 约束连接，接口不进入 `operations.json` 或模型工具目录，Origin 请求拒绝。该通道只接受服务分配的固定场景与资源租约；结果以相同身份有限重发，页面动作不自动重发。独立外部服务当前不能调用此桌面能力。实际安全配置、WebKit 与恢复语义见[浏览器实现](../implementation/core-service/browser-sdk.md)。

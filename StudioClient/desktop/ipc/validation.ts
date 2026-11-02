@@ -2,6 +2,7 @@ import { desktopProtocolVersion, type IpcCall } from "../shared/bridge";
 import { failure } from "../transport/errors";
 import { validateIdentity } from "../transport/contract";
 import { validateMenuRequest } from "./menu-validation";
+import { validateBrowserTabRequest } from "../browser/tab-contract";
 const methods: Record<string, readonly string[]> = {
   handshake: [],
   service: ["request"],
@@ -15,6 +16,7 @@ const methods: Record<string, readonly string[]> = {
   window: ["action"],
   menu: ["request"],
   browser: ["action", "request"],
+  browsing: ["request"],
 };
 export function validateCall(value: unknown): IpcCall {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -86,6 +88,7 @@ export function validateCall(value: unknown): IpcCall {
   }
   if (call.method === "external") string("url", 8192);
   if (call.method === "menu") validateMenuRequest(call.args.request);
+  if (call.method === "browsing") validateBrowserTabRequest(call.args.request);
   if (
     call.method === "browser" &&
     !["state", "display", "inspect", "finish"].includes(
