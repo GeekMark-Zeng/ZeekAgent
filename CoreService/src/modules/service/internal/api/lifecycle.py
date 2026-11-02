@@ -15,7 +15,15 @@ class LifecycleGateMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         # Event subscriptions are indefinitely long; their records are filtered on every read.
-        if scope["type"] != "http" or scope.get("path") == "/api/v1/events":
+        if (
+            scope["type"] != "http"
+            or scope.get("path") == "/api/v1/events"
+            or (
+                scope.get("method") == "GET"
+                and str(scope.get("path", "")).startswith("/api/v1/browser-hosts/")
+                and str(scope.get("path", "")).endswith("/events")
+            )
+        ):
             await self.app(scope, receive, send)
             return
         path = scope.get("path", "").rstrip("/")

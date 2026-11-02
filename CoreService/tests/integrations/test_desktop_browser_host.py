@@ -1,0 +1,287 @@
+"""Paired browser providers cannot replay or cross execution boundaries."""
+
+import asyncio
+
+import pytest
+
+from zeekagent.domain.errors import ServiceError
+from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import (
+    SDK_VERSION,
+    shared_assets_digest,
+)
+from zeekagent.modules.capabilities.browser.api.desktop_host import DesktopBrowserHost
+
+
+def paired():
+    host = DesktopBrowserHost("private")
+    epoch = host.register(
+        dict(
+            protocol=1,
+            sdk=SDK_VERSION,
+            electron="45",
+            chromium="156",
+            assets=shared_assets_digest(),
+        )
+    )
+    return host, epoch
+
+
+def test_unpaired_provider_cannot_authenticate():
+    with pytest.raises(PermissionError):
+        DesktopBrowserHost().authenticate("private")
+
+
+def test_wrong_pairing_secret_is_rejected():
+    with pytest.raises(PermissionError):
+        DesktopBrowserHost("private").authenticate("different")
+
+
+def test_claim_cannot_replay_an_execution(tmp_path):
+    host, epoch = paired()
+    job = host.submit(tmp_path, {}, {"operation_id": "owned"})
+    assert host.claim(job.id, epoch)["owner"]["operation_id"] == "owned"
+    with pytest.raises(ValueError, match="already claimed"):
+        host.claim(job.id, epoch)
+    with pytest.raises(PermissionError):
+        host.claim(job.id, "other")
+
+
+@pytest.mark.asyncio
+async def test_duplicate_report_returns_saved_acknowledgement_without_executing_again(tmp_path):
+    host, epoch = paired()
+    job = host.submit(tmp_path, {}, {})
+    host.claim(job.id, epoch)
+    report = {"sequence": 1, "kind": "intent", "payload": {"index": 0}}
+    first = asyncio.create_task(host.report(job.id, epoch, report))
+    received, reply = await asyncio.wait_for(job.reports.get(), 2)
+    assert received == report
+    reply.set_result({"continue": True})
+    assert await first == await host.report(job.id, epoch, report) == {"continue": True}
+    assert job.reports.empty()
+    with pytest.raises(ValueError, match="different data"):
+        await host.report(job.id, epoch, {**report, "kind": "done"})
+
+
+@pytest.mark.asyncio
+async def test_snapshot_resource_cannot_escape_its_execution(tmp_path):
+    host, epoch = paired()
+    (tmp_path / "index.html").write_text("owned")
+    job = host.submit(tmp_path, {}, {})
+    host.claim(job.id, epoch)
+    assert await host.resource(job.id, epoch, "index.html") == b"owned"
+    with pytest.raises((ValueError, PermissionError, ServiceError)):
+        await host.resource(job.id, epoch, "../outside")
+    host.close(job)
+    with pytest.raises(PermissionError):
+        await host.resource(job.id, epoch, "index.html")
+
+
+@pytest.mark.asyncio
+async def test_executor_persists_intent_before_grant_and_counts_only_declared_assertions(tmp_path):
+    import json
+
+    from zeekagent.modules.capabilities.browser.api.desktop_executor import DesktopBrowserExecutor
+
+    host, epoch = paired()
+    journal = []
+
+    async def sink(stream, data):
+        journal.append((stream, data))
+
+    scenario = {
+        "engine": "chromium",
+        "entry_path": "index.html",
+        "input_paths": ["index.html"],
+        "calls": [{"tool": "browser_verify_text_visible", "arguments": {"text": "Ready"}}],
+    }
+    executor = DesktopBrowserExecutor(tmp_path, host, lambda: {"operation_id": "owned"}, None)
+    running = asyncio.create_task(
+        executor.run(
+            [json.dumps(scenario)], tmp_path, sink, timeout_seconds=10, max_output_bytes=100000
+        )
+    )
+    event = await asyncio.wait_for(host.events.get(), 2)
+    identifier = event["execution_id"]
+    host.claim(identifier, epoch)
+    await host.report(
+        identifier,
+        epoch,
+        {
+            "sequence": 1,
+            "kind": "ready",
+            "payload": {
+                "security": {
+                    "renderer_sandbox": True,
+                    "node_integration_disabled": True,
+                    "isolated_session": True,
+                }
+            },
+        },
+    )
+    sequence = 1
+    for index, tool in enumerate(("browser_navigate", "browser_verify_text_visible")):
+        sequence += 1
+        ack = await host.report(
+            identifier,
+            epoch,
+            {"sequence": sequence, "kind": "intent", "payload": {"index": index, "tool": tool}},
+        )
+        assert ack["continue"]
+        assert json.loads(journal[-1][1])["kind"] == "intent"
+        sequence += 1
+        await host.report(
+            identifier,
+            epoch,
+            {
+                "sequence": sequence,
+                "kind": "step",
+                "payload": {
+                    "index": index,
+                    "step": {"tool": tool, "status": "success", "files": []},
+                },
+            },
+        )
+    await host.report(identifier, epoch, {"sequence": sequence + 1, "kind": "done", "payload": {}})
+    result = await running
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["assertions"] == 1
+    assert json.loads(result.stdout)["security"]["outer_appcontainer"] is False
+    checkpoints = [json.loads(data) for stream, data in journal if stream == "stderr"]
+    assert [item["step"]["tool"] for item in checkpoints if item["kind"] == "step"] == [
+        "browser_navigate", "browser_verify_text_visible"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_disconnect_after_intent_preserves_journal_without_replaying_the_action(tmp_path):
+    import json
+
+    from zeekagent.modules.capabilities.browser.api.desktop_executor import DesktopBrowserExecutor
+
+    host, epoch = paired()
+    journal = []
+
+    async def sink(stream, data):
+        journal.append((stream, json.loads(data)))
+
+    scenario = {
+        "engine": "chromium",
+        "entry_path": "index.html",
+        "input_paths": ["index.html"],
+        "calls": [],
+    }
+    running = asyncio.create_task(
+        DesktopBrowserExecutor(tmp_path, host, lambda: {}, None).run(
+            [json.dumps(scenario)], tmp_path, sink, timeout_seconds=5, max_output_bytes=100000
+        )
+    )
+    event = await host.events.get()
+    identifier = event["execution_id"]
+    host.claim(identifier, epoch)
+    await host.report(
+        identifier,
+        epoch,
+        {
+            "sequence": 1,
+            "kind": "ready",
+            "payload": {
+                "security": {
+                    "renderer_sandbox": True,
+                    "node_integration_disabled": True,
+                    "isolated_session": True,
+                }
+            },
+        },
+    )
+    await host.report(
+        identifier,
+        epoch,
+        {"sequence": 2, "kind": "intent", "payload": {"index": 0, "tool": "browser_navigate"}},
+    )
+    host.disconnected(epoch)
+    with pytest.raises(OSError, match="reconciliation"):
+        await running
+    assert [entry[1]["kind"] for entry in journal] == ["ready", "intent"]
+    assert not host.jobs
+    with pytest.raises(PermissionError):
+        host.claim(identifier, epoch)
+
+
+@pytest.mark.asyncio
+async def test_insecure_renderer_is_rejected_before_an_action_is_granted(tmp_path):
+    import json
+
+    from zeekagent.modules.capabilities.browser.api.desktop_executor import DesktopBrowserExecutor
+
+    host, epoch = paired()
+    journal = []
+
+    async def sink(stream, data):
+        journal.append((stream, data))
+
+    running = asyncio.create_task(
+        DesktopBrowserExecutor(tmp_path, host, lambda: {}, None).run(
+            [
+                json.dumps(
+                    {
+                        "engine": "chromium",
+                        "entry_path": "index.html",
+                        "input_paths": ["index.html"],
+                        "calls": [],
+                    }
+                )
+            ],
+            tmp_path,
+            sink,
+            timeout_seconds=5,
+            max_output_bytes=100000,
+        )
+    )
+    identifier = (await host.events.get())["execution_id"]
+    host.claim(identifier, epoch)
+    ack = await host.report(
+        identifier,
+        epoch,
+        {
+            "sequence": 1,
+            "kind": "ready",
+            "payload": {
+                "security": {
+                    "renderer_sandbox": False,
+                    "node_integration_disabled": True,
+                    "isolated_session": True,
+                }
+            },
+        },
+    )
+    assert ack == {"continue": False}
+    with pytest.raises(ValueError, match="security profile"):
+        await running
+    assert journal == []
+
+
+@pytest.mark.asyncio
+async def test_host_http_rejects_web_origin_and_missing_pairing_secret():
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+
+    from zeekagent.modules.service.internal.api.browser_hosts import router
+
+    app = FastAPI()
+    app.state.browser_host = DesktopBrowserHost("private")
+    app.include_router(router)
+
+    @app.exception_handler(ServiceError)
+    async def failure(_request, error):
+        from fastapi.responses import JSONResponse
+
+        return JSONResponse({"error": str(error)}, status_code=error.status_code)
+
+    async with AsyncClient(transport=ASGITransport(app), base_url="http://127.0.0.1") as client:
+        for headers in (
+            {},
+            {"x-zeek-browser-key": "different"},
+            {"x-zeek-browser-key": "private", "origin": "https://preview.zeek.invalid"},
+        ):
+            result = await client.post("/api/v1/browser-hosts/register", json={}, headers=headers)
+            assert result.status_code == 403

@@ -15,6 +15,7 @@ from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process, ProcessPage, ProcessSettings, ProcessStop
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.modules.capabilities.browser.api.desktop_host import DesktopBrowserHost
 from zeekagent.modules.capabilities.processes.api.native_process import NativeExecutor, StreamName
 from zeekagent.modules.capabilities.processes.api.process_protocol import ProcessExecutor
 from zeekagent.modules.execution.internal.application.operations import (
@@ -43,11 +44,19 @@ class ActiveProcess:
     task: asyncio.Task[Process]
 
 
+
+
 class ProcessService:
     def __init__(
-        self, database: Database, artifacts: ArtifactService, settings: ProcessSettings
+        self,
+        database: Database,
+        artifacts: ArtifactService,
+        settings: ProcessSettings,
+        *,
+        browser_host: DesktopBrowserHost | None = None,
     ) -> None:
         self.database, self.artifacts, self.settings = database, artifacts, settings
+        self.browser_host = browser_host or DesktopBrowserHost()
         self.operations = OperationService(database, artifacts)
         self.paginator = Paginator(database)
         self.active: dict[str, ActiveProcess] = {}

@@ -26,6 +26,7 @@ from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import (
     ASSERTION_TOOLS,
     browser_arguments,
 )
+from zeekagent.modules.capabilities.browser.api.desktop_executor import DesktopBrowserExecutor
 from zeekagent.modules.execution.api.browser_evidence import project_browser_report
 from zeekagent.modules.execution.api.tool_artifacts import publish_tool_artifact
 from zeekagent.modules.storage.api.artifacts import ArtifactService
@@ -114,7 +115,18 @@ class BrowserValidation(ValidationTools):
                 details={"reason": "browser_entry_unavailable", "entry_path": entry},
             )
 
-    def executor(self, root: Path, data_dir: Path, **options: Any) -> BrowserSdkExecutor:
+    async def environment(self, argv: list[str]) -> str:
+        original = await super().environment(argv)
+        if BrowserScenario.model_validate_json(argv[-1]).engine == "chromium":
+            return content_digest(
+                {
+                    "command_environment": original,
+                    "browser_host": self.service.browser_host.available(),
+                }
+            )
+        return original
+
+    def executor(self, root: Path, data_dir: Path, **options: Any) -> Any:
         call = self.tools.active_call.get()
         service = self.service.artifacts
 
@@ -160,6 +172,26 @@ class BrowserValidation(ValidationTools):
                 "filename": filename,
             }
 
+        if self.browser_request is not None and self.browser_request.engine == "chromium":
+            if self.tools.configuration.execution_mode != "trusted_local":
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "Embedded Chromium requires the admitted trusted-local desktop environment.",
+                    403,
+                )
+
+            def owner() -> dict[str, Any]:
+                if call is None or call.operation is None:
+                    raise RuntimeError("Browser execution has no durable operation owner.")
+                return {
+                    "operation_id": call.operation.id,
+                    "run_id": self.tools.run.id,
+                    "generation": self.tools.run.generation,
+                    "session_id": self.tools.run.session_id,
+                    "invocation_id": self.tools.observer.invocation_id,
+                }
+
+            return DesktopBrowserExecutor(root, self.service.browser_host, owner, publish)
         return BrowserSdkExecutor(root, data_dir, publish=publish, **options)
 
     def action_details(self, arguments: dict[str, Any]) -> dict[str, JsonValue]:

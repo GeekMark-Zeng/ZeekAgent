@@ -225,7 +225,7 @@ class ValidationTools:
 
                 snapshot = await project_validation_snapshot(tools, snapshot, scoped)
         self.check_snapshot(snapshot["manifest"], arguments)
-        environment = await asyncio.to_thread(environment_digest, argv)
+        environment = await self.environment(argv)
         for blocker in await blocked_commands(tools, None):
             if (
                 blocker["arguments"] == arguments
@@ -280,7 +280,7 @@ class ValidationTools:
                     environment,
                 ) from error
             if previous is None:
-                environment = await asyncio.to_thread(environment_digest, argv)
+                environment = await self.environment(argv)
                 _, verification_capture_digest = await PipelineSnapshots(
                     tools
                 ).capture_configuration(copy.workspace_id)
@@ -353,6 +353,9 @@ class ValidationTools:
         finally:
             # ProcessService.wait drains cancellation before releasing immutable input files.
             await asyncio.to_thread(view.close)
+
+    async def environment(self, argv: list[str]) -> str:
+        return await asyncio.to_thread(environment_digest, argv)
 
     def executor(self, root: Path, data_dir: Path, **options: Any) -> Any:
         return WorkspaceExecutor(root, data_dir, **options)

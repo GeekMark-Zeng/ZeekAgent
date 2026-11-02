@@ -1,0 +1,152 @@
+"""A paired desktop provider for immutable, owned browser executions."""
+
+import asyncio
+import hashlib
+import json
+import secrets
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
+    SDK_VERSION,
+    shared_assets_digest,
+)
+from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
+from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
+
+
+@dataclass
+class HostExecution:
+    id: str
+    epoch: str
+    root: Path
+    scenario: dict[str, Any]
+    owner: dict[str, Any]
+    reports: asyncio.Queue[Any] = field(default_factory=lambda: asyncio.Queue(2))
+    replies: dict[int, tuple[str, asyncio.Future[Any]]] = field(default_factory=dict)
+    claimed: bool = False
+    closed: bool = False
+    sequence: int = 0
+
+
+class DesktopBrowserHost:
+    """Transport state is ephemeral; durable effects remain in ProcessService's journal."""
+
+    def __init__(self, secret: str | None = None):
+        self.secret = secret
+        self.epoch = ""
+        self.capability: dict[str, Any] = {}
+        self.jobs: dict[str, HostExecution] = {}
+        self.events: asyncio.Queue[dict[str, Any]] = asyncio.Queue(128)
+
+    def authenticate(self, secret: str | None) -> None:
+        if not self.secret or not secret or not secrets.compare_digest(self.secret, secret):
+            raise PermissionError("Browser host pairing is required.")
+
+    def register(self, capability: dict[str, Any]) -> str:
+        if self.jobs:
+            raise ValueError("An active browser host cannot be replaced.")
+        if (
+            set(capability) != {"protocol", "electron", "chromium", "sdk", "assets"}
+            or capability.get("protocol") != 1
+            or capability.get("sdk") != SDK_VERSION
+            or capability.get("assets") != shared_assets_digest()
+            or not all(
+                isinstance(capability.get(k), str) and capability[k]
+                for k in ("electron", "chromium")
+            )
+        ):
+            raise ValueError("The browser host protocol or packaged assets do not match.")
+        self.epoch = secrets.token_hex(24)
+        self.events = asyncio.Queue(128)
+        self.capability = dict(capability)
+        return self.epoch
+
+    def available(self) -> str:
+        if not self.epoch:
+            raise OSError(
+                "Paired Electron Chromium browser host is unavailable; progress is preserved."
+            )
+        return (
+            "sha256:"
+            + hashlib.sha256(json.dumps(self.capability, sort_keys=True).encode()).hexdigest()
+        )
+
+    def check_epoch(self, epoch: str) -> None:
+        if not self.epoch or not secrets.compare_digest(self.epoch, epoch):
+            raise PermissionError("The browser host epoch is stale.")
+
+    def submit(self, root: Path, scenario: dict[str, Any], owner: dict[str, Any]) -> HostExecution:
+        self.available()
+        job = HostExecution(secrets.token_hex(24), self.epoch, root, scenario, owner)
+        if self.events.full():
+            raise OSError("Browser host dispatch is full; no page was started.")
+        self.events.put_nowait({"kind": "available", "execution_id": job.id, **owner})
+        self.jobs[job.id] = job
+        return job
+
+    def get(self, identifier: str, epoch: str) -> HostExecution:
+        self.check_epoch(epoch)
+        job = self.jobs.get(identifier)
+        if job is None or job.closed or job.epoch != epoch:
+            raise PermissionError("The browser execution lease is unavailable.")
+        return job
+
+    def claim(self, identifier: str, epoch: str) -> dict[str, Any]:
+        job = self.get(identifier, epoch)
+        if job.claimed:
+            raise ValueError(
+                "The browser execution was already claimed; query its status, do not replay it."
+            )
+        job.claimed = True
+        return {"scenario": job.scenario, "owner": job.owner, "execution_id": job.id}
+
+    async def resource(self, identifier: str, epoch: str, path: str) -> bytes:
+        job = self.get(identifier, epoch)
+        if not job.claimed:
+            raise PermissionError("Claim the browser execution before reading its resources.")
+        files = await asyncio.to_thread(ReadOnlyFiles, job.root, max_file_bytes=16 * 1024 * 1024)
+        return await asyncio.to_thread(files.bytes, path, CaptureControl(5))
+
+    async def report(self, identifier: str, epoch: str, report: dict[str, Any]) -> Any:
+        job = self.get(identifier, epoch)
+        if not job.claimed or set(report) != {"sequence", "kind", "payload"}:
+            raise ValueError("Invalid browser report envelope.")
+        sequence = report["sequence"]
+        if not isinstance(sequence, int) or isinstance(sequence, bool) or sequence < 1:
+            raise ValueError("Invalid browser report sequence.")
+        digest = hashlib.sha256(json.dumps(report, sort_keys=True).encode()).hexdigest()
+        previous = job.replies.get(sequence)
+        if previous:
+            if previous[0] != digest:
+                raise ValueError("A browser report identity cannot contain different data.")
+            return await asyncio.shield(previous[1])
+        if sequence != job.sequence + 1 or sequence > 8192:
+            raise ValueError("Browser reports must remain ordered and bounded.")
+        reply: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+        job.replies[sequence] = digest, reply
+        job.sequence = sequence
+        await job.reports.put((report, reply))
+        return await asyncio.shield(reply)
+
+    def close(self, job: HostExecution) -> None:
+        job.closed = True
+        self.jobs.pop(job.id, None)
+        for _, reply in job.replies.values():
+            if not reply.done():
+                reply.set_result({"continue": False})
+        try:
+            self.events.put_nowait({"kind": "close", "execution_id": job.id})
+        except asyncio.QueueFull:
+            # Losing a close notification must revoke the entire connection, not leave a live page.
+            self.disconnected(job.epoch)
+
+    def disconnected(self, epoch: str) -> None:
+        if epoch == self.epoch:
+            self.epoch = ""
+            for job in tuple(self.jobs.values()):
+                try:
+                    job.reports.put_nowait(None)
+                except asyncio.QueueFull:
+                    pass

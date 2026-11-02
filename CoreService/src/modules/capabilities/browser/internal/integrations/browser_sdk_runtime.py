@@ -15,6 +15,23 @@ from zeekagent.domain.schema_validation import schema_validation_message
 
 SDK_VERSION = "1.64.1"
 
+SHARED_ASSETS = (
+    "actions.cjs",
+    "observations.cjs",
+    "schemas.json",
+    "preview.cjs",
+    "scenario-runner.cjs",
+    "electron.cjs",
+)
+
+
+def shared_assets_digest() -> str:
+    digest = hashlib.sha256()
+    for name in SHARED_ASSETS:
+        digest.update((name + "\0").encode())
+        digest.update((runtime_directory() / name).read_bytes())
+    return digest.hexdigest()
+
 
 def runtime_directory() -> Path:
     return Path(__file__).resolve().parents[5] / "builtin/browser_sdk"
@@ -130,5 +147,8 @@ def browser_arguments(scenario_json: str) -> list[str]:
                 422,
                 details={"step": index, "tool": call.tool},
             )
-    runtime_fingerprint(scenario.engine)
+    if scenario.engine != "chromium":
+        runtime_fingerprint(scenario.engine)
+    else:
+        shared_assets_digest()
     return [str(node_executable()), str(runtime_directory() / "launch.cjs"), scenario_json]

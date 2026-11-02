@@ -4,6 +4,9 @@ from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_ru
     ASSERTION_TOOLS as ASSERTION_TOOLS,
 )
 from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
+    SDK_VERSION as SDK_VERSION,
+)
+from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
     browser_action_schema as browser_action_schema,
 )
 from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
@@ -17,4 +20,7 @@ from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_ru
 )
 from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
     runtime_fingerprint as runtime_fingerprint,
+)
+from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
+    shared_assets_digest as shared_assets_digest,
 )

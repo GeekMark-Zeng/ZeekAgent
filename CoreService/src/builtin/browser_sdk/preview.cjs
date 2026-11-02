@@ -22,8 +22,36 @@ const mime = {
   ".ogg": "audio/ogg",
 };
 
-exports.default = async ({ page }) => {
-  const root = path.resolve(process.env.ZEEK_BROWSER_SNAPSHOT);
+exports.resource = async function resource(urlText, method, readResource) {
+  const url = new URL(urlText);
+  if (url.origin !== origin || !["GET", "HEAD"].includes(method))
+    return { status: 403, body: Buffer.from("Network denied") };
+  try {
+    const key = decodeURIComponent(url.pathname).replace(/^\//, "");
+    if (!key || /[\\:\0]/.test(key) || key.split("/").some(
+      (part) => !part || part === "." || part === ".." || part.toLowerCase() === ".git",
+    )) return { status: 403, body: Buffer.from("Invalid snapshot path") };
+    const bytes = await readResource(key);
+    return {
+      status: 200,
+      headers: {
+        "Content-Type": mime[path.extname(key).toLowerCase()] || "application/octet-stream",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+      body: method === "HEAD" ? Buffer.alloc(0) : bytes,
+    };
+  } catch {
+    return { status: 404, body: Buffer.from("File absent from fixed snapshot") };
+  }
+};
+
+exports.default = async ({ page, readResource, root: providedRoot }) => {
+  const root = providedRoot
+    ? path.resolve(providedRoot)
+    : readResource
+      ? null
+      : path.resolve(process.env.ZEEK_BROWSER_SNAPSHOT);
   await page.context().route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -42,6 +70,9 @@ exports.default = async ({ page }) => {
           )
       ) {
         return route.fulfill({ status: 403, body: "Invalid snapshot path" });
+      }
+      if (readResource) {
+        return route.fulfill(await exports.resource(request.url(), request.method(), readResource));
       }
       const target = path.resolve(root, key);
       if (!target.startsWith(root + path.sep))

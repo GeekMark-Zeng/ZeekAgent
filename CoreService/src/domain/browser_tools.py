@@ -137,7 +137,7 @@ class BrowserCall(StrictModel):
 
 
 class BrowserScenario(StrictModel):
-    engine: Literal["webview2", "webkit"] = "webview2"
+    engine: Literal["chromium", "webview2", "webkit"] = "webview2"
     entry_path: Annotated[str, Field(min_length=1, max_length=4096)] = Field(
         description="Workspace-root-relative entry file, in the same namespace as input_paths.",
         examples=["game/index.html"],

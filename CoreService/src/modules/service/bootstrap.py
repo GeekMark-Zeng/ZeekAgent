@@ -26,6 +26,7 @@ from zeekagent.modules.agent.api.workflow_runs import WorkflowRunService
 from zeekagent.modules.agent.api.workflow_state_edits import WorkflowStateEdits
 from zeekagent.modules.agent.api.workflow_versions import WorkflowVersionService
 from zeekagent.modules.agent.api.workflows import WorkflowService
+from zeekagent.modules.capabilities.browser.api.desktop_host import DesktopBrowserHost
 from zeekagent.modules.capabilities.models.api.embeddings import EmbeddingFactory
 from zeekagent.modules.capabilities.models.api.models import ModelFactory
 from zeekagent.modules.capabilities.web.api.gists import GistClient
@@ -63,6 +64,7 @@ from zeekagent.modules.service.internal.api.agents import router as agents_route
 from zeekagent.modules.service.internal.api.approvals import router as approvals_router
 from zeekagent.modules.service.internal.api.artifacts import router as artifacts_router
 from zeekagent.modules.service.internal.api.authorizations import router as authorizations_router
+from zeekagent.modules.service.internal.api.browser_hosts import router as browser_hosts_router
 from zeekagent.modules.service.internal.api.change_views import router as change_views_router
 from zeekagent.modules.service.internal.api.changesets import router as changesets_router
 from zeekagent.modules.service.internal.api.commands import router as commands_router
@@ -147,6 +149,7 @@ def create_app(
     settings: AppSettings | None = None,
     *,
     start_executor: bool = True,
+    browser_host_secret: str | None = None,
     model_transport: httpx2.AsyncBaseTransport | None = None,
     gist_transport: httpx.AsyncBaseTransport | None = None,
     web_transport: httpx.AsyncBaseTransport | None = None,
@@ -156,6 +159,7 @@ def create_app(
     settings = settings or AppSettings.from_environment()
     baseline_settings = settings.model_copy(deep=True)
     connections = Connections(settings)
+    browser_host = DesktopBrowserHost(browser_host_secret)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -217,7 +221,10 @@ def create_app(
             app.state.container_runtime = ContainerRuntime(connections.business, settings)
             await app.state.container_runtime.initialize()
             app.state.processes = ProcessService(
-                connections.business, app.state.artifacts, settings.processes
+                connections.business,
+                app.state.artifacts,
+                settings.processes,
+                browser_host=browser_host,
             )
             await app.state.processes.recover()
             app.state.changesets = ChangeSetService(
@@ -600,11 +607,13 @@ def create_app(
             for code in (400, 403, 404, 409, 410, 412, 413, 415, 422, 428, 429, 500, 503)
         },
     )
+    app.state.browser_host = browser_host
     app.state.settings = settings
     app.state.connections = connections
     app.add_middleware(LifecycleGateMiddleware)
     app.add_middleware(JSONBodyMiddleware, max_bytes=settings.max_request_bytes)
     app.add_middleware(LocalAccessMiddleware, settings=settings)
+    app.include_router(browser_hosts_router)
     app.include_router(conversations_router)
     app.include_router(memory_indexes_router)
     app.include_router(commands_router)
