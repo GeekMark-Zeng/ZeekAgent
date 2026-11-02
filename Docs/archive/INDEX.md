@@ -222,7 +222,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-03 | 018ccc4d63ae |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-03 | bcc5cb6c93a7 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service
@@ -436,7 +436,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [右上角 Toast 队列验收](verification/studio-client/toast-queue-2026-10-26.md) | historical | 2026-10-26 | 012823c64385 |
 | [S61：UI 与客户端／服务端通信检查](verification/studio-client/ui-communication-audit.md) | historical | 2026-10-13 | d899009f4d51 |
 | [设置留白、整数字号与欢迎区验收](verification/studio-client/ui-refinements-2026-10-25.md) | historical | 2026-10-25 | 6acc3e7a6e37 |
-| [浏览器标签统一与活动标签可见性验收](verification/studio-client/unified-browser-tabs-2026-11-03.md) | historical | 2026-11-03 | 6206cfac15b3 |
+| [浏览器标签统一与活动标签可见性验收](verification/studio-client/unified-browser-tabs-2026-11-03.md) | historical | 2026-11-03 | 461dda4ce7cc |
 | [统一控件圆角与作用域菜单验收](verification/studio-client/unified-control-radius-2026-10-31.md) | historical | 2026-10-31 | 426ddebe4936 |
 | [一体式窗口外壳验收](verification/studio-client/unified-window-frame-2026-10-26.md) | historical | 2026-10-26 | bab25fa0d50d |
 | [VS Code 调试白屏与开发入口验收](verification/studio-client/vscode-development-startup-2026-10-25.md) | historical | 2026-10-25 | a260a083f01b |

@@ -266,65 +266,75 @@ it("opens owned verification pages as browser tabs without stealing selection on
   expect(inspect).not.toHaveBeenCalled();
 });
 
-it("reveals the full selected tab after layout without undoing deliberate wheel scrolling", async () => {
-  const resized = new Map<ResizeObserverCallback, Set<Element>>();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      constructor(callback: ResizeObserverCallback) {
-        resized.set(callback, this.targets);
-      }
-      targets = new Set<Element>();
-      observe(target: Element) {
-        this.targets.add(target);
-      }
-      unobserve(target: Element) {
-        this.targets.delete(target);
-      }
-      disconnect() {
-        this.targets.clear();
-      }
-    },
-  );
-  const { api } = mount();
-  const strip = api
-    .getPanel("trace")!
-    .group.element.querySelector<HTMLElement>(".dv-tabs-container")!;
-  vi.spyOn(strip, "getBoundingClientRect").mockImplementation(
-    () => new DOMRect(0, 0, 200, 38),
-  );
-  const tab = strip
-    .querySelector<HTMLElement>('[data-dock-tab="trace"]')!
-    .closest<HTMLElement>(".dv-tab")!;
-  vi.spyOn(tab, "getBoundingClientRect").mockImplementation(
-    () => new DOMRect(300 - strip.scrollLeft, 0, 160, 34),
-  );
-  act(() => api.getPanel("trace")!.api.setActive());
-  await waitFor(() => expect(strip.scrollLeft).toBeGreaterThanOrEqual(260));
-  fireEvent.wheel(strip, { deltaX: -80 });
-  strip.scrollLeft = 40;
-  act(() =>
-    resized.forEach((targets, callback) => {
-      if (targets.has(strip))
-        callback(
-          [
-            {
-              target: strip,
-              contentRect: strip.getBoundingClientRect(),
-              borderBoxSize: [{ inlineSize: 200, blockSize: 38 }],
-              contentBoxSize: [{ inlineSize: 200, blockSize: 38 }],
-              devicePixelContentBoxSize: [],
-            },
-          ],
-          {} as ResizeObserver,
-        );
-    }),
-  );
-  await act(async () => {
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-  });
-  expect(strip.scrollLeft).toBe(40);
-});
+it.each([false, true])(
+  "reveals the selected tab with outer clipping=%s and preserves deliberate scrolling",
+  async (clipped) => {
+    const resized = new Map<ResizeObserverCallback, Set<Element>>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          resized.set(callback, this.targets);
+        }
+        targets = new Set<Element>();
+        observe(target: Element) {
+          this.targets.add(target);
+        }
+        unobserve(target: Element) {
+          this.targets.delete(target);
+        }
+        disconnect() {
+          this.targets.clear();
+        }
+      },
+    );
+    const { api } = mount();
+    const strip = api
+      .getPanel("trace")!
+      .group.element.querySelector<HTMLElement>(".dv-tabs-container")!;
+    vi.spyOn(strip, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(0, 0, 200, 38),
+    );
+    if (clipped)
+      vi.spyOn(
+        strip.parentElement!,
+        "getBoundingClientRect",
+      ).mockImplementation(() => new DOMRect(0, 0, 180, 38));
+    const tab = strip
+      .querySelector<HTMLElement>('[data-dock-tab="trace"]')!
+      .closest<HTMLElement>(".dv-tab")!;
+    vi.spyOn(tab, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(300 - strip.scrollLeft, 0, 160, 34),
+    );
+    act(() => api.getPanel("trace")!.api.setActive());
+    await waitFor(() =>
+      expect(strip.scrollLeft).toBeGreaterThanOrEqual(clipped ? 280 : 260),
+    );
+    fireEvent.wheel(strip, { deltaX: -80 });
+    strip.scrollLeft = 40;
+    act(() =>
+      resized.forEach((targets, callback) => {
+        if (targets.has(strip))
+          callback(
+            [
+              {
+                target: strip,
+                contentRect: strip.getBoundingClientRect(),
+                borderBoxSize: [{ inlineSize: 200, blockSize: 38 }],
+                contentBoxSize: [{ inlineSize: 200, blockSize: 38 }],
+                devicePixelContentBoxSize: [],
+              },
+            ],
+            {} as ResizeObserver,
+          );
+      }),
+    );
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    expect(strip.scrollLeft).toBe(40);
+  },
+);
 
 it("omits verification pages from saved layouts without losing user tabs or other panels", () => {
   const { api } = mount();

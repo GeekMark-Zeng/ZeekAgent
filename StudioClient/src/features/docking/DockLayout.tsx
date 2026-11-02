@@ -426,6 +426,7 @@ export function DockLayout({
               defaultTabComponent={Tab}
               rightHeaderActionsComponent={HeaderActions}
               defaultRenderer="always"
+              scrollbars="native"
               messages={{
                 panelOpened: (title) => `${t("Opened panel")}: ${title}`,
                 panelClosed: (title) => `${t("Closed panel")}: ${title}`,

@@ -61,6 +61,12 @@
   border: 1px solid transparent;
   border-radius: var(--ui-radius);
 }
+.dockview-theme-studio .dv-tabs-container {
+  scrollbar-width: none;
+}
+.dockview-theme-studio .dv-tabs-container::-webkit-scrollbar {
+  display: none;
+}
 .dockview-theme-studio
   .dv-tabs-container[aria-orientation="horizontal"]
   > .dv-tab:not(:first-child)::before {
