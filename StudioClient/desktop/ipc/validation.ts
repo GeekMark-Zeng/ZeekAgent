@@ -14,6 +14,7 @@ const methods: Record<string, readonly string[]> = {
   diagnostic: ["source", "category", "stack"],
   window: ["action"],
   menu: ["request"],
+  browser: ["action", "request"],
 };
 export function validateCall(value: unknown): IpcCall {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -85,6 +86,13 @@ export function validateCall(value: unknown): IpcCall {
   }
   if (call.method === "external") string("url", 8192);
   if (call.method === "menu") validateMenuRequest(call.args.request);
+  if (
+    call.method === "browser" &&
+    !["state", "display", "inspect", "finish"].includes(
+      String(call.args.action),
+    )
+  )
+    throw failure("invalid_ipc", "Invalid browser preview operation.");
   if (
     call.method === "window" &&
     !["minimize", "toggleMaximize", "close", "isMaximized"].includes(

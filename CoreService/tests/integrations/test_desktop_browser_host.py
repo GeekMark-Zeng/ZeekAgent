@@ -21,6 +21,7 @@ def paired():
             electron="45",
             chromium="156",
             assets=shared_assets_digest(),
+            host="a" * 64,
         )
     )
     return host, epoch
@@ -60,6 +61,16 @@ async def test_duplicate_report_returns_saved_acknowledgement_without_executing_
     assert job.reports.empty()
     with pytest.raises(ValueError, match="different data"):
         await host.report(job.id, epoch, {**report, "kind": "done"})
+    terminal = {"sequence": 2, "kind": "done", "payload": {}}
+    finishing = asyncio.create_task(host.report(job.id, epoch, terminal))
+    _, saved = await job.reports.get()
+    saved.set_result({"continue": True})
+    await finishing
+    host.close(job)
+    assert await host.report(job.id, epoch, terminal) == {"continue": True}
+    with pytest.raises(PermissionError):
+        await host.report(job.id, epoch, report)
+    assert job.reports.empty()
 
 
 @pytest.mark.asyncio
@@ -148,7 +159,8 @@ async def test_executor_persists_intent_before_grant_and_counts_only_declared_as
     assert json.loads(result.stdout)["security"]["outer_appcontainer"] is False
     checkpoints = [json.loads(data) for stream, data in journal if stream == "stderr"]
     assert [item["step"]["tool"] for item in checkpoints if item["kind"] == "step"] == [
-        "browser_navigate", "browser_verify_text_visible"
+        "browser_navigate",
+        "browser_verify_text_visible",
     ]
 
 
@@ -258,6 +270,32 @@ async def test_insecure_renderer_is_rejected_before_an_action_is_granted(tmp_pat
     with pytest.raises(ValueError, match="security profile"):
         await running
     assert journal == []
+
+
+@pytest.mark.asyncio
+async def test_failed_start_journal_revokes_the_unstarted_browser_lease(tmp_path):
+    import json
+
+    from zeekagent.modules.capabilities.browser.api.desktop_executor import DesktopBrowserExecutor
+
+    host, _ = paired()
+
+    async def started(_pid):
+        raise OSError("Start journal unavailable")
+
+    async def sink(_stream, _data):
+        raise AssertionError("No browser step was admitted.")
+
+    with pytest.raises(OSError, match="Start journal"):
+        await DesktopBrowserExecutor(tmp_path, host, lambda: {}, None).run(
+            [json.dumps({"entry_path": "index.html", "input_paths": ["index.html"]})],
+            tmp_path,
+            sink,
+            timeout_seconds=3,
+            max_output_bytes=1000,
+            started=started,
+        )
+    assert host.jobs == {}
 
 
 @pytest.mark.asyncio

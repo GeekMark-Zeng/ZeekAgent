@@ -1,0 +1,72 @@
+.browser-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.browser-panel-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.browser-panel-controls small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+.browser-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.browser-panel-status,
+.browser-panel footer {
+  padding: 8px 14px;
+  color: var(--muted);
+  font-size: var(--font-size-small, 12px);
+}
+.browser-panel-surface {
+  position: relative;
+  flex: 1;
+  min-height: 100px;
+  overflow: auto;
+  background: var(--base);
+}
+.browser-panel-empty {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 28px;
+  color: var(--muted);
+}
+.browser-panel-empty p {
+  max-width: 360px;
+  line-height: 1.6;
+}
+.browser-panel-surface .message-artifact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+}
+.browser-panel-surface .message-artifact img {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  object-fit: contain;
+}

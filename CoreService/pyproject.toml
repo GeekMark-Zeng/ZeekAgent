@@ -75,7 +75,6 @@ zeekagent = [
     "builtin/skills/*/SKILL.md",
     "builtin/browser_sdk/*.cjs",
     "builtin/browser_sdk/*.json",
-    "builtin/browser_sdk/native/*.cpp",
     "vendor/ripgrep/*/*",
     "vendor/mxc/*/*",
     "data/provider_integrations.json",

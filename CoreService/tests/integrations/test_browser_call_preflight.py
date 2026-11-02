@@ -68,7 +68,7 @@ def test_valid_explicit_expected_value_is_forwarded_without_rewriting_the_scenar
     argv = browser_arguments(serialized)
     assert argv[0] == "test-node"
     assert argv[-1] == serialized
-    assert prepared == ["webview2"]
+    assert prepared == ["chromium"]
 
 
 @pytest.mark.parametrize("hold_ms", [0, 350, 5000])
@@ -89,4 +89,4 @@ def test_native_key_hold_preserves_the_requested_duration(monkeypatch, hold_ms):
         }
     )
     assert browser_arguments(serialized)[-1] == serialized
-    assert prepared == ["webview2"]
+    assert prepared == ["chromium"]

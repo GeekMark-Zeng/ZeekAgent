@@ -17,7 +17,7 @@ reviewed: 2026-10-31
 
 `run_shell` / `run_validation` 直接执行使用 `program` 与仅含参数的 `argv`；Shell 文本使用 `command`，两者互斥。无目标或参数错误在启动进程前拒绝，给出字段与有效示例，不从 `argv` 猜程序。
 
-固定快照验证使用声明输入、真实命令、环境指纹和退出状态生成回执。验证不能在项目中偷偷安装依赖或改写源码后冒充原快照成功。浏览器路线见[SDK / WebView2](browser-sdk.md)，工具示例与恢复见[工具合同](tool-contracts.md)。
+固定快照验证使用声明输入、真实命令、环境指纹和退出状态生成回执。验证不能在项目中偷偷安装依赖或改写源码后冒充原快照成功。浏览器路线见[SDK / Chromium](browser-sdk.md)，工具示例与恢复见[工具合同](tool-contracts.md)。
 
 ## 隔离执行环境
 

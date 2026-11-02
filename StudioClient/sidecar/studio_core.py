@@ -9,6 +9,7 @@ from pathlib import Path
 import socket
 import sys
 import threading
+import re
 from typing import BinaryIO
 
 
@@ -39,7 +40,10 @@ async def serve(data_dir: Path, nonce: str, control_pipe: BinaryIO) -> None:
             os.environ.pop(name, None)
         values = AppSettings.from_environment().model_dump()
         values.update(host="127.0.0.1", port=port, data_dir=data_dir, allowed_origins=[])
-        app = create_app(AppSettings.model_validate(values))
+        pairing = control_pipe.readline(256).strip()
+        if not re.fullmatch(rb"browser_pair [0-9a-f]{64}", pairing):
+            raise RuntimeError("Private browser host pairing was not provided by the desktop owner.")
+        app = create_app(AppSettings.model_validate(values), browser_host_secret=pairing.split(b" ")[1].decode())
         original_lifespan = app.router.lifespan_context
 
         @asynccontextmanager

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-31
+reviewed: 2026-11-02
 ---
 
 # Electron 桌面宿主的实现与边界
@@ -11,7 +11,7 @@ reviewed: 2026-10-31
 
 React 组件、CSS、字体、图标、会话状态投影与工作流编辑器继续原位复用。唯一桌面边界是 `window.zeekDesktop`：沙箱 preload 暴露具名方法，TypeScript 宿主执行 HTTP/SSE、原生对话框、文件传输、SDK 操作和窗口控制。renderer 不获得 Node、任意 IPC、磁盘写入或任意 URL 请求能力。
 
-CoreService 仍负责 Agent、动态子任务、权限、文件归属、隔离、质量门禁、凭据、数据库和检查点。桌面迁移本身未修改服务源码、OpenAPI 或数据格式，也没有清空开发数据；迁移后新增的[只读变更视图及通知](workspace-changes.md)通过公开 HTTP/SSE 接口提供，不将业务实现移入桌面。浏览器工具仍由独立服务的 Playwright SDK / WebView2 实现；Electron 的 Chromium 是客户端渲染引擎，两者职责不同。
+CoreService 仍负责智能体、动态子任务、权限、文件归属、隔离、质量门禁、凭据、数据库和检查点。桌面迁移本身没有清空开发数据；迁移后新增的[只读变更视图及通知](workspace-changes.md)通过公开 HTTP/SSE 提供。后续[浏览器改造](../core-service/browser-sdk.md)增加服务端的私有配对执行端口与薄路由，由 Electron 执行获准的固定场景；业务决策与持久状态仍在 CoreService，没有把工作流或质量裁决移入 UI。数据库保持 current-10。
 
 ```mermaid
 flowchart LR
@@ -33,11 +33,12 @@ flowchart LR
 | `StudioClient/desktop/ipc` | 主 frame/来源鉴权、参数校验、请求生命周期和背压 |
 | `StudioClient/desktop/transport` | 共享契约、HTTP、SSE、multipart、原子下载 |
 | `StudioClient/desktop/service` | 固定资源路径、内置服务拥有关系、SDK 入口 |
+| `StudioClient/desktop/browser` | 所属 Chromium 页面、独立 Session、受限 CDP、输入屏障、预览与后台／人工检查 |
 | `StudioClient/desktop/shared` | bridge 类型及偏好白名单 |
 | `StudioClient/sidecar` | 桌面专属 Python 启动监督与进程诊断；不是服务业务层 |
 | `StudioClient/src/bridge` | 保持 React 业务调用接口，接入新 bridge |
 
-宿主和 renderer 共用 `src/contracts`，不再生成第二份操作目录。当前为 170 个操作、356 个模型、68 个请求校验器。
+宿主和 renderer 共用 `src/contracts`，不再生成第二份操作目录。当前为 170 个操作、357 个模型、68 个请求校验器；私有浏览器宿主路由不进入普通操作目录。
 
 ## 窗口内容布局
 

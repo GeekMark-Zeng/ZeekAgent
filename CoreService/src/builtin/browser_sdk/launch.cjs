@@ -7,9 +7,8 @@ if (!scratch || !path.isAbsolute(scratch))
   throw new Error("Private browser scratch is required");
 process.env.TEMP = process.env.TMP = process.env.TMPDIR = scratch;
 process.env.PLAYWRIGHT_BROWSERS_PATH = "0";
-const { chromium, webkit } = require("playwright-core");
-const { perform, snapshot } = require("./actions.cjs");
-const { observe, readDocumentFocus } = require("./observations.cjs");
+const { webkit } = require("playwright-core");
+const { runScenario } = require("./scenario-runner.cjs");
 const output = path.join(scratch, "browser-output");
 fs.mkdirSync(output);
 const lines = createInterface({ input: process.stdin });
@@ -41,18 +40,10 @@ const acknowledge = async () => {
 async function main() {
   const scenario = JSON.parse(await next());
   const snapshotRoot = process.argv[2];
-  const runtime = process.argv[3];
   process.env.ZEEK_BROWSER_SNAPSHOT = snapshotRoot;
   let instance;
   try {
-    if (scenario.engine === "webview2") {
-      instance = await require("./webview2.cjs").connect({
-        chromium,
-        runtime,
-        scratch,
-        snapshot: snapshotRoot,
-      });
-    } else if (scenario.engine === "webkit") {
+    if (scenario.engine === "webkit") {
       const browser = await webkit.launch({ headless: true, timeout: 15000 });
       const context = await browser.newContext({
         acceptDownloads: false,
@@ -70,7 +61,6 @@ async function main() {
     page.setDefaultTimeout(5000);
     page.setDefaultNavigationTimeout(15000);
     await require("./preview.cjs").default({ page });
-    const observations = observe(page, output);
     send({
       type: "ready",
       version: browser.version(),
@@ -79,63 +69,11 @@ async function main() {
       host_pid: instance.host_pid,
     });
     await acknowledge();
-    const calls = [
-      {
-        tool: "browser_navigate",
-        requirement: "Open fixed page",
-        arguments: {
-          url:
-            "https://preview.zeek.invalid/" +
-            scenario.entry_path.split("/").map(encodeURIComponent).join("/"),
-        },
-      },
-      ...scenario.calls,
-    ];
-    for (let index = 0; index < calls.length; index++) {
-      const call = calls[index];
-      let step;
-      try {
-        const result = await perform(
-          page,
-          call.tool,
-          call.arguments,
-          output,
-          index,
-          observations,
-        );
-        if (observations.error) throw new Error(observations.error);
-        step = {
-          tool: call.tool,
-          requirement: call.requirement || "",
-          status: "success",
-          ...result,
-        };
-      } catch (error) {
-        step = {
-          tool: call.tool,
-          requirement: call.requirement || "",
-          status: "error",
-          text: error.message.slice(0, 8000),
-          files: [],
-        };
-        const focus = await readDocumentFocus(page);
-        if (focus) step.document_focus = focus;
-      }
-      try {
-        step.files.push(await snapshot(page, output, index));
-      } catch (error) {
-        step.snapshot_error = error.message.slice(0, 1000);
-      }
-      send({
-        type: "step",
-        step,
-        processes: await instance.processes(),
-        worker_pid: process.pid,
-        host_pid: instance.host_pid,
-      });
+    await runScenario({ page, scenario, output, checkpoint: async (kind, payload) => {
+      if (kind !== "step") return;
+      send({ type: "step", step: payload.step });
       await acknowledge();
-      if (step.status === "error") break;
-    }
+    } });
     send({ type: "done" });
   } finally {
     if (instance) await instance.close();

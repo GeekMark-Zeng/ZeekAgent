@@ -12,7 +12,7 @@ from sqlalchemy.dialects.sqlite import insert
 
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
 from zeekagent.domain.browser_revisions import BrowserScenarioInput
-from zeekagent.domain.browser_tools import BrowserScenario
+from zeekagent.domain.browser_tools import BrowserScenario, RecordedBrowserScenario
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.operations import Operation
@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 
 BROWSER_DESCRIPTION = (
     "Inspect or verify a local page with Playwright SDK in a fresh read-only snapshot. "
-    "WebView2 is the default real renderer; engine='webkit' selects WebKit explicitly. "
+    "Paired Electron Chromium is the default renderer; engine='webkit' selects WebKit explicitly. "
     "External network, live workspace, downloads and host access are denied; no host fallback "
     "or installation. Use workspace-relative entry_path='game/index.html'. Prefer exact "
     "input_paths for all known page dependencies; a subtree also captures unrelated files "
@@ -90,6 +90,9 @@ BROWSER_DESCRIPTION = (
     "sufficient matching receipts for unchanged inputs; a successful scenario proves only its "
     "checks, subject to formal acceptance. Mobile viewport is emulation; text-only models "
     "cannot judge screenshot aesthetics."
+    " Explicit user inspection pauses at a confirmed step boundary and invalidates automatic "
+    "evidence; retain source changes and run a fresh scenario when required, rather than "
+    "editing code to repair the inspection interruption."
 )
 
 
@@ -219,7 +222,9 @@ class BrowserValidation(ValidationTools):
 
     async def result(self, operation: Operation) -> dict[str, JsonValue]:
         result = await super().result(operation)
-        scenario = BrowserScenario.model_validate(operation.normalized_action["browser_scenario"])
+        scenario = RecordedBrowserScenario.model_validate(
+            operation.normalized_action["browser_scenario"]
+        )
         result["scenario_reference"] = {
             "process_id": result["process_id"],
             "digest": content_digest(scenario.model_dump(mode="json")),

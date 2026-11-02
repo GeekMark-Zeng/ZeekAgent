@@ -144,6 +144,7 @@ function mount() {
         panels={{
           conversation: <Draft />,
           changes: <p>Changes content</p>,
+          browser: <p>Browser content</p>,
           context: <p>Context content</p>,
           trace: <p>Trace content</p>,
           processes: <p>Processes content</p>,
@@ -417,7 +418,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   );
   expect(
     api.getPanel("changes")!.group.panels.map((panel) => panel.id),
-  ).toEqual(["changes", "processes", "checkpoints"]);
+  ).toEqual(["changes", "processes", "checkpoints", "browser"]);
   expect(api.getPanel("trace")!.api.width).toBeCloseTo(230, -1);
   expect(api.getPanel("context")!.api.location.type).toBe("floating");
   await waitFor(() =>
@@ -431,7 +432,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   expect(restored.getPanel("context")!.api.location.type).toBe("floating");
   expect(
     restored.getPanel("changes")!.group.panels.map((panel) => panel.id),
-  ).toEqual(["changes", "processes", "checkpoints"]);
+  ).toEqual(["changes", "processes", "checkpoints", "browser"]);
   const structure = (value: unknown) =>
     JSON.parse(
       JSON.stringify(value, (key, item) => (key === "size" ? undefined : item)),
@@ -535,7 +536,7 @@ it("recovers from broken saved layouts and refuses unknown panels and external w
     JSON.stringify({ ...saved, layout: { ...saved.layout, grid: {} } }),
   );
   const restored = mount().api;
-  expect(restored.panels).toHaveLength(6);
+  expect(restored.panels).toHaveLength(7);
   expect(restored.getPanel("conversation")!.api.isVisible).toBe(true);
   const write = vi
     .spyOn(Storage.prototype, "setItem")

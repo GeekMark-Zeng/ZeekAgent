@@ -6,7 +6,12 @@ import {
   type IpcMainEvent,
 } from "electron";
 import type { StudioWindow } from "../main/window";
-import { basename } from "node:path";
+import { BrowserHost } from "../browser/host";
+import {
+  validateBrowserDisplay,
+  validateBrowserControl,
+} from "../browser/contract";
+import { join, basename } from "node:path";
 import { randomUUID } from "node:crypto";
 import { CoreClient } from "../transport/http";
 import { errorDetail, failure } from "../transport/errors";
@@ -39,6 +44,7 @@ import { validateMenuRequest } from "./menu-validation";
 
 export class DesktopHost {
   readonly menus: MenuWindows;
+  readonly browser: BrowserHost;
   readonly activity = new ActivityRegistry();
   private client?: CoreClient;
   private connecting?: Promise<BridgeEvent>;
@@ -54,6 +60,14 @@ export class DesktopHost {
     private statePath: string,
   ) {
     this.menus = new MenuWindows(window, development);
+    this.browser = new BrowserHost(
+      window,
+      join(
+        manager.paths.runtime,
+        "Lib/site-packages/zeekagent/builtin/browser_sdk",
+      ),
+      join(manager.paths.dataDir, "browser-previews"),
+    );
   }
   private authorize(event: IpcMainEvent | IpcMainInvokeEvent) {
     if (
@@ -137,6 +151,26 @@ export class DesktopHost {
   }
   private async call(input: IpcCall): Promise<unknown> {
     const { method, id, args } = input;
+    if (method === "browser") {
+      if (args.action === "state") return this.browser.state();
+      if (args.action === "inspect" || args.action === "finish") {
+        const request = validateBrowserControl(args.request);
+        this.browser.control(
+          request.sessionId,
+          request.executionId,
+          args.action === "finish",
+        );
+        return null;
+      }
+      const request = validateBrowserDisplay(args.request);
+      this.browser.display(
+        request.sessionId,
+        request.executionId,
+        request.rectangle,
+        request.offset,
+      );
+      return null;
+    }
     if (method === "menu") {
       const request = validateMenuRequest(args.request);
       if (request.action === "configure") return this.menus.configure(request);
@@ -147,6 +181,7 @@ export class DesktopHost {
     if (method === "handshake")
       return {
         version: desktopProtocolVersion,
+        capabilities: ["browser-preview-v1"],
         state: await readTransferredState(this.statePath),
       };
     if (method === "diagnostic") {
@@ -182,6 +217,17 @@ export class DesktopHost {
               args.mode as ConnectionMode | null,
             );
             this.client = new CoreClient(info.endpoint);
+            await this.browser
+              .attach(
+                this.client,
+                this.manager.browserPairingKey(info.endpoint),
+              )
+              .catch(async (error) => {
+                await this.browser.unavailable(error);
+                this.log.record("browser_host_unavailable", {
+                  category: "BrowserHostInitialization",
+                });
+              });
             return { type: "connection" as const, request_id: id, ...info };
           });
         this.connectionSerial = promise.then(
@@ -408,6 +454,7 @@ export class DesktopHost {
       });
   }
   async shutdown() {
+    await this.browser.shutdown();
     this.closing = true;
     this.menus.closeAll();
     this.activity.reset();

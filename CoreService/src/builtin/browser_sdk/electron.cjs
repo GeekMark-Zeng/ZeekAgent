@@ -1,12 +1,20 @@
 // Bind the public SDK transport to one owned Electron page, never the application's browser endpoint.
-exports.connect = async function connect({ chromium, contents, onStage = () => {} }) {
+exports.connect = async function connect({
+  chromium,
+  contents,
+  onStage = () => {},
+}) {
   onStage("Opening browser page");
   await contents.loadURL("about:blank");
   onStage("Attaching browser control");
   contents.debugger.attach("1.3");
-  await contents.debugger.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await contents.debugger.sendCommand("Emulation.setFocusEmulationEnabled", {
+    enabled: true,
+  });
   let attached = false;
-  const { targetInfo: ownedTarget } = await contents.debugger.sendCommand("Target.getTargetInfo");
+  const { targetInfo: ownedTarget } = await contents.debugger.sendCommand(
+    "Target.getTargetInfo",
+  );
   const children = new Set();
   const transport = {
     async send(message) {
@@ -53,12 +61,22 @@ exports.connect = async function connect({ chromium, contents, onStage = () => {
             ].includes(message.method)
           )
             throw new Error("Cross-page target control is not admitted.");
-          if (message.method === "Target.getTargetInfo" && message.params?.targetId &&
-              message.params.targetId !== ownedTarget.targetId)
-            throw new Error("The requested target does not belong to this execution.");
+          if (
+            message.method === "Target.getTargetInfo" &&
+            message.params?.targetId &&
+            message.params.targetId !== ownedTarget.targetId
+          )
+            throw new Error(
+              "The requested target does not belong to this execution.",
+            );
           result = await contents.debugger.sendCommand(
             message.method,
-            message.params,
+            message.method === "Emulation.setDeviceMetricsOverride"
+              ? {
+                  ...message.params,
+                  deviceScaleFactor: message.params.deviceScaleFactor || 1,
+                }
+              : message.params,
             message.sessionId === "owned-page" ? undefined : message.sessionId,
           );
         }

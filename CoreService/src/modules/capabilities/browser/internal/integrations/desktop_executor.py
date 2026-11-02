@@ -53,11 +53,13 @@ class DesktopBrowserExecutor:
         error = ""
         security: dict[str, Any] = {}
         buffers: dict[str, bytearray] = {}
+        logs: list[dict[str, Any]] = []
         expected_index, pending = 0, False
-        if started:
-            # ProcessService records logical execution start; this is not a browser PID claim.
-            await started(0)
+        manual = False
         try:
+            if started:
+                # ProcessService records logical execution start; this is not a browser PID claim.
+                await started(0)
             async with asyncio.timeout(timeout_seconds):
                 while True:
                     if stop is not None and stop.is_set():
@@ -98,7 +100,11 @@ class DesktopBrowserExecutor:
                                 "The real browser page does not meet its admitted security profile."
                             )
                     elif kind == "artifact":
-                        if not pending:
+                        is_log = data.get("kind") == "log" and data.get("name") in {
+                            "console-messages.jsonl",
+                            "network-requests.jsonl",
+                        }
+                        if not pending and not (is_log and steps):
                             raise ValueError("Browser evidence requires an admitted step.")
                         name, encoded = data["name"], data["data"]
                         if Path(name).name != name or any(c in name for c in "/\\:"):
@@ -116,14 +122,25 @@ class DesktopBrowserExecutor:
                         raw = bytes(buffers.pop(name))
                         if hashlib.sha256(raw).hexdigest() != data["digest"]:
                             raise ValueError("Browser artifact bytes or digest do not match.")
-                        artifact = await self.publish(raw, data["media_type"], name)
+                        artifact = (
+                            await self.publish(raw, data["media_type"], name)
+                            if self.publish
+                            else None
+                        )
+                        text = raw.decode("utf-8") if data["kind"] == "snapshot" else None
                         artifacts[name] = {
-                            **artifact,
-                            "text": raw.decode("utf-8") if data["kind"] == "snapshot" else None,
+                            **(artifact or {}),
+                            "text": text
+                            if text is None or len(text) <= 16000
+                            else text[:12000] + "\n[Full text retained in artifact.]",
+                            "complete": text is None or len(text) <= 16000,
                         }
+                        if is_log and artifact:
+                            logs.append(artifact)
                     elif kind == "intent":
                         if (
-                            not security
+                            manual
+                            or not security
                             or pending
                             or data.get("index") != expected_index
                             or expected_index > len(scenario.calls)
@@ -159,22 +176,47 @@ class DesktopBrowserExecutor:
                                 raise ValueError(
                                     "Browser evidence was not imported before its step."
                                 )
-                            refs.append({k: v for k, v in saved.items() if k != "text"})
-                            if file["kind"] == "snapshot":
+                            if saved.get("artifact_id"):
+                                refs.append(
+                                    {
+                                        k: v
+                                        for k, v in saved.items()
+                                        if k not in {"text", "complete"}
+                                    }
+                                )
+                            if file["kind"] == "snapshot" and saved.get("artifact_id"):
                                 snapshots.append(
                                     {
                                         "artifact_id": saved["artifact_id"],
                                         "text": saved["text"],
-                                        "complete": True,
+                                        "complete": saved["complete"],
                                     }
                                 )
                         step.update(artifacts=refs, snapshots=snapshots)
                         steps.append(step)
                         expected_index += 1
                         pending = False
+                    elif kind == "takeover":
+                        if manual or pending or not steps:
+                            raise ValueError(
+                                "Manual inspection requires a confirmed step boundary."
+                            )
+                        manual = True
+                    elif kind == "intervened":
+                        if not manual or pending:
+                            raise ValueError("This page was not released for manual inspection.")
+                        reason, error = (
+                            "error",
+                            (
+                                "Manual inspection changed the verification boundary. "
+                                "Prior observations are retained, "
+                                "but fresh automatic verification is required."
+                            ),
+                        )
                     elif kind == "done":
                         if (
-                            pending
+                            manual
+                            or pending
                             or buffers
                             or not steps
                             or (
@@ -203,8 +245,13 @@ class DesktopBrowserExecutor:
                         ).encode(),
                     )
                     if not reply.done():
-                        reply.set_result({"continue": stop is None or not stop.is_set()})
-                    if kind == "done":
+                        reply.set_result(
+                            {
+                                "continue": stop is None or not stop.is_set(),
+                                **({"artifact": artifact} if kind == "artifact" else {}),
+                            }
+                        )
+                    if kind in {"done", "intervened"}:
                         break
         except TimeoutError as failure:
             raise OSError(
@@ -213,14 +260,19 @@ class DesktopBrowserExecutor:
         finally:
             self.host.close(job)
         passed = not error and bool(steps) and all(s["status"] == "success" for s in steps)
+        if not passed and steps and not error:
+            failed = next(step for step in steps if step["status"] == "error")
+            reason = "error"
+            error = f"{failed['tool']} failed: {failed.get('text', '')}"[:2000]
         report = {
             "backend": "playwright_sdk",
             "engine": "chromium",
             "runtime": "electron",
+            "host": dict(self.host.capability),
             "version": self.host.capability.get("chromium"),
             "error": error,
             "security_profile": "electron_sandboxed_snapshot_v1",
-            "security": {**security, "outer_appcontainer": False},
+            "security": {**security, "outer_appcontainer": False, "manual_intervention": manual},
             "context_lifecycle": {
                 "before_entry": "fresh_browser_with_empty_storage",
                 "within_scenario": "reload_retains_storage",
@@ -231,7 +283,7 @@ class DesktopBrowserExecutor:
             ),
             "completed_calls": len(steps),
             "steps": steps,
-            "logs": [],
+            "logs": logs,
         }
         output = json.dumps(report).encode()
         if len(output) > max_output_bytes:

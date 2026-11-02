@@ -17,6 +17,9 @@ flowchart LR
     Agent --> Tools[Authorized tools / operation receipts]
     Tasks --> Tools
     Tools --> Isolated[Candidate and validation snapshots / isolated processes]
+    Tools --> BrowserPort[Authorized browser execution port]
+    BrowserPort -->|Paired fixed scenario and reports| Host
+    Host --> BrowserPage[Separate Chromium Session / sandboxed page]
     Agent --> Quality[Verification / delivery authorization]
     API --> Store[SQLite / checkpoints / blobs]
     Tools --> Store
@@ -36,3 +39,5 @@ CoreService 按 Agent 编排、上下文、记忆、受控执行、能力适配�
 SQLite 业务状态、原生 LangGraph 检查点、操作日志和产物引用共同保证恢复。已确认操作复用回执，结果未知先对账；数据库恢复不能回滚项目文件或外部效果。删除会话、工作区记录及缓存的范围与项目文件严格分离。
 
 当前机器接口见[API](../../reference/api/api-reference.md)，执行细节见[完整执行实现](../../implementation/core-service/single-execution.md)，客户端边界见[宿主实现](../../implementation/studio-client/electron-host.md)。
+
+默认浏览器执行通过 `capabilities.browser` 的私有宿主端口委派给 Electron；只有页面执行与展示位于客户端，授权、固定输入、操作／Process 账本、质量和恢复仍由服务裁决。服务装配注入可选宿主，外部服务不具备配对能力时明确返回不可用，显式 WebKit 保留原隔离后端。此默认安全配置保留真实 renderer sandbox，但不等于旧整树 AppContainer；实际字段和通信见[浏览器实现](../../implementation/core-service/browser-sdk.md)。

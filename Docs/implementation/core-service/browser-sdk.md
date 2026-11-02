@@ -3,11 +3,13 @@ status: current
 reviewed: 2026-11-02
 ---
 
-# 固定快照浏览器验证：Playwright SDK 与 WebView2
+# 固定快照浏览器验证：Electron Chromium 与 Playwright SDK
 
 ## 当前路线
 
-`run_browser` 使用固定的 Node Playwright SDK 1.64.1。Windows 默认引擎为 WebView2；调用者可用 `engine="webkit"` 明确选择保留的 WebKit。两者均在原 MXC 1.0.0／PSEC 原生隔离中运行，不自动降级为其他引擎或宿主浏览器。
+`run_browser` 使用固定 Playwright SDK 1.64.1，默认 `engine="chromium"`，由配对的 Electron 45 宿主驱动自带 Chromium。每个场景使用独立、非持久 Session 和启用沙箱的 WebContentsView，验证与客户端预览使用同一页面。显式 `engine="webkit"` 保留 Windows MXC／PSEC 原生隔离链路；不会在同一操作内静默切引擎。
+
+默认 Chromium 只向桌面管理的本机服务开放。独立服务仍可正常启动；未配对时明确说明 Chromium 不可用，若真实 WebKit 预检通过则提供显式 WebKit，调用必须写出引擎。无需系统 WebView2 Runtime、COM 宿主或额外 Chromium 下载。当前未实现外部服务手动配对。
 
 浏览器专用的 `@playwright/mcp` 预设、启动器、MCP 执行器及其构建脚本已在 SDK 完整链路验证通过后删除。通用 MCP 的设置、协议、权限、提问恢复、网络传输及隔离后端仍保留。SDK 自身的发行包不做内部裁剪或修改；产品不通过其中的 MCP 服务器执行浏览器场景。
 
@@ -57,44 +59,44 @@ reviewed: 2026-11-02
 
 ```mermaid
 flowchart TD
-    A[主 Agent 或已准入的工作 Agent 调用 run_browser] --> B[任务权限、文件归属、代际与操作账本]
-    B --> C[封闭输入快照与整批参数校验]
-    C --> D[所属 Windows Job / PSEC / AppContainer]
-    D --> E[固定 Node SDK worker]
-    E --> F{显式引擎}
-    F -->|默认 WebView2| G[SDK 自定义 CDP transport]
-    G --> H[匿名标准输入输出管道]
-    H --> I[私有 Win32 / WebView2 COM 宿主]
-    I --> J[独立 Runtime 实例、用户目录和渲染器]
-    F -->|WebKit| K[SDK 启动私有 WebKit]
-    J --> L[真实交互、断言、页面树和截图]
-    K --> L
-    L --> M[逐步返回、核对归属、确认继续]
-    M --> N[结束完整进程树，再导入所属产物]
-    N --> O[持久回执与质量门禁]
-    O --> P[检查点复用或明确的失败、未知结果]
+    A[主智能体或已准入工作智能体] --> B[权限、文件归属、代次、操作账本]
+    B --> C[封闭输入快照与整批校验]
+    C --> D{明确引擎}
+    D -->|Chromium| E[DesktopBrowserExecutor / 私有配对通道]
+    E --> F[Electron BrowserHost / 独立 Session]
+    F --> G[所属页面的定向 CDP / 共享 SDK runner]
+    D -->|WebKit| H[NativeStdioChannel / PSEC / WebKit worker]
+    G --> I[步骤意图、真实结果与产物]
+    H --> I
+    I --> J[已有 Process 账本与质量门禁]
+    F --> K[同页面只读预览 / 后台]
+    K --> L[人工接管：确认步骤边界后暂停]
+    L --> M[保留记录，结束后要求新场景验证]
 ```
 
-标准的 WebView2 CDP 示例使用本机调试端口。实测当前隔离连同容器内自回环连接也返回 `WSAEACCES=10013`，因此没有开放调试端口或网络例外。固定 SDK 版本的公开类型支持 `connectOverCDP(transport, options)`；本实现使用该接口，将消息通过匿名管道交给 `CallDevToolsProtocolMethodForSession`，原生事件经 `GetDevToolsProtocolEventReceiver` 返回。没有导入 SDK 私有模块、修改其源码、命名管道监听器、WebSocket 服务或 HTTP 代理。
+## 宿主通信与隔离边界
 
-WebView2 的 COM CDP 接口已经附着于当前页面，而 SDK 期待浏览器级主会话。因此适配器只转换主页面的会话信封：目标身份从原生 `Target.getTargetInfo` 获取，页面及子会话事件来自真实 CDP。它不合成页面内容、输入结果、断言或成功状态。不可用的协议命令如实失败；不以空对象伪装其结果。
+`service/bootstrap.py` 将 `DesktopBrowserHost` 注入 `ProcessService`；能力模块没有导入桌面实现或依赖 UI 组件。桌面主进程通过内建服务的私有 stdin 传递随机配对密钥，服务启动参数、日志、模型及 renderer 均不携带该密钥。专用路由位于 `service/internal/api/browser_hosts.py`，不进入 OpenAPI／普通操作目录；网页 Origin、错误密钥、旧 epoch、重复领取或冲突报告均拒绝。
 
-`noDefaults=true` 避开 WebView2 不允许的浏览器级下载覆盖命令。下载由原生 `DownloadStarting` 直接取消；权限请求、新窗口、页面宿主对象和 WebMessage 禁用。焦点仿真单独启用，不授予宿主输入注入。此选项不是关闭沙箱。
+控制通道传输获准的整场景、资源请求和有序结果，不提供通用 CDP／Node 执行入口。CDP 只存在于 Electron 内部，并绑定所属 WebContents；拒绝应用级 Browser 控制、其他 target 和伪造 child session。共享 runner 使用公开 SDK，根会话封套适配不伪造页面内容、点击或断言。
 
-## 隔离边界
+默认 Chromium 的安全配置是 `electron_sandboxed_snapshot_v1`。真实页面启动时核对 `app.getAppMetrics().sandboxed`、页面内 `process`／`require` 不可用，以及 Session 与 Studio 分离。回执明确记录 `outer_appcontainer: false`：可信 SDK／宿主在 Electron 主进程，故障域与可信计算基比旧整树 AppContainer 更大，不能沿用旧的 `all_appcontainer=true` 或 Win32k 进程审计声明。没有关闭 renderer sandbox、放宽项目 ACL 或引入 Linux 容器。
 
-- 原 `workspace_policy` 的网络、UI 和 DACL 策略未改变：外网、入站、宿主回环拒绝，剪贴板与宿主输入注入拒绝，禁止 DACL 回退，不增加 capability。
-- HTML、JS、CSS 和资源只能来自声明的固定快照；真正的工作区目录显式拒绝。SDK 路由只服务固定 `https://preview.zeek.invalid` 的常规文件，拒绝链接、越界、`.git`、非 GET／HEAD、外部请求及 WebSocket。
-- SDK／原生宿主是受信任的打包依赖。只增加所选系统 WebView2 版本目录的精确只读依赖路径，没有扩大项目读写范围。Runtime 只能从系统安装位置选择，不能由场景指定程序、参数、profile 或连接地址。
-- 每次场景使用新 scratch 和用户数据目录，不接触 Studio 主 WebView、Electron preload、现有浏览器状态或 Provider 凭据。Agent 只能传入准入的动作及页面内函数，不能执行任意 Node 脚本、上传文件或安装依赖。
-- 原生宿主在缺少 AppContainer 或所属 Job 时拒绝启动。每个步骤继续前，父级用**自己的 Job 句柄**核对 Node、宿主、WebView2 浏览器及辅助进程；同时核对 AppContainer，以及渲染器受限令牌和 Win32k 限制。无法核实即终止，不能继续操作。
-- 实现不使用 `--no-sandbox`、沙箱关闭标志、ACL 修改、宿主回退、Electron 迁移或 Linux 容器。
+资源只能来自服务封闭的固定快照。Session HTTPS handler 与 SDK route 共用 `preview.cjs` 的读取规则，固定 `https://preview.zeek.invalid/`，只允许 GET／HEAD 常规文件，拒绝路径逃逸、链接、`.git` 和缺失资源。协议处理没有真实 HTTPS／DNS 回退；webRequest、WebSocket 拒绝与每个宿主的私有只拒绝代理共同封闭网络。WebRTC 使用代理限制策略，代理不解析、保存或转发请求；不靠页面 JavaScript 覆盖全局对象作为安全边界。下载、新窗口、宿主文件与页面权限均拒绝。
 
-WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，它仍受外层 AppContainer／PSEC 和所属 Job 约束。渲染器内部沙箱由令牌和缓解策略单独核实，不能用渲染器结果代替其他进程的核对。
+每场景空存储、页面内 JavaScript、键鼠、Canvas、同场景刷新与 worker／iframe 保持原语义；场景结束关闭所属视图、清空 Session 并删除私有输出目录。不会清理用户浏览器、系统 Runtime、开发数据库或工作区项目文件。WebKit 继续通过原 `NativeStdioChannel` 与 PSEC 执行，不将 Chromium 的 renderer 证明写成 WebKit 的安全字段。
+
+## 同页面预览与人工检查
+
+右侧“浏览器”检查器使用受限 `browser.state/display/inspect` IPC，只接收会话／执行身份、窗口内 DIP 矩形及滚动偏移，不接收 URL、脚本、CDP 方法或宿主路径。旧 Dockview 布局可从面板菜单打开新增检查器。切会话、隐藏标签、应用弹窗及退出时，所属原生视图跟随收束，不留下另一个页面实例。
+
+后台页面位于 Studio 原生视图下方，保留可渲染的原始视口和后台动画；显示预览只是移动同一原生容器到对应面板。原始视口默认 1280×720、设备比例 1，场景可通过 `browser_resize` 明确修改。预览使用原尺寸裁切与滚动查看，不通过页面 zoom 或仿真缩放改变视口、命中坐标或截图尺寸。自动验证时，透明的原生输入屏障拦截人工键鼠；React 遮罩不被当作原生输入隔离。结束后可查看最后一张受管截图。
+
+用户显式“手动检查”先等待当前步骤结果持久确认，再停止后续自动动作并释放输入。结束手动检查后，该场景返回明确的未通过原因，保留既有步骤；后续需要新的自动验证场景，不从受人工干预的页面继续接受旧证明。源文件不因人工检查被修改。人工状态、前缀断言或查看截图本身不作为最终质量通过。
 
 ## 场景合同和证据
 
-单场景接受最多 128 个有序动作，长航线可直接使用 SDK 原生按键逐步通关，避免为了旧的 32 步上限另造测试交互或合成键盘事件。整批仍先校验再执行，首个错误停止；单工具超时、最大 600 秒场景超时、输出边界、只读输入及 AppContainer／Job／Win32k 检查不变。每次场景仍从空存储开始，需要连续状态的动作应放在同一场景。结果的 `context_lifecycle` 明确区分入口加载前的空环境、同场景刷新保留存储，以及不同调用之间不继承页面和存储；这只是对现有隔离语义的说明，不引入共享浏览器状态。
+单场景接受最多 128 个有序动作，长航线可直接使用 SDK 原生按键逐步通关，避免为了旧的 32 步上限另造测试交互或合成键盘事件。整批仍先校验再执行，首个错误停止；单工具超时、最大 600 秒场景超时、输出边界、只读输入及对应引擎的获准安全配置不变。每次场景仍从空存储开始，需要连续状态的动作应放在同一场景。结果的 `context_lifecycle` 明确区分入口加载前的空环境、同场景刷新保留存储，以及不同调用之间不继承页面和存储；这只是对现有隔离语义的说明，不引入共享浏览器状态。
 
 连续的同步按键可以使用 `{"tool":"browser_press_keys","arguments":{"keys":["ArrowRight","ArrowDown","z"]}}`，复用单键动作的原生 Playwright 输入实现，依次按下并释放每个键，减少重复动作外壳。每个键仍计入整场景 128 个展开动作的保护范围；序列本身不增加断言数。失败会给出已完成的按键数量，停止后续步骤，不把前缀当成整体通过。异步动画、导航或加载需要在批次之间使用原有观察与等待条件，不承诺快速连续按键能替代状态同步。动作 Schema、沙箱、固定输入、场景复用和进程恢复规则相同。
 
@@ -112,7 +114,7 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 {
   "entry_path": "game/index.html",
   "input_paths": ["game"],
-  "engine": "webview2",
+  "engine": "chromium",
   "calls": [
     {"tool": "browser_click", "arguments": {"target": "button#start"}},
     {"tool": "browser_verify_text_visible", "arguments": {"text": "Playing"}, "requirement": "The game starts"},
@@ -134,7 +136,7 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 
 每个 `calls` 元素固定为 `{"tool":"browser_click","arguments":{"target":"button#start"},"requirement":"Start the game"}`。参数不能平铺，`name`／`action` 不是别名；错误反馈包含完整有效结构，且在任何动作执行前拒绝。原生动作 Schema 仍校验整批调用，未知动作和额外字段不会自动修正为另一种操作。
 
-文本可见性按全部匹配项判断：`browser_verify_text_visible` 与 `browser_wait_for.text` 等待至少一个可见匹配；`browser_wait_for.textGone` 只有在不存在可见匹配时才通过。隐藏的菜单、模板或离屏页面内的同名文本不能造成误失败，也不能掩盖仍然可见的文本。`browser_verify_list_visible` 对每个条目应用同一规则，但查询仍限定在 `target` 内。实现先使用公开的 [Locator.filter({visible:true})](https://playwright.dev/docs/api/class-locator#locator-filter)，再执行 SDK 原生等待，不绕过超时或用观察值伪造断言。WebView2／WebKit 的隐藏同名元素、全隐藏、仍可见以及容器外匹配均有原生隔离回归覆盖。
+文本可见性按全部匹配项判断：`browser_verify_text_visible` 与 `browser_wait_for.text` 等待至少一个可见匹配；`browser_wait_for.textGone` 只有在不存在可见匹配时才通过。隐藏的菜单、模板或离屏页面内的同名文本不能造成误失败，也不能掩盖仍然可见的文本。`browser_verify_list_visible` 对每个条目应用同一规则，但查询仍限定在 `target` 内。实现先使用公开的 [Locator.filter({visible:true})](https://playwright.dev/docs/api/class-locator#locator-filter)，再执行 SDK 原生等待，不绕过超时或用观察值伪造断言。共享可见性实现的隐藏同名、全隐藏、仍可见与容器外匹配由 WebKit 原生回归覆盖，Chromium 另有真实宿主链路验证。
 
 场景最多 128 个动作，单次场景最长 600 秒，并保留输出字节边界，不增加任务总时限或模型 Token 预算。动作顺序执行，首错停止。只有 `browser_verify_*` 的真实成功断言才计入执行验证；打开页面、求值和截图不能独自通过必需的执行质量门禁。
 
@@ -148,9 +150,9 @@ WebView2 网络辅助进程默认可能包含 `--service-sandbox-type=none`，�
 
 ## 回执、取消和恢复
 
-执行复用 `ValidationTools`、`ProcessService`、现有操作 ID 和只读快照回执。新记录注明 `validation_backend=playwright_sdk`、引擎及场景，环境指纹包括 SDK、脚本、原生宿主构建身份及所选 Runtime／WebKit。引擎和环境变化会使旧证据不再匹配，不把 WebKit 或旧 MCP 结果冒充新 WebView2 的结果。
+执行复用 `ValidationTools`、`ProcessService`、现有操作 ID 和只读快照回执。新记录注明 `validation_backend=playwright_sdk`、引擎及场景，环境指纹包含共享资产摘要、实际 Electron／Chromium／SDK 版本与桌面宿主构建摘要，或显式 WebKit 的原生运行时身份。引擎和环境变化使旧证据不再匹配，旧结果不会冒充新引擎证明。
 
-SDK worker 返回一个完整步骤后等待父级确认，父级检查停止请求和原生归属后才允许下一步。正常结束、显式取消、单次调用超时或启动／断言失败都会关闭完整所属 Job，然后才导入专属输出，随后删除临时目录。已接收步骤在受控取消／超时报告中保留，后续动作不再执行。
+Chromium 每步先记录意图并等待许可，完整结果和产物持久确认后才允许后续动作。确认响应丢失时最多重发 3 次相同序号、相同内容的报告；不重发领取或页面动作。取消、超时、宿主断连或崩溃后的未知效果保留账本并阻止自动重放。WebKit 继续沿用受控 stdio 的逐步确认与完整 Job 清理。两条路径共享动作、快照、严格断言和错误焦点观察实现，控制台及网络 JSONL 保留完整受管产物。
 
 已提交的完整操作恢复时直接还原持久回执和图片，不再启动浏览器。原生工具消息使用通用产物还原路径，旧 `mcp-result.json`／`native_mcp_result` 继续可读；新浏览器使用 `tool-result.json`／`native_tool_result`。通用 MCP 仍使用自己的协议和旧标记。
 
@@ -160,30 +162,26 @@ SDK worker 返回一个完整步骤后等待父级确认，父级检查停止请
 
 ## 构建和维护位置
 
-除桌面脚本外，下表代码位置均相对 `CoreService/src/`。
-
 | 位置 | 职责 |
 | --- | --- |
-| [capabilities/browser/integrations/browser_sdk_runtime.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_sdk_runtime.py)、`browser_sdk_capability.py` | 固定版本、明确选引擎、环境指纹、真实点击预检及短期缓存 |
-| [capabilities/browser/integrations/browser_sdk_process.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_sdk_process.py) | 参数校验、原生执行、步骤确认、停止、证据导入及报告 |
-| [capabilities/browser/integrations/browser_security.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_security.py) | 所属 Job、AppContainer、渲染器缓解策略核对 |
-| [capabilities/processes/integrations/native_stdio.py](../../../CoreService/src/modules/capabilities/processes/internal/integrations/native_stdio.py) | 与协议无关的有归属双向进程；浏览器与通用 MCP 分别使用 |
-| `builtin/browser_sdk/launch.cjs`、`actions.cjs`、`preview.cjs` | SDK 批次、公开动作实现与只读资源路由 |
-| `builtin/browser_sdk/webview2.cjs`、`native/host.cpp` | 匿名 CDP transport 与私有 COM 宿主 |
-| [agent/runtime/browser_tools.py](../../../CoreService/src/modules/agent/internal/runtime/browser_tools.py)、`verification_evidence.py` | 任务准入、产物、回执恢复、质量门禁 |
-| `StudioClient/scripts/prepare-browser-sdk.mjs`、`prepare-webview2-host.mjs` | 构建时安装锁定 SDK／WebKit、校验 Microsoft SDK 包并编译原生宿主 |
+| `CoreService/src/domain/browser_tools.py` | 新场景参数；`RecordedBrowserScenario` 仅用于读取含旧引擎的历史回执 |
+| `CoreService/src/modules/agent/internal/runtime/browser_tools.py` | 权限、快照、执行器选择、持久工具回执与质量关联 |
+| `CoreService/src/modules/capabilities/browser/internal/integrations/desktop_host.py` | 私有宿主身份、唯一领取、资源范围、有序／幂等确认 |
+| 同目录 `desktop_executor.py` | 复用 Process 账本，步骤许可、证据导入及异常协调 |
+| 同目录 `browser_sdk_runtime.py`、`browser_sdk_capability.py` | 固定版本、环境指纹与真实点击／断言预检缓存 |
+| 同目录 `browser_sdk_process.py` | 保留的显式 WebKit 原生隔离执行器 |
+| `CoreService/src/builtin/browser_sdk/scenario-runner.cjs`、`actions.cjs`、`observations.cjs`、`preview.cjs` | 两宿主共用的动作、观察、快照与资源响应 |
+| 同目录 `electron.cjs`／`launch.cjs` | 所属 Electron 页面的公开 CDP transport／薄 WebKit CLI |
+| `StudioClient/desktop/browser/` | Native View、Session、输入独占、前后台与接管生命周期、网络拒绝 |
+| `StudioClient/src/features/browser/` | 检查器状态、布局、滚动与受管截图；不执行浏览器引擎 |
+| `StudioClient/scripts/prepare-browser-sdk.mjs` | 构建时准备锁定 SDK、Node、WebKit 与许可 |
 
-桌面构建固定 `Microsoft.Web.WebView2 1.0.3650.58`，校验官方 NuGet 包 SHA256，使用 Windows SDK／MSVC 编译 x64 宿主并生成源／二进制摘要。打包 Node、SDK、匹配的 WebKit 和许可；复用本机已安装的 Microsoft WebView2 Runtime。任务运行时不编译、不下载安装，独立 CoreService 部署也需要准备同样的浏览器运行时。
+不再构建或分发 `webview2.cjs`、COM `host.cpp/host.exe`、专属安全审计或 WebView2 SDK 编译脚本。保留旧 `webview2` 值的最小只读解码；新请求仅接受 Chromium／WebKit，旧未完成操作不能换新引擎继续点击。数据库版本保持 current-10。
 
-此实现缩减了 MCP 初始化和目录查询，没有增加模型调用。但 SDK 连接 WebView2 属于 CDP 路线，不能据此承诺所有浏览器级 SDK 功能或其他 Runtime 版本都兼容，也不能将小场景耗时外推为整轮 Coding 任务加速。完整证据及边界见[本轮验收](../../archive/verification/core-service/playwright-webview2-2026-10-24.md)。
-
-已有[历史长任务实测](../../archive/verification/core-service/browser-sdk-long-task-2026-10-24.md)保留当时的场景、修复和耗时。它不能证明当前环境或所有 Runtime 版本已通过，新的真实验证按[当前验收方法](../../verification/README.md)记录。
-
-验证调用形状错误时仍整批拒绝、零动作执行。若 `browser_verify_expression` 将 `expected` 错放在调用顶层，反馈明确指向 `arguments.expected` 并提供完整正确调用，要求保持原预期值，不回显可能私密的夹具值。复合断言优先返回具名状态对象并显式严格比较，以便失败回执定位具体不一致；不自动纠正、忽略或放宽断言。对象结果漏填预期时，失败回执保留实际对象并提示 `arguments.expected`；不能把对象强转为 true，也不会自动补预期或继续后续动作。
+实现、失败调查、自动化证据及尚未完成的实窗验收见[本轮记录](../../archive/verification/core-service/electron-chromium-2026-11-02.md)。历史 WebView2／MCP 记录只说明当时结果，不能作为新宿主的安全或速度证明。单次工具与本地微基准不代表整轮 Coding 的模型耗时已经改善。
 
 ## 官方参考
 
-- [Playwright WebView2](https://playwright.dev/docs/webview2)、[connectOverCDP 与 noDefaults](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp)。自定义 transport 的准确签名由固定 1.64.1 发行包的公开 `ConnectOverCDPTransport` 类型及实际连接核验。
-- [SDK 页面求值与宿主环境分离](https://playwright.dev/docs/evaluating)、[page.evaluate](https://playwright.dev/docs/api/class-page#page-evaluate)。固定版本的字符串求值不会自动调用函数，因此函数／表达式区分在受控页面包装中进行。
-- [WebView2 原生 CDP](https://learn.microsoft.com/microsoft-edge/webview2/how-to/chromium-devtools-protocol)、[多会话调用](https://learn.microsoft.com/microsoft-edge/webview2/reference/win32/icorewebview2_11)。
-- [WebView2 安全开发](https://learn.microsoft.com/microsoft-edge/webview2/concepts/security)、[进程信息](https://learn.microsoft.com/microsoft-edge/webview2/reference/win32/icorewebview2environment8)。
+- Electron 的 [WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view)、[Debugger](https://www.electronjs.org/docs/latest/api/debugger)、[独立 Session](https://www.electronjs.org/docs/latest/api/session) 与 [protocol](https://www.electronjs.org/docs/latest/api/protocol)。
+- [Electron 安全建议](https://www.electronjs.org/docs/latest/tutorial/security)与[renderer sandbox](https://www.electronjs.org/docs/latest/tutorial/sandbox)。
+- [Playwright connectOverCDP](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp)与[页面求值](https://playwright.dev/docs/evaluating)；公开 transport 的准确签名由锁定 1.64.1 发行包与真实连接核验。

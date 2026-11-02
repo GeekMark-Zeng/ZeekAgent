@@ -4,6 +4,7 @@ import asyncio
 import json
 import tempfile
 from pathlib import Path
+from typing import Literal
 
 from zeekagent.domain.browser_tools import BrowserCall, BrowserScenario
 from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_process import (
@@ -14,11 +15,30 @@ from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_ru
     runtime_directory,
     runtime_fingerprint,
 )
+from zeekagent.modules.capabilities.browser.internal.integrations.desktop_executor import (
+    DesktopBrowserExecutor,
+)
+from zeekagent.modules.capabilities.browser.internal.integrations.desktop_host import (
+    DesktopBrowserHost,
+)
 from zeekagent.modules.capabilities.processes.api.sandbox_capabilities import cached_capability
 
 
-async def probe_browser_sdk(data_dir: Path) -> None:
-    fingerprint = await asyncio.to_thread(runtime_fingerprint)
+async def probe_browser_sdk(
+    data_dir: Path,
+    host: DesktopBrowserHost | None = None,
+    *,
+    engine: Literal["chromium", "webkit"] = "chromium",
+) -> None:
+    if host is None and engine == "chromium":
+        raise OSError(
+            "The paired Electron Chromium host is unavailable; no host fallback is admitted."
+        )
+    fingerprint = (
+        host.available()
+        if host is not None and engine == "chromium"
+        else await asyncio.to_thread(runtime_fingerprint, "webkit")
+    )
 
     async def probe() -> None:
         parent = data_dir / "browser-probes"
@@ -31,6 +51,7 @@ async def probe_browser_sdk(data_dir: Path) -> None:
                 encoding="utf-8",
             )
             scenario = BrowserScenario(
+                engine=engine,
                 entry_path="index.html",
                 input_paths=["index.html"],
                 calls=[
@@ -42,7 +63,17 @@ async def probe_browser_sdk(data_dir: Path) -> None:
             async def sink(stream: str, data: bytes) -> None:
                 pass
 
-            result = await BrowserSdkExecutor(root, data_dir).run(
+            executor = (
+                DesktopBrowserExecutor(
+                    root,
+                    host,
+                    lambda: {"operation_id": "capability-probe", "session_id": "", "run_id": ""},
+                    None,
+                )
+                if host is not None and engine == "chromium"
+                else BrowserSdkExecutor(root, data_dir)
+            )
+            result = await executor.run(
                 browser_arguments(scenario.model_dump_json()),
                 root,
                 sink,
@@ -52,7 +83,7 @@ async def probe_browser_sdk(data_dir: Path) -> None:
             report = json.loads(result.stdout)
             if result.exit_code or report.get("assertions") != 1:
                 raise OSError(
-                    "The isolated browser SDK probe failed. "
+                    "The paired Chromium browser probe failed. "
                     + str(report.get("error") or report.get("steps"))[:1200]
                 )
 

@@ -92,11 +92,23 @@ class ExecutionPreflight:
                         )
 
                         try:
-                            await browser_sdk_capability.probe_browser_sdk(source.settings.data_dir)
+                            await browser_sdk_capability.probe_browser_sdk(
+                                source.settings.data_dir, source.processes.browser_host
+                            )
                         except (OSError, ValueError) as error:
                             facts["browser_blocker"] = str(error)
+                            try:
+                                await browser_sdk_capability.probe_browser_sdk(
+                                    source.settings.data_dir, engine="webkit"
+                                )
+                            except (OSError, ValueError) as secondary:
+                                facts["webkit_blocker"] = str(secondary)
+                            else:
+                                facts["browser_control"] = "playwright_sdk_webkit_explicit_only"
                         else:
-                            facts["browser_control"] = "playwright_sdk_webview2_fixed_snapshot"
+                            facts["browser_control"] = (
+                                "playwright_sdk_electron_chromium_fixed_snapshot"
+                            )
             self.facts, self.mode = facts, mode
             self.browser_requested = browser_requested
             # Cache only observations; the actual dispatch rechecks every permission,
@@ -119,7 +131,7 @@ class ExecutionPreflight:
             + canonical_json(facts)
             + "\nProgram presence is not proof that its packages, browser profile or workload "
             "can run inside isolation. The browser probe checks a service-owned page through "
-            "Playwright SDK and WebView2, "
+            "the paired Electron Chromium page, "
             "including click and assertion; it executes no project code. Reuse "
             "these facts instead of repeated version/discovery commands. Inspect project-local "
             "dependencies only when required. Fixed snapshots deny network and host loopback; "
@@ -128,6 +140,8 @@ class ExecutionPreflight:
             "controlled virtual origin without opening host loopback. Text-only models may "
             "inspect DOM and measurements, but cannot claim aesthetic inspection of screenshots. "
             "There is no host fallback. Required unsupported checks remain blocked. "
+            "If only explicit WebKit is advertised, specify engine='webkit'; "
+            "omitting engine still requests Chromium and will not silently switch. "
             "For a container, host programs say nothing about container availability. "
             "Existing per-command preflight, approvals and scope checks remain authoritative."
         )
@@ -151,7 +165,7 @@ class ExecutionPreflight:
                 if not (getattr(tool, "name", None) == "run_validation" and facts.get("blocker"))
                 and not (
                     getattr(tool, "name", None) == "run_browser"
-                    and (facts.get("blocker") or facts.get("browser_blocker"))
+                    and (facts.get("blocker") or facts.get("browser_control") == "not_available")
                 )
             ],
             system_message=SystemMessage(

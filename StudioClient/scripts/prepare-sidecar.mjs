@@ -75,7 +75,6 @@ function fingerprint() {
     ),
     import.meta.filename,
     join(studio, "scripts/prepare-browser-sdk.mjs"),
-    join(studio, "scripts/prepare-webview2-host.mjs"),
     join(studio, "scripts/prepare-node-license.mjs"),
     join(studio, "scripts/generated-directory.mjs"),
   ]) {

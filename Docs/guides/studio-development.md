@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-11-02
 ---
 
 # Studio 桌面开发与分发
@@ -13,7 +13,7 @@ reviewed: 2026-10-28
 
 ## 开发启动
 
-首轮支持 Windows x64。需要 Node.js 22.12 或以上、npm、uv；随包 WebView2 浏览器工具的构建仍需要 Windows 的 .NET/C++ 配套，客户端本身不再需要 Rust/Cargo。最终用户使用完整安装包，不需要自行安装 Python 或 Node。
+首轮支持 Windows x64。需要 Node.js 22.12 或以上、npm、uv。默认浏览器验证复用 Electron 自带 Chromium，显式 WebKit 和 Node 在构建时准备；不再需要 WebView2 SDK／Runtime、专属 C++ 编译链或 Rust/Cargo。最终用户使用完整安装包，不需要自行安装 Python 或 Node。
 
 ```powershell
 Set-Location C:\Repos\AgentExplorer\ZeekAgent\StudioClient

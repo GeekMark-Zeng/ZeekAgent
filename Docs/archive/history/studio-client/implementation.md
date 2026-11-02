@@ -7,6 +7,12 @@ reviewed: 2026-11-02
 
 # Implementation
 
+## 2026-11-02 原生 Chromium 预览与默认切换
+
+实现配对 BrowserHost、独立 Session／sandboxed WebContentsView、仅所属页面的 CDP 和共享 SDK runner；加入浏览器检查器、同页面前后台、原尺寸滚动、最后截图及步骤边界后的人工检查。窗口矩形、会话身份和滚动偏移经过受限 IPC 校验；弹窗／停靠拖动期间隐藏原生层。人工检查后要求新场景验证，不把人工动作写成通过。
+
+真实 Chromium 回归覆盖按键、存档刷新、worker／iframe、网络拒绝、原始视口／截图、接管与取消清理。撤回会影响视口或命中坐标的缩放实现，保留正常点击稳定性检查。默认 Chromium／显式 WebKit；删除专属 WebView2 宿主、发现／审计和编译链，当前开发数据不变。测试、恢复补修和因 Windows 防火墙提示而暂缓的实窗项目见[本轮记录](../../verification/core-service/electron-chromium-2026-11-02.md)。
+
 ## 2026-11-02 Electron Chromium 宿主契约阶段
 
 按已确认的浏览器方案接入桌面私有配对、固定场景领取和步骤确认；服务仍负责授权、快照、所有权与持久 Process 账本，不向网页或 renderer 暴露 CDP。新增执行器对断连保留未知效果，不重发动作。保留旧默认后端，数据库仍为 current-10。宿主 9 项、此前浏览器参数／修订相关回归及静态检查通过，真实 Chromium 最小集成已跑通；后续 UI、安全负例与默认切换继续实施，见[阶段记录](../../verification/core-service/electron-chromium-2026-11-02.md)。

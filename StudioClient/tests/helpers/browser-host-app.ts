@@ -1,0 +1,108 @@
+import { app, BaseWindow, WebContentsView } from "electron";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { BrowserHost } from "../../desktop/browser/host";
+import { CoreClient } from "../../desktop/transport/http";
+
+const [root, sdk, secret] = process.argv.slice(2);
+app.setPath("userData", join(root, "profile"));
+process.on("uncaughtException", async (error) => {
+  await writeFile(join(root, "app-error.txt"), error.stack || String(error));
+  app.exit(1);
+});
+void app
+  .whenReady()
+  .then(async () => {
+    const window = new BaseWindow({ width: 1000, height: 800, show: true });
+    const studio = new WebContentsView({
+      webPreferences: { sandbox: true, nodeIntegration: false },
+    });
+    window.contentView.addChildView(studio);
+    studio.setBounds({ x: 0, y: 0, width: 1000, height: 800 });
+    await studio.webContents.loadURL(
+      "data:text/html,<h1>Browser host integration</h1>",
+    );
+    const owner = Object.assign(window, {
+      studioContents: studio.webContents,
+      studioView: studio,
+    });
+    const host = new BrowserHost(owner as never, sdk, join(root, "scratch"));
+    const port = JSON.parse(
+      await readFile(join(root, "endpoint.json"), "utf8"),
+    );
+    await host.attach(new CoreClient(`http://127.0.0.1:${port}`), secret);
+    let shown = false;
+    let inspecting = false;
+    let inspectionEnded = false;
+    let ownershipChecked = false;
+    const ticker = setInterval(async () => {
+      const active = host.state().executions[0];
+      if (active && !ownershipChecked) {
+        ownershipChecked = true;
+        let rejected = false;
+        try {
+          host.display("different-session", active.id, {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 100,
+          });
+        } catch {
+          rejected = true;
+        }
+        if (!rejected) throw new Error("Cross-session preview was admitted.");
+      }
+      if (active?.step === "browser_evaluate" && !inspecting) {
+        const [width, height] = window.getContentSize();
+        host.display("test-session", active.id, {
+          x: 10,
+          y: 40,
+          width: width - 20,
+          height: height - 50,
+        });
+        host.control("test-session", active.id, false);
+        inspecting = true;
+      }
+      if (active?.control === "manual" && !inspectionEnded) {
+        inspectionEnded = true;
+        host.control("test-session", active.id, true);
+      }
+      if (active && !shown) {
+        // The first scenario starts hidden; the second shows the very same owned page.
+        const [width, height] = window.getContentSize();
+        if (active.step === "browser_reload") {
+          host.display("test-session", active.id, {
+            x: 10,
+            y: 40,
+            width: width - 20,
+            height: height - 50,
+          });
+          shown = true;
+        }
+      }
+      const complete = await readFile(join(root, "result.json")).then(
+        () => true,
+        () => false,
+      );
+      const failed = await readFile(join(root, "error.txt")).then(
+        () => true,
+        () => false,
+      );
+      if (!complete && !failed) return;
+      clearInterval(ticker);
+      await host.shutdown();
+      const remaining = host.state().executions.length;
+      const studioAlive = !studio.webContents.isDestroyed();
+      await writeFile(
+        join(root, "cleanup.json"),
+        JSON.stringify({ remaining, studioAlive }),
+      );
+      studio.webContents.close();
+      window.destroy();
+      app.exit(failed ? 1 : 0);
+    }, 25);
+  })
+  .catch(async (error) => {
+    await writeFile(join(root, "app-error.txt"), error.stack || String(error));
+    app.exit(1);
+  });

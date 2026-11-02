@@ -9,6 +9,11 @@ import {
 } from "../shared/bridge";
 import type { BridgeEvent } from "../../src/bridge/protocol";
 import type { Delivery } from "../ipc/delivery";
+import type { BrowserState } from "../browser/contract";
+const browserListeners = new Set<(state: BrowserState) => void>();
+ipcRenderer.on("studio:browser-state", (_event, state: BrowserState) => {
+  for (const listener of browserListeners) listener(state);
+});
 
 const streams = new Map<string, (event: BridgeEvent) => void>();
 const progress = new Map<string, Progress>();
@@ -91,6 +96,22 @@ ipcRenderer.on("studio:resized", () => {
   for (const callback of resized) callback();
 });
 const bridge: DesktopBridge = {
+  browser: {
+    state: () => call("browser", crypto.randomUUID(), { action: "state" }),
+    display: (request) =>
+      call("browser", crypto.randomUUID(), { action: "display", request }),
+    inspect: (request, finish = false) =>
+      call("browser", crypto.randomUUID(), {
+        action: finish ? "finish" : "inspect",
+        request,
+      }),
+    onChanged: (callback) => {
+      browserListeners.add(callback);
+      return () => {
+        browserListeners.delete(callback);
+      };
+    },
+  },
   menus: {
     configure: (request) => call("menu", crypto.randomUUID(), { request }),
     show: (popupId) =>

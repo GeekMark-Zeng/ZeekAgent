@@ -72,6 +72,7 @@ async def test_browser_revision_runs_all_steps_once_and_keeps_the_failed_receipt
                     (
                         "run_browser",
                         {
+                            "engine": "webkit",
                             "entry_path": "file.txt",
                             "input_paths": ["file.txt"],
                             "calls": [
@@ -106,6 +107,7 @@ async def test_browser_revision_runs_all_steps_once_and_keeps_the_failed_receipt
                     (
                         "run_browser",
                         {
+                            "engine": "webkit",
                             "entry_path": "file.txt",
                             "input_paths": ["file.txt"],
                             "reuse": {

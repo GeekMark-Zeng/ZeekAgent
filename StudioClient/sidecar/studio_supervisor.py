@@ -62,6 +62,9 @@ def supervise(mode: str, data_dir: Path, nonce: str, action: str | None, integra
                 line = control.readline(4096)
                 if not line or line.strip() == b"shutdown":
                     break
+                if mode == "service" and line.startswith(b"browser_pair ") and child.stdin:
+                    child.stdin.write(line)
+                    child.stdin.flush()
             if mode == "service" and child.stdin:
                 try:
                     child.stdin.write(b"shutdown\n")

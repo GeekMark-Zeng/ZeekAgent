@@ -32,6 +32,16 @@ def test_browser_wrong_call_envelope_returns_a_complete_valid_example():
     assert "No action" in feedback
 
 
+def test_retired_engine_is_readable_in_receipts_but_not_admitted_to_new_scenarios():
+    from zeekagent.domain.browser_tools import RecordedBrowserScenario
+
+    recorded = {"engine": "webview2", "entry_path": "index.html", "input_paths": ["index.html"]}
+    assert RecordedBrowserScenario.model_validate(recorded).engine == "webview2"
+    with pytest.raises(ValidationError):
+        BrowserScenario.model_validate(recorded)
+    assert BrowserScenario(entry_path="index.html", input_paths=["index.html"]).engine == "chromium"
+
+
 def test_unknown_browser_action_feedback_suggests_only_a_few_admitted_names():
     with pytest.raises(ValidationError) as failure:
         BrowserScenario.model_validate(
@@ -228,6 +238,7 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
             (
                 "run_browser",
                 {
+                    "engine": "webkit",
                     "entry_path": "file.txt",
                     "input_paths": ["file.txt"],
                     "calls": [

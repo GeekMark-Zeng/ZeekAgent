@@ -20,6 +20,7 @@ def source(tmp_path, mode="trusted_local"):
         observer=SimpleNamespace(context_diagnostics=[]),
         files=SimpleNamespace(root=tmp_path),
         settings=SimpleNamespace(data_dir=tmp_path),
+        processes=SimpleNamespace(browser_host=object()),
     )
 
 
@@ -131,6 +132,33 @@ async def test_new_browser_capability_is_probed_before_advertising_cached_enviro
     result = await preflight.apply(
         owner, request.override(tools=[command_tool("run_validation"), command_tool("run_browser")])
     )
-    probe.assert_awaited_once_with(tmp_path)
+    assert probe.await_count == 2
     assert [tool.name for tool in result.tools] == ["run_validation"]
     assert owner.observer.context_diagnostics[0].severity == "warning"
+
+
+async def test_unpaired_chromium_does_not_hide_explicitly_available_webkit(tmp_path, monkeypatch):
+    import zeekagent.modules.agent.internal.runtime.execution_preflight as module
+    from zeekagent.modules.capabilities.browser.api import browser_sdk_capability as browser
+
+    monkeypatch.setattr(module.sys, "platform", "win32")
+    monkeypatch.setattr(module, "probe_workspace_isolation", AsyncMock())
+    monkeypatch.setattr(module, "runtime_inventory", lambda: {})
+    monkeypatch.setattr(
+        browser, "probe_browser_sdk", AsyncMock(side_effect=[OSError("Unpaired"), None])
+    )
+    owner = source(tmp_path)
+    result = await ExecutionPreflight().apply(
+        owner,
+        ModelRequest(
+            model=FakeListChatModel(responses=[]), messages=[], tools=[command_tool("run_browser")]
+        ),
+    )
+    assert [tool.name for tool in result.tools] == ["run_browser"]
+    assert (
+        owner.observer.context_diagnostics[0].details["browser_control"]
+        == "playwright_sdk_webkit_explicit_only"
+    )
+    assert any(
+        "engine='webkit'" in block.get("text", "") for block in result.system_message.content_blocks
+    )

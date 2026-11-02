@@ -11,10 +11,6 @@ from zeekagent.domain.schema_validation import schema_validation_message
 from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
     runtime_directory,
     runtime_fingerprint,
-    webview_runtime,
-)
-from zeekagent.modules.capabilities.browser.internal.integrations.browser_security import (
-    audit_browser_processes,
 )
 from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
@@ -120,15 +116,16 @@ class BrowserSdkExecutor:
                     if data:
                         logs.append(await self.publish(data, "text/plain", name))
 
-        selected_runtime = (
-            await asyncio.to_thread(webview_runtime) if scenario.engine == "webview2" else None
-        )
+        if scenario.engine != "webkit":
+            raise OSError(
+                "Chromium requires its paired Electron host; no worker fallback is admitted."
+            )
         channel = NativeStdioChannel(
             NativeStdioSpec(
                 self.root,
                 self.data_dir,
-                (argv[0], str(runtime / "launch.cjs"), str(self.root), str(selected_runtime or "")),
-                (runtime, *((selected_runtime,) if selected_runtime else ())),
+                (argv[0], str(runtime / "launch.cjs"), str(self.root)),
+                (runtime,),
                 self.denied_paths,
                 "browser-sandboxes",
             ),
@@ -193,9 +190,10 @@ class BrowserSdkExecutor:
                                 )[:1600],
                             )
                             if isinstance(record.get("document_focus"), dict):
-                                error += " Document focus at failure: " + json.dumps(
-                                    record["document_focus"], ensure_ascii=True
-                                )[:800]
+                                error += (
+                                    " Document focus at failure: "
+                                    + json.dumps(record["document_focus"], ensure_ascii=True)[:800]
+                                )
                             if record["tool"] == "browser_verify_expression":
                                 error += (
                                     " Inspect existing step observations before repeating the "
@@ -209,10 +207,6 @@ class BrowserSdkExecutor:
                         version = value["version"]
                     if stop is not None and stop.is_set():
                         raise asyncio.CancelledError()
-                    if scenario.engine == "webview2":
-                        security.update(
-                            await asyncio.to_thread(audit_browser_processes, channel, value)
-                        )
                     await joined_thread(channel.write, b"continue\n")
 
         worker = asyncio.create_task(execute())

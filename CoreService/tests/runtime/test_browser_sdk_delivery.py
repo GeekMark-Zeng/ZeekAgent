@@ -51,6 +51,7 @@ async def test_real_sdk_tool_retains_assertions_images_and_replays_from_the_save
             (
                 "run_browser",
                 {
+                    "engine": "webkit",
                     "entry_path": "index.html",
                     "input_paths": ["index.html"],
                     "calls": [
@@ -73,7 +74,7 @@ async def test_real_sdk_tool_retains_assertions_images_and_replays_from_the_save
         if item["normalized_action"].get("validation_backend") == "playwright_sdk"
     )
     assert operation["result"]["exit_code"] == 0
-    assert operation["normalized_action"]["browser_engine"] == "webview2"
+    assert operation["normalized_action"]["browser_engine"] == "webkit"
     history = await messages(runs, session)
     block = next(
         block
@@ -97,7 +98,7 @@ async def test_real_sdk_tool_retains_assertions_images_and_replays_from_the_save
     )
     result = json.loads(text)
     assert result["browser"]["assertions"] == 1
-    assert result["browser"]["security"]["renderer_win32k_lockdown"] is True
+    assert result["browser"]["engine"] == "webkit"
     images = [
         image
         for step in result["browser"]["steps"]

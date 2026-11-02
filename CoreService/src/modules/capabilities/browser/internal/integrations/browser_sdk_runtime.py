@@ -2,8 +2,6 @@
 
 import hashlib
 import json
-import os
-import re
 import shutil
 import sys
 from pathlib import Path
@@ -56,23 +54,9 @@ def node_executable() -> Path:
     return Path(found).resolve(strict=True)
 
 
-def webview_runtime() -> Path:
-    program_files = os.environ.get("ProgramFiles(x86)")
-    if not program_files:
-        raise OSError("The system WebView2 Runtime is unavailable.")
-    parent = Path(program_files) / "Microsoft/EdgeWebView/Application"
-    versions = sorted(
-        (item for item in parent.iterdir() if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", item.name)),
-        key=lambda item: tuple(int(part) for part in item.name.split(".")),
-        reverse=True,
-    )
-    for path in versions:
-        if (path / "msedgewebview2.exe").is_file() and not path.is_symlink():
-            return path.resolve(strict=True)
-    raise OSError("Install or repair the Microsoft WebView2 Runtime before browser validation.")
-
-
-def runtime_fingerprint(engine: str = "webview2") -> str:
+def runtime_fingerprint(engine: str = "chromium") -> str:
+    if engine == "chromium":
+        return "sha256:" + shared_assets_digest()
     if sys.platform != "win32":
         raise OSError("Snapshot browser SDK currently requires Windows native isolation.")
     root = runtime_directory()
@@ -89,17 +73,9 @@ def runtime_fingerprint(engine: str = "webview2") -> str:
             root / "observations.cjs",
             root / "schemas.json",
             root / "preview.cjs",
+            root / "scenario-runner.cjs",
         ]
-        if engine == "webview2":
-            paths.extend(
-                [
-                    root / "webview2.cjs",
-                    root / "host.exe",
-                    root / "host-build.json",
-                    webview_runtime() / "msedgewebview2.exe",
-                ]
-            )
-        elif engine == "webkit":
+        if engine == "webkit":
             registry = root / "node_modules/playwright-core/browsers.json"
             version = next(
                 item
@@ -116,9 +92,7 @@ def runtime_fingerprint(engine: str = "webview2") -> str:
                 ]
             )
         else:
-            raise ValueError(
-                "Select webview2 or webkit explicitly; engines never silently fall back."
-            )
+            raise ValueError("This browser engine was retired; no fallback is admitted.")
         values = [(str(p), p.stat().st_size, p.stat().st_mtime_ns) for p in paths]
         return "sha256:" + hashlib.sha256(json.dumps(values).encode()).hexdigest()
     except (OSError, ValueError, KeyError, StopIteration) as error:
@@ -147,8 +121,5 @@ def browser_arguments(scenario_json: str) -> list[str]:
                 422,
                 details={"step": index, "tool": call.tool},
             )
-    if scenario.engine != "chromium":
-        runtime_fingerprint(scenario.engine)
-    else:
-        shared_assets_digest()
+    runtime_fingerprint(scenario.engine)
     return [str(node_executable()), str(runtime_directory() / "launch.cjs"), scenario_json]

@@ -155,13 +155,15 @@ CoreService/
 | 子模块 | 职责 | 边界 |
 | --- | --- | --- |
 | `models` | 供应商参数、SDK 环境、模型/Embedding 调用与流式结果转换 | 接收凭据读取视图及授权回调，不拥有凭据管理或数据库接口 |
-| `browser` | 固定快照内的浏览器场景、交互、截图和断言 | 保留现有隔离、网络准入、证据与环境失败语义 |
+| `browser` | 固定快照内的浏览器场景、交互、截图和断言；配对 Electron Chromium 与显式原生 WebKit | 服务决定授权、资源与持久回执；桌面仅执行固定场景，新安全配置不冒充旧整树 AppContainer |
 | `mcp` | 工具目录、会话、通知和 OAuth 协议适配 | OAuth 只取得原生 TokenStorage 扩展端口，不取得凭据后台 |
 | `web` | 搜索、网页请求、内容转换及已授权发布后端 | 不把网页或服务商输出当作用户授权 |
 | `files` | 受限读取、搜索、编辑准备、Git、包准备、配置文件和稳定捕获 | 使用已准入路径及内容访问端口；命令输出捕获和包准备依赖受控进程，不接入业务数据库 |
 | `processes` | 命令、原生隔离、容器、通用 stdio、输出采集和进程终止 | 不反向依赖文件业务；不自动回退到更宽松环境，也不盲目重放未知效果 |
 
 **输入与输出。** 输入是能力专用请求、授权回调和受限访问器；输出是实际结果、类型化事件、内容引用与后端诊断。
+
+浏览器的公开执行端口为 `capabilities/browser/api/desktop_host.py` 和 `desktop_executor.py`。`service/bootstrap.py` 创建配对代理并注入 `ProcessService`，私有 HTTP／SSE 路由在 `service/internal/api/browser_hosts.py`；该跨进程边界不进入普通操作目录，也不是业务模块间的新 RPC 标准。代理只持有短期租约、固定资源和待确认报告，持久进度继续通过既有 Process 输出事务保存，不另建数据库。具体实现见[浏览器宿主](../../implementation/core-service/browser-sdk.md)。
 
 **公开接口。** 各子模块的 `api/`。模型与 MCP HTTP 传输使用[CredentialReadView](../../../CoreService/src/modules/contracts/api/credentials.py)；文件捕获通过[SnapshotWriter / BlobReader](../../../CoreService/src/modules/contracts/api/snapshots.py)使用由调用方提供的内容存储；OAuth 使用[OAuthSession](../../../CoreService/src/modules/contracts/api/oauth.py)。
 

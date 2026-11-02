@@ -26,6 +26,7 @@ import { WorkingCopyNotice } from "../changes/WorkingCopyNotice";
 import { RunRecoveryNotice } from "./RunRecoveryNotice";
 import { RunAuxiliaryPanel } from "./RunAuxiliaryPanel";
 import { SessionTracePanel } from "./SessionTracePanel";
+import { BrowserPanel } from "../browser/BrowserPanel";
 import { DockLayout } from "../docking/DockLayout";
 import { showPanel } from "../docking/layout";
 import type { DockviewApi } from "dockview-react";
@@ -532,6 +533,7 @@ function SessionConversation({
                 </section>
               </Localized>
             ),
+            browser: <BrowserPanel sessionId={selectedSessionId} />,
             changes: (
               <div className="dock-changes-panel">
                 <ChangesPanel session={session} />

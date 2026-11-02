@@ -18,17 +18,31 @@ RUNTIME = Path(os.environ.get("STUDIO_TEST_RUNTIME_DIR", STUDIO / "desktop-resou
 
 
 class BundleTests(unittest.TestCase):
-    def test_bundled_browser_sdk_runs_inside_native_isolation(self) -> None:
+    def test_bundled_webkit_runs_inside_native_isolation(self) -> None:
         probe = """
-import asyncio, pathlib, sys
-from zeekagent.modules.capabilities.browser.api.browser_sdk_capability import probe_browser_sdk
+import asyncio, json, pathlib, sys
+from zeekagent.modules.capabilities.browser.api.browser_sdk_process import BrowserSdkExecutor
 from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import node_executable, runtime_directory
+from zeekagent.domain.browser_tools import BrowserScenario
 root = runtime_directory()
 assert node_executable().parent == root
 assert (root / 'NODE-LICENSE.txt').stat().st_size > 0
-asyncio.run(probe_browser_sdk(pathlib.Path(sys.argv[1])))
+async def check():
+    directory = pathlib.Path(sys.argv[1])
+    (directory/'index.html').write_text('<button onclick="this.textContent=123">Start</button>')
+    scenario = BrowserScenario(engine='webkit', entry_path='index.html', input_paths=['index.html'], calls=[
+        {'tool':'browser_click','arguments':{'target':'button'}},
+        {'tool':'browser_verify_text_visible','arguments':{'text':'123'}},
+    ])
+    async def sink(stream,data): pass
+    result = await BrowserSdkExecutor(directory, directory/'service').run(
+        [str(node_executable()),str(root/'launch.cjs'),scenario.model_dump_json()], directory, sink,
+        timeout_seconds=25,max_output_bytes=128*1024)
+    assert result.exit_code == 0, result.stdout
+    assert json.loads(result.stdout)['assertions']==1
+asyncio.run(check())
 assert not (root.parent / 'browser_mcp').exists()
-print('Pinned SDK/WebView2 click and assertion verified inside native isolation.')
+print('Pinned SDK/WebKit page verified inside native isolation; Chromium requires its paired desktop host.')
 """
         with tempfile.TemporaryDirectory() as directory:
             result = subprocess.run(
@@ -150,6 +164,8 @@ os._exit(0)
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
         self.addCleanup(self.cleanup_process, process)
+        process.stdin.write("browser_pair " + "a" * 64 + "\n")
+        process.stdin.flush()
         output: queue.Queue[str] = queue.Queue()
 
         def read_output():

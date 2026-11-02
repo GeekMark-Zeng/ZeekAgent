@@ -10,11 +10,13 @@ export const panelTitles = {
   trace: "Trace",
   processes: "Processes",
   checkpoints: "Checkpoints",
+  browser: "Browser",
 } as const;
 export type PanelId = keyof typeof panelTitles;
 export const panelIcons: Record<PanelId, IconName> = {
   conversation: "chat",
   changes: "diff",
+  browser: "files",
   context: "files",
   trace: "activity",
   processes: "cpu",
@@ -55,7 +57,13 @@ export function defaultLayout(
 ): SerializedDockview {
   addPanel(api, "conversation", t);
   addPanel(api, "changes", t);
-  for (const id of ["context", "trace", "processes", "checkpoints"] as const) {
+  for (const id of [
+    "context",
+    "trace",
+    "processes",
+    "checkpoints",
+    "browser",
+  ] as const) {
     addPanel(api, id, t).api.moveTo({ group: api.getPanel("changes")!.group });
   }
   api.getPanel("changes")!.api.setActive();

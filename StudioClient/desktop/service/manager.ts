@@ -109,6 +109,13 @@ export class ServiceManager {
       );
     return this.paths;
   }
+  browserPairingKey(endpoint: string): string | null {
+    return this.config?.mode === "managed" &&
+      this.process?.running &&
+      this.process.endpoint === endpoint
+      ? this.process.browserKey
+      : null;
+  }
   private async save(config: ConnectionConfig) {
     const directory = dirname(this.paths.configPath);
     await mkdir(directory, { recursive: true });

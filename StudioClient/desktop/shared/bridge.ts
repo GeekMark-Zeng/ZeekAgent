@@ -7,6 +7,7 @@ import type {
 import type { RuntimeRequest } from "../service/provider-runtime";
 import type { Subscription } from "../transport/sse";
 import type { DesktopMenus } from "./menus";
+import type { BrowserDisplay, BrowserState } from "../browser/contract";
 export const desktopProtocolVersion = 1;
 export type TerminalEvent = Extract<
   BridgeEvent,
@@ -28,10 +29,20 @@ export interface DesktopWindow {
   onResized(callback: () => void): Promise<() => void>;
 }
 export interface DesktopBridge {
+  readonly browser?: {
+    state(): Promise<BrowserState>;
+    display(request: BrowserDisplay): Promise<void>;
+    inspect(
+      request: { sessionId: string; executionId: string },
+      finish?: boolean,
+    ): Promise<void>;
+    onChanged(callback: (state: BrowserState) => void): () => void;
+  };
   readonly menus?: DesktopMenus;
   readonly version: number;
   handshake(): Promise<{
     version: number;
+    capabilities?: string[];
     state?: { entries: Record<string, string>; identity: string };
   }>;
   serviceRequest(request: ServiceRequest): Promise<TerminalEvent>;

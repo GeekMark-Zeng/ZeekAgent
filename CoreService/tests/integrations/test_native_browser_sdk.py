@@ -3,7 +3,6 @@
 import asyncio
 import hashlib
 import json
-import subprocess
 import sys
 
 import pytest
@@ -21,35 +20,11 @@ from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_ru
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows native browser boundary")
 
 
-def test_native_webview_host_refuses_to_launch_outside_an_appcontainer(tmp_path):
-    from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_runtime import (
-        runtime_directory,
-        webview_runtime,
-    )
-
-    profile = tmp_path / "profile"
-    result = subprocess.run(
-        [
-            str(runtime_directory() / "host.exe"),
-            str(webview_runtime()),
-            str(profile),
-            str(tmp_path),
-        ],
-        capture_output=True,
-        timeout=5,
-        creationflags=subprocess.CREATE_NO_WINDOW,
-    )
-    assert (
-        result.returncode == 8 and b"AppContainer and an owning Job are required" in result.stdout
-    )
-    assert not profile.exists()
-
-
 async def execute(
     tmp_path,
     calls,
     *,
-    engine="webview2",
+    engine="webkit",
     sink=None,
     stop=None,
     seconds=30,
@@ -114,7 +89,7 @@ async def execute(
     return result, json.loads(result.stdout), blobs
 
 
-@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("engine", ["webkit"])
 async def test_key_sequence_delivers_ordered_trusted_down_and_up_events(tmp_path, engine):
     html = (
         "<!doctype html><title>Native key sequence</title><body><p>Ready</p><script>"
@@ -151,7 +126,7 @@ async def test_key_sequence_delivers_ordered_trusted_down_and_up_events(tmp_path
     assert report["assertions"] == 1
 
 
-@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("engine", ["webkit"])
 async def test_native_key_hold_updates_a_running_loop_and_releases_the_key(tmp_path, engine):
     html = (
         "<!doctype html><title>Held native input</title><body><p>Ready</p><script>"
@@ -189,12 +164,6 @@ async def test_native_key_hold_updates_a_running_loop_and_releases_the_key(tmp_p
     )
     assert result.exit_code == 0, report
     assert report["assertions"] == 1
-    if engine == "webview2":
-        assert report["security"] == {
-            "all_in_owner_job": True,
-            "all_appcontainer": True,
-            "renderer_win32k_lockdown": True,
-        }
 
 
 async def test_failed_key_sequence_preserves_the_completed_prefix_without_running_assertions(
@@ -212,7 +181,7 @@ async def test_failed_key_sequence_preserves_the_completed_prefix_without_runnin
     assert report["assertions"] == 0
 
 
-@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("engine", ["webkit"])
 async def test_sdk_delivers_first_keyboard_input_without_a_pointer_warmup(tmp_path, engine):
     result, report, _ = await execute(
         tmp_path,
@@ -263,7 +232,7 @@ async def test_sdk_delivers_first_keyboard_input_without_a_pointer_warmup(tmp_pa
     assert report["assertions"] == 3
 
 
-@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("engine", ["webkit"])
 async def test_sdk_explains_and_enforces_fresh_storage_between_scenarios(tmp_path, engine):
     first, first_report, _ = await execute(
         tmp_path,
@@ -288,7 +257,7 @@ async def test_sdk_explains_and_enforces_fresh_storage_between_scenarios(tmp_pat
     )
 
 
-@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("engine", ["webkit"])
 async def test_sdk_observes_trusted_input_storage_and_pixels_without_host_access(tmp_path, engine):
     result, report, blobs = await execute(
         tmp_path,
@@ -340,13 +309,9 @@ async def test_sdk_observes_trusted_input_storage_and_pixels_without_host_access
     assert len(images) == 1
     data = blobs[images[0]["artifact_id"]]
     assert data.startswith(b"\x89PNG") and int.from_bytes(data[16:20], "big") == 360
-    if engine == "webview2":
-        assert report["security"]["all_in_owner_job"] is True
-        assert report["security"]["all_appcontainer"] is True
-        assert report["security"]["renderer_win32k_lockdown"] is True
 
 
-@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("engine", ["webkit"])
 @pytest.mark.parametrize("visible", [True, False], ids=["visible-duplicate", "all-hidden"])
 @pytest.mark.parametrize(
     "tool,arguments,expects_visible",
@@ -413,7 +378,7 @@ async def test_sdk_validates_the_entire_batch_before_any_navigation(tmp_path):
     assert "calls[1]" in report["error"] and "target" in report["error"]
 
 
-@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("engine", ["webkit"])
 @pytest.mark.parametrize("overridden", [False, True])
 async def test_sdk_hidden_assertion_uses_rendered_visibility_not_the_attribute(
     tmp_path, engine, overridden
@@ -435,7 +400,7 @@ async def test_sdk_hidden_assertion_uses_rendered_visibility_not_the_attribute(
     assert report["steps"][-1]["status"] == ("error" if overridden else "success")
 
 
-@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("engine", ["webkit"])
 async def test_sdk_failed_check_reports_document_focus_without_input_values(tmp_path, engine):
     result, report, _ = await execute(
         tmp_path,
@@ -489,7 +454,7 @@ async def test_sdk_unavailable_focus_does_not_replace_the_failed_check(tmp_path)
     assert "focus-observation-unavailable" not in report["error"]
 
 
-@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("engine", ["webkit"])
 async def test_sdk_applies_page_setup_before_real_entry_initialization(tmp_path, engine):
     result, report, _ = await execute(
         tmp_path,
@@ -515,8 +480,6 @@ async def test_sdk_applies_page_setup_before_real_entry_initialization(tmp_path,
     )
     assert result.exit_code == 0, report
     assert report["assertions"] == 1 and report["completed_calls"] == 4
-    if engine == "webview2":
-        assert all(report["security"].values())
 
 
 @pytest.mark.parametrize(
@@ -550,7 +513,7 @@ async def test_sdk_discovery_exposes_supported_native_pointer_actions(tmp_path):
     }
 
 
-@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("engine", ["webkit"])
 async def test_sdk_native_drag_dispatches_trusted_pointer_events(tmp_path, engine):
     result, report, _ = await execute(
         tmp_path,
@@ -586,8 +549,6 @@ async def test_sdk_native_drag_dispatches_trusted_pointer_events(tmp_path, engin
     )
     assert result.exit_code == 0, report
     assert report["assertions"] == 1
-    if engine == "webview2":
-        assert all(report["security"].values())
 
 
 async def test_full_page_screenshot_preserves_the_visible_right_edge(tmp_path):
@@ -734,7 +695,7 @@ async def test_sdk_expression_assertion_requires_boolean_true_and_stops_on_failu
             assert "constant true" in report["error"]
 
 
-@pytest.mark.parametrize("engine", ["webview2", "webkit"])
+@pytest.mark.parametrize("engine", ["webkit"])
 async def test_sdk_object_assertion_without_expected_reports_values_without_passing(
     tmp_path, engine
 ):
@@ -801,11 +762,8 @@ async def test_sdk_page_evaluation_preserves_expression_semantics_once(tmp_path,
     assert result.exit_code == 0, report
     assert json.loads(report["steps"][1]["text"]) == "SDK verification"
     assert json.loads(report["steps"][2]["text"]) == {"calls": 1, "host": "undefined"}
-    assert report["security"] == {
-        "all_in_owner_job": True,
-        "all_appcontainer": True,
-        "renderer_win32k_lockdown": True,
-    }
+    assert report["engine"] == "webkit"
+    assert "renderer_win32k_lockdown" not in report["security"]
 
 
 async def test_complete_console_evidence_survives_bounded_previews(tmp_path):
@@ -881,7 +839,7 @@ async def test_sdk_startup_failure_retains_native_cause_after_owned_cleanup(tmp_
     )
     node = str(node_executable())
     monkeypatch.setattr(browser_sdk_process, "runtime_directory", lambda: runtime)
-    scenario = BrowserScenario(entry_path="index.html", input_paths=["index.html"])
+    scenario = BrowserScenario(engine="webkit", entry_path="index.html", input_paths=["index.html"])
 
     async def sink(stream, data):
         pass
@@ -924,8 +882,5 @@ async def test_long_native_keyboard_journey_stays_in_one_isolated_scenario(tmp_p
         "host": "undefined",
     }
     assert report["assertions"] == 1
-    assert report["security"] == {
-        "all_in_owner_job": True,
-        "all_appcontainer": True,
-        "renderer_win32k_lockdown": True,
-    }
+    assert report["engine"] == "webkit"
+    assert "renderer_win32k_lockdown" not in report["security"]

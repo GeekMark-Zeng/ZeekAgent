@@ -27,6 +27,7 @@ export const dockDirectionIcons = {
 const panelResources: Record<PanelId, ResourceMenuIcon["resource"]> = {
   conversation: "sessions",
   changes: "changeSets",
+  browser: "processes",
   context: "sessionContext",
   trace: "events",
   processes: "processes",

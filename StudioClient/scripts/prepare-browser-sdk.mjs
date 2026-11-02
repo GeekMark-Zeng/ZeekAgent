@@ -5,14 +5,14 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { prepareNodeLicense } from "./prepare-node-license.mjs";
-import { prepareWebView2Host } from "./prepare-webview2-host.mjs";
 
 // Installation and native compilation happen only during the trusted application build.
-export async function prepareBrowserSdk(source, destination, cache, python) {
+export async function prepareBrowserSdk(source, destination, cache) {
   [source, destination, cache] = [source, destination, cache].map((path) =>
     resolve(path),
   );
@@ -23,13 +23,17 @@ export async function prepareBrowserSdk(source, destination, cache, python) {
   if (!existsSync(npm))
     throw new Error("The build requires a Node distribution with npm.");
   mkdirSync(cache, { recursive: true });
+  // Remove only retired generated assets owned by this browser build cache.
+  for (const name of ["webview2.cjs", "host.exe", "host-build.json"])
+    rmSync(join(cache, name), { force: true });
   for (const name of [
     "package.json",
     "package-lock.json",
     "launch.cjs",
+    "scenario-runner.cjs",
+    "electron.cjs",
     "actions.cjs",
     "observations.cjs",
-    "webview2.cjs",
     "preview.cjs",
     "schemas.json",
   ])
@@ -66,5 +70,4 @@ export async function prepareBrowserSdk(source, destination, cache, python) {
   });
   cpSync(process.execPath, join(destination, "node.exe"));
   await prepareNodeLicense(process.execPath, destination, cache);
-  await prepareWebView2Host(source, destination, join(cache, "native"), python);
 }

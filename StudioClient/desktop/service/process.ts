@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { open, mkdir, stat, rename, rm } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -18,6 +18,7 @@ export class OwnedService {
     readonly child: ChildProcessWithoutNullStreams,
     private diagnostic: DiagnosticLog,
     exited: Promise<void>,
+    readonly browserKey = "",
   ) {
     this.exited = exited;
   }
@@ -79,6 +80,8 @@ export class OwnedService {
       },
     ) as ChildProcessWithoutNullStreams;
     child.stdin.on("error", () => {});
+    const browserKey = randomBytes(32).toString("hex");
+    child.stdin.write("browser_pair " + browserKey + "\n");
     const exited = new Promise<void>((resolve) => {
       const end = () => {
         void log.close();
@@ -90,7 +93,13 @@ export class OwnedService {
       });
       child.once("error", end);
     });
-    const temporary = new OwnedService("", child, diagnostic, exited);
+    const temporary = new OwnedService(
+      "",
+      child,
+      diagnostic,
+      exited,
+      browserKey,
+    );
     diagnostic.record("service_started", { pid: child.pid });
     try {
       const endpoint = await new Promise<string>((resolve, reject) => {
@@ -218,7 +227,7 @@ export class OwnedService {
         if (stop.aborted) abort();
       });
       diagnostic.record("service_ready", { pid: child.pid });
-      return new OwnedService(endpoint, child, diagnostic, exited);
+      return new OwnedService(endpoint, child, diagnostic, exited, browserKey);
     } catch (error) {
       await temporary.shutdown();
       if (error instanceof ServiceError)

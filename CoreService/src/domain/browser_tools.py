@@ -88,9 +88,7 @@ class BrowserCall(StrictModel):
                 if matches
                 else "Use the action names documented by run_browser. "
             )
-            raise ValueError(
-                "Unknown browser action. " + hint + "No action was executed."
-            )
+            raise ValueError("Unknown browser action. " + hint + "No action was executed.")
         return value
 
     arguments: dict[str, Any] = Field(
@@ -136,8 +134,7 @@ class BrowserCall(StrictModel):
         return arguments
 
 
-class BrowserScenario(StrictModel):
-    engine: Literal["chromium", "webview2", "webkit"] = "webview2"
+class _BrowserScenario(StrictModel):
     entry_path: Annotated[str, Field(min_length=1, max_length=4096)] = Field(
         description="Workspace-root-relative entry file, in the same namespace as input_paths.",
         examples=["game/index.html"],
@@ -187,9 +184,7 @@ class BrowserScenario(StrictModel):
         for index, call in enumerate(self.calls):
             keys = call.arguments.get("keys")
             expanded_actions += (
-                len(keys)
-                if call.tool == "browser_press_keys" and isinstance(keys, list)
-                else 1
+                len(keys) if call.tool == "browser_press_keys" and isinstance(keys, list) else 1
             )
             if call.tool == "browser_navigate" and call.arguments.get("url") != entry_url:
                 raise ValueError(
@@ -206,3 +201,13 @@ class BrowserScenario(StrictModel):
                 "Split this browser scenario into smaller independently meaningful checks."
             )
         return self
+
+
+class BrowserScenario(_BrowserScenario):
+    engine: Literal["chromium", "webkit"] = "chromium"
+
+
+class RecordedBrowserScenario(_BrowserScenario):
+    """Decode settled historical receipts without admitting a retired backend to new requests."""
+
+    engine: Literal["chromium", "webkit", "webview2"] = "webview2"

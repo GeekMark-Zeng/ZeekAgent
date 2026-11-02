@@ -28,6 +28,7 @@ class HostExecution:
     claimed: bool = False
     closed: bool = False
     sequence: int = 0
+    last_kind: str = ""
 
 
 class DesktopBrowserHost:
@@ -39,6 +40,7 @@ class DesktopBrowserHost:
         self.capability: dict[str, Any] = {}
         self.jobs: dict[str, HostExecution] = {}
         self.events: asyncio.Queue[dict[str, Any]] = asyncio.Queue(128)
+        self.completed: dict[str, tuple[int, str, Any]] = {}
 
     def authenticate(self, secret: str | None) -> None:
         if not self.secret or not secret or not secrets.compare_digest(self.secret, secret):
@@ -48,7 +50,7 @@ class DesktopBrowserHost:
         if self.jobs:
             raise ValueError("An active browser host cannot be replaced.")
         if (
-            set(capability) != {"protocol", "electron", "chromium", "sdk", "assets"}
+            set(capability) != {"protocol", "electron", "chromium", "sdk", "assets", "host"}
             or capability.get("protocol") != 1
             or capability.get("sdk") != SDK_VERSION
             or capability.get("assets") != shared_assets_digest()
@@ -56,10 +58,14 @@ class DesktopBrowserHost:
                 isinstance(capability.get(k), str) and capability[k]
                 for k in ("electron", "chromium")
             )
+            or not isinstance(capability.get("host"), str)
+            or len(capability["host"]) != 64
+            or any(char not in "0123456789abcdef" for char in capability["host"])
         ):
             raise ValueError("The browser host protocol or packaged assets do not match.")
         self.epoch = secrets.token_hex(24)
         self.events = asyncio.Queue(128)
+        self.completed.clear()
         self.capability = dict(capability)
         return self.epoch
 
@@ -110,13 +116,21 @@ class DesktopBrowserHost:
         return await asyncio.to_thread(files.bytes, path, CaptureControl(5))
 
     async def report(self, identifier: str, epoch: str, report: dict[str, Any]) -> Any:
+        self.check_epoch(epoch)
+        digest = hashlib.sha256(json.dumps(report, sort_keys=True).encode()).hexdigest()
+        completed = self.completed.get(identifier)
+        if completed:
+            if report.get("sequence") == completed[0] and digest == completed[1]:
+                return completed[2]
+            raise PermissionError(
+                "This browser execution has ended; actions cannot be re-admitted."
+            )
         job = self.get(identifier, epoch)
         if not job.claimed or set(report) != {"sequence", "kind", "payload"}:
             raise ValueError("Invalid browser report envelope.")
         sequence = report["sequence"]
         if not isinstance(sequence, int) or isinstance(sequence, bool) or sequence < 1:
             raise ValueError("Invalid browser report sequence.")
-        digest = hashlib.sha256(json.dumps(report, sort_keys=True).encode()).hexdigest()
         previous = job.replies.get(sequence)
         if previous:
             if previous[0] != digest:
@@ -127,6 +141,7 @@ class DesktopBrowserHost:
         reply: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
         job.replies[sequence] = digest, reply
         job.sequence = sequence
+        job.last_kind = report["kind"]
         await job.reports.put((report, reply))
         return await asyncio.shield(reply)
 
@@ -136,6 +151,12 @@ class DesktopBrowserHost:
         for _, reply in job.replies.values():
             if not reply.done():
                 reply.set_result({"continue": False})
+        if job.last_kind in {"done", "intervened"} and job.sequence in job.replies:
+            digest, reply = job.replies[job.sequence]
+            if not reply.cancelled():
+                self.completed[job.id] = job.sequence, digest, reply.result()
+                if len(self.completed) > 128:
+                    self.completed.pop(next(iter(self.completed)))
         try:
             self.events.put_nowait({"kind": "close", "execution_id": job.id})
         except asyncio.QueueFull:

@@ -14,7 +14,7 @@ ZeekAgent 只有一种自适应执行方式。主 Agent 负责理解目标、选
 | 查找服务端模块、源码位置、依赖和调用链 | [CoreService 架构与通信标准](design/architecture/core-service-modules.md) |
 | 理解任务执行、协作与质量门禁 | [执行设计](design/architecture/agent-execution.md)、[执行实现](implementation/core-service/single-execution.md)、[可复用 Agent](implementation/core-service/create-zeek-agent.md) |
 | 理解权限、文件归属、隔离和恢复 | [多 Agent 边界](implementation/core-service/multi-agent-boundaries.md)、[工作区与工具](implementation/core-service/workspace-and-tools.md)、[任务约束](implementation/core-service/task-constraints.md)、[存储与恢复](implementation/core-service/storage-and-recovery.md) |
-| 理解浏览器验证与证据复用 | [Playwright SDK / WebView2](implementation/core-service/browser-sdk.md)、[效率机制](implementation/core-service/agent-efficiency.md) |
+| 理解浏览器验证与证据复用 | [Playwright SDK / Chromium](implementation/core-service/browser-sdk.md)、[效率机制](implementation/core-service/agent-efficiency.md) |
 | 理解上下文、压缩与旧任务恢复 | [上下文窗口](implementation/core-service/conversation-window-and-product-quality.md)、[压缩策略](implementation/core-service/context-compression.md)、[历史检索](implementation/core-service/task-history-recall.md) |
 | 使用客户端 | [使用指南](guides/studio-client.md)、[会话与面板](implementation/studio-client/panels-and-trace.md)、[设置导航](implementation/studio-client/settings-navigation.md) |
 | 配置服务商与模型 | [配置指南](guides/providers-and-models.md)、[SDK 运行时](implementation/core-service/provider-runtime.md)、[能力组合](implementation/core-service/provider-capability-compatibility.md) |
@@ -26,6 +26,6 @@ ZeekAgent 只有一种自适应执行方式。主 Agent 负责理解目标、选
 
 ## 待实施计划
 
-- [Electron Chromium 内嵌浏览器验证](design/architecture/electron-chromium-browser-plan.md)：实时预览、后台执行、完整代码改造与分阶段验收方案。尚未实施；宿主安全模型变化需先评审，当前浏览器后端仍以现行实现说明为准。
+- [Electron Chromium 浏览器验证](implementation/core-service/browser-sdk.md)：已实现的预览、后台、人工检查、配对执行与恢复。原方案见[历史计划](archive/design/architecture/electron-chromium-browser-plan-2026-11-02.md)，实际验证范围及待验项见[实施记录](archive/verification/core-service/electron-chromium-2026-11-02.md)。
 
 历史设计、已完成的迁移计划、日期限定的测试与性能报告均移入[独立归档](archive/INDEX.md)。归档保留当时结论和限制，不混入当前索引，也不代表当前版本仍保留旧功能。原始需求与决策编号仅用于追溯。

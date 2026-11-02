@@ -1,13 +1,15 @@
 ---
-status: planned
+status: historical
 reviewed: 2026-11-02
 ---
 
 # Electron Chromium 内嵌浏览器验证：设计与实施计划
 
+> 此文保存实施前计划，现行行为见[浏览器实现](../../../implementation/core-service/browser-sdk.md)。实际证据、发现的问题和尚待人工验收项见[本轮记录](../../verification/core-service/electron-chromium-2026-11-02.md)；下方计划清单不是全部已通过的声明。
+
 ## 1. 文档状态与实施前提
 
-本文是尚未实施的目标设计及分阶段修改方案。当前产品仍使用固定 Playwright SDK、Windows WebView2 默认后端和显式 WebKit 后端；现行行为以[浏览器实现说明](../../implementation/core-service/browser-sdk.md)为准。编写本文不等于已修改代码、已通过 Electron 浏览器验证，或已获得更改安全基线的授权。
+本文是尚未实施的目标设计及分阶段修改方案。当前产品仍使用固定 Playwright SDK、Windows WebView2 默认后端和显式 WebKit 后端；现行行为以[浏览器实现说明](../../../implementation/core-service/browser-sdk.md)为准。编写本文不等于已修改代码、已通过 Electron 浏览器验证，或已获得更改安全基线的授权。
 
 用户目标是优先使用 Chromium，智能体进行 Web 验证时能够在 Electron 客户端实时预览，也能收起预览继续后台执行，尽量复用现有机制并减少维护代码。目标方案采用 **Electron 内置 Chromium + 独立 WebContentsView + 现有 Playwright 动作层 + 页面定向 CDP 适配**。
 
@@ -35,21 +37,21 @@ reviewed: 2026-11-02
 
 | 现有位置 | 当前职责 | 目标处理 |
 |---|---|---|
-| [domain/browser_tools.py](../../../CoreService/src/domain/browser_tools.py) | 场景、动作白名单、引擎选择和输入规则 | 增加 Chromium 请求语义；保留严格预检与实际断言 |
-| [domain/browser_revisions.py](../../../CoreService/src/domain/browser_revisions.py) | 已有场景的局部参数修订 | 保留所属 Run／Invocation／generation 和引擎一致性 |
-| [agent/runtime/browser_tools.py](../../../CoreService/src/modules/agent/internal/runtime/browser_tools.py) | 复用固定输入验证、操作和证据发布 | 经公开端口选择执行后端，不直接连接 Electron |
-| [browser_sdk_process.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_sdk_process.py) | NativeStdio 场景执行、步骤收集和产物发布 | 分离公共结算与本地进程执行；新增桌面宿主适配 |
-| [browser_sdk_runtime.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_sdk_runtime.py) | SDK、系统 WebView2 定位、环境指纹 | 分离动作 Schema、共享资产和后端指纹 |
-| [browser_sdk_capability.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_sdk_capability.py) | 真实浏览器能力预检 | 按实际宿主版本和策略指纹检查 Chromium 能力 |
-| [browser_security.py](../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_security.py) | 以所属 Job 句柄核对 WebView2 进程树和令牌 | 旧安全证明只适用于旧后端；新后端使用独立、如实的证据模型 |
-| [browser_sdk/launch.cjs](../../../CoreService/src/builtin/browser_sdk/launch.cjs) | 单次 Node worker、场景循环、步骤确认 | 提取可注入依赖的公共场景执行函数，保留 WebKit CLI 包装 |
-| [actions.cjs](../../../CoreService/src/builtin/browser_sdk/actions.cjs)、[observations.cjs](../../../CoreService/src/builtin/browser_sdk/observations.cjs)、[schemas.json](../../../CoreService/src/builtin/browser_sdk/schemas.json) | 实际动作、断言、观察和参数校验 | 继续作为唯一源码，不向 Electron 复制另一份实现 |
-| [preview.cjs](../../../CoreService/src/builtin/browser_sdk/preview.cjs) | 从固定快照提供 HTTPS 资源并拒绝外部请求 | 去除依赖进程级环境变量的资源根，改为每个场景的受限资源读取接口 |
-| [webview2.cjs](../../../CoreService/src/builtin/browser_sdk/webview2.cjs)、[native/host.cpp](../../../CoreService/src/builtin/browser_sdk/native/host.cpp) | COM 宿主和 CDP 管道适配 | 新后端通过验收后删除 |
-| [desktop/main/window.ts](../../../StudioClient/desktop/main/window.ts) | 已使用 BaseWindow 和 WebContentsView 承载 Studio | 加入独立的预览视图，不复用 Studio 的 WebContents 或 preload |
-| [desktop/shared/bridge.ts](../../../StudioClient/desktop/shared/bridge.ts)、[desktop/ipc/host.ts](../../../StudioClient/desktop/ipc/host.ts) | 具名、安全的 renderer 到宿主调用 | 只增加预览显示、布局、接管等 UI 意图，不开放 CDP 或浏览器脚本 |
-| [desktop/transport/http.ts](../../../StudioClient/desktop/transport/http.ts)、[desktop/transport/sse.ts](../../../StudioClient/desktop/transport/sse.ts) | 可信桌面宿主的 HTTP／SSE | 复用解析和背压，增加专用宿主身份与浏览器控制契约 |
-| [ConversationPage.tsx](../../../StudioClient/src/features/conversation/ConversationPage.tsx)、[docking/layout.ts](../../../StudioClient/src/features/docking/layout.ts) | 主会话与检查器内容、布局 | 增加浏览器检查器，保留主会话不可停靠规则 |
+| [domain/browser_tools.py](../../../../CoreService/src/domain/browser_tools.py) | 场景、动作白名单、引擎选择和输入规则 | 增加 Chromium 请求语义；保留严格预检与实际断言 |
+| [domain/browser_revisions.py](../../../../CoreService/src/domain/browser_revisions.py) | 已有场景的局部参数修订 | 保留所属 Run／Invocation／generation 和引擎一致性 |
+| [agent/runtime/browser_tools.py](../../../../CoreService/src/modules/agent/internal/runtime/browser_tools.py) | 复用固定输入验证、操作和证据发布 | 经公开端口选择执行后端，不直接连接 Electron |
+| [browser_sdk_process.py](../../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_sdk_process.py) | NativeStdio 场景执行、步骤收集和产物发布 | 分离公共结算与本地进程执行；新增桌面宿主适配 |
+| [browser_sdk_runtime.py](../../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_sdk_runtime.py) | SDK、系统 WebView2 定位、环境指纹 | 分离动作 Schema、共享资产和后端指纹 |
+| [browser_sdk_capability.py](../../../../CoreService/src/modules/capabilities/browser/internal/integrations/browser_sdk_capability.py) | 真实浏览器能力预检 | 按实际宿主版本和策略指纹检查 Chromium 能力 |
+| `browser_security.py`（历史路径，实施时已移除） | 以所属 Job 句柄核对 WebView2 进程树和令牌 | 旧安全证明只适用于旧后端；新后端使用独立、如实的证据模型 |
+| [browser_sdk/launch.cjs](../../../../CoreService/src/builtin/browser_sdk/launch.cjs) | 单次 Node worker、场景循环、步骤确认 | 提取可注入依赖的公共场景执行函数，保留 WebKit CLI 包装 |
+| [actions.cjs](../../../../CoreService/src/builtin/browser_sdk/actions.cjs)、[observations.cjs](../../../../CoreService/src/builtin/browser_sdk/observations.cjs)、[schemas.json](../../../../CoreService/src/builtin/browser_sdk/schemas.json) | 实际动作、断言、观察和参数校验 | 继续作为唯一源码，不向 Electron 复制另一份实现 |
+| [preview.cjs](../../../../CoreService/src/builtin/browser_sdk/preview.cjs) | 从固定快照提供 HTTPS 资源并拒绝外部请求 | 去除依赖进程级环境变量的资源根，改为每个场景的受限资源读取接口 |
+| `webview2.cjs`（历史路径，实施时已移除）、`native/host.cpp`（历史路径，实施时已移除） | COM 宿主和 CDP 管道适配 | 新后端通过验收后删除 |
+| [desktop/main/window.ts](../../../../StudioClient/desktop/main/window.ts) | 已使用 BaseWindow 和 WebContentsView 承载 Studio | 加入独立的预览视图，不复用 Studio 的 WebContents 或 preload |
+| [desktop/shared/bridge.ts](../../../../StudioClient/desktop/shared/bridge.ts)、[desktop/ipc/host.ts](../../../../StudioClient/desktop/ipc/host.ts) | 具名、安全的 renderer 到宿主调用 | 只增加预览显示、布局、接管等 UI 意图，不开放 CDP 或浏览器脚本 |
+| [desktop/transport/http.ts](../../../../StudioClient/desktop/transport/http.ts)、[desktop/transport/sse.ts](../../../../StudioClient/desktop/transport/sse.ts) | 可信桌面宿主的 HTTP／SSE | 复用解析和背压，增加专用宿主身份与浏览器控制契约 |
+| [ConversationPage.tsx](../../../../StudioClient/src/features/conversation/ConversationPage.tsx)、[docking/layout.ts](../../../../StudioClient/src/features/docking/layout.ts) | 主会话与检查器内容、布局 | 增加浏览器检查器，保留主会话不可停靠规则 |
 
 当前 CDP 已通过 `chromium.connectOverCDP(transport, { noDefaults: true })` 使用；本次不是重新发明自动化协议。当前主客户端也已使用 `WebContentsView`，无需迁移客户端框架。当前 HTTP 中间件主要检查回环、Host 和 Origin，**尚不存在本文需要的浏览器宿主身份认证**，不能把本机连接或现有启动 nonce 当作新的高权限执行凭据。
 
@@ -87,7 +89,7 @@ flowchart TB
 | Electron BrowserHost | 受限页面、场景执行、CDP、私有输出和显式清理 | 任意工作区文件访问、决定任务完成、扩权审批 |
 | React | 浏览器面板、所属任务与控制状态、显示意图 | 服务 HTTP、身份凭据、任意 URL、Node 或 CDP |
 
-模块依赖沿用[CoreService 通信标准](core-service-modules.md)。跨模块通过公开 `api/` 与调用方窄端口；只有桌面宿主这一真实进程边界使用 HTTP／SSE。不要把浏览器模块改造成通用远程代码执行平台。
+模块依赖沿用[CoreService 通信标准](../../../design/architecture/core-service-modules.md)。跨模块通过公开 `api/` 与调用方窄端口；只有桌面宿主这一真实进程边界使用 HTTP／SSE。不要把浏览器模块改造成通用远程代码执行平台。
 
 ### 4.2 宿主可用性
 
@@ -485,7 +487,7 @@ Ruff、Mypy 和模块边界使用仓库现有配置，仅检查受影响范围�
 
 ## 18. 文档更新与完成检查
 
-实施时同步更新[系统架构](system.md)、[模块与通信标准](core-service-modules.md)、[技术栈](technical-stack.md)、[浏览器实现](../../implementation/core-service/browser-sdk.md)、[桌面宿主](../../implementation/studio-client/electron-host.md)、[面板与轨迹](../../implementation/studio-client/panels-and-trace.md)、[IPC](../../reference/studio-ipc.md)、[第三方依赖](../../reference/third-party.md)、机器 API 契约、使用指南和验证要求。现行说明只能在功能真实落地后切换口径，不能提前把 WebView2 已实现能力改写成 Electron。
+实施时同步更新[系统架构](../../../design/architecture/system.md)、[模块与通信标准](../../../design/architecture/core-service-modules.md)、[技术栈](../../../design/architecture/technical-stack.md)、[浏览器实现](../../../implementation/core-service/browser-sdk.md)、[桌面宿主](../../../implementation/studio-client/electron-host.md)、[面板与轨迹](../../../implementation/studio-client/panels-and-trace.md)、[IPC](../../../reference/studio-ipc.md)、[第三方依赖](../../../reference/third-party.md)、机器 API 契约、使用指南和验证要求。现行说明只能在功能真实落地后切换口径，不能提前把 WebView2 已实现能力改写成 Electron。
 
 完成后将本文作为已实施计划归档，当前设计／实现单独维护；有日期的测试、失败、性能和安全差异报告放入 `Docs/archive/verification/`。更新当前与归档索引，检查所有链接和内容指纹。清除一次性脚本，保留必要证据，不提交本机私有数据、凭据或构建缓存。
 
@@ -512,5 +514,5 @@ Ruff、Mypy 和模块边界使用仓库现有配置，仅检查受影响范围�
 - [Electron webContents](https://www.electronjs.org/docs/latest/api/web-contents)：输入事件、页面生命期与原生输入限制。
 - [Electron 沙箱](https://www.electronjs.org/docs/latest/tutorial/sandbox)、[安全建议](https://www.electronjs.org/docs/latest/tutorial/security)：渲染器、preload、IPC 与主进程边界。
 - [Playwright CDP 连接](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp)：与原生协议的能力差异，需按实际 SDK 契约验收。
-- [历史 Chromium 隔离诊断](../../archive/verification/core-service/chromium-isolation-2026-10-24.md)：当时独立 Chromium 与 Windows 原生隔离的冲突证据，不是所有 Chromium 或本方案已失败／成功的证明。
-- [本轮真实任务记录](../../archive/verification/studio-client/activity-and-real-tasks-2026-11-02.md)：当前效率和恢复基线，不作为本方案已提速的证据。
+- [历史 Chromium 隔离诊断](../../verification/core-service/chromium-isolation-2026-10-24.md)：当时独立 Chromium 与 Windows 原生隔离的冲突证据，不是所有 Chromium 或本方案已失败／成功的证明。
+- [本轮真实任务记录](../../verification/studio-client/activity-and-real-tasks-2026-11-02.md)：当前效率和恢复基线，不作为本方案已提速的证据。
