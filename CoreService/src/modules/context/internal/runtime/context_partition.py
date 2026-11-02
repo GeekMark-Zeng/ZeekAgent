@@ -103,26 +103,41 @@ def partition_context(
         return CompressionPlan(groups, pressure=pressure)
     if minimum > limit:
         return CompressionPlan(groups, blocked="protected_context_too_large", pressure=pressure)
-    candidates = sorted(
-        (
-            group
-            for group in groups
-            if group.key not in protected and (group.relevance == 0 or total > limit or force)
-        ),
-        key=lambda group: group.relevance,
-    )
+    segments: list[list[ContextGroup]] = []
+    current: list[ContextGroup] = []
+    for group in groups:
+        eligible = group.key not in protected and (group.relevance == 0 or total > limit or force)
+        if not eligible or (current and current[-1].relevance != group.relevance):
+            current = []
+        if eligible:
+            if not current:
+                current = []
+                segments.append(current)
+            current.append(group)
+    # Each separated segment needs its own source-bound summary. Prefer the
+    # largest useful segments while retaining the original order in the result.
+    segments.sort(key=lambda segment: (segment[0].relevance, -sum(g.tokens for g in segment)))
     target = min(pressure.target, total // 2) if force else pressure.target
     target = max(minimum, target)
     selected: set[str] = set()
     selected_tokens = 0
     estimate = 0
-    for group in candidates:
+    for segment in segments:
         if selected and total - selected_tokens + estimate <= target:
             break
-        selected.add(group.key)
-        selected_tokens += group.tokens
-        # Forecast only. Actual summaries are measured and never truncated to this value.
-        estimate = 64 + ceil(selected_tokens * estimated_summary_ratio)
+        tokens = sum(group.tokens for group in segment)
+        if tokens <= 64 + ceil(tokens * estimated_summary_ratio):
+            continue
+        previous_estimate = estimate
+        segment_tokens = 0
+        for group in segment:
+            selected.add(group.key)
+            selected_tokens += group.tokens
+            segment_tokens += group.tokens
+            # Forecast only; actual summaries remain untruncated and measured.
+            estimate = previous_estimate + 64 + ceil(segment_tokens * estimated_summary_ratio)
+            if total - selected_tokens + estimate <= target:
+                break
     if selected_tokens <= estimate:
         selected.clear()
         estimate = 0

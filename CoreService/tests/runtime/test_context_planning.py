@@ -107,3 +107,42 @@ def test_predictive_target_does_not_evict_only_current_file_evidence():
     assert result.pressure.needs_compaction
     assert result.retained == groups
     assert result.summarized == () and result.blocked is None
+
+
+def test_calibrated_target_recalculates_uncertainty_for_the_projected_input():
+    from zeekagent.modules.context.internal.runtime.context_plan import context_pressure
+
+    pressure = context_pressure(80000, 616000, (1000,), estimate_error_ratio=7.6)
+
+    assert pressure.needs_compaction
+    target = pressure.target
+    assert 71000 < target < 72000
+    projected = context_pressure(target, 616000, (1000,), estimate_error_ratio=7.6)
+    assert projected.input_tokens + projected.error_margin + 2000 <= 616000
+
+
+def test_compaction_prefers_one_large_source_over_many_separated_small_sources():
+    groups = (
+        ContextGroup("user", ("current",), 100, user_input=True),
+        *(
+            group
+            for index in range(8)
+            for group in (
+                ContextGroup(f"small-{index}", ("current",), 300),
+                ContextGroup(f"protected-{index}", ("current",), 1, protected=True),
+            )
+        ),
+        ContextGroup("large", ("current",), 8000),
+        ContextGroup("latest", ("current",), 100),
+    )
+
+    result = partition_context(
+        groups,
+        current_turn_id="current",
+        input_limit=10000,
+        overhead_tokens=100,
+        settings=ContextSettings(),
+    )
+
+    assert [group.key for group in result.summarized] == ["large"]
+    assert result.retained == tuple(group for group in groups if group.key != "large")

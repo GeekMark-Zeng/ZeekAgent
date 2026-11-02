@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from math import ceil
+from math import ceil, floor
 
 from zeekagent.domain.models import Diagnostic
 
@@ -26,7 +26,10 @@ class ContextPressure:
 
     @property
     def target(self) -> int:
-        return max(0, self.threshold - self.headroom)
+        available = max(0, self.input_limit - self.expected_growth - self.headroom)
+        target = floor(available / (1 + self.estimate_error_ratio))
+        # Uncertainty scales with the projected input, not the original history.
+        return max(0, min(target, available - ceil(target * self.estimate_error_ratio)))
 
     def diagnostic(self) -> Diagnostic:
         return Diagnostic(
