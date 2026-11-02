@@ -93,7 +93,9 @@
   box-shadow: var(--tab-shadow);
 }
 .dockview-theme-studio .dv-tabs-container .studio-dock-tab {
-  min-width: 120px;
+  width: 160px;
+  min-width: 160px;
+  max-width: 160px;
 }
 .studio-dock-tab {
   width: 100%;
@@ -110,25 +112,22 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
   text-align: left;
 }
 .studio-dock-tab-icon {
   flex-shrink: 0;
   color: var(--muted);
 }
-.studio-dock-tab[data-dock-tab^="browser"] {
-  width: 200px;
-  max-width: 200px;
-}
 .dv-active-tab .studio-dock-tab-icon {
   color: inherit;
 }
 .studio-dock-tab .icon-button {
   cursor: default;
-  width: 22px;
+  width: 0;
   height: 22px;
-  min-width: 22px;
+  min-width: 0;
+  padding: 0;
   flex-shrink: 0;
   margin-left: auto;
   opacity: 0;
@@ -136,6 +135,8 @@
 }
 .studio-dock-tab:hover .icon-button,
 .dv-tab:is(:focus-visible, :has(:focus-visible)) .studio-dock-tab .icon-button {
+  width: 22px;
+  min-width: 22px;
   opacity: 1;
   pointer-events: auto;
 }

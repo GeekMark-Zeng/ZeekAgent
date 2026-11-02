@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { validateBrowserDisplay, validateBrowserControl } from "../desktop/browser/contract";
+import {
+  validateBrowserDisplay,
+  validateBrowserControl,
+} from "../desktop/browser/contract";
 
 describe("browser preview boundary", () => {
   it("rejects invalid geometry and arbitrary target identifiers", () => {
@@ -36,7 +39,18 @@ describe("browser preview boundary", () => {
   it("admits only an owned execution identity for manual inspection", () => {
     const input = { sessionId: "session", executionId: "a".repeat(48) };
     expect(validateBrowserControl(input)).toEqual(input);
-    expect(() => validateBrowserControl({ ...input, script: "process.exit()" })).toThrow();
-    expect(() => validateBrowserControl({ ...input, executionId: null })).toThrow();
+    expect(() =>
+      validateBrowserControl({ ...input, script: "process.exit()" }),
+    ).toThrow();
+    expect(() =>
+      validateBrowserControl({ ...input, executionId: null }),
+    ).toThrow();
+  });
+  it("allows a hidden surface to target only its own execution", () => {
+    const input = { sessionId: "session", executionId: "a".repeat(48) };
+    expect(validateBrowserDisplay(input)).toEqual(input);
+    expect(() =>
+      validateBrowserDisplay({ ...input, executionId: "unscoped" }),
+    ).toThrow();
   });
 });

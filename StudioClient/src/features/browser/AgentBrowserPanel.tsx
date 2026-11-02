@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
-import { Glyph } from "../../ui";
-import { MenuSelect } from "../shared/MenuSelect";
+import { Glyph, IconButton } from "../../ui";
 import { usePanelVisible } from "../docking/panel-visibility";
 import { ArtifactPreview } from "../conversation/ArtifactPreview";
 import type { BrowserState } from "../../../desktop/browser/contract";
@@ -9,7 +8,17 @@ import type { BrowserRectangle } from "../../../desktop/browser/tab-contract";
 import { useBrowserSurface } from "./use-browser-surface";
 import "./browser-panel.css";
 
-export function VerificationBrowserPanel({ sessionId }: { sessionId: string }) {
+export function AgentBrowserPanel({
+  sessionId,
+  executionId,
+  onTitle,
+  onNewTab,
+}: {
+  sessionId: string;
+  executionId: string;
+  onTitle(title: string, url: string): void;
+  onNewTab(): void;
+}) {
   const t = useTranslation();
   const visible = usePanelVisible();
   const surface = useRef<HTMLDivElement>(null);
@@ -18,47 +27,63 @@ export function VerificationBrowserPanel({ sessionId }: { sessionId: string }) {
     error: "",
     executions: [],
   });
-  const [selected, select] = useState("");
   const [background, setBackground] = useState(false);
   const [error, setError] = useState("");
   const [scroll, setScroll] = useState({ x: 0, y: 0 });
-  const executions = state.executions.filter(
-    (execution) => execution.session_id === sessionId,
+  const execution = state.executions.find(
+    (item) => item.id === executionId && item.session_id === sessionId,
   );
-  const execution =
-    executions.find((item) => item.id === selected) || executions[0];
+  const lastAddress = useRef("");
+  if (execution)
+    lastAddress.current = execution.url || execution.entry_path || "";
   const screenshot = state.screenshots?.find(
-    (item) => item.session_id === sessionId,
+    (item) =>
+      item.session_id === sessionId && item.execution_id === executionId,
   );
   useEffect(() => {
     const browser = window.zeekDesktop?.browser;
     if (!browser) return;
     let alive = true;
+    let received = false;
+    const release = browser.onChanged((value) => {
+      received = true;
+      if (alive) setState(value);
+    });
     void browser
       .state()
       .then((value) => {
-        if (alive) setState(value);
+        if (alive && !received) setState(value);
       })
-      .catch((error) => setError(error.message));
-    const unsubscribe = browser.onChanged(setState);
+      .catch((error) => {
+        if (alive) setError(error.message);
+      });
     return () => {
       alive = false;
-      unsubscribe();
+      release();
     };
   }, []);
+  useEffect(() => {
+    if (execution)
+      onTitle(
+        execution.title ||
+          execution.entry_path?.split("/").pop() ||
+          t("Browser"),
+        execution.url || execution.entry_path || "",
+      );
+  }, [execution?.title, execution?.url, execution?.entry_path, onTitle, t]);
   const display = useCallback(
     (rectangle?: BrowserRectangle) => {
       if (!sessionId) return;
       void window.zeekDesktop?.browser
         ?.display({
           sessionId,
-          executionId: rectangle && execution ? execution.id : null,
+          executionId,
           rectangle,
           offset: scroll,
         })
         .catch((error) => setError(error.message));
     },
-    [sessionId, execution?.id, scroll],
+    [sessionId, executionId, scroll],
   );
   useBrowserSurface(
     surface,
@@ -67,23 +92,27 @@ export function VerificationBrowserPanel({ sessionId }: { sessionId: string }) {
     `${execution?.viewport.width}:${execution?.viewport.height}`,
   );
   return (
-    <section className="browser-panel">
-      <header className="browser-panel-controls">
-        <div>
-          <strong>{t("Browser preview")}</strong>
-          <small>{t("Chromium · isolated page")}</small>
-          {execution?.entry_path && (
-            <small title={execution.entry_path}>{execution.entry_path}</small>
-          )}
+    <section
+      className="browser-panel agent-browser-panel"
+      aria-label={t("Browser tab")}
+    >
+      <div className="browser-navigation">
+        <div className="browser-address">
+          <Glyph name="shield" size={15} />
+          <input
+            aria-label={t("Browser address")}
+            readOnly
+            value={lastAddress.current}
+            placeholder={t("Browser verification")}
+          />
         </div>
         {!!execution && (
-          <div className="browser-panel-actions">
-            <button
-              className="button secondary"
+          <>
+            <IconButton
+              icon="browser"
+              label={background ? "Show page" : "Run in background"}
               onClick={() => setBackground((value) => !value)}
-            >
-              {t(background ? "Show preview" : "Run in background")}
-            </button>
+            />
             {!background && visible && (
               <button
                 className="button secondary"
@@ -91,10 +120,7 @@ export function VerificationBrowserPanel({ sessionId }: { sessionId: string }) {
                 onClick={() =>
                   void window.zeekDesktop?.browser
                     ?.inspect(
-                      {
-                        sessionId,
-                        executionId: execution.id,
-                      },
+                      { sessionId, executionId },
                       execution.control === "manual",
                     )
                     .catch((error) => setError(error.message))
@@ -109,37 +135,18 @@ export function VerificationBrowserPanel({ sessionId }: { sessionId: string }) {
                 )}
               </button>
             )}
-          </div>
+          </>
         )}
-      </header>
-      {executions.length > 1 && (
-        <MenuSelect
-          label={t("Browser execution")}
-          icon="browser"
-          value={execution?.id || ""}
-          options={executions.map((item) => ({
-            value: item.id,
-            label:
-              item.entry_path ||
-              (item.step.startsWith("browser_")
-                ? t("Browser verification")
-                : t(item.step || "Running")),
-          }))}
-          onChange={select}
-        />
-      )}
+        <IconButton icon="plus" label="New tab" onClick={onNewTab} />
+      </div>
       <div className="browser-panel-status" role="status">
-        {execution
-          ? t(
-              execution.step.startsWith("browser_")
-                ? "Browser verification"
-                : execution.step || "Running",
-            )
-          : t(
-              screenshot
-                ? "Last captured screenshot"
-                : "No browser verification is running",
-            )}
+        {t(
+          execution
+            ? "Browser verification"
+            : screenshot
+              ? "Last captured screenshot"
+              : "Verification finished",
+        )}
       </div>
       <div
         className="browser-panel-surface"
@@ -165,23 +172,15 @@ export function VerificationBrowserPanel({ sessionId }: { sessionId: string }) {
         ) : (
           (!execution || background) && (
             <div className="browser-panel-empty">
-              <Glyph name="browser" size={30} />
+              <Glyph name="globe" size={30} />
               <strong>
                 {t(
                   execution
                     ? "Verification continues in the background"
-                    : "Preview appears during browser verification",
+                    : "Verification finished",
                 )}
               </strong>
-              <p>
-                {error ||
-                  state.error ||
-                  t(
-                    state.available
-                      ? "The same page is used for verification and live preview."
-                      : "Connect the paired desktop service to enable Chromium preview.",
-                  )}
-              </p>
+              {!!(error || state.error) && <p>{error || state.error}</p>}
             </div>
           )
         )}

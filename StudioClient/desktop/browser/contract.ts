@@ -1,7 +1,12 @@
 export interface BrowserState {
   available: boolean;
   error: string;
-  screenshots?: { session_id: string; run_id: string; artifact_id: string }[];
+  screenshots?: {
+    session_id: string;
+    run_id: string;
+    artifact_id: string;
+    execution_id?: string;
+  }[];
   executions: {
     id: string;
     session_id: string;
@@ -10,6 +15,8 @@ export interface BrowserState {
     control: "automatic" | "requested" | "manual";
     viewport: { width: number; height: number };
     entry_path?: string;
+    url?: string;
+    title?: string;
   }[];
 }
 export function validateBrowserControl(value: unknown): {
@@ -66,8 +73,6 @@ export function validateBrowserDisplay(value: unknown): BrowserDisplay {
     )
       throw new Error("Invalid browser preview rectangle.");
   }
-  if (request.executionId && !request.rectangle)
-    throw new Error("Visible browser preview needs a rectangle.");
   if (
     request.offset &&
     (Object.keys(request.offset).sort().join() !== "x,y" ||

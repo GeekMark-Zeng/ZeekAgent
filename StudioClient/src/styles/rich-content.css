@@ -52,6 +52,21 @@
     opacity: 1;
   }
 }
+.tab-tooltip {
+  max-width: min(320px, calc(100vw - 16px));
+}
+.tab-tooltip strong {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tab-tooltip p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .appearance-settings {
   margin: 34px 0;
   padding: 25px 0;

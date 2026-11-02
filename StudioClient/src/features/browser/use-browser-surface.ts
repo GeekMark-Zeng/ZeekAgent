@@ -21,7 +21,7 @@ export function useBrowserSurface(
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const obstructed = !!document.querySelector(
-          '[aria-modal="true"], [role="dialog"], .menu-surface, .toast-region .toast',
+          '[aria-modal="true"], [role="dialog"], [role="tooltip"], .menu-surface, .toast-region .toast',
         );
         const rect = element.getBoundingClientRect();
         const x = Math.max(0, Math.ceil(rect.x));

@@ -28,6 +28,8 @@ import {
 } from "../shared/menu-control-icons";
 import { useFloatingDrag } from "./useFloatingDrag";
 import { useOverflowMenuSurface } from "./use-overflow-menu-surface";
+import { useActiveTabVisibility } from "./use-active-tab-visibility";
+import { useAgentBrowserTabs } from "../browser/agent-browser-tabs";
 import { protectSessionGroup } from "./fixed-session";
 import { PanelVisibility } from "./panel-visibility";
 import {
@@ -36,6 +38,7 @@ import {
 } from "./responsive-inspector";
 import {
   panelTitles,
+  panelDescriptions,
   panelIcons,
   panelIds,
   panelKind,
@@ -98,6 +101,15 @@ function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
   const t = useTranslation();
   const { transient } = useContext(InspectorContext);
   const [customTitle, setCustomTitle] = useState(api.title);
+  const ref = useRef<HTMLDivElement>(null);
+  const [url, setUrl] = useState<string>(api.getParameters().browserUrl || "");
+  useActiveTabVisibility(ref, api);
+  useEffect(() => {
+    const listener = api.onDidParametersChange((params) =>
+      setUrl(params.browserUrl || ""),
+    );
+    return () => listener.dispose();
+  }, [api]);
   useEffect(() => {
     setCustomTitle(api.title);
     const listener = api.onDidTitleChange((event) =>
@@ -112,13 +124,16 @@ function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
       : panelTitle(api.id, t);
   return (
     <div
+      ref={ref}
       className="studio-dock-tab"
       data-dock-tab={api.id}
-      data-tooltip={
+      data-tooltip={tabLocation === "header" ? title : undefined}
+      data-tooltip-description={
         tabLocation === "header"
-          ? t("Drag to dock. Shift-drag to float.")
+          ? url || t(panelDescriptions[panelKind(api.id)!])
           : undefined
       }
+      aria-describedby={tabLocation === "header" ? "zeek-tooltip" : undefined}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (event.key === "Enter" || event.key === " ") {
@@ -179,7 +194,6 @@ function HeaderActions({
         value=""
         icon="more"
         className="dock-icon-menu"
-        hint="Drag to dock. Shift-drag to float."
         options={[
           ...(["left", "right", "top", "bottom"] as const).map((value) => ({
             value,
@@ -246,17 +260,20 @@ export function DockLayout({
   toolbar,
   controller,
   sessionHeader,
+  sessionId = "",
 }: {
   panels: Record<PanelKind, PanelContent>;
   toolbar: ReactNode;
   controller: RefObject<DockviewApi | null>;
   sessionHeader?: ReactNode;
+  sessionId?: string;
 }) {
   const t = useTranslation();
   const { preferences } = usePreferences();
   const root = useRef<HTMLDivElement>(null);
   useOverflowMenuSurface(root);
   const [api, setApi] = useState<DockviewApi | null>(null);
+  const showBrowser = useAgentBrowserTabs(api, sessionId, t);
   const responsive = useRef<ResponsiveInspector | null>(null);
   const translator = useRef(t);
   translator.current = t;
@@ -371,7 +388,6 @@ export function DockLayout({
               icon="layout"
               className="dock-icon-menu"
               disabled={!api}
-              hint="Drag to dock. Shift-drag to float."
               options={[
                 ...panelIds
                   .filter((id) => id !== "conversation")
@@ -390,7 +406,8 @@ export function DockLayout({
                 if (!api) return;
                 if (value === "reset" && defaults.current) {
                   responsive.current?.reset(defaults.current);
-                } else showPanel(api, value as PanelId, t);
+                } else if (value === "browser") showBrowser();
+                else showPanel(api, value as PanelId, t);
               }}
             />
           </div>

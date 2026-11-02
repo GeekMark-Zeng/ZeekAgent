@@ -69,11 +69,11 @@ it("navigates only its own tab and opens a new tab without submitting the addres
   });
   const navigationCalls = () =>
     request.mock.calls.filter(([value]) => value.action === "navigate");
-  fireEvent.click(screen.getByRole("button", { name: "New browser tab" }));
+  fireEvent.click(screen.getByRole("button", { name: "New tab" }));
   expect(onNewTab).toHaveBeenCalledOnce();
   expect(navigationCalls()).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
   expect(request).toHaveBeenCalledWith({ action: "back", id: "browser" });
   expect(navigationCalls()).toHaveLength(1);
-  expect(onTitle).toHaveBeenCalledWith("Example");
+  expect(onTitle).toHaveBeenCalledWith("Example", "https://example.com/");
 });

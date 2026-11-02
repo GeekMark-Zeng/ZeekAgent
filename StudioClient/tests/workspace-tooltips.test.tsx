@@ -19,6 +19,30 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("shows a tab title with its separate description below it", () => {
+  vi.useFakeTimers();
+  render(
+    <PreferencesProvider>
+      <div
+        data-tooltip="A long page title"
+        data-tooltip-description="https://example.test/a/long/path"
+      >
+        Page tab
+      </div>
+      <TooltipLayer />
+    </PreferencesProvider>,
+  );
+  fireEvent.pointerOver(screen.getByText("Page tab"));
+  act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS));
+  const tooltip = screen.getByRole("tooltip");
+  expect(tooltip.querySelector("strong")?.textContent).toBe(
+    "A long page title",
+  );
+  expect(tooltip.querySelector("p")?.textContent).toBe(
+    "https://example.test/a/long/path",
+  );
+});
+
 it.each([
   "Project",
   "A workspace with a name that is far longer than the sidebar width",

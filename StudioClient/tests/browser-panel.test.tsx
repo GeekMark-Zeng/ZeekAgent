@@ -7,7 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { VerificationBrowserPanel } from "../src/features/browser/VerificationBrowserPanel";
+import { AgentBrowserPanel } from "../src/features/browser/AgentBrowserPanel";
 import { PreferencesProvider } from "../src/preferences";
 
 afterEach(() => {
@@ -56,6 +56,14 @@ it("hides native preview while docking or showing a modal and restores only the 
         error: "",
         executions: [
           {
+            id: "b".repeat(48),
+            session_id: "s1",
+            run_id: "r1",
+            step: "browser_click",
+            control: "automatic",
+            viewport: { width: 1280, height: 720 },
+          },
+          {
             id,
             session_id: "s1",
             run_id: "r1",
@@ -74,7 +82,12 @@ it("hides native preview while docking or showing a modal and restores only the 
   render(
     <PreferencesProvider>
       <button className="dv-tab">Dock header</button>
-      <VerificationBrowserPanel sessionId="s1" />
+      <AgentBrowserPanel
+        sessionId="s1"
+        executionId={id}
+        onTitle={() => {}}
+        onNewTab={() => {}}
+      />
     </PreferencesProvider>,
   );
   await waitFor(() =>
@@ -82,11 +95,17 @@ it("hides native preview while docking or showing a modal and restores only the 
       expect.objectContaining({ executionId: id }),
     ),
   );
-  expect(screen.getByText("fixture/index.html")).toBeTruthy();
+  expect(
+    (
+      screen.getByRole("textbox", {
+        name: "Browser address",
+      }) as HTMLInputElement
+    ).value,
+  ).toBe("fixture/index.html");
   fireEvent.pointerDown(screen.getByText("Dock header"));
   await waitFor(() =>
     expect(display).toHaveBeenLastCalledWith(
-      expect.objectContaining({ executionId: null }),
+      expect.objectContaining({ executionId: id, rectangle: undefined }),
     ),
   );
   fireEvent.pointerUp(window);
@@ -100,7 +119,7 @@ it("hides native preview while docking or showing a modal and restores only the 
   document.body.append(modal);
   await waitFor(() =>
     expect(display).toHaveBeenLastCalledWith(
-      expect.objectContaining({ executionId: null }),
+      expect.objectContaining({ executionId: id, rectangle: undefined }),
     ),
   );
   modal.remove();
@@ -115,8 +134,33 @@ it("hides native preview while docking or showing a modal and restores only the 
   document.body.append(toasts);
   await waitFor(() =>
     expect(display).toHaveBeenLastCalledWith(
-      expect.objectContaining({ executionId: null }),
+      expect.objectContaining({ executionId: id, rectangle: undefined }),
     ),
   );
   toasts.remove();
+  await waitFor(() =>
+    expect(display).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        executionId: id,
+        rectangle: expect.any(Object),
+      }),
+    ),
+  );
+  const tooltip = document.createElement("div");
+  tooltip.setAttribute("role", "tooltip");
+  document.body.append(tooltip);
+  await waitFor(() =>
+    expect(display).toHaveBeenLastCalledWith(
+      expect.objectContaining({ executionId: id, rectangle: undefined }),
+    ),
+  );
+  tooltip.remove();
+  await waitFor(() =>
+    expect(display).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        executionId: id,
+        rectangle: expect.any(Object),
+      }),
+    ),
+  );
 });

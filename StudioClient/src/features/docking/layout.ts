@@ -2,6 +2,11 @@ import type { DockviewApi, SerializedDockview } from "dockview-react";
 import type { IconName } from "../../ui";
 import { restoreDockLayout } from "./layout-serialization";
 import { fixSessionGroup } from "./fixed-session";
+import { isEphemeralPanel, persistentLayout } from "./persistent-layout";
+import {
+  isAgentBrowserTabId,
+  type AgentBrowserTabId,
+} from "../browser/agent-browser-id";
 import {
   isBrowserTabId,
   type BrowserTabId,
@@ -15,23 +20,30 @@ export const panelTitles = {
   processes: "Processes",
   checkpoints: "Checkpoints",
   browser: "Browser",
-  verification: "Verification preview",
 } as const;
 export type PanelKind = keyof typeof panelTitles;
-export type PanelId = PanelKind | BrowserTabId;
+export type PanelId = PanelKind | BrowserTabId | AgentBrowserTabId;
 export const panelIcons: Record<PanelKind, IconName> = {
   conversation: "chat",
   changes: "diff",
   browser: "globe",
-  verification: "browser",
   context: "files",
   trace: "activity",
   processes: "cpu",
   checkpoints: "history",
 };
 export const panelIds = Object.keys(panelTitles) as PanelKind[];
+export const panelDescriptions: Record<PanelKind, string> = {
+  conversation: "Read the session and send instructions.",
+  changes: "Review workspace and task file changes.",
+  context: "Inspect the context window and retained content.",
+  trace: "Inspect tool calls, reasoning and execution events.",
+  processes: "Manage commands and background processes.",
+  checkpoints: "Review saved progress and recovery points.",
+  browser: "Browse webpages in separate tabs.",
+};
 export function panelKind(id: string): PanelKind | undefined {
-  return isBrowserTabId(id)
+  return isBrowserTabId(id) || isAgentBrowserTabId(id)
     ? "browser"
     : Object.hasOwn(panelTitles, id)
       ? (id as PanelKind)
@@ -39,11 +51,7 @@ export function panelKind(id: string): PanelKind | undefined {
 }
 export function panelTitle(id: string, t: (value: string) => string) {
   const kind = panelKind(id);
-  return kind === "browser"
-    ? t("New browser tab")
-    : kind
-      ? t(panelTitles[kind])
-      : "";
+  return kind === "browser" ? t("New tab") : kind ? t(panelTitles[kind]) : "";
 }
 export const layoutStorageKey = "zeek-studio-dock-layout";
 type Translate = (value: string) => string;
@@ -103,7 +111,6 @@ export function defaultLayout(
     "processes",
     "checkpoints",
     "browser",
-    "verification",
   ] as const) {
     addPanel(api, id, t).api.moveTo({ group: api.getPanel("changes")!.group });
   }
@@ -163,6 +170,15 @@ export function decodeLayout(raw: string | null): SerializedDockview | null {
       layout.edgeGroups
     )
       return null;
+    saved.openPanels = saved.openPanels?.filter(
+      (id: unknown) => typeof id !== "string" || !isEphemeralPanel(id),
+    );
+    if (
+      typeof saved.activeInspector === "string" &&
+      isEphemeralPanel(saved.activeInspector)
+    )
+      delete saved.activeInspector;
+    const cleaned = persistentLayout(layout);
     if (
       saved.version === 2 &&
       (!Array.isArray(saved.openPanels) ||
@@ -178,7 +194,7 @@ export function decodeLayout(raw: string | null): SerializedDockview | null {
             !panelKind(saved.activeInspector))))
     )
       return null;
-    const ids = Object.keys(layout.panels);
+    const ids = Object.keys(cleaned.panels);
     if (
       ids.length > panelIds.length + 31 ||
       ids.filter(isBrowserTabId).length > 32 ||
@@ -187,9 +203,9 @@ export function decodeLayout(raw: string | null): SerializedDockview | null {
       return null;
     // Persist layout only. Service data, component parameters and external windows are never restored.
     for (const id of ids) {
-      const panel = layout.panels[id];
+      const panel = cleaned.panels[id];
       if (panel.id !== id || panel.contentComponent !== "studio") return null;
-      layout.panels[id] = {
+      cleaned.panels[id] = {
         id,
         contentComponent: "studio",
         renderer: "always",
@@ -197,7 +213,7 @@ export function decodeLayout(raw: string | null): SerializedDockview | null {
         minimumHeight: 0,
       };
     }
-    return layout;
+    return cleaned;
   } catch {
     return null;
   }
@@ -218,8 +234,11 @@ export function restoreLayout(
       if (metadata.version === 2) {
         for (const panel of [...api.panels])
           if (!metadata.openPanels.includes(panel.id)) panel.api.close();
-        for (const id of metadata.openPanels) addPanel(api, id, t);
-        api.getPanel(metadata.activeInspector)?.api.setActive();
+        for (const id of metadata.openPanels)
+          if (typeof id === "string" && panelKind(id) && !isEphemeralPanel(id))
+            addPanel(api, id as PanelId, t);
+        if (!isEphemeralPanel(metadata.activeInspector || ""))
+          api.getPanel(metadata.activeInspector)?.api.setActive();
       }
     }
   } catch {
@@ -240,7 +259,7 @@ export function saveLayout(
       layout: api.toJSON(),
       openPanels: api.panels.map((panel) => panel.id as PanelId),
     };
-    const layout = structuredClone(persisted.layout);
+    const layout = persistentLayout(persisted.layout);
     for (const [id, panel] of Object.entries(layout.panels)) {
       if (isBrowserTabId(id)) {
         delete panel.title;
@@ -252,6 +271,12 @@ export function saveLayout(
       JSON.stringify({
         version: 2,
         ...persisted,
+        openPanels: persisted.openPanels.filter((id) => !isEphemeralPanel(id)),
+        activeInspector:
+          persisted.activeInspector &&
+          !isEphemeralPanel(persisted.activeInspector)
+            ? persisted.activeInspector
+            : undefined,
         layout,
       }),
     );

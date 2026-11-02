@@ -18,7 +18,7 @@ export function BrowserPanel({
 }: {
   tabId: BrowserTabId;
   onNewTab(): void;
-  onTitle(title: string): void;
+  onTitle(title: string, url: string): void;
 }) {
   const t = useTranslation();
   const visible = usePanelVisible();
@@ -56,7 +56,8 @@ export function BrowserPanel({
   }, [tab?.url, blank, editing]);
   useEffect(() => {
     onTitle(
-      blank ? t("New browser tab") : tab?.title || tab?.url || t("Browser"),
+      blank ? t("New tab") : tab?.title || tab?.url || t("Browser"),
+      blank ? "" : tab!.url,
     );
   }, [blank, tab?.title, tab?.url, onTitle, t]);
   const display = useCallback(
@@ -135,7 +136,7 @@ export function BrowserPanel({
         <IconButton
           type="button"
           icon="plus"
-          label="New browser tab"
+          label="New tab"
           disabled={tabCount >= 32}
           onClick={onNewTab}
         />
@@ -151,7 +152,7 @@ export function BrowserPanel({
         {blank && (
           <div className="browser-panel-empty">
             <Glyph name="globe" size={42} />
-            <strong>{t("New browser tab")}</strong>
+            <strong>{t("New tab")}</strong>
             <p>
               {t(
                 browsing

@@ -9,9 +9,11 @@ const VIEWPORT_PADDING = 8;
 function AnchoredTooltip({
   text,
   anchor,
+  description,
 }: {
   text: string;
   anchor: HTMLElement;
+  description?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{
@@ -43,16 +45,23 @@ function AnchoredTooltip({
       left: clamp(left, width, viewport.innerWidth),
       top: clamp(top, height, viewport.innerHeight),
     });
-  }, [anchor, text]);
+  }, [anchor, text, description]);
   return (
     <div
       ref={ref}
       id="zeek-tooltip"
       role="tooltip"
-      className="app-tooltip"
+      className={`app-tooltip${description ? " tab-tooltip" : ""}`}
       style={position ?? { left: 0, top: 0, visibility: "hidden" }}
     >
-      {text}
+      {description ? (
+        <>
+          <strong>{text}</strong>
+          <p>{description}</p>
+        </>
+      ) : (
+        text
+      )}
     </div>
   );
 }
@@ -66,6 +75,7 @@ export function TooltipLayer({
   const [tooltip, setTooltip] = useState<{
     text: string;
     anchor: HTMLElement;
+    description?: string;
   } | null>(null);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -89,6 +99,7 @@ export function TooltipLayer({
         setTooltip({
           text: next.dataset.tooltip!,
           anchor: next,
+          description: next.dataset.tooltipDescription,
         });
       }, TOOLTIP_DELAY_MS);
     };

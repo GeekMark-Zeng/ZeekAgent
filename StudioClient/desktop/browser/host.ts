@@ -50,7 +50,12 @@ export class BrowserHost {
   private network?: Awaited<ReturnType<typeof denyNetwork>>;
   private screenshots = new Map<
     string,
-    { session_id: string; run_id: string; artifact_id: string }
+    {
+      session_id: string;
+      run_id: string;
+      artifact_id: string;
+      execution_id: string;
+    }
   >();
   constructor(
     private window: StudioWindow,
@@ -77,6 +82,8 @@ export class BrowserHost {
           control: e.control,
           viewport: e.viewport,
           entry_path: e.entry,
+          url: e.view.webContents.getURL(),
+          title: e.view.webContents.getTitle(),
         })),
     };
   }
@@ -385,11 +392,12 @@ export class BrowserHost {
           final: offset + chunk.length === data.length,
         });
         if (file.kind === "image" && result.artifact?.artifact_id) {
-          this.screenshots.delete(execution.owner.session_id);
-          this.screenshots.set(execution.owner.session_id, {
+          this.screenshots.delete(execution.id);
+          this.screenshots.set(execution.id, {
             session_id: execution.owner.session_id,
             run_id: execution.owner.run_id,
             artifact_id: result.artifact.artifact_id,
+            execution_id: execution.id,
           });
           if (this.screenshots.size > 16)
             this.screenshots.delete(this.screenshots.keys().next().value!);
@@ -521,8 +529,13 @@ export class BrowserHost {
     },
     offset = { x: 0, y: 0 },
   ) {
+    if (id && !rectangle && !this.executions.has(id)) return;
     if (id && this.executions.get(id)?.owner.session_id !== sessionId)
       throw new Error("Browser preview owner mismatch.");
+    if (id && !rectangle) {
+      if (this.selected !== id) return;
+      id = null;
+    }
     if (
       !id &&
       this.selected &&

@@ -141,13 +141,13 @@ function mount() {
   const result = render(
     <PreferencesProvider>
       <DockLayout
+        sessionId="session-a"
         controller={controller}
         toolbar={<span>Tools</span>}
         panels={{
           conversation: <Draft />,
           changes: <p>Changes content</p>,
           browser: <p>Browser content</p>,
-          verification: <p>Verification content</p>,
           context: <p>Context content</p>,
           trace: <p>Trace content</p>,
           processes: <p>Processes content</p>,
@@ -198,7 +198,7 @@ it("closes only the removed browser page and keeps other tabs during responsive 
     request.mock.calls.filter(([value]) => value.action === "close"),
   ).toHaveLength(1);
   expect(api.getPanel("browser")).toBeTruthy();
-  expect(api.getPanel("verification")).toBeTruthy();
+  expect(api.getPanel("verification")).toBeUndefined();
 });
 
 it("keeps repeated new-tab requests within the browser resource boundary", () => {
@@ -220,6 +220,193 @@ it("places a newly active browser tab at the leading edge instead of behind over
   act(() => addBrowserTab(api, (value) => value, id));
   expect(api.getPanel(id)!.group.panels[0].id).toBe(id);
   expect(api.getPanel(id)!.group.activePanel?.id).toBe(id);
+});
+
+it("opens owned verification pages as browser tabs without stealing selection on each step", async () => {
+  let changed: (state: unknown) => void = () => {};
+  const execution = {
+    id: "a".repeat(48),
+    session_id: "session-a",
+    run_id: "run-a",
+    step: "browser_click",
+    control: "automatic",
+    viewport: { width: 1280, height: 720 },
+    entry_path: "game/index.html",
+    url: "https://snapshot.test/index.html",
+    title: "Game",
+  };
+  const value = { available: true, error: "", executions: [execution] };
+  const inspect = vi.fn();
+  window.zeekDesktop = {
+    browser: {
+      state: async () => value,
+      onChanged: (callback: typeof changed) => {
+        changed = callback;
+        return () => {};
+      },
+      inspect,
+    },
+  } as never;
+  const { api } = mount();
+  const id = `agent-browser:${execution.id}`;
+  await waitFor(() => expect(api.getPanel(id)).toBeTruthy());
+  expect(api.getPanel(id)!.api.isVisible).toBe(true);
+  expect(api.getPanel("verification")).toBeUndefined();
+  act(() => api.getPanel("changes")!.api.setActive());
+  act(() =>
+    changed({
+      ...value,
+      executions: [{ ...execution, step: "browser_screenshot" }],
+    }),
+  );
+  expect(api.getPanel("changes")!.api.isVisible).toBe(true);
+  act(() => api.getPanel(id)!.api.close());
+  act(() => changed(value));
+  expect(api.getPanel(id)).toBeUndefined();
+  expect(inspect).not.toHaveBeenCalled();
+});
+
+it("reveals the full selected tab after layout without undoing deliberate wheel scrolling", async () => {
+  const resized = new Map<ResizeObserverCallback, Set<Element>>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: ResizeObserverCallback) {
+        resized.set(callback, this.targets);
+      }
+      targets = new Set<Element>();
+      observe(target: Element) {
+        this.targets.add(target);
+      }
+      unobserve(target: Element) {
+        this.targets.delete(target);
+      }
+      disconnect() {
+        this.targets.clear();
+      }
+    },
+  );
+  const { api } = mount();
+  const strip = api
+    .getPanel("trace")!
+    .group.element.querySelector<HTMLElement>(".dv-tabs-container")!;
+  vi.spyOn(strip, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(0, 0, 200, 38),
+  );
+  const tab = strip
+    .querySelector<HTMLElement>('[data-dock-tab="trace"]')!
+    .closest<HTMLElement>(".dv-tab")!;
+  vi.spyOn(tab, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(300 - strip.scrollLeft, 0, 160, 34),
+  );
+  act(() => api.getPanel("trace")!.api.setActive());
+  await waitFor(() => expect(strip.scrollLeft).toBeGreaterThanOrEqual(260));
+  fireEvent.wheel(strip, { deltaX: -80 });
+  strip.scrollLeft = 40;
+  act(() =>
+    resized.forEach((targets, callback) => {
+      if (targets.has(strip))
+        callback(
+          [
+            {
+              target: strip,
+              contentRect: strip.getBoundingClientRect(),
+              borderBoxSize: [{ inlineSize: 200, blockSize: 38 }],
+              contentBoxSize: [{ inlineSize: 200, blockSize: 38 }],
+              devicePixelContentBoxSize: [],
+            },
+          ],
+          {} as ResizeObserver,
+        );
+    }),
+  );
+  await act(async () => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+  expect(strip.scrollLeft).toBe(40);
+});
+
+it("omits verification pages from saved layouts without losing user tabs or other panels", () => {
+  const { api } = mount();
+  const id = `agent-browser:${"b".repeat(48)}` as const;
+  act(() => {
+    api.addPanel({
+      id,
+      component: "studio",
+      title: "Private page",
+      params: { browserUrl: "https://secret.test/" },
+      position: { referencePanel: "browser", direction: "within" },
+    });
+    saveLayout(api);
+  });
+  const saved = localStorage.getItem(layoutStorageKey)!;
+  expect(saved).not.toContain(id);
+  expect(saved).not.toContain("secret.test");
+  const decoded = decodeLayout(saved)!;
+  expect(Object.keys(decoded.panels).sort()).toEqual([...panelIds].sort());
+  expect(decoded.panels.browser).toBeTruthy();
+});
+
+it("opens concurrent owned pages separately and excludes other sessions", async () => {
+  const page = (id: string, session_id = "session-a") => ({
+    id: id.repeat(48),
+    session_id,
+    run_id: "run-a",
+    step: "browser_click",
+    control: "automatic",
+    viewport: { width: 1280, height: 720 },
+  });
+  window.zeekDesktop = {
+    browser: {
+      state: async () => ({
+        available: true,
+        error: "",
+        executions: [page("a"), page("b"), page("c", "other")],
+      }),
+      onChanged: () => () => {},
+    },
+  } as never;
+  const { api } = mount();
+  await waitFor(() =>
+    expect(api.getPanel(`agent-browser:${"b".repeat(48)}`)).toBeTruthy(),
+  );
+  expect(api.getPanel(`agent-browser:${"a".repeat(48)}`)).toBeTruthy();
+  expect(api.getPanel(`agent-browser:${"c".repeat(48)}`)).toBeUndefined();
+  expect(api.getPanel(`agent-browser:${"b".repeat(48)}`)!.group).not.toBe(
+    api.getPanel("conversation")!.group,
+  );
+});
+
+it("removes the obsolete fixed preview from an old layout while restoring its other panels", () => {
+  const first = mount();
+  const saved = first.api.toJSON();
+  saved.panels.verification = {
+    id: "verification",
+    contentComponent: "studio",
+  };
+  const append = (node: typeof saved.grid.root): void => {
+    if (Array.isArray(node.data)) node.data.forEach(append);
+    else if (node.data.views.includes("browser")) {
+      node.data.views.push("verification");
+      node.data.activeView = "verification";
+    }
+  };
+  append(saved.grid.root);
+  first.unmount();
+  localStorage.setItem(
+    layoutStorageKey,
+    JSON.stringify({
+      version: 2,
+      layout: saved,
+      openPanels: [...panelIds, "verification"],
+      activeInspector: "verification",
+    }),
+  );
+  const { api } = mount();
+  expect(api.getPanel("verification")).toBeUndefined();
+  expect(api.panels.map((panel) => panel.id).sort()).toEqual(
+    [...panelIds].sort(),
+  );
 });
 
 it("keeps the main session as a fixed heading without tab or panel actions", async () => {
@@ -268,7 +455,6 @@ it("lists only inspector panels in the layout menu while keeping the fixed main 
     "Processes",
     "Checkpoints",
     "Browser",
-    "Verification preview",
     "Restore default layout",
   ]);
   expect(api.getPanel("conversation")).toBeTruthy();
@@ -502,7 +688,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   );
   expect(
     api.getPanel("changes")!.group.panels.map((panel) => panel.id),
-  ).toEqual(["changes", "processes", "checkpoints", "browser", "verification"]);
+  ).toEqual(["changes", "processes", "checkpoints", "browser"]);
   expect(api.getPanel("trace")!.api.width).toBeCloseTo(230, -1);
   expect(api.getPanel("context")!.api.location.type).toBe("floating");
   await waitFor(() =>
@@ -516,7 +702,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   expect(restored.getPanel("context")!.api.location.type).toBe("floating");
   expect(
     restored.getPanel("changes")!.group.panels.map((panel) => panel.id),
-  ).toEqual(["changes", "processes", "checkpoints", "browser", "verification"]);
+  ).toEqual(["changes", "processes", "checkpoints", "browser"]);
   const structure = (value: unknown) =>
     JSON.parse(
       JSON.stringify(value, (key, item) => (key === "size" ? undefined : item)),

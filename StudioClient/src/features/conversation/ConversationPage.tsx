@@ -27,7 +27,8 @@ import { RunRecoveryNotice } from "./RunRecoveryNotice";
 import { RunAuxiliaryPanel } from "./RunAuxiliaryPanel";
 import { SessionTracePanel } from "./SessionTracePanel";
 import { BrowserPanel } from "../browser/BrowserPanel";
-import { VerificationBrowserPanel } from "../browser/VerificationBrowserPanel";
+import { AgentBrowserPanel } from "../browser/AgentBrowserPanel";
+import { isAgentBrowserTabId } from "../browser/agent-browser-id";
 import { DockLayout } from "../docking/DockLayout";
 import { showPanel, addBrowserTab } from "../docking/layout";
 import { isBrowserTabId } from "../../../desktop/browser/tab-contract";
@@ -319,6 +320,7 @@ function SessionConversation({
     <Localized>
       <div className="conversation-layout">
         <DockLayout
+          sessionId={selectedSessionId}
           sessionHeader={
             <SessionAgentHeader
               invocations={contextOwner.known}
@@ -536,20 +538,34 @@ function SessionConversation({
               </Localized>
             ),
             browser: (api) =>
-              isBrowserTabId(api.id) && (
-                <BrowserPanel
-                  tabId={api.id}
-                  onTitle={(title) => {
+              isAgentBrowserTabId(api.id) ? (
+                <AgentBrowserPanel
+                  sessionId={selectedSessionId}
+                  executionId={api.id.slice("agent-browser:".length)}
+                  onTitle={(title, url) => {
                     if (api.title !== title) api.setTitle(title);
+                    if (api.getParameters().browserUrl !== url)
+                      api.updateParameters({ browserUrl: url });
                   }}
                   onNewTab={() => {
                     if (dock.current) addBrowserTab(dock.current, t);
                   }}
                 />
+              ) : (
+                isBrowserTabId(api.id) && (
+                  <BrowserPanel
+                    tabId={api.id}
+                    onTitle={(title, url) => {
+                      if (api.title !== title) api.setTitle(title);
+                      if (api.getParameters().browserUrl !== url)
+                        api.updateParameters({ browserUrl: url });
+                    }}
+                    onNewTab={() => {
+                      if (dock.current) addBrowserTab(dock.current, t);
+                    }}
+                  />
+                )
               ),
-            verification: (
-              <VerificationBrowserPanel sessionId={selectedSessionId} />
-            ),
             changes: (
               <div className="dock-changes-panel">
                 <ChangesPanel session={session} />

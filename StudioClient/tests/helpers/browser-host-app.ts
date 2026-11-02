@@ -35,8 +35,14 @@ void app
     let inspecting = false;
     let inspectionEnded = false;
     let ownershipChecked = false;
+    let previousExecution = "";
+    let retiredExecution = "";
     const ticker = setInterval(async () => {
       const active = host.state().executions[0];
+      if (active && active.id !== previousExecution) {
+        retiredExecution = previousExecution;
+        previousExecution = active.id;
+      }
       if (active && !ownershipChecked) {
         ownershipChecked = true;
         let rejected = false;
@@ -60,6 +66,10 @@ void app
           width: width - 20,
           height: height - 50,
         });
+        if (!retiredExecution)
+          throw new Error("No prior execution was observed.");
+        // A late cleanup from an ended tab must not hide the current page.
+        host.display("test-session", retiredExecution);
         host.control("test-session", active.id, false);
         inspecting = true;
       }

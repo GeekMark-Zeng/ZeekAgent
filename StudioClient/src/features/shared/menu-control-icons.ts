@@ -28,7 +28,6 @@ const panelResources: Record<PanelKind, ResourceMenuIcon["resource"]> = {
   conversation: "sessions",
   changes: "changeSets",
   browser: "browserPages",
-  verification: "browserVerification",
   context: "sessionContext",
   trace: "events",
   processes: "processes",
