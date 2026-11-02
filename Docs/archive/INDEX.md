@@ -222,7 +222,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-02 | 8bf2bdadf6be |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-02 | d89f8bd76e39 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service
@@ -322,7 +322,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [开发子任务恢复与明确结束指令：2026-10-17](verification/core-service/developer-recovery-stop-2026-10-17.md) | historical | 2026-10-17 | 167220de5bdb |
 | [多类型复杂工程实测记录](verification/core-service/diverse-projects-2026-10-29.md) | historical | 2026-10-29 | c69170794bef |
 | [CoreService 架构与文档核对记录（2026-10-31）](verification/core-service/documentation-architecture-2026-10-31.md) | historical | 2026-10-31 | 8816e48f8b09 |
-| [Electron Chromium 实施与验证记录](verification/core-service/electron-chromium-2026-11-02.md) | historical | 2026-11-02 | 7c3d9c1cb911 |
+| [Electron Chromium 实施与验证记录](verification/core-service/electron-chromium-2026-11-02.md) | historical | 2026-11-02 | b725fc2e4adb |
 | [外部请求五次重试、安全收尾与内部响应性](verification/core-service/external-request-recovery-2026-11-01.md) | historical | 2026-11-01 | dc6b60abdd96 |
 | [通用工作 Agent 改造与 current-7 启动验收](verification/core-service/generic-work-agents-2026-10-18.md) | expired | 2026-10-18 | eebb9fcdab98 |
 | [验证调度与 Agent 步数预算修复](verification/core-service/graph-step-budgets-2026-10-17.md) | historical | 2026-10-17 | 3ce3770645ae |

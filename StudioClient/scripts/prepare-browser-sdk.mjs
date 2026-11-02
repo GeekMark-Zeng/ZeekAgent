@@ -11,7 +11,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { prepareNodeLicense } from "./prepare-node-license.mjs";
 
-// Installation and native compilation happen only during the trusted application build.
+// Installation happens only during the trusted application build.
 export async function prepareBrowserSdk(source, destination, cache) {
   [source, destination, cache] = [source, destination, cache].map((path) =>
     resolve(path),
@@ -23,9 +23,16 @@ export async function prepareBrowserSdk(source, destination, cache) {
   if (!existsSync(npm))
     throw new Error("The build requires a Node distribution with npm.");
   mkdirSync(cache, { recursive: true });
-  // Remove only retired generated assets owned by this browser build cache.
-  for (const name of ["webview2.cjs", "host.exe", "host-build.json"])
+  // Old wheel data and caches must not reintroduce the retired browser backend.
+  for (const name of [
+    "webview2.cjs",
+    "host.exe",
+    "host-build.json",
+    "WEBVIEW2-LICENSE.txt",
+  ]) {
     rmSync(join(cache, name), { force: true });
+    rmSync(join(destination, name), { force: true });
+  }
   for (const name of [
     "package.json",
     "package-lock.json",

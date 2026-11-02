@@ -7,6 +7,12 @@ reviewed: 2026-11-02
 
 # Implementation
 
+## 2026-11-02 Chromium 最终装配与退役产物清理
+
+客户端生产构建及原有随包 5 项测试通过。新增回归复现旧 wheel 的 `host-build.json` 混入运行时，准备脚本同时清理目标与缓存中的 WebView2 专属退役文件；重新装配后仅复跑该失败项，通过。清除仓库拥有的旧宿主二进制、原生构建缓存和一次性探针，保留系统 Runtime、WebKit、默认开发数据和工作区文件。
+
+正常启动后 Computer Use 观察到现有 ZeekTest 会话及主界面，所属服务已就绪；Windows 防火墙提示再次阻挡操作，按用户要求暂缓实窗交互，不修改安全设置，不将 DPI、物理输入或真实 Coding 场景记为通过。完整范围与源码指纹见[最终装配记录](../../verification/core-service/electron-chromium-2026-11-02.md#最终装配清理与正常启动)。
+
 ## 2026-11-02 原生 Chromium 预览与默认切换
 
 实现配对 BrowserHost、独立 Session／sandboxed WebContentsView、仅所属页面的 CDP 和共享 SDK runner；加入浏览器检查器、同页面前后台、原尺寸滚动、最后截图及步骤边界后的人工检查。窗口矩形、会话身份和滚动偏移经过受限 IPC 校验；弹窗／停靠拖动期间隐藏原生层。人工检查后要求新场景验证，不把人工动作写成通过。

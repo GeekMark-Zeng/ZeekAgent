@@ -18,6 +18,20 @@ RUNTIME = Path(os.environ.get("STUDIO_TEST_RUNTIME_DIR", STUDIO / "desktop-resou
 
 
 class BundleTests(unittest.TestCase):
+    def test_bundled_browser_has_no_retired_webview2_assets(self) -> None:
+        root = RUNTIME / "Lib/site-packages/zeekagent/builtin/browser_sdk"
+        for name in ("electron.cjs", "scenario-runner.cjs", "launch.cjs"):
+            self.assertTrue((root / name).is_file(), name)
+        for name in (
+            "webview2.cjs",
+            "host.exe",
+            "host-build.json",
+            "WEBVIEW2-LICENSE.txt",
+            "native",
+        ):
+            with self.subTest(asset=name):
+                self.assertFalse((root / name).exists(), name)
+
     def test_bundled_webkit_runs_inside_native_isolation(self) -> None:
         probe = """
 import asyncio, json, pathlib, sys
