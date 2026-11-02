@@ -21,6 +21,7 @@ import {
   saveLayout,
 } from "../src/features/docking/layout";
 import { PreferencesProvider } from "../src/preferences";
+import { TooltipLayer } from "../src/TooltipLayer";
 import { readFileSync } from "node:fs";
 
 const dockStyles = readFileSync(
@@ -159,6 +160,39 @@ function mount() {
   act(() => controller.current!.layout(1100, 750));
   return { ...result, api: controller.current! };
 }
+
+it("shows the current browser tab title and URL in its tooltip", async () => {
+  const { api } = mount();
+  render(
+    <PreferencesProvider>
+      <TooltipLayer />
+    </PreferencesProvider>,
+  );
+  act(() => {
+    const page = api.getPanel("browser")!.api;
+    page.setTitle("A page title longer than its tab");
+    page.updateParameters({ browserUrl: "https://example.test/a/long/path" });
+    page.setActive();
+  });
+  const tab = screen.getByRole("tab", {
+    name: "A page title longer than its tab",
+  });
+  fireEvent.pointerOver(
+    within(tab).getByText("A page title longer than its tab"),
+  );
+  await waitFor(
+    () => {
+      const tooltip = screen.getByRole("tooltip");
+      expect(tooltip.querySelector("strong")?.textContent).toBe(
+        "A page title longer than its tab",
+      );
+      expect(tooltip.querySelector("p")?.textContent).toBe(
+        "https://example.test/a/long/path",
+      );
+    },
+    { timeout: 2000 },
+  );
+});
 
 it("restores multiple browser tabs without persisting browsing addresses or merging into the main session", () => {
   const first = mount();

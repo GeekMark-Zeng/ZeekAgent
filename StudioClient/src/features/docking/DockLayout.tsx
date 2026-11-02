@@ -224,7 +224,9 @@ function HeaderActions({
             )
             .map((target) => ({
               value: `merge:${target.id}`,
-              label: `${t("Merge with")}: ${target.panels.map((panel) => panel.api.title || panelTitle(panel.id, t)).join(" / ")}`,
+              label: `${t("Merge with")}: ${target.panels
+                .map((panel) => panel.api.title || panelTitle(panel.id, t))
+                .join(" / ")}`,
               icon: mergePanelIcon(target.panels[0].id as PanelId),
             })),
           {
