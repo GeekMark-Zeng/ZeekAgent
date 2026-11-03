@@ -203,6 +203,11 @@ class AgentTaskRepository:
                 )
             if admit is not None:
                 await admit(connection, task)
+            from zeekagent.modules.storage.internal.persistence.verification_policy import (
+                require_review_admission,
+            )
+
+            await require_review_admission(connection, task)
             await connection.execute(
                 insert(agent_tasks).values(
                     id=task.id,
@@ -274,6 +279,15 @@ class AgentTaskRepository:
                 ).model_dump(mode="json")
             if mutation is not None:
                 await mutation(connection, task)
+            from zeekagent.modules.storage.internal.persistence.verification_policy import (
+                require_review_admission,
+                review_cost,
+            )
+
+            if review_cost(task) > review_cost(previous) or (
+                task.execution_epoch > previous.execution_epoch and review_cost(task)
+            ):
+                await require_review_admission(connection, task)
             await connection.execute(
                 update(agent_tasks)
                 .where(agent_tasks.c.id == identifier, agent_tasks.c.revision == revision)

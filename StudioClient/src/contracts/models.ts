@@ -321,6 +321,7 @@ export interface Schemas {
   CloudIdentityOptions: import("./models/CloudIdentityOptions").CloudIdentityOptions;
   SessionDeleteJobResult: import("./models/SessionDeleteJobResult").SessionDeleteJobResult;
   Development: import("./models/Development").Development;
+  VerificationPolicy: import("./models/VerificationPolicy").VerificationPolicy;
   DevelopmentPage: import("./models/DevelopmentPage").DevelopmentPage;
   DevelopmentAbandon: import("./models/DevelopmentAbandon").DevelopmentAbandon;
   AgentTask: import("./models/AgentTask").AgentTask;

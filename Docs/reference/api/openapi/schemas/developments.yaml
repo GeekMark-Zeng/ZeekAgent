@@ -77,6 +77,11 @@ Development:
       maxItems: 3
       title: Automatic Repair Receipts
       type: array
+    verification_policy:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/VerificationPolicy
+      - type: 'null'
+      default: null
   required:
   - id
   - session_id
@@ -100,3 +105,28 @@ DevelopmentAbandon:
   additionalProperties: false
   properties: {}
   title: DevelopmentAbandon
+VerificationPolicy:
+  type: object
+  additionalProperties: false
+  title: VerificationPolicy
+  properties:
+    format:
+      type: string
+      const: zeek.verification-policy/1
+      default: zeek.verification-policy/1
+    strategy:
+      type: string
+      enum:
+      - standard
+      - goal
+      default: standard
+    revision:
+      type: integer
+      minimum: 1
+      default: 1
+    source_id:
+      anyOf:
+      - type: string
+        maxLength: 512
+      - type: 'null'
+      default: null

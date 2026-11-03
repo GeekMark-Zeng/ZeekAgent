@@ -14,6 +14,7 @@ from zeekagent.domain.developments import (
 )
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.domain.verification_policy import VerificationPolicy
 from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
 from zeekagent.modules.storage.internal.persistence.development_tables import (
     development_executions,
@@ -172,6 +173,7 @@ async def admit_development(
             goal=text[:32768],
             created_at=now,
             updated_at=now,
+            verification_policy=VerificationPolicy(),
         )
         await connection.execute(
             insert(developments).values(

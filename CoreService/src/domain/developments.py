@@ -6,6 +6,7 @@ from pydantic import Field
 
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.module_pipeline_state import ModulePipelineState
+from zeekagent.domain.verification_policy import VerificationPolicy
 
 DevelopmentAction = Literal["auto", "new", "continue"]
 TASK_RELATION_CHOICE_THRESHOLD = 0.20
@@ -43,6 +44,9 @@ class Development(StrictModel):
     module_pipeline: ModulePipelineState | None = None
     automatic_repair_limit: int | None = Field(default=None, ge=0, le=3)
     automatic_repair_receipts: list[str] = Field(default_factory=list, max_length=3)
+    verification_policy: VerificationPolicy | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class DevelopmentAdmission(StrictModel):

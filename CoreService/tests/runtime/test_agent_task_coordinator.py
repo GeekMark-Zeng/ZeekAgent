@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from zeekagent.domain.agent_tasks import AgentTaskContract
+from zeekagent.domain.developments import Development
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.steering import TaskContractUpdate
 from zeekagent.modules.agent.internal.runtime.agent_task_coordinator import AgentTaskCoordinator
@@ -42,6 +43,22 @@ async def repository(tmp_path):
             await connection.run_sync(table.create)
         for table in (operations, processes, working_copies):
             await connection.run_sync(table.create)
+        legacy = Development(
+            id="development-1",
+            session_id="session-1",
+            goal="Exercise coordination independently of the verification strategy.",
+            created_at="2026-11-03T00:00:00+00:00",
+            updated_at="2026-11-03T00:00:00+00:00",
+        )
+        await connection.execute(
+            developments.insert().values(
+                id=legacy.id,
+                session_id=legacy.session_id,
+                status=legacy.status,
+                revision=legacy.revision,
+                snapshot_json=legacy.model_dump(mode="json"),
+            )
+        )
     yield AgentTaskRepository(Database(engine), "development-1")
     await engine.dispose()
 

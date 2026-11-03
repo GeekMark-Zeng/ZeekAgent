@@ -15,7 +15,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent 文档中心](README.md) | current | 2026-11-03 | 308d542b3074 |
+| [ZeekAgent 文档中心](README.md) | current | 2026-11-03 | c3a681f93afc |
 | [ZeekAgent 当前文档入口](START_HERE.md) | current | 2026-11-02 | cfd22f77c831 |
 | [文档目录与维护规则](STRUCTURE.md) | current | 2026-10-31 | 96a6525da5f2 |
 
@@ -25,7 +25,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-10-30 | bc8d7b437192 |
 | [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-10-31 | 3ca90dbed9ed |
-| [Goal 持续执行与默认验证收敛方案](design/architecture/goal-verification-policy.md) | planned | 2026-11-03 | 136606308a80 |
+| [Goal 持续执行与默认验证收敛方案](design/architecture/goal-verification-policy.md) | planned | 2026-11-03 | dce6ab67c24f |
 | [当前客户端架构](design/architecture/studio-client.md) | current | 2026-10-28 | 9005745939c8 |
 | [当前系统架构](design/architecture/system.md) | current | 2026-10-31 | 14f5d414fdb5 |
 | [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-11-02 | 6854d349d635 |
@@ -87,7 +87,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-03 | a7ad3135265e |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-10-31 | 2eda8aceeabc |
-| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-10-28 | fbecb264aa34 |
+| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-10-28 | 50aea2b2c9de |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-10-31 | f66899e00374 |
 
 ## overview
@@ -110,17 +110,17 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-10-28 | 6b8baf62709d |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | aab35ea6b9cd |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 15aa5208edb2 |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-10-28 | ffb45dbf05fe |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 2c370495ac07 |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 80df2f0ff9c7 |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-01 | 6a0cbdf090bf |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-03 | 0f616dd46733 |
 
 ## verification
 

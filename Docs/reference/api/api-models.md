@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.97; 357 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.98; 358 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -4101,6 +4101,18 @@ Additional properties: false. Conditional definitions: none.
 | module_pipeline | no | `(Schemas["ModulePipelineState"] \| null)` | default: null |
 | automatic_repair_limit | no | `(number \| null)` | default: null |
 | automatic_repair_receipts | no | `Array<string>` | maxItems: 3 |
+| verification_policy | no | `(Schemas["VerificationPolicy"] \| null)` | default: null |
+
+## VerificationPolicy
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| format | no | `"zeek.verification-policy/1"` | default: "zeek.verification-policy/1" |
+| strategy | no | `"standard" \| "goal"` | default: "standard" |
+| revision | no | `number` | default: 1; minimum: 1 |
+| source_id | no | `(string \| null)` | default: null |
 
 ## DevelopmentPage
 

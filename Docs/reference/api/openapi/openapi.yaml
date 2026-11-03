@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.97
+  version: 1.0.0-rc.98
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -968,6 +968,8 @@ components:
       $ref: schemas/jobs.yaml#/SessionDeleteJobResult
     Development:
       $ref: ./schemas/developments.yaml#/Development
+    VerificationPolicy:
+      $ref: ./schemas/developments.yaml#/VerificationPolicy
     DevelopmentPage:
       $ref: ./schemas/developments.yaml#/DevelopmentPage
     DevelopmentAbandon:
