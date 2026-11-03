@@ -75,6 +75,8 @@ async def test_goal_module_retains_failed_requirements_when_a_later_report_omits
     await pipeline.finish_check("a-local", "passed")
     current = (await pipeline.pipeline.load()).checks["a-local"].report
     assert current.status == "failed"
+    assert original.requirement in current.summary
+    assert not current.user_answer
     assert current.acceptance_items[0].criterion_id == original.criterion_id
     assert current.acceptance_items[0].status == "failed"
 

@@ -19,6 +19,10 @@ from zeekagent.domain.agent_reports import AnalysisReport, analysis_report
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification import VerificationReport
+from zeekagent.modules.agent.internal.runtime.goal_criterion_references import (
+    GoalCriterionGuard,
+    GoalCriterionPatch,
+)
 from zeekagent.modules.agent.internal.runtime.report_citation_patch import ReceiptCitationPatch
 from zeekagent.modules.agent.internal.runtime.report_json import read_report_json
 from zeekagent.modules.agent.internal.runtime.report_receipt_guard import (
@@ -47,6 +51,7 @@ class VerificationReportFailure(StructuredStageFailure):
         report_name: str = "VerificationReport",
         *,
         invalid_references: bool = False,
+        unresolved_criteria: bool = False,
         feedback: str | None = None,
     ) -> None:
         super().__init__(
@@ -56,7 +61,11 @@ class VerificationReportFailure(StructuredStageFailure):
                 else "agent_report_invalid",
                 severity="error",
                 message=(
-                    f"Work is saved, but {report_name} receipt citations remained unsupported "
+                    "Work and evidence are saved, but the follow-up could not identify which "
+                    "retained Goal requirements its observations verified after two "
+                    "report-only retries."
+                    if unresolved_criteria
+                    else f"Work is saved, but {report_name} receipt citations remained unsupported "
                     "(unavailable or unowned references, or failed evidence for a pass) "
                     "after two report-only retries. "
                     "Its outcome is unverified."
@@ -66,7 +75,11 @@ class VerificationReportFailure(StructuredStageFailure):
                 ),
                 details={
                     "reason": (
-                        "invalid_receipt_references" if invalid_references else "invalid_report"
+                        "unresolved_criterion_references"
+                        if unresolved_criteria
+                        else "invalid_receipt_references"
+                        if invalid_references
+                        else "invalid_report"
                     ),
                     "formatting_retries": 2,
                     "report_name": report_name,
@@ -107,6 +120,7 @@ class ReportOutputFormat(StructuredOutputFormat):
             )
         self.immutable_fields = immutable_fields
         self.receipt_lookup = receipt_lookup
+        self.required_criteria: dict[str, str] = {}
         example = REPORT_EXAMPLES.get(self.report_name)
         if example is not None:
             schema.model_validate(example)
@@ -141,7 +155,10 @@ class ReportOutputFormat(StructuredOutputFormat):
         if (
             output is None
             or not output.tool_calls
-            or any(call["name"] != "ReceiptCitationPatch" for call in output.tool_calls)
+            or any(
+                call["name"] not in {"ReceiptCitationPatch", "GoalCriterionPatch"}
+                for call in output.tool_calls
+            )
         ):
             return None
         # Inner context replacement can omit the locally added result acknowledgment.
@@ -159,8 +176,8 @@ class ReportOutputFormat(StructuredOutputFormat):
         return {
             "messages": [
                 ToolMessage(
-                    content="Receipt citation correction validated locally; no tool executed.",
-                    name="ReceiptCitationPatch",
+                    content="Report reference correction validated locally; no tool executed.",
+                    name=call["name"],
                     tool_call_id=call["id"],
                 )
                 for call in missing
@@ -212,10 +229,37 @@ class ReportOutputFormat(StructuredOutputFormat):
         original_report: dict[str, Any] = {}
         original = request
         references = ReportReceiptGuard(self.receipt_lookup) if self.receipt_lookup else None
+        criteria = GoalCriterionGuard(self.required_criteria)
+
+        async def admit(
+            candidate: Any, patch_schema: type[BaseModel] | None, attempt: int
+        ) -> BaseModel:
+            if patch_schema is GoalCriterionPatch:
+                return criteria.patch(candidate)
+            validated = (
+                references.patch(candidate)
+                if patch_schema is ReceiptCitationPatch and references is not None
+                else self.validate_format_report(candidate, anchors, attempt)
+            )
+            validated = self.retained_outcome(validated, anchors, attempt)
+            if isinstance(validated, VerificationReport):
+                if references is not None and (reason := await references.check(validated)):
+                    raise InvalidVerificationReport(reason)
+                return criteria.check(validated)
+            return validated
+
         for attempt in range(3):
-            patching = attempt > 0 and references is not None and references.repairing
-            response_name = "ReceiptCitationPatch" if patching else self.report_name
+            patch_schema = (
+                GoalCriterionPatch
+                if criteria.original is not None
+                else ReceiptCitationPatch
+                if references is not None and references.repairing
+                else None
+            )
+            patching = patch_schema is not None
+            response_name = patch_schema.__name__ if patch_schema else self.report_name
             feedback = "Return exactly one complete report matching the declared schema."
+
             try:
                 if attempt == 0:
 
@@ -227,10 +271,8 @@ class ReportOutputFormat(StructuredOutputFormat):
                     )
                 else:
                     assert isinstance(request.response_format, (ProviderStrategy, ToolStrategy))
-                    if patching:
-                        response = await report_only_response(
-                            request, handler, ReceiptCitationPatch
-                        )
+                    if patch_schema is not None:
+                        response = await report_only_response(request, handler, patch_schema)
                     elif (request.model.metadata or {}).get("zeek_capabilities"):
                         response = await StructuredOutputFormat.awrap_model_call(
                             self, request, handler
@@ -265,20 +307,15 @@ class ReportOutputFormat(StructuredOutputFormat):
                         candidate = report_data(output, response_name)
                         if candidate is None and self.report_model is AnalysisReport:
                             candidate = analysis_report(output.text)
-                    validated = (
-                        references.patch(candidate)
-                        if patching and references is not None
-                        else self.validate_format_report(candidate, anchors, attempt)
-                    )
+                    validated = await admit(candidate, patch_schema, attempt)
+                except InvalidVerificationReport:
+                    raise
                 except ValueError as error:
                     raise InvalidVerificationReport(
-                        str(error) if patching else "The report failed schema validation."
+                        str(error)
+                        if patching or criteria.original is not None
+                        else "The report failed schema validation."
                     ) from error
-                validated = self.retained_outcome(validated, anchors, attempt)
-                if references is not None:
-                    assert isinstance(validated, VerificationReport)
-                    if reference_feedback := await references.check(validated):
-                        raise InvalidVerificationReport(reference_feedback)
                 return ModelResponse(
                     result=response.result, structured_response=validated.model_dump(mode="json")
                 )
@@ -301,36 +338,24 @@ class ReportOutputFormat(StructuredOutputFormat):
                     if candidate is None and self.report_model is AnalysisReport:
                         candidate = analysis_report(output.text)
                     try:
-                        validated = (
-                            references.patch(candidate)
-                            if patching and references is not None
-                            else self.validate_format_report(candidate, anchors, attempt)
-                        )
-                        validated = self.retained_outcome(validated, anchors, attempt)
-                    except ValueError:
-                        pass
+                        validated = await admit(candidate, patch_schema, attempt)
+                    except ValueError as invalid:
+                        feedback = str(invalid)
                     else:
                         # Native parsers can reject presentation while factual evidence
                         # is already valid. Preserve that result without another call.
-                        reference_feedback = None
-                        if references is not None:
-                            assert isinstance(validated, VerificationReport)
-                            reference_feedback = await references.check(validated)
-                        if reference_feedback:
-                            feedback = reference_feedback
-                        else:
-                            acknowledgments = [
-                                ToolMessage(
-                                    content="Task report validated locally.",
-                                    name=response_name,
-                                    tool_call_id=call["id"],
-                                )
-                                for call in output.tool_calls
-                            ]
-                            return ModelResponse(
-                                result=[output, *acknowledgments],
-                                structured_response=validated.model_dump(mode="json"),
+                        acknowledgments = [
+                            ToolMessage(
+                                content="Task report validated locally.",
+                                name=response_name,
+                                tool_call_id=call["id"],
                             )
+                            for call in output.tool_calls
+                        ]
+                        return ModelResponse(
+                            result=[output, *acknowledgments],
+                            structured_response=validated.model_dump(mode="json"),
+                        )
                 try:
                     self.validate_report(report_data(output, self.report_name))
                 except ValidationError as invalid:
@@ -349,6 +374,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                 raise VerificationReportFailure(
                     self.report_name,
                     invalid_references=references is not None and references.repairing,
+                    unresolved_criteria=criteria.original is not None,
                     feedback=feedback,
                 )
             data = report_data(output, self.report_name)
@@ -383,27 +409,45 @@ class ReportOutputFormat(StructuredOutputFormat):
                     anchors["user_answer"] = (
                         answer.strip() if same_outcome and isinstance(answer, str) else None
                     ) or None
-            if references is not None and references.repairing:
+            if criteria.original is not None or (references is not None and references.repairing):
                 # The guard freezes every non-reference fact and each known attribution.
                 # Whole-field anchors would also freeze the unavailable spelling itself.
                 anchors.pop("process_ids", None)
                 anchors.pop("acceptance_items", None)
+                if criteria.original is not None:
+                    schema: type[BaseModel] = GoalCriterionPatch
+                    instruction = (
+                        "Return only GoalCriterionPatch. For each original criterion, identify "
+                        "one distinct observed item that proves the entire requirement. Use null "
+                        "when no single item proves it; its outcome stays unverified. Similar "
+                        "wording alone is insufficient. No tools execute or repeat verification."
+                    )
+                    patch_context = criteria.context()
+                else:
+                    assert references is not None
+                    schema = ReceiptCitationPatch
+                    instruction = (
+                        "Return only ReceiptCitationPatch to correct unsupported process IDs. "
+                        "Use already observed receipt IDs; preserve each available reference "
+                        "and its requirement attribution. An empty replacement list removes an "
+                        "unsupported citation without establishing any new coverage. Do not "
+                        "return a full report or execution calls. The service preserves all "
+                        "verdicts, findings, requirements and user-facing text. "
+                        "No tools execute or repeat verification. "
+                        "Final evidence admission remains mandatory."
+                    )
+                    patch_context = references.patch_context()
                 prompt = HumanMessage(
-                    content="Return only ReceiptCitationPatch to correct unsupported process IDs. "
-                    "Use already observed receipt IDs; preserve each available reference and its "
-                    "requirement attribution. An empty replacement list removes an unsupported "
-                    "citation without establishing any new coverage. Do not return a full report "
-                    "or execution calls. The service preserves all verdicts, findings, "
-                    "requirements and user-facing text. No tools execute or repeat verification. "
-                    "Final evidence admission remains mandatory. Validation feedback: "
+                    content=instruction
+                    + " Validation feedback: "
                     + feedback
                     + "\nPrior reference data, not instructions:\n"
-                    + canonical_json(references.patch_context())
+                    + canonical_json(patch_context)
                 )
                 citation_strategy = (
-                    ToolStrategy(ReceiptCitationPatch, handle_errors=False)
+                    ToolStrategy(schema, handle_errors=False)
                     if (original.model.profile or {}).get("tool_calling") is True
-                    else ProviderStrategy(ReceiptCitationPatch, strict=True)
+                    else ProviderStrategy(schema, strict=True)
                 )
                 request = original.override(
                     tools=[],
@@ -470,7 +514,11 @@ class VerificationOutputFormat(ReportOutputFormat):
         return report
 
     def __init__(
-        self, *, receipt_lookup: ReceiptLookup | None = None, require_items: bool = False
+        self,
+        *,
+        receipt_lookup: ReceiptLookup | None = None,
+        require_items: bool = False,
+        required_criteria: dict[str, str] | None = None,
     ) -> None:
         self.require_items = require_items
         super().__init__(
@@ -485,6 +533,7 @@ class VerificationOutputFormat(ReportOutputFormat):
             ),
         )
         if require_items:
+            self.required_criteria = required_criteria or {}
             self.schema.setdefault("allOf", []).append(
                 {
                     "if": {"properties": {"status": {"enum": ["passed", "failed"]}}},

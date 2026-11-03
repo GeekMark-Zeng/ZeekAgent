@@ -57,7 +57,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-28 | f2bb36a2e6ef |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-10-31 | 0b11461d4853 |
-| [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-03 | 17bea47077dc |
+| [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-03 | 007b940df73c |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-31 | d0377365a77a |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-31 | 97368d146cb0 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-01 | 0c3cd11d0d87 |
@@ -71,7 +71,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-31 | b1b6cf1c6e77 |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-10-31 | 66f683f06905 |
 | [自动任务归属与极低置信度确认](implementation/core-service/task-relationship-routing.md) | current | 2026-10-31 | 2e14dde0927e |
-| [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-11-02 | a44a3a95283f |
+| [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-11-02 | 15bd8e5d7250 |
 | [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-10-31 | 086b27ff6466 |
 | [工作区目录状态与重新关联](implementation/core-service/workspace-availability.md) | current | 2026-10-31 | 68bad6dc56fc |
 

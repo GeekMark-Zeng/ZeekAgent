@@ -167,6 +167,15 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
             ),
             "acceptance_items": values,
         }
+        if status != report.status:
+            # The raw worker report remains recorded, but its prose cannot speak for a
+            # different authoritative verdict in the coordinator's delivery context.
+            remaining = [item for item in values if item["status"] in {"failed", "blocked"}]
+            updated["summary"] = (
+                f"{len(remaining)} retained Goal requirements still lack a passing result. "
+                + " ".join(f"{item['requirement']} ({item['status']})." for item in remaining[:2])
+            )
+            updated["user_answer"] = None
         reports[name] = {
             **entry,
             "report": VerificationReport.model_validate(updated).model_dump(mode="json"),

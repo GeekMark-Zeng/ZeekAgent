@@ -12,6 +12,7 @@ export function ExecutionProcess({
   messages,
   run,
   last = true,
+  verificationIncomplete,
   activeTools,
   children,
 }: {
@@ -19,6 +20,7 @@ export function ExecutionProcess({
   messages: RecordValue[];
   run: RecordValue;
   last?: boolean;
+  verificationIncomplete?: boolean;
   activeTools: ServiceEvent[];
   children?: ReactNode;
 }) {
@@ -62,7 +64,7 @@ export function ExecutionProcess({
             )}
           </span>
         )}
-        {last && (
+        {last && !verificationIncomplete && (
           <span className="execution-process-state">
             {t(
               run.status === "succeeded"

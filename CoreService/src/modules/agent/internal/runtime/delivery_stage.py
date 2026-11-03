@@ -132,7 +132,14 @@ class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
                 + canonical_json(view)
                 + "\nThese fields describe delivery authority, not a mandatory development path. "
                 + (
-                    "Compose the final reply from the settled result; do not restart execution."
+                    "Required verification is incomplete. Lead with the saved deliverable and "
+                    "the specific outstanding requirement. Describe passed checks individually. "
+                    "Do not announce overall completion or verification success. "
+                    "Keep the answer concise and in the user's language."
+                    if self.stage == "delivery"
+                    and authority.get("verification_status") == "incomplete"
+                    else "Compose the final reply from the settled result; do not restart "
+                    "execution."
                     if self.stage == "delivery"
                     else STRATEGY_GUIDANCE
                     + "Returning without tools hands work to the workflow, not final delivery."

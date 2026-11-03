@@ -1,3 +1,9 @@
+.delivery-verification-limit {
+  margin: 8px 0;
+  color: var(--amber);
+  font-weight: 600;
+}
+
 .execution-process {
   margin: 8px 0 20px;
   min-width: 0;

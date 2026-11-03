@@ -149,6 +149,36 @@ it("keeps retry records inside the completed process while leaving only the fina
   expect(screen.queryByRole("status", { name: "Run activity" })).toBeNull();
 });
 
+it("places the authoritative incomplete verification label before a conflicting final answer", () => {
+  const current = {
+    ...run,
+    phases: [
+      {
+        phase: "response",
+        status: "completed",
+        generation: 1,
+        details: {
+          delivery: {
+            final_message_id: "final",
+            verification_status: "incomplete",
+          },
+        },
+      },
+    ],
+  };
+  setup(current);
+  const label = screen.getByText("Verification incomplete");
+  const answer = screen.getByText("The verified board is ready.");
+  expect(
+    label.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    within(
+      screen.getByRole("button", { name: "Execution process" }),
+    ).queryByText("Completed"),
+  ).toBeNull();
+});
+
 it("folds applied steering and the agent's interpretation into the same completed task", () => {
   setup(run, [
     user,

@@ -35,7 +35,10 @@ async def validated_json(
     report_tool = report_tool and report_recovery
     directive = HumanMessage(
         content=(
-            f"Use the available execution tools only when needed. When the assigned work is "
+            f"Call {name} once with only the fields requested, based on the recorded evidence. "
+            "No execution tools are available."
+            if report_tool and not request.tools
+            else f"Use the available execution tools only when needed. When the assigned work is "
             f"concluded, call {name} once with the complete observed report. It returns data "
             "to the coordinator and has no execution authority. Preserve every requirement, "
             "finding, limitation and actual receipt. Do not repeat source code or tool logs "

@@ -1,4 +1,5 @@
 {
+  "Verification incomplete": "\u9a8c\u6536\u5c1a\u672a\u901a\u8fc7",
   "No main model is configured. Select a model for this session or configure a default.": "\u5c1a\u672a\u914d\u7f6e\u4e3b\u6a21\u578b\u3002\u8bf7\u4e3a\u672c\u4f1a\u8bdd\u9009\u62e9\u6a21\u578b\uff0c\u6216\u914d\u7f6e\u9ed8\u8ba4\u6a21\u578b\u3002",
   "Execution process": "\u6267\u884c\u8fc7\u7a0b",
   "Changed artifacts": "\u4fee\u6539\u4ea7\u7269",

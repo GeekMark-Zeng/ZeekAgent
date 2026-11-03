@@ -69,13 +69,19 @@ export function deliveredOutcome(run: RecordValue, messages: RecordValue[]) {
 }
 
 export type TimelineSection =
-  | { kind: "messages"; key: string; messages: RecordValue[] }
+  | {
+      kind: "messages";
+      key: string;
+      messages: RecordValue[];
+      verificationIncomplete?: boolean;
+    }
   | {
       kind: "process";
       key: string;
       messages: RecordValue[];
       run: RecordValue;
       last: boolean;
+      verificationIncomplete?: boolean;
     }
   | { kind: "outcome"; key: string; run: RecordValue; delivery?: RecordValue };
 
@@ -142,6 +148,8 @@ export function executionSections(
         messages: [],
         run,
         last: true,
+        verificationIncomplete:
+          deliveries.get(id)?.verification_status === "incomplete",
       };
       const previous = latestProcess.get(id);
       if (previous) previous.last = false;
@@ -197,12 +205,16 @@ export function executionSections(
         : message;
       process = undefined;
       const previous = sections.at(-1);
-      if (previous?.kind === "messages") previous.messages.push(display);
+      const verificationIncomplete =
+        answer?.verification_status === "incomplete";
+      if (previous?.kind === "messages" && !verificationIncomplete)
+        previous.messages.push(display);
       else
         sections.push({
           kind: "messages",
           key: text(message.id),
           messages: [display],
+          ...(verificationIncomplete && { verificationIncomplete }),
         });
     }
     if (answer && run) {

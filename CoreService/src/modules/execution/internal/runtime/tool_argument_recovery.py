@@ -11,6 +11,7 @@ from langchain.agents.structured_output import StructuredOutputError
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import JsonValue
 
+from zeekagent.domain.browser_revisions import BrowserScenarioInput
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.execution.api.task_errors import TaskModelFailure
@@ -57,7 +58,43 @@ def invalid_execution_only(
     return None
 
 
-def argument_feedback(call: Mapping[str, Any]) -> dict[str, Any]:
+def _unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("The proposed JSON contains a duplicate key.")
+    return fields
+
+
+def _browser_brace_hint(raw: str, error: json.JSONDecodeError) -> dict[str, Any] | None:
+    if (
+        len(raw) > 65536
+        or error.msg != "Expecting property name enclosed in double quotes"
+        or raw[error.pos : error.pos + 1] != "{"
+    ):
+        return None
+    boundaries = list(re.finditer(r',\s*"(?:requirement|tool)"\s*:', raw[: error.pos]))
+    if len(boundaries) > 32:
+        return None
+    hint = None
+    for boundary in boundaries:
+        offset = boundary.start()
+        try:
+            recipe = json.loads(raw[:offset] + "}" + raw[offset:], object_pairs_hook=_unique_fields)
+            scenario = BrowserScenarioInput.model_validate(recipe)
+        except (ValueError, RecursionError):
+            continue
+        if not scenario.calls or any(
+            {"requirement", "tool"}.intersection(call.arguments) for call in scenario.calls
+        ):
+            continue
+        if hint is not None:
+            return None
+        # Return the original JSON values, never normalized defaults or executable calls.
+        hint = {"insert_closing_brace_at": offset, "suggested_arguments": recipe}
+    return hint
+
+
+def argument_feedback(call: Mapping[str, Any], *, registered: bool = False) -> dict[str, Any]:
     raw = str(call.get("args") or "")
     result = {"name": call.get("name"), "arguments": raw}
     try:
@@ -68,6 +105,18 @@ def argument_feedback(call: Mapping[str, Any]) -> dict[str, Any]:
             "line": error.lineno,
             "column": error.colno,
         }
+        if (
+            registered
+            and call.get("name") == "run_browser"
+            and (hint := _browser_brace_hint(raw, error))
+        ):
+            result.pop("arguments")
+            result.update(hint)
+            result["hint"] = (
+                "One closing brace before an action field yields a schema-valid recipe. Review "
+                "and reissue it through the native tool with the intended assertions and inputs. "
+                "This is a suggestion only. No action was executed."
+            )
     except (ValueError, RecursionError):
         result["parse_error"] = {"message": "JSON arguments exceed the parser safety boundary."}
     else:
@@ -194,7 +243,11 @@ async def recover_tool_arguments(
                 ],
             )
             continue
-        invalid = [argument_feedback(call) for call in output.invalid_tool_calls[:8]]
+        enabled = {tool_name(value) for value in request.tools}
+        invalid = [
+            argument_feedback(call, registered=call.get("name") in enabled)
+            for call in output.invalid_tool_calls[:8]
+        ]
 
         current = request.override(
             tools=[value for value in request.tools if tool_name(value) in pending],
