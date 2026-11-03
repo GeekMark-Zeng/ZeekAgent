@@ -179,6 +179,17 @@ class PipelineSnapshots:
         paths, _, _ = await self.difference(before, after)
         return paths
 
+    async def evidence_current(self, item: dict[str, Any], snapshot: dict[str, Any]) -> bool:
+        from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+
+        if item["report"]["status"] != "passed":
+            return True
+        identifiers = frozenset(item["report"].get("process_ids", []))
+        if not identifiers:
+            return True
+        available = await reusable_processes(self.tools, snapshot, identifiers=identifiers)
+        return identifiers <= available.keys()
+
     async def task_changes(self, paths: list[str]) -> list[str]:
         """Attribute effects using the journal, independently of full dependency invalidation."""
         copy = await self.tools.copy()

@@ -70,14 +70,37 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
             ):
                 items[identity] = value
         missing = known.keys() - items.keys()
+        differences = (
+            await backend.changed(previous["snapshot"], state["snapshot"])
+            if any(known[identity]["status"] == "passed" for identity in missing)
+            else []
+        )
+        validation: dict[tuple[str, ...], bool] = {}
         for identity in missing:
             value = dict(known[identity])
             if value["status"] == "passed":
-                differences = await backend.changed(previous["snapshot"], state["snapshot"])
                 validate = getattr(backend, "evidence_current", None)
-                current = (
-                    await validate(previous, state["snapshot"]) if callable(validate) else True
-                )
+                receipt_ids = tuple(sorted(value["process_ids"]))
+                if receipt_ids not in validation:
+                    # A mixed failed report can contain passing outcomes. Validate this
+                    # outcome's receipts without inheriting unrelated checks or their verdict.
+                    item_entry = {
+                        **previous,
+                        "report": {
+                            **previous["report"],
+                            "status": "passed",
+                            "findings": [],
+                            "affected_paths": [],
+                            "dependency_paths": value["dependency_paths"],
+                            "process_ids": list(receipt_ids),
+                            "acceptance_items": [value],
+                        },
+                    }
+                    validation[receipt_ids] = (
+                        await validate(item_entry, state["snapshot"])
+                        if callable(validate)
+                        else True
+                    )
                 if (
                     not value["dependency_paths"]
                     or previous.get("verification_executor") == "main"
@@ -85,7 +108,7 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
                     or set(differences) & set(value["dependency_paths"])
                     or previous["snapshot"].get("capture_config_digest")
                     != state["snapshot"].get("capture_config_digest")
-                    or not current
+                    or not validation[receipt_ids]
                 ):
                     value.update(
                         status="blocked",
