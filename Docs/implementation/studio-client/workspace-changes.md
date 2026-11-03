@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-11-03
 ---
 
 # Git 工作区与最近任务变更
@@ -17,6 +17,8 @@ reviewed: 2026-10-28
 Git 来源包含其他工具或手动编辑产生的未提交变更；最近任务来源仅包含 Agent 已确认的正式工作区写入。后续手动修改文件或 Git 提交，不会改写任务的历史差异。切换子 Agent 会话不改变这个面板的会话级归属。
 
 两个来源都采用左侧文件树、右侧 Diff 的布局，目录默认展开、支持折叠和方向键导航，树与 Diff 分别滚动，树宽可以拖动调整。树只由变更路径构建，不额外读取完整目录。没有变化的文件不展示；中间目录只用于表达这些文件的层级。
+
+从会话的「修改产物」进入时，任务页签显示为「所选任务」，列出本次交付保存的完整文件清单并定位被点击的文件。打开旧回答、快速切换文件或再次点击已折叠目录中的文件，均以被点击的交付记录为准。「查看最近任务」返回当前会话最近一次有净变更的任务。
 
 同一文件同时有已暂存和未暂存内容时，分别出现在两个分组中。文件展示可计算的增删行数；未知统计使用 `—`，不伪造为零。Git 重命名以删除和新增分别展示。目录创建、删除和没有净变化的连续写入不计入任务文件列表。
 
@@ -47,6 +49,7 @@ React 使用 `ChangesPanel`、`ChangedFileTree`、`use-change-overview`、`use-w
 | `/api/v1/workspaces/{workspace_id}/git-diff?path=src/app.ts&area=unstaged` | 一个列表内文件的实时 Git 差异 |
 | `/api/v1/runs/{run_id}/changes` | 本次运行的净文件变化、未知及活动操作数 |
 | `/api/v1/runs/{run_id}/change-diff?path=src/app.ts` | 基于记录快照的历史差异 |
+| 同一 Diff 接口的 `delivery_message_id` 参数 | 按已完成交付的最终消息 ID 和文件路径查找该次修改前后的快照。与运行列表的 `revision` 互斥。消息或文件不属于该次交付时返回 404 |
 | `/api/v1/sessions/{session_id}/file-changes` | 最近一次有净文件变化的任务；返回其 `run_id`，从未有变更则返回 `null` |
 | `/api/v1/workspaces/{workspace_id}/file-events` | 原生文件变化的轻量 SSE 通知；就绪后读取视图，断线后重新同步 |
 

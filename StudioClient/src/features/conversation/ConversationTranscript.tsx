@@ -1,3 +1,4 @@
+import type { DeliveryChange } from "../changes/use-change-overview";
 import { useClient } from "../../state/client-context";
 import { text, type RecordValue } from "../../state/records";
 import { useTranslation } from "../../i18n";
@@ -43,6 +44,7 @@ export function ConversationTranscript({
   run,
   session,
   onRun,
+  onOpenChange,
   selectedInvocationId: selected = "",
   tasks = [],
   streamState,
@@ -53,6 +55,7 @@ export function ConversationTranscript({
   run: RecordValue;
   session?: RecordValue;
   onRun?: (id: string) => void;
+  onOpenChange?: (change: DeliveryChange) => void;
   selectedInvocationId?: string;
   tasks?: RecordValue[];
   streamState?: string;
@@ -110,6 +113,7 @@ export function ConversationTranscript({
           />
         ) : !selected && session && onRun ? (
           <ConversationTimeline
+            onOpenChange={onOpenChange}
             messages={visible}
             invocations={known}
             run={run}

@@ -267,6 +267,48 @@ async def record_effect(
         )
 
 
+async def test_delivered_diff_uses_only_the_named_receipt_even_after_later_writes(
+    app, client, tmp_path
+):
+    from zeekagent.domain.runs import PhaseSummary
+    from zeekagent.modules.storage.internal.persistence.run_repository import save_run
+
+    _, session, run_id = await task(app, client, tmp_path)
+    first = await saved_file(client, session, b"first delivery\n", "first")
+    later = await saved_file(client, session, b"later edit\n", "later")
+    await record_effect(app, session, run_id, "first-write", None, first)
+    current = await app.state.runs.get(run_id)
+    overview = (await client.get(f"/api/v1/runs/{run_id}/changes")).json()
+    phase = PhaseSummary(
+        phase="response",
+        status="completed",
+        details={
+            "delivery": {"final_message_id": "first-answer", "files": overview["files"]},
+        },
+    )
+    async with app.state.connections.business.transaction() as transaction:
+        await save_run(transaction, current.model_copy(update={"phases": [phase]}))
+    await record_effect(app, session, run_id, "later-write", first, later)
+    url = f"/api/v1/runs/{run_id}/change-diff"
+    old = await client.get(url, params={"path": "game.js", "delivery_message_id": "first-answer"})
+    assert old.status_code == 200, old.text
+    assert "+first delivery" in old.json()["diff"] and "later edit" not in old.json()["diff"]
+    assert old.json()["after_artifact_id"] == first["id"]
+    assert "+later edit" in (await client.get(url, params={"path": "game.js"})).json()["diff"]
+    for message_id, path in (("other-answer", "game.js"), ("first-answer", "absent.js")):
+        missing = await client.get(url, params={"path": path, "delivery_message_id": message_id})
+        assert missing.status_code == 404
+    mixed = await client.get(
+        url,
+        params={
+            "path": "game.js",
+            "delivery_message_id": "first-answer",
+            "revision": overview["revision"],
+        },
+    )
+    assert mixed.status_code == 422
+
+
 async def test_task_view_coalesces_confirmed_writes_and_uses_recorded_bytes(app, client, tmp_path):
     root, session, run_id = await task(app, client, tmp_path)
     first = await saved_file(client, session, b"first\n", "first")

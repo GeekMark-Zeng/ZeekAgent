@@ -12,7 +12,10 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.agent.internal.application.delivery_line_stats import enrich_files
+from zeekagent.modules.agent.internal.application.delivery_line_stats import (
+    enrich_files,
+    repair_legacy_file,
+)
 from zeekagent.modules.storage.api.artifact_tables import artifacts
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.change_view_diffs import MAX_INPUT_BYTES, text_preview
@@ -160,10 +163,49 @@ class RunChangeViews:
             active_operations=active,
         )
 
-    async def diff(self, identifier: str, path: str, revision: str | None) -> FileChangePreview:
-        _, files, _, _, current = await self.recorded(identifier)
-        self.check_revision(revision, current)
-        item = next((item for item in files if item.get("path") == path), None)
+    async def delivered_file(
+        self, identifier: str, message_id: str, path: str
+    ) -> dict[str, Any] | None:
+        async with self.database.engine.connect() as connection:
+            run = await read_run(connection, identifier)
+        for phase in reversed(run.phases):
+            delivery = phase.details.get("delivery")
+            if (
+                phase.phase != "response"
+                or phase.status != "completed"
+                or not isinstance(delivery, dict)
+                or delivery.get("final_message_id") != message_id
+            ):
+                continue
+            files = delivery.get("files")
+            if not isinstance(files, list):
+                return None
+            item = next((f for f in files if isinstance(f, dict) and f.get("path") == path), None)
+            if item and item.get("line_stats_unavailable") == "intervening_changes":
+                _, recorded, unknown, active, _ = await self.recorded(identifier)
+                if not unknown and not active:
+                    current = next((f for f in recorded if f.get("path") == path), None)
+                    return repair_legacy_file(item, current)
+            return item
+        return None
+
+    async def diff(
+        self,
+        identifier: str,
+        path: str,
+        revision: str | None,
+        delivery_message_id: str | None = None,
+    ) -> FileChangePreview:
+        if delivery_message_id is None:
+            _, files, _, _, current = await self.recorded(identifier)
+            self.check_revision(revision, current)
+            item = next((item for item in files if item.get("path") == path), None)
+        else:
+            if revision is not None:
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST, "Choose a run revision or a delivery message.", 422
+                )
+            item = await self.delivered_file(identifier, delivery_message_id, path)
         if item is None:
             raise ServiceError(
                 ErrorCode.RESOURCE_NOT_FOUND, "The task did not record this file.", 404

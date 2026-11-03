@@ -176,6 +176,60 @@ it("switches between live Git areas and only the latest task's recorded files", 
     expect(screen.queryByRole("button", { name })).toBeNull();
 });
 
+it("reveals the exact delivered file again after its directory was collapsed", async () => {
+  const context = clientContext({ workspaceId: "w1" });
+  const path = "src/game.js";
+  const files = [
+    { path: "README.md", after_artifact_id: "readme" },
+    { path, after_artifact_id: "old-game" },
+  ];
+  const onDeliveryChange = vi.fn();
+  const view = () => (
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <ChangesPanel
+          session={{ id: "s1", workspace_id: "w1", active_run_id: "new-run" }}
+          delivery={{
+            runId: "older-run",
+            messageId: "old-answer",
+            path,
+            files,
+          }}
+          onDeliveryChange={onDeliveryChange}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>
+  );
+  const ui = render(view());
+  const file = () =>
+    screen.getByRole("treeitem", { name: path, selected: true });
+  await screen.findByRole("treeitem", { name: path, selected: true });
+  await waitFor(() =>
+    expect(
+      screen.getByRole("region", { name: "File diff" }).textContent,
+    ).toContain("+recorded task bytes"),
+  );
+  expect(bridge.request).toHaveBeenCalledWith(
+    "getRunChangeDiff",
+    expect.objectContaining({
+      path: { run_id: "older-run" },
+      query: { path, delivery_message_id: "old-answer" },
+    }),
+  );
+  expect(
+    bridge.request.mock.calls.some(
+      ([op]) =>
+        op === "getSessionFileChanges" || op === "getWorkspaceGitChanges",
+    ),
+  ).toBe(false);
+  fireEvent.click(screen.getByRole("treeitem", { name: "src/" }));
+  expect(screen.queryByRole("treeitem", { name: path })).toBeNull();
+  ui.rerender(view());
+  await waitFor(() => expect(file()).toBe(document.activeElement));
+  fireEvent.click(screen.getByRole("button", { name: "Show latest task" }));
+  expect(onDeliveryChange).toHaveBeenCalledWith(undefined);
+});
+
 it("does not show a late diff from another workspace", async () => {
   let finish: (value: unknown) => void = () => {};
   const original = bridge.request.getMockImplementation()!;

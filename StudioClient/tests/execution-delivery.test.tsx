@@ -97,6 +97,7 @@ function setup(
     data: { items: history },
   });
   const context = clientContext();
+  const onOpenChange = vi.fn();
   const view = (next: RecordValue, rows = messages) => (
     <PreferencesProvider>
       <ClientTestContext value={context}>
@@ -109,6 +110,7 @@ function setup(
           run={next}
           session={{ id: "session" }}
           onRun={vi.fn()}
+          onOpenChange={onOpenChange}
         />
       </ClientTestContext>
     </PreferencesProvider>
@@ -116,6 +118,7 @@ function setup(
   const mounted = render(view(current));
   return {
     ...mounted,
+    onOpenChange,
     update: (next: RecordValue, rows?: RecordValue[]) =>
       mounted.rerender(view(next, rows)),
   };
@@ -532,33 +535,21 @@ it("opens a readable child result from the agent list while the completed proces
   ).toBe(false);
 });
 
-it("opens immutable file snapshots on demand instead of reading the current workspace", async () => {
-  setup();
-  bridge.request.mockImplementation(async (operation) => ({
-    status: 200,
-    headers: {},
-    data: operation === "getArtifact" ? { byte_length: 30 } : { items: [] },
-    ...(operation === "getArtifactContent"
-      ? { body_base64: btoa("<main>Recorded board</main>") }
-      : {}),
-  }));
-  expect(
-    bridge.request.mock.calls.some(
-      ([operation]) => operation === "getArtifactContent",
-    ),
-  ).toBe(false);
+it("opens the clicked delivery and file in Changes without opening a snapshot dialog", () => {
+  const { onOpenChange } = setup();
   fireEvent.click(screen.getByRole("button", { name: /board\/index.html/ }));
-  expect(await screen.findByText("<main>Recorded board</main>")).toBeTruthy();
-  expect(
-    screen.getByRole("dialog", { name: "Recorded file change" }),
-  ).toBeTruthy();
-  expect(
-    bridge.request.mock.calls.filter(
-      ([operation]) => operation === "getArtifactContent",
-    ),
-  ).toHaveLength(1);
-  fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
+  expect(onOpenChange).toHaveBeenCalledWith({
+    runId: "run",
+    messageId: "final",
+    path: "board/index.html",
+    files: [
+      expect.objectContaining({
+        path: "board/index.html",
+        after_artifact_id: "after",
+      }),
+    ],
+  });
 });
 
 it("keeps a failed run's saved work recoverable without presenting a final delivery", () => {

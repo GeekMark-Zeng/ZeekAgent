@@ -31,6 +31,7 @@ export function FileChangeDetails({
   identifier,
   file,
   revision,
+  deliveryMessageId,
   observation,
   refreshing,
   onRefresh,
@@ -38,7 +39,8 @@ export function FileChangeDetails({
   source: ChangeSource;
   identifier: string;
   file: RecordValue;
-  revision: string;
+  revision?: string;
+  deliveryMessageId?: string;
   observation: unknown;
   refreshing: boolean;
   onRefresh: () => void;
@@ -53,9 +55,15 @@ export function FileChangeDetails({
   const options = useMemo<RequestOptions>(
     () => ({
       path: { [source === "git" ? "workspace_id" : "run_id"]: identifier },
-      query: { path, revision, ...(source === "git" ? { area } : {}) },
+      query: {
+        path,
+        ...(deliveryMessageId
+          ? { delivery_message_id: deliveryMessageId }
+          : { revision }),
+        ...(source === "git" ? { area } : {}),
+      },
     }),
-    [source, identifier, path, revision, area],
+    [source, identifier, path, revision, deliveryMessageId, area],
   );
   const key = `${endpoint}:${api.key(operation, options)}`;
   const [result, setResult] = useState<{
@@ -142,7 +150,9 @@ export function FileChangeDetails({
       {error ? (
         <div className="change-preview-notice" role="alert">
           <p>{t(error)}</p>
-          <Button onClick={onRefresh}>{t("Reload change list")}</Button>
+          <Button onClick={onRefresh}>
+            {t(deliveryMessageId ? "Retry" : "Reload change list")}
+          </Button>
         </div>
       ) : !data ? (
         <p className="change-preview-notice" role="status">

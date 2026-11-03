@@ -2,12 +2,19 @@ import { useId, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
-import { DeliveredFilePreview } from "./DeliveredFilePreview";
+import type { DeliveryChange } from "../changes/use-change-overview";
 import "./execution-delivery.css";
 
-export function DeliveredFiles({ delivery }: { delivery: RecordValue }) {
+export function DeliveredFiles({
+  delivery,
+  runId,
+  onOpenChange,
+}: {
+  delivery: RecordValue;
+  runId: string;
+  onOpenChange?: (change: DeliveryChange) => void;
+}) {
   const t = useTranslation();
-  const [selected, setSelected] = useState<RecordValue>();
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   // File states always retain a digest, even when their preview artifact is unavailable.
@@ -34,7 +41,15 @@ export function DeliveredFiles({ delivery }: { delivery: RecordValue }) {
             <button
               type="button"
               className="delivered-file"
-              onClick={() => setSelected(file)}
+              disabled={!onOpenChange}
+              onClick={() =>
+                onOpenChange?.({
+                  runId,
+                  messageId: text(delivery.final_message_id),
+                  files,
+                  path: text(file.path),
+                })
+              }
             >
               <Glyph name="file" size={15} />
               <span className="delivered-file-path" data-no-i18n>
@@ -79,12 +94,6 @@ export function DeliveredFiles({ delivery }: { delivery: RecordValue }) {
             className={expanded ? "files-chevron expanded" : "files-chevron"}
           />
         </button>
-      )}
-      {selected && (
-        <DeliveredFilePreview
-          file={selected}
-          onClose={() => setSelected(undefined)}
-        />
       )}
     </section>
   );

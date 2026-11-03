@@ -1,6 +1,7 @@
 import { Fragment } from "react";
+import type { DeliveryChange } from "../changes/use-change-overview";
 import { useTranslation } from "../../i18n";
-import type { RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../state/records";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { RunCompletion } from "./RunDuration";
 import { useConversationRuns } from "./use-conversation-runs";
@@ -20,6 +21,7 @@ export function ConversationTimeline({
   activeTools,
   streamState,
   liveActivity,
+  onOpenChange,
 }: {
   messages: RecordValue[];
   invocations: Record<string, RecordValue>;
@@ -28,6 +30,7 @@ export function ConversationTimeline({
   activeTools: ServiceEvent[];
   streamState?: string;
   liveActivity?: LiveActivity;
+  onOpenChange?: (change: DeliveryChange) => void;
 }) {
   const t = useTranslation();
   const { runs, failed, retry, ready } = useConversationRuns(
@@ -79,7 +82,13 @@ export function ConversationTimeline({
           />
         ) : (
           <Fragment key={entry.key}>
-            {entry.delivery && <DeliveredFiles delivery={entry.delivery} />}
+            {entry.delivery && (
+              <DeliveredFiles
+                runId={text(entry.run.id)}
+                delivery={entry.delivery}
+                onOpenChange={onOpenChange}
+              />
+            )}
             {!entry.delivery && <RunCompletion run={entry.run} />}
             {entry.run.id !== run.id && <RunFailureNotice run={entry.run} />}
           </Fragment>

@@ -13,6 +13,7 @@ import {
   changeFileKey,
   useChangeOverview,
   type ChangeSource,
+  type DeliveryChange,
 } from "./use-change-overview";
 import "./changes-panel.css";
 
@@ -23,33 +24,55 @@ const groups = [
   { area: "untracked", label: "Untracked" },
 ];
 
-export function ChangesPanel({ session }: { session: RecordValue }) {
+export function ChangesPanel({
+  session,
+  delivery,
+  onDeliveryChange,
+}: {
+  session: RecordValue;
+  delivery?: DeliveryChange;
+  onDeliveryChange?: (change: DeliveryChange | undefined) => void;
+}) {
   const t = useTranslation();
   const context = useClient();
   const visible = usePanelVisible();
   const id = useId();
-  const [source, setSource] = useState<ChangeSource>("git");
+  const [browsingSource, setBrowsingSource] = useState<ChangeSource>("git");
+  const source = delivery ? "agent" : browsingSource;
+  const latestTask = source === "agent" && !delivery;
+  const selectSource = (value: ChangeSource) => {
+    setBrowsingSource(value);
+    if (delivery) onDeliveryChange?.(undefined);
+  };
   const [selection, setSelection] = useState("");
+  const [deliveryRefresh, setDeliveryRefresh] = useState(0);
   const workspace =
     text(session.workspace_id) || (!session.id ? context.workspaceId : "");
   const observation = useWorkspaceFileEvents(workspace);
-  const identifier = source === "git" ? workspace : text(session.id);
+  const identifier =
+    delivery?.runId ?? (source === "git" ? workspace : text(session.id));
   const overview = useChangeOverview(
     source,
-    identifier,
+    delivery ? "" : identifier,
     source !== "git" || observation.ready,
   );
   const copyId = text(session.working_copy_id);
   const copy = useQuery(
     "getWorkingCopy",
     { path: { copy_id: copyId } },
-    source === "agent" && !!copyId && visible,
+    latestTask && !!copyId && visible,
   );
-  const selected =
-    overview.files.find(
-      (file) => `${source}:${identifier}:${changeFileKey(file)}` === selection,
-    ) ?? overview.files[0];
-  const error = overview.error?.message;
+  const files = delivery?.files ?? overview.files;
+  const selected = delivery
+    ? files.find((file) => file.path === delivery.path)
+    : (files.find(
+        (file) =>
+          `${source}:${identifier}:${changeFileKey(file)}` === selection,
+      ) ?? files[0]);
+  const error = !delivery && overview.error?.message;
+  const refresh = delivery
+    ? () => setDeliveryRefresh((value) => value + 1)
+    : overview.refresh;
   const empty = (title: string, description?: string) => (
     <div className="changes-panel-empty">
       <div className="changes-panel-empty-icon" aria-hidden="true">
@@ -76,7 +99,9 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
             aria-controls={`${id}-panel`}
             aria-selected={source === value}
             tabIndex={source === value ? 0 : -1}
-            onClick={() => setSource(value)}
+            onClick={() => {
+              if (source !== value) selectSource(value);
+            }}
             onKeyDown={(event) => {
               if (
                 !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
@@ -85,7 +110,7 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
               event.preventDefault();
               const next =
                 event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - index;
-              setSource(next === 0 ? "git" : "agent");
+              if (index !== next) selectSource(next === 0 ? "git" : "agent");
               const buttons =
                 event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
                   "[role=tab]",
@@ -94,7 +119,13 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
             }}
           >
             <Glyph name={value === "git" ? "branch" : "files"} size={15} />
-            {t(value === "git" ? "Git workspace" : "Latest task")}
+            {t(
+              value === "git"
+                ? "Git workspace"
+                : delivery
+                  ? "Selected task"
+                  : "Latest task",
+            )}
           </button>
         ))}
       </div>
@@ -114,13 +145,19 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
                     : "Confirmed task changes",
                 )}
               </h3>
-              {overview.loaded && <Badge>{number(overview.row.total)}</Badge>}
+              {(delivery || overview.loaded) && (
+                <Badge>
+                  {delivery ? files.length : number(overview.row.total)}
+                </Badge>
+              )}
             </div>
             <p>
               {t(
                 source === "git"
                   ? "Current workspace, including staged and untracked files."
-                  : "The most recent task in this session that changed files.",
+                  : delivery
+                    ? "Files recorded in this delivery."
+                    : "The most recent task in this session that changed files.",
               )}
             </p>
             {source === "git" && overview.row.state === "ready" && (
@@ -130,40 +167,46 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
                 {!overview.row.head && <span>{t("No commits yet")}</span>}
               </p>
             )}
-            {source === "agent" && !!overview.row.status && (
+            {latestTask && !!overview.row.status && (
               <Badge>{t(text(overview.row.status))}</Badge>
             )}
           </div>
-          <IconButton
-            icon="refresh"
-            label={t("Refresh changes")}
-            disabled={!context.connected || !identifier || overview.loading}
-            className={overview.loading ? "change-refresh-loading" : ""}
-            onClick={overview.refresh}
-          />
+          {delivery ? (
+            <Button onClick={() => selectSource("agent")}>
+              {t("Show latest task")}
+            </Button>
+          ) : (
+            <IconButton
+              icon="refresh"
+              label={t("Refresh changes")}
+              disabled={!context.connected || !identifier || overview.loading}
+              className={overview.loading ? "change-refresh-loading" : ""}
+              onClick={overview.refresh}
+            />
+          )}
         </header>
-        {observation.error && (
+        {!delivery && observation.error && (
           <p className="change-state-notice" role="status">
             {t(
               "Live file updates are unavailable. You can still refresh manually.",
             )}
           </p>
         )}
-        {source === "agent" && (
+        {latestTask && (
           <WorkingCopyNotice
             copyId={copyId}
             copy={copy.row}
             error={copy.error}
           />
         )}
-        {source === "agent" && number(overview.row.unknown_operations) > 0 && (
+        {latestTask && number(overview.row.unknown_operations) > 0 && (
           <p className="change-state-notice" role="status">
             {t(
               "Some operations have an unknown result. Only confirmed changes are listed.",
             )}
           </p>
         )}
-        {source === "agent" && number(overview.row.active_operations) > 0 && (
+        {latestTask && number(overview.row.active_operations) > 0 && (
           <p className="change-state-notice" role="status">
             {t(
               "File operations are still running. Refresh to see newly confirmed changes.",
@@ -183,14 +226,14 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
               ? "Select a workspace to view Git changes."
               : "No task in this session yet.",
           )
-        ) : !overview.loaded ? (
+        ) : !delivery && !overview.loaded ? (
           empty("Loading changes…")
         ) : source === "git" && overview.row.state === "not_repository" ? (
           empty(
             "This workspace is not in a Git repository.",
             "Task changes remain available without Git.",
           )
-        ) : overview.files.length === 0 ? (
+        ) : files.length === 0 ? (
           empty(
             source === "git"
               ? "Your working tree is clean."
@@ -204,32 +247,38 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
             >
               {(source === "git" ? groups : [{ area: "", label: "Files" }]).map(
                 (group) => {
-                  const files = overview.files.filter(
+                  const groupFiles = files.filter(
                     (file) => source === "agent" || file.area === group.area,
                   );
-                  if (!files.length) return null;
+                  if (!groupFiles.length) return null;
                   return (
                     <ChangedFileTree
                       key={`${source}:${identifier}:${group.area}`}
-                      files={files}
+                      files={groupFiles}
                       label={group.label}
                       area={group.area}
                       selected={selected}
+                      reveal={delivery}
                       onSelect={(file) =>
-                        setSelection(
-                          `${source}:${identifier}:${changeFileKey(file)}`,
-                        )
+                        delivery
+                          ? onDeliveryChange?.({
+                              ...delivery,
+                              path: text(file.path),
+                            })
+                          : setSelection(
+                              `${source}:${identifier}:${changeFileKey(file)}`,
+                            )
                       }
                     />
                   );
                 },
               )}
-              {overview.moreError && (
+              {!delivery && overview.moreError && (
                 <p className="change-state-notice" role="alert">
                   {t(overview.moreError)}
                 </p>
               )}
-              {overview.next !== undefined && (
+              {!delivery && overview.next !== undefined && (
                 <Button
                   disabled={overview.moreLoading || overview.loading}
                   onClick={() => void overview.loadMore()}
@@ -240,16 +289,18 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
             </aside>
             {selected && (
               <FileChangeDetails
-                key={`${source}:${identifier}:${changeFileKey(selected)}`}
+                key={`${source}:${identifier}:${delivery?.messageId ?? ""}:${changeFileKey(selected)}`}
                 source={source}
                 identifier={
-                  source === "git" ? identifier : text(overview.row.run_id)
+                  delivery?.runId ??
+                  (source === "git" ? identifier : text(overview.row.run_id))
                 }
                 file={selected}
-                revision={text(overview.row.revision)}
-                observation={overview.data}
-                refreshing={overview.loading}
-                onRefresh={overview.refresh}
+                revision={delivery ? undefined : text(overview.row.revision)}
+                deliveryMessageId={delivery?.messageId}
+                observation={delivery ? deliveryRefresh : overview.data}
+                refreshing={!delivery && overview.loading}
+                onRefresh={refresh}
               />
             )}
           </div>

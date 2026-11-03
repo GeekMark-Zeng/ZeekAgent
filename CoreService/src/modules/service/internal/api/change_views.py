@@ -120,7 +120,9 @@ async def session_file_changes(
     summary="Preview a task file from recorded before and after snapshots",
     description="Use a path from getRunChanges, for example path=src/app.ts. Later manual edits "
     "and Git commits do not change this preview. Missing bytes, binary files, large comparisons "
-    "and intervening edits are explicit omissions, never substituted with current workspace data.",
+    "and intervening edits are explicit omissions, never substituted with current workspace data. "
+    "Use delivery_message_id instead of revision to open a file from a specific "
+    "confirmed delivery.",
 )
 async def run_diff(
     run_id: str,
@@ -128,6 +130,9 @@ async def run_diff(
     request: Request,
     response: Response,
     revision: Digest | None = None,
+    delivery_message_id: Annotated[str, Query(min_length=1, max_length=200)] | None = None,
 ) -> FileChangePreview:
     response.headers["Cache-Control"] = "no-store"
-    return await RunChangeViews(request.app.state.artifacts).diff(run_id, path, revision)
+    return await RunChangeViews(request.app.state.artifacts).diff(
+        run_id, path, revision, delivery_message_id
+    )

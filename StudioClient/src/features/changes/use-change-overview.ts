@@ -6,6 +6,12 @@ import { record, records, text, type RecordValue } from "../../state/records";
 import { usePanelVisible } from "../docking/panel-visibility";
 
 export type ChangeSource = "git" | "agent";
+export interface DeliveryChange {
+  runId: string;
+  messageId: string;
+  path: string;
+  files: RecordValue[];
+}
 export const changeFileKey = (file: RecordValue) =>
   `${text(file.area)}:${text(file.path)}`;
 

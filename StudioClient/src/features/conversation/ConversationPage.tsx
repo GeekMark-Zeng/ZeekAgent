@@ -21,6 +21,7 @@ import { PendingConversation } from "./PendingConversation";
 import { ApprovalCard, QuestionCard } from "./PendingDecisions";
 import { ContextPanel } from "./ContextPanel";
 import { ChangesPanel } from "../changes/ChangesPanel";
+import type { DeliveryChange } from "../changes/use-change-overview";
 import { useWorkingCopy } from "../changes/use-working-copy";
 import { WorkingCopyNotice } from "../changes/WorkingCopyNotice";
 import { RunRecoveryNotice } from "./RunRecoveryNotice";
@@ -171,6 +172,7 @@ function SessionConversation({
   const [runLookupError, setRunLookupError] = useState("");
   const [runLookupRetry, setRunLookupRetry] = useState(0);
   const dock = useRef<DockviewApi | null>(null);
+  const [deliveryChange, setDeliveryChange] = useState<DeliveryChange>();
   const copyId = text(session.working_copy_id);
   const copy = useWorkingCopy(copyId);
   const t = useTranslation();
@@ -459,6 +461,11 @@ function SessionConversation({
                             tasks={tasks.rows}
                             session={session}
                             onRun={setRunId}
+                            onOpenChange={(change) => {
+                              setDeliveryChange(change);
+                              if (dock.current)
+                                showPanel(dock.current, "changes", t);
+                            }}
                           />
                         )}
                         <div hidden={!!viewingAgent}>
@@ -568,7 +575,11 @@ function SessionConversation({
               ),
             changes: (
               <div className="dock-changes-panel">
-                <ChangesPanel session={session} />
+                <ChangesPanel
+                  session={session}
+                  delivery={deliveryChange}
+                  onDeliveryChange={setDeliveryChange}
+                />
               </div>
             ),
             context: (

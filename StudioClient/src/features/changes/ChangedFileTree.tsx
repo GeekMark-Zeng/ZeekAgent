@@ -1,6 +1,8 @@
 import {
   useId,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
@@ -8,7 +10,8 @@ import {
 import { useTranslation } from "../../i18n";
 import { text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
-import { changeFileKey } from "./use-change-overview";
+import { usePanelVisible } from "../docking/panel-visibility";
+import { changeFileKey, type DeliveryChange } from "./use-change-overview";
 
 interface Entry {
   name: string;
@@ -37,12 +40,14 @@ export function ChangedFileTree({
   label,
   area,
   selected,
+  reveal,
   onSelect,
 }: {
   files: RecordValue[];
   label: string;
   area?: string;
   selected?: RecordValue;
+  reveal?: DeliveryChange;
   onSelect: (file: RecordValue) => void;
 }) {
   const t = useTranslation();
@@ -50,6 +55,27 @@ export function ChangedFileTree({
   const root = useMemo(() => tree(files), [files]);
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [focused, setFocused] = useState("");
+  const visible = usePanelVisible();
+  const selectedButton = useRef<HTMLButtonElement>(null);
+  const lastReveal = useRef<DeliveryChange>(undefined);
+  useLayoutEffect(() => {
+    if (!visible || !reveal || reveal === lastReveal.current) return;
+    const parents = [...closed].filter((path) =>
+      reveal.path.startsWith(path + "/"),
+    );
+    if (parents.length) {
+      setClosed(new Set([...closed].filter((path) => !parents.includes(path))));
+      return;
+    }
+    if (selectedButton.current) {
+      lastReveal.current = reveal;
+      selectedButton.current.focus({ preventScroll: true });
+      selectedButton.current.scrollIntoView?.({
+        block: "nearest",
+        inline: "nearest",
+      });
+    }
+  }, [visible, reveal, closed]);
   const visiblePath = (path: string) => {
     if (!path || [...closed].some((parent) => path.startsWith(parent + "/")))
       return false;
@@ -123,6 +149,7 @@ export function ChangedFileTree({
             <button
               type="button"
               role="treeitem"
+              ref={active ? selectedButton : undefined}
               aria-level={depth + 1}
               aria-expanded={directory ? open : undefined}
               aria-owns={directory && open ? groupId : undefined}
