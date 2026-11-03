@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
@@ -23,7 +24,8 @@ function formatTokens(tokens: number | null) {
 }
 
 export function ContextStatus({ view }: { view?: ContextStatusView }) {
-  const { openAction, endpoint, selectedSessionId } = useClient();
+  const { api, connected, openAction, endpoint, selectedSessionId } =
+    useClient();
   const t = useTranslation();
   const id =
     view && (view.endpoint !== endpoint || view.sessionId !== selectedSessionId)
@@ -34,6 +36,15 @@ export function ContextStatus({ view }: { view?: ContextStatusView }) {
     { path: { session_id: id } },
     !!id,
   );
+  useEffect(() => {
+    if (!id || !connected) return;
+    const options = { path: { session_id: id } };
+    // A session can finish while unobserved. Revalidate on return or run transition;
+    // the ordinary query already owns an uncached initial request.
+    if (!api.snapshot(api.key("getSessionContextWindow", options)).loaded)
+      return;
+    void api.read("getSessionContextWindow", options, true).catch(() => {});
+  }, [api, connected, id, view?.runId, view?.runStatus]);
   const value = context.row.estimated_input_tokens;
   const tokens =
     id &&

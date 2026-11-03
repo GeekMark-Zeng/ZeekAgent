@@ -222,7 +222,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-03 | 1bd3556806be |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-03 | d30e41319c15 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service
@@ -325,7 +325,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [Electron Chromium 实施与验证记录](verification/core-service/electron-chromium-2026-11-02.md) | historical | 2026-11-02 | b725fc2e4adb |
 | [外部请求五次重试、安全收尾与内部响应性](verification/core-service/external-request-recovery-2026-11-01.md) | historical | 2026-11-01 | dc6b60abdd96 |
 | [通用工作 Agent 改造与 current-7 启动验收](verification/core-service/generic-work-agents-2026-10-18.md) | expired | 2026-10-18 | eebb9fcdab98 |
-| [Goal 策略实施与验收记录](verification/core-service/goal-policy-2026-11-03.md) | historical | 2026-11-03 | 2bc8f1021e61 |
+| [Goal 策略实施与验收记录](verification/core-service/goal-policy-2026-11-03.md) | historical | 2026-11-03 | 98a29401fa14 |
 | [验证调度与 Agent 步数预算修复](verification/core-service/graph-step-budgets-2026-10-17.md) | historical | 2026-10-17 | 3ce3770645ae |
 | [一句话复杂开发任务：综合性能验收](verification/core-service/integrated-performance-2026-10-22.md) | historical | 2026-10-22 | cbfdd9e7a167 |
 | [按实际模型窗口计算压缩：实现与验证](verification/core-service/model-window-compression-2026-10-13.md) | expired | 2026-10-13 | 0f31bb6a56bf |
