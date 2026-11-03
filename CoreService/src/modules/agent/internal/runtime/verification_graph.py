@@ -388,7 +388,7 @@ def build_verification_graph(
         reason = (
             "Goal made no further required-outcome progress after a strategy adjustment. "
             "Current evidence and checkpoint are preserved."
-            if state.get("goal_stalled", 0) >= 2
+            if state.get("goal_stalled", 0) >= 2 and state.get("goal_adjustment_used")
             else "Verification could not obtain a stable file snapshot."
             if state["status"] == "unstable"
             else "The verification harness still cannot establish the required result after "
@@ -451,7 +451,11 @@ def build_verification_graph(
             # had its bounded main-agent attempt; report it without another question.
             return "pause"
         if current_policy.get("strategy") == "goal" and state.get("goal_stalled", 0) >= 2:
-            return "pause" if state.get("goal_adjustment_used") else "goal_adjust"
+            return (
+                "pause"
+                if state.get("goal_adjustment_used") or state["repairs"] >= backend.max_repairs
+                else "goal_adjust"
+            )
         if (
             state["status"] == "failed"
             and state["original_paths"]

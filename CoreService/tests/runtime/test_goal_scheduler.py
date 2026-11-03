@@ -100,6 +100,32 @@ async def test_goal_does_not_consider_rewritten_sources_alone_to_be_progress():
     assert "progress" in state["completion_reason"].lower()
 
 
+@pytest.mark.parametrize("limit", [0, 1])
+async def test_goal_strategy_adjustment_cannot_bypass_an_explicit_repair_limit(limit):
+    async def check(backend, selected, state):
+        return {
+            **report("failed"),
+            "acceptance_items": [
+                {
+                    "requirement": "The stored value survives a reload.",
+                    "status": "failed",
+                    "evidence": "The stored value is still missing after reload.",
+                    "dependency_paths": ["app.py"],
+                    "process_ids": [],
+                }
+            ],
+        }
+
+    backend = PolicyBackend(check, "goal")
+    backend.max_repairs = limit
+    state = await execute(backend, [("review", "review")])
+    for _ in range(3):
+        state = await build_verification_graph(backend).ainvoke(state, {"recursion_limit": 100})
+    assert backend.repairs == limit
+    assert state["status"] == "incomplete"
+    assert not state.get("goal_adjustment_used", False)
+
+
 async def test_goal_retains_an_omitted_failed_requirement_instead_of_accepting_a_smaller_report():
     async def check(backend, selected, state):
         if backend.repairs:
