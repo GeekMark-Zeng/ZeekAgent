@@ -123,10 +123,14 @@ class SessionStartService:
                     Path(workspace["canonical_root"]), workspace["root_identity"]
                 )
                 workspace_version = workspace["version"]
-            seed_values = request.model_dump(exclude={"input"})
+            seed_values = request.model_dump(exclude={"input", "verification_strategy"})
             seed = SessionCreate.model_validate(seed_values)
             session = await self.resources.prepare_session(seed)
-            turn = TurnCreate(input=request.input, busy_action="reject")
+            turn = TurnCreate(
+                input=request.input,
+                busy_action="reject",
+                verification_strategy=request.verification_strategy,
+            )
             configuration = await self.resolver.prepare(session, turn)
             text = " ".join(
                 block.text for block in request.input.content_blocks if block.type == "text"

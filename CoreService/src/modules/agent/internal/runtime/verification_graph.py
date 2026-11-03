@@ -50,6 +50,13 @@ class VerificationState(TypedDict):
     verification_selection: NotRequired[dict[str, Any]]
     replay_invocation_ids: NotRequired[list[str]]
     completion_reason: NotRequired[str]
+    main_finalized: NotRequired[bool]
+    goal_obligations: NotRequired[dict[str, Any]]
+    goal_remaining: NotRequired[list[str]]
+    goal_stalled: NotRequired[int]
+    goal_adjustment_used: NotRequired[bool]
+    main_finalization: NotRequired[bool]
+    intent: NotRequired[dict[str, Any]]
 
 
 class ReviewInput(VerificationState):
@@ -73,11 +80,17 @@ class VerificationBackend(Protocol):
 
     async def publish(self, state: VerificationState) -> None: ...
 
+    async def finalize(self, state: VerificationState) -> dict[str, Any]: ...
+
 
 def build_verification_graph(
     backend: VerificationBackend,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     differences: dict[str, list[str]] = {}
+
+    async def policy() -> dict[str, Any]:
+        read = getattr(backend, "policy", None)
+        return await read() if callable(read) else {}
 
     async def changed(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
         key = content_digest({"before": before, "after": after})
@@ -124,6 +137,7 @@ def build_verification_graph(
         checks = [VerificationCheck.model_validate(value) for value in definitions]
         pending = []
         decisions = {}
+        goal = (await policy()).get("strategy") == "goal"
         for check in checks:
             previous = state["reports"].get(check.name)
             if previous is None:
@@ -132,7 +146,11 @@ def build_verification_graph(
                 continue
             report = collected_report(previous["report"])
             difference = await changed(previous["snapshot"], snapshot)
-            if report.status in {"failed", "blocked"}:
+            if goal and check.executor == "worker" and previous.get("policy_strategy") != "goal":
+                reason = "goal_depth_required"
+            elif goal and previous.get("verification_executor") == "main":
+                reason = "goal_requires_independent_evidence"
+            elif report.status in {"failed", "blocked"}:
                 reason = "previous_failed"
             elif check.required and report.status == "skipped":
                 reason = "required_skipped"
@@ -185,7 +203,10 @@ def build_verification_graph(
             if value["name"] == name
         )
         before = state["snapshot"]
+        strategy = (await policy()).get("strategy")
         report = await backend.check(check, {**state, "snapshot": before})
+        if strategy:
+            report["policy_strategy"] = strategy
         after = await backend.capture()
         reports = {**state["reports"], name: report}
         return {
@@ -212,10 +233,14 @@ def build_verification_graph(
             for value in state["checks"]
             if value["name"] == state["check_name"]
         )
+        strategy = (await policy()).get("strategy")
         report = await backend.check(check, cast(VerificationState, state))
+        if strategy:
+            report["policy_strategy"] = strategy
         return {"collected": [report]}
 
     async def assess(state: VerificationState) -> dict[str, Any]:
+        current_policy = await policy()
         snapshot = await backend.capture()
         changed_paths = await task_changes(state["baseline"], snapshot)
         checks = expanded_checks(
@@ -224,6 +249,14 @@ def build_verification_graph(
         obligations_changed = checks != state["checks"]
         previous_definitions = {check["name"]: check for check in state["checks"]}
         reports = {**state["reports"], **{item["name"]: item for item in state["collected"]}}
+        goal_state = {}
+        if current_policy.get("strategy") == "goal":
+            from zeekagent.modules.agent.internal.runtime.goal_progress import retain_obligations
+
+            goal_state = await retain_obligations(
+                backend, {**state, "reports": reports, "snapshot": snapshot}
+            )
+            reports = goal_state["reports"]
         for value in checks:
             check = VerificationCheck.model_validate(value)
             if check.name in reports:
@@ -242,7 +275,16 @@ def build_verification_graph(
         for name, item in reports.items():
             difference = await changed(item["snapshot"], snapshot)
             stale = (
-                item["snapshot"]["capture_config_digest"] != snapshot["capture_config_digest"]
+                (
+                    current_policy.get("strategy") == "goal"
+                    and definitions[name].get("executor") != "command"
+                    and item.get("policy_strategy") != "goal"
+                )
+                or (
+                    current_policy.get("strategy") == "goal"
+                    and item.get("verification_executor") == "main"
+                )
+                or item["snapshot"]["capture_config_digest"] != snapshot["capture_config_digest"]
                 or invalidated(VerificationReport.model_validate(item["report"]), difference)
                 or not await evidence_current(item, snapshot)
                 or item.get("check_digest") != content_digest(definitions[name])
@@ -260,15 +302,23 @@ def build_verification_graph(
             or any(check["name"] not in reports for check in checks)
             else "completed"
         )
-        updated: VerificationState = {
-            **state,
-            "checks": checks,
-            "reports": reports,
-            "snapshot": snapshot,
-            "changed_paths": changed_paths,
-            "status": status,
-            "stabilization": state["stabilization"] + (status == "unstable"),
-        }
+        updated = cast(
+            VerificationState,
+            {
+                **state,
+                "checks": checks,
+                "reports": reports,
+                "snapshot": snapshot,
+                "changed_paths": changed_paths,
+                "status": status,
+                "stabilization": state["stabilization"] + (status == "unstable"),
+                **goal_state,
+            },
+        )
+        if current_policy.get("strategy") == "goal":
+            from zeekagent.modules.agent.internal.runtime.goal_progress import progress_update
+
+            updated = cast(VerificationState, {**updated, **progress_update(dict(updated))})
         await backend.publish(updated)
         return {
             "checks": checks,
@@ -277,6 +327,7 @@ def build_verification_graph(
             "changed_paths": changed_paths,
             "status": status,
             "stabilization": updated["stabilization"],
+            **{key: value for key, value in updated.items() if key.startswith("goal_")},
         }
 
     async def repair(state: VerificationState) -> dict[str, Any]:
@@ -309,9 +360,31 @@ def build_verification_graph(
             ],
         }
 
+    async def main_verify(state: VerificationState) -> dict[str, Any]:
+        return {**await backend.finalize(state), "main_finalized": True, "collected": Overwrite([])}
+
+    async def checkpoint_segment(state: VerificationState) -> dict[str, Any]:
+        await backend.publish({**state, "status": "continuing"})
+        return {"status": "continuing", "collected": Overwrite([])}
+
+    async def goal_adjust(state: VerificationState) -> dict[str, Any]:
+        return {
+            "messages": await backend.repair({**state, "goal_adjustment_used": True}),
+            "repairs": state["repairs"] + 1,
+            "goal_adjustment_used": True,
+        }
+
+    async def after_work(state: VerificationState) -> str:
+        return (
+            "checkpoint_segment" if (await policy()).get("strategy") == "goal" else "select_pending"
+        )
+
     async def finish_incomplete(state: VerificationState) -> dict[str, Any]:
         reason = (
-            "Verification could not obtain a stable file snapshot."
+            "Goal made no further required-outcome progress after a strategy adjustment. "
+            "Current evidence and checkpoint are preserved."
+            if state.get("goal_stalled", 0) >= 2
+            else "Verification could not obtain a stable file snapshot."
             if state["status"] == "unstable"
             else "The verification harness still cannot establish the required result after "
             "its bounded correction. Product changes and existing evidence are preserved."
@@ -335,9 +408,17 @@ def build_verification_graph(
         await backend.publish({**state, "status": "incomplete", "completion_reason": reason})
         return {"status": "incomplete", "completion_reason": reason}
 
-    def after_assessment(state: VerificationState) -> str:
+    async def after_assessment(state: VerificationState) -> str:
         if state["status"] == "completed":
             return END
+        current_policy = await policy()
+        if state.get("main_finalized") and current_policy.get("strategy") != "goal":
+            return "pause"
+        if (
+            current_policy.get("strategy") == "standard"
+            and current_policy.get("admissions_used", 0) >= 2
+        ):
+            return "main_verify"
         if state["status"] == "unstable" and state["stabilization"] < MAX_STABILIZATION_PASSES:
             return "select_pending"
         if state["status"] == "blocked" and any(
@@ -364,6 +445,8 @@ def build_verification_graph(
             # Missing evidence is not a source defect. An unchanged blocker has already
             # had its bounded main-agent attempt; report it without another question.
             return "pause"
+        if current_policy.get("strategy") == "goal" and state.get("goal_stalled", 0) >= 2:
+            return "pause" if state.get("goal_adjustment_used") else "goal_adjust"
         if (
             state["status"] == "failed"
             and state["original_paths"]
@@ -382,6 +465,9 @@ def build_verification_graph(
     graph.add_node("repair", repair)
     graph.add_node("coordinate", coordinate)
     graph.add_node("recover", recover)
+    graph.add_node("main_verify", main_verify)
+    graph.add_node("checkpoint_segment", checkpoint_segment)
+    graph.add_node("goal_adjust", goal_adjust)
     # Retain the persisted node address for checkpoint continuity; it no longer interrupts.
     graph.add_node("pause", finish_incomplete)
     graph.add_edge(START, "select_pending")
@@ -392,8 +478,9 @@ def build_verification_graph(
     graph.add_conditional_edges("dispatch_reviews", review_branches)
     graph.add_edge("review_one", "assess")
     graph.add_conditional_edges("assess", after_assessment)
-    graph.add_edge("repair", "select_pending")
-    graph.add_edge("coordinate", "select_pending")
-    graph.add_edge("recover", "select_pending")
+    for node in ("repair", "coordinate", "recover", "goal_adjust"):
+        graph.add_conditional_edges(node, after_work)
+    graph.add_edge("main_verify", "assess")
+    graph.add_edge("checkpoint_segment", END)
     graph.add_edge("pause", END)
     return graph.compile(name="verification")

@@ -18,7 +18,14 @@ async def publish_summary(
     parent: FileToolMiddleware, content: str, reports: dict[str, Any], *, status: str
 ) -> Message:
     observer, run = parent.observer, parent.run
-    key = content_digest({"run": run.id, "generation": run.generation})
+    key = content_digest(
+        {
+            "run": run.id,
+            "generation": run.generation,
+            "status": status,
+            "reports": reports,
+        }
+    )
     async with parent.journal.database.transaction() as transaction:
         existing = await transaction.connection.scalar(
             message_view(run.session_id).where(

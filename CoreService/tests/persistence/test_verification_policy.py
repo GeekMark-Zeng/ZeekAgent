@@ -75,6 +75,7 @@ async def test_goal_admits_more_reviews_and_disabling_preserves_usage(assigned):
         )
     for index in range(4):
         task = await tasks.create(str(index), review(), parent.run_id, 1)
+        assert task.verification_strategy == "goal"
         task = await tasks.change(task.id, task.revision, status="running", execution_epoch=1)
         await tasks.change(task.id, task.revision, status="succeeded")
     async with tasks.database.transaction() as transaction:
@@ -148,3 +149,43 @@ async def test_stale_goal_toggle_cannot_overwrite_a_newer_user_choice(assigned):
     async with tasks.database.engine.connect() as connection:
         current = await get_development(connection, parent.development_id)
     assert current.verification_policy.strategy == "goal"
+
+
+async def test_next_explicit_turn_can_select_goal_for_the_same_task_with_a_target_revision(
+    assigned,
+):
+    from zeekagent.domain.verification_policy import VerificationPolicyTarget
+    from zeekagent.modules.storage.api.development_repository import admit_development
+
+    tasks, parent = assigned
+    async with tasks.database.transaction() as transaction:
+        current = await get_development(transaction.connection, parent.development_id)
+        admitted = await admit_development(
+            transaction.connection,
+            session_id=current.session_id,
+            run_id="next-goal-run",
+            action="continue",
+            requested_id=current.id,
+            verification_strategy="goal",
+            verification_policy_target=VerificationPolicyTarget(
+                development_id=current.id, expected_revision=1
+            ),
+        )
+        updated = await get_development(transaction.connection, current.id)
+    assert admitted.development_id == parent.development_id
+    assert updated.verification_policy.strategy == "goal"
+    assert updated.verification_policy.revision == 2
+    with pytest.raises(ServiceError) as error:
+        async with tasks.database.transaction() as transaction:
+            await admit_development(
+                transaction.connection,
+                session_id=current.session_id,
+                run_id="stale-goal-run",
+                action="continue",
+                requested_id=current.id,
+                verification_strategy="standard",
+                verification_policy_target=VerificationPolicyTarget(
+                    development_id=current.id, expected_revision=1
+                ),
+            )
+    assert error.value.status_code == 412

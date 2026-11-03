@@ -13,6 +13,10 @@ async def reserve_repair(
     connection: AsyncConnection, development_id: str, receipt: str, limit: int
 ) -> None:
     development = await get_development(connection, development_id)
+    if development.verification_policy is not None:
+        # New policies use shared review admission plus outcome-progress protection.
+        # Keep the old finite receipt ceiling only for frozen legacy developments.
+        return
     if receipt in development.automatic_repair_receipts:
         return
     ceiling = (

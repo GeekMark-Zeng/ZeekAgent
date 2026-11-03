@@ -18,6 +18,7 @@ from zeekagent.domain.resources import (
     UserInput,
     _nonnullable_schema,
 )
+from zeekagent.domain.verification_policy import VerificationPolicyTarget
 from zeekagent.domain.workflow_resources import WorkflowRunBinding, WorkflowToolBinding
 
 RunStatus = Literal[
@@ -68,6 +69,12 @@ class CheckpointRef(StrictModel):
 
 class TurnCreate(StrictModel):
     input: UserInput
+    verification_policy_target: VerificationPolicyTarget | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    verification_strategy: Literal["standard", "goal"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     development_action: Literal["auto", "new", "continue"] = "auto"
     development_id: NonemptyString | None = Field(
         default=None, exclude_if=lambda value: value is None
@@ -182,6 +189,9 @@ class RunInput(Resource):
 
 
 class RunConfiguration(StrictModel):
+    verification_policy: dict[str, JsonValue] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     development_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     development_epoch: PositiveInt | None = Field(
         default=None, exclude_if=lambda value: value is None

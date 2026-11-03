@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.98; 358 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.98; 359 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -534,6 +534,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| verification_strategy | no | `("standard" \| "goal" \| null)` | Atomically select the first task's verification strategy without changing permissions.; default: null |
 | reasoning_effort | no | `string \| null` | Session override for the selected main model; null inherits its configured default.; default: null; pattern: "^[a-z][a-z0-9_-]{0,31}$" |
 | permission_level | no | `"workspace_readonly" \| "workspace_full" \| "full"` | default: "workspace_full" |
 | workspace_id | yes | `(string \| null)` |  |
@@ -627,6 +628,8 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| verification_policy_target | no | `(Schemas["VerificationPolicyTarget"] \| null)` | default: null |
+| verification_strategy | no | `("standard" \| "goal" \| null)` | Initial policy for a newly admitted task. Existing tasks use versioned Goal controls.; default: null |
 | input | yes | `Schemas["UserInput"]` |  |
 | model_ref | no | `(string \| null)` |  |
 | busy_action | no | `"reject" \| "queue"` | default: "queue" |
@@ -2228,7 +2231,7 @@ Additional properties: false. Conditional definitions: allOf.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| name | yes | `"model" \| "tree" \| "fork" \| "export" \| "clear" \| "help" \| "agents" \| "skills" \| "mcp" \| "permissions"` |  |
+| name | yes | `"model" \| "tree" \| "fork" \| "export" \| "clear" \| "help" \| "agents" \| "skills" \| "mcp" \| "permissions" \| "goal"` |  |
 | args | yes | `Schemas["JsonObject"]` |  |
 | session_id | no | `(Schemas["Id"] \| null)` |  |
 | expected_version | no | `number` | minimum: 1 |
@@ -3872,6 +3875,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| criterion_id | no | `(string \| null)` | Copy the service-issued Goal criterion identity and preserve its original requirement.; default: null |
 | failure_origin | no | `("product" \| "test_harness" \| null)` | For a failed item only: product means required behavior is defective; test_harness means observed fixture, selector or probe code is wrong and has not established a product defect. Explain the concrete diagnosis in evidence. Unknown origins retain conservative source-repair routing. This never grants a pass or waives the requirement; corrected evidence must still be independently assessed.; default: null |
 | obligation_id | no | `(string \| null)` | Copy the service-supplied regression obligation ID when accounting for an existing test change. Explain removed/disabled behavior and the current replacement assertions in evidence; cite their test paths and matching executed receipts.; default: null |
 | requirement | yes | `string` | minLength: 1; maxLength: 2048 |
@@ -4114,6 +4118,15 @@ Additional properties: false. Conditional definitions: none.
 | revision | no | `number` | default: 1; minimum: 1 |
 | source_id | no | `(string \| null)` | default: null |
 
+## VerificationPolicyTarget
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| development_id | yes | `string` | minLength: 1 |
+| expected_revision | yes | `number` | minimum: 0 |
+
 ## DevelopmentPage
 
 Additional properties: false. Conditional definitions: none.
@@ -4153,6 +4166,7 @@ Additional properties: false. Conditional definitions: none.
 | message | no | `string` | default: "" |
 | result | no | `{ [key: string]: unknown }` |  |
 | module_inputs | no | `{ [key: string]: unknown }` |  |
+| verification_strategy | no | `("standard" \| "goal" \| null)` | Service-frozen verification depth at admission; not task-granted authority.; default: null |
 
 ## AgentTaskCancel
 
@@ -4256,6 +4270,7 @@ Additional properties: false. Conditional definitions: none.
 | module_inputs | no | `{ [key: string]: unknown }` |  |
 | pending_message_count | no | `number` | default: 0 |
 | message_cursor | no | `number` | default: 0 |
+| verification_strategy | no | `("standard" \| "goal" \| null)` | Service-frozen verification depth at admission; not task-granted authority.; default: null |
 
 ## SessionContextWindow
 

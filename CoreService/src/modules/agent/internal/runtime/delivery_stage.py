@@ -80,9 +80,11 @@ class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
         guard: Callable[[], Awaitable[None]] | None = None,
         *,
         scope_id: str | None = None,
+        policy: Callable[[], Awaitable[dict[str, Any]]] | None = None,
     ) -> None:
         self.run, self.stage, self.guard = run, stage, guard
         self.scope_id = scope_id or run.id
+        self.policy = policy
 
     async def awrap_model_call(
         self,
@@ -96,7 +98,7 @@ class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
         )
         if self.guard is not None:
             await self.guard()
-        view = {
+        view: dict[str, Any] = {
             "stage": self.stage,
             "scope_id": self.scope_id,
             "delivery_allowed": self.stage == "delivery",
@@ -106,6 +108,17 @@ class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
             if self.stage == "delivery"
             else "settle_tasks_then_decide_verification",
         }
+        if self.policy is not None and self.stage != "delivery":
+            current_policy = await self.policy()
+            if current_policy:
+                view["verification_policy"] = {
+                    "strategy": current_policy["strategy"],
+                    "revision": current_policy["revision"],
+                    "independent_admissions_used": current_policy["admissions_used"],
+                    "independent_admissions_limit": 2
+                    if current_policy["strategy"] == "standard"
+                    else None,
+                }
         original = request.system_message
         blocks: list[Any] = list(original.content_blocks) if original else []
         blocks.append(

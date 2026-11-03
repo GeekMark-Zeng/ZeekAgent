@@ -1,0 +1,150 @@
+"""Retain Goal obligations and detect stalled outcomes rather than cosmetic input churn."""
+
+from typing import Any
+
+from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
+
+
+def criterion_key(check: str, requirement: str) -> str:
+    return "criterion:" + content_digest(
+        {"check": check, "requirement": " ".join(requirement.casefold().split())}
+    ).removeprefix("sha256:")
+
+
+async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, Any]:
+    reports = dict(state["reports"])
+    ledger = dict(state.get("goal_obligations", {}))
+    for name, entry in reports.items():
+        previous = ledger.get(name, {})
+        report = VerificationReport.model_validate(entry["report"])
+        if report.status == "failed" and not report.acceptance_items:
+            # Older or incomplete reports may only contain findings. Preserve each
+            # demonstrated defect as an explicit obligation before the next review.
+            report = report.model_copy(
+                update={
+                    "acceptance_items": [
+                        AcceptanceEvidence(
+                            requirement=(
+                                f"Resolve finding {content_digest(finding)[7:19]} in {name}."
+                            ),
+                            status="failed",
+                            evidence=finding[:4096],
+                            dependency_paths=report.dependency_paths,
+                            process_ids=report.process_ids[:64],
+                        )
+                        for finding in report.findings
+                    ]
+                }
+            )
+        known = {
+            item["criterion_id"]: item
+            for item in (previous or {}).get("report", {}).get("acceptance_items", [])
+        }
+        items: dict[str, dict[str, Any]] = {}
+        for item in report.acceptance_items:
+            value = item.model_dump(mode="json")
+            identity = criterion_key(name, item.requirement)
+            # A model-supplied identifier cannot delete or rename an existing obligation.
+            if item.criterion_id is not None and item.criterion_id in known:
+                identity = item.criterion_id
+                original = known[identity]
+                if criterion_key(name, item.requirement) != criterion_key(
+                    name, original["requirement"]
+                ):
+                    value = {
+                        **original,
+                        "status": "failed" if original["status"] == "failed" else "blocked",
+                        "evidence": "The returned criterion changed its requirement; "
+                        "original evidence is retained.",
+                    }
+                else:
+                    value["requirement"] = original["requirement"]
+            value["criterion_id"] = identity
+            severity = {"passed": 0, "blocked": 1, "failed": 2}
+            if (
+                identity not in items
+                or severity[value["status"]] > severity[items[identity]["status"]]
+            ):
+                items[identity] = value
+        missing = known.keys() - items.keys()
+        for identity in missing:
+            value = dict(known[identity])
+            if value["status"] == "passed":
+                differences = await backend.changed(previous["snapshot"], state["snapshot"])
+                validate = getattr(backend, "evidence_current", None)
+                current = (
+                    await validate(previous, state["snapshot"]) if callable(validate) else True
+                )
+                if (
+                    not value["dependency_paths"]
+                    or previous.get("verification_executor") == "main"
+                    or set(differences) & set(value["dependency_paths"])
+                    or previous["snapshot"].get("capture_config_digest")
+                    != state["snapshot"].get("capture_config_digest")
+                    or not current
+                ):
+                    value.update(
+                        status="blocked",
+                        evidence=(
+                            "This retained requirement needs current evidence after input changes."
+                        ),
+                    )
+            items[identity] = value
+        if len(items) > 64:
+            # Keep the frozen ledger rather than silently evicting required outcomes.
+            items = {**known, **{key: value for key, value in items.items() if key in known}}
+            report = report.model_copy(
+                update={
+                    "status": "blocked",
+                    "summary": "The Goal requires an explicitly scoped acceptance plan.",
+                }
+            )
+        values = list(items.values())
+        failed = [item for item in values if item["status"] == "failed"]
+        blocked = any(item["status"] == "blocked" for item in values)
+        status = "failed" if failed else "blocked" if blocked else report.status
+        updated = {
+            **report.model_dump(mode="json"),
+            "status": status,
+            "findings": report.findings
+            or [item["requirement"] + ": " + item["evidence"] for item in failed],
+            "dependency_paths": sorted(
+                set(report.dependency_paths).union(
+                    *(set(item["dependency_paths"]) for item in values)
+                )
+            ),
+            "process_ids": sorted(
+                set(report.process_ids).union(*(set(item["process_ids"]) for item in values))
+            ),
+            "acceptance_items": values,
+        }
+        reports[name] = {
+            **entry,
+            "report": VerificationReport.model_validate(updated).model_dump(mode="json"),
+        }
+        ledger[name] = reports[name]
+    return {"reports": reports, "goal_obligations": ledger}
+
+
+def progress_update(state: dict[str, Any]) -> dict[str, Any]:
+    failures = sorted(
+        f"{name}:{item['criterion_id']}"
+        for name, entry in state["reports"].items()
+        for item in entry["report"].get("acceptance_items", [])
+        if item["status"] != "passed"
+    )
+    failures += sorted(
+        f"{name}:unitemized"
+        for name, entry in state["reports"].items()
+        if entry["report"]["status"] in {"failed", "blocked"}
+        and not entry["report"].get("acceptance_items")
+    )
+    previous = state.get("goal_remaining")
+    progressed = previous is not None and set(failures) < set(previous)
+    stalled = 0 if previous is None or progressed else state.get("goal_stalled", 0) + 1
+    return {
+        "goal_remaining": failures,
+        "goal_stalled": stalled,
+        "goal_adjustment_used": False if progressed else state.get("goal_adjustment_used", False),
+    }

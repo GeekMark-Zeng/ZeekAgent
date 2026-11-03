@@ -16,6 +16,19 @@ from zeekagent.modules.storage.internal.persistence.development_repository impor
     get_development,
     save,
 )
+from zeekagent.modules.storage.internal.persistence.development_tables import development_executions
+
+
+async def current_policy_execution(
+    connection: AsyncConnection, development: Development, run_id: str
+) -> bool:
+    epoch = await connection.scalar(
+        select(development_executions.c.epoch).where(
+            development_executions.c.development_id == development.id,
+            development_executions.c.run_id == run_id,
+        )
+    )
+    return epoch == development.execution_epoch
 
 
 def review_cost(task: AgentTask) -> int:
@@ -46,14 +59,16 @@ async def review_usage(
     return int(await connection.scalar(query) or 0)
 
 
-async def require_review_admission(connection: AsyncConnection, task: AgentTask) -> None:
+async def require_review_admission(
+    connection: AsyncConnection, task: AgentTask
+) -> VerificationPolicy | None:
     cost = review_cost(task)
     if not cost:
-        return
+        return None
     development = await get_development(connection, task.development_id)
     policy = development.verification_policy
     if policy is None or policy.strategy == "goal":
-        return
+        return policy
     used = await review_usage(connection, task.development_id, exclude_task_id=task.id)
     if used + cost > STANDARD_REVIEW_LIMIT:
         raise ServiceError(
@@ -69,6 +84,7 @@ async def require_review_admission(connection: AsyncConnection, task: AgentTask)
                 "admissions_used": await review_usage(connection, task.development_id),
             },
         )
+    return policy
 
 
 async def change_policy(

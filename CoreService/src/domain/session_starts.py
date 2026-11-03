@@ -1,6 +1,6 @@
 """Create a conversation by admitting its first message, with a generated title."""
 
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
@@ -11,6 +11,9 @@ from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 
 class SessionFromMessage(StrictModel):
+    verification_strategy: Literal["standard", "goal"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     workspace_id: NonemptyString | None
     execution_mode: ExecutionMode
     input: UserInput

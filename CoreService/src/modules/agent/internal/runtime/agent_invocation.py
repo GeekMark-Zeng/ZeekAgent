@@ -388,7 +388,9 @@ class ObservedAgentInvocation:
                 if self.response_schema is not None:
                     middleware.append(
                         VerificationOutputFormat(
-                            receipt_lookup=ReportReceiptQueries(journal.database, run.id).known_ids
+                            receipt_lookup=ReportReceiptQueries(journal.database, run.id).known_ids,
+                            require_items=self.task_record is not None
+                            and self.task_record.verification_strategy == "goal",
                         )
                         if (self.response_schema is VerificationReport)
                         else ReportOutputFormat(

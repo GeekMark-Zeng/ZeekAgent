@@ -324,6 +324,8 @@ class RunService:
                 action="new" if configuration.workflow is not None else request.development_action,
                 requested_id=request.development_id,
                 routing=routing,
+                verification_strategy=request.verification_strategy,
+                verification_policy_target=request.verification_policy_target,
                 text="\n".join(
                     block.text for block in request.input.content_blocks if block.type == "text"
                 ),
@@ -334,6 +336,15 @@ class RunService:
                     "development_epoch": development.execution_epoch,
                 }
             )
+            from zeekagent.modules.storage.api.development_repository import get_development
+
+            target = await get_development(transaction.connection, development.development_id)
+            if target.verification_policy is not None:
+                configuration = configuration.model_copy(
+                    update={
+                        "verification_policy": target.verification_policy.model_dump(mode="json")
+                    }
+                )
         digest = content_digest(configuration.model_dump(mode="json"))
         if admission is not None and admission.existing_turn is not None:
             turn = admission.existing_turn

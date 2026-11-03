@@ -34,6 +34,7 @@ DESCRIPTIONS = {
     "skills": "Read available skill completion candidates.",
     "mcp": "Read MCP server candidates without connecting.",
     "permissions": "Inspect independent permission ceilings and grants.",
+    "goal": "Enable, disable or inspect continuous verification for the current task.",
 }
 
 

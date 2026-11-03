@@ -14,7 +14,11 @@ from zeekagent.domain.developments import (
 )
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import new_id, utc_now
-from zeekagent.domain.verification_policy import VerificationPolicy
+from zeekagent.domain.verification_policy import (
+    VerificationPolicy,
+    VerificationPolicyTarget,
+    VerificationStrategy,
+)
 from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
 from zeekagent.modules.storage.internal.persistence.development_tables import (
     development_executions,
@@ -82,6 +86,8 @@ async def admit_development(
     requested_id: str | None = None,
     text: str = "",
     routing: DevelopmentRouting | None = None,
+    verification_strategy: VerificationStrategy | None = None,
+    verification_policy_target: VerificationPolicyTarget | None = None,
 ) -> DevelopmentAdmission:
     existing = (
         (
@@ -165,6 +171,29 @@ async def admit_development(
             )
         reason = routing.reason
     relation: Literal["new", "continue"] = "continue" if selected else "new"
+    if selected is not None and verification_strategy is not None:
+        if verification_policy_target is not None:
+            if verification_policy_target.development_id != selected.id:
+                raise conflict("The Goal selection belongs to another task; refresh and retry.")
+            from zeekagent.modules.storage.internal.persistence.verification_policy import (
+                change_policy,
+            )
+
+            selected = await change_policy(
+                connection,
+                selected.id,
+                verification_strategy,
+                verification_policy_target.expected_revision,
+                "turn:" + run_id,
+            )
+        elif (
+            selected.verification_policy is None
+            or selected.verification_policy.strategy != verification_strategy
+        ):
+            raise conflict(
+                "Use a versioned Goal selection to change the existing task's verification policy.",
+                reason="goal_requires_versioned_control",
+            )
     if selected is None:
         now = utc_now().isoformat()
         selected = Development(
@@ -173,7 +202,7 @@ async def admit_development(
             goal=text[:32768],
             created_at=now,
             updated_at=now,
-            verification_policy=VerificationPolicy(),
+            verification_policy=VerificationPolicy(strategy=verification_strategy or "standard"),
         )
         await connection.execute(
             insert(developments).values(

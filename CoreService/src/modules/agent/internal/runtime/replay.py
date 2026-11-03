@@ -80,6 +80,7 @@ async def replay_start(
         "config_digest": run.config_digest,
         "messages": prepared.messages,
         "source_ids": prepared.source_ids,
+        "verification_cursor": None,
     }
     if saved.checkpoint["channel_values"].get("zeek_workflow_stage") in {"delivery", "complete"}:
         # A replay is a new run. Its saved implementation is retained, but another

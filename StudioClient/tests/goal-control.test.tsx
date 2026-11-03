@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { Composer } from "../src/features/conversation/Composer";
+import { goalCommand } from "../src/features/conversation/goal-command";
+import { PreferencesProvider } from "../src/preferences";
+import { record, type RecordValue } from "../src/state/records";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+const bridge = vi.hoisted(() => ({ request: vi.fn(), uploadFile: vi.fn() }));
+vi.mock("../src/bridge/channel-client", () => bridge);
+beforeEach(() => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  bridge.request.mockImplementation(async (operation) => ({
+    status: 200,
+    headers: {},
+    data:
+      operation === "listSessionDevelopments"
+        ? {
+            items: [
+              {
+                id: "development-1",
+                status: "active",
+                verification_policy: { strategy: "goal", revision: 3 },
+              },
+            ],
+          }
+        : {},
+  }));
+});
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.resetAllMocks();
+});
+
+function setup(session: RecordValue = {}, run: RecordValue = {}) {
+  const context = clientContext();
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <Composer
+          session={session}
+          run={run}
+          draftKey={crypto.randomUUID()}
+          onRun={vi.fn()}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  return context;
+}
+
+it("recognizes only complete trusted Goal commands and rejects unsupported arguments", () => {
+  expect(goalCommand(" /goal ")).toBe("on");
+  expect(goalCommand("/goal off")).toBe("off");
+  expect(goalCommand("/goal status")).toBe("status");
+  expect(goalCommand("/goal forever")).toBe("invalid");
+  expect(goalCommand("Explain /goal")).toBeNull();
+  expect(goalCommand("```/goal``` ")).toBeNull();
+  expect(goalCommand("/goalkeeper")).toBeNull();
+});
+
+it("enables draft Goal without a workspace, parameter dialog, model request or empty run", async () => {
+  const context = setup();
+  const input = screen.getByRole("textbox", { name: "Message" });
+  fireEvent.change(input, { target: { value: "/goal on" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(
+    await screen.findByRole("button", { name: "Turn off Goal" }),
+  ).toBeTruthy();
+  expect(context.openAction).not.toHaveBeenCalled();
+  expect(
+    bridge.request.mock.calls.some(([operation]) =>
+      [
+        "createTurn",
+        "createSessionFromMessage",
+        "submitRunInput",
+        "executeCommand",
+      ].includes(operation),
+    ),
+  ).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Turn off Goal" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Turn off Goal" })).toBeNull(),
+  );
+});
+
+it("keeps the active badge until the service acknowledges the exact versioned off command", async () => {
+  let acknowledge: (value: unknown) => void = () => {};
+  const context = setup(
+    { id: "session-1", version: 1 },
+    {
+      id: "run-1",
+      development_id: "development-1",
+      status: "running",
+      generation: 2,
+    },
+  );
+  const original = bridge.request.getMockImplementation()!;
+  bridge.request.mockImplementation((operation, options) =>
+    operation === "executeCommand"
+      ? new Promise((resolve) => {
+          acknowledge = resolve;
+        })
+      : original(operation, options),
+  );
+  const badge = await screen.findByRole("button", { name: "Turn off Goal" });
+  fireEvent.click(badge);
+  await waitFor(() => expect(badge.getAttribute("aria-busy")).toBe("true"));
+  expect(screen.getByRole("button", { name: "Turn off Goal" })).toBeTruthy();
+  const options = bridge.request.mock.calls.find(
+    ([operation]) => operation === "executeCommand",
+  )![1];
+  expect(options.body).toEqual({
+    name: "goal",
+    session_id: "session-1",
+    args: {
+      action: "off",
+      development_id: "development-1",
+      run_id: "run-1",
+      expected_generation: 2,
+      expected_policy_revision: 3,
+    },
+  });
+  expect(record(options).requestId).toBeTruthy();
+  acknowledge({
+    status: 200,
+    headers: {},
+    data: {
+      kind: "data",
+      data: {
+        policy: { strategy: "standard", revision: 4 },
+        admissions_used: 2,
+      },
+    },
+  });
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Turn off Goal" })).toBeNull(),
+  );
+  expect(context.openAction).not.toHaveBeenCalled();
+});

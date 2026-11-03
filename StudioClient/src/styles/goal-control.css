@@ -1,0 +1,60 @@
+.goal-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  height: 29px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--muted);
+  font-size: calc(11rem / 14);
+  font-weight: 500;
+}
+.goal-control:hover:not(:disabled),
+.goal-control:focus-visible {
+  color: var(--text);
+  background: var(--hover);
+}
+.goal-control:focus-visible {
+  outline: 1px solid var(--blue);
+  outline-offset: 2px;
+}
+.goal-control-icon {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+}
+.goal-control-icon > svg {
+  grid-area: 1 / 1;
+  transition: opacity 120ms;
+}
+.goal-control-close {
+  opacity: 0;
+}
+.goal-control:hover .goal-control-target,
+.goal-control:focus-visible .goal-control-target {
+  opacity: 0;
+}
+.goal-control:hover .goal-control-close,
+.goal-control:focus-visible .goal-control-close {
+  opacity: 1;
+}
+.goal-control[aria-busy="true"] {
+  opacity: 0.65;
+}
+@media (hover: none) {
+  .goal-control-target {
+    opacity: 0;
+  }
+  .goal-control-close {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .goal-control-icon > svg {
+    transition: none;
+  }
+}

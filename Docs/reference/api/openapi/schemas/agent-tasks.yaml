@@ -95,6 +95,17 @@ AgentTask:
           type: integer
       title: Module Inputs
       type: object
+    verification_strategy: &id001
+      anyOf:
+      - enum:
+        - standard
+        - goal
+        type: string
+      - type: 'null'
+      default: null
+      description: Service-frozen verification depth at admission; not task-granted
+        authority.
+      title: Verification Strategy
   required:
   - id
   - development_id
@@ -205,7 +216,8 @@ AgentTaskContract:
       items:
         type: string
       maxItems: 256
-      description: Explicit immutable artifact inputs admitted from the parent scope. An ID in prose grants no access.
+      description: Explicit immutable artifact inputs admitted from the parent scope.
+        An ID in prose grants no access.
       title: Input Artifact Ids
       type: array
     images:
@@ -228,7 +240,8 @@ AgentTaskContract:
         type: array
       - type: 'null'
       default: null
-      description: Restrict the fixed input view. Omit to inherit it; [] grants no file reads.
+      description: Restrict the fixed input view. Omit to inherit it; [] grants no
+        file reads.
       title: Read Paths
   required:
   - title
@@ -457,6 +470,7 @@ AgentTaskSummary:
       default: 0
       title: Message Cursor
       type: integer
+    verification_strategy: *id001
   required:
   - id
   - development_id

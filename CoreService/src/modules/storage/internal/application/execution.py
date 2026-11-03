@@ -510,7 +510,14 @@ class ExecutionJournal:
                 ),
             )
 
-    async def phase(self, run_id: str, generation: int, phase: PhaseSummary) -> Run:
+    async def phase(
+        self,
+        run_id: str,
+        generation: int,
+        phase: PhaseSummary,
+        *,
+        policy_revision: int | None = None,
+    ) -> Run:
         from zeekagent.modules.storage.internal.application.phase_timings import (
             phase_timing,
             without_timing,
@@ -519,6 +526,24 @@ class ExecutionJournal:
         async with self.database.transaction() as transaction:
             run = run_record(await run_row(transaction.connection, run_id))
             require_running(run, generation)
+            if policy_revision is not None and run.development_id:
+                from zeekagent.modules.storage.internal.persistence.development_repository import (
+                    get_development,
+                )
+
+                development = await get_development(transaction.connection, run.development_id)
+                current_revision = (
+                    development.verification_policy.revision
+                    if development.verification_policy
+                    else 0
+                )
+                if current_revision != policy_revision:
+                    raise ServiceError(
+                        ErrorCode.VERSION_CONFLICT,
+                        "Verification policy changed before delivery.",
+                        412,
+                        details={"reason": "verification_policy_changed"},
+                    )
             phase = without_timing(phase).model_copy(update={"generation": generation})
             previous = next(
                 (

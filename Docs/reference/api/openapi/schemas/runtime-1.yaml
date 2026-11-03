@@ -583,6 +583,18 @@ Turn:
 TurnCreate:
   type: object
   properties:
+    verification_policy_target:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/VerificationPolicyTarget
+      - type: 'null'
+      default: null
+    verification_strategy:
+      anyOf:
+      - type: string
+        enum: [standard, goal]
+      - type: 'null'
+      default: null
+      description: Initial policy for a newly admitted task. Existing tasks use versioned Goal controls.
     input:
       $ref: ../openapi.yaml#/components/schemas/UserInput
     model_ref:

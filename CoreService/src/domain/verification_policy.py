@@ -17,3 +17,8 @@ class VerificationPolicy(StrictModel):
     source_id: str | None = Field(
         default=None, max_length=512, exclude_if=lambda value: value is None
     )
+
+
+class VerificationPolicyTarget(StrictModel):
+    development_id: str = Field(min_length=1)
+    expected_revision: int = Field(ge=0, strict=True)

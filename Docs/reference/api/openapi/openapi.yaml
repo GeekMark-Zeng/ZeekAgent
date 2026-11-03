@@ -970,6 +970,8 @@ components:
       $ref: ./schemas/developments.yaml#/Development
     VerificationPolicy:
       $ref: ./schemas/developments.yaml#/VerificationPolicy
+    VerificationPolicyTarget:
+      $ref: ./schemas/developments.yaml#/VerificationPolicyTarget
     DevelopmentPage:
       $ref: ./schemas/developments.yaml#/DevelopmentPage
     DevelopmentAbandon:

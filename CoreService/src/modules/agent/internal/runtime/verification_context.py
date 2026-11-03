@@ -11,6 +11,18 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 _reserved_checks: ContextVar[frozenset[str]] = ContextVar(
     "verification_checks", default=frozenset()
 )
+primary_finalization: ContextVar[bool] = ContextVar(
+    "primary_verification_finalization", default=False
+)
+
+
+@contextmanager
+def primary_finalization_scope() -> Iterator[None]:
+    token = primary_finalization.set(True)
+    try:
+        yield
+    finally:
+        primary_finalization.reset(token)
 
 
 @contextmanager

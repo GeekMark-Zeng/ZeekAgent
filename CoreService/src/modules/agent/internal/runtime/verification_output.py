@@ -334,6 +334,8 @@ class ReportOutputFormat(StructuredOutputFormat):
                     self.validate_report(report_data(output, self.report_name))
                 except ValidationError as invalid:
                     feedback = tool_validation_message(invalid)
+                except InvalidVerificationReport as invalid:
+                    feedback = str(invalid)
             except InvalidVerificationReport as error:
                 # Only local report validation is recoverable; provider, permission,
                 # cancellation, and context errors retain their normal handling.
@@ -458,9 +460,18 @@ class ReportOutputFormat(StructuredOutputFormat):
 
 class VerificationOutputFormat(ReportOutputFormat):
     def validate_report(self, candidate: Any) -> VerificationReport:
-        return VerificationReport.model_validate(complete_verification_references(candidate))
+        report = VerificationReport.model_validate(complete_verification_references(candidate))
+        if self.require_items and report.status != "blocked" and not report.acceptance_items:
+            raise InvalidVerificationReport(
+                "Goal outcomes require acceptance_items for the observable assignment criteria. "
+                "Use existing observed evidence; missing evidence remains blocked."
+            )
+        return report
 
-    def __init__(self, *, receipt_lookup: ReceiptLookup | None = None) -> None:
+    def __init__(
+        self, *, receipt_lookup: ReceiptLookup | None = None, require_items: bool = False
+    ) -> None:
+        self.require_items = require_items
         super().__init__(
             VerificationReport,
             receipt_lookup=receipt_lookup,
@@ -472,3 +483,17 @@ class VerificationOutputFormat(ReportOutputFormat):
                 "acceptance_items",
             ),
         )
+        if require_items:
+            self.schema.setdefault("allOf", []).append(
+                {
+                    "if": {"properties": {"status": {"enum": ["passed", "failed"]}}},
+                    "then": {
+                        "required": ["acceptance_items"],
+                        "properties": {"acceptance_items": {"minItems": 1}},
+                    },
+                }
+            )
+            self.schema["description"] += (
+                "\nGoal verification requires itemized evidence for each necessary criterion. "
+                "Retain service-issued criterion IDs and unresolved requirements across repairs."
+            )

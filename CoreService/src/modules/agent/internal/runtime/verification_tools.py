@@ -72,6 +72,18 @@ def advertise_verification_tools(
     ):
         return request
     messages = list(request.messages)
+    from zeekagent.modules.agent.internal.runtime.verification_context import primary_finalization
+
+    if primary_finalization.get():
+        if verification_ready(messages, owner):
+            return request
+        return request.override(
+            tools=[
+                tool
+                for tool in request.tools
+                if not isinstance(tool, BaseTool) or tool.name != "submit_verification"
+            ]
+        )
     independent = known_independent_review(request.state.get("intent"), messages, owner)
     if not independent and verification_ready(messages, owner):
         return request

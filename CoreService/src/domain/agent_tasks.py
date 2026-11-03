@@ -8,6 +8,7 @@ from zeekagent.domain.models import StrictModel
 from zeekagent.domain.module_pipeline import PlanId
 from zeekagent.domain.resources import InputImageBlock
 from zeekagent.domain.task_constraints import ScopeTarget
+from zeekagent.domain.verification_policy import VerificationStrategy
 
 TaskStatus = Literal[
     "queued",
@@ -137,6 +138,11 @@ class AgentTask(StrictModel):
     )
     command_check: dict[str, Any] | None = Field(
         default=None, exclude_if=lambda value: value is None
+    )
+    verification_strategy: VerificationStrategy | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Service-frozen verification depth at admission; not task-granted authority.",
     )
     status: TaskStatus = "queued"
     revision: int = 1

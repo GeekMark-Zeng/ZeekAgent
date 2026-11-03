@@ -178,6 +178,13 @@ VerificationCheck:
 AcceptanceEvidence:
   additionalProperties: false
   properties:
+    criterion_id:
+      anyOf:
+      - type: string
+        pattern: ^criterion:[a-f0-9]{64}$
+      - type: 'null'
+      default: null
+      description: Copy the service-issued Goal criterion identity and preserve its original requirement.
     failure_origin:
       anyOf:
       - enum:

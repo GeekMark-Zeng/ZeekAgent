@@ -11,6 +11,7 @@ from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import VerificationCheck
 from zeekagent.domain.verification_routes import VerificationSubmission
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.receipt_inputs import (
     closed_manifest,
     process_input_digests,
@@ -173,6 +174,9 @@ async def primary_evidence(
     snapshot: dict[str, Any],
     changed: list[str],
     manifests: tuple[FileManifest, FileManifest],
+    *,
+    reviewed_snapshot: dict[str, Any] | None = None,
+    prior_reports: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any] | None, list[str]]:
     envelope = latest_submission(state)
     if envelope is None:
@@ -206,11 +210,55 @@ async def primary_evidence(
     before, after = manifests
     intent = IntentDecision.model_validate(state["intent"])
     reasons = independent_reasons(submission, intent, before, after, changed)
+    if reviewed_snapshot is not None and prior_reports:
+        # An independent review has already inspected the new unit. Only non-sensitive
+        # incremental fixes may now be closed by the main agent with current receipts.
+        reasons = [reason for reason in reasons if reason != "new_acceptance_unit"]
+        _, reviewed, current = await PipelineSnapshots(parent).difference(
+            reviewed_snapshot, snapshot
+        )
+        delta = await PipelineSnapshots(parent).changed(reviewed_snapshot, snapshot)
+        from zeekagent.modules.agent.internal.runtime.verification_routes import (
+            required_independent_reasons,
+        )
+
+        incremental = required_independent_reasons(intent, reviewed, current, delta)
+        from zeekagent.modules.agent.internal.runtime.verification_routes import sensitive_path
+
+        sensitive = [path for path in changed if sensitive_path(path)]
+        retained = all(
+            any(
+                entry["snapshot"]["capture_config_digest"] == snapshot["capture_config_digest"]
+                and item["status"] == "passed"
+                and path in item["dependency_paths"]
+                for entry in prior_reports.values()
+                for item in entry.get("report", {}).get("acceptance_items", [])
+            )
+            and not any(
+                item["status"] != "passed" and path in item["dependency_paths"]
+                for entry in prior_reports.values()
+                for item in entry.get("report", {}).get("acceptance_items", [])
+            )
+            for path in sensitive
+        )
+        if "sensitive_inputs_changed" not in incremental and retained:
+            reasons = [reason for reason in reasons if reason != "sensitive_inputs_changed"]
     if reasons:
         return None, reasons
     report = submission.report
     if report is None:
         return None, ["missing_main_report"]
+    if prior_reports:
+        requirements = {
+            " ".join(item["requirement"].casefold().split())
+            for entry in prior_reports.values()
+            for item in entry.get("report", {}).get("acceptance_items", [])
+        }
+        submitted = {
+            " ".join(item.requirement.casefold().split()) for item in report.acceptance_items
+        }
+        if not requirements <= submitted:
+            return None, ["prior_requirements_missing_from_main_closure"]
     current_paths = {item.path for item in after.files}
     declared = set(report.dependency_paths) | set(report.affected_paths)
     covered = set().union(*(set(item.dependency_paths) for item in report.acceptance_items))

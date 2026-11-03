@@ -30,6 +30,9 @@ import { useComposerCompletions } from "./use-composer-completions";
 import { SelectedSkills } from "./SelectedSkills";
 import type { ComposerCompletion } from "./composer-completions";
 import { ServiceError } from "../../bridge/protocol";
+import { GoalControl } from "./GoalControl";
+import { goalCommand } from "./goal-command";
+import { useGoalControl } from "./use-goal-control";
 const creations = new Map<string, DraftSessionCreation>();
 const requestIds = new Map<string, string>();
 const steeringSubmissions = new Map<string, SteeringSubmission>();
@@ -66,6 +69,7 @@ export function Composer({
   const storageKey = `${endpoint}:${sessionId || draftKey}`;
   const session =
     (!sessionId && creations.get(storageKey)?.settings) || providedSession;
+  const goal = useGoalControl(session, run, storageKey);
   const retired = !sessionId && !!creations.get(storageKey)?.retired;
   const workspace = useQuery(
     "getWorkspace",
@@ -198,12 +202,14 @@ export function Composer({
   const sendBlocked =
     sending ||
     retired ||
-    workspaceRequired ||
-    directoryBlocked ||
+    (workspaceRequired && goalCommand(draft) === null) ||
+    (directoryBlocked && goalCommand(draft) === null) ||
     archiveBlocked ||
     !connected ||
     uploading ||
     updatingSettings ||
+    goal.pending ||
+    (!sessionId && creationStarted && goalCommand(draft) !== null) ||
     steeringBlocked ||
     (choosingTask && taskRelation?.development_action === "auto") ||
     (!draft.trim() && !attachments.length);
@@ -227,6 +233,16 @@ export function Composer({
     setSending(true);
     const wasDraft = !sessionId;
     try {
+      const goalAction = goalCommand(draft);
+      if (goalAction !== null) {
+        if (goalAction === "invalid") {
+          notice("Use /goal, /goal on, /goal off or /goal status.");
+          return;
+        }
+        await goal.command(goalAction);
+        setDraft("");
+        return;
+      }
       if (draft.trim().startsWith("/")) {
         const [name, ...rest] = draft.trim().slice(1).split(/\s+/);
         if (
@@ -267,7 +283,17 @@ export function Composer({
           creation = new DraftSessionCreation();
           creations.set(storageKey, creation);
         }
-        const started = await creation.ensure(api, session, input);
+        const started = await creation.ensure(
+          api,
+          {
+            ...session,
+            ...(goal.draftStrategy
+              ? { verification_strategy: goal.draftStrategy }
+              : {}),
+          },
+          input,
+        );
+        goal.resetDraft();
         const target = api.acceptSessionStart(started);
         drafts.delete(storageKey);
         skillDrafts.delete(storageKey);
@@ -299,6 +325,12 @@ export function Composer({
               model_ref: session.model_ref ?? null,
               busy_action: busy ? "queue" : "reject",
               ...(taskRelation || { development_action: "auto" }),
+              ...(goal.draftTarget
+                ? { verification_policy_target: goal.draftTarget }
+                : {}),
+              ...(goal.draftStrategy
+                ? { verification_strategy: goal.draftStrategy }
+                : {}),
             },
           };
       const identity = `${endpoint}:${operation}:${stableKey(
@@ -320,6 +352,7 @@ export function Composer({
       }
       requestIds.delete(identity);
       const accepted = record(response.data);
+      if (!steering) goal.resetDraft();
       drafts.delete(storageKey);
       skillDrafts.delete(storageKey);
       creations.delete(storageKey);
@@ -564,6 +597,18 @@ export function Composer({
                     onClick={() => void attach()}
                   />
                   {permissions}
+                  <GoalControl
+                    enabled={goal.enabled}
+                    pending={goal.pending}
+                    disabled={
+                      !connected ||
+                      sending ||
+                      updatingSettings ||
+                      (!sessionId && creationStarted)
+                    }
+                    hint={goal.hint}
+                    onClose={() => void goal.command("off").catch(() => {})}
+                  />
                 </div>
                 <div className="composer-actions">
                   {controls}

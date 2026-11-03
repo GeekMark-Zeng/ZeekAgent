@@ -322,6 +322,7 @@ export interface Schemas {
   SessionDeleteJobResult: import("./models/SessionDeleteJobResult").SessionDeleteJobResult;
   Development: import("./models/Development").Development;
   VerificationPolicy: import("./models/VerificationPolicy").VerificationPolicy;
+  VerificationPolicyTarget: import("./models/VerificationPolicyTarget").VerificationPolicyTarget;
   DevelopmentPage: import("./models/DevelopmentPage").DevelopmentPage;
   DevelopmentAbandon: import("./models/DevelopmentAbandon").DevelopmentAbandon;
   AgentTask: import("./models/AgentTask").AgentTask;

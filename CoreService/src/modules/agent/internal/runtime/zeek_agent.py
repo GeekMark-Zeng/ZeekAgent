@@ -133,18 +133,26 @@ def create_zeek_agent(
     )
     builder.add_edge("coordination_guidance", "agent")
     builder.add_edge("executed", "verify")
-    builder.add_edge("verify", "prepare_response")
+    builder.add_conditional_edges(
+        "verify",
+        lambda state: (
+            "verify" if state.get("verification_status") == "continuing" else "prepare_response"
+        ),
+        ["verify", "prepare_response"],
+    )
     builder.add_conditional_edges(
         "prepare_response",
         lambda state: (
-            "response"
+            "verify"
+            if state.get("verification_status") == "continuing"
+            else "response"
             if (
-                state.get("verification_performed")
-                and not state.get("verification_reply_reusable")
-            ) or state.get("zeek_replay_delivery")
+                state.get("verification_performed") and not state.get("verification_reply_reusable")
+            )
+            or state.get("zeek_replay_delivery")
             else "release_reply"
         ),
-        ["response", "release_reply"],
+        ["response", "release_reply", "verify"],
     )
     builder.add_edge("release_reply", "conclude")
     builder.add_edge("response", "conclude")

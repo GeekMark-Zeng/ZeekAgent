@@ -44,8 +44,9 @@ async def test_all_builtins_are_discoverable_and_paginated_without_model_calls(r
         "skills",
         "mcp",
         "permissions",
+        "goal",
     }
-    assert len(names) == 10
+    assert len(names) == 11
     assert not probe.requests
 
 

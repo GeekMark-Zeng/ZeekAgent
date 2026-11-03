@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "../../i18n";
+import { useClient } from "../../state/client-context";
+import { useQuery } from "../../state/queries";
+import {
+  number,
+  record,
+  stableKey,
+  text,
+  type RecordValue,
+} from "../../state/records";
+import type { GoalAction } from "./goal-command";
+
+const draftGoals = new Set<string>();
+const draftTargets = new Map<string, RecordValue>();
+const commandIds = new Map<string, string>();
+
+export function useGoalControl(
+  session: RecordValue,
+  run: RecordValue,
+  scope: string,
+) {
+  const { api, connected, notice } = useClient();
+  const t = useTranslation();
+  const sessionId = text(session.id);
+  const options = { path: { session_id: sessionId } };
+  const tasks = useQuery(
+    "listSessionDevelopments",
+    options,
+    !!sessionId && !!run.development_id,
+  );
+  const target = tasks.rows.find((item) => item.id === run.development_id);
+  const active =
+    target && !["completed", "cancelled"].includes(text(target.status))
+      ? target
+      : undefined;
+  const [confirmed, setConfirmed] = useState<RecordValue>({});
+  const savedPolicy = record(active?.verification_policy);
+  const policy =
+    confirmed.scope === scope &&
+    confirmed.development_id === active?.id &&
+    number(record(confirmed.policy).revision) > number(savedPolicy.revision)
+      ? record(confirmed.policy)
+      : savedPolicy;
+  const [, update] = useState(0);
+  const [pendingScope, setPendingScope] = useState("");
+  const pending = useRef(false);
+  const current = useRef(scope);
+  current.current = scope;
+  useEffect(() => {
+    if (sessionId && run.development_id)
+      void api.read("listSessionDevelopments", options, true).catch(() => {});
+  }, [api, sessionId, run.id, run.status, run.generation]);
+  const enabled = active ? policy.strategy === "goal" : draftGoals.has(scope);
+  const command = async (action: GoalAction) => {
+    if (pending.current || !connected) return;
+    if (run.development_id && (!tasks.loaded || tasks.error))
+      throw new Error(t("Task policy is still loading. Please try again."));
+    if (!active) {
+      if (action === "on") {
+        draftGoals.add(scope);
+        if (target)
+          draftTargets.set(scope, {
+            development_id: target.id,
+            expected_revision: number(
+              record(target.verification_policy).revision,
+            ),
+          });
+      }
+      if (action === "off") {
+        draftGoals.delete(scope);
+        draftTargets.delete(scope);
+      }
+      update((value) => value + 1);
+      notice(
+        t(
+          draftGoals.has(scope)
+            ? "Goal is ready for the next task."
+            : "Goal is off.",
+        ),
+      );
+      return;
+    }
+    const started = scope;
+    pending.current = true;
+    setPendingScope(started);
+    try {
+      const body = {
+        name: "goal",
+        session_id: sessionId,
+        args: {
+          development_id: active.id,
+          action,
+          ...(action !== "status"
+            ? {
+                run_id: run.id,
+                expected_generation: number(run.generation, 1),
+                expected_policy_revision: number(policy.revision),
+              }
+            : {}),
+        },
+      };
+      const identity = stableKey({ scope, body });
+      if (!commandIds.has(identity))
+        commandIds.set(identity, crypto.randomUUID());
+      const response = await api.mutate("executeCommand", {
+        body,
+        requestId: commandIds.get(identity),
+      });
+      if (current.current !== started) return;
+      const value = record(record(response.data).data);
+      setConfirmed({
+        scope: started,
+        development_id: active.id,
+        policy: value.policy,
+      });
+      const rows = tasks.rows.map((item) =>
+        item.id === active.id
+          ? { ...item, verification_policy: value.policy }
+          : item,
+      );
+      api.set("listSessionDevelopments", options, {
+        ...record(tasks.data),
+        items: rows,
+      });
+      notice(
+        t(
+          record(value.policy).strategy === "goal"
+            ? "Goal is enabled for this task."
+            : "Goal is off.",
+        ),
+      );
+    } catch (error) {
+      if (current.current === started) {
+        notice(error instanceof Error ? error.message : String(error));
+        void api.read("listSessionDevelopments", options, true).catch(() => {});
+      }
+      throw error;
+    } finally {
+      pending.current = false;
+      setPendingScope("");
+    }
+  };
+  return {
+    enabled,
+    pending: pendingScope === scope,
+    hint: t(
+      active
+        ? "Goal continues independent verification while progress is made."
+        : "Goal will apply to the next task.",
+    ),
+    draftStrategy: !active && draftGoals.has(scope) ? "goal" : undefined,
+    draftTarget:
+      !active && draftGoals.has(scope) ? draftTargets.get(scope) : undefined,
+    command,
+    resetDraft: () => {
+      draftGoals.delete(scope);
+      draftTargets.delete(scope);
+      update((value) => value + 1);
+    },
+  };
+}

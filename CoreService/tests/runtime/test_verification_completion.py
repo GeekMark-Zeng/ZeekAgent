@@ -35,12 +35,12 @@ async def test_incomplete_delivery_recovers_without_a_question_or_duplicate_effe
     final_calls = 0
     initialized = False
 
-    async def crash(run_id, generation, phase):
+    async def crash(run_id, generation, phase, **kwargs):
         nonlocal crashed
         result = None
         at_commit = phase.phase == "response" and phase.status == "completed"
         if not at_commit or after_commit or crashed:
-            result = await original(run_id, generation, phase)
+            result = await original(run_id, generation, phase, **kwargs)
         if at_commit and not crashed:
             crashed = True
             raise RuntimeError("Interrupted final reply publication.")

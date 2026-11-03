@@ -7,7 +7,13 @@ from pydantic import JsonValue
 from sqlalchemy import select
 
 from zeekagent.config import AppSettings
-from zeekagent.domain.commands import CatalogKind, CommandExecute, CommandResult, ExportArguments
+from zeekagent.domain.commands import (
+    CatalogKind,
+    CommandExecute,
+    CommandResult,
+    ExportArguments,
+    GoalArguments,
+)
 from zeekagent.domain.contexts import ContextClear
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.forks import ForkPreviewCreate
@@ -90,6 +96,16 @@ class CommandService:
         name, session_id = request.name, request.session_id
         dispatch_id = str(reservation["dispatch_id"])
         session_url = f"/api/v1/sessions/{session_id}"
+        if name == "goal":
+            from zeekagent.modules.agent.api.verification_policy import VerificationPolicyService
+            from zeekagent.modules.storage.api.verification_policy import (
+                VerificationPolicyRepository,
+            )
+
+            assert session_id is not None
+            return await VerificationPolicyService(
+                VerificationPolicyRepository(self.database)
+            ).execute(session_id, GoalArguments.model_validate(request.args), dispatch_id)
         if name == "model":
             assert session_id is not None and request.expected_version is not None
             patch = SessionPatch(model_ref=str(request.args["model_ref"]))

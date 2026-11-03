@@ -56,6 +56,12 @@ class VerificationSettings(StrictModel):
 
 
 class AcceptanceEvidence(StrictModel):
+    criterion_id: Annotated[str, Field(pattern=r"^criterion:[a-f0-9]{64}$")] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Copy the service-issued criterion identity when rechecking an existing "
+        "Goal requirement. Keep the original requirement; update only its evidence and result.",
+    )
     failure_origin: Literal["product", "test_harness"] | None = Field(
         default=None,
         exclude_if=lambda value: value is None,

@@ -207,7 +207,9 @@ class AgentTaskRepository:
                 require_review_admission,
             )
 
-            await require_review_admission(connection, task)
+            policy = await require_review_admission(connection, task)
+            if policy is not None:
+                task.verification_strategy = policy.strategy
             await connection.execute(
                 insert(agent_tasks).values(
                     id=task.id,

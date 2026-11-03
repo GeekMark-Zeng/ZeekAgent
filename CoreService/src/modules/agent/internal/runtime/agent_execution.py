@@ -74,6 +74,8 @@ class MainState(CoordinationProgressState):
     execution_finished: NotRequired[bool]
     verification_status: NotRequired[str]
     verification_evidence: NotRequired[dict[str, Any]]
+    verification_cursor: NotRequired[dict[str, Any] | None]
+    verification_policy_revision: NotRequired[int]
     zeek_workflow_stage: NotRequired[WorkflowStage]
     zeek_delivery: NotRequired[dict[str, Any] | None]
     zeek_replay_delivery: NotRequired[bool]
@@ -214,6 +216,7 @@ def prepare_agent_execution(
             "execution_finished": False,
             "verification_performed": False,
             "verification_reply_reusable": False,
+            "verification_cursor": None,
             "verification_baseline": (
                 (initial or {}).get("verification_baseline") or await verification_stage.baseline()
             )
@@ -364,7 +367,11 @@ def prepare_agent_execution(
             *user_reply_middleware(
                 middleware,
                 stage=WorkflowStageMiddleware(
-                    run, "implementation", require_current_input, scope_id=scope
+                    run,
+                    "implementation",
+                    require_current_input,
+                    scope_id=scope,
+                    policy=verification_stage.policy if verification_stage else None,
                 ),
                 pending_verification=(
                     verification_stage is not None and verification_stage.settings.enabled
@@ -526,7 +533,20 @@ def prepare_agent_execution(
         authority = authorize_delivery(
             dict(state), run, tasks_required=task_coordinator is not None, scope_id=scope
         )
-        await phase("response", "started")
+        if not nested and "verification_policy_revision" in state:
+            try:
+                await journal.phase(
+                    run.id,
+                    run.generation,
+                    PhaseSummary(phase="response", status="started"),
+                    policy_revision=state["verification_policy_revision"],
+                )
+            except ServiceError as error:
+                if error.details.get("reason") != "verification_policy_changed":
+                    raise
+                return {"verification_status": "continuing", "zeek_delivery": None}
+        else:
+            await phase("response", "started")
         return {"zeek_workflow_stage": "delivery", "zeek_delivery": authority}
 
     async def release_reply(state: MainState) -> dict[str, Any]:

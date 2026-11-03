@@ -83,6 +83,79 @@ class VerificationStage:
         self.recovered_failures: list[str] = []
         self.verification_route: dict[str, Any] = {}
 
+    async def policy(self) -> dict[str, Any]:
+        from zeekagent.modules.agent.internal.runtime.task_verification_policy import task_policy
+
+        return await task_policy(self.parent)
+
+    async def finalize(self, state: VerificationState) -> dict[str, Any]:
+        from zeekagent.modules.agent.internal.runtime.primary_verification import primary_evidence
+        from zeekagent.modules.agent.internal.runtime.verification_context import (
+            primary_finalization_scope,
+        )
+
+        messages = state["messages"]
+        if self.settings.max_repairs:
+            with primary_finalization_scope():
+                messages = await self.repair({**state, "main_finalization": True})
+        snapshot = await self.capture()
+        changed, before, after = await self.snapshots.difference(state["baseline"], snapshot)
+        changed = await self.task_changes(changed)
+        reviewed = next(
+            (
+                item["snapshot"]
+                for item in reversed(list(state["reports"].values()))
+                if item.get("invocation_id") and item.get("verification_executor") != "main"
+            ),
+            None,
+        )
+        evidence, reasons = (
+            await primary_evidence(
+                self.parent,
+                {"messages": messages, "intent": state["intent"]},
+                snapshot,
+                changed,
+                (before, after),
+                reviewed_snapshot=reviewed,
+                prior_reports=state["reports"],
+            )
+            if self.settings.automatic and not self.settings.checks
+            else (None, ["project_independent_checks"])
+        )
+        self.verification_route = {
+            "executor": "main",
+            "reasons": reasons or ["review_limit_main_closure"],
+            "snapshot_digest": snapshot["digest"],
+        }
+        reports = {}
+        for check in state["checks"]:
+            previous = state["reports"].get(check["name"], {})
+            report = (
+                evidence
+                if evidence is not None
+                else {
+                    **previous,
+                    "report": VerificationReport(
+                        status="blocked",
+                        summary="Main verification could not close all requirements: "
+                        + ", ".join(reasons)
+                        + ". Progress and evidence are preserved.",
+                        findings=[],
+                        affected_paths=changed,
+                        dependency_paths=[],
+                        process_ids=[],
+                    ).model_dump(mode="json"),
+                }
+            )
+            reports[check["name"]] = {
+                **report,
+                "name": check["name"],
+                "snapshot": snapshot,
+                "check_digest": content_digest(check),
+                "verification_executor": "main",
+            }
+        return {"messages": messages, "reports": reports, "snapshot": snapshot}
+
     async def baseline(self) -> dict[str, Any] | None:
         if not self.settings.enabled:
             return None
@@ -127,10 +200,13 @@ class VerificationStage:
                     "original_paths": state["original_paths"],
                     "changed_paths": state["changed_paths"],
                     "verification_selection": state.get("verification_selection", {}),
-                    "verification_executor": "command"
+                    "verification_executor": "main"
+                    if state.get("main_finalized")
+                    else "command"
                     if all(check.get("executor") == "command" for check in state["checks"])
                     else "independent",
                     "verification_route": self.verification_route,
+                    "verification_policy": await self.policy(),
                     "reports": state["reports"],
                     "required_checks": [
                         check["name"] for check in state["checks"] if check.get("required", True)
@@ -156,6 +232,7 @@ class VerificationStage:
         from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 
         current_acceptance = await acceptance_revision(self.parent)
+        policy = await self.policy()
         run = self.parent.run
         # Requiring a new execution and offering existing safe evidence are independent.
         # Static/documentation checks can assess owned receipts without rerunning them.
@@ -163,6 +240,7 @@ class VerificationStage:
         key = content_digest(
             {
                 "check": check.name,
+                **({"verification_strategy": policy["strategy"]} if policy else {}),
                 "run": run.id,
                 "generation": run.generation,
                 "scope_id": self.parent.configuration.execution_scope_id,
@@ -198,6 +276,15 @@ class VerificationStage:
             else "\nThis check is configured as optional; explain any skipped result explicitly."
         )
         instructions += verification_handoff(state.get("messages", []))
+        if (await self.policy()).get("strategy") == "goal":
+            instructions += (
+                "\nGoal verification: assess required outcomes, relevant boundary interactions, "
+                "regressions and user-requested visual consistency with concrete evidence. "
+                "Optional preferences do not block delivery. Do not expand the objective or "
+                "rerun sufficient unchanged coverage. Keep each retained criterion_id and its "
+                "original requirement when updating acceptance_items; never omit an unresolved "
+                "required outcome. Report actual product defects separately from harness errors."
+            )
         instructions += (
             "\nFor user_answer, follow the user's reply language when supplied; otherwise "
             "keep the conversational language of the implementation handoff. English check "
@@ -415,7 +502,11 @@ class VerificationStage:
                     ).model_dump(mode="json"),
                 }
         except (ServiceError, VerificationReportFailure, TaskModelFailure) as error:
-            if isinstance(error, ServiceError) and error.status_code not in {403, 404, 422}:
+            if (
+                isinstance(error, ServiceError)
+                and error.status_code not in {403, 404, 422}
+                and (error.details.get("reason") != "independent_review_limit")
+            ):
                 raise
             result = {
                 "invocation_id": error.invocation_id
@@ -546,7 +637,11 @@ class VerificationStage:
         if self.delegation.tasks is not None:
             await self.delegation.tasks.barrier(include_verification=False)
             summary = await self.delegation.tasks.module_pipeline.final_summary()
-            if summary is not None and not await acceptance_revision(self.parent):
+            if (
+                summary is not None
+                and not await acceptance_revision(self.parent)
+                and ((await self.policy()).get("strategy") != "goal")
+            ):
                 await self.parent.journal.phase(
                     self.parent.run.id,
                     self.parent.run.generation,
@@ -555,8 +650,12 @@ class VerificationStage:
                 return {"verification_performed": True, "verification_status": "completed"}
         baseline = state.get("verification_baseline")
         intent = IntentDecision.model_validate(state["intent"])
+        policy = await self.policy()
         if baseline is None or not self.settings.enabled:
-            return {"verification_performed": False}
+            return {
+                "verification_performed": False,
+                "verification_policy_revision": policy.get("revision", 0),
+            }
         snapshot = await self.capture()
         changed, before, after = await PipelineSnapshots(self.parent).difference(baseline, snapshot)
         changed = await self.task_changes(changed)
@@ -574,13 +673,21 @@ class VerificationStage:
         if self.settings.automatic or intent.independent_verification:
             checks = enforce_independent_check(checks, changed, required_reasons)
         if not checks:
-            return {"verification_performed": False}
+            return {
+                "verification_performed": False,
+                "verification_policy_revision": policy.get("revision", 0),
+            }
         self.verification_route = {
             "executor": "configured",
             "reasons": ["project_checks"],
             "snapshot_digest": snapshot["digest"],
         }
-        if self.settings.automatic and not self.settings.checks:
+        if (
+            self.settings.automatic
+            and not self.settings.checks
+            and policy.get("strategy") != "goal"
+            and not state.get("verification_cursor")
+        ):
             from zeekagent.modules.agent.internal.runtime.primary_verification import (
                 primary_evidence,
             )
@@ -593,7 +700,7 @@ class VerificationStage:
                 "reasons": reasons or ["supported_bounded_change"],
                 "snapshot_digest": snapshot["digest"],
             }
-            if evidence is not None:
+            if evidence is not None and (await self.policy()).get("strategy") != "goal":
                 reports = {"acceptance": evidence}
                 summary = PhaseSummary(
                     phase="verify",
@@ -625,8 +732,9 @@ class VerificationStage:
                     "verification_status": "completed",
                     "verification_reply_reusable": True,
                     "verification_evidence": {"snapshot": snapshot, "checks": reports},
+                    "verification_policy_revision": policy.get("revision", 0),
                 }
-        if self.parent.configuration.development_id is not None:
+        if self.parent.configuration.development_id is not None and not policy:
             from zeekagent.modules.storage.api.development_repository import get_development
 
             async with self.parent.journal.database.engine.connect() as connection:
@@ -659,6 +767,7 @@ class VerificationStage:
             "recovery_round": self.recovery_round,
             "recovered_failures": self.recovered_failures,
             "messages": state["messages"],
+            "intent": state["intent"],
             "replay_invocation_ids": [
                 item["invocation_id"]
                 for item in state.get("verification_evidence", {}).get("checks", {}).values()
@@ -667,7 +776,17 @@ class VerificationStage:
                 and isinstance(item.get("invocation_id"), str)
             ],
         }
-        limit = verification_step_limit(len(checks), self.max_repairs)
+        cursor = state.get("verification_cursor")
+        if cursor is not None:
+            initial = cast(
+                VerificationState,
+                {**cursor, "messages": state["messages"], "intent": state["intent"]},
+            )
+        elif state.get("verification_status") == "continuing":
+            initial["reports"] = state.get("verification_evidence", {}).get("checks", {})
+        if policy.get("strategy") == "goal":
+            self.max_repairs = initial["repairs"] + bool(self.settings.max_repairs)
+        limit = verification_step_limit(len(checks), self.settings.max_repairs)
         with budget_boundary("verification_scheduler", limit):
             response = await build_verification_graph(self).ainvoke(
                 initial, {"recursion_limit": limit}
@@ -675,6 +794,13 @@ class VerificationStage:
         if response.get("__interrupt__"):
             raise GraphInterrupt(tuple(response["__interrupt__"]))
         result = cast(VerificationState, response)
+        if result["status"] == "continuing":
+            return {
+                "messages": result["messages"],
+                "verification_cursor": dict(result),
+                "verification_status": "continuing",
+                "verification_performed": True,
+            }
         if not result["repairs"]:
             await self.phase(result, "fix", "skipped")
         messages = await self.summary(result)
@@ -682,6 +808,8 @@ class VerificationStage:
             "messages": messages,
             "verification_performed": True,
             "verification_status": result["status"],
+            "verification_cursor": dict(result),
+            "verification_policy_revision": policy.get("revision", 0),
             "verification_evidence": {
                 "snapshot": result["snapshot"],
                 "checks": result["reports"],

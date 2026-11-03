@@ -99,7 +99,12 @@ export function useComposerCompletions({
   const kind = token?.kind === "mention" ? "agent" : "command";
   const catalogRows = catalog.error
     ? []
-    : catalog.rows.map((item) => catalogCompletion(item, kind));
+    : catalog.rows.map((item) =>
+        catalogCompletion(
+          item.name === "goal" ? { ...item, available: true } : item,
+          kind,
+        ),
+      );
   const skillRows = skills.scope === scope ? skills.rows : [];
   const groups =
     token?.kind === "mention"

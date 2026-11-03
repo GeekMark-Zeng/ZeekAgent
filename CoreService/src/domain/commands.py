@@ -20,6 +20,7 @@ CommandName = Literal[
     "skills",
     "mcp",
     "permissions",
+    "goal",
 ]
 CatalogKind = Literal["agents", "models", "skills", "mcp", "commands"]
 
@@ -40,6 +41,23 @@ class HelpArguments(StrictModel):
     command: str | None = None
 
 
+class GoalArguments(StrictModel):
+    action: Literal["on", "off", "status"] = "status"
+    development_id: NonemptyString
+    run_id: NonemptyString | None = None
+    expected_generation: PositiveInt | None = None
+    expected_policy_revision: int | None = Field(default=None, ge=0, strict=True)
+
+    @model_validator(mode="after")
+    def versioned_change(self) -> "GoalArguments":
+        if self.action != "status" and any(
+            value is None
+            for value in (self.run_id, self.expected_generation, self.expected_policy_revision)
+        ):
+            raise ValueError("Goal changes require run_id, generation and policy revision.")
+        return self
+
+
 class ExportArguments(ExportOptions):
     format: ExportFormat = "markdown"
 
@@ -55,8 +73,9 @@ ARGUMENTS: dict[str, type[StrictModel]] = {
     "skills": EmptyArguments,
     "mcp": EmptyArguments,
     "permissions": EmptyArguments,
+    "goal": GoalArguments,
 }
-SESSION_COMMANDS = frozenset({"model", "tree", "fork", "export", "clear"})
+SESSION_COMMANDS = frozenset({"model", "tree", "fork", "export", "clear", "goal"})
 VERSIONED_COMMANDS = frozenset({"model", "clear"})
 
 
