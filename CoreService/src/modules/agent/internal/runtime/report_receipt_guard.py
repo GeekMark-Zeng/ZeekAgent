@@ -7,7 +7,7 @@ from typing import Any
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.agent.internal.runtime.report_citation_patch import apply_citation_patch
 
-ReceiptLookup = Callable[[frozenset[str]], Awaitable[frozenset[str]]]
+ReceiptLookup = Callable[[frozenset[str], bool], Awaitable[frozenset[str]]]
 
 
 def report_facts(report: VerificationReport) -> dict[str, Any]:
@@ -67,9 +67,29 @@ class ReportReceiptGuard:
                 for known, item in zip(self._item_references, report.acceptance_items, strict=True)
             ):
                 return "Citation correction cannot remove or move an available evidence reference."
-        # Availability is only a spelling/scope hint. Ownership, generation, input snapshots,
-        # environment and command results are still admitted by the final execution gate.
-        available = (await self._lookup(identifiers)) & identifiers if identifiers else frozenset()
+            original = self._original
+            if (
+                original is not None
+                and report.status == "passed"
+                and (
+                    (original.process_ids and not identifiers)
+                    or any(
+                        before.process_ids and not after.process_ids
+                        for before, after in zip(
+                            original.acceptance_items, report.acceptance_items, strict=True
+                        )
+                    )
+                )
+            ):
+                return (
+                    "A passing claim cannot remove its only execution evidence. "
+                    "Cite its verified replacement."
+                )
+        # Ownership, snapshot, environment and behavior coverage still require final admission.
+        passing = report.status == "passed"
+        available = (
+            (await self._lookup(identifiers, passing)) & identifiers if identifiers else frozenset()
+        )
         unknown = identifiers - available
         if not unknown:
             return None
@@ -82,9 +102,13 @@ class ReportReceiptGuard:
                 frozenset(item.process_ids) & available for item in report.acceptance_items
             )
         return (
-            "Unavailable receipt IDs in this session: "
+            (
+                "Unavailable or unsuccessful receipts for a passing claim: "
+                if passing
+                else "Unavailable receipt IDs in this session: "
+            )
             + json.dumps(sorted(unknown)[:8])
-            + ". Correct only these citations using the already observed receipts; do not invent "
-            "evidence, change other report facts or rerun tools. Preserve available IDs and their "
-            "acceptance-item attribution."
+            + ". Correct only superseded probes or mistaken references using observed evidence "
+            "for that same outcome. Do not omit a real unresolved failure. Preserve the facts, "
+            "available IDs and their acceptance-item attribution; do not rerun tools."
         )

@@ -282,10 +282,13 @@ class VerificationStage:
             else "\nThis check is configured as optional; explain any skipped result explicitly."
         )
         instructions += verification_handoff(state.get("messages", []))
-        if (await self.policy()).get("strategy") == "goal":
+        if policy.get("strategy") == "goal":
             instructions += (
                 "\nGoal verification: assess required outcomes, relevant boundary interactions, "
                 "regressions and user-requested visual consistency with concrete evidence. "
+                "Separate independently falsifiable product outcomes into acceptance_items, "
+                "including the consequences of interacting actions on the same state. "
+                "Report-writing instructions are not product requirements. "
                 "Optional preferences do not block delivery. Do not expand the objective or "
                 "rerun sufficient unchanged coverage. Keep each retained criterion_id and its "
                 "original requirement when updating acceptance_items; never omit an unresolved "
@@ -408,14 +411,18 @@ class VerificationStage:
         failure: dict[str, Any] | None = None
         if saved is not None:
             instructions = saved.contract.task
+            criteria = saved.contract.acceptance_criteria
         else:
             from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 
-            instructions += await RunDeliveryContext(
+            outcome_context, criteria = await RunDeliveryContext(
                 self.parent.journal.database,
                 run,
                 scope_id=self.parent.configuration.execution_scope_id,
-            ).read(check_name=check.name)
+            ).outcomes(check_name=check.name)
+            instructions += outcome_context
+            if not criteria:
+                criteria = [check.instructions if len(check.instructions) <= 4096 else check.name]
         try:
             result = await self.delegation.execute_report(
                 call,
@@ -424,6 +431,7 @@ class VerificationStage:
                     "template_ref": check.template_ref,
                     "baseline_snapshot_id": state["snapshot"]["snapshot_id"],
                     "task": instructions,
+                    "acceptance_criteria": criteria,
                     "context": context,
                     "input_artifact_ids": sorted(artifact_inputs),
                     "read_paths": read_paths,
@@ -726,6 +734,43 @@ class VerificationStage:
                 "verification_performed": False,
                 "verification_policy_revision": policy.get("revision", 0),
             }
+        if (
+            not state.get("entry_readiness_checked")
+            and not state.get("verification_cursor")
+            and not state.get("zeek_replay_delivery")
+            and not self.parent.configuration.workflow_parent
+            and any(path.lower().split("/")[-1] in {"index.html", "index.htm"} for path in changed)
+        ):
+            import asyncio
+
+            from zeekagent.modules.agent.internal.runtime.entry_readiness import (
+                missing_entry_assets,
+            )
+
+            assert self.parent.mutations is not None
+            missing = await asyncio.to_thread(
+                missing_entry_assets, self.parent.mutations.writes.store, after, changed
+            )
+            if missing:
+                return {
+                    "entry_readiness_checked": True,
+                    "verification_status": "entry_incomplete",
+                    "execution_finished": False,
+                    "task_boundary_passed": False,
+                    "zeek_workflow_stage": "implementation",
+                    "messages": [
+                        *state["messages"],
+                        HumanMessage(
+                            content="A changed page references local assets "
+                            "not present in the fixed snapshot. Check the quoted paths within "
+                            "your permissions. Complete the entry or verify its generated "
+                            "resources before handing off again. Preserve file ownership. "
+                            "An unavailable resource is not passing evidence.\n"
+                            + canonical_json(cast(JsonValue, missing)),
+                            additional_kwargs={"zeek_runtime_context": "entry_readiness"},
+                        ),
+                    ],
+                }
         self.verification_route = {
             "executor": "configured",
             "reasons": ["project_checks"],

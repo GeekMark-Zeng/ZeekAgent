@@ -53,7 +53,60 @@ def request():
     )
 
 
-async def available(identifiers):
+async def test_superseded_failed_probe_is_corrected_in_place_without_a_new_review():
+    original = result_report()
+    original["acceptance_items"][0]["process_ids"] = ["process-browser", "failed-probe"]
+    calls = []
+    original_ids = {"process-tests", "process-browser", "failed-probe"}
+
+    async def lookup(ids, passing=False):
+        return ids & ({"process-tests", "process-browser"} if passing else original_ids)
+
+    async def handle(actual):
+        calls.append(actual)
+        if len(calls) == 1:
+            value = original
+        else:
+            assert [tool["function"]["name"] for tool in actual.tools] == ["ReceiptCitationPatch"]
+            value = {"replacements": [{"unavailable_id": "failed-probe", "process_ids": []}]}
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    response = await VerificationOutputFormat(receipt_lookup=lookup).awrap_model_call(
+        request(), handle
+    )
+    assert response.structured_response == corrected_report()
+    assert len(calls) == 2
+
+
+async def test_citation_correction_cannot_erase_the_only_execution_for_a_passing_item():
+    original = result_report()
+    original["acceptance_items"][0]["process_ids"] = ["failed-probe"]
+
+    async def lookup(ids, passing=False):
+        return ids & ({"process-tests", "process-browser"} if passing else ids)
+
+    calls = 0
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        value = (
+            original
+            if calls == 1
+            else {"replacements": [{"unavailable_id": "failed-probe", "process_ids": []}]}
+        )
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    with pytest.raises(VerificationReportFailure):
+        await VerificationOutputFormat(receipt_lookup=lookup).awrap_model_call(request(), handle)
+    assert calls == 3
+
+
+async def available(identifiers, passing=False):
     return frozenset(identifiers) & {"process-tests", "process-browser"}
 
 
@@ -92,7 +145,7 @@ async def test_citation_repair_accepts_only_a_small_patch_and_reuses_all_origina
 async def test_citation_patch_can_replace_an_unavailable_id_with_an_observed_receipt():
     calls = 0
 
-    async def lookup(identifiers):
+    async def lookup(identifiers, passing=False):
         return identifiers & {"process-tests", "process-browser", "process-observed"}
 
     async def handle(actual):
@@ -154,7 +207,7 @@ async def test_unavailable_citation_is_corrected_without_repeating_execution(nat
     calls = []
     lookups = []
 
-    async def lookup(identifiers):
+    async def lookup(identifiers, passing=False):
         lookups.append(identifiers)
         return await available(identifiers)
 
@@ -249,7 +302,7 @@ async def test_receipt_lookup_failure_is_not_misreported_as_a_format_error():
     failure = RuntimeError("Storage unavailable.")
     calls = 0
 
-    async def lookup(identifiers):
+    async def lookup(identifiers, passing=False):
         raise failure
 
     async def handle(actual):

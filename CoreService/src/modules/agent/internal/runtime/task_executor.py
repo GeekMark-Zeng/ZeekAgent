@@ -97,9 +97,8 @@ class TaskExecutor(ObservedAgentInvocation):
                 "context": arguments.get("context", ""),
                 "input_artifact_ids": arguments.get("input_artifact_ids", []),
                 "read_paths": arguments.get("read_paths"),
-                "acceptance_criteria": [
-                    "Return supported findings and actual verification evidence."
-                ],
+                "acceptance_criteria": arguments.get("acceptance_criteria")
+                or [arguments.get("title", "Verify the scoped assignment's requested behavior.")],
             }
             baseline = arguments.get("baseline_snapshot_id")
             try:

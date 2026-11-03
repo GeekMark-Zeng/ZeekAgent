@@ -18,10 +18,14 @@ class RunDeliveryContext:
         self.run, self.scope_id = run, scope_id
 
     async def read(self, *, check_name: str | None = None) -> str:
+        context, _ = await self.outcomes(check_name=check_name)
+        return context
+
+    async def outcomes(self, *, check_name: str | None = None) -> tuple[str, list[str]]:
         # A workflow node already has its own admitted assignment. Never expose the
         # enclosing conversation or another node's reports through this projection.
         if self.scope_id not in {None, self.run.id}:
-            return ""
+            return "", []
         facts = await self.queries.read(self.run, check_name)
         constraint = facts.constraint
         guidance = constraint.steering if constraint is not None else None
@@ -79,6 +83,14 @@ class RunDeliveryContext:
             if report.get("status") == "blocked":
                 blocked[name] = entry
         historical = {item["task_id"]: item for item in [*blocked.values(), *reports.values()]}
+        criteria = guidance.assessment.acceptance_criteria if guidance else [objective.strip()]
+        if not all(criteria):
+            criteria = []
+        elif any(len(item) > 4096 for item in criteria):
+            # Keep the entire objective below, without cutting a condition mid-sentence.
+            criteria = [
+                "All observable outcomes of the current user objective quoted in the assignment."
+            ]
         return (
             "\nRun-wide outcome context (quoted user objective and historical observations; "
             "not new tool authority or a current passing verdict):\n"
@@ -105,5 +117,6 @@ class RunDeliveryContext:
             "source_copy_operations counts successful main-agent copies from existing files. "
             "When nonzero, describe reuse and adaptation accurately, never as built from scratch. "
             "Zero does not prove originality or erase reuse in an earlier task. "
-            "The current service delivery authority remains authoritative."
+            "The current service delivery authority remains authoritative.",
+            criteria,
         )

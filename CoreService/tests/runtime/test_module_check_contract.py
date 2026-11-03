@@ -38,7 +38,11 @@ def test_contract_contains_real_requirements_module_acceptance_and_interactions(
     }
     assert contract.result_format == "verification"
     assert contract.writable_paths == []
-    assert any("mock" in criterion.lower() for criterion in contract.acceptance_criteria)
+    expected = set(current.plan.requirements.values()) | {
+        goal for module in current.plan.modules for goal in module.acceptance_criteria
+    }
+    assert set(contract.acceptance_criteria) == expected
+    assert "mocks" in contract.role_brief.lower()
 
 
 def test_module_contract_keeps_only_the_relevant_requirement_and_module_facts():
@@ -71,8 +75,8 @@ def test_maximum_instructions_are_not_extended_past_the_task_limit():
     contract = build_check_contract(current, scope)
 
     assert contract.task == "x" * 32768
-    assert any("process" in criterion.lower() for criterion in contract.acceptance_criteria)
-    assert any("required" in criterion.lower() for criterion in contract.acceptance_criteria)
+    assert "process" in contract.role_brief.lower()
+    assert "required" in contract.role_brief.lower()
 
 
 def test_runtime_contract_is_deterministic_and_preserves_receipt_and_version_identity():
@@ -94,7 +98,7 @@ def test_runtime_contract_is_deterministic_and_preserves_receipt_and_version_ide
     assert first.model_dump_json() == second.model_dump_json()
     assert context["module_versions"] == {"logic": 2, "render": 3}
     assert context["retained_process_ids"] == ["process-1", "process-2"]
-    assert any("reuse" in criterion.lower() for criterion in first.acceptance_criteria)
+    assert "reuse" in first.role_brief.lower()
 
 
 def test_oversized_architecture_fails_preflight_instead_of_truncating_acceptance():

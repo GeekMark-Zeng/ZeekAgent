@@ -12,6 +12,39 @@ def criterion_key(check: str, requirement: str) -> str:
     ).removeprefix("sha256:")
 
 
+def _product_outcomes(name: str, report: VerificationReport) -> VerificationReport:
+    # Historical service-generated contracts could use this delivery procedure as
+    # their sole criterion. It cannot establish whether any product behavior works.
+    procedure = "Return supported findings and actual verification evidence."
+    if any(item.requirement != procedure for item in report.acceptance_items):
+        return report
+    if report.status == "failed":
+        return report.model_copy(
+            update={
+                "acceptance_items": [
+                    AcceptanceEvidence(
+                        requirement=f"Resolve finding {content_digest(finding)[7:19]} in {name}.",
+                        status="failed",
+                        evidence=finding[:4096],
+                        dependency_paths=report.dependency_paths,
+                        process_ids=report.process_ids[:64],
+                    )
+                    for finding in report.findings
+                ]
+            }
+        )
+    if report.acceptance_items:
+        return report.model_copy(
+            update={
+                "status": "blocked",
+                "summary": "No observable product requirement was established by this report.",
+                "user_answer": None,
+                "acceptance_items": [],
+            }
+        )
+    return report
+
+
 async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, Any]:
     reports = dict(state["reports"])
     ledger = dict(state.get("goal_obligations", {}))
@@ -19,29 +52,17 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
         if entry.get("required") is False:
             continue
         previous = ledger.get(name, {})
-        report = VerificationReport.model_validate(entry["report"])
-        if report.status == "failed" and not report.acceptance_items:
-            # Older or incomplete reports may only contain findings. Preserve each
-            # demonstrated defect as an explicit obligation before the next review.
-            report = report.model_copy(
-                update={
-                    "acceptance_items": [
-                        AcceptanceEvidence(
-                            requirement=(
-                                f"Resolve finding {content_digest(finding)[7:19]} in {name}."
-                            ),
-                            status="failed",
-                            evidence=finding[:4096],
-                            dependency_paths=report.dependency_paths,
-                            process_ids=report.process_ids[:64],
-                        )
-                        for finding in report.findings
-                    ]
-                }
-            )
+        report = _product_outcomes(name, VerificationReport.model_validate(entry["report"]))
+        previous_items = (
+            _product_outcomes(
+                name, VerificationReport.model_validate(previous["report"])
+            ).acceptance_items
+            if previous
+            else []
+        )
         known = {
-            item.get("criterion_id") or criterion_key(name, item["requirement"]): item
-            for item in (previous or {}).get("report", {}).get("acceptance_items", [])
+            item.criterion_id or criterion_key(name, item.requirement): item.model_dump(mode="json")
+            for item in previous_items
         }
         items: dict[str, dict[str, Any]] = {}
         for item in report.acceptance_items:
@@ -78,6 +99,7 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
         validation: dict[tuple[str, ...], bool] = {}
         for identity in missing:
             value = dict(known[identity])
+            value["criterion_id"] = identity
             if value["status"] == "passed":
                 validate = getattr(backend, "evidence_current", None)
                 receipt_ids = tuple(sorted(value["process_ids"]))

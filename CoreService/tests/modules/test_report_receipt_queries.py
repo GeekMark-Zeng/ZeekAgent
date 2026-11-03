@@ -1,5 +1,7 @@
 """Receipt availability never exposes another session's process identities."""
 
+from sqlalchemy import select
+
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_validation_reuse import validation_run
@@ -7,6 +9,7 @@ from zeekagent.domain.resources import SessionCreate
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 from zeekagent.modules.execution.api.resources import ResourceService
 from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
+from zeekagent.modules.storage.internal.persistence.process_tables import processes
 
 
 async def test_claimed_receipts_are_available_only_in_their_session(
@@ -18,6 +21,9 @@ async def test_claimed_receipts_are_available_only_in_their_session(
     identifier = next(iter(offered))
     claimed = frozenset({identifier, "missing-receipt"})
     assert await ReportReceiptQueries(database, parent.run.id).known_ids(claimed) == {identifier}
+    assert await ReportReceiptQueries(database, parent.run.id).known_ids(claimed, True) == {
+        identifier
+    }
     next_run = await accept(execution[0], parent.run.session_id, "next-receipt-run")
     assert await ReportReceiptQueries(database, next_run.id).known_ids(claimed) == {identifier}
 
@@ -28,3 +34,17 @@ async def test_claimed_receipts_are_available_only_in_their_session(
     assert await ReportReceiptQueries(database, foreign.id).known_ids(claimed) == frozenset()
     assert await ReportReceiptQueries(database, "missing-run").known_ids(claimed) == frozenset()
     assert await ReportReceiptQueries(database, parent.run.id).known_ids(frozenset()) == frozenset()
+
+
+async def test_failed_execution_remains_citable_as_a_failure_only(execution, tmp_path, monkeypatch):
+    parent, _ = await validation_run(execution, tmp_path, monkeypatch, exit_code=1)
+    database = parent.journal.database
+    async with database.engine.connect() as connection:
+        identifier = await connection.scalar(
+            select(processes.c.id).where(processes.c.run_id == parent.run.id)
+        )
+    assert identifier
+    query = ReportReceiptQueries(database, parent.run.id)
+    claimed = frozenset({identifier})
+    assert await query.known_ids(claimed) == claimed
+    assert await query.known_ids(claimed, True) == frozenset()

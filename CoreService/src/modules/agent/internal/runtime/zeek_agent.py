@@ -136,14 +136,16 @@ def create_zeek_agent(
     builder.add_conditional_edges(
         "verify",
         lambda state: (
-            "task_boundary"
+            "agent"
+            if state.get("verification_status") == "entry_incomplete"
+            else "task_boundary"
             if state.get("verification_status") == "continuing"
             and state.get("task_boundary_passed") is False
             else "verify"
             if state.get("verification_status") == "continuing"
             else "prepare_response"
         ),
-        ["verify", "prepare_response", "task_boundary"],
+        ["verify", "prepare_response", "task_boundary", "agent"],
     )
     builder.add_conditional_edges(
         "prepare_response",

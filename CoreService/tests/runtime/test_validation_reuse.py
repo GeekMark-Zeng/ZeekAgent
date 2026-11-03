@@ -13,7 +13,14 @@ from zeekagent.modules.capabilities.processes.internal.integrations.native_proce
 
 
 async def validation_run(
-    execution, tmp_path, monkeypatch, *, input_paths=None, command="check", commands=None
+    execution,
+    tmp_path,
+    monkeypatch,
+    *,
+    input_paths=None,
+    command="check",
+    commands=None,
+    exit_code=0,
 ):
     import zeekagent.modules.agent.internal.runtime.validation_tools as module
 
@@ -45,7 +52,9 @@ async def validation_run(
                 assert not (cwd / "unrelated.txt").exists()
             content = (cwd / "file.txt").read_bytes()
             await sink("stdout", content)
-            return ProcessResult(0, "completed", content, b"")
+            return ProcessResult(
+                exit_code, "completed" if exit_code == 0 else "error", content, b""
+            )
 
     monkeypatch.setattr(module.ValidationTools, "execute", execute)
     monkeypatch.setattr(module, "WorkspaceExecutor", Executor)

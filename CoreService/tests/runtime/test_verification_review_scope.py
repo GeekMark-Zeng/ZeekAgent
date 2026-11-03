@@ -24,6 +24,44 @@ from zeekagent.modules.storage.internal.persistence.agent_task_repository import
 from zeekagent.modules.storage.internal.persistence.blobs import content_digest
 
 
+async def test_unfinished_static_entry_is_returned_to_its_owner_before_review(execution, tmp_path):
+    session = await configure(execution, tmp_path)
+    main_calls = 0
+    reviews = []
+
+    async def respond(payload):
+        nonlocal main_calls
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
+        if schema_name(payload) == "VerificationReport":
+            reviews.append((tmp_path / "project" / "styles.css").is_file())
+            return json_stream(report("passed", dependencies=["index.html"]))
+        main_calls += 1
+        if main_calls == 1:
+            return tool_stream(
+                [
+                    (
+                        "write_file",
+                        {
+                            "path": "index.html",
+                            "content": '<link rel="stylesheet" href="styles.css"><h1>Play</h1>',
+                        },
+                    )
+                ]
+            )
+        if "styles.css" in str(payload) and "not present in the fixed snapshot" in str(payload):
+            if not (tmp_path / "project" / "styles.css").is_file():
+                return tool_stream(
+                    [("write_file", {"path": "styles.css", "content": "h1 { color: navy; }"})]
+                )
+        return chat_stream()
+
+    transport(execution, respond)
+    run = await start(execution, session)
+    assert run.status == "succeeded", run.reason
+    assert reviews == [True]
+
+
 @pytest.mark.parametrize("large_history", [False, True], ids=["compact", "large"])
 async def test_formal_reviewer_receives_real_repair_delta_and_static_evidence_obligations(
     execution, tmp_path, large_history
@@ -78,6 +116,8 @@ async def test_formal_reviewer_receives_real_repair_delta_and_static_evidence_ob
         tasks, key=lambda task: task.result["structured_result"]["status"] != "failed"
     )
     context = json.loads(second.contract.context)
+    assert first.contract.acceptance_criteria == ["Complete the change."]
+    assert second.contract.acceptance_criteria == first.contract.acceptance_criteria
     if large_history:
         assert len(second.contract.task) <= 32768
         assert historical_summary not in second.contract.task

@@ -12,17 +12,24 @@ class ReportReceiptQueries:
         self._database = database
         self._run_id = run_id
 
-    async def known_ids(self, identifiers: frozenset[str]) -> frozenset[str]:
+    async def known_ids(self, identifiers: frozenset[str], passing: bool = False) -> frozenset[str]:
         if not identifiers:
             return frozenset()
         current = runs.alias("report_run")
         session_id = (
             select(current.c.session_id).where(current.c.id == self._run_id).scalar_subquery()
         )
-        async with self._database.engine.connect() as connection:
-            result = await connection.scalars(
-                select(processes.c.id)
-                .join(runs, runs.c.id == processes.c.run_id)
-                .where(processes.c.id.in_(identifiers), runs.c.session_id == session_id)
+        query = (
+            select(processes.c.id)
+            .join(runs, runs.c.id == processes.c.run_id)
+            .where(processes.c.id.in_(identifiers), runs.c.session_id == session_id)
+        )
+        if passing:
+            query = query.where(
+                processes.c.status == "exited",
+                processes.c.snapshot_json["exit_code"].as_integer() == 0,
+                processes.c.snapshot_json["termination_reason"].as_string() == "completed",
             )
+        async with self._database.engine.connect() as connection:
+            result = await connection.scalars(query)
             return frozenset(result)

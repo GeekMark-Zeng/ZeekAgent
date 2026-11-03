@@ -66,13 +66,7 @@ def build_check_contract(
     context["retained_process_ids"] = record.retained_process_ids if record else []
     if review_context is not None:
         context["review"] = review_context
-    encoded = canonical_json(context)
-    if len(encoded) > RUNTIME_CONTEXT_LIMIT:
-        raise _invalid(
-            "The verification contract and retained evidence exceed the context budget. "
-            "Use smaller check contracts without dropping required evidence."
-        )
-    criteria = [
+    rules = [
         "Inspect only the fixed read-only verification inputs. Do not modify source files or "
         "expand the task beyond its admitted requirements and non-goals.",
         "Check the listed requirements and module acceptance criteria against observed behavior; "
@@ -84,25 +78,42 @@ def build_check_contract(
         evidence_instructions(scope.check, [], retained_context=True),
     ]
     if scope.level in {"group", "overall"}:
-        criteria.append(
+        rules.append(
             "Validate the actual module interactions and user behavior in this scope. "
             "Mocks or isolated module passes cannot establish real integration coverage."
         )
     if scope.check.requires_process:
-        criteria.append(
+        rules.append(
             "Cite actual managed process IDs. A zero exit code alone does not prove coverage "
             "of the declared acceptance criteria."
         )
     if scope.check.required:
-        criteria.append("This check is required and cannot be skipped or weakened.")
+        rules.append("This check is required and cannot be skipped or weakened.")
+    encoded = canonical_json(context)
+    if len(encoded) > RUNTIME_CONTEXT_LIMIT:
+        raise _invalid(
+            "The verification contract and retained evidence exceed the context budget. "
+            "Use smaller check contracts without dropping required evidence."
+        )
+    criteria = list(
+        dict.fromkeys(
+            [
+                *(state.plan.requirements[key] for key in scope.requirement_ids),
+                *(goal for module in selected_modules for goal in module.acceptance_criteria),
+            ]
+        )
+    )
+    if len(criteria) > 64:
+        criteria = ["Each named requirement and module acceptance outcome in the scoped context."]
     return AgentTaskContract(
         title=scope.check.name,
         purpose="verification",
         template_ref=scope.check.template_ref,
+        role_brief="\n".join(rules),
         task=scope.check.instructions,
         context=encoded,
         input_artifact_ids=[review_context["details_artifact_id"]]
         if review_context and isinstance(review_context.get("details_artifact_id"), str)
         else [],
-        acceptance_criteria=criteria,
+        acceptance_criteria=criteria or [scope.check.name],
     )

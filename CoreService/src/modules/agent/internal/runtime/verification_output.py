@@ -56,8 +56,9 @@ class VerificationReportFailure(StructuredStageFailure):
                 else "agent_report_invalid",
                 severity="error",
                 message=(
-                    f"Work is saved, but correction of unavailable or unowned {report_name} "
-                    "receipt citations did not converge after two report-only retries. "
+                    f"Work is saved, but {report_name} receipt citations remained unsupported "
+                    "(unavailable or unowned references, or failed evidence for a pass) "
+                    "after two report-only retries. "
                     "Its outcome is unverified."
                     if invalid_references
                     else f"Work is saved, but the {report_name} format remained invalid after "
@@ -388,7 +389,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                 anchors.pop("process_ids", None)
                 anchors.pop("acceptance_items", None)
                 prompt = HumanMessage(
-                    content="Return only ReceiptCitationPatch to correct unavailable process IDs. "
+                    content="Return only ReceiptCitationPatch to correct unsupported process IDs. "
                     "Use already observed receipt IDs; preserve each available reference and its "
                     "requirement attribution. An empty replacement list removes an unsupported "
                     "citation without establishing any new coverage. Do not return a full report "

@@ -21,6 +21,51 @@ class ModuleBackend(PolicyBackend, PipelineSnapshots):
         return paths
 
 
+async def test_legacy_report_procedure_cannot_hide_two_independent_unresolved_findings():
+    async def check(backend, selected, state):
+        return {
+            **report("failed"),
+            "findings": ["The entry has no styles.", "Undo loses the passenger position."],
+            "acceptance_items": [
+                {
+                    "requirement": "Return supported findings and actual verification evidence.",
+                    "status": "failed",
+                    "evidence": "Two observed defects.",
+                    "dependency_paths": ["app.py"],
+                    "process_ids": [],
+                }
+            ],
+        }
+
+    first = await execute(PolicyBackend(check, "goal"), [("review", "review")])
+    tracked = first["goal_obligations"]["review"]["report"]["acceptance_items"]
+    assert {item["evidence"] for item in tracked} == {
+        "The entry has no styles.",
+        "Undo loses the passenger position.",
+    }
+    assert len({item["criterion_id"] for item in tracked}) == 2
+
+
+async def test_satisfying_only_a_report_procedure_cannot_close_a_goal():
+    async def check(backend, selected, state):
+        return {
+            **report(),
+            "acceptance_items": [
+                {
+                    "requirement": "Return supported findings and actual verification evidence.",
+                    "status": "passed",
+                    "evidence": "The report was submitted.",
+                    "dependency_paths": ["app.py"],
+                    "process_ids": [],
+                }
+            ],
+        }
+
+    result = await execute(PolicyBackend(check, "goal"), [("review", "review")])
+    assert result["status"] != "completed"
+    assert result["reports"]["review"]["report"]["status"] == "blocked"
+
+
 @pytest.mark.parametrize("backend_type", [FinalBackend, ModuleBackend])
 @pytest.mark.parametrize("receipt_current", [True, False])
 async def test_retained_goal_item_requires_its_current_receipt(

@@ -141,7 +141,7 @@ async def test_auto_report_citation_repair_preserves_the_actual_findings():
     }
     calls = []
 
-    async def available(identifiers):
+    async def available(identifiers, passing=False):
         calls.append(identifiers)
         return identifiers & {"process-observed"}
 
