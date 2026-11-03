@@ -282,6 +282,53 @@ async def test_new_or_incompletely_observed_validation_evidence_keeps_review_ope
     )
 
 
+@pytest.mark.parametrize("changing_reason", [False, True])
+async def test_repeated_pre_dispatch_schema_failures_converge_without_limiting_new_evidence(
+    execution, changing_reason
+):
+    runs, driver, invocation = await reviewer_journal(execution)
+    await record_output(driver, invocation, "invalid-browser-envelope")
+    messages = []
+    for index in range(REVIEW_REPEATED_CYCLES):
+        field = f"field_{index}" if changing_reason else "tool"
+        messages.extend(
+            [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "id": str(index),
+                            "name": "run_browser",
+                            "args": {"calls": [{"arguments": {"function": f"() => {index}"}}]},
+                        }
+                    ],
+                ),
+                ToolMessage(
+                    content=f"Invalid tool arguments:\n- calls.{index}: Value error, Missing "
+                    f"required field {field}. No action was executed.\n"
+                    "Correct the arguments and retry.",
+                    tool_call_id=str(index),
+                    name="run_browser",
+                    status="error",
+                ),
+            ]
+        )
+
+    async def handler(request):
+        assert request.tools == ([{"name": "run_browser"}] if changing_reason else [])
+        assert request.messages == messages
+        return ModelResponse(result=[AIMessage(content="The browser check remains incomplete.")])
+
+    await ReviewProgressMiddleware(runs.database, invocation.id).awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[]),
+            messages=messages,
+            tools=[{"name": "run_browser"}],
+        ),
+        handler,
+    )
+
+
 async def test_native_checkpoint_recovery_does_not_restart_stalled_review_synthesis(execution):
     runs, driver, invocation = await reviewer_journal(execution)
     await record_output(driver, invocation, "retained-evidence")

@@ -60,6 +60,25 @@ class BrowserCall(StrictModel):
     @model_validator(mode="before")
     @classmethod
     def explicit_call_envelope(cls, value: Any) -> Any:
+        if (
+            isinstance(value, dict)
+            and "tool" not in value
+            and not set(value) - {"arguments", "requirement"}
+        ):
+            arguments = value.get("arguments")
+            if isinstance(arguments, dict) and "function" in arguments:
+                raise ValueError(
+                    "Missing required field tool. arguments.function does not select an action. "
+                    "Use tool=browser_evaluate to observe a value, or "
+                    "tool=browser_verify_expression to assert the intended expected value. "
+                    'For example: {"tool":"browser_evaluate","arguments":'
+                    '{"function":"() => document.title"}}. No action was executed.'
+                )
+            raise ValueError(
+                "Missing required field tool. Set the admitted action name explicitly, e.g. "
+                '{"tool":"browser_click","arguments":{"target":"button#start"}}. '
+                "No action was executed."
+            )
         if isinstance(value, dict) and (
             "tool" not in value or set(value) - {"tool", "arguments", "requirement"}
         ):

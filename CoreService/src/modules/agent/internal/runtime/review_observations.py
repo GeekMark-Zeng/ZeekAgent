@@ -84,16 +84,53 @@ def validation_observation(message: ToolMessage) -> ToolMessage:
     return message.model_copy(update={"content": canonical_json(projected)})
 
 
+def schema_failure(message: ToolMessage) -> str | None:
+    """Compare rejected pre-dispatch envelopes, independently of scenario step positions."""
+    if message.status != "error" or not message.text.startswith("Invalid tool arguments:\n"):
+        return None
+    errors = []
+    for line in message.text.splitlines():
+        if not line.startswith("- "):
+            continue
+        path, separator, detail = line[2:].partition(":")
+        if not separator:
+            return None
+        path = re.sub(r"(?<=\.)\d+(?=\.|$)", "*", path)
+        errors.append(path + ":" + detail)
+    return canonical_json({"schema_failures": "\n".join(sorted(set(errors)))}) if errors else None
+
+
 def review_observations(messages: Sequence[BaseMessage]) -> list[BaseMessage]:
-    calls: dict[str, str] = {}
+    calls: dict[str, tuple[str, int]] = {}
     projected: list[BaseMessage] = []
     for message in messages:
         if isinstance(message, AIMessage):
-            calls.update({call["id"]: call["name"] for call in message.tool_calls if call["id"]})
-        projected.append(
-            validation_observation(message)
-            if isinstance(message, ToolMessage)
-            and calls.get(message.tool_call_id) in VALIDATION_TOOLS
-            else message
-        )
+            calls.update(
+                {
+                    call["id"]: (call["name"], len(projected))
+                    for call in message.tool_calls
+                    if call["id"]
+                }
+            )
+        elif isinstance(message, ToolMessage) and message.tool_call_id in calls:
+            name, owner = calls[message.tool_call_id]
+            if name in VALIDATION_TOOLS:
+                failure = schema_failure(message)
+                if failure is not None:
+                    assistant = projected[owner]
+                    assert isinstance(assistant, AIMessage)
+                    projected[owner] = assistant.model_copy(
+                        update={
+                            "tool_calls": [
+                                {**call, "args": {"schema_failure": failure}}
+                                if call["id"] == message.tool_call_id
+                                else call
+                                for call in assistant.tool_calls
+                            ]
+                        }
+                    )
+                    message = message.model_copy(update={"content": failure})
+                else:
+                    message = validation_observation(message)
+        projected.append(message)
     return projected

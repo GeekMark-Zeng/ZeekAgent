@@ -32,6 +32,23 @@ def test_browser_wrong_call_envelope_returns_a_complete_valid_example():
     assert "No action" in feedback
 
 
+def test_browser_missing_action_identifies_the_field_and_expression_choices():
+    with pytest.raises(ValidationError) as failure:
+        BrowserScenario.model_validate(
+            {
+                "entry_path": "game/index.html",
+                "input_paths": ["game"],
+                "calls": [{"arguments": {"function": "() => document.title"}}],
+            }
+        )
+    feedback = tool_validation_message(failure.value)
+    assert "calls.0" in feedback
+    assert "Missing required field tool" in feedback
+    assert "browser_evaluate" in feedback
+    assert "browser_verify_expression" in feedback
+    assert "No action" in feedback
+
+
 def test_retired_engine_is_readable_in_receipts_but_not_admitted_to_new_scenarios():
     from zeekagent.domain.browser_tools import RecordedBrowserScenario
 
