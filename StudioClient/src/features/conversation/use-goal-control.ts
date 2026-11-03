@@ -105,7 +105,8 @@ export function useGoalControl(
         commandIds.set(identity, crypto.randomUUID());
       const response = await api.mutate("executeCommand", {
         body,
-        requestId: commandIds.get(identity),
+        requestId:
+          action === "status" ? crypto.randomUUID() : commandIds.get(identity),
       });
       if (current.current !== started) return;
       const value = record(record(response.data).data);
@@ -123,11 +124,25 @@ export function useGoalControl(
         ...record(tasks.data),
         items: rows,
       });
+      if (action === "status") {
+        const progress = record(value.progress);
+        notice(
+          `${t("Goal status")}: ${record(value.policy).strategy === "goal" ? "Goal" : t("Standard")} · ` +
+            `${number(value.admissions_used)} ${t("independent reviews")}` +
+            (number(progress.total)
+              ? ` · ${number(progress.passed)}/${number(progress.total)} ${t("verified items")}`
+              : ""),
+        );
+        return;
+      }
       notice(
         t(
-          record(value.policy).strategy === "goal"
-            ? "Goal is enabled for this task."
-            : "Goal is off.",
+          record(value.policy).strategy === "goal" &&
+            value.effective_at === "next_explicit_task"
+            ? "Goal is ready for the next task."
+            : record(value.policy).strategy === "goal"
+              ? "Goal is enabled for this task."
+              : "Goal is off.",
         ),
       );
     } catch (error) {

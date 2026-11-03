@@ -199,6 +199,7 @@ export function Composer({
     busyAction === "steer" &&
     (cancelling ||
       ["queued", "cancelling", "recovery_required"].includes(text(run.status)));
+  const isGoalCommand = goalCommand(draft) !== null;
   const sendBlocked =
     sending ||
     retired ||
@@ -210,8 +211,10 @@ export function Composer({
     updatingSettings ||
     goal.pending ||
     (!sessionId && creationStarted && goalCommand(draft) !== null) ||
-    steeringBlocked ||
-    (choosingTask && taskRelation?.development_action === "auto") ||
+    (steeringBlocked && !isGoalCommand) ||
+    (choosingTask &&
+      taskRelation?.development_action === "auto" &&
+      !isGoalCommand) ||
     (!draft.trim() && !attachments.length);
   const completion = useComposerCompletions({
     draft,
@@ -612,13 +615,13 @@ export function Composer({
                 </div>
                 <div className="composer-actions">
                   {controls}
-                  {run.status === "paused" ? (
+                  {run.status === "paused" && !isGoalCommand ? (
                     <ResumeRunButton
                       run={run}
                       blocked={directoryBlocked || updatingSettings}
                       onRun={onRun}
                     />
-                  ) : busy ? (
+                  ) : busy && !isGoalCommand ? (
                     <IconButton
                       className="send-button stop-button"
                       icon={

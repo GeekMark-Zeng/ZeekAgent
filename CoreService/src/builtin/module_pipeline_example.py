@@ -10,7 +10,7 @@ MODULE_PIPELINE_EXAMPLE: dict[str, Any] = {
             "id": "logic",
             "owner_key": "logic_owner",
             "objective": "Produce the next state.",
-            "files": ["src/logic.js"],
+            "files": ["src/logic.js", "tests/logic.test.cjs"],
             "acceptance_criteria": [
                 "nextState() returns the expected state without mutating input."
             ],
@@ -21,7 +21,7 @@ MODULE_PIPELINE_EXAMPLE: dict[str, Any] = {
             "id": "view",
             "owner_key": "view_owner",
             "objective": "Display the supplied state.",
-            "files": ["src/view.js"],
+            "files": ["src/view.js", "tests/view.test.cjs"],
             "acceptance_criteria": ["render(state) displays state.score without changing state."],
             "interface_contract": "render({score: number}) displays the score.",
             "parallel_notes": "Use a fixed state fixture; the logic implementation is not "
@@ -44,11 +44,16 @@ MODULE_PIPELINE_EXAMPLE: dict[str, Any] = {
             "module_ids": ["logic"],
             "check": {
                 "name": "logic_local",
-                "executor": "worker",
+                "executor": "command",
+                "command": {
+                    "program": "node",
+                    "argv": ["--test", "tests/logic.test.cjs"],
+                    "input_paths": ["src/logic.js", "tests/logic.test.cjs"],
+                },
                 "stage": "test",
                 "requires_process": True,
-                "instructions": "Use run_validation to check nextState() outputs and "
-                "input immutability.",
+                "instructions": "Execute the owner's focused assertions for nextState() "
+                "outputs and input immutability.",
             },
         },
         {
@@ -57,11 +62,16 @@ MODULE_PIPELINE_EXAMPLE: dict[str, Any] = {
             "module_ids": ["view"],
             "check": {
                 "name": "view_local",
-                "executor": "worker",
+                "executor": "command",
+                "command": {
+                    "program": "node",
+                    "argv": ["--test", "tests/view.test.cjs"],
+                    "input_paths": ["src/view.js", "tests/view.test.cjs"],
+                },
                 "stage": "test",
                 "requires_process": True,
-                "instructions": "Use run_validation to check render() with a fixed "
-                "{score: 7} fixture.",
+                "instructions": "Execute the owner's focused render() assertions with a "
+                "fixed {score: 7} fixture.",
             },
         },
         {

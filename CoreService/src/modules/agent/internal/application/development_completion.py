@@ -36,6 +36,8 @@ def verification_satisfied(run: Run, configuration: RunConfiguration) -> bool:
     for name, entry in reports.items():
         if not isinstance(entry, dict):
             return False
+        if name not in required and entry.get("required") is False:
+            continue
         report = entry.get("report")
         if not isinstance(report, dict) or entry.get("stale"):
             return False

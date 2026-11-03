@@ -16,6 +16,8 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
     reports = dict(state["reports"])
     ledger = dict(state.get("goal_obligations", {}))
     for name, entry in reports.items():
+        if entry.get("required") is False:
+            continue
         previous = ledger.get(name, {})
         report = VerificationReport.model_validate(entry["report"])
         if report.status == "failed" and not report.acceptance_items:
@@ -38,7 +40,7 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
                 }
             )
         known = {
-            item["criterion_id"]: item
+            item.get("criterion_id") or criterion_key(name, item["requirement"]): item
             for item in (previous or {}).get("report", {}).get("acceptance_items", [])
         }
         items: dict[str, dict[str, Any]] = {}
@@ -79,6 +81,7 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
                 if (
                     not value["dependency_paths"]
                     or previous.get("verification_executor") == "main"
+                    or previous.get("policy_strategy") != "goal"
                     or set(differences) & set(value["dependency_paths"])
                     or previous["snapshot"].get("capture_config_digest")
                     != state["snapshot"].get("capture_config_digest")
@@ -131,12 +134,14 @@ def progress_update(state: dict[str, Any]) -> dict[str, Any]:
     failures = sorted(
         f"{name}:{item['criterion_id']}"
         for name, entry in state["reports"].items()
+        if entry.get("required") is not False
         for item in entry["report"].get("acceptance_items", [])
         if item["status"] != "passed"
     )
     failures += sorted(
         f"{name}:unitemized"
         for name, entry in state["reports"].items()
+        if entry.get("required") is not False
         if entry["report"]["status"] in {"failed", "blocked"}
         and not entry["report"].get("acceptance_items")
     )

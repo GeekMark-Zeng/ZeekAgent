@@ -157,6 +157,8 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 ## 模块验证、回执和恢复
 
+任务策略、Goal 命令及统一审查次数见[任务验证策略](goal-verification.md)。普通任务的模块和最终检查共享两次独立智能体启动，不各自重置；Goal 沿同一图保存片段游标并持续有进展的验证，模块当前有效的 Goal 结论可复用，策略变化在最终交付前重新核对。旧冻结目标继续按原合同恢复，不为切换策略扩大权限或重复已完成操作。
+
 [agent/runtime/module_pipeline.py](../../../CoreService/src/modules/agent/internal/runtime/module_pipeline.py) 与相关 guard 保留依赖调度、交付版本、局部检查、集成检查和原任务范围内的修复。`verification_stage.py` 保留并行只读检查、适用门禁和有界策略恢复。正常检查点中的状态仍由原图保存和恢复。
 
 `verification_delta.py`、`review_sources.py`、`verification_reuse.py`、`scoped_receipt_reuse.py` 等现有机制继续按输入身份复用检查与已观察源码。完整可见的分页证据按同一文件摘要合并；预览、压缩历史和输入变化不能冒充当前完整源码。

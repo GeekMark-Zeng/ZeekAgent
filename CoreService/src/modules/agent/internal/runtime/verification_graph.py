@@ -249,6 +249,10 @@ def build_verification_graph(
         obligations_changed = checks != state["checks"]
         previous_definitions = {check["name"]: check for check in state["checks"]}
         reports = {**state["reports"], **{item["name"]: item for item in state["collected"]}}
+        required_names = {check["name"] for check in checks if check.get("required", True)}
+        reports = {
+            name: {**entry, "required": name in required_names} for name, entry in reports.items()
+        }
         goal_state = {}
         if current_policy.get("strategy") == "goal":
             from zeekagent.modules.agent.internal.runtime.goal_progress import retain_obligations
@@ -290,16 +294,17 @@ def build_verification_graph(
                 or item.get("check_digest") != content_digest(definitions[name])
             )
             reports[name] = {**item, "stale": stale}
-            if stale:
+            if stale and name in required_names:
                 unstable.append(name)
+        required_reports = [item for name, item in reports.items() if name in required_names]
         status = (
             "unstable"
             if unstable or obligations_changed
             else "failed"
-            if any(item["report"]["status"] == "failed" for item in reports.values())
+            if any(item["report"]["status"] == "failed" for item in required_reports)
             else "blocked"
-            if any(item["report"]["status"] == "blocked" for item in reports.values())
-            or any(check["name"] not in reports for check in checks)
+            if any(item["report"]["status"] == "blocked" for item in required_reports)
+            or any(name not in reports for name in required_names)
             else "completed"
         )
         updated = cast(

@@ -1322,9 +1322,23 @@ class AgentTaskTools:
                     "allowed_actions": ["get_module_pipeline"],
                 }
             )
+        limited = None
+        if (
+            status is not None
+            and status.get("review_limit")
+            and not any(view.get("requires_revision") for view in views)
+        ):
+            from zeekagent.modules.storage.api.verification_policy import (
+                VerificationPolicyRepository,
+            )
+
+            limited = await VerificationPolicyRepository(
+                self.parent.journal.database
+            ).limited_module_completion(self.repository.development_id)
         return {
             "complete": not pending and (status is None or status["complete"]),
             "tasks": views,
+            **({"verification_limit": limited} if limited is not None else {}),
         }
 
     async def barrier(self, *, include_verification: bool = True) -> None:

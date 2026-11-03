@@ -80,6 +80,7 @@ class MainState(CoordinationProgressState):
     zeek_delivery: NotRequired[dict[str, Any] | None]
     zeek_replay_delivery: NotRequired[bool]
     task_boundary_passed: NotRequired[bool]
+    module_verification_limit: NotRequired[dict[str, Any] | None]
     task_event_cursor: NotRequired[int]
     zeek_loaded_skills: NotRequired[dict[str, int]]
     zeek_instruction_paths: NotRequired[list[str]]
@@ -424,9 +425,14 @@ def prepare_agent_execution(
             )
             cursor = events["cursor"]
             status = await task_coordinator.completion_status()
+            if status.get("verification_limit"):
+                return {
+                    "task_boundary_passed": True,
+                    "module_verification_limit": status["verification_limit"],
+                }
             if status["complete"]:
                 await task_coordinator.barrier()
-                return {"task_boundary_passed": True}
+                return {"task_boundary_passed": True, "module_verification_limit": None}
             if all(
                 task["status"] in {"queued", "running", "cancelling"} for task in status["tasks"]
             ):

@@ -32,6 +32,8 @@ def test_exported_module_tool_explains_exact_inputs_and_contains_a_valid_example
     assert len(plan.relationships) == 1
     assert {scope.level for scope in plan.scopes} == {"module", "overall"}
     assert all(scope.input_paths == [] for scope in plan.scopes)
+    assert sum(scope.check.executor == "worker" for scope in plan.scopes) == 1
+    assert all(any(path.endswith(".test.cjs") for path in module.files) for module in plan.modules)
 
 
 def test_documented_module_configuration_matches_the_valid_tool_example():

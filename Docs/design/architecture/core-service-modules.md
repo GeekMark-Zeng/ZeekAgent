@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-31
+reviewed: 2026-11-03
 ---
 
 # CoreService 模块职责与通信标准
@@ -89,6 +89,8 @@ CoreService/
 首轮启动的内部协作位于 `agent/internal/runtime/intent_preparation.py` 与 `startup_timings.py`。前者通过存储公开的 `RunContextQueries.initial_inputs()` 取得类型化 `InitialRunInputs`：首轮可信输入、约束状态与消息版本；不导入 SQL 或存储表，也不扩展旧事务适配白名单。它只预备可信用户分析，将带输入摘要的候选结果交回 `IntentStage`，由原图节点接纳约束；后者只测量本次执行周期。受控执行的 `open_run_models()` 按需获取后备模型，`ModelObserver` 通过显式一次性诊断回调记录首个执行输入的准备耗时，不反向依赖编排策略。并行、失效与恢复条件见[启动等待](../../implementation/core-service/agent-efficiency.md#启动等待与安全并行准备)，没有新增跨模块业务总线或数据库表。
 
 **独立验证。** 检查准入身份、任务协作、阶段路由、引导、交付门禁以及检查点继续。任务已经产生的文件、命令和外部效果仍使用原回执核对，不通过更换身份重做。
+
+**任务验证策略。** Goal 命令经 `service/internal/application/commands.py` 调用 `agent/api/verification_policy.py`，再通过 `storage/api/verification_policy.py` 的 `VerificationPolicyRepository` 完成事务化策略变更、执行代次围栏和幂等重放。领域策略位于 `domain/verification_policy.py`，AgentTask 仓储统一计算独立审查用量；运行图通过 `task_verification_policy.py` 读取本目标策略，在原 `verification_graph.py` 和模块流水线内执行，不新增模式图、跨模块事件总线或能力权限。客户端消费原 HTTP 命令结果和 Run／任务观测，策略修订与交付阶段在存储写事务上串行化；具体收敛与恢复规则见[任务验证策略](../../implementation/core-service/goal-verification.md)。
 
 ### 上下文管理
 

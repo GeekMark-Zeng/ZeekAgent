@@ -118,6 +118,10 @@ class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
                     "independent_admissions_limit": 2
                     if current_policy["strategy"] == "standard"
                     else None,
+                    "scope_guidance": "Reuse current receipts; check only affected requirements. "
+                    "Module and final reviews share this admission count. Use executable command "
+                    "checks for mechanical assertions and reserve independent workers for "
+                    "meaningful combined review; do not add a worker per small module.",
                 }
         original = request.system_message
         blocks: list[Any] = list(original.content_blocks) if original else []

@@ -42,6 +42,9 @@ class VerificationObligations:
                 complete_evidence = False
                 continue
             mandatory = name in required or entry.get("required", True) is not False
+            if not mandatory and not self.checks.get(name, False):
+                self.checks.pop(name, None)
+                continue
             status = entry["report"].get("status")
             passed = status == "passed" and not entry.get("stale")
             if passed:

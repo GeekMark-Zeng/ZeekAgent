@@ -49,6 +49,13 @@ if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
     from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 
+GOAL_SCOPE_GUIDANCE = (
+    "\nGoal verification: itemize the necessary requirements and retain unresolved "
+    "criteria from prior evidence. Check meaningful boundary and interaction cases "
+    "within this exact module scope. Reuse current receipts for unchanged inputs; "
+    "optional preferences do not justify a failure or an unrelated new requirement."
+)
+
 
 def conflict(message: str) -> ServiceError:
     return ServiceError(ErrorCode.DEPENDENCY_CONFLICT, message, 409)
@@ -129,6 +136,11 @@ class ModulePipeline:
             settings = VerificationSettings.model_validate(
                 self.parent.configuration.pipeline.get("verification", {})
             )
+            from zeekagent.modules.agent.internal.runtime.task_verification_policy import (
+                task_policy,
+            )
+
+            policy = await task_policy(self.parent)
             from zeekagent.modules.agent.internal.runtime.verification_evidence import select_checks
 
             required = select_checks(
@@ -265,7 +277,9 @@ class ModulePipeline:
                 state = ModulePipelineState(
                     plan=plan,
                     baseline_snapshot=baseline,
-                    repair_limit=settings.max_repairs,
+                    repair_limit=None
+                    if policy.get("strategy") == "goal" and settings.max_repairs == 3
+                    else settings.max_repairs,
                     owners={"main": "main"}
                     if any(m.owner_key == "main" for m in plan.modules)
                     else {},
@@ -543,6 +557,11 @@ class ModulePipeline:
             state = await self.load()
             if state is None:
                 return
+            from zeekagent.modules.agent.internal.runtime.task_verification_policy import (
+                task_policy,
+            )
+
+            policy = await task_policy(self.parent)
             tasks = {task.id: task for task in await self.tasks.repository.list()}
             changed = False
             for identifier, record in state.checks.items():
@@ -558,6 +577,31 @@ class ModulePipeline:
                     continue
                 scope = next(scope for scope in state.plan.scopes if scope.id == identifier)
                 report, receipts = await collect_check(self.parent, scope, record, task)
+                if task.verification_strategy == "goal":
+                    from zeekagent.modules.agent.internal.runtime.goal_progress import (
+                        retain_obligations,
+                    )
+
+                    previous_goal = record.snapshot.get("goal_previous")
+                    retained = await retain_obligations(
+                        PipelineSnapshots(self.parent),
+                        {
+                            "reports": {
+                                identifier: {
+                                    "report": report.model_dump(mode="json"),
+                                    "snapshot": snapshot_identity(record.snapshot),
+                                    "policy_strategy": "goal",
+                                }
+                            },
+                            "goal_obligations": {identifier: previous_goal}
+                            if previous_goal
+                            else {},
+                            "snapshot": record.snapshot,
+                        },
+                    )
+                    report = VerificationReport.model_validate(
+                        retained["reports"][identifier]["report"]
+                    )
                 record.report, record.receipts = report, receipts
                 record.observed_task_revision = task.revision
                 record.status = (
@@ -614,9 +658,26 @@ class ModulePipeline:
                 existing = state.checks.get(scope.id)
                 if (
                     existing
+                    and existing.policy_blocked
+                    and existing.module_versions == versions
+                    and policy.get("strategy") == "standard"
+                    and policy.get("admissions_used", 0) >= 2
+                ):
+                    continue
+                goal_refresh = bool(
+                    existing
+                    and existing.task_id
+                    and scope.check.executor != "command"
+                    and policy.get("strategy") == "goal"
+                    and tasks.get(existing.task_id)
+                    and tasks[existing.task_id].verification_strategy != "goal"
+                )
+                if (
+                    existing
                     and existing.module_versions == versions
                     and existing.status != "stale"
                     and existing.task_id
+                    and not goal_refresh
                 ):
                     continue
                 if scope.level == "overall":
@@ -643,6 +704,7 @@ class ModulePipeline:
                         "versions": {key: value for key, value in versions.items()},
                         "digest": snapshot["digest"],
                         "capture": snapshot["capture_config_digest"],
+                        **({"verification_strategy": policy["strategy"]} if policy else {}),
                     }
                 )
                 record = (
@@ -660,6 +722,17 @@ class ModulePipeline:
                         attempts=attempt,
                     )
                 )
+                if record is not existing and existing is not None and existing.report is not None:
+                    record.snapshot = {
+                        **record.snapshot,
+                        "goal_previous": {
+                            "report": existing.report.model_dump(mode="json"),
+                            "snapshot": snapshot_identity(existing.snapshot),
+                            "policy_strategy": tasks[existing.task_id].verification_strategy
+                            if existing.task_id in tasks
+                            else None,
+                        },
+                    }
                 if (
                     record is not existing
                     and existing is not None
@@ -707,15 +780,29 @@ class ModulePipeline:
                 )
                 previous = await self.tasks.repository.find(logical_key, contract, record.run_id)
                 if previous is None:
-                    started = await self.tasks.start(
-                        FileMutationCall(logical_key),
-                        contract.model_dump(mode="json"),
-                        baseline_snapshot_id=record.snapshot["snapshot_id"],
-                        managed_by="verification",
-                        command_check=scope.check.model_dump(mode="json")
-                        if scope.check.executor == "command"
-                        else None,
-                    )
+                    try:
+                        started = await self.tasks.start(
+                            FileMutationCall(logical_key),
+                            contract.model_dump(mode="json"),
+                            baseline_snapshot_id=record.snapshot["snapshot_id"],
+                            managed_by="verification",
+                            command_check=scope.check.model_dump(mode="json")
+                            if scope.check.executor == "command"
+                            else None,
+                        )
+                    except ServiceError as error:
+                        if error.details.get("reason") != "independent_review_limit":
+                            raise
+                        from zeekagent.modules.agent.internal.runtime.module_checks import (
+                            blocked_report,
+                        )
+
+                        record = state.checks[scope.id]
+                        record.status = "blocked"
+                        record.policy_blocked = True
+                        record.report = blocked_report(error.message)
+                        state = await self.save(state)
+                        continue
                     previous = await self.tasks.repository.get(started["task_id"])
                 record = state.checks[scope.id]
                 record.task_id, record.run_id = previous.id, previous.run_id
@@ -764,8 +851,13 @@ class ModulePipeline:
             report["status"] = previous["status"]
             comparable = json.loads(base.context)
             fields = ("scope", "modules", "requirements", "relationships", "non_goals")
-            same_requirements = task.contract.task == base.task and all(
-                prior_context.get(key) == comparable.get(key) for key in fields
+            same_requirements = task.contract.task.removesuffix(
+                GOAL_SCOPE_GUIDANCE
+            ) == base.task and all(prior_context.get(key) == comparable.get(key) for key in fields)
+        previous_goal = record.snapshot.get("goal_previous")
+        if previous_goal is not None:
+            report = VerificationReport.model_validate(previous_goal["report"]).model_dump(
+                mode="json"
             )
         context = await review_context(
             self.parent,
@@ -780,6 +872,10 @@ class ModulePipeline:
         from zeekagent.modules.execution.api.task_artifact_scope import receipt_artifact_inputs
 
         contract = build_check_contract(state, scope, record, review_context=json.loads(context))
+        from zeekagent.modules.agent.internal.runtime.task_verification_policy import task_policy
+
+        if (await task_policy(self.parent)).get("strategy") == "goal":
+            contract = contract.model_copy(update={"task": contract.task + GOAL_SCOPE_GUIDANCE})
         inputs = await receipt_artifact_inputs(
             self.parent.journal.database, record.retained_process_ids
         )
@@ -854,13 +950,42 @@ class ModulePipeline:
                 (b for b in state.repair_batches if b.fingerprint == fingerprint), None
             )
             if batch is None:
+                from zeekagent.modules.agent.internal.runtime.task_verification_policy import (
+                    task_policy,
+                )
+
+                policy = await task_policy(self.parent)
+                settings = VerificationSettings.model_validate(
+                    self.parent.configuration.pipeline.get("verification", {})
+                )
+                if policy.get("strategy") == "goal" and settings.max_repairs == 3:
+                    state.repair_limit = None
                 issue_fingerprint = repair_issue_fingerprint(failures, module_ids)
-                if no_progress(state, issue_fingerprint):
+                from zeekagent.domain.module_goal_progress import goal_repair_progress
+
+                remaining, action = (
+                    goal_repair_progress(state)
+                    if policy.get("strategy") == "goal"
+                    else (None, "continue")
+                )
+                if action == "stop":
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "Goal made no further required-outcome progress after a strategy "
+                        "adjustment. Preserve the modules and evidence and report the "
+                        "remaining requirements without another automatic repair.",
+                        409,
+                        details={"reason": "goal_no_progress"},
+                    )
+                if remaining is None and no_progress(state, issue_fingerprint):
                     raise conflict(
                         "Two repairs left the same findings unresolved. "
                         "Stop automatic retries and reassess the approach with the user."
                     )
-                if len(state.repair_batches) >= state.repair_limit:
+                if settings.max_repairs == 0 or (
+                    state.repair_limit is not None
+                    and len(state.repair_batches) >= state.repair_limit
+                ):
                     raise conflict("The development-wide automatic repair budget is exhausted.")
                 batch = ModuleRepairBatch(
                     id="repair_" + fingerprint.removeprefix("sha256:"),
@@ -869,6 +994,8 @@ class ModulePipeline:
                     feedback=feedback,
                     fingerprint=fingerprint,
                     issue_fingerprint=issue_fingerprint,
+                    remaining_criteria=remaining,
+                    strategy_adjustment=action == "adjust",
                     check_fingerprints={key: value.fingerprint for key, value in failures.items()},
                 )
                 state.repair_batches.append(batch)
@@ -880,6 +1007,11 @@ class ModulePipeline:
                 state.repair_requests[request_key] = batch.id
                 state = await self.save(state)
             assert batch is not None
+            strategy_instruction = (
+                "Required outcomes have not improved for two checks. Reassess the method or "
+                "architecture instead of repeating local edits. Preserve the task contract, "
+                "original ownership and permission boundaries."
+            )
             for owner in sorted(str(value) for value in owners):
                 assert batch is not None
                 if owner in batch.dispatched:
@@ -891,6 +1023,8 @@ class ModulePipeline:
                     continue
                 task = await self.tasks.repository.get(owner)
                 message = "Repair batch " + batch.id + ": " + batch.feedback
+                if batch.strategy_adjustment:
+                    message += " " + strategy_instruction
                 dispatch_batch_id: str = batch.id
 
                 async def mark_dispatched(
@@ -935,7 +1069,14 @@ class ModulePipeline:
                 state = await self.load()
                 assert state is not None
                 batch = next(item for item in state.repair_batches if item.id == batch.id)
-            return batch.model_dump(mode="json")
+            return {
+                **batch.model_dump(mode="json"),
+                **(
+                    {"strategy_instruction": strategy_instruction}
+                    if batch.strategy_adjustment
+                    else {}
+                ),
+            }
 
     async def save_repair(
         self, state: ModulePipelineState, module_ids: list[str]
@@ -957,7 +1098,7 @@ class ModulePipeline:
                     transaction.connection,
                     self.parent.configuration.development_id,
                     "module:" + state.repair_batches[-1].id,
-                    state.repair_limit,
+                    state.repair_limit if state.repair_limit is not None else 3,
                 )
             return await self.save(state)
 
@@ -1029,10 +1170,23 @@ class ModulePipeline:
                 and scope.check.required
                 and not check_satisfied(state.checks.get(scope.id), scope)
             ]
+            from zeekagent.domain.module_goal_progress import goal_repair_progress
+            from zeekagent.modules.agent.internal.runtime.task_verification_policy import (
+                task_policy,
+            )
+
+            stalled_goal = (await task_policy(self.parent)).get(
+                "strategy"
+            ) == "goal" and goal_repair_progress(state)[1] == "stop"
             return {
                 "complete": not missing_modules
                 and not missing_checks
                 and not any(state.plan.pending_coverage().values()),
+                "review_limit": stalled_goal
+                or any(
+                    (record := state.checks.get(identifier)) is not None and record.policy_blocked
+                    for identifier in missing_checks
+                ),
                 "pending_coverage": state.plan.pending_coverage(),
                 "revision": state.revision,
                 "modules": missing_modules,
@@ -1049,7 +1203,23 @@ class ModulePipeline:
             )
         state = await self.load()
         assert state is not None
+        tasks = {task.id: task for task in await self.tasks.repository.list()}
+        goal_checks = [
+            scope
+            for scope in state.plan.scopes
+            if scope.check.enabled and scope.check.required and scope.check.executor != "command"
+        ]
+        goal_depth = (
+            bool(goal_checks)
+            and any(scope.level == "overall" for scope in goal_checks)
+            and all(
+                (task := tasks.get(state.checks[scope.id].task_id or "")) is not None
+                and task.verification_strategy == "goal"
+                for scope in goal_checks
+            )
+        )
         return {
+            "goal_depth": goal_depth,
             "pipeline_revision": state.revision,
             "required_checks": [
                 "module-pipeline:" + scope.id

@@ -41,6 +41,7 @@ class ModuleCheckRecord(StrictModel):
     retained_process_ids: Annotated[list[StateId], Field(max_length=256)] = Field(
         default_factory=list
     )
+    policy_blocked: bool = Field(default=False, exclude_if=lambda value: not value)
 
 
 class ModuleRepairBatch(StrictModel):
@@ -51,6 +52,10 @@ class ModuleRepairBatch(StrictModel):
     dispatched: Annotated[list[StateId], Field(max_length=64)] = Field(default_factory=list)
     fingerprint: StateId
     issue_fingerprint: StateId | None = None
+    remaining_criteria: Annotated[list[StateId], Field(max_length=8192)] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    strategy_adjustment: bool = Field(default=False, exclude_if=lambda value: not value)
     check_fingerprints: Annotated[dict[PlanId, StateId], Field(max_length=128)] = Field(
         default_factory=dict
     )
@@ -77,10 +82,8 @@ class ModulePipelineState(StrictModel):
     checks: Annotated[dict[PlanId, ModuleCheckRecord], Field(max_length=128)] = Field(
         default_factory=dict
     )
-    repair_limit: Annotated[int, Field(strict=True, ge=0, le=3)] = 3
-    repair_batches: Annotated[list[ModuleRepairBatch], Field(max_length=3)] = Field(
-        default_factory=list
-    )
+    repair_limit: Annotated[int, Field(strict=True, ge=0, le=3)] | None = 3
+    repair_batches: list[ModuleRepairBatch] = Field(default_factory=list)
     repair_requests: Annotated[dict[StateId, StateId], Field(max_length=1024)] = Field(
         default_factory=dict
     )
@@ -108,7 +111,7 @@ class ModulePipelineState(StrictModel):
                 raise ValueError("Checks must be keyed by their approved scope ID.")
             if check.module_versions.keys() - modules.keys():
                 raise ValueError("Check versions reference unknown modules.")
-        if len(self.repair_batches) > self.repair_limit:
+        if self.repair_limit is not None and len(self.repair_batches) > self.repair_limit:
             raise ValueError("Repair batches cannot exceed the development repair budget.")
         if len({batch.id for batch in self.repair_batches}) != len(self.repair_batches):
             raise ValueError("Repair batch IDs must be unique.")

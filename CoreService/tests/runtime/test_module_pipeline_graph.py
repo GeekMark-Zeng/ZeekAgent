@@ -191,13 +191,80 @@ async def test_without_module_plan_keeps_existing_document_verification(
     assert verification.details["reports"]["review"]["report"]["status"] == "passed"
 
 
-async def test_original_developer_continues_second_module_during_first_module_review(
+async def test_standard_module_contract_reports_unmet_independent_scopes_without_a_third_worker(
     execution, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     session = await configure(execution, tmp_path, max_repairs=0)
     runs, _, *_ = execution
     accepted = await accept(runs, session)
+    plan = documentation_plan()
+    plan["scopes"].extend(
+        [
+            {**plan["scopes"][0], "id": name, "check": {**plan["scopes"][0]["check"], "name": name}}
+            for name in ["second-review", "third-review"]
+        ]
+    )
+    parent_calls = 0
+
+    async def respond(payload):
+        nonlocal parent_calls
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
+        if schema_name(payload) == "VerificationReport":
+            if not any(item["role"] == "tool" for item in payload["messages"]):
+                return tool_stream([("read_file", {"path": "guide.md"})])
+            return json_stream(report(dependencies=["guide.md"]))
+        parent_calls += 1
+        steps = {
+            1: ("configure_module_pipeline", {"plan": plan}),
+            2: ("write_file", {"path": "guide.md", "content": "Current documented behavior."}),
+            3: ("publish_module_delivery", {"module_id": "guide", "summary": "Guide saved."}),
+        }
+        if parent_calls in steps:
+            return tool_stream([steps[parent_calls]])
+        return chat_stream()
+
+    transport(execution, respond)
+    run = await drive(execution, accepted)
+    assert run.status == "succeeded", str(await diagnostics(execution, run))
+    tasks = await AgentTaskRepository(runs.database, run.development_id).list()
+    assert len(tasks) == 2
+    verify = next(phase for phase in reversed(run.phases) if phase.phase == "verify")
+    assert verify.status == "failed"
+    assert verify.details["reason"] == "independent_review_limit"
+    async with runs.database.engine.connect() as connection:
+        development = await get_development(connection, run.development_id)
+    assert development.status == "paused"
+    assert development.module_pipeline.deliveries["guide"].status == "delivered"
+    from zeekagent.domain.commands import GoalArguments
+    from zeekagent.modules.storage.api.verification_policy import VerificationPolicyRepository
+
+    selected = await VerificationPolicyRepository(runs.database).execute(
+        run.session_id,
+        GoalArguments(
+            development_id=development.id,
+            action="on",
+            run_id=run.id,
+            expected_generation=run.generation,
+            expected_policy_revision=1,
+        ),
+        "next-explicit-task-goal",
+    )
+    assert selected["effective_at"] == "next_explicit_task"
+    assert selected["policy"]["strategy"] == "goal"
+    assert selected["admissions_used"] == 2
+    assert (await runs.get(run.id)).status == "succeeded"
+    assert len(await AgentTaskRepository(runs.database, run.development_id).list()) == 2
+
+
+async def test_original_developer_continues_second_module_during_first_module_review(
+    execution, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    session = await configure(execution, tmp_path, max_repairs=0)
+    runs, _, *_ = execution
+    accepted = await accept(runs, session, verification_strategy="goal")
     repository = AgentTaskRepository(runs.database, accepted.development_id)
     plan = documentation_plan()
     plan["modules"] = [
@@ -309,7 +376,20 @@ async def test_original_developer_continues_second_module_during_first_module_re
                 return tool_stream([("read_file", {"path": path}) for path in paths])
             if first:
                 assert "Stable A delivery." in context
-            return json_stream(report(dependencies=paths))
+            return json_stream(
+                {
+                    **report(dependencies=paths),
+                    "acceptance_items": [
+                        {
+                            "requirement": "The assigned guide text matches the declared behavior.",
+                            "status": "passed",
+                            "evidence": "Read the actual current module text.",
+                            "dependency_paths": paths,
+                            "process_ids": [],
+                        }
+                    ],
+                }
+            )
         parent_calls += 1
         if parent_calls == 1:
             return tool_stream([("configure_module_pipeline", {"plan": plan})])

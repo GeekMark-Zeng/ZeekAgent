@@ -9,8 +9,9 @@ ModulePlan:
       type: string
       pattern: ^[a-zA-Z0-9_-]{1,64}$
       title: Owner Key
-      description: Stable original file owner; use 'main' for the main agent. Bind a developer with the
-        same start_agent_task.owner_key. Revisions and repairs cannot reassign its files.
+      description: Stable original file owner; use 'main' for the main agent. Bind
+        a developer with the same start_agent_task.owner_key. Revisions and repairs
+        cannot reassign its files.
     objective:
       type: string
       maxLength: 4096
@@ -23,9 +24,10 @@ ModulePlan:
       maxItems: 256
       minItems: 1
       title: Files
-      description: Exact workspace-relative files owned by this module, including any tests it creates.
-        Use '/' separators; no '.', directories, globs, absolute paths or .git. Different owners cannot
-        overlap. Declaring files does not grant filesystem permission.
+      description: Exact workspace-relative files owned by this module, including
+        any tests it creates. Use '/' separators; no '.', directories, globs, absolute
+        paths or .git. Different owners cannot overlap. Declaring files does not grant
+        filesystem permission.
     acceptance_criteria:
       items:
         type: string
@@ -42,28 +44,30 @@ ModulePlan:
       type: array
       maxItems: 64
       title: Depends On
-      description: Module IDs whose actual accepted output is needed before this module starts. Must be
-        acyclic. Runtime calls or a shared stable interface alone are not serial dependencies.
+      description: Module IDs whose actual accepted output is needed before this module
+        starts. Must be acyclic. Runtime calls or a shared stable interface alone
+        are not serial dependencies.
     dependency_notes:
       type: string
       maxLength: 4096
       title: Dependency Notes
       default: ''
-      description: 'Required when depends_on is nonempty: explain the prerequisite output and release
-        condition.'
+      description: 'Required when depends_on is nonempty: explain the prerequisite
+        output and release condition.'
     interface_contract:
       type: string
       maxLength: 4096
       title: Interface Contract
       default: ''
-      description: Concrete shared inputs, outputs and call/data contracts needed for independent work.
+      description: Concrete shared inputs, outputs and call/data contracts needed
+        for independent work.
     parallel_notes:
       type: string
       maxLength: 4096
       minLength: 1
       title: Parallel Notes
-      description: Explain which work can proceed in parallel and what must wait; avoid speculative module
-        splitting.
+      description: Explain which work can proceed in parallel and what must wait;
+        avoid speculative module splitting.
   additionalProperties: false
   type: object
   required:
@@ -74,7 +78,8 @@ ModulePlan:
   - acceptance_criteria
   - parallel_notes
   title: ModulePlan
-  description: A delivery unit; owner_key binds to a persistent task separately from this ID.
+  description: A delivery unit; owner_key binds to a persistent task separately from
+    this ID.
 ModuleRelationship:
   properties:
     id:
@@ -110,10 +115,12 @@ ModuleRelationship:
   - kind
   - contract
   title: ModuleRelationship
-  description: Runtime interactions are separate from implementation ordering and may cycle.
+  description: Runtime interactions are separate from implementation ordering and
+    may cycle.
 ModuleVerificationScope:
   additionalProperties: false
-  description: One check of a fixed module combination, never proof of its own input closure.
+  description: One check of a fixed module combination, never proof of its own input
+    closure.
   properties:
     id:
       pattern: ^[a-zA-Z0-9_-]{1,64}$
@@ -127,8 +134,9 @@ ModuleVerificationScope:
       title: Level
       type: string
     module_ids:
-      description: 'Checked module IDs: exactly one for module, at least two for group, all modules for
-        required overall checks. Their files and required accepted inputs are included automatically.'
+      description: 'Checked module IDs: exactly one for module, at least two for group,
+        all modules for required overall checks. Their files and required accepted
+        inputs are included automatically.'
       items:
         pattern: ^[a-zA-Z0-9_-]{1,64}$
         type: string
@@ -137,8 +145,9 @@ ModuleVerificationScope:
       title: Module Ids
       type: array
     requirement_ids:
-      description: Explicit keys from plan.requirements verified by this check. Every requirement must
-        appear on at least one enabled, required check; instructions alone do not establish coverage.
+      description: Explicit keys from plan.requirements verified by this check. Every
+        requirement must appear on at least one enabled, required check; instructions
+        alone do not establish coverage.
       items:
         pattern: ^[a-zA-Z0-9_-]{1,64}$
         type: string
@@ -146,8 +155,9 @@ ModuleVerificationScope:
       title: Requirement Ids
       type: array
     relationship_ids:
-      description: Explicit plan.relationships IDs tested together. Every relationship needs an enabled,
-        required group or overall check containing both endpoint modules.
+      description: Explicit plan.relationships IDs tested together. Every relationship
+        needs an enabled, required group or overall check containing both endpoint
+        modules.
       items:
         pattern: ^[a-zA-Z0-9_-]{1,64}$
         type: string
@@ -155,10 +165,11 @@ ModuleVerificationScope:
       title: Relationship Ids
       type: array
     input_paths:
-      description: Additional exact workspace-relative files needed by this check. module_ids already
-        includes module files; omit or use [] if no extra files are needed. Unlike run_shell.input_paths,
-        '.' is forbidden, as are directories and globs. Use '/' separators. Other modules' files require
-        accepted deliveries and may add serial prerequisites; unowned test/config files must be available
+      description: Additional exact workspace-relative files needed by this check.
+        module_ids already includes module files; omit or use [] if no extra files
+        are needed. Unlike run_shell.input_paths, '.' is forbidden, as are directories
+        and globs. Use '/' separators. Other modules' files require accepted deliveries
+        and may add serial prerequisites; unowned test/config files must be available
         in the permitted frozen view. Never grants access.
       examples:
       - []
@@ -188,8 +199,9 @@ ModulePipelinePlan:
       title: Design Summary
       type: string
     requirements:
-      description: Stable requirement IDs mapped to observable acceptance criteria. Link every ID explicitly
-        through scopes.requirement_ids on enabled, required checks.
+      description: Stable requirement IDs mapped to observable acceptance criteria.
+        Link every ID explicitly through scopes.requirement_ids on enabled, required
+        checks.
       maxProperties: 64
       minProperties: 1
       patternProperties:
@@ -207,19 +219,21 @@ ModulePipelinePlan:
       title: Modules
       type: array
     relationships:
-      description: Runtime call/data/shared-state contracts, separate from development ordering. Link
-        each ID through scopes.relationship_ids on a required group or overall check.
+      description: Runtime call/data/shared-state contracts, separate from development
+        ordering. Link each ID through scopes.relationship_ids on a required group
+        or overall check.
       items:
         $ref: ../openapi.yaml#/components/schemas/ModuleRelationship
       maxItems: 128
       title: Relationships
       type: array
     scopes:
-      description: Declare only the checks needed for the actual change. Coverage may be admitted
-        incrementally; missing module, requirement and relationship coverage stays pending and blocks
-        final acceptance. Enabled, required checks can cover multiple modules; no fixed combination of
-        local, group and overall checks is mandatory. Relationship coverage requires a group or
-        overall check with both endpoints.
+      description: Declare only the checks needed for the actual change. Coverage
+        may be admitted incrementally; missing module, requirement and relationship
+        coverage stays pending and blocks final acceptance. Enabled, required checks
+        can cover multiple modules; no fixed combination of local, group and overall
+        checks is mandatory. Relationship coverage requires a group or overall check
+        with both endpoints.
       items:
         $ref: ../openapi.yaml#/components/schemas/ModuleVerificationScope
       maxItems: 128
@@ -375,6 +389,10 @@ ModuleCheckRecord:
       type: array
       maxItems: 256
       title: Retained Process Ids
+    policy_blocked:
+      default: false
+      title: Policy Blocked
+      type: boolean
   additionalProperties: false
   type: object
   required:
@@ -441,6 +459,21 @@ ModuleRepairBatch:
       type: object
       maxProperties: 128
       title: Check Fingerprints
+    remaining_criteria:
+      anyOf:
+      - items:
+          maxLength: 512
+          minLength: 1
+          type: string
+        maxItems: 8192
+        type: array
+      - type: 'null'
+      default: null
+      title: Remaining Criteria
+    strategy_adjustment:
+      default: false
+      title: Strategy Adjustment
+      type: boolean
   additionalProperties: false
   type: object
   required:
@@ -496,17 +529,18 @@ ModulePipelineState:
       maxProperties: 128
       title: Checks
     repair_limit:
-      type: integer
-      maximum: 3.0
-      minimum: 0.0
-      title: Repair Limit
+      anyOf:
+      - maximum: 3
+        minimum: 0
+        type: integer
+      - type: 'null'
       default: 3
+      title: Repair Limit
     repair_batches:
       items:
         $ref: ../openapi.yaml#/components/schemas/ModuleRepairBatch
-      type: array
-      maxItems: 3
       title: Repair Batches
+      type: array
     repair_requests:
       additionalProperties:
         type: string

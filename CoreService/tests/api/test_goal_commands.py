@@ -112,6 +112,8 @@ async def test_goal_control_rejects_changed_generation_without_starting_any_task
     assert status.status_code == 200, status.text
     assert status.json()["data"]["policy"]["strategy"] == "standard"
     assert status.json()["data"]["admissions_used"] == 0
+    assert status.json()["data"]["progress"]["total"] == 0
+    assert status.json()["data"]["progress"]["verification"] == "pending"
     assert len(await repository.list()) == 1
 
 

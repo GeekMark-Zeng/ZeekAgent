@@ -149,3 +149,103 @@ it("keeps the active badge until the service acknowledges the exact versioned of
   );
   expect(context.openAction).not.toHaveBeenCalled();
 });
+
+it("shows current Goal progress without submitting another model turn", async () => {
+  const original = bridge.request.getMockImplementation()!;
+  bridge.request.mockImplementation((operation, options) =>
+    operation === "executeCommand"
+      ? Promise.resolve({
+          status: 200,
+          headers: {},
+          data: {
+            kind: "data",
+            data: {
+              policy: { strategy: "goal", revision: 3 },
+              admissions_used: 4,
+              progress: { passed: 3, total: 5 },
+            },
+          },
+        })
+      : original(operation, options),
+  );
+  const context = setup(
+    { id: "session-status", version: 1 },
+    {
+      id: "run-status",
+      development_id: "development-1",
+      generation: 1,
+      status: "running",
+    },
+  );
+  await screen.findByRole("button", { name: "Turn off Goal" });
+  const input = screen.getByRole("textbox", { name: "Message" });
+  fireEvent.change(input, { target: { value: "/goal status" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() =>
+    expect(context.notice).toHaveBeenCalledWith(
+      "Goal status: Goal · 4 independent reviews · 3/5 verified items",
+    ),
+  );
+  await waitFor(() => expect((input as HTMLTextAreaElement).value).toBe(""));
+  fireEvent.change(input, { target: { value: "/goal status" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() =>
+    expect(
+      bridge.request.mock.calls.filter(([name]) => name === "executeCommand"),
+    ).toHaveLength(2),
+  );
+  const reads = bridge.request.mock.calls.filter(
+    ([name]) => name === "executeCommand",
+  );
+  expect(reads[0][1].requestId).not.toBe(reads[1][1].requestId);
+  expect(
+    bridge.request.mock.calls.some(([name]) => name === "submitRunInput"),
+  ).toBe(false);
+});
+
+it("allows a trusted Goal command while ordinary steering is blocked for a queued run", async () => {
+  const original = bridge.request.getMockImplementation()!;
+  bridge.request.mockImplementation((operation, options) =>
+    operation === "executeCommand"
+      ? Promise.resolve({
+          status: 200,
+          headers: {},
+          data: {
+            kind: "data",
+            data: { policy: { strategy: "goal", revision: 4 } },
+          },
+        })
+      : original(operation, options),
+  );
+  setup(
+    { id: "session-queued", version: 1 },
+    {
+      id: "run-queued",
+      development_id: "development-1",
+      generation: 1,
+      status: "queued",
+    },
+  );
+  await screen.findByRole("button", { name: "Turn off Goal" });
+  const input = screen.getByRole("textbox", { name: "Message" });
+  fireEvent.change(input, {
+    target: { value: "Ordinary steering remains queued." },
+  });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(
+    bridge.request.mock.calls.some(([name]) => name === "submitRunInput"),
+  ).toBe(false);
+  fireEvent.change(input, { target: { value: "/goal on" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() =>
+    expect(
+      bridge.request.mock.calls.filter(([name]) => name === "executeCommand"),
+    ).toHaveLength(1),
+  );
+  expect(
+    bridge.request.mock.calls.some(([name]) =>
+      ["submitRunInput", "createTurn", "cancelRun"].includes(name),
+    ),
+  ).toBe(false);
+  expect((input as HTMLTextAreaElement).value).toBe("");
+});

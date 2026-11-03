@@ -4407,6 +4407,7 @@ Additional properties: false. Conditional definitions: none.
 | attempts | no | `number` | default: 0; minimum: 0 |
 | recovery_context_digest | no | `(string \| null)` |  |
 | retained_process_ids | no | `Array<string>` | maxItems: 256 |
+| policy_blocked | no | `boolean` | default: false |
 
 ## ModuleRepairBatch
 
@@ -4422,6 +4423,8 @@ Additional properties: false. Conditional definitions: none.
 | fingerprint | yes | `string` | minLength: 1; maxLength: 512 |
 | issue_fingerprint | no | `(string \| null)` |  |
 | check_fingerprints | no | `{ [key: string]: unknown }` |  |
+| remaining_criteria | no | `(Array<string> \| null)` | default: null |
+| strategy_adjustment | no | `boolean` | default: false |
 
 ## ModulePipelineState
 
@@ -4436,8 +4439,8 @@ Additional properties: false. Conditional definitions: none.
 | deliveries | no | `{ [key: string]: unknown }` |  |
 | publication_receipts | no | `{ [key: string]: Schemas["ModuleDelivery"] }` |  |
 | checks | no | `{ [key: string]: unknown }` |  |
-| repair_limit | no | `number` | default: 3; minimum: 0; maximum: 3 |
-| repair_batches | no | `Array<Schemas["ModuleRepairBatch"]>` | maxItems: 3 |
+| repair_limit | no | `(number \| null)` | default: 3 |
+| repair_batches | no | `Array<Schemas["ModuleRepairBatch"]>` |  |
 | repair_requests | no | `{ [key: string]: string }` |  |
 
 ## DelegationPolicy

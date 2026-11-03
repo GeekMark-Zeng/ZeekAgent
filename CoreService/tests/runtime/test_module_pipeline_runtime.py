@@ -297,7 +297,7 @@ class PipelineHarness:
             "Module delivered.",
         )
 
-    async def finish_check(self, scope_id, status="passed", *, record=None):
+    async def finish_check(self, scope_id, status="passed", *, record=None, acceptance_items=None):
         state = await self.pipeline.load()
         check = record or state.checks[scope_id]
         task = await self.repository.get(check.task_id)
@@ -333,6 +333,7 @@ class PipelineHarness:
             affected_paths=[path] if status == "failed" else [],
             dependency_paths=[path],
             process_ids=[],
+            acceptance_items=acceptance_items or [],
         )
         await self.repository.change(
             task.id,
@@ -408,6 +409,16 @@ async def pipeline(execution, tmp_path, monkeypatch):
     (parent.files.root / "a.py").write_bytes(b"a = 0\n")
     (parent.files.root / "b.py").write_bytes(b"b = 0\n")
     harness = PipelineHarness(parent, driver)
+    # These recovery fixtures preserve pre-policy contracts with more than two
+    # independent scopes. New-policy behavior has its own explicit coverage.
+    from zeekagent.modules.storage.internal.persistence.development_repository import (
+        get_development,
+        save,
+    )
+
+    async with parent.journal.database.transaction() as transaction:
+        development = await get_development(transaction.connection, run.development_id)
+        await save(transaction.connection, development, verification_policy=None)
     try:
         yield harness
     finally:

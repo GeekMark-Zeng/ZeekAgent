@@ -634,20 +634,63 @@ class VerificationStage:
     async def execute(self, state: dict[str, Any]) -> dict[str, Any]:
         from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 
+        policy = await self.policy()
+        if state.get("module_verification_limit"):
+            from zeekagent.modules.storage.api.verification_policy import (
+                VerificationPolicyRepository,
+            )
+
+            assert self.parent.configuration.development_id is not None
+            limited = await VerificationPolicyRepository(
+                self.parent.journal.database
+            ).limited_module_completion(self.parent.configuration.development_id)
+            if limited is None:
+                return {
+                    "module_verification_limit": None,
+                    "task_boundary_passed": False,
+                    "verification_status": "continuing",
+                }
+            limited_details: dict[str, JsonValue] = {
+                "reason": limited.get("reason", "independent_review_limit"),
+                "completion_reason": (
+                    "Goal module outcomes made no further progress after a strategy adjustment. "
+                    "Saved modules, effects and evidence are retained."
+                    if limited.get("reason") == "goal_no_progress"
+                    else "Required module evidence remains incomplete after two independent "
+                    "reviews. Saved modules, effects and review evidence are retained."
+                ),
+                "module_policy": limited,
+            }
+            await self.parent.journal.phase(
+                self.parent.run.id,
+                self.parent.run.generation,
+                PhaseSummary(phase="verify", status="failed", details=limited_details),
+            )
+            return {
+                "verification_performed": True,
+                "verification_status": "incomplete",
+                "verification_evidence": limited_details,
+                "verification_policy_revision": policy.get("revision", 0),
+            }
         if self.delegation.tasks is not None:
             await self.delegation.tasks.barrier(include_verification=False)
             summary = await self.delegation.tasks.module_pipeline.final_summary()
             if (
                 summary is not None
                 and not await acceptance_revision(self.parent)
-                and ((await self.policy()).get("strategy") != "goal")
+                and (policy.get("strategy") != "goal" or summary.get("goal_depth"))
             ):
                 await self.parent.journal.phase(
                     self.parent.run.id,
                     self.parent.run.generation,
                     PhaseSummary(phase="verify", status="completed", details=summary),
                 )
-                return {"verification_performed": True, "verification_status": "completed"}
+                return {
+                    "verification_performed": True,
+                    "verification_status": "completed",
+                    "verification_policy_revision": policy.get("revision", 0),
+                    "verification_evidence": summary,
+                }
         baseline = state.get("verification_baseline")
         intent = IntentDecision.model_validate(state["intent"])
         policy = await self.policy()
@@ -784,7 +827,7 @@ class VerificationStage:
             )
         elif state.get("verification_status") == "continuing":
             initial["reports"] = state.get("verification_evidence", {}).get("checks", {})
-        if policy.get("strategy") == "goal":
+        if policy.get("strategy") == "goal" and self.settings.max_repairs == 3:
             self.max_repairs = initial["repairs"] + bool(self.settings.max_repairs)
         limit = verification_step_limit(len(checks), self.settings.max_repairs)
         with budget_boundary("verification_scheduler", limit):

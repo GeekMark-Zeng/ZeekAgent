@@ -69,9 +69,9 @@ reviewed: 2026-11-03
 
 父子执行视图不一致还在另一个只读实测 `run_60e42a59674a48c9b9379fc643a0781e` 中出现，证据见[统一标签实测记录](../../archive/verification/studio-client/unified-browser-tabs-2026-11-03.md)。它属于不同会话，只用来补充共用验证路径的改造需求，不混入本节耗时或用量统计。
 
-## 3. 当前代码与本方案的差异
+## 3. 制定方案时的代码基线与差异（`1240db2`）
 
-当前已有主验证、命令验证、独立只读验证三种执行者，并非所有任务必然创建子智能体。`submit_verification` 可让满足条件的主智能体提交证据；新增验收单元、敏感变化、删除输入、修改旧回归覆盖或明确独立审查要求会触发独立验证。详见[当前自适应验证](../../implementation/core-service/adaptive-verification.md)。
+本节保留制定方案时的基线，不描述实施后的当前能力；现行源码说明见[任务验证策略](../../implementation/core-service/goal-verification.md)。基线已有主验证、命令验证、独立只读验证三种执行者，并非所有任务必然创建子智能体。`submit_verification` 可让满足条件的主智能体提交证据；新增验收单元、敏感变化、删除输入、修改旧回归覆盖或明确独立审查要求会触发独立验证。
 
 当前 `VerificationSettings.max_repairs` 默认 3，范围 0—3；`Development.automatic_repair_limit` 和最多 3 个 `automatic_repair_receipts` 跨模块、最终验收及续跑共享修复次数。它限制的是源码补修，不是验证智能体启动总数。策略恢复、命令协调和快照稳定化还各有自己的保护，所以“最多 3 次补修”不等于“最多启动 3 个验证智能体”。当前代码也没有 Goal 命令或 Goal 标识。
 

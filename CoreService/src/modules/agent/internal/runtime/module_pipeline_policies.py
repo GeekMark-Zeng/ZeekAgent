@@ -160,6 +160,12 @@ def repair_issue_fingerprint(
     for scope_id, record in failed.items():
         report = record.report
         descriptions = (report.findings or [report.summary]) if report else []
+        if report is not None and report.acceptance_items:
+            descriptions = [
+                item.criterion_id or " ".join(item.requirement.casefold().split())
+                for item in report.acceptance_items
+                if item.status != "passed"
+            ]
         issues[scope_id] = sorted({" ".join(value.split()) for value in descriptions})
     payload: dict[str, Any] = {"modules": sorted(set(selected_modules)), "issues": issues}
     return content_digest(payload)

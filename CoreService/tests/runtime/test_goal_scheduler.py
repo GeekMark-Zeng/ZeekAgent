@@ -1,6 +1,9 @@
 """Task policies share one verifier and checkpoint progress between Goal segments."""
 
+import pytest
+
 from tests.runtime.test_verification_graph import Backend, execute, report
+from zeekagent.domain.verification import VerificationCheck
 from zeekagent.modules.agent.internal.runtime.verification_graph import build_verification_graph
 
 
@@ -168,3 +171,41 @@ async def test_turning_goal_on_requires_goal_depth_instead_of_reusing_a_standard
     assert backend.calls == ["review", "review"]
     assert state["status"] == "completed"
     assert state["reports"]["review"]["policy_strategy"] == "goal"
+
+
+@pytest.mark.parametrize("strategy", ["standard", "goal"])
+async def test_optional_preferences_do_not_trigger_another_quality_loop(strategy):
+    async def check(backend, selected, state):
+        return report("failed" if selected.name == "optional" else "passed")
+
+    backend = PolicyBackend(check, strategy)
+    snapshot = await backend.capture()
+    checks = [
+        VerificationCheck(
+            name=name,
+            stage="review",
+            instructions="Check the declared scope.",
+            required=name != "optional",
+        ).model_dump(mode="json")
+        for name in ["required", "optional"]
+    ]
+    result = await build_verification_graph(backend).ainvoke(
+        {
+            "baseline": snapshot,
+            "snapshot": snapshot,
+            "original_paths": ["app.py"],
+            "changed_paths": [],
+            "checks": checks,
+            "reports": {},
+            "pending": [],
+            "collected": [],
+            "repairs": 0,
+            "stabilization": 0,
+            "status": "started",
+            "messages": [],
+        },
+        {"recursion_limit": 100},
+    )
+    assert result["status"] == "completed"
+    assert result["reports"]["optional"]["report"]["status"] == "failed"
+    assert backend.finalizations == backend.repairs == 0
