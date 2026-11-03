@@ -348,6 +348,8 @@ export interface Schemas {
   FileScopeTarget: import("./models/FileScopeTarget").FileScopeTarget;
   FileScopeAllow: import("./models/FileScopeAllow").FileScopeAllow;
   AgentWriteScope: import("./models/AgentWriteScope").AgentWriteScope;
+  ChangeTextPage: import("./models/ChangeTextPage").ChangeTextPage;
+  ChangeTextRow: import("./models/ChangeTextRow").ChangeTextRow;
   FileChangePreview: import("./models/FileChangePreview").FileChangePreview;
   GitChangedFile: import("./models/GitChangedFile").GitChangedFile;
   RecordedFileChange: import("./models/RecordedFileChange").RecordedFileChange;

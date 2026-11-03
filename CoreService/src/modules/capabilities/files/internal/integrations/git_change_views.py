@@ -1,9 +1,17 @@
 """Scoped Git changes through private metadata, with no project or index writes."""
 
 import hashlib
+import io
+import tempfile
 from collections.abc import Callable
+from typing import BinaryIO, cast
 
-from zeekagent.domain.change_views import FileChangePreview, GitChangeArea, GitChangedFile
+from zeekagent.domain.change_views import (
+    ChangeSpan,
+    FileChangePreview,
+    GitChangeArea,
+    GitChangedFile,
+)
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.capabilities.files.api.workspace_capture import identity
@@ -23,6 +31,54 @@ DIFF_OPTIONS = [
     "--no-renames",
     "--ignore-submodules=all",
 ]
+OpenComparison = Callable[
+    [FileChangePreview, BinaryIO, BinaryIO, list[ChangeSpan] | None], FileChangePreview
+]
+
+
+def open_patch(
+    stream: BinaryIO,
+    meta: FileChangePreview,
+    open_text: OpenComparison,
+    control: CaptureControl,
+) -> FileChangePreview:
+    """Full native Git context reconstructs both sides with configured repository semantics."""
+    with tempfile.TemporaryFile() as left, tempfile.TemporaryFile() as right:
+        hunk = False
+        last = b""
+        spans: list[ChangeSpan] = []
+        old = new = 0
+        for line in stream:
+            control.check()
+            if line.startswith(b"@@ "):
+                hunk = True
+            elif hunk:
+                kind = line[:1]
+                if kind == b"\\":
+                    for target, signs in ((left, (b"-", b" ")), (right, (b"+", b" "))):
+                        if last in signs and target.tell():
+                            target.seek(-1, 1)
+                            target.truncate()
+                else:
+                    tag = {b" ": "equal", b"-": "delete", b"+": "insert"}.get(kind)
+                    if tag is None:
+                        raise unavailable("Git returned an invalid full-context patch.")
+                    a, c = old, new
+                    if kind == last:
+                        _, a, _, c, _ = spans.pop()
+                    if kind in (b"-", b" "):
+                        left.write(line[1:])
+                        old += 1
+                    if kind in (b"+", b" "):
+                        right.write(line[1:])
+                        new += 1
+                    spans.append((tag, a, old, c, new))
+                    last = kind
+        if not hunk:
+            return meta.model_copy(update={"omitted_reason": "metadata_only"})
+        left.seek(0)
+        right.seek(0)
+        return open_text(meta, cast(BinaryIO, left), cast(BinaryIO, right), spans)
 
 
 def changed() -> ServiceError:
@@ -159,7 +215,12 @@ class GitChangeReader:
         return result
 
     def diff(
-        self, path: str, area: GitChangeArea, revision: str | None, control: CaptureControl
+        self,
+        path: str,
+        area: GitChangeArea,
+        revision: str | None,
+        control: CaptureControl,
+        open_text: OpenComparison | None = None,
     ) -> FileChangePreview:
         target = self.files.target(path)
         if self.repository is None:
@@ -179,7 +240,10 @@ class GitChangeReader:
             )
             if selected is None:
                 raise changed()
-            if area == "untracked":
+            if open_text and area == "untracked":
+                with self.files.regular_file(path, control) as source:
+                    result = open_text(FileChangePreview(path=path), io.BytesIO(), source, None)
+            elif area == "untracked":
                 try:
                     result = self.render(path, b"", self.files.bytes(path, control))
                 except ServiceError as error:
@@ -193,35 +257,46 @@ class GitChangeReader:
                 comparison = (
                     ["--cached", *([view.head] if view.head else [])] if area == "staged" else []
                 )
-                raw = view.run(
-                    [
-                        "diff",
-                        *DIFF_OPTIONS,
-                        "--src-prefix=a/",
-                        "--dst-prefix=b/",
-                        "--unified=3",
-                        *([f"--relative={self.prefix}"] if self.prefix else []),
-                        *comparison,
-                        *self.scope(path),
-                    ],
-                    control,
-                )
+                args = [
+                    "diff",
+                    *DIFF_OPTIONS,
+                    "--src-prefix=a/",
+                    "--dst-prefix=b/",
+                    "--unified=2147483647" if open_text else "--unified=3",
+                    *([f"--relative={self.prefix}"] if self.prefix else []),
+                    *comparison,
+                    *self.scope(path),
+                ]
+                if open_text:
+                    meta = FileChangePreview(
+                        path=path,
+                        binary=selected.binary,
+                        added_lines=selected.added_lines,
+                        deleted_lines=selected.deleted_lines,
+                    )
+                    if selected.binary:
+                        result = meta.model_copy(update={"omitted_reason": "binary"})
+                    else:
+                        with view.output(args, control, None) as output:
+                            result = open_patch(output, meta, open_text, control)
+                else:
+                    raw = view.run(args, control)
+                    content, truncated = preview(raw, 256 * 1024)
+                    result = FileChangePreview(
+                        path=path,
+                        diff=content,
+                        truncated=truncated,
+                        binary=selected.binary,
+                        added_lines=selected.added_lines,
+                        deleted_lines=selected.deleted_lines,
+                        omitted_reason="binary"
+                        if selected.binary
+                        else None
+                        if content
+                        else "metadata_only",
+                    )
                 after = identity(target.lstat()) if target.exists() else None
                 if before != after:
                     raise changed()
-                content, truncated = preview(raw, 256 * 1024)
-                result = FileChangePreview(
-                    path=path,
-                    diff=content,
-                    truncated=truncated,
-                    binary=selected.binary,
-                    added_lines=selected.added_lines,
-                    deleted_lines=selected.deleted_lines,
-                    omitted_reason="binary"
-                    if selected.binary
-                    else None
-                    if content
-                    else "metadata_only",
-                )
         self.files.target(".")
         return result

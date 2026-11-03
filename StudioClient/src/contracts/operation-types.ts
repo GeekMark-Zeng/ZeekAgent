@@ -164,9 +164,9 @@ export interface Operations {
   cancelAgentTask: { path: { "task_id": string }; query: {  }; body: Schemas["AgentTaskCancel"]; response: Schemas["AgentTask"] };
   listSessionContexts: { path: { "session_id": string }; query: { "after_version"?: number; "limit"?: number }; body: never; response: Schemas["ContextHistoryPage"] };
   getWorkspaceGitChanges: { path: { "workspace_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: Schemas["WorkspaceGitChanges"] };
-  getWorkspaceGitDiff: { path: { "workspace_id": string }; query: { "path": string; "area": "staged" | "unstaged" | "untracked" | "conflicted"; "revision"?: (string | null) }; body: never; response: Schemas["FileChangePreview"] };
+  getWorkspaceGitDiff: { path: { "workspace_id": string }; query: { "path": string; "area": "staged" | "unstaged" | "untracked" | "conflicted"; "revision"?: (string | null); "view"?: ("diff" | "full" | "before" | "after" | null); "document_id"?: (string | null); "offset"?: number }; body: never; response: Schemas["FileChangePreview"] };
   getRunChanges: { path: { "run_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: Schemas["RunChanges"] };
-  getRunChangeDiff: { path: { "run_id": string }; query: { "path": string; "revision"?: (string | null); "delivery_message_id"?: (string | null) }; body: never; response: Schemas["FileChangePreview"] };
+  getRunChangeDiff: { path: { "run_id": string }; query: { "path": string; "revision"?: (string | null); "delivery_message_id"?: (string | null); "view"?: ("diff" | "full" | "before" | "after" | null); "document_id"?: (string | null); "offset"?: number }; body: never; response: Schemas["FileChangePreview"] };
   getSessionFileChanges: { path: { "session_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: (Schemas["RunChanges"] | null) };
   streamWorkspaceFileEvents: { path: { "workspace_id": string }; query: {  }; body: never; response: unknown };
   previewProviderScopeMigration: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeTarget"]; response: Schemas["ProviderScopePreview"] };

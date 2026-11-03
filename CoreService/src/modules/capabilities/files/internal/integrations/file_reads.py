@@ -2,8 +2,10 @@
 
 import os
 import stat
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
-from typing import Any
+from typing import Any, BinaryIO
 
 from pathspec import GitIgnoreSpec
 
@@ -63,28 +65,35 @@ class ReadOnlyFiles:
             raise denied("The path exceeds the working copy boundary.")
         return target
 
-    def bytes(self, path: str, control: CaptureControl) -> bytes:
+    @contextmanager
+    def regular_file(self, path: str, control: CaptureControl) -> Iterator[BinaryIO]:
         control.check()
         target = self.target(path)
         prior = target.lstat()
         if not stat.S_ISREG(prior.st_mode):
             raise denied("Only regular files can be read.")
-        if prior.st_size > self.max_file_bytes:
-            raise ServiceError(ErrorCode.CAPACITY_EXCEEDED, "The file exceeds the read limit.", 413)
         flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
         with os.fdopen(os.open(target, flags), "rb") as source:
             if identity(os.fstat(source.fileno()))[:5] != identity(prior)[:5]:
                 raise denied("The file changed before it could be read.")
-            data = source.read(self.max_file_bytes + 1)
+            yield source
             control.check()
-            if (
-                len(data) != prior.st_size
-                or identity(os.fstat(source.fileno()))[:5] != identity(prior)[:5]
-            ):
+            if identity(os.fstat(source.fileno()))[:5] != identity(prior)[:5]:
                 raise denied("The file changed while it was being read.")
         if identity(self.target(path).lstat()) != identity(prior):
             raise denied("The file changed while it was being read.")
-        return data
+
+    def bytes(self, path: str, control: CaptureControl) -> bytes:
+        with self.regular_file(path, control) as source:
+            size = os.fstat(source.fileno()).st_size
+            if size > self.max_file_bytes:
+                raise ServiceError(
+                    ErrorCode.CAPACITY_EXCEEDED, "The file exceeds the read limit.", 413
+                )
+            data = source.read(self.max_file_bytes + 1)
+            if len(data) != size:
+                raise denied("The file changed while it was being read.")
+            return data
 
     def read_file(
         self, path: str, start_line: int, max_lines: int | None, control: CaptureControl

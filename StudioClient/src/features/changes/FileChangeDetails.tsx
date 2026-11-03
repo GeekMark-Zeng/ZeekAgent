@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RequestOptions } from "../../bridge/channel-client";
+import type { Schemas } from "../../contracts/models";
 import { highlightCode, languageForPath } from "../../code-format";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
@@ -9,6 +10,7 @@ import { Button, Glyph } from "../../ui";
 import { DeliveredFilePreview } from "../conversation/DeliveredFilePreview";
 import { usePanelVisible } from "../docking/panel-visibility";
 import { unifiedDiffLines } from "./unified-diff";
+import { ChangeTextViewer } from "./ChangeTextViewer";
 import type { ChangeSource } from "./use-change-overview";
 import "../conversation/execution-delivery.css";
 
@@ -57,6 +59,7 @@ export function FileChangeDetails({
       path: { [source === "git" ? "workspace_id" : "run_id"]: identifier },
       query: {
         path,
+        view: "diff",
         ...(deliveryMessageId
           ? { delivery_message_id: deliveryMessageId }
           : { revision }),
@@ -71,7 +74,6 @@ export function FileChangeDetails({
     observation: unknown;
     error?: string;
   }>();
-  const [lineLimit, setLineLimit] = useState(400);
   const [snapshots, setSnapshots] = useState(false);
   const requested = useRef<{ key: string; observation: unknown }>(undefined);
   useEffect(
@@ -89,7 +91,6 @@ export function FileChangeDetails({
   useEffect(() => {
     if (!visible || !connected || refreshing) return;
     let disposed = false;
-    setLineLimit(400);
     const unchanged =
       requested.current?.key === key &&
       requested.current.observation === observation;
@@ -174,26 +175,32 @@ export function FileChangeDetails({
                 {t("Inspect recorded files")}
               </Button>
             )}
-          {diff ? (
+          {data.page ? (
+            <ChangeTextViewer
+              key={(data.page as Schemas["ChangeTextPage"]).document_id}
+              first={data.page as Schemas["ChangeTextPage"]}
+              operation={operation}
+              options={options}
+              onRefresh={onRefresh}
+            />
+          ) : diff ? (
             <div className="diff-code" data-no-i18n>
-              {lines
-                .slice(0, lineLimit)
-                .map(({ content, kind, number }, index) => (
-                  <div className={`code-line ${kind}`} key={index}>
-                    <span className="line-number">{number ?? ""}</span>
-                    <code
-                      className="hljs"
-                      dangerouslySetInnerHTML={{
-                        __html: highlightCode(
-                          content,
-                          kind === "context"
-                            ? "plaintext"
-                            : languageForPath(path),
-                        ),
-                      }}
-                    />
-                  </div>
-                ))}
+              {lines.map(({ content, kind, number }, index) => (
+                <div className={`code-line ${kind}`} key={index}>
+                  <span className="line-number">{number ?? ""}</span>
+                  <code
+                    className="hljs"
+                    dangerouslySetInnerHTML={{
+                      __html: highlightCode(
+                        content,
+                        kind === "context"
+                          ? "plaintext"
+                          : languageForPath(path),
+                      ),
+                    }}
+                  />
+                </div>
+              ))}
             </div>
           ) : (
             !reason && (
@@ -201,11 +208,6 @@ export function FileChangeDetails({
                 {t("No text preview available.")}
               </p>
             )
-          )}
-          {lines.length > lineLimit && (
-            <Button onClick={() => setLineLimit((value) => value + 400)}>
-              {t("Show more diff lines")}
-            </Button>
           )}
           {!!data.truncated && (
             <p className="change-preview-notice">

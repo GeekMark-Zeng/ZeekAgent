@@ -1,13 +1,19 @@
 """Review confirmed execution effects from immutable receipts, including partial runs."""
 
 import asyncio
+import io
 from typing import Any, cast
 
 from pydantic import JsonValue
 from sqlalchemy import String, exists, func, or_, select
 from sqlalchemy import cast as sql_cast
 
-from zeekagent.domain.change_views import FileChangePreview, RecordedFileChange, RunChanges
+from zeekagent.domain.change_views import (
+    ChangeView,
+    FileChangePreview,
+    RecordedFileChange,
+    RunChanges,
+)
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.runs import Run
@@ -18,12 +24,13 @@ from zeekagent.modules.agent.internal.application.delivery_line_stats import (
 )
 from zeekagent.modules.storage.api.artifact_tables import artifacts
 from zeekagent.modules.storage.api.artifacts import ArtifactService
+from zeekagent.modules.storage.api.change_documents import ChangeDocuments
 from zeekagent.modules.storage.api.change_view_diffs import MAX_INPUT_BYTES, text_preview
 from zeekagent.modules.storage.api.conversation_tables import sessions
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.recorded_file_changes import coalesce_files
 from zeekagent.modules.storage.api.resource_scope import require_session
-from zeekagent.modules.storage.api.run_repository import read_run
+from zeekagent.modules.storage.api.run_repository import read_run, run_row
 from zeekagent.modules.storage.api.run_tables import runs
 
 
@@ -195,7 +202,17 @@ class RunChangeViews:
         path: str,
         revision: str | None,
         delivery_message_id: str | None = None,
+        *,
+        documents: ChangeDocuments | None = None,
+        view: ChangeView | None = None,
+        document_id: str | None = None,
+        offset: int = 0,
     ) -> FileChangePreview:
+        scope = ("task", identifier, path, revision, delivery_message_id)
+        if documents and view and document_id:
+            async with self.database.engine.connect() as connection:
+                await run_row(connection, identifier)
+            return await asyncio.to_thread(documents.read, scope, document_id, view, offset)
         if delivery_message_id is None:
             _, files, _, _, current = await self.recorded(identifier)
             self.check_revision(revision, current)
@@ -234,7 +251,7 @@ class RunChangeViews:
                     result.omitted_reason = "snapshot_unavailable"
                     return result
                 total += meta.byte_length
-                if total > MAX_INPUT_BYTES:
+                if not view and total > MAX_INPUT_BYTES:
                     result.omitted_reason = "size_limit"
                     return result
                 _, data = await self.artifacts.content(artifact_id)
@@ -242,6 +259,15 @@ class RunChangeViews:
             except (ServiceError, OSError):
                 result.omitted_reason = "snapshot_unavailable"
                 return result
+        if documents and view:
+            return await asyncio.to_thread(
+                documents.open,
+                scope,
+                view,
+                result,
+                io.BytesIO(contents[0]),
+                io.BytesIO(contents[1]),
+            )
         rendered = await asyncio.to_thread(text_preview, path, contents[0], contents[1])
         return rendered.model_copy(
             update={

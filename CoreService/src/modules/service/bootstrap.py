@@ -138,6 +138,7 @@ from zeekagent.modules.service.internal.application.workspace_import import Work
 from zeekagent.modules.service.internal.runtime.dispatcher import RunDispatcher
 from zeekagent.modules.service.internal.runtime.job_dispatcher import JobDispatcher, JobHandler
 from zeekagent.modules.storage.api.artifacts import ArtifactService
+from zeekagent.modules.storage.api.change_documents import ChangeDocuments
 from zeekagent.modules.storage.api.connections import Connections
 from zeekagent.modules.storage.api.event_log import EventLog
 from zeekagent.modules.storage.api.jobs import JobService
@@ -176,6 +177,7 @@ def create_app(
             )
             await app.state.settings_service.recover()
             app.state.artifacts = ArtifactService(connections.business, settings)
+            app.state.change_documents = ChangeDocuments()
             assert connections.store is not None
             app.state.memories = MemoryService(connections.business, connections.store)
             await app.state.memories.initialize()
@@ -566,6 +568,8 @@ def create_app(
             app.state.session_activity.signal = signal_session_stop
             yield
         finally:
+            if hasattr(app.state, "change_documents"):
+                await asyncio.to_thread(app.state.change_documents.close)
             try:
                 if dispatcher is not None:
                     await dispatcher.stop()

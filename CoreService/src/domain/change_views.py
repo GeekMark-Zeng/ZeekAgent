@@ -21,6 +21,27 @@ ChangeOmission = Literal[
     "conflict",
 ]
 LineCount = Annotated[int, Field(ge=0)]
+ChangeView = Literal["diff", "full", "before", "after"]
+RowKind = Literal["normal", "added", "removed", "context"]
+ChangeSpan = tuple[str, int, int, int, int]
+
+
+class ChangeTextRow(StrictModel):
+    number: LineCount | None
+    content: str
+    kind: RowKind
+    continuation: bool = False
+    no_newline: bool = False
+
+
+class ChangeTextPage(StrictModel):
+    document_id: str
+    view: ChangeView
+    offset: LineCount
+    total_rows: LineCount
+    page_size: LineCount
+    rows: list[ChangeTextRow]
+    comparison_status: Literal["ready", "pending", "unavailable"]
 
 
 class GitChangedFile(StrictModel):
@@ -73,6 +94,7 @@ class RunChanges(StrictModel):
 
 class FileChangePreview(StrictModel):
     path: str
+    page: ChangeTextPage | None = None
     diff: str = ""
     added_lines: LineCount | None = None
     deleted_lines: LineCount | None = None

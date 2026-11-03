@@ -228,6 +228,53 @@
 .change-details > .button {
   margin: 12px 16px;
 }
+.change-view-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.change-view-options button {
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 3px 8px;
+  border-radius: var(--ui-radius);
+  font: inherit;
+  font-size: calc(11rem / 14);
+  color: var(--muted);
+}
+.change-view-options button:hover,
+.change-view-options button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--surface);
+}
+.change-view-options button[aria-pressed="true"] {
+  border-color: var(--line);
+}
+.change-details .change-text-window {
+  padding: 0;
+  overflow-anchor: none;
+}
+.change-text-spacer {
+  position: relative;
+}
+.change-text-rows {
+  position: absolute;
+  left: 0;
+  min-width: 100%;
+}
+.change-text-window .code-line {
+  min-height: 0;
+}
+.change-text-window .placeholder {
+  opacity: 0.4;
+}
+.change-eof {
+  color: var(--faint);
+  align-self: center;
+  padding-inline: 4px;
+}
 .changes-panel-empty {
   display: flex;
   flex-direction: column;

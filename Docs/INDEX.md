@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-03
+reviewed: 2026-11-04
 ---
 
 # Current Documentation Catalog
@@ -87,7 +87,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-03 | 9524f43fb16a |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-10-31 | 2eda8aceeabc |
-| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-11-03 | 3e5e9baa7173 |
+| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-11-04 | 5a99fe072c78 |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-10-31 | f66899e00374 |
 
 ## overview
@@ -110,17 +110,17 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-10-28 | 6b8baf62709d |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 4f40ccf866d9 |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 8d76282b17ce |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-10-28 | ffb45dbf05fe |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 1e0c891c3740 |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 9eb9b209812a |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-03 | 71836d1c61ee |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-03 | bfacbb1c1978 |
 
 ## verification
 

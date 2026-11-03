@@ -12,6 +12,7 @@ from configparser import Error as ConfigError
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO, cast
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import validate_snapshot_path
@@ -100,6 +101,16 @@ class GitReadView:
     branch: str = "HEAD"
 
     def run(self, args: list[str], control: CaptureControl) -> bytes:
+        with self.output(args, control, MAX_OUTPUT_BYTES) as output:
+            return output.read(MAX_OUTPUT_BYTES + 1)
+
+    @contextmanager
+    def output(
+        self,
+        args: list[str],
+        control: CaptureControl,
+        maximum: int | None,
+    ) -> Iterator[BinaryIO]:
         control.check()
         with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
             process = subprocess.Popen(
@@ -115,9 +126,8 @@ class GitReadView:
                 while process.poll() is None:
                     control.check()
                     if (
-                        os.fstat(output.fileno()).st_size > MAX_OUTPUT_BYTES
-                        or os.fstat(errors.fileno()).st_size > 65536
-                    ):
+                        maximum is not None and os.fstat(output.fileno()).st_size > maximum
+                    ) or os.fstat(errors.fileno()).st_size > 65536:
                         raise ServiceError(
                             ErrorCode.CAPACITY_EXCEEDED,
                             "Git output exceeded its limit; narrow the path.",
@@ -126,9 +136,8 @@ class GitReadView:
                     control.stop.wait(0.02)
                 control.check()
                 if (
-                    os.fstat(output.fileno()).st_size > MAX_OUTPUT_BYTES
-                    or os.fstat(errors.fileno()).st_size > 65536
-                ):
+                    maximum is not None and os.fstat(output.fileno()).st_size > maximum
+                ) or os.fstat(errors.fileno()).st_size > 65536:
                     raise ServiceError(
                         ErrorCode.CAPACITY_EXCEEDED,
                         "Git output exceeded its limit; narrow the path.",
@@ -137,7 +146,7 @@ class GitReadView:
                 if process.returncode:
                     raise unavailable("Git could not read this local index or object history.")
                 output.seek(0)
-                return output.read(MAX_OUTPUT_BYTES + 1)
+                yield cast(BinaryIO, output)
             finally:
                 if process.poll() is None:
                     process.kill()

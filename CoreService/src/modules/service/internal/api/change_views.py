@@ -5,11 +5,13 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request, Response
 
 from zeekagent.domain.change_views import (
+    ChangeView,
     FileChangePreview,
     GitChangeArea,
     RunChanges,
     WorkspaceGitChanges,
 )
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import Digest
 from zeekagent.domain.file_tools import FilePath
 from zeekagent.modules.agent.api.run_change_views import RunChangeViews
@@ -20,6 +22,16 @@ from zeekagent.modules.service.internal.application.workspace_change_views impor
 router = APIRouter(prefix="/api/v1", tags=["Changes"])
 Limit = Annotated[int, Query(ge=1, le=200)]
 Offset = Annotated[int, Query(ge=0)]
+DocumentId = Annotated[str, Query(pattern="^[0-9a-f]{32}$")]
+
+
+def check_page(view: ChangeView | None, token: str | None, offset: int) -> None:
+    if (token and not view) or (offset and not token):
+        raise ServiceError(
+            ErrorCode.INVALID_REQUEST,
+            "Use a view and its document_id to request further rows.",
+            422,
+        )
 
 
 @router.get(
@@ -51,8 +63,9 @@ async def git_changes(
     summary="Preview one current Git file change",
     description="Use a relative path and area returned by getWorkspaceGitChanges, for example "
     "path=src/app.ts and area=unstaged. Optional revision binds the index, HEAD and path listing; "
-    "working file bytes remain a live read. Preview is bounded and never stages "
-    "or applies changes.",
+    "the first read captures working file bytes. Set view=diff, full, before or after for an "
+    "indexed comparison. Pass its document_id and offset for subsequent rows of the same "
+    "capture. The legacy inline preview remains bounded.",
 )
 async def git_diff(
     workspace_id: str,
@@ -61,10 +74,21 @@ async def git_diff(
     request: Request,
     response: Response,
     revision: Digest | None = None,
+    view: ChangeView | None = None,
+    document_id: DocumentId | None = None,
+    offset: Offset = 0,
 ) -> FileChangePreview:
+    check_page(view, document_id, offset)
     response.headers["Cache-Control"] = "no-store"
     return await WorkspaceChangeViews(request.app.state.connections.business).diff(
-        workspace_id, path, area, revision
+        workspace_id,
+        path,
+        area,
+        revision,
+        documents=request.app.state.change_documents,
+        view=view,
+        document_id=document_id,
+        offset=offset,
     )
 
 
@@ -119,8 +143,9 @@ async def session_file_changes(
     operation_id="getRunChangeDiff",
     summary="Preview a task file from recorded before and after snapshots",
     description="Use a path from getRunChanges, for example path=src/app.ts. Later manual edits "
-    "and Git commits do not change this preview. Missing bytes, binary files, large comparisons "
-    "and intervening edits are explicit omissions, never substituted with current workspace data. "
+    "and Git commits do not change this preview. Set view=diff, full, before or after, then pass "
+    "its document_id and offset to read further rows. Binary, missing and discontinuous "
+    "snapshots are explicit omissions. "
     "Use delivery_message_id instead of revision to open a file from a specific "
     "confirmed delivery.",
 )
@@ -131,8 +156,19 @@ async def run_diff(
     response: Response,
     revision: Digest | None = None,
     delivery_message_id: Annotated[str, Query(min_length=1, max_length=200)] | None = None,
+    view: ChangeView | None = None,
+    document_id: DocumentId | None = None,
+    offset: Offset = 0,
 ) -> FileChangePreview:
+    check_page(view, document_id, offset)
     response.headers["Cache-Control"] = "no-store"
     return await RunChangeViews(request.app.state.artifacts).diff(
-        run_id, path, revision, delivery_message_id
+        run_id,
+        path,
+        revision,
+        delivery_message_id,
+        documents=request.app.state.change_documents,
+        view=view,
+        document_id=document_id,
+        offset=offset,
     )

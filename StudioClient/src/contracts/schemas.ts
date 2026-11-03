@@ -7,4 +7,5 @@ import part5 from "./schemas-5.json";
 import part6 from "./schemas-6.json";
 import part7 from "./schemas-7.json";
 import part8 from "./schemas-8.json";
-export const schemas: Record<string, unknown> = Object.assign({}, part0, part1, part2, part3, part4, part5, part6, part7, part8);
+import part9 from "./schemas-9.json";
+export const schemas: Record<string, unknown> = Object.assign({}, part0, part1, part2, part3, part4, part5, part6, part7, part8, part9);

@@ -4,7 +4,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar, cast
 
-from zeekagent.domain.change_views import FileChangePreview, GitChangeArea, WorkspaceGitChanges
+from zeekagent.domain.change_views import (
+    ChangeView,
+    FileChangePreview,
+    GitChangeArea,
+    WorkspaceGitChanges,
+)
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
@@ -12,6 +17,7 @@ from zeekagent.modules.capabilities.files.api.git_change_views import GitChangeR
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
 from zeekagent.modules.capabilities.files.api.workspace_locations import directory_status
 from zeekagent.modules.execution.api.working_copies import owned_thread
+from zeekagent.modules.storage.api.change_documents import ChangeDocuments
 from zeekagent.modules.storage.api.change_view_diffs import text_preview
 from zeekagent.modules.storage.api.resource_scope import require_workspace
 from zeekagent.modules.storage.api.transactions import Database
@@ -84,8 +90,31 @@ class WorkspaceChangeViews:
         return result
 
     async def diff(
-        self, identifier: str, path: str, area: GitChangeArea, revision: str | None
+        self,
+        identifier: str,
+        path: str,
+        area: GitChangeArea,
+        revision: str | None,
+        *,
+        documents: ChangeDocuments | None = None,
+        view: ChangeView | None = None,
+        document_id: str | None = None,
+        offset: int = 0,
     ) -> FileChangePreview:
-        return await self.read(
-            identifier, lambda reader, control: reader.diff(path, area, revision, control)
-        )
+        def capture(reader: GitChangeReader, control: CaptureControl) -> FileChangePreview:
+            scope = ("git", identifier, str(reader.files.root_identity), path, area, revision)
+            if view and documents:
+                if document_id:
+                    return documents.read(scope, document_id, view, offset)
+                return reader.diff(
+                    path,
+                    area,
+                    revision,
+                    control,
+                    lambda meta, left, right, spans: documents.open(
+                        scope, view, meta, left, right, spans
+                    ),
+                )
+            return reader.diff(path, area, revision, control)
+
+        return await self.read(identifier, capture)

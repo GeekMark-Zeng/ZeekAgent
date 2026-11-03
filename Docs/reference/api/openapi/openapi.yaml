@@ -1022,6 +1022,10 @@ components:
       $ref: ./schemas/agent-scopes.yaml#/FileScopeAllow
     AgentWriteScope:
       $ref: ./schemas/agent-scopes.yaml#/AgentWriteScope
+    ChangeTextPage:
+      $ref: schemas/change-views.yaml#/ChangeTextPage
+    ChangeTextRow:
+      $ref: schemas/change-views.yaml#/ChangeTextRow
     FileChangePreview:
       $ref: ./schemas/change-views.yaml#/FileChangePreview
     GitChangedFile:

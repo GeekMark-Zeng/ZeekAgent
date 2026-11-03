@@ -29,6 +29,59 @@ async def register(client, root):
     return response.json()["id"]
 
 
+async def test_scrolling_a_large_git_change_keeps_the_original_file_version(client, tmp_path):
+    root = tmp_path / "project"
+    root.mkdir()
+    init_git(root)
+    path = root / "large.txt"
+    path.write_bytes((b"x" * 210 + b"\n") * 21000 + b"original tail\n")
+    other = root / "other.txt"
+    other.write_text("other")
+    identifier = await register(client, root)
+    url = f"/api/v1/workspaces/{identifier}/git-diff"
+    query = {"path": path.name, "area": "untracked", "view": "diff"}
+    first = await client.get(url, params=query)
+    assert first.status_code == 200, first.text
+    page = first.json()["page"]
+    assert page["total_rows"] == 21001
+    assert 0 < len(page["rows"]) < 400
+    path.write_bytes(b"live replacement\n")
+    pinned = {**query, "document_id": page["document_id"]}
+    tail = await client.get(url, params={**pinned, "offset": 21000})
+    assert tail.json()["page"]["rows"][0]["content"] == "original tail"
+    assert (await client.get(url, params={**pinned, "path": other.name})).status_code == 409
+    fresh = await client.get(url, params=query)
+    assert fresh.json()["page"]["rows"][0]["content"] == "live replacement"
+
+
+async def test_task_full_file_views_preserve_unchanged_lines_and_long_line_tail(
+    app, client, tmp_path
+):
+    _, session, run_id = await task(app, client, tmp_path)
+    common = b"unchanged\n" * 150
+    before = await saved_file(client, session, common + b"old\n", "before")
+    after = await saved_file(client, session, common + b"z" * 9000 + b"<tail>\n", "after")
+    await record_effect(app, session, run_id, "operation_edit", before, after)
+    url = f"/api/v1/runs/{run_id}/change-diff"
+    first = await client.get(url, params={"path": "game.js", "view": "diff"})
+    assert first.status_code == 200, first.text
+    page = first.json()["page"]
+    assert page["total_rows"] < 150
+    pinned = {"path": "game.js", "document_id": page["document_id"]}
+    left = await client.get(url, params={**pinned, "view": "before", "offset": 149})
+    assert [row["content"] for row in left.json()["page"]["rows"]] == ["unchanged", "old"]
+    right = await client.get(url, params={**pinned, "view": "after", "offset": 150})
+    rows = right.json()["page"]["rows"]
+    assert "".join(row["content"] for row in rows) == "z" * 9000 + "<tail>"
+    assert all(row["number"] == 151 for row in rows)
+    full = await client.get(url, params={**pinned, "view": "full", "offset": 149})
+    assert [row["kind"] for row in full.json()["page"]["rows"][:3]] == [
+        "normal",
+        "removed",
+        "added",
+    ]
+
+
 async def test_git_view_separates_index_worktree_and_untracked_without_writing(client, tmp_path):
     root = tmp_path / "project"
     root.mkdir()
@@ -61,6 +114,14 @@ async def test_git_view_separates_index_worktree_and_untracked_without_writing(c
         assert_design_schema("FileChangePreview", preview.json())
         assert f"-{removed}\n" in preview.json()["diff"]
         assert f"+{added}\n" in preview.json()["diff"]
+        indexed = await client.get(
+            f"/api/v1/workspaces/{identifier}/git-diff",
+            params={"path": "game.js", "area": area, "view": "full"},
+        )
+        assert [(r["kind"], r["content"]) for r in indexed.json()["page"]["rows"]] == [
+            ("removed", removed),
+            ("added", added),
+        ]
     added = await client.get(
         f"/api/v1/workspaces/{identifier}/git-diff",
         params={"path": "new file.txt", "area": "untracked"},

@@ -1,0 +1,3 @@
+{
+"ProviderScopeMigrationResult":{"properties":{"provider":{"$ref":"#/components/schemas/Provider"},"previous_provider_id":{"type":"string","title":"Previous Provider Id"},"updated_session_ids":{"items":{"type":"string"},"type":"array","title":"Updated Session Ids"},"copied_credential_ids":{"items":{"type":"string"},"type":"array","title":"Copied Credential Ids"}},"additionalProperties":false,"type":"object","required":["provider","previous_provider_id"],"title":"ProviderScopeMigrationResult"}
+}

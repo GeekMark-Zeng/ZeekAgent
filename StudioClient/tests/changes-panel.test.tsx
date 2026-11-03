@@ -41,6 +41,51 @@ const gitFiles = [
 ];
 const response = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("reaches the last diff row by scrolling without mounting the entire file", async () => {
+  const previous = bridge.request.getMockImplementation()!;
+  bridge.request.mockImplementation(async (operation, options) => {
+    if (operation !== "getWorkspaceGitDiff")
+      return previous(operation, options);
+    const offset = options.query.offset ?? 0;
+    const total = 12000;
+    return response({
+      path: options.query.path,
+      page: {
+        document_id: "original",
+        view: options.query.view,
+        offset,
+        total_rows: total,
+        comparison_status: "ready",
+        page_size: 64,
+        rows: Array.from(
+          { length: Math.min(64, total - offset) },
+          (_, index) => ({
+            number: offset + index + 1,
+            kind: "added",
+            content: "Line " + (offset + index + 1),
+          }),
+        ),
+      },
+    });
+  });
+  setup();
+  const viewport = await screen.findByRole("region", { name: "File contents" });
+  const contents = () =>
+    Array.from(viewport.querySelectorAll("code"), (node) => node.textContent);
+  await waitFor(() => expect(contents()).toContain("Line 1"));
+  fireEvent.keyDown(viewport, { key: "End" });
+  await waitFor(() => expect(contents()).toContain("Line 12000"));
+  expect(viewport.querySelectorAll("code").length).toBeLessThan(100);
+  expect(screen.queryByText("Show more diff lines")).toBeNull();
+  expect(
+    bridge.request.mock.calls
+      .filter(
+        ([op, opts]) => op === "getWorkspaceGitDiff" && opts.query.offset > 0,
+      )
+      .every(([, opts]) => opts.query.document_id === "original"),
+  ).toBe(true);
+});
+
 beforeEach(() => {
   bridge.subscribe.mockImplementation((_scope, callback) => {
     queueMicrotask(() =>
@@ -213,7 +258,7 @@ it("reveals the exact delivered file again after its directory was collapsed", a
     "getRunChangeDiff",
     expect.objectContaining({
       path: { run_id: "older-run" },
-      query: { path, delivery_message_id: "old-answer" },
+      query: { path, view: "diff", delivery_message_id: "old-answer" },
     }),
   );
   expect(
