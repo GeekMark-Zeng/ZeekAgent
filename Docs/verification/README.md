@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-03
+reviewed: 2026-11-04
 ---
 
 # 当前验证方法与验收要求
@@ -60,7 +60,7 @@ Token 消耗作为成本与延迟评价的独立指标：在结果质量、必�
 
 真实对照使用两个新目录中的相同初始字节和相同缺陷，固定模型、运行配置及验收标准，提示词除目录名外保持一致。路径澄清、人工补修、环境差异、旧代码引用与失败样本必须单列；不热更新正在运行的样本。先比较有针对性的短任务，确认收益后再做完整复杂交付，并通过重复样本观察稳定性。只跑过一对时仅报告观察，不给出具有统计意义的普遍提速结论。
 
-Goal 与普通策略使用逐字相同的用户正文和独立项目根目录，分别评价外部产物与首次自主交付。首对开发样本已完成，反序与修复样本尚未执行。[同提示词交付质量对照方案](goal-standard-quality-comparison.md) · [P1 实测记录](../archive/verification/core-service/tide-rescue-p1-2026-11-03.md)
+Goal 与普通策略使用逐字相同的用户正文和独立项目根目录，分别评价外部产物与首次自主交付。开发样本已完成两对，第二对反转了运行顺序。修复题 P3、P4 尚未执行。[同提示词交付质量对照方案](goal-standard-quality-comparison.md) · [P1 实测](../archive/verification/core-service/tide-rescue-p1-2026-11-03.md) · [P2 实测、截图与成本](../archive/verification/core-service/tide-rescue-p2-2026-11-04.md)
 
 ## 真实 Coding 场景
 

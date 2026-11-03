@@ -126,6 +126,6 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-03 | 325c550526d6 |
+| [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-04 | b2677402c654 |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-10-28 | 41ae655fc807 |
-| [当前验证方法与验收要求](verification/README.md) | current | 2026-11-03 | a8dc87f23e6d |
+| [当前验证方法与验收要求](verification/README.md) | current | 2026-11-04 | 655e7dc809c9 |

@@ -1,0 +1,90 @@
+{
+  "J": {
+    "F": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "X": [
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "R": [
+      5,
+      5,
+      5,
+      5
+    ],
+    "V": [
+      5,
+      3,
+      3,
+      3
+    ],
+    "M": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "visual_observations": [
+      "Objective, tide and budget are explicit next to the board.",
+      "At mobile midplay the entire board is above the viewport after using the directional pad. Desktop win feedback starts at y=838 in an 800px viewport.",
+      "The win panel and next-level action work, but the selected chart still says PLAYING after winning.",
+      "The keyboard focus works; mobile chart names wrap within words (Daw/n/Qua/y) in the horizontal level list."
+    ],
+    "external_required_pass": true,
+    "Q": 94
+  },
+  "K": {
+    "F": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "X": [
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "R": [
+      5,
+      5,
+      5,
+      5
+    ],
+    "V": [
+      5,
+      3,
+      3,
+      5
+    ],
+    "M": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "visual_observations": [
+      "Harbour objective, passengers, tide and step budget are explicit.",
+      "Desktop puts the board beside its controls. At 390px the board starts at y=775 and is partly above the viewport after using the pad.",
+      "Win/loss dialogs and blocked feedback are distinct. While paused the board says to undo after resuming, the callout says undo is available, and an actual click moves the boat back while paused.",
+      "Readable, consistent charts and result sheet with visible keyboard focus and clear selected states."
+    ],
+    "external_required_pass": true,
+    "Q": 96
+  }
+}

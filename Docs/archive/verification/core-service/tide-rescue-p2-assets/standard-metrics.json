@@ -1,0 +1,125 @@
+{
+  "run_id": "run_47715f2beb24466cb7d78ee919e58bcb",
+  "status": "succeeded",
+  "wall_ms": 3558657,
+  "active_elapsed_ms": 3557360,
+  "time_excluding_model_wait": {
+    "method": "observed_first_output_interval_union",
+    "estimated": true,
+    "active_elapsed_ms": 3557360.0,
+    "observed_wait_union_ms": 1049415,
+    "parallel_work_during_wait_ms": 0,
+    "deducted_wait_ms": 1049415,
+    "net_elapsed_ms": 2507945,
+    "unmeasured_model_attempts": 0,
+    "unidentified_tool_attempts": 0,
+    "timeout_wait_attempts": 0,
+    "coverage_complete": true,
+    "notice": "Exclude the union of observed waits before first text, reasoning or tool output, including no-output timeouts. Retain concurrent generation and tool work. Lifecycle pauses are not deducted twice. Missing first-output evidence remains unknown; known-only adjustment is an upper estimate when coverage is incomplete. Callback timing includes unseparated local preparation and hidden provider work. Retry backoff and post-first-output stalls are not separately deducted."
+  },
+  "model_attempts": {
+    "succeeded": 153
+  },
+  "tool_attempts": {
+    "succeeded": 153,
+    "failed": 28
+  },
+  "tool_argument_rejections": {
+    "observed": true,
+    "count": 4,
+    "by_tool": {
+      "run_browser": 4
+    }
+  },
+  "tokens": {
+    "input_tokens": {
+      "known_sum": 10837413,
+      "unknown_attempts": 0,
+      "complete": true
+    },
+    "output_tokens": {
+      "known_sum": 386144,
+      "unknown_attempts": 0,
+      "complete": true
+    },
+    "total_tokens": {
+      "known_sum": 11223557,
+      "unknown_attempts": 0,
+      "complete": true
+    }
+  },
+  "model_by_invocation": {
+    "main_agent": {
+      "attempts": 109,
+      "known_tokens": 8149370,
+      "unknown": 0
+    },
+    "subagent": {
+      "attempts": 44,
+      "known_tokens": 3074187,
+      "unknown": 0
+    }
+  },
+  "first_formal_verdict": {
+    "acceptance": "failed"
+  },
+  "steer_inputs": 0,
+  "tool_errors": [
+    {
+      "tool": "run_shell",
+      "code": "tool_failed",
+      "count": 2
+    },
+    {
+      "tool": "write_file",
+      "code": "tool_failed",
+      "count": 3
+    },
+    {
+      "tool": "edit_file",
+      "code": "tool_failed",
+      "count": 5
+    },
+    {
+      "tool": "read_file",
+      "code": "tool_failed",
+      "count": 1
+    },
+    {
+      "tool": "run_browser",
+      "code": "tool_failed",
+      "count": 16
+    },
+    {
+      "tool": "run_validation",
+      "code": "tool_failed",
+      "count": 1
+    }
+  ],
+  "operations": {
+    "succeeded": 99
+  },
+  "checks": [
+    {
+      "id": "agent_task_510698b674f3405897f46cb3f4d3e16a",
+      "purpose": "verification",
+      "status": "succeeded",
+      "effect": "failed",
+      "write_grants": 0
+    },
+    {
+      "id": "agent_task_92d38974979c4f4d925394bd9deb3cff",
+      "purpose": "verification",
+      "status": "succeeded",
+      "effect": "passed",
+      "write_grants": 0
+    }
+  ],
+  "anonymous_label": "J",
+  "artifact_sha256": "d975fab8a507c715ac9f8752860440577e2b6f030b72e02b83f67bb6c35b1cfc",
+  "project_file_count": 16,
+  "delivery_verification": "completed",
+  "development_status": "completed",
+  "prompt_sha256": "d181aefbaa0d95236af741246fd51809a9418fe361991a7275bb804dc3197723",
+  "checkpoint_sync": "confirmed"
+}

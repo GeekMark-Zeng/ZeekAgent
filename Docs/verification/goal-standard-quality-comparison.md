@@ -1,11 +1,11 @@
 ---
 status: planned
-reviewed: 2026-11-03
+reviewed: 2026-11-04
 ---
 
 # Goal 与普通策略的同提示词交付质量对照方案
 
-这次要回答两个问题。面对相同任务，哪种策略能让用户第一次拿到更完整、可靠、好用的产物？当两份产物质量相当时，各花了多少时间和 Token？以下分值和样本数在运行前确定。P1 已完成，P2–P4 尚未执行。[P1 实测记录与截图](../archive/verification/core-service/tide-rescue-p1-2026-11-03.md)
+这次要回答两个问题。面对相同任务，哪种策略能让用户第一次拿到更完整、可靠、好用的产物？当两份产物质量相当时，各花了多少时间和 Token？以下分值和样本数在运行前确定。开发题 P1、P2 已完成，修复题 P3、P4 尚未执行。[P1 实测记录](../archive/verification/core-service/tide-rescue-p1-2026-11-03.md) · [P2 反序实测与截图](../archive/verification/core-service/tide-rescue-p2-2026-11-04.md)
 
 ## 上一轮暴露的差距
 
