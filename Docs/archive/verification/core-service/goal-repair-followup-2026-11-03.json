@@ -1,0 +1,94 @@
+{
+  "format": "zeek.goal-acceptance/1",
+  "case": "goal_repair_assisted_followup",
+  "run_id": "run_42d329f80f7f4657bc54840b8a85d1e3",
+  "session_id": "session_d5d51a300e524ec5aa84711bb1e081c5",
+  "development_id": "development_a822ed1303264f008dbdab1a21d3a5ee",
+  "target_directory": "goal-policy-goal-fix-20261103",
+  "runtime_source_hash": "612e65cf72f8723d5b85416224eeea0d0c53c2d1221291c3a3797109695222fc",
+  "status": "succeeded",
+  "development_status": "completed",
+  "verification_policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "goal",
+    "revision": 1
+  },
+  "created_at": "2026-11-03T07:55:54.897715Z",
+  "updated_at": "2026-11-03T08:12:57.445277Z",
+  "attempt_counts": {
+    "graph_succeeded": 3,
+    "model_succeeded": 52,
+    "tool_succeeded": 54,
+    "tool_failed": 9
+  },
+  "known_usage": {
+    "input_tokens": 2399106,
+    "output_tokens": 67903,
+    "total_tokens": 2467009
+  },
+  "unknown_usage_records": 0,
+  "time_excluding_model_wait": {
+    "method": "observed_first_output_interval_union",
+    "estimated": true,
+    "active_elapsed_ms": 1022266.0,
+    "observed_wait_union_ms": 330178,
+    "parallel_work_during_wait_ms": 0,
+    "deducted_wait_ms": 330178,
+    "net_elapsed_ms": 692088,
+    "unmeasured_model_attempts": 0,
+    "unidentified_tool_attempts": 0,
+    "timeout_wait_attempts": 0,
+    "coverage_complete": true,
+    "notice": "Exclude the union of observed waits before first text, reasoning or tool output, including no-output timeouts. Retain concurrent generation and tool work. Lifecycle pauses are not deducted twice. Missing first-output evidence remains unknown; known-only adjustment is an upper estimate when coverage is incomplete. Callback timing includes unseparated local preparation and hidden provider work. Retry backoff and post-first-output stalls are not separately deducted."
+  },
+  "independent_reviews": [
+    {
+      "task_id": "agent_task_256412d1109946f0a221fc591fa2f7d1",
+      "execution_status": "succeeded",
+      "verdict": "passed",
+      "acceptance_items": 4,
+      "read_paths": [
+        {
+          "kind": "subtree",
+          "path": "goal-policy-goal-fix-20261103"
+        }
+      ],
+      "writable_paths": []
+    },
+    {
+      "task_id": "agent_task_9f7ab6cb391c4addb3336c4d004a094c",
+      "execution_status": "succeeded",
+      "verdict": "passed",
+      "acceptance_items": 4,
+      "read_paths": [
+        {
+          "kind": "subtree",
+          "path": "goal-policy-goal-fix-20261103"
+        }
+      ],
+      "writable_paths": []
+    }
+  ],
+  "continuation_audit": {
+    "same_development": true,
+    "original_operation_count": 24,
+    "original_operations_preserved": true,
+    "changed_effect_paths": [
+      "goal-policy-goal-fix-20261103/app.js",
+      "goal-policy-goal-fix-20261103/core.js",
+      "goal-policy-goal-fix-20261103/tests/core.test.cjs"
+    ],
+    "repeated_baseline_file_effects": [],
+    "file_effect_count": 4
+  },
+  "limitations": [
+    "This followup supplied an observed counterexample; it is not blind defect discovery."
+  ],
+  "external_test_result": {
+    "canonical_passed": 17,
+    "original_hidden_behavior_passed": 4,
+    "additional_interleaving_passed": 1,
+    "computer_use_render_verified": true
+  },
+  "independent_review_starts_across_target": 3
+}

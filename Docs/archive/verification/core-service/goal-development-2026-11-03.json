@@ -76,6 +76,8 @@
     "baseline_id_status_action_digest_preserved": true,
     "new_operation_count": 25,
     "repeated_baseline_file_effects": [],
-    "immediate_resume_file_hashes_preserved": 7
+    "immediate_resume_file_hashes_preserved": 7,
+    "baseline_file_effects": 10,
+    "later_file_effects": 10
   }
 }
