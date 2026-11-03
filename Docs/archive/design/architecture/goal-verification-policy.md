@@ -1,5 +1,5 @@
 ---
-status: planned
+status: historical
 reviewed: 2026-11-03
 ---
 
@@ -7,7 +7,7 @@ reviewed: 2026-11-03
 
 ## 1. 状态、目标与建议
 
-本文是已确认并在实施中的方案，依据提交 `1240db2` 的源码及指定会话的只读运行记录制定。以下设计并非全部已经成为现行能力，已完成部分和待验范围见[实施记录](../../archive/verification/core-service/goal-policy-2026-11-03.md)。产品继续使用唯一的 `create_zeek_agent` 执行体系；Goal 是这个体系中的任务验证策略，不恢复 Build／UltraBuild 的双模式实现，也不新增一套智能体编排引擎。
+本文归档已确认并实施的原方案，保留提交 `1240db2` 时的调查与改造步骤；以下的“拟新增”等表述属于制定时点。现行行为以[任务验证策略](../../../implementation/core-service/goal-verification.md)为准，真实任务包含未达成 Goal 和首次验收漏检等负面结果，详见[实施记录](../../verification/core-service/goal-policy-2026-11-03.md)。产品继续使用唯一的 `create_zeek_agent` 执行体系；Goal 是这个体系中的任务验证策略，不恢复 Build／UltraBuild 的双模式实现，也不新增一套智能体编排引擎。
 
 用户希望通过命令开启 Goal，在输入框的权限控制旁显示 Goal 标识，悬停出现关闭按钮；开启后持续进行独立验证与修复，检查更严格。普通任务最多两次独立子智能体验证，最后一次反馈处理后由主智能体自验收尾。
 
@@ -22,7 +22,7 @@ reviewed: 2026-11-03
 
 ## 2. 指定会话的事实复盘
 
-会话 `session_be56fd7f1dcb41bbad3964979c62ecbc` 包含两个不同 Run，不能合并称为一次连续开发。时间均按北京时间展示；下面的运行记录与[历史实测](../../archive/verification/studio-client/chromium-real-task-2026-11-02.md)核对一致。
+会话 `session_be56fd7f1dcb41bbad3964979c62ecbc` 包含两个不同 Run，不能合并称为一次连续开发。时间均按北京时间展示；下面的运行记录与[历史实测](../../verification/studio-client/chromium-real-task-2026-11-02.md)核对一致。
 
 | 项目 | 原开发任务 | 后续只读独立复核 |
 |---|---|---|
@@ -67,11 +67,11 @@ reviewed: 2026-11-03
 
 因此，“审查越多越可能发现新问题”解释了部分现象，但不足以解释这次成本。方案必须同时减少审查范围漂移、证据丢失、验证脚本重写和技术性失败扩散。
 
-父子执行视图不一致还在另一个只读实测 `run_60e42a59674a48c9b9379fc643a0781e` 中出现，证据见[统一标签实测记录](../../archive/verification/studio-client/unified-browser-tabs-2026-11-03.md)。它属于不同会话，只用来补充共用验证路径的改造需求，不混入本节耗时或用量统计。
+父子执行视图不一致还在另一个只读实测 `run_60e42a59674a48c9b9379fc643a0781e` 中出现，证据见[统一标签实测记录](../../verification/studio-client/unified-browser-tabs-2026-11-03.md)。它属于不同会话，只用来补充共用验证路径的改造需求，不混入本节耗时或用量统计。
 
 ## 3. 制定方案时的代码基线与差异（`1240db2`）
 
-本节保留制定方案时的基线，不描述实施后的当前能力；现行源码说明见[任务验证策略](../../implementation/core-service/goal-verification.md)。基线已有主验证、命令验证、独立只读验证三种执行者，并非所有任务必然创建子智能体。`submit_verification` 可让满足条件的主智能体提交证据；新增验收单元、敏感变化、删除输入、修改旧回归覆盖或明确独立审查要求会触发独立验证。
+本节保留制定方案时的基线，不描述实施后的当前能力；现行源码说明见[任务验证策略](../../../implementation/core-service/goal-verification.md)。基线已有主验证、命令验证、独立只读验证三种执行者，并非所有任务必然创建子智能体。`submit_verification` 可让满足条件的主智能体提交证据；新增验收单元、敏感变化、删除输入、修改旧回归覆盖或明确独立审查要求会触发独立验证。
 
 当前 `VerificationSettings.max_repairs` 默认 3，范围 0—3；`Development.automatic_repair_limit` 和最多 3 个 `automatic_repair_receipts` 跨模块、最终验收及续跑共享修复次数。它限制的是源码补修，不是验证智能体启动总数。策略恢复、命令协调和快照稳定化还各有自己的保护，所以“最多 3 次补修”不等于“最多启动 3 个验证智能体”。当前代码也没有 Goal 命令或 Goal 标识。
 
@@ -294,18 +294,18 @@ flowchart TD
 
 | 范围 | 现有位置及拟修改内容 |
 |---|---|
-| 策略与持久类型 | [developments.py](../../../CoreService/src/domain/developments.py)、[runs.py](../../../CoreService/src/domain/runs.py)、[verification.py](../../../CoreService/src/domain/verification.py)、[agent_tasks.py](../../../CoreService/src/domain/agent_tasks.py)；拟新增 `domain/verification_policy.py`，定义策略、修订和稳定义务元数据，不混入权限字段 |
-| 命令与首条消息 | [commands.py](../../../CoreService/src/domain/commands.py)、[session_starts.py](../../../CoreService/src/domain/session_starts.py)、[命令服务](../../../CoreService/src/modules/service/internal/application/commands.py)、[目录服务](../../../CoreService/src/modules/service/internal/application/catalogs.py)；增加 Goal 严格参数、幂等变更和首条任务的原子策略接纳 |
-| 任务关系 | [development_routing.py](../../../CoreService/src/modules/agent/internal/application/development_routing.py)；沿用 Development 关联，不为新审查重置目标或自动补充次数 |
-| 持久化与原子计数 | [Development 仓储](../../../CoreService/src/modules/storage/internal/persistence/development_repository.py)、[AgentTask 仓储](../../../CoreService/src/modules/storage/internal/persistence/agent_task_repository.py)、[旧修复账本](../../../CoreService/src/modules/storage/internal/persistence/repair_budget.py)；通过 `storage/api/` 暴露小型策略／预留操作，复用事务与逻辑键 |
-| 默认选路与最终自验 | [verification_routes.py](../../../CoreService/src/modules/agent/internal/runtime/verification_routes.py)、[primary_verification.py](../../../CoreService/src/modules/agent/internal/runtime/primary_verification.py)；保留安全独立下限，增加已独立审查后的非敏感增量主结算 |
-| 所有验证入口 | [agent_task_tools.py](../../../CoreService/src/modules/agent/internal/runtime/agent_task_tools.py)、[agent_task_coordinator.py](../../../CoreService/src/modules/agent/internal/runtime/agent_task_coordinator.py)、[module_checks.py](../../../CoreService/src/modules/agent/internal/runtime/module_checks.py)、[verification_stage.py](../../../CoreService/src/modules/agent/internal/runtime/verification_stage.py)；在共享调度准入计数，避免模块与最终入口各有两次 |
-| 持续调度 | [verification_graph.py](../../../CoreService/src/modules/agent/internal/runtime/verification_graph.py)、[zeek_agent.py](../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py)、[graph_budgets.py](../../../CoreService/src/modules/execution/internal/runtime/graph_budgets.py)；Goal 片段继续、稳定游标、父图检查点和明确保护原因；会话与 Workflow 共用此实现 |
-| 增量、回执和失败分流 | [verification_handoff.py](../../../CoreService/src/modules/agent/internal/runtime/verification_handoff.py)、[verification_delta.py](../../../CoreService/src/modules/agent/internal/runtime/verification_delta.py)、[verification_items.py](../../../CoreService/src/modules/agent/internal/runtime/verification_items.py)、[verification_recovery.py](../../../CoreService/src/modules/agent/internal/runtime/verification_recovery.py)；沿用已有来源与失效检查，传递未解决义务和仍有效证据 |
-| 快照视图 | [verification_inputs.py](../../../CoreService/src/modules/storage/internal/persistence/verification_inputs.py)、[scoped_commands.py](../../../CoreService/src/modules/agent/internal/runtime/scoped_commands.py)、[task_read_view.py](../../../CoreService/src/modules/execution/internal/runtime/task_read_view.py)；复现父子输入差异后定点修复，不能扩大到整个工作区 |
-| 交付与恢复 | [delivery_stage.py](../../../CoreService/src/modules/agent/internal/runtime/delivery_stage.py)、[delivery_publication.py](../../../CoreService/src/modules/agent/internal/runtime/delivery_publication.py)、[execution_recovery.py](../../../CoreService/src/modules/service/internal/application/execution_recovery.py)；区分运行结束、验证通过、Goal 达成；检查策略修订与现有完成授权 |
-| 提示词 | [coding_prompts.py](../../../CoreService/src/builtin/coding_prompts.py)、[execution_prompt.py](../../../CoreService/src/builtin/execution_prompt.py)及验证交接中的阶段提示；注入精简策略状态、明确缺陷与可选项、禁止无依据全量重跑，移除与新结算路线冲突的绝对化措辞 |
-| 客户端命令与徽标 | [Composer.tsx](../../../StudioClient/src/features/conversation/Composer.tsx)、[ComposerSettings.tsx](../../../StudioClient/src/features/conversation/ComposerSettings.tsx)、[draft-session.ts](../../../StudioClient/src/features/conversation/draft-session.ts)、[use-composer-completions.ts](../../../StudioClient/src/features/conversation/use-composer-completions.ts)；拟新增小型 `GoalControl.tsx`，复用可信桥、圆角与 Tooltip，不增加通用模式选择器 |
+| 策略与持久类型 | [developments.py](../../../../CoreService/src/domain/developments.py)、[runs.py](../../../../CoreService/src/domain/runs.py)、[verification.py](../../../../CoreService/src/domain/verification.py)、[agent_tasks.py](../../../../CoreService/src/domain/agent_tasks.py)；拟新增 `domain/verification_policy.py`，定义策略、修订和稳定义务元数据，不混入权限字段 |
+| 命令与首条消息 | [commands.py](../../../../CoreService/src/domain/commands.py)、[session_starts.py](../../../../CoreService/src/domain/session_starts.py)、[命令服务](../../../../CoreService/src/modules/service/internal/application/commands.py)、[目录服务](../../../../CoreService/src/modules/service/internal/application/catalogs.py)；增加 Goal 严格参数、幂等变更和首条任务的原子策略接纳 |
+| 任务关系 | [development_routing.py](../../../../CoreService/src/modules/agent/internal/application/development_routing.py)；沿用 Development 关联，不为新审查重置目标或自动补充次数 |
+| 持久化与原子计数 | [Development 仓储](../../../../CoreService/src/modules/storage/internal/persistence/development_repository.py)、[AgentTask 仓储](../../../../CoreService/src/modules/storage/internal/persistence/agent_task_repository.py)、[旧修复账本](../../../../CoreService/src/modules/storage/internal/persistence/repair_budget.py)；通过 `storage/api/` 暴露小型策略／预留操作，复用事务与逻辑键 |
+| 默认选路与最终自验 | [verification_routes.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_routes.py)、[primary_verification.py](../../../../CoreService/src/modules/agent/internal/runtime/primary_verification.py)；保留安全独立下限，增加已独立审查后的非敏感增量主结算 |
+| 所有验证入口 | [agent_task_tools.py](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_tools.py)、[agent_task_coordinator.py](../../../../CoreService/src/modules/agent/internal/runtime/agent_task_coordinator.py)、[module_checks.py](../../../../CoreService/src/modules/agent/internal/runtime/module_checks.py)、[verification_stage.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_stage.py)；在共享调度准入计数，避免模块与最终入口各有两次 |
+| 持续调度 | [verification_graph.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_graph.py)、[zeek_agent.py](../../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py)、[graph_budgets.py](../../../../CoreService/src/modules/execution/internal/runtime/graph_budgets.py)；Goal 片段继续、稳定游标、父图检查点和明确保护原因；会话与 Workflow 共用此实现 |
+| 增量、回执和失败分流 | [verification_handoff.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_handoff.py)、[verification_delta.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_delta.py)、[verification_items.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_items.py)、[verification_recovery.py](../../../../CoreService/src/modules/agent/internal/runtime/verification_recovery.py)；沿用已有来源与失效检查，传递未解决义务和仍有效证据 |
+| 快照视图 | [verification_inputs.py](../../../../CoreService/src/modules/storage/internal/persistence/verification_inputs.py)、[scoped_commands.py](../../../../CoreService/src/modules/agent/internal/runtime/scoped_commands.py)、[task_read_view.py](../../../../CoreService/src/modules/execution/internal/runtime/task_read_view.py)；复现父子输入差异后定点修复，不能扩大到整个工作区 |
+| 交付与恢复 | [delivery_stage.py](../../../../CoreService/src/modules/agent/internal/runtime/delivery_stage.py)、[delivery_publication.py](../../../../CoreService/src/modules/agent/internal/runtime/delivery_publication.py)、[execution_recovery.py](../../../../CoreService/src/modules/service/internal/application/execution_recovery.py)；区分运行结束、验证通过、Goal 达成；检查策略修订与现有完成授权 |
+| 提示词 | [coding_prompts.py](../../../../CoreService/src/builtin/coding_prompts.py)、[execution_prompt.py](../../../../CoreService/src/builtin/execution_prompt.py)及验证交接中的阶段提示；注入精简策略状态、明确缺陷与可选项、禁止无依据全量重跑，移除与新结算路线冲突的绝对化措辞 |
+| 客户端命令与徽标 | [Composer.tsx](../../../../StudioClient/src/features/conversation/Composer.tsx)、[ComposerSettings.tsx](../../../../StudioClient/src/features/conversation/ComposerSettings.tsx)、[draft-session.ts](../../../../StudioClient/src/features/conversation/draft-session.ts)、[use-composer-completions.ts](../../../../StudioClient/src/features/conversation/use-composer-completions.ts)；拟新增小型 `GoalControl.tsx`，复用可信桥、圆角与 Tooltip，不增加通用模式选择器 |
 | 契约与文档 | 同步生成 OpenAPI、TypeScript 类型、验证器和命令目录；更新当前自适应验证、唯一执行体系、恢复与客户端使用指南；完成后将本文归档为实施前方案 |
 
 Workflow 当前默认沿用标准策略；本次不增加 Workflow 的 Goal 配置页面。底层接纳的策略值经同一运行合同传递，未来节点显式采用 Goal 时无需再实现一套验证循环。工作流节点输入或模型生成的文本不能自行开启策略。

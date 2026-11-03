@@ -1,0 +1,53 @@
+{
+  "format": "zeek.goal-acceptance/1",
+  "case": "goal_readonly",
+  "run_id": "run_9f65e3e5597c4ad084394081ad1f5476",
+  "session_id": "session_80b31a95ef264db4979149d8c44fa243",
+  "development_id": "development_117b3fe2d51c4d7b8cb2b013667e771c",
+  "target_directory": "goal-policy-standard-dev-20261103",
+  "runtime_source_hash": "fa831562da81d221b09e90c31510671b42ee2405dc96cf1586a2bdb87b8078d5",
+  "status": "succeeded",
+  "development_status": "completed",
+  "verification_policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "goal",
+    "revision": 1
+  },
+  "created_at": "2026-11-03T06:40:33.430703Z",
+  "updated_at": "2026-11-03T07:45:05.115548Z",
+  "attempt_counts": {
+    "graph_succeeded": 1,
+    "model_succeeded": 30,
+    "tool_failed": 4,
+    "tool_succeeded": 37
+  },
+  "known_usage": {
+    "input_tokens": 2601433,
+    "output_tokens": 72471,
+    "total_tokens": 2673904
+  },
+  "unknown_usage_records": 0,
+  "time_excluding_model_wait": {
+    "method": "observed_first_output_interval_union",
+    "estimated": true,
+    "active_elapsed_ms": 850969.0,
+    "observed_wait_union_ms": 191206,
+    "parallel_work_during_wait_ms": 0,
+    "deducted_wait_ms": 191206,
+    "net_elapsed_ms": 659763,
+    "unmeasured_model_attempts": 0,
+    "unidentified_tool_attempts": 0,
+    "timeout_wait_attempts": 0,
+    "coverage_complete": true,
+    "notice": "Exclude the union of observed waits before first text, reasoning or tool output, including no-output timeouts. Retain concurrent generation and tool work. Lifecycle pauses are not deducted twice. Missing first-output evidence remains unknown; known-only adjustment is an upper estimate when coverage is incomplete. Callback timing includes unseparated local preparation and hidden provider work. Retry backoff and post-first-output stalls are not separately deducted."
+  },
+  "independent_reviews": [],
+  "file_audit": {
+    "baseline_files": 22,
+    "all_hashes_unchanged": true
+  },
+  "limitations": [
+    "A read-only primary investigation is not an explicit request for another independent acceptance review.",
+    "Current readonly comparisons precede the final in-test runtime fixes."
+  ]
+}
