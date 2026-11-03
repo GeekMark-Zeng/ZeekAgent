@@ -15,9 +15,7 @@ from zeekagent.domain.runs import TurnCreate
 
 
 def schema_name(payload):
-    if any(
-        item["function"]["name"] == "ReceiptCitationPatch" for item in payload.get("tools", [])
-    ):
+    if any(item["function"]["name"] == "ReceiptCitationPatch" for item in payload.get("tools", [])):
         return "ReceiptCitationPatch"
     for message in reversed(payload.get("messages", [])):
         content = message.get("content")
@@ -66,11 +64,14 @@ async def configure(execution, tmp_path, *, checks=None, max_repairs=None):
     return session
 
 
-async def start(execution, session):
+async def start(execution, session, *, verification_strategy=None):
     runs, driver, *_ = execution
     accepted = await runs.create_turn(
         session,
-        TurnCreate(input={"content_blocks": [{"type": "text", "text": "Complete the change."}]}),
+        TurnCreate(
+            input={"content_blocks": [{"type": "text", "text": "Complete the change."}]},
+            **({"verification_strategy": verification_strategy} if verification_strategy else {}),
+        ),
         "verification",
     )
     await driver.execute(await runs.claim("verify"))

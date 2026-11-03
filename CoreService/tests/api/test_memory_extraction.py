@@ -30,7 +30,7 @@ async def extraction_job(client, status):
 def extraction_app(tmp_path, native="native"):
     definition = binding("openai_chat").provider.model_dump(mode="json")
     definition["model_profiles"][0]["context_window_tokens"] = (
-        16384 + definition["model_profiles"][0]["max_output_tokens"]
+        32768 + definition["model_profiles"][0]["max_output_tokens"]
     )
     definition["model_profiles"][0]["structured_output"] = native == "native"
     definition["model_profiles"][0]["tool_calling"] = native != "text"

@@ -33,7 +33,7 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
     configuration["settings"]["context"] = {"recent_turns": 1}
     if with_image == "window":
         profile = configuration["providers"]["test"]["definition"]["model_profiles"][0]
-        profile.update(context_window_tokens=32768, max_output_tokens=16384)
+        profile.update(context_window_tokens=65536, max_output_tokens=32768)
     path.write_text(json.dumps(configuration), encoding="utf-8")
     # Leave room for the tool catalog on the first turn; the inserted history below
     # deliberately exceeds the frozen input capacity and exercises actual compression.
@@ -112,8 +112,8 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
     assert (await messages(runs, session))[: len(history)] == history
     final = await ContextService(runs.database).get(session_id=session)
     if with_image == "window":
-        assert final.context_window_tokens == 32768
-        assert final.max_output_tokens == 16384 and final.max_input_tokens == 16384
+        assert final.context_window_tokens == 65536
+        assert final.max_output_tokens == 32768 and final.max_input_tokens == 32768
     diagnostic = next(item for item in final.diagnostics if item.code == "context_compressed")
     assert set(diagnostic.details["source_message_ids"]) == {item["id"] for item in history}
     assert {item["id"] for item in history} <= set(final.message_ids)

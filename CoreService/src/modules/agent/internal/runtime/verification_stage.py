@@ -130,27 +130,33 @@ class VerificationStage:
         reports = {}
         for check in state["checks"]:
             previous = state["reports"].get(check["name"], {})
-            report = (
-                evidence
-                if evidence is not None
-                else {
-                    **previous,
-                    "report": VerificationReport(
-                        status="blocked",
-                        summary="Main verification could not close all requirements: "
-                        + ", ".join(reasons)
-                        + ". Progress and evidence are preserved.",
-                        findings=[],
-                        affected_paths=changed,
-                        dependency_paths=[],
-                        process_ids=[],
-                    ).model_dump(mode="json"),
-                }
+            unresolved = previous.get("report", {})
+            closure_reason = (
+                "Main verification could not close all requirements: "
+                + ", ".join(reasons)
+                + ". Progress and evidence are preserved."
             )
+            if unresolved.get("status") in {"failed", "blocked"}:
+                fallback = {
+                    **unresolved,
+                    "summary": unresolved["summary"] + " " + closure_reason,
+                }
+            else:
+                fallback = VerificationReport(
+                    status="blocked",
+                    summary=closure_reason,
+                    findings=[],
+                    affected_paths=changed,
+                    dependency_paths=[],
+                    process_ids=[],
+                ).model_dump(mode="json")
+            report = evidence if evidence is not None else {**previous, "report": fallback}
             reports[check["name"]] = {
                 **report,
                 "name": check["name"],
-                "snapshot": snapshot,
+                "snapshot": snapshot
+                if evidence is not None
+                else previous.get("snapshot", snapshot),
                 "check_digest": content_digest(check),
                 "verification_executor": "main",
             }

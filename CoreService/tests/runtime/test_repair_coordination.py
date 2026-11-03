@@ -43,6 +43,7 @@ def runner_graph(model, coordinator, tools):
         configuration=SimpleNamespace(
             task_scope_required=True,
             execution_scope_id=None,
+            development_id=None,
         ),
         journal=SimpleNamespace(database=None),
         run=SimpleNamespace(id="repair-run", generation=1),

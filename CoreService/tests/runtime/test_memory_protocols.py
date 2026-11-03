@@ -114,7 +114,8 @@ async def test_retries_and_fallback_recheck_deleted_memory_without_reusing_the_f
     ]
     assert len(auxiliary) == 1 and auxiliary[0]["memory_ids"] == []
     values = [value for value in values if value not in auxiliary]
-    assert len(values) == len(calls) == 5
+    assert len(values) == len(calls) == 2
+    assert calls == ["test-model", "fallback"]
     assert values[0]["memory_ids"] == [memory["id"]]
     assert all(value["memory_ids"] == [] for value in values[1:])
     assert values[-1]["model_ref"] == "backup/fallback"

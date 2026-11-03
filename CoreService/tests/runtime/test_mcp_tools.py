@@ -122,7 +122,7 @@ async def mcp_agent(connections_api, request):
 
     definition = binding("openai_chat").provider.model_dump(mode="json")
     definition["model_profiles"][0]["context_window_tokens"] = (
-        16384 + definition["model_profiles"][0]["max_output_tokens"]
+        32768 + definition["model_profiles"][0]["max_output_tokens"]
     )
     (app.state.mcp_connections.settings.data_dir / "config.yaml").write_text(
         json.dumps(

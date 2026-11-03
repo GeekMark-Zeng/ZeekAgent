@@ -98,6 +98,7 @@ async def test_rejected_success_evidence_returns_receipts_for_bounded_parent_rec
         "validate_receipts": (rejected, receipts),
         "observed_dependencies": (True, ["app.py"]),
         "current_blocked_commands": [],
+        "reusable_processes": {},
     }.items():
         monkeypatch.setattr(module, name, AsyncMock(return_value=value))
     delegation = SimpleNamespace(

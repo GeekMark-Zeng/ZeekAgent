@@ -203,6 +203,8 @@ class HistoryService:
         message_id: str,
         blocks: list[ContentBlock],
         status: Literal["streaming", "completed", "failed", "superseded"],
+        *,
+        publish_withheld: bool = False,
     ) -> Message:
         value = await transaction.connection.scalar(
             select(tables.message_versions.c.snapshot_json)
@@ -218,7 +220,12 @@ class HistoryService:
         current = Message.model_validate(value)
         if current.status == status and current.content_blocks == blocks:
             return current
-        if current.status != "streaming":
+        withheld = (
+            publish_withheld
+            and current.status == status == "completed"
+            and not current.content_blocks
+        )
+        if current.status != "streaming" and not withheld:
             raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The message is already sealed.", 409)
         content: list[JsonValue] = [block.model_dump(mode="json") for block in blocks]
         updated = current.model_copy(

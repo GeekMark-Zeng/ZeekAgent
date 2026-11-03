@@ -27,7 +27,7 @@ from zeekagent.modules.service.bootstrap import create_app
 async def service(tmp_path):
     definition = binding("openai_chat").provider.model_dump(mode="json")
     definition["model_profiles"][0]["context_window_tokens"] = (
-        16384 + definition["model_profiles"][0]["max_output_tokens"]
+        32768 + definition["model_profiles"][0]["max_output_tokens"]
     )
     (tmp_path / "config.yaml").write_text(
         json.dumps(

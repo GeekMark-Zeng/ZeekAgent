@@ -24,7 +24,13 @@ from zeekagent.modules.storage.internal.application.execution_reads import Execu
 
 
 @pytest.mark.parametrize("failure", ["stream", "rate_limit"])
-async def test_exhausted_child_model_failure_returns_to_parent(execution, failure):
+async def test_exhausted_child_model_failure_returns_to_parent(execution, failure, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    monkeypatch.setattr(
+        "zeekagent.modules.capabilities.models.internal.integrations.model_retry_activity.wait_for_retry",
+        AsyncMock(),
+    )
     runs, driver, session, requests, *_ = execution
     child_calls = 0
     received = {}
@@ -79,7 +85,7 @@ async def test_exhausted_child_model_failure_returns_to_parent(execution, failur
     await driver.execute(await runs.claim("child-failure"))
     await finish_background_run(runs, driver, accepted.id)
     assert (await runs.get(accepted.id)).status == "succeeded"
-    assert child_calls == (4 if failure == "rate_limit" else 1)
+    assert child_calls == (6 if failure == "rate_limit" else 1)
     assert len(received) == 1
     result = next(iter(received.values()))
     assert result["status"] == "failed"

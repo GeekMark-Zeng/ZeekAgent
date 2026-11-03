@@ -52,9 +52,21 @@ async def test_main_redesigns_and_new_source_is_verified_before_one_final_delive
             redesigned = (tmp_path / "project" / "engine.js").exists()
             if source:
                 assert redesigned
-                return json_stream(report(dependencies=["engine.js"]))
-            value = report("passed" if redesigned else "failed", dependencies=["guide.md"])
-            value["affected_paths"] = [] if redesigned else ["guide.md"]
+                value = report(dependencies=[path])
+            else:
+                value = report("passed" if redesigned else "failed", dependencies=[path])
+                value["affected_paths"] = [] if redesigned else [path]
+            value["acceptance_items"] = [
+                {
+                    "requirement": "The implementation follows the documented design."
+                    if source
+                    else "The design delegates executable behavior to its own module.",
+                    "status": value["status"],
+                    "evidence": "Read the current source after the architecture decision.",
+                    "dependency_paths": [path],
+                    "process_ids": [],
+                }
+            ]
             return json_stream(value)
         view = workflow_view(payload)
         assert view["strategy_owner"] == "main_agent"
@@ -95,7 +107,8 @@ async def test_main_redesigns_and_new_source_is_verified_before_one_final_delive
         return reply("The revised design and source have passed the applicable checks.")
 
     transport(execution, respond)
-    run = await start(execution, session)
+    # This scenario needs three independent module checks, so select Goal explicitly.
+    run = await start(execution, session, verification_strategy="goal")
     assert run.status == "succeeded", (run.reason, stages, phases)
     assert stages == {"implementation": 2, "repair": 2, "delivery": 1}
     assert len(phases) == 11

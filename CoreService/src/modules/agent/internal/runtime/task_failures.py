@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
+from zeekagent.modules.capabilities.models.api.provider_failures import provider_failure_diagnostic
 from zeekagent.modules.execution.api.failure_diagnostics import (
     execution_failure_diagnostic,
 )
@@ -31,7 +32,29 @@ class TaskFailureBoundary(AgentMiddleware[AgentState[Any], Any]):
     ) -> ModelResponse[Any]:
         try:
             return await handler(request)
-        except (ServiceError, GraphInterrupt):
+        except ServiceError as error:
+            if (
+                error.code == ErrorCode.DEPENDENCY_UNAVAILABLE
+                and error.details.get("external_request_exhausted") is True
+                and error.__cause__ is not None
+                and (diagnostic := provider_failure_diagnostic(error.__cause__)) is not None
+                and diagnostic.code.startswith(("model_", "sdk_worker_"))
+            ):
+                # Exhausted child model I/O is a settled failure for its owner to handle.
+                # Permission, cancellation and unknown-effect boundaries still propagate.
+                raise TaskModelFailure(
+                    diagnostic.model_copy(
+                        update={
+                            "details": {
+                                **diagnostic.details,
+                                "retry_count": error.details.get("retry_count"),
+                                "max_retries": error.details.get("max_retries"),
+                            }
+                        }
+                    )
+                ) from error
+            raise
+        except GraphInterrupt:
             raise
         except Exception as error:
             cause: BaseException | None = error
