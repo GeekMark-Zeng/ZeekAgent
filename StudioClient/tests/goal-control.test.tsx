@@ -249,3 +249,61 @@ it("allows a trusted Goal command while ordinary steering is blocked for a queue
   ).toBe(false);
   expect((input as HTMLTextAreaElement).value).toBe("");
 });
+
+it("reads the delivered task's Goal progress without carrying Goal into the next task", async () => {
+  bridge.request.mockImplementation(async (operation) => ({
+    status: 200,
+    headers: {},
+    data:
+      operation === "listSessionDevelopments"
+        ? {
+            items: [
+              {
+                id: "development-1",
+                status: "completed",
+                verification_policy: { strategy: "goal", revision: 3 },
+              },
+            ],
+          }
+        : {
+            kind: "data",
+            data: {
+              policy: { strategy: "goal", revision: 3 },
+              admissions_used: 4,
+              progress: { passed: 5, total: 5 },
+            },
+          },
+  }));
+  const context = setup(
+    { id: "session-delivered", version: 1 },
+    {
+      id: "run-delivered",
+      development_id: "development-1",
+      generation: 1,
+      status: "succeeded",
+    },
+  );
+  await waitFor(() =>
+    expect(
+      bridge.request.mock.calls.some(
+        ([name]) => name === "listSessionDevelopments",
+      ),
+    ).toBe(true),
+  );
+  const input = screen.getByRole("textbox", { name: "Message" });
+  fireEvent.change(input, { target: { value: "/goal status" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() =>
+    expect(context.notice).toHaveBeenCalledWith(
+      "Goal status: Goal · 4 independent reviews · 5/5 verified items",
+    ),
+  );
+  expect(screen.queryByRole("button", { name: "Turn off Goal" })).toBeNull();
+  expect(
+    bridge.request.mock.calls.some(([name]) =>
+      ["submitRunInput", "createTurn", "createSessionFromMessage"].includes(
+        name,
+      ),
+    ),
+  ).toBe(false);
+});

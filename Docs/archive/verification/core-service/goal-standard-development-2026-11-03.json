@@ -1,0 +1,79 @@
+{
+  "format": "zeek.goal-acceptance/1",
+  "case": "standard_development",
+  "run_id": "run_ece43d2e027549de988b99674d17abfa",
+  "session_id": "session_19d8b5c6910546f58efbdf72d5021c6b",
+  "development_id": "development_c2a36ad343724871987cd72f03eb8557",
+  "target_directory": "goal-policy-standard-dev-20261103",
+  "runtime_source_hash": "9b8866fdc18efc3087fb363fa241fa959971b63acd23b0793dd09cb76156bb28",
+  "status": "succeeded",
+  "created_at": "2026-11-03T03:57:29.347606Z",
+  "updated_at": "2026-11-03T05:19:17.999137Z",
+  "attempt_counts": {
+    "graph_succeeded": 3,
+    "model_succeeded": 168,
+    "tool_failed": 18,
+    "tool_succeeded": 175
+  },
+  "known_usage": {
+    "input_tokens": 17793151,
+    "output_tokens": 444283,
+    "total_tokens": 18237434
+  },
+  "unknown_usage_records": 0,
+  "time_excluding_model_wait": {
+    "method": "observed_first_output_interval_union",
+    "estimated": true,
+    "active_elapsed_ms": 4905219.0,
+    "observed_wait_union_ms": 953852,
+    "parallel_work_during_wait_ms": 0,
+    "deducted_wait_ms": 953852,
+    "net_elapsed_ms": 3951367,
+    "unmeasured_model_attempts": 0,
+    "unidentified_tool_attempts": 0,
+    "timeout_wait_attempts": 0,
+    "coverage_complete": true
+  },
+  "independent_reviews": [
+    {
+      "task_id": "agent_task_b96022e5157149d1a6a2d498fe96c05e",
+      "execution_status": "succeeded",
+      "verdict": "failed"
+    },
+    {
+      "task_id": "agent_task_8882d446a1754e4f8d473fa8b9d23fe5",
+      "execution_status": "succeeded",
+      "verdict": "passed"
+    }
+  ],
+  "failed_tool_result_categories": {
+    "argument_validation_rejection": 4,
+    "edit_digest_conflict": 2,
+    "edit_text_not_matched": 1,
+    "browser_assertion_mismatch": 10,
+    "browser_selector_timeout": 1
+  },
+  "external_test_result": {
+    "command": "npm test",
+    "passed": 59,
+    "failed": 0
+  },
+  "external_computer_use": [
+    "page_render",
+    "pointer_rotation",
+    "keyboard_undo",
+    "pause_overlay"
+  ],
+  "limitations": [
+    "Development overlapped the full CoreService regression batch.",
+    "The workspace contained existing examples; this is not an identical-snapshot speed baseline.",
+    "This build preceded ebb1f52; final Goal comparisons require the final build.",
+    "Timing is an estimate from retained events; coverage fields identify unknown evidence.",
+    "No model reasoning, prompt text, credential or complete database is copied."
+  ],
+  "model_calls_by_role": {
+    "main_flow": 124,
+    "independent_1": 27,
+    "independent_2": 17
+  }
+}

@@ -56,7 +56,9 @@ export function useGoalControl(
     if (pending.current || !connected) return;
     if (run.development_id && (!tasks.loaded || tasks.error))
       throw new Error(t("Task policy is still loading. Please try again."));
-    if (!active) {
+    const commandTarget =
+      action === "status" && !draftGoals.has(scope) ? target : active;
+    if (!commandTarget) {
       if (action === "on") {
         draftGoals.add(scope);
         if (target)
@@ -89,7 +91,7 @@ export function useGoalControl(
         name: "goal",
         session_id: sessionId,
         args: {
-          development_id: active.id,
+          development_id: commandTarget.id,
           action,
           ...(action !== "status"
             ? {
@@ -112,11 +114,11 @@ export function useGoalControl(
       const value = record(record(response.data).data);
       setConfirmed({
         scope: started,
-        development_id: active.id,
+        development_id: commandTarget.id,
         policy: value.policy,
       });
       const rows = tasks.rows.map((item) =>
-        item.id === active.id
+        item.id === commandTarget.id
           ? { ...item, verification_policy: value.policy }
           : item,
       );
