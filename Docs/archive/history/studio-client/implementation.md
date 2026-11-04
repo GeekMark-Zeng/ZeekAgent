@@ -2780,3 +2780,7 @@ CoreService 的包准备归回 `capabilities.files` 后，桌面 SDK 重定位�
 ## 2026-11-04 工作区会话列表折叠
 
 工作区标题使用独立按钮控制会话列表。展开和折叠使用打开与闭合文件夹，鼠标悬停时切换为实心三角。Chromium 验证覆盖四种外观、点击名称右侧空白、键盘切换以及行内新建会话按钮的独立响应。[交互说明](../../../implementation/studio-client/workspace-composer-entry.md)
+
+## 2026-11-05 工作区折叠偏好
+
+客户端按服务和工作区 ID 保存折叠偏好，并缩小收起行之间的间距。组件回归测试覆盖重新挂载、工作区同名、切换服务和重新展开。[交互说明](../../../implementation/studio-client/workspace-composer-entry.md)

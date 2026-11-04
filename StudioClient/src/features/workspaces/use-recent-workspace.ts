@@ -3,6 +3,7 @@ import { useClient } from "../../state/client-context";
 import { useCurrentSession, useQuery } from "../../state/queries";
 import { text, type RecordValue } from "../../state/records";
 import { useSessionWorkspaces } from "../conversation/use-session-workspaces";
+import { workspacePreferenceScope } from "./workspace-preference-scope";
 
 function timestamp(row: RecordValue) {
   const value = Date.parse(text(row.updated_at) || text(row.created_at));
@@ -27,10 +28,7 @@ export function useRecentWorkspace(workspaces: RecordValue[]) {
     (row) => row.id && !row.archived && !row.deleted_at,
   );
   const available = new Set(active.map((row) => text(row.id)));
-  const scope =
-    serviceConnection?.mode === "managed" && serviceConnection.data_dir
-      ? `managed:${serviceConnection.data_dir}`
-      : endpoint;
+  const scope = workspacePreferenceScope({ endpoint, serviceConnection });
   const storageKey = `zeek-studio-recent-workspace:${scope}`;
   const saved = useMemo(() => {
     try {

@@ -15,6 +15,7 @@ import { LoadMore } from "../shared/LoadMore";
 import { WorkspaceSessionGroup } from "./WorkspaceSessionGroup";
 import { useSessionWorkspaces } from "./use-session-workspaces";
 import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
+import { workspacePreferenceScope } from "../workspaces/workspace-preference-scope";
 
 export function SessionNavigation({
   workspaces,
@@ -24,6 +25,7 @@ export function SessionNavigation({
   archived?: boolean;
 }) {
   const client = useClient();
+  const scope = workspacePreferenceScope(client);
   const { api, selectedSessionId, page, connected } = client;
   const current = useRef(client);
   current.current = client;
@@ -110,7 +112,8 @@ export function SessionNavigation({
       <div className="session-list" aria-label="Sessions">
         {[...groups].map(([id, group]) => (
           <WorkspaceSessionGroup
-            key={id}
+            key={JSON.stringify([scope, id])}
+            preferenceKey={`zeek-studio-workspace-collapsed:${encodeURIComponent(scope)}:${id}`}
             workspaceId={id}
             workspace={projects.get(id)}
           >

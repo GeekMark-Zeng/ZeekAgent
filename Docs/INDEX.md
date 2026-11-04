@@ -88,7 +88,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-10-31 | 2eda8aceeabc |
 | [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-11-04 | 5a99fe072c78 |
-| [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-11-04 | c216a09ac90a |
+| [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-11-04 | 0abc4cedb907 |
 
 ## overview
 

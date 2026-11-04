@@ -13,16 +13,33 @@ import "../workspaces/workspace-directory.css";
 export function WorkspaceSessionGroup({
   workspaceId,
   workspace,
+  preferenceKey,
   children,
 }: {
   workspaceId: string;
   workspace?: RecordValue;
+  preferenceKey: string;
   children: ReactNode;
 }) {
   const t = useTranslation();
   const headingId = useId();
   const sessionsId = useId();
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(() => {
+    try {
+      return localStorage.getItem(preferenceKey) !== "1";
+    } catch {
+      return true;
+    }
+  });
+  function toggle() {
+    setExpanded(!expanded);
+    try {
+      if (expanded) localStorage.setItem(preferenceKey, "1");
+      else localStorage.removeItem(preferenceKey);
+    } catch {
+      // The disclosure still works if local storage is unavailable.
+    }
+  }
   const resolved = useQuery(
     "getWorkspace",
     { path: { workspace_id: workspaceId } },
@@ -64,7 +81,7 @@ export function WorkspaceSessionGroup({
                 aria-controls={sessionsId}
                 data-tooltip={identityTooltip}
                 aria-describedby={identityTooltip ? "zeek-tooltip" : undefined}
-                onClick={() => setExpanded((open) => !open)}
+                onClick={toggle}
               >
                 <span className="workspace-disclosure-icon" aria-hidden="true">
                   <Glyph name={expanded ? "folderOpen" : "folder"} size={15} />
