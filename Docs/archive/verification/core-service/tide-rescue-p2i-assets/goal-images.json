@@ -1,0 +1,17 @@
+{
+  "model_contexts_with_reported_input": 70,
+  "contexts_over_400k": 5,
+  "input_in_contexts_over_400k": 2542487,
+  "summary_contexts": 0,
+  "summary_input": 0,
+  "inlined_image_contexts": 8,
+  "calibrated_image_contexts": 6,
+  "calibrated_contexts_median_absolute_input_error": {
+    "bootstrap": 322465,
+    "route": 11549
+  },
+  "artifact_readbacks_offline_replayed": 3,
+  "distinct_readbacks": 2,
+  "largest_original_readback_bytes": 459731,
+  "largest_inline_url_chars_removed_from_unrelated_replay": 612998
+}

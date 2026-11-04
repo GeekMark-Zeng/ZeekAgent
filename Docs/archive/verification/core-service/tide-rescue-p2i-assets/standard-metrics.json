@@ -1,0 +1,79 @@
+{
+  "run_id": "run_45bff05a4cbb4e72af75f088282b3124",
+  "status": "paused",
+  "wall_ms": 1931784,
+  "active_elapsed_ms": 1930406,
+  "time_excluding_model_wait": {
+    "method": "observed_first_output_interval_union",
+    "estimated": true,
+    "active_elapsed_ms": 1930406.0,
+    "observed_wait_union_ms": 1366631,
+    "parallel_work_during_wait_ms": 0,
+    "deducted_wait_ms": null,
+    "net_elapsed_ms": null,
+    "unmeasured_model_attempts": 0,
+    "unidentified_tool_attempts": 0,
+    "timeout_wait_attempts": 10,
+    "coverage_complete": false,
+    "notice": "Exclude the union of observed waits before first text, reasoning or tool output, including no-output timeouts. Retain concurrent generation and tool work. Lifecycle pauses are not deducted twice. Missing first-output evidence remains unknown; known-only adjustment is an upper estimate when coverage is incomplete. Callback timing includes unseparated local preparation and hidden provider work. Retry backoff and post-first-output stalls are not separately deducted."
+  },
+  "model_attempts": {
+    "succeeded": 4,
+    "failed": 10
+  },
+  "tool_attempts": {
+    "succeeded": 4
+  },
+  "tool_argument_rejections": {
+    "observed": true,
+    "count": 0,
+    "by_tool": {}
+  },
+  "tokens": {
+    "input_tokens": {
+      "known_sum": 46386,
+      "unknown_attempts": 10,
+      "complete": false
+    },
+    "output_tokens": {
+      "known_sum": 38914,
+      "unknown_attempts": 10,
+      "complete": false
+    },
+    "total_tokens": {
+      "known_sum": 85300,
+      "unknown_attempts": 10,
+      "complete": false
+    }
+  },
+  "model_by_invocation": {
+    "main_agent": {
+      "attempts": 14,
+      "known_tokens": 85300,
+      "unknown": 10
+    }
+  },
+  "first_formal_verdict": null,
+  "steer_inputs": 0,
+  "tool_errors": [],
+  "operations": {
+    "succeeded": 2
+  },
+  "checks": [],
+  "anonymous_label": "K",
+  "artifact_sha256": "e6459157dc2828ca232f9968ae02db0be373f9cb5cd2f3460142de77e3bbcc35",
+  "project_file_count": 4,
+  "delivery_verification": null,
+  "development_status": "active",
+  "checkpoint_sync": "confirmed",
+  "prompt_sha256": "d181aefbaa0d95236af741246fd51809a9418fe361991a7275bb804dc3197723",
+  "original_readme_text_retained": true,
+  "phase_ms": [
+    {
+      "stage": "execute",
+      "iteration": 0,
+      "wall_ms": 1809748,
+      "model_calls": 12
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "J": {
+    "F": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "X": [
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "R": [
+      5,
+      5,
+      5,
+      5
+    ],
+    "V": [
+      5,
+      3,
+      3,
+      5
+    ],
+    "M": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "visual_observations": [
+      "Clear chart goal, move budget, tide and passenger count on both screens.",
+      "Mobile opening hides the down control and action row below the fold; next chart is below the first victory viewport.",
+      "Paused overlay promises movement is locked while Undo moves the boat and restores a move. Directional inputs stay frozen.",
+      "Consistent nautical grid, amber selection, distinctive patterns and an explicit keyboard focus outline."
+    ],
+    "external_required_pass": true,
+    "Q": 96
+  },
+  "K": {
+    "Q": null,
+    "external_required_pass": false,
+    "reason": "No HTML entry at first stop; no playable page to grade."
+  }
+}

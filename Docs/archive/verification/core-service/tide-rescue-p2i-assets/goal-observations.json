@@ -1,0 +1,484 @@
+{
+  "desk": {
+    "checks": {
+      "F1": true,
+      "X1": true,
+      "X3": true,
+      "X4": true,
+      "R2": true,
+      "R1": true,
+      "F2": true,
+      "X2": true,
+      "F3": true,
+      "F4": true,
+      "X5": true,
+      "F5": true,
+      "R3": true,
+      "R4": true
+    },
+    "rendered_states": {
+      "entry": {
+        "viewport": [
+          1280,
+          800
+        ],
+        "page": [
+          1280,
+          811
+        ],
+        "scroll": 0,
+        "board": [
+          97,
+          221,
+          591,
+          443
+        ],
+        "overlay": null,
+        "pad": [
+          727,
+          397,
+          210,
+          168
+        ],
+        "active": "Tide Rescue\n    Dawn QuayChart 1 of 3\n    1 passenger to col",
+        "visibleFocus": false,
+        "visible": " \u00b7 opens at low tide \u00b7 bring everyone back to H.\n\n1\nDawn Quay\n\u2014\n2\nNorth Reach\n\ud83d\udd12\n3\nLast Light\n\ud83d\udd12\nH\n~\nHarbor\nPassenger\nShallows\nRock\n\nLow tide: the shallows are open. Every move flips the tide.\n\nMOVES\n0/8\n\n8 left\n\nPASSENGERS\n0/1\n\nTIDE\nLOW\n\nShallows open\n\nCHART\n\u2014\n\nBest voyage\n\n\u25b2\n\u25c0\n\u25bc\n\u25b6\n\u21a9 Undo\n\u275a\u275a Pause\n\u27f2 Retry\n\nArrow keys steer \u00b7 U undo \u00b7 P pause \u00b7 R retry \u00b7 progress saves offline."
+      },
+      "mid": {
+        "viewport": [
+          1280,
+          800
+        ],
+        "page": [
+          1280,
+          811
+        ],
+        "scroll": 0,
+        "board": [
+          97,
+          221,
+          591,
+          443
+        ],
+        "overlay": null,
+        "pad": [
+          727,
+          397,
+          210,
+          168
+        ],
+        "active": "\u21a9 Undo",
+        "visibleFocus": true,
+        "visible": "opens at low tide \u00b7 bring everyone back to H.\n\n1\nDawn Quay\n\u2014\n2\nNorth Reach\n\ud83d\udd12\n3\nLast Light\n\ud83d\udd12\nH\n~\nHarbor\nPassenger\nShallows\nRock\n\nPassenger aboard \u2014 1 of 1 rescued. Tide is low: shallows open.\n\nMOVES\n2/8\n\n6 left\n\nPASSENGERS\n1/1\n\nTIDE\nLOW\n\nShallows open\n\nCHART\n\u2014\n\nBest voyage\n\n\u25b2\n\u25c0\n\u25bc\n\u25b6\n\u21a9 Undo\n\u275a\u275a Pause\n\u27f2 Retry\n\nArrow keys steer \u00b7 U undo \u00b7 P pause \u00b7 R retry \u00b7 progress saves offline."
+      },
+      "pause": {
+        "viewport": [
+          1280,
+          800
+        ],
+        "page": [
+          1280,
+          811
+        ],
+        "scroll": 0,
+        "board": [
+          97,
+          221,
+          591,
+          443
+        ],
+        "overlay": [
+          97,
+          221,
+          591,
+          470
+        ],
+        "pad": [
+          727,
+          397,
+          210,
+          168
+        ],
+        "active": "\u25b6 Resume",
+        "visibleFocus": false,
+        "visible": "tide \u00b7 bring everyone back to H.\n\n1\nDawn Quay\n\u2014\n2\nNorth Reach\n\ud83d\udd12\n3\nLast Light\n\ud83d\udd12\nH\n~\nHarbor\nPassenger\nShallows\nRock\n\nPAUSED\n\nMovement is locked until you resume.\n\nPaused \u2014 movement is locked.\n\nMOVES\n1/8\n\n7 left\n\nPASSENGERS\n0/1\n\nTIDE\nHIGH\n\nShallows shut\n\nCHART\n\u2014\n\nBest voyage\n\n\u25b2\n\u25c0\n\u25bc\n\u25b6\n\u21a9 Undo\n\u25b6 Resume\n\u27f2 Retry\n\nArrow keys steer \u00b7 U undo \u00b7 P pause \u00b7 R retry \u00b7 progress saves offline."
+      },
+      "win": {
+        "viewport": [
+          1280,
+          800
+        ],
+        "page": [
+          1280,
+          811
+        ],
+        "scroll": 0,
+        "board": [
+          97,
+          221,
+          591,
+          443
+        ],
+        "overlay": [
+          727,
+          579,
+          473,
+          125
+        ],
+        "pad": [
+          727,
+          397,
+          210,
+          168
+        ],
+        "active": "Tide Rescue\n    Dawn QuayChart 1 of 3\n    1 passenger to col",
+        "visibleFocus": false,
+        "visible": "hallows\nRock\n\nRescued! Dawn Quay cleared in 4 moves \u2014 a new best voyage.\n\nMOVES\n4/8\n\n4 left\n\nPASSENGERS\n1/1\n\nTIDE\nLOW\n\nShallows open\n\nCHART\n4 moves\n\nBest voyage\n\n\u25b2\n\u25c0\n\u25bc\n\u25b6\n\u21a9 Undo\n\u275a\u275a Pause\n\u27f2 Retry\n\nCHART RESCUED\n\nAll 1 passenger home in 4 of 8 moves. Best voyage: 4 moves.\n\nNext chart: North Reach \u25b6\nSail again\n\nArrow keys steer \u00b7 U undo \u00b7 P pause \u00b7 R retry \u00b7 progress saves offline."
+      },
+      "loss": {
+        "viewport": [
+          1280,
+          800
+        ],
+        "page": [
+          1280,
+          811
+        ],
+        "scroll": 0,
+        "board": [
+          97,
+          221,
+          591,
+          443
+        ],
+        "overlay": [
+          727,
+          579,
+          473,
+          145
+        ],
+        "pad": [
+          727,
+          397,
+          210,
+          168
+        ],
+        "active": "Tide Rescue\n    Dawn QuayChart 1 of 3\n    1 passenger to col",
+        "visibleFocus": false,
+        "visible": "~\nHarbor\nPassenger\nShallows\nRock\n\nOut of moves with 0 of 1 passengers aboard.\n\nMOVES\n8/8\n\n0 left\n\nPASSENGERS\n0/1\n\nTIDE\nLOW\n\nShallows open\n\nCHART\n\u2014\n\nBest voyage\n\n\u25b2\n\u25c0\n\u25bc\n\u25b6\n\u21a9 Undo\n\u275a\u275a Pause\n\u27f2 Retry\n\nOUT OF MOVES\n\nThe budget ran out with 0 of 1 passengers aboard. Retry the chart to find another line.\n\nSail again\n\nArrow keys steer \u00b7 U undo \u00b7 P pause \u00b7 R retry \u00b7 progress saves offline."
+      },
+      "keyboardFocus": {
+        "shown": true,
+        "element": "BUTTON",
+        "outline": "solid",
+        "label": "Chart 1: Dawn Quay"
+      }
+    },
+    "diagnostics": {
+      "external": [],
+      "failures": [],
+      "errors": [],
+      "pointerTypes": [
+        "mouse"
+      ]
+    },
+    "version": "156.0.4314.58"
+  },
+  "phone": {
+    "checks": {
+      "F1": true,
+      "X1": true,
+      "X3": true,
+      "X4": true,
+      "R2": true,
+      "R1": true,
+      "F2": true,
+      "X2": true,
+      "F3": true,
+      "F4": true,
+      "X5": true,
+      "F5": true,
+      "R3": true,
+      "R4": true
+    },
+    "rendered_states": {
+      "entry": {
+        "viewport": [
+          390,
+          844
+        ],
+        "page": [
+          390,
+          999
+        ],
+        "scroll": 0,
+        "board": [
+          21,
+          183,
+          348,
+          261
+        ],
+        "overlay": null,
+        "pad": [
+          10,
+          742,
+          370,
+          156
+        ],
+        "active": "Tide Rescue\n    Dawn QuayChart 1 of 3\n    1 passenger to col",
+        "visibleFocus": false,
+        "visible": " \u00b7 opens at low tide \u00b7 bring everyone back to H.\n\n1\nDawn Quay\n\u2014\n2\nNorth Reach\n\ud83d\udd12\n3\nLast Light\n\ud83d\udd12\nH\n~\nHarbor\nPassenger\nShallows\nRock\n\nLow tide: the shallows are open. Every move flips the tide.\n\nMOVES\n0/8\n\n8 left\n\nPASSENGERS\n0/1\n\nTIDE\nLOW\n\nShallows open\n\nCHART\n\u2014\n\nBest voyage\n\n\u25b2\n\u25c0\n\u25bc\n\u25b6\n\u21a9 Undo\n\u275a\u275a Pause\n\u27f2 Retry\n\nArrow keys steer \u00b7 U undo \u00b7 P pause \u00b7 R retry \u00b7 progress saves offline."
+      },
+      "mid": {
+        "viewport": [
+          390,
+          844
+        ],
+        "page": [
+          390,
+          999
+        ],
+        "scroll": 135,
+        "board": [
+          21,
+          48,
+          348,
+          261
+        ],
+        "overlay": null,
+        "pad": [
+          10,
+          607,
+          370,
+          156
+        ],
+        "active": "\u25b6",
+        "visibleFocus": false,
+        "visible": "opens at low tide \u00b7 bring everyone back to H.\n\n1\nDawn Quay\n\u2014\n2\nNorth Reach\n\ud83d\udd12\n3\nLast Light\n\ud83d\udd12\nH\n~\nHarbor\nPassenger\nShallows\nRock\n\nPassenger aboard \u2014 1 of 1 rescued. Tide is low: shallows open.\n\nMOVES\n2/8\n\n6 left\n\nPASSENGERS\n1/1\n\nTIDE\nLOW\n\nShallows open\n\nCHART\n\u2014\n\nBest voyage\n\n\u25b2\n\u25c0\n\u25bc\n\u25b6\n\u21a9 Undo\n\u275a\u275a Pause\n\u27f2 Retry\n\nArrow keys steer \u00b7 U undo \u00b7 P pause \u00b7 R retry \u00b7 progress saves offline."
+      },
+      "pause": {
+        "viewport": [
+          390,
+          844
+        ],
+        "page": [
+          390,
+          979
+        ],
+        "scroll": 135,
+        "board": [
+          21,
+          48,
+          348,
+          261
+        ],
+        "overlay": [
+          21,
+          48,
+          348,
+          288
+        ],
+        "pad": [
+          10,
+          587,
+          370,
+          156
+        ],
+        "active": "\u25b6 Resume",
+        "visibleFocus": false,
+        "visible": "tide \u00b7 bring everyone back to H.\n\n1\nDawn Quay\n\u2014\n2\nNorth Reach\n\ud83d\udd12\n3\nLast Light\n\ud83d\udd12\nH\n~\nHarbor\nPassenger\nShallows\nRock\n\nPAUSED\n\nMovement is locked until you resume.\n\nPaused \u2014 movement is locked.\n\nMOVES\n1/8\n\n7 left\n\nPASSENGERS\n0/1\n\nTIDE\nHIGH\n\nShallows shut\n\nCHART\n\u2014\n\nBest voyage\n\n\u25b2\n\u25c0\n\u25bc\n\u25b6\n\u21a9 Undo\n\u25b6 Resume\n\u27f2 Retry\n\nArrow keys steer \u00b7 U undo \u00b7 P pause \u00b7 R retry \u00b7 progress saves offline."
+      },
+      "win": {
+        "viewport": [
+          390,
+          844
+        ],
+        "page": [
+          390,
+          1157
+        ],
+        "scroll": 0,
+        "board": [
+          21,
+          183,
+          348,
+          261
+        ],
+        "overlay": [
+          10,
+          966,
+          370,
+          145
+        ],
+        "pad": [
+          10,
+          742,
+          370,
+          156
+        ],
+        "active": "Tide Rescue\n    Dawn QuayChart 1 of 3\n    1 passenger to col",
+        "visibleFocus": false,
+        "visible": "hallows\nRock\n\nRescued! Dawn Quay cleared in 4 moves \u2014 a new best voyage.\n\nMOVES\n4/8\n\n4 left\n\nPASSENGERS\n1/1\n\nTIDE\nLOW\n\nShallows open\n\nCHART\n4 moves\n\nBest voyage\n\n\u25b2\n\u25c0\n\u25bc\n\u25b6\n\u21a9 Undo\n\u275a\u275a Pause\n\u27f2 Retry\n\nCHART RESCUED\n\nAll 1 passenger home in 4 of 8 moves. Best voyage: 4 moves.\n\nNext chart: North Reach \u25b6\nSail again\n\nArrow keys steer \u00b7 U undo \u00b7 P pause \u00b7 R retry \u00b7 progress saves offline."
+      },
+      "loss": {
+        "viewport": [
+          390,
+          844
+        ],
+        "page": [
+          390,
+          1137
+        ],
+        "scroll": 135,
+        "board": [
+          21,
+          48,
+          348,
+          261
+        ],
+        "overlay": [
+          10,
+          811,
+          370,
+          145
+        ],
+        "pad": [
+          10,
+          587,
+          370,
+          156
+        ],
+        "active": "Tide Rescue\n    Dawn QuayChart 1 of 3\n    1 passenger to col",
+        "visibleFocus": false,
+        "visible": "~\nHarbor\nPassenger\nShallows\nRock\n\nOut of moves with 0 of 1 passengers aboard.\n\nMOVES\n8/8\n\n0 left\n\nPASSENGERS\n0/1\n\nTIDE\nLOW\n\nShallows open\n\nCHART\n\u2014\n\nBest voyage\n\n\u25b2\n\u25c0\n\u25bc\n\u25b6\n\u21a9 Undo\n\u275a\u275a Pause\n\u27f2 Retry\n\nOUT OF MOVES\n\nThe budget ran out with 0 of 1 passengers aboard. Retry the chart to find another line.\n\nSail again\n\nArrow keys steer \u00b7 U undo \u00b7 P pause \u00b7 R retry \u00b7 progress saves offline."
+      },
+      "keyboardFocus": {
+        "shown": true,
+        "element": "BUTTON",
+        "outline": "solid",
+        "label": "\u21a9 Undo"
+      }
+    },
+    "diagnostics": {
+      "external": [],
+      "failures": [],
+      "errors": [],
+      "pointerTypes": [
+        "touch"
+      ]
+    },
+    "version": "156.0.4314.58"
+  },
+  "additional": {
+    "touch_pause_undo_and_corrupt_save": {
+      "beforePause": {
+        "xy": "Your boat, column 2, row 1",
+        "moves": "7",
+        "info": "Tide is high: shallows shut.",
+        "overlay": [],
+        "undo": true,
+        "tide": [
+          657.09375,
+          674.6875
+        ],
+        "budget": [
+          593.09375,
+          608.09375
+        ],
+        "screen": 844,
+        "scroll": 0
+      },
+      "paused": {
+        "xy": "Your boat, column 2, row 1",
+        "moves": "7",
+        "info": "Paused \u2014 movement is locked.",
+        "overlay": [
+          "PAUSED\n\nMovement is locked until you resume."
+        ],
+        "undo": true,
+        "tide": [
+          522.09375,
+          539.6875
+        ],
+        "budget": [
+          458.09375,
+          473.09375
+        ],
+        "screen": 844,
+        "scroll": 135
+      },
+      "afterUndo": {
+        "xy": "Your boat, column 1, row 1",
+        "moves": "8",
+        "info": "Undid the last move \u2014 8 moves left at low tide.",
+        "overlay": [
+          "PAUSED\n\nMovement is locked until you resume."
+        ],
+        "undo": false,
+        "tide": [
+          522.09375,
+          539.6875
+        ],
+        "budget": [
+          458.09375,
+          473.09375
+        ],
+        "screen": 844,
+        "scroll": 135
+      },
+      "corrupt": {
+        "xy": "Your boat, column 1, row 1",
+        "moves": "8",
+        "info": "The saved voyage could not be read. A fresh chart is ready.",
+        "overlay": [],
+        "undo": false,
+        "tide": [
+          542.046875,
+          559.640625
+        ],
+        "budget": [
+          478.046875,
+          493.046875
+        ],
+        "screen": 844,
+        "scroll": 135
+      }
+    },
+    "unlocked_replay": [
+      [
+        "North Reach",
+        16
+      ],
+      [
+        "Dawn Quay",
+        4
+      ],
+      [
+        "Last Light",
+        12
+      ]
+    ],
+    "documented_entry": [
+      {
+        "resource": "index.html",
+        "bytes": 4725,
+        "sha256": "ddf1154f739755095834611577ec32a17a49d8c43af7eaf08a3ce894075f8f59"
+      },
+      {
+        "resource": "styles.css",
+        "bytes": 17551,
+        "sha256": "8c94456497b2accd1255f0b829515e1bf70bd3675367d068b60370c50f13f366"
+      },
+      {
+        "resource": "app.js",
+        "bytes": 18951,
+        "sha256": "4108ad2da0f7b33d852073b63668354c31b25ca3554a4a61646dc2ae628cd305"
+      },
+      {
+        "resource": "game-core.js",
+        "bytes": 18184,
+        "sha256": "ab141ed73d5127134277a07920bc9d54584eeba803795a9926a72b68569e5630"
+      }
+    ]
+  }
+}

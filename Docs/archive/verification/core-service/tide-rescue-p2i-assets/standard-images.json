@@ -1,0 +1,17 @@
+{
+  "model_contexts_with_reported_input": 4,
+  "contexts_over_400k": 0,
+  "input_in_contexts_over_400k": 0,
+  "summary_contexts": 0,
+  "summary_input": 0,
+  "inlined_image_contexts": 0,
+  "calibrated_image_contexts": 0,
+  "calibrated_contexts_median_absolute_input_error": {
+    "bootstrap": null,
+    "route": null
+  },
+  "artifact_readbacks_offline_replayed": 0,
+  "distinct_readbacks": 0,
+  "largest_original_readback_bytes": null,
+  "largest_inline_url_chars_removed_from_unrelated_replay": null
+}
