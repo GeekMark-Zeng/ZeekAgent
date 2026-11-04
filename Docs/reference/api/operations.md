@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.98; 170 operations, 130 paths, 361 models.
+Generated from OpenAPI 1.0.0-rc.99; 171 operations, 131 paths, 363 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -178,6 +178,7 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="getrunchanges"></a>getRunChanges | GET | `/api/v1/runs/{run_id}/changes` | Changes |
 | <a id="getrunchangediff"></a>getRunChangeDiff | GET | `/api/v1/runs/{run_id}/change-diff` | Changes |
 | <a id="getsessionfilechanges"></a>getSessionFileChanges | GET | `/api/v1/sessions/{session_id}/file-changes` | Changes |
+| <a id="getworkspacepreview"></a>getWorkspacePreview | GET | `/api/v1/workspaces/{workspace_id}/preview` | Changes |
 | <a id="streamworkspacefileevents"></a>streamWorkspaceFileEvents | GET | `/api/v1/workspaces/{workspace_id}/file-events` | Changes |
 | <a id="previewproviderscopemigration"></a>previewProviderScopeMigration | POST | `/api/v1/providers/{provider_id}/scope-preview` | Providers |
 | <a id="migrateproviderscope"></a>migrateProviderScope | POST | `/api/v1/providers/{provider_id}/scope` | Providers |

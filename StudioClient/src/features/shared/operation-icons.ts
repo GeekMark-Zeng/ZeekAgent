@@ -83,6 +83,7 @@ export const operationIconPlans = {
   getChangeSet: ["changeSets", "read"],
   listChangeFiles: ["changeFiles", "list"],
   getWorkspaceGitChanges: ["gitOperations", "list"],
+  getWorkspacePreview: ["workspaces", "read"],
   getWorkspaceGitDiff: ["gitOperations", "preview"],
   getRunChanges: ["changeFiles", "read"],
   getSessionFileChanges: ["sessions", "preview"],

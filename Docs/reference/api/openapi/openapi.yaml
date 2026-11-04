@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.98
+  version: 1.0.0-rc.99
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -318,6 +318,8 @@ paths:
     $ref: ./paths/change-views.yaml#/~1api~1v1~1runs~1{run_id}~1change-diff
   /api/v1/sessions/{session_id}/file-changes:
     $ref: ./paths/change-views.yaml#/~1api~1v1~1sessions~1{session_id}~1file-changes
+  /api/v1/workspaces/{workspace_id}/preview:
+    $ref: ./paths/workspace-preview.yaml#/~1api~1v1~1workspaces~1{workspace_id}~1preview
   /api/v1/workspaces/{workspace_id}/file-events:
     $ref: ./paths/change-views.yaml#/~1api~1v1~1workspaces~1{workspace_id}~1file-events
   /api/v1/providers/{provider_id}/scope-preview:
@@ -1034,6 +1036,10 @@ components:
       $ref: ./schemas/change-views.yaml#/RecordedFileChange
     RunChanges:
       $ref: ./schemas/change-views.yaml#/RunChanges
+    WorkspacePreview:
+      $ref: ./schemas/workspace-preview.yaml#/WorkspacePreview
+    WorkspacePreviewEntry:
+      $ref: ./schemas/workspace-preview.yaml#/WorkspacePreviewEntry
     WorkspaceGitChanges:
       $ref: ./schemas/change-views.yaml#/WorkspaceGitChanges
     FileChangeEventPayload:

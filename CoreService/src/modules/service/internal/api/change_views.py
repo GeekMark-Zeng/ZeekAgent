@@ -14,15 +14,41 @@ from zeekagent.domain.change_views import (
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import Digest
 from zeekagent.domain.file_tools import FilePath
+from zeekagent.domain.workspace_preview import WorkspacePreview
 from zeekagent.modules.agent.api.run_change_views import RunChangeViews
+from zeekagent.modules.capabilities.files.api.workspace_preview import preview
 from zeekagent.modules.service.internal.application.workspace_change_views import (
     WorkspaceChangeViews,
+    read_workspace,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["Changes"])
 Limit = Annotated[int, Query(ge=1, le=200)]
 Offset = Annotated[int, Query(ge=0)]
 DocumentId = Annotated[str, Query(pattern="^[0-9a-f]{32}$")]
+
+
+@router.get(
+    "/workspaces/{workspace_id}/preview",
+    operation_id="getWorkspacePreview",
+    summary="Browse files within the current workspace",
+    description="List one directory or preview a regular file as passive text or raster image. "
+    "Paths are relative to the registered root. Links, traversal and Git metadata are denied.",
+)
+async def workspace_preview(
+    workspace_id: str,
+    request: Request,
+    response: Response,
+    path: Annotated[str, Query(min_length=1, max_length=4096)] = ".",
+    limit: Limit = 200,
+    offset: Offset = 0,
+) -> WorkspacePreview:
+    response.headers["Cache-Control"] = "no-store"
+    return await read_workspace(
+        request.app.state.connections.business,
+        workspace_id,
+        lambda files, control: preview(files, control, path, offset, limit),
+    )
 
 
 def check_page(view: ChangeView | None, token: str | None, offset: int) -> None:

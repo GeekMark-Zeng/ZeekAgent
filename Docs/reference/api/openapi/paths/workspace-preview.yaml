@@ -1,0 +1,67 @@
+/api/v1/workspaces/{workspace_id}/preview:
+  get:
+    tags:
+    - Changes
+    summary: Browse files within the current workspace
+    description: List one directory or preview a regular file as passive text or raster
+      image. Paths are relative to the registered root. Links, traversal and Git metadata
+      are denied.
+    operationId: getWorkspacePreview
+    parameters:
+    - name: workspace_id
+      in: path
+      required: true
+      schema:
+        type: string
+        title: Workspace Id
+    - name: path
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 4096
+        default: .
+        title: Path
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        maximum: 200
+        minimum: 1
+        default: 200
+        title: Limit
+    - name: offset
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+        title: Offset
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/WorkspacePreview
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503

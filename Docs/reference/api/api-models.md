@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.98; 361 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.99; 363 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -4582,6 +4582,31 @@ Additional properties: false. Conditional definitions: none.
 | next_offset | no | `(number \| null)` |  |
 | unknown_operations | no | `number` | default: 0; minimum: 0 |
 | active_operations | no | `number` | default: 0; minimum: 0 |
+
+## WorkspacePreview
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| path | yes | `string` |  |
+| kind | yes | `"directory" \| "text" \| "image" \| "binary"` |  |
+| entries | no | `Array<Schemas["WorkspacePreviewEntry"]>` |  |
+| next_offset | no | `(number \| null)` |  |
+| text | no | `(string \| null)` |  |
+| media_type | no | `(string \| null)` |  |
+| content_base64 | no | `(string \| null)` |  |
+| byte_length | no | `number` | default: 0 |
+| truncated | no | `boolean` | default: false |
+
+## WorkspacePreviewEntry
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| path | yes | `string` |  |
+| kind | yes | `"directory" \| "file"` |  |
 
 ## WorkspaceGitChanges
 

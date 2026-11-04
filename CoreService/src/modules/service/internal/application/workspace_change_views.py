@@ -1,8 +1,8 @@
-"""Read workspace changes after registration, identity and lifecycle checks."""
+"""Read workspace files and changes after registration, identity and lifecycle checks."""
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import TypeVar, cast
+from typing import TypeVar
 
 from zeekagent.domain.change_views import (
     ChangeView,
@@ -25,6 +25,47 @@ from zeekagent.modules.storage.api.transactions import Database
 T = TypeVar("T")
 
 
+async def read_workspace[T](
+    database: Database, identifier: str, query: Callable[[ReadOnlyFiles, CaptureControl], T]
+) -> T:
+    async with database.engine.connect() as connection:
+        row = await require_workspace(connection, identifier)
+    root, expected = Path(row["canonical_root"]), row["root_identity"]
+    if await directory_status(root, expected) != "available":
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT, "The workspace directory is unavailable or changed.", 409
+        )
+    control = CaptureControl(15)
+
+    def execute() -> T:
+        files = ReadOnlyFiles(root)
+        if files.root_identity != (expected["device"], expected["inode"]):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "The workspace directory changed.", 409
+            )
+        return query(files, control)
+
+    try:
+        result = await owned_thread(execute, control)
+    except (OSError, UnicodeError, ValueError) as error:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE,
+            "The workspace could not be read. Refresh and try again.",
+            503,
+            retryable=True,
+        ) from error
+    async with database.engine.connect() as connection:
+        current = await require_workspace(connection, identifier)
+        if (
+            current["canonical_root"] != row["canonical_root"]
+            or current["root_identity"] != expected
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "The workspace registration changed.", 409
+            )
+    return result
+
+
 class WorkspaceChangeViews:
     def __init__(self, database: Database) -> None:
         self.database = database
@@ -32,41 +73,11 @@ class WorkspaceChangeViews:
     async def read(
         self, identifier: str, query: Callable[[GitChangeReader, CaptureControl], T]
     ) -> T:
-        async with self.database.engine.connect() as connection:
-            row = await require_workspace(connection, identifier)
-        root = Path(row["canonical_root"])
-        expected = cast(dict[str, int], row["root_identity"])
-        if await directory_status(root, expected) != "available":
-            raise ServiceError(
-                ErrorCode.DEPENDENCY_CONFLICT,
-                "The workspace directory is unavailable or changed.",
-                409,
-            )
-        control = CaptureControl(15)
-
-        def execute() -> T:
-            files = ReadOnlyFiles(root)
-            if files.root_identity != (expected["device"], expected["inode"]):
-                raise changed()
-            return query(GitChangeReader(files, text_preview), control)
-
-        try:
-            result = await owned_thread(execute, control)
-        except (OSError, UnicodeError, ValueError, TimeoutError) as error:
-            raise ServiceError(
-                ErrorCode.DEPENDENCY_UNAVAILABLE,
-                "Git changes could not be read. Check the repository and try refreshing.",
-                503,
-                retryable=True,
-            ) from error
-        async with self.database.engine.connect() as connection:
-            current = await require_workspace(connection, identifier)
-            if (
-                current["canonical_root"] != row["canonical_root"]
-                or current["root_identity"] != expected
-            ):
-                raise changed()
-        return result
+        return await read_workspace(
+            self.database,
+            identifier,
+            lambda files, control: query(GitChangeReader(files, text_preview), control),
+        )
 
     async def overview(
         self, identifier: str, limit: int, offset: int, revision: str | None
