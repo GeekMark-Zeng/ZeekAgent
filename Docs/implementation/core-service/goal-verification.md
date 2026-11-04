@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-03
+reviewed: 2026-11-04
 ---
 
 # 任务验证策略：普通收敛与 Goal

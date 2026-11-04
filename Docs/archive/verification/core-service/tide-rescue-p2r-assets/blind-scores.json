@@ -1,0 +1,90 @@
+{
+  "J": {
+    "F": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "X": [
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "R": [
+      5,
+      5,
+      5,
+      5
+    ],
+    "V": [
+      5,
+      5,
+      3,
+      5
+    ],
+    "M": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "visual_observations": [
+      "The initial objective and remaining moves, passengers and tide are visible at both viewport sizes.",
+      "The full board, directional pad, pause and terminal actions fit simultaneously on desktop and phone.",
+      "Blocked moves, rescue and win have distinct feedback. On pause the banner says the chart is frozen, but tapping enabled Undo moved the boat, restored a move and left the frozen banner up.",
+      "The visual palette is consistent, the selected chart and keyboard focus are distinguishable; the mobile pad remains legible."
+    ],
+    "external_required_pass": true,
+    "Q": 98
+  },
+  "K": {
+    "F": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "X": [
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "R": [
+      5,
+      5,
+      5,
+      5
+    ],
+    "V": [
+      3,
+      5,
+      5,
+      5
+    ],
+    "M": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "visual_observations": [
+      "The objective and level are clear. After a phone move the tide gauge starts at y=854 in an 844px viewport. The rescue message then describes the pickup but not the tide needed to plan the next move.",
+      "The board, pause banner or win overlay and touch pad fit on both viewports. There is no horizontal overflow.",
+      "Blocked, rescued, paused and terminal states have distinct messages. The paused banner explicitly locks movement and Undo, and the controls enforce it.",
+      "Consistent control grouping, state colors and visible keyboard focus; the result exposes a focused next-level button."
+    ],
+    "external_required_pass": true,
+    "Q": 98
+  }
+}

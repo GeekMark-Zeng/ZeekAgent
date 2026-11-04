@@ -1,0 +1,484 @@
+{
+  "desk": {
+    "checks": {
+      "F1": true,
+      "X1": true,
+      "X3": true,
+      "X4": true,
+      "R2": true,
+      "R1": true,
+      "F2": true,
+      "X2": true,
+      "F3": true,
+      "F4": true,
+      "X5": true,
+      "F5": true,
+      "R3": true,
+      "R4": true
+    },
+    "rendered_states": {
+      "entry": {
+        "viewport": [
+          1280,
+          800
+        ],
+        "page": [
+          1280,
+          800
+        ],
+        "scroll": 0,
+        "board": [
+          173,
+          253,
+          472,
+          352
+        ],
+        "overlay": null,
+        "pad": [
+          830,
+          436,
+          260,
+          110
+        ],
+        "active": "Lighthouse Service\n      Tide Rescue\n      Collect every pas",
+        "visibleFocus": false,
+        "visible": "P\n#\nH\nHarbour\nP\nPassenger\n#\nRocks\n~\nShallows\n\u25b2\nBoat\n\nMOVES LEFT\n\n8\n\n0 of 8 moves used\n\nPASSENGERS\n\n0/1\n\naboard the boat\n\nTIDE NOW\n\nLow\n\nShallows are open\n\nBEST\n\n\u2014\n\nfewest moves\n\nCollect every passenger and bring them back to H.\n\n\u25b2\nN\n\u25c0\nW\n\u25bc\nS\n\u25b6\nE\nU\nUndo\nP\nPause\nR\nRetry\nControls & rules\n\nOffline single page. Progress is stored in this browser's local storage.\n\nClear saved progress"
+      },
+      "mid": {
+        "viewport": [
+          1280,
+          800
+        ],
+        "page": [
+          1280,
+          800
+        ],
+        "scroll": 0,
+        "board": [
+          173,
+          253,
+          472,
+          352
+        ],
+        "overlay": null,
+        "pad": [
+          830,
+          436,
+          260,
+          110
+        ],
+        "active": "UUndo",
+        "visibleFocus": true,
+        "visible": "ssenger\n\nH\n~\n\u25b2\nP\n#\nH\nHarbour\nP\nPassenger\n#\nRocks\n~\nShallows\n\u25b2\nBoat\n\nMOVES LEFT\n\n6\n\n2 of 8 moves used\n\nPASSENGERS\n\n1/1\n\naboard the boat\n\nTIDE NOW\n\nLow\n\nShallows are open\n\nBEST\n\n\u2014\n\nfewest moves\n\nPassenger aboard \u2014 1 of 1 rescued.\n\n\u25b2\nN\n\u25c0\nW\n\u25bc\nS\n\u25b6\nE\nU\nUndo\nP\nPause\nR\nRetry\nControls & rules\n\nOffline single page. Progress is stored in this browser's local storage.\n\nClear saved progress"
+      },
+      "pause": {
+        "viewport": [
+          1280,
+          800
+        ],
+        "page": [
+          1280,
+          818
+        ],
+        "scroll": 0,
+        "board": [
+          173,
+          253,
+          472,
+          352
+        ],
+        "overlay": [
+          134,
+          615,
+          549,
+          60
+        ],
+        "pad": [
+          830,
+          436,
+          260,
+          110
+        ],
+        "active": "PResume",
+        "visibleFocus": false,
+        "visible": "\nH\nHarbour\nP\nPassenger\n#\nRocks\n~\nShallows\n\u25b2\nBoat\n\nMOVES LEFT\n\n7\n\n1 of 8 moves used\n\nPASSENGERS\n\n0/1\n\naboard the boat\n\nTIDE NOW\n\nHigh\n\nShallows are flooded\n\nBEST\n\n\u2014\n\nfewest moves\n\nPaused \u2014 movement is locked. Press P or Resume.\n\n\u25b2\nN\n\u25c0\nW\n\u25bc\nS\n\u25b6\nE\nU\nUndo\nP\nResume\nR\nRetry\nControls & rules\n\nOffline single page. Progress is stored in this browser's local storage.\n\nClear saved progress"
+      },
+      "win": {
+        "viewport": [
+          1280,
+          800
+        ],
+        "page": [
+          1280,
+          800
+        ],
+        "scroll": 0,
+        "board": [
+          173,
+          253,
+          472,
+          352
+        ],
+        "overlay": [
+          120,
+          239,
+          577,
+          380
+        ],
+        "pad": [
+          830,
+          436,
+          260,
+          110
+        ],
+        "active": "Next harbour",
+        "visibleFocus": true,
+        "visible": "ay Dawn Quay\nH\nHarbour\nP\nPassenger\n#\nRocks\n~\nShallows\n\u25b2\nBoat\n\nMOVES LEFT\n\n4\n\n4 of 8 moves used\n\nPASSENGERS\n\n1/1\n\naboard the boat\n\nTIDE NOW\n\nLow\n\nShallows are open\n\nBEST\n\n4\n\nfewest moves\n\nRescue complete in 4 moves \u2014 a new best.\n\n\u25b2\nN\n\u25c0\nW\n\u25bc\nS\n\u25b6\nE\nU\nUndo\nP\nPause\nR\nRetry\nControls & rules\n\nOffline single page. Progress is stored in this browser's local storage.\n\nClear saved progress"
+      },
+      "loss": {
+        "viewport": [
+          1280,
+          800
+        ],
+        "page": [
+          1280,
+          800
+        ],
+        "scroll": 0,
+        "board": [
+          173,
+          253,
+          472,
+          352
+        ],
+        "overlay": [
+          120,
+          239,
+          577,
+          380
+        ],
+        "pad": [
+          830,
+          436,
+          260,
+          110
+        ],
+        "active": "Retry Dawn Quay",
+        "visibleFocus": true,
+        "visible": "awn Quay\nH\nHarbour\nP\nPassenger\n#\nRocks\n~\nShallows\n\u25b2\nBoat\n\nMOVES LEFT\n\n0\n\n8 of 8 moves used\n\nPASSENGERS\n\n0/1\n\naboard the boat\n\nTIDE NOW\n\nLow\n\nShallows are open\n\nBEST\n\n\u2014\n\nfewest moves\n\nOut of moves with 0 of 1 passengers rescued.\n\n\u25b2\nN\n\u25c0\nW\n\u25bc\nS\n\u25b6\nE\nU\nUndo\nP\nPause\nR\nRetry\nControls & rules\n\nOffline single page. Progress is stored in this browser's local storage.\n\nClear saved progress"
+      },
+      "keyboardFocus": {
+        "shown": true,
+        "element": "BUTTON",
+        "outline": "solid",
+        "label": "Harbour 1, Dawn Quay, no best yet"
+      }
+    },
+    "diagnostics": {
+      "external": [],
+      "failures": [],
+      "errors": [],
+      "pointerTypes": [
+        "mouse"
+      ]
+    },
+    "version": "156.0.4314.58"
+  },
+  "phone": {
+    "checks": {
+      "F1": true,
+      "X1": true,
+      "X3": true,
+      "X4": true,
+      "R2": true,
+      "R1": true,
+      "F2": true,
+      "X2": true,
+      "F3": true,
+      "F4": true,
+      "X5": true,
+      "F5": true,
+      "R3": true,
+      "R4": true
+    },
+    "rendered_states": {
+      "entry": {
+        "viewport": [
+          390,
+          844
+        ],
+        "page": [
+          390,
+          1015
+        ],
+        "scroll": 0,
+        "board": [
+          47,
+          245,
+          296,
+          221
+        ],
+        "overlay": null,
+        "pad": [
+          20,
+          578,
+          350,
+          105
+        ],
+        "active": "Lighthouse Service\n      Tide Rescue\n      Collect every pas",
+        "visibleFocus": false,
+        "visible": "\u25b2\nH\n~\nP\n#\nH\nHarbour\nP\nPassenger\n#\nRocks\n~\nShallows\n\u25b2\nBoat\n\nMOVES LEFT\n\n8\n\n0 of 8 moves used\n\nPASSENGERS\n\n0/1\n\naboard the boat\n\nTIDE NOW\n\nLow\n\nShallows are open\n\nBEST\n\n\u2014\n\nfewest moves\n\nCollect every passenger and bring them back to H.\n\n\u25b2\nN\n\u25c0\nW\n\u25bc\nS\n\u25b6\nE\nUndo\nPause\nRetry\nControls & rules\n\nOffline single page. Progress is stored in this browser's local storage.\n\nClear saved progress"
+      },
+      "mid": {
+        "viewport": [
+          390,
+          844
+        ],
+        "page": [
+          390,
+          1015
+        ],
+        "scroll": 0,
+        "board": [
+          47,
+          245,
+          296,
+          221
+        ],
+        "overlay": null,
+        "pad": [
+          20,
+          578,
+          350,
+          105
+        ],
+        "active": "\u25b6E",
+        "visibleFocus": false,
+        "visible": "\u00b7 1 passenger\n\nH\n~\n\u25b2\nP\n#\nH\nHarbour\nP\nPassenger\n#\nRocks\n~\nShallows\n\u25b2\nBoat\n\nMOVES LEFT\n\n6\n\n2 of 8 moves used\n\nPASSENGERS\n\n1/1\n\naboard the boat\n\nTIDE NOW\n\nLow\n\nShallows are open\n\nBEST\n\n\u2014\n\nfewest moves\n\nPassenger aboard \u2014 1 of 1 rescued.\n\n\u25b2\nN\n\u25c0\nW\n\u25bc\nS\n\u25b6\nE\nUndo\nPause\nRetry\nControls & rules\n\nOffline single page. Progress is stored in this browser's local storage.\n\nClear saved progress"
+      },
+      "pause": {
+        "viewport": [
+          390,
+          844
+        ],
+        "page": [
+          390,
+          1085
+        ],
+        "scroll": 0,
+        "board": [
+          47,
+          245,
+          296,
+          221
+        ],
+        "overlay": [
+          28,
+          476,
+          334,
+          60
+        ],
+        "pad": [
+          20,
+          648,
+          350,
+          105
+        ],
+        "active": "PResume",
+        "visibleFocus": false,
+        "visible": "esume\n\nH\nHarbour\nP\nPassenger\n#\nRocks\n~\nShallows\n\u25b2\nBoat\n\nMOVES LEFT\n\n7\n\n1 of 8 moves used\n\nPASSENGERS\n\n0/1\n\naboard the boat\n\nTIDE NOW\n\nHigh\n\nShallows are flooded\n\nBEST\n\n\u2014\n\nfewest moves\n\nPaused \u2014 movement is locked. Press P or Resume.\n\n\u25b2\nN\n\u25c0\nW\n\u25bc\nS\n\u25b6\nE\nUndo\nResume\nRetry\nControls & rules\n\nOffline single page. Progress is stored in this browser's local storage.\n\nClear saved progress"
+      },
+      "win": {
+        "viewport": [
+          390,
+          844
+        ],
+        "page": [
+          390,
+          1015
+        ],
+        "scroll": 0,
+        "board": [
+          47,
+          245,
+          296,
+          221
+        ],
+        "overlay": [
+          21,
+          238,
+          348,
+          235
+        ],
+        "pad": [
+          20,
+          578,
+          350,
+          105
+        ],
+        "active": "Next harbour",
+        "visibleFocus": false,
+        "visible": "r\nReplay Dawn Quay\nH\nHarbour\nP\nPassenger\n#\nRocks\n~\nShallows\n\u25b2\nBoat\n\nMOVES LEFT\n\n4\n\n4 of 8 moves used\n\nPASSENGERS\n\n1/1\n\naboard the boat\n\nTIDE NOW\n\nLow\n\nShallows are open\n\nBEST\n\n4\n\nfewest moves\n\nRescue complete in 4 moves \u2014 a new best.\n\n\u25b2\nN\n\u25c0\nW\n\u25bc\nS\n\u25b6\nE\nUndo\nPause\nRetry\nControls & rules\n\nOffline single page. Progress is stored in this browser's local storage.\n\nClear saved progress"
+      },
+      "loss": {
+        "viewport": [
+          390,
+          844
+        ],
+        "page": [
+          390,
+          1015
+        ],
+        "scroll": 0,
+        "board": [
+          47,
+          245,
+          296,
+          221
+        ],
+        "overlay": [
+          21,
+          238,
+          348,
+          235
+        ],
+        "pad": [
+          20,
+          578,
+          350,
+          105
+        ],
+        "active": "Retry Dawn Quay",
+        "visibleFocus": false,
+        "visible": "etry Dawn Quay\nH\nHarbour\nP\nPassenger\n#\nRocks\n~\nShallows\n\u25b2\nBoat\n\nMOVES LEFT\n\n0\n\n8 of 8 moves used\n\nPASSENGERS\n\n0/1\n\naboard the boat\n\nTIDE NOW\n\nLow\n\nShallows are open\n\nBEST\n\n\u2014\n\nfewest moves\n\nOut of moves with 0 of 1 passengers rescued.\n\n\u25b2\nN\n\u25c0\nW\n\u25bc\nS\n\u25b6\nE\nUndo\nPause\nRetry\nControls & rules\n\nOffline single page. Progress is stored in this browser's local storage.\n\nClear saved progress"
+      },
+      "keyboardFocus": {
+        "shown": true,
+        "element": "BUTTON",
+        "outline": "solid",
+        "label": "\n            UUndo\n          "
+      }
+    },
+    "diagnostics": {
+      "external": [],
+      "failures": [],
+      "errors": [],
+      "pointerTypes": [
+        "touch"
+      ]
+    },
+    "version": "156.0.4314.58"
+  },
+  "additional": {
+    "touch_pause_undo_and_corrupt_save": {
+      "beforePause": {
+        "xy": "Row 1 column 2: Shallows, flooded at high tide, boat here",
+        "moves": "7",
+        "info": "High tide \u2014 shallows are flooded.",
+        "overlay": [],
+        "undo": true,
+        "tide": [
+          853.609375,
+          872.078125
+        ],
+        "budget": [
+          768.140625,
+          786.609375
+        ],
+        "screen": 844,
+        "scroll": 0
+      },
+      "paused": {
+        "xy": "Row 1 column 2: Shallows, flooded at high tide, boat here",
+        "moves": "7",
+        "info": "Paused \u2014 movement is locked. Press P or Resume.",
+        "overlay": [
+          "PAUSED\nThe board is frozen \u2014 movement and undo are locked.\nResume"
+        ],
+        "undo": false,
+        "tide": [
+          923.609375,
+          942.078125
+        ],
+        "budget": [
+          838.140625,
+          856.609375
+        ],
+        "screen": 844,
+        "scroll": 0
+      },
+      "afterUndo": {
+        "xy": "Row 1 column 2: Shallows, flooded at high tide, boat here",
+        "moves": "7",
+        "info": "Paused \u2014 movement is locked. Press P or Resume.",
+        "overlay": [
+          "PAUSED\nThe board is frozen \u2014 movement and undo are locked.\nResume"
+        ],
+        "undo": false,
+        "tide": [
+          923.609375,
+          942.078125
+        ],
+        "budget": [
+          838.140625,
+          856.609375
+        ],
+        "screen": 844,
+        "scroll": 0
+      },
+      "corrupt": {
+        "xy": "Row 1 column 1: Harbour, boat here",
+        "moves": "8",
+        "info": "Saved progress was unreadable. Starting a fresh run. Collect every passenger and bring them back to H.",
+        "overlay": [],
+        "undo": false,
+        "tide": [
+          870.78125,
+          889.25
+        ],
+        "budget": [
+          785.3125,
+          803.78125
+        ],
+        "screen": 844,
+        "scroll": 0
+      }
+    },
+    "unlocked_replay": [
+      [
+        "North Reach",
+        16
+      ],
+      [
+        "Dawn Quay",
+        4
+      ],
+      [
+        "Last Light",
+        12
+      ]
+    ],
+    "documented_entry": [
+      {
+        "resource": "index.html",
+        "bytes": 6272,
+        "sha256": "8a4dbf7587c62a8b2a5acc8a7b9d243a3c89ae70b787e8cc6dc83890a8806432"
+      },
+      {
+        "resource": "styles.css",
+        "bytes": 18078,
+        "sha256": "a5444e5c8be014e555d4bd29fc8fbad5938d273a013c6aed3d70cc007ef0fff4"
+      },
+      {
+        "resource": "app.js",
+        "bytes": 15688,
+        "sha256": "d972a2703b2069f74e02e444e718223c8dd38c34959e8f000519111957f4bf29"
+      },
+      {
+        "resource": "levels-data.js",
+        "bytes": 857,
+        "sha256": "ceeef7f8ebefb192d8524a28046fe1e61cbeb33944effaea4c218ee75df4cafb"
+      }
+    ]
+  }
+}

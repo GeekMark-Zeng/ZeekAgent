@@ -1,0 +1,135 @@
+{
+  "run_id": "run_c700e2427f864be0a42809e2f801c9da",
+  "status": "succeeded",
+  "wall_ms": 3255472,
+  "active_elapsed_ms": 3254156,
+  "time_excluding_model_wait": {
+    "method": "observed_first_output_interval_union",
+    "estimated": true,
+    "active_elapsed_ms": 3254156.0,
+    "observed_wait_union_ms": 1075556,
+    "parallel_work_during_wait_ms": 0,
+    "deducted_wait_ms": 1075556,
+    "net_elapsed_ms": 2178600,
+    "unmeasured_model_attempts": 0,
+    "unidentified_tool_attempts": 0,
+    "timeout_wait_attempts": 0,
+    "coverage_complete": true,
+    "notice": "Exclude the union of observed waits before first text, reasoning or tool output, including no-output timeouts. Retain concurrent generation and tool work. Lifecycle pauses are not deducted twice. Missing first-output evidence remains unknown; known-only adjustment is an upper estimate when coverage is incomplete. Callback timing includes unseparated local preparation and hidden provider work. Retry backoff and post-first-output stalls are not separately deducted."
+  },
+  "model_attempts": {
+    "succeeded": 126
+  },
+  "tool_attempts": {
+    "succeeded": 101,
+    "failed": 14
+  },
+  "tool_argument_rejections": {
+    "observed": true,
+    "count": 1,
+    "by_tool": {
+      "run_shell": 1
+    }
+  },
+  "tokens": {
+    "input_tokens": {
+      "known_sum": 18023508,
+      "unknown_attempts": 0,
+      "complete": true
+    },
+    "output_tokens": {
+      "known_sum": 305969,
+      "unknown_attempts": 0,
+      "complete": true
+    },
+    "total_tokens": {
+      "known_sum": 18329477,
+      "unknown_attempts": 0,
+      "complete": true
+    }
+  },
+  "model_by_invocation": {
+    "main_agent": {
+      "attempts": 111,
+      "known_tokens": 14968897,
+      "unknown": 0
+    },
+    "subagent": {
+      "attempts": 15,
+      "known_tokens": 3360580,
+      "unknown": 0
+    }
+  },
+  "first_formal_verdict": {
+    "acceptance": "passed"
+  },
+  "steer_inputs": 0,
+  "tool_errors": [
+    {
+      "tool": "read_file",
+      "code": "tool_failed",
+      "count": 1
+    },
+    {
+      "tool": "edit_file",
+      "code": "tool_failed",
+      "count": 1
+    },
+    {
+      "tool": "run_browser",
+      "code": "tool_failed",
+      "count": 11
+    },
+    {
+      "tool": "write_file",
+      "code": "tool_failed",
+      "count": 1
+    }
+  ],
+  "operations": {
+    "succeeded": 70
+  },
+  "checks": [
+    {
+      "id": "agent_task_2eaa8768d2174976bff2fac802a734c3",
+      "purpose": "verification",
+      "status": "succeeded",
+      "effect": "passed",
+      "write_grants": 0
+    }
+  ],
+  "anonymous_label": "K",
+  "artifact_sha256": "d03d6cb5f79bbb7e1e312ebdab15657b0e6a6f6e0f9880428674f2d578875658",
+  "project_file_count": 14,
+  "delivery_verification": "completed",
+  "development_status": "completed",
+  "checkpoint_sync": "confirmed",
+  "prompt_sha256": "d181aefbaa0d95236af741246fd51809a9418fe361991a7275bb804dc3197723",
+  "original_readme_text_retained": false,
+  "phase_ms": [
+    {
+      "stage": "execute",
+      "iteration": 0,
+      "wall_ms": 2964833,
+      "model_calls": 109
+    },
+    {
+      "stage": "verify",
+      "iteration": 0,
+      "wall_ms": 268530,
+      "model_calls": 15
+    },
+    {
+      "stage": "fix",
+      "iteration": 0,
+      "wall_ms": 0,
+      "model_calls": 0
+    },
+    {
+      "stage": "response",
+      "iteration": 0,
+      "wall_ms": 10647,
+      "model_calls": 1
+    }
+  ]
+}
