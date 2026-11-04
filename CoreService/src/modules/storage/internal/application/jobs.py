@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
 from pydantic import JsonValue
@@ -287,17 +288,26 @@ class JobService:
         )
 
     async def claim_next(
-        self, supported: set[JobKind], *, exclude_ids: set[str] | None = None
+        self,
+        supported: set[JobKind],
+        *,
+        exclude_ids: set[str] | None = None,
+        created_before: datetime | None = None,
     ) -> JobLease | None:
+        queued = select(jobs).where(jobs.c.status == "queued", jobs.c.kind.in_(supported))
+        if created_before is not None:
+            queued = queued.where(jobs.c.created_at <= created_before.isoformat())
+            # The deadline sweep normally finds nothing. Avoid a SQLite writer lock in that case.
+            async with self.database.engine.connect() as connection:
+                if await connection.scalar(queued.with_only_columns(jobs.c.id).limit(1)) is None:
+                    return None
         async with self.database.transaction() as transaction:
             # Private intent/summary calls must not release the first-reply priority.
             # Only a completed main output stream admits a title into a single model slot.
             row = (
                 (
                     await transaction.connection.execute(
-                        select(jobs)
-                        .where(jobs.c.status == "queued", jobs.c.kind.in_(supported))
-                        .where(jobs.c.id.not_in(exclude_ids or set()))
+                        queued.where(jobs.c.id.not_in(exclude_ids or set()))
                         .where(
                             (jobs.c.kind != "session_title")
                             | (

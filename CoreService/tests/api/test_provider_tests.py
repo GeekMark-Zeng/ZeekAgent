@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from dataclasses import replace
 
 import httpx
 import httpx2
@@ -19,6 +20,7 @@ from tests.integrations.test_models import (
 from tests.runtime.tool_call_protocols import tool_frames
 from tests.session_seeds import seed_session
 from zeekagent.config import AppSettings
+from zeekagent.domain.jobs import ProviderTestJobResult
 from zeekagent.modules.service.bootstrap import create_app
 
 
@@ -26,6 +28,7 @@ class Probe:
     def __init__(self, protocol):
         self.protocol = protocol
         self.calls = []
+        self.read_timeouts = []
         self.started = asyncio.Event()
         self.release = asyncio.Event()
         self.release.set()
@@ -35,6 +38,7 @@ class Probe:
     async def respond(self, request):
         body = json.loads(request.content)
         self.calls.append(body)
+        self.read_timeouts.append(request.extensions["timeout"]["read"])
         self.started.set()
         try:
             await self.release.wait()
@@ -175,10 +179,70 @@ async def test_native_protocol_probe_returns_durable_usage_and_replays_once(serv
     assert job["result"]["usage"]["total_tokens"] == 24
     assert (await submit(client, provider)).json() == accepted.json()
     assert len(probe.calls) == 4
+    assert max(probe.read_timeouts) <= 20
     assert any(
         probe.calls[0].get(key) == provider["definition"]["model_profiles"][0]["max_output_tokens"]
         for key in ["max_tokens", "max_output_tokens", "max_completion_tokens"]
     )
+
+
+async def test_probe_deadline_closes_inflight_io_and_returns_an_unavailable_result(service):
+    app, client, probe, provider = service
+    dispatcher = app.state.job_dispatcher
+    dispatcher.handlers["provider_test"] = replace(
+        dispatcher.handlers["provider_test"], timeout_seconds=1
+    )
+    probe.release.clear()
+    accepted = await submit(client, provider)
+    job = await wait_job(client, accepted.json()["job_id"])
+    assert job["status"] == "succeeded"
+    assert job["result"]["valid"] is False
+    assert job["result"]["diagnostics"][0]["code"] == "provider_test_timeout"
+    assert job["result"]["diagnostics"][0]["details"]["timeout_seconds"] == 1
+    assert probe.cleaned and len(probe.calls) == 1
+    probe.release.set()
+    retry = await submit(client, provider, "new-probe")
+    assert (await wait_job(client, retry.json()["job_id"]))["result"]["valid"] is True
+
+
+async def test_queued_probe_expires_without_sending_a_request_when_workers_are_busy(service):
+    app, client, probe, provider = service
+    dispatcher = app.state.job_dispatcher
+    dispatcher.max_workers = 1
+    probe.release.clear()
+    try:
+        await submit(client, provider, "occupy-worker")
+        async with asyncio.timeout(5):
+            await probe.started.wait()
+        dispatcher.handlers["provider_test"] = replace(
+            dispatcher.handlers["provider_test"], timeout_seconds=1
+        )
+        second = await submit(client, provider, "queued")
+        job = await wait_job(client, second.json()["job_id"])
+        assert job["result"]["valid"] is False
+        assert job["result"]["diagnostics"][0]["code"] == "provider_test_timeout"
+        assert len(probe.calls) == 1
+    finally:
+        probe.release.set()
+
+
+async def test_late_reply_cannot_turn_an_expired_model_test_into_a_pass(service):
+    app, client, _, provider = service
+    dispatcher = app.state.job_dispatcher
+
+    async def late_reply(lease):
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            return ProviderTestJobResult(provider_id=provider["id"], test_kind="chat", valid=True)
+
+    dispatcher.handlers["provider_test"] = replace(
+        dispatcher.handlers["provider_test"], timeout_seconds=1, execute=late_reply
+    )
+    accepted = await submit(client, provider)
+    job = await wait_job(client, accepted.json()["job_id"])
+    assert job["result"]["valid"] is False
+    assert job["result"]["diagnostics"][0]["code"] == "provider_test_timeout"
 
 
 async def test_failed_probe_reports_invalid_without_retries_or_raw_provider_errors(service):

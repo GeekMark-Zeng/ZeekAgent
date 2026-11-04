@@ -456,7 +456,9 @@ def create_app(
                             app.state.model_discovery.publish,
                         ),
                         "provider_test": JobHandler(
-                            app.state.provider_tests.execute, settings.limits.tool_timeout_seconds
+                            app.state.provider_tests.execute,
+                            app.state.provider_tests.timeout_seconds,
+                            deadline_result=app.state.provider_tests.timeout_result,
                         ),
                         "memory_extraction": JobHandler(
                             app.state.memory_extraction.execute,

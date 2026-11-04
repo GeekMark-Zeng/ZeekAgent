@@ -4,6 +4,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Literal
 
 from langsmith import tracing_context
@@ -11,6 +12,7 @@ from langsmith import tracing_context
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import JobKind, JobResult
 from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.capabilities.models.api.provider_failures import provider_failure_diagnostic
 from zeekagent.modules.execution.api.job_approvals import JobSuspended
 from zeekagent.modules.execution.api.job_failure_diagnostics import storage_failure_diagnostic
@@ -25,10 +27,32 @@ class JobHandler:
     timeout_seconds: float = 120
     publish: JobPublisher | None = None
     max_attempts: int = 1
+    deadline_result: Callable[[JobLease, float], JobResult] | None = None
 
     def __post_init__(self) -> None:
         if self.timeout_seconds <= 0 or self.max_attempts < 1:
             raise ValueError("A job handler timeout must be positive.")
+
+    async def run(self, lease: JobLease) -> JobResult:
+        if self.deadline_result is None:
+            async with asyncio.timeout(self.timeout_seconds):
+                return await self.execute(lease)
+        remaining = self.timeout_seconds - max(
+            0, (utc_now() - lease.job.created_at).total_seconds()
+        )
+        if remaining > 0:
+            loop = asyncio.get_running_loop()
+            expires = loop.time() + remaining
+            deadline = asyncio.timeout_at(expires)
+            try:
+                async with deadline:
+                    result = await self.execute(lease)
+                if not deadline.expired() and loop.time() < expires:
+                    return result
+            except TimeoutError:
+                if not deadline.expired():
+                    raise
+        return self.deadline_result(lease, self.timeout_seconds)
 
 
 class JobDispatcher:
@@ -65,8 +89,7 @@ class JobDispatcher:
         handler = self.handlers[lease.job.kind]
         try:
             with tracing_context(enabled=False):
-                async with asyncio.timeout(handler.timeout_seconds):
-                    result = await handler.execute(lease)
+                result = await handler.run(lease)
             await self.jobs.finish(lease, "succeeded", result=result, publish=handler.publish)
         except JobSuspended:
             return
@@ -141,6 +164,22 @@ class JobDispatcher:
                     )
                 await self.jobs.finish(lease, status, diagnostics=[diagnostic])
 
+    async def _expire_queued(self) -> None:
+        # A busy worker pool must not leave an interactive probe pending past its deadline.
+        for kind, handler in self.handlers.items():
+            if handler.deadline_result is None:
+                continue
+            cutoff = utc_now() - timedelta(seconds=handler.timeout_seconds)
+            while not self.stopping:
+                lease = await self.jobs.claim_next({kind}, created_before=cutoff)
+                if lease is None:
+                    break
+                await self.jobs.finish(
+                    lease,
+                    "succeeded",
+                    result=handler.deadline_result(lease, handler.timeout_seconds),
+                )
+
     async def _loop(self) -> None:
         while not self.stopping:
             self.wake.clear()
@@ -164,6 +203,8 @@ class JobDispatcher:
                     worker = asyncio.create_task(self._execute(lease))
                     self.workers[lease.job.id] = worker
                     worker.add_done_callback(lambda _: self.notify())
+                if len(self.workers) >= self.max_workers:
+                    await self._expire_queued()
             except Exception:
                 logger.error("Background job scheduling temporarily failed.")
             try:

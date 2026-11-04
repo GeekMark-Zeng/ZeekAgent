@@ -20,6 +20,8 @@ from zeekagent.modules.execution.internal.runtime.policy import ModelTargetPolic
 from zeekagent.modules.storage.api.jobs import JobLease, JobService
 from zeekagent.modules.storage.api.transactions import MutationResult
 
+PROVIDER_TEST_TIMEOUT_SECONDS = 20
+
 
 class ProviderProbePayload(StrictModel):
     provider_id: str
@@ -39,7 +41,9 @@ class ProviderTests:
     ) -> None:
         self.providers = providers
         self.jobs = jobs
-        self.settings = settings
+        self.timeout_seconds = min(
+            PROVIDER_TEST_TIMEOUT_SECONDS, settings.limits.tool_timeout_seconds
+        )
         self.factory_builder = factory_builder
         self.capacity = capacity
         self.embedding_tests = embedding_tests
@@ -64,9 +68,7 @@ class ProviderTests:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_UNAVAILABLE, "Embedding probes are not configured.", 503
                 )
-            return await self.embedding_tests.accept(
-                provider, key, self.settings.limits.tool_timeout_seconds
-            )
+            return await self.embedding_tests.accept(provider, key, self.timeout_seconds)
         reference = request.model_ref
         if reference is None:
             if len(provider.definition.model_profiles) != 1:
@@ -91,7 +93,7 @@ class ProviderTests:
         payload = ProviderProbePayload(
             provider_id=provider.id,
             binding=selected,
-            timeout_seconds=self.settings.limits.tool_timeout_seconds,
+            timeout_seconds=self.timeout_seconds,
         )
         return await self.jobs.enqueue(
             "provider_test",
@@ -100,6 +102,22 @@ class ProviderTests:
             semantics,
             payload.model_dump(mode="json"),
             recovery_policy="reconcile",
+        )
+
+    @staticmethod
+    def timeout_result(lease: JobLease, seconds: float) -> ProviderTestJobResult:
+        return ProviderTestJobResult(
+            provider_id=str(lease.payload["provider_id"]),
+            test_kind="embedding" if lease.payload.get("test_kind") == "embedding" else "chat",
+            valid=False,
+            diagnostics=[
+                Diagnostic(
+                    code="provider_test_timeout",
+                    severity="error",
+                    message="The model availability test timed out.",
+                    details={"timeout_seconds": seconds},
+                )
+            ],
         )
 
     async def execute(self, lease: JobLease) -> ProviderTestJobResult:

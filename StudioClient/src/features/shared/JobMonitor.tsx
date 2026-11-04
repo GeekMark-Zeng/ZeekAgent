@@ -11,7 +11,7 @@ import {
 import { Badge, Button, Glyph } from "../../ui";
 import { DataView } from "./DataView";
 import { ApprovalById, OperationResolution } from "./ResourceDecisions";
-import { Localized } from "../../i18n";
+import { Localized, useTranslation } from "../../i18n";
 export function JobMonitor({
   id,
   onComplete,
@@ -20,6 +20,7 @@ export function JobMonitor({
   onComplete?: (result: RecordValue) => void;
 }) {
   const { api, openAction, workspaceId, connected } = useClient();
+  const t = useTranslation();
   const job = useQuery("getJob", { path: { job_id: id } }, !!id);
   const status = text(job.row.status);
   const internal = job.row.kind === "session_delete";
@@ -37,6 +38,11 @@ export function JobMonitor({
   );
   const result = record(job.row.result),
     draft = record(record(result.draft).document);
+  const probe = job.row.kind === "provider_test";
+  const outcome =
+    probe && status === "succeeded" && typeof result.valid === "boolean"
+      ? result.valid
+      : undefined;
   useEffect(() => {
     if (
       !id ||
@@ -64,10 +70,33 @@ export function JobMonitor({
         <div className="schema-heading">
           <strong>
             <Glyph name="activity" size={15} />
-            {text(job.row.kind, "Background job")}
+            {probe ? "Model test" : text(job.row.kind, "Background job")}
           </strong>
-          <Badge>{status || "Loading…"}</Badge>
+          {outcome === undefined ? (
+            <Badge>{status || "Loading…"}</Badge>
+          ) : (
+            <Badge tone={outcome ? "green" : "amber"}>
+              {outcome ? "Available" : "Unavailable"}
+            </Badge>
+          )}
         </div>
+        {outcome === false &&
+          records(result.diagnostics).map((item, index) => {
+            const seconds = record(item.details).timeout_seconds;
+            const message =
+              item.code === "provider_test_timeout" &&
+              typeof seconds === "number"
+                ? t("Test timed out after {seconds} seconds.").replace(
+                    "{seconds}",
+                    String(seconds),
+                  )
+                : text(item.message);
+            return (
+              <p className="error-panel" key={index}>
+                {message}
+              </p>
+            );
+          })}
         {job.error && <p className="error-panel">{job.error.message}</p>}
         {records(job.row.diagnostics).map((diagnostic, index) => (
           <p className="error-panel" key={`${diagnostic.code}:${index}`}>
@@ -120,7 +149,7 @@ export function JobMonitor({
               Cancel indexing
             </Button>
           )}
-        {job.row.result !== undefined && job.row.result !== null && (
+        {!probe && job.row.result !== undefined && job.row.result !== null && (
           <DataView value={job.row.result} />
         )}
         {draft.schema_version === "zeek.workflow/1" && (

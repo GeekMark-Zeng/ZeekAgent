@@ -2772,3 +2772,7 @@ CoreService 的包准备归回 `capabilities.files` 后，桌面 SDK 重定位�
 真实 Electron 窗口中，从旧交付的修改产物进入「变更」，选中 946 行的 styles.css 后一次滚动到第 946 行，末尾的样式规则完整可读。同一客户端继续完成了两次独立的开发样本。[Goal 与普通策略反序对照](../../verification/core-service/tide-rescue-p2-2026-11-04.md)
 
 会话上下文面板说明图片估算可使用当前模型路由的服务商用量观测；服务商计费仍单独展示。[运行时与窗口估算规则](../../../implementation/core-service/context-compression.md)
+
+## 2026-11-04 模型可用性测试
+
+服务商设置根据探测结果展示模型是否可用，超时提示包含本次期限。默认从受理起 20 秒，排队过期不发送请求；任务详情保留结构化诊断。[服务商运行规则](../../../implementation/core-service/provider-runtime.md)

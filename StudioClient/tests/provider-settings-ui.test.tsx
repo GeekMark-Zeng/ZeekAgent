@@ -10,6 +10,7 @@ import {
 import { ProviderTargetFields } from "../src/features/providers/ProviderTargetFields";
 import { ProviderSelect } from "../src/features/providers/ProviderSelect";
 import { ClientTestContext, clientContext } from "./client-test-context";
+import { JobMonitor } from "../src/features/shared/JobMonitor";
 
 beforeEach(() => {
   localStorage.setItem(
@@ -21,6 +22,47 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
 });
+
+it.each([true, false])(
+  "shows the model's availability when the probe job completes (valid=%s)",
+  (valid) => {
+    const context = clientContext({ connected: false });
+    context.api.set(
+      "getJob",
+      { path: { job_id: "probe" } },
+      {
+        id: "probe",
+        kind: "provider_test",
+        status: "succeeded",
+        result: {
+          kind: "provider_test",
+          valid,
+          diagnostics: valid
+            ? []
+            : [
+                {
+                  code: "provider_test_timeout",
+                  message: "The model availability test timed out.",
+                  severity: "error",
+                  details: { timeout_seconds: 20 },
+                },
+              ],
+        },
+      },
+    );
+    render(
+      <PreferencesProvider>
+        <ClientTestContext value={context}>
+          <JobMonitor id="probe" />
+        </ClientTestContext>
+      </PreferencesProvider>,
+    );
+    expect(screen.getByText("Model test")).toBeTruthy();
+    expect(screen.getByText(valid ? "Available" : "Unavailable")).toBeTruthy();
+    if (!valid)
+      expect(screen.getByText("Test timed out after 20 seconds.")).toBeTruthy();
+  },
+);
 
 it("keeps an unrecognized provider choice visible and selected until changed", () => {
   const changed = vi.fn();

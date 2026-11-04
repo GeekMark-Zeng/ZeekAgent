@@ -1,4 +1,6 @@
 {
+  "Model test": "\u6a21\u578b\u6d4b\u8bd5",
+  "Test timed out after {seconds} seconds.": "\u6d4b\u8bd5\u8d85\u65f6\uff08{seconds} \u79d2\uff09\u3002",
   "Structured": "\u7ed3\u6784\u5316\u8f93\u51fa",
   "Declare the model limits and capabilities for your endpoint; discovery does not verify them.": "\u586b\u5199\u6b64\u63a5\u53e3\u7684\u6a21\u578b\u9650\u5236\u4e0e\u80fd\u529b\uff1b\u6a21\u578b\u53d1\u73b0\u4e0d\u4f1a\u9a8c\u8bc1\u8fd9\u4e9b\u58f0\u660e\u3002",
   "Enter the deployed endpoint or deployment ID as the model ID.": "\u4f7f\u7528\u5df2\u90e8\u7f72\u7684\u63a5\u53e3\u6216\u90e8\u7f72\u6807\u8bc6\u4f5c\u4e3a\u6a21\u578b ID\u3002",
