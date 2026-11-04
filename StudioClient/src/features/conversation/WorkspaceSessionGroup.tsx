@@ -18,7 +18,7 @@ export function WorkspaceSessionGroup({
 }: {
   workspaceId: string;
   workspace?: RecordValue;
-  preferenceKey: string;
+  preferenceKey?: string;
   children: ReactNode;
 }) {
   const t = useTranslation();
@@ -26,13 +26,14 @@ export function WorkspaceSessionGroup({
   const sessionsId = useId();
   const [expanded, setExpanded] = useState(() => {
     try {
-      return localStorage.getItem(preferenceKey) !== "1";
+      return !preferenceKey || localStorage.getItem(preferenceKey) !== "1";
     } catch {
       return true;
     }
   });
   function toggle() {
     setExpanded(!expanded);
+    if (!preferenceKey) return;
     try {
       if (expanded) localStorage.setItem(preferenceKey, "1");
       else localStorage.removeItem(preferenceKey);

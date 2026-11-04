@@ -1,0 +1,91 @@
+.workspace-file-preview {
+  display: grid;
+  grid-template-columns: clamp(100px, 34%, 250px) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+.workspace-file-preview > aside,
+.workspace-file-preview > article {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.workspace-file-preview > aside {
+  border-inline-end: 1px solid var(--line);
+}
+.workspace-file-preview header {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.workspace-file-preview header strong,
+.workspace-file-branch button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-file-preview header .icon-button {
+  margin-inline-start: auto;
+  flex: none;
+}
+.workspace-file-preview nav {
+  overflow: auto;
+  padding: 6px;
+}
+.workspace-file-branch {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.workspace-file-branch .workspace-file-branch {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--line);
+}
+.workspace-file-branch button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 6px;
+  padding: 5px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--muted);
+  text-align: start;
+}
+.workspace-file-branch button svg {
+  flex: none;
+}
+.workspace-file-branch button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.workspace-file-branch button[aria-current] {
+  background: var(--blue-soft);
+  color: var(--text);
+}
+.workspace-file-text {
+  padding: 12px;
+  margin: 0;
+  overflow: auto;
+  font-family: var(--code-font);
+  tab-size: 2;
+}
+.file-preview-hint,
+.file-tree-hint {
+  padding: 8px;
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.workspace-file-image {
+  min-height: 0;
+  max-width: 100%;
+  object-fit: contain;
+  padding: 12px;
+}

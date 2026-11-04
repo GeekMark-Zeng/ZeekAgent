@@ -2784,3 +2784,7 @@ CoreService 的包准备归回 `capabilities.files` 后，桌面 SDK 重定位�
 ## 2026-11-05 工作区折叠偏好
 
 客户端按服务和工作区 ID 保存折叠偏好，并缩小收起行之间的间距。组件回归测试覆盖重新挂载、工作区同名、切换服务和重新展开。[交互说明](../../../implementation/studio-client/workspace-composer-entry.md)
+
+## 2026-11-05 检查器标签与工作区文件预览
+
+标签按组内可用空间收窄，组末可开空白标签并原位切换浏览器或只读文件预览。截图与实时 Chromium 页面分别显示。真实客户端通过文件树打开了潮汐救援项目的关卡数据。Chromium 中的六标签组在面板宽 1100、760、580、390 px 时，标签宽度分别为 162、112.3、82.3、80 px。从 390 px 拉回 580 px 时六项重新全部露出。[操作与边界](../../../implementation/studio-client/browser-tabs.md)

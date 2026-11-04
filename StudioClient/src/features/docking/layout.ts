@@ -1,4 +1,8 @@
-import type { DockviewApi, SerializedDockview } from "dockview-react";
+import type {
+  DockviewApi,
+  DockviewGroupPanel,
+  SerializedDockview,
+} from "dockview-react";
 import type { IconName } from "../../ui";
 import { restoreDockLayout } from "./layout-serialization";
 import { fixSessionGroup } from "./fixed-session";
@@ -20,9 +24,17 @@ export const panelTitles = {
   processes: "Processes",
   checkpoints: "Checkpoints",
   browser: "Browser",
+  verification: "Verification preview",
+  picker: "New tab",
+  files: "File preview",
 } as const;
 export type PanelKind = keyof typeof panelTitles;
-export type PanelId = PanelKind | BrowserTabId | AgentBrowserTabId;
+export type PanelId =
+  | PanelKind
+  | BrowserTabId
+  | AgentBrowserTabId
+  | `picker:${string}`
+  | `files:${string}`;
 export const panelIcons: Record<PanelKind, IconName> = {
   conversation: "chat",
   changes: "diff",
@@ -31,8 +43,19 @@ export const panelIcons: Record<PanelKind, IconName> = {
   trace: "activity",
   processes: "cpu",
   checkpoints: "history",
+  verification: "review",
+  picker: "plus",
+  files: "folderOpen",
 };
-export const panelIds = Object.keys(panelTitles) as PanelKind[];
+export const panelIds = [
+  "conversation",
+  "changes",
+  "context",
+  "trace",
+  "processes",
+  "checkpoints",
+  "browser",
+] as const;
 export const panelDescriptions: Record<PanelKind, string> = {
   conversation: "Read the session and send instructions.",
   changes: "Review workspace and task file changes.",
@@ -41,11 +64,17 @@ export const panelDescriptions: Record<PanelKind, string> = {
   processes: "Manage commands and background processes.",
   checkpoints: "Review saved progress and recovery points.",
   browser: "Browse webpages in separate tabs.",
+  verification: "View screenshots captured during verification.",
+  picker: "Choose what to open in this tab.",
+  files: "Browse files in the current workspace.",
 };
 export function panelKind(id: string): PanelKind | undefined {
+  const dynamic = /^(picker|files):([a-f0-9-]+)$/.exec(id);
+  if (dynamic && isBrowserTabId(`browser:${dynamic[2]}`))
+    return dynamic[1] as "picker" | "files";
   return isBrowserTabId(id) || isAgentBrowserTabId(id)
     ? "browser"
-    : Object.hasOwn(panelTitles, id)
+    : id !== "picker" && id !== "files" && Object.hasOwn(panelTitles, id)
       ? (id as PanelKind)
       : undefined;
 }
@@ -61,7 +90,13 @@ export interface PersistedDockLayout {
   activeInspector?: PanelId;
 }
 
-export function addPanel(api: DockviewApi, id: PanelId, t: Translate) {
+export function addPanel(
+  api: DockviewApi,
+  id: PanelId,
+  t: Translate,
+  group?: DockviewGroupPanel,
+  index?: number,
+) {
   const existing = api.getPanel(id);
   if (existing) return existing;
   const browsers = api.panels.filter((panel) => isBrowserTabId(panel.id));
@@ -75,12 +110,51 @@ export function addPanel(api: DockviewApi, id: PanelId, t: Translate) {
     minimumWidth: id === "conversation" ? 440 : 0,
     minimumHeight: 0,
     position:
-      inspector && id !== "conversation"
-        ? { referencePanel: inspector.id, direction: "within" }
-        : api.getPanel("conversation")
-          ? { referencePanel: "conversation", direction: "right" }
-          : undefined,
+      group && !group.panels.some((item) => item.id === "conversation")
+        ? { referenceGroup: group, direction: "within", index }
+        : inspector && id !== "conversation"
+          ? { referencePanel: inspector.id, direction: "within" }
+          : api.getPanel("conversation")
+            ? { referencePanel: "conversation", direction: "right" }
+            : undefined,
   });
+}
+
+export function hasRoomForTab(api: DockviewApi) {
+  return (
+    api.panels.filter((panel) => /^(picker|files):/.test(panel.id)).length < 64
+  );
+}
+
+export function openTabChooser(
+  api: DockviewApi,
+  group: DockviewGroupPanel,
+  t: Translate,
+) {
+  if (!hasRoomForTab(api)) return;
+  const id = `picker:${crypto.randomUUID()}` as const;
+  addPanel(api, id, t, group, group.panels.length).api.setActive();
+}
+
+export function chooseTab(
+  api: DockviewApi,
+  chooserId: string,
+  kind: "browser" | "files",
+  t: Translate,
+) {
+  const chooser = api.getPanel(chooserId);
+  if (!chooser || panelKind(chooserId) !== "picker") return;
+  const id = `${kind}:${chooserId.slice("picker:".length)}` as const;
+  const panel = addPanel(
+    api,
+    id,
+    t,
+    chooser.group,
+    chooser.group.panels.indexOf(chooser),
+  );
+  if (panel.id !== id) return;
+  chooser.api.close();
+  panel.api.setActive();
 }
 
 export function addBrowserTab(
@@ -183,7 +257,7 @@ export function decodeLayout(raw: string | null): SerializedDockview | null {
       saved.version === 2 &&
       (!Array.isArray(saved.openPanels) ||
         !saved.openPanels.includes("conversation") ||
-        saved.openPanels.length > panelIds.length + 31 ||
+        saved.openPanels.length > 128 ||
         saved.openPanels.filter(isBrowserTabId).length > 32 ||
         saved.openPanels.some(
           (id: unknown) => typeof id !== "string" || !panelKind(id),
@@ -196,7 +270,7 @@ export function decodeLayout(raw: string | null): SerializedDockview | null {
       return null;
     const ids = Object.keys(cleaned.panels);
     if (
-      ids.length > panelIds.length + 31 ||
+      ids.length > 128 ||
       ids.filter(isBrowserTabId).length > 32 ||
       ids.some((id) => !panelKind(id))
     )
@@ -261,7 +335,11 @@ export function saveLayout(
     };
     const layout = persistentLayout(persisted.layout);
     for (const [id, panel] of Object.entries(layout.panels)) {
-      if (isBrowserTabId(id)) {
+      if (
+        isBrowserTabId(id) ||
+        panelKind(id) === "files" ||
+        panelKind(id) === "picker"
+      ) {
         delete panel.title;
         delete panel.params;
       }

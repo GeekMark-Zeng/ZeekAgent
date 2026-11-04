@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { DockviewApi } from "dockview-react";
-import type { BrowserState } from "../../../desktop/browser/contract";
+import { useVerificationBrowserState } from "./use-verification-browser-state";
 import { addPanel, showPanel } from "../docking/layout";
 import {
   isAgentBrowserTabId,
@@ -11,44 +11,24 @@ export function useAgentBrowserTabs(
   sessionId: string,
   translate: (value: string) => string,
 ) {
-  const [state, setState] = useState<BrowserState>({
-    available: false,
-    error: "",
-    executions: [],
-  });
+  const state = useVerificationBrowserState(sessionId);
   const seen = useRef(new Set<string>());
+  const lastShot = useRef<string | null>(null);
+  const followingShot = useRef("");
   const translator = useRef(translate);
   translator.current = translate;
   useEffect(() => {
-    const browser = window.zeekDesktop?.browser;
-    if (!browser || !sessionId) return;
-    let alive = true;
-    let received = false;
-    const release = browser.onChanged((value) => {
-      received = true;
-      if (alive) setState(value);
-    });
-    void browser
-      .state()
-      .then((value) => {
-        if (alive && !received) setState(value);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-      release();
-    };
-  }, [sessionId]);
-  useEffect(() => {
     if (!api) return;
     seen.current.clear();
+    lastShot.current = null;
+    followingShot.current = "";
     return () => {
       for (const panel of [...api.panels])
         if (isAgentBrowserTabId(panel.id)) panel.api.close();
     };
   }, [api, sessionId]);
   useEffect(() => {
-    if (!api || !sessionId) return;
+    if (!api || !sessionId || !state) return;
     const owned = state.executions.filter(
       (item) => item.session_id === sessionId,
     );
@@ -56,11 +36,6 @@ export function useAgentBrowserTabs(
     for (const execution of owned) {
       if (seen.current.has(execution.id)) continue;
       seen.current.add(execution.id);
-      // Retain the last completed page until another scenario opens. Concurrent
-      // executions retain distinct tabs; closing a tab never cancels execution.
-      for (const panel of [...api.panels])
-        if (isAgentBrowserTabId(panel.id) && !active.has(panel.id))
-          panel.api.close();
       const id: AgentBrowserTabId = `agent-browser:${execution.id}`;
       const panel = addPanel(api, id, translator.current);
       panel.api.setTitle(
@@ -73,9 +48,45 @@ export function useAgentBrowserTabs(
       });
       showPanel(api, id, translator.current);
     }
+    const shot = state.screenshots
+      ?.filter((item) => item.session_id === sessionId)
+      .at(-1);
+    const artifact = shot?.artifact_id || "";
+    if (
+      artifact &&
+      lastShot.current !== null &&
+      artifact !== lastShot.current
+    ) {
+      showPanel(api, "verification", translator.current);
+      followingShot.current = shot?.execution_id || "";
+    } else if (followingShot.current) {
+      const next = owned.find((item) => item.id === followingShot.current);
+      if (
+        next?.step.startsWith("browser_") &&
+        next.step !== "browser_screenshot"
+      ) {
+        if (
+          api.activePanel?.id === "verification" &&
+          api.getPanel(`agent-browser:${next.id}`)
+        )
+          showPanel(api, `agent-browser:${next.id}`, translator.current);
+        followingShot.current = "";
+      }
+    }
+    lastShot.current = artifact;
+    for (const panel of [...api.panels]) {
+      if (!isAgentBrowserTabId(panel.id) || active.has(panel.id)) continue;
+      if (
+        panel.api.isActive &&
+        shot?.execution_id &&
+        panel.id === `agent-browser:${shot.execution_id}`
+      )
+        showPanel(api, "verification", translator.current);
+      panel.api.close();
+    }
   }, [api, sessionId, state]);
   return () => {
-    const execution = state.executions.find(
+    const execution = state?.executions.find(
       (item) => item.session_id === sessionId,
     );
     if (api && execution)

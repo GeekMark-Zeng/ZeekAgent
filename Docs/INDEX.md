@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-04
+reviewed: 2026-11-05
 ---
 
 # Current Documentation Catalog
@@ -42,7 +42,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-01 | a3b5ef5ea323 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-31 | 5aa314424eb0 |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-11-04 | 7d67c434854c |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-11-04 | 2eaccdd28b32 |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-02 | 31db3e6c4b6a |
 
 ## implementation/core-service
@@ -52,7 +52,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-11-03 | f9de2182a1ea |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-02 | 69f38d28f8f3 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-11-03 | eccd23b1f2d9 |
-| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-11-03 | 9bb2d6d30c45 |
+| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-11-03 | 02dfd24d3391 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-11-02 | 80fb42cab0e1 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-28 | f2bb36a2e6ef |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
@@ -79,7 +79,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-03 | e206bbe4689b |
+| [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-05 | edcb68801312 |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-11-02 | 1fdf0c353dd4 |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-03 | c66e897663ee |
@@ -87,7 +87,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-03 | 9524f43fb16a |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-10-31 | 2eda8aceeabc |
-| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-11-04 | 5a99fe072c78 |
+| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-11-04 | f2088cf01d0e |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-11-04 | 0abc4cedb907 |
 
 ## overview
@@ -110,17 +110,17 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-10-28 | 6b8baf62709d |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 8d76282b17ce |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 7464223e8fe8 |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-10-28 | ffb45dbf05fe |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 9eb9b209812a |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 591c5bedb04e |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-03 | bfacbb1c1978 |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-03 | 822c31b06128 |
 
 ## verification
 

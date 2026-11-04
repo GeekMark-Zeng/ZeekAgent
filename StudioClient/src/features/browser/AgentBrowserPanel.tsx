@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { Glyph, IconButton } from "../../ui";
 import { usePanelVisible } from "../docking/panel-visibility";
-import { ArtifactPreview } from "../conversation/ArtifactPreview";
-import type { BrowserState } from "../../../desktop/browser/contract";
+import { useVerificationBrowserState } from "./use-verification-browser-state";
 import type { BrowserRectangle } from "../../../desktop/browser/tab-contract";
 import { useBrowserSurface } from "./use-browser-surface";
 import "./browser-panel.css";
@@ -22,46 +21,16 @@ export function AgentBrowserPanel({
   const t = useTranslation();
   const visible = usePanelVisible();
   const surface = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<BrowserState>({
-    available: false,
-    error: "",
-    executions: [],
-  });
+  const state = useVerificationBrowserState(sessionId);
   const [background, setBackground] = useState(false);
   const [error, setError] = useState("");
   const [scroll, setScroll] = useState({ x: 0, y: 0 });
-  const execution = state.executions.find(
+  const execution = state?.executions.find(
     (item) => item.id === executionId && item.session_id === sessionId,
   );
   const lastAddress = useRef("");
   if (execution)
     lastAddress.current = execution.url || execution.entry_path || "";
-  const screenshot = state.screenshots?.find(
-    (item) =>
-      item.session_id === sessionId && item.execution_id === executionId,
-  );
-  useEffect(() => {
-    const browser = window.zeekDesktop?.browser;
-    if (!browser) return;
-    let alive = true;
-    let received = false;
-    const release = browser.onChanged((value) => {
-      received = true;
-      if (alive) setState(value);
-    });
-    void browser
-      .state()
-      .then((value) => {
-        if (alive && !received) setState(value);
-      })
-      .catch((error) => {
-        if (alive) setError(error.message);
-      });
-    return () => {
-      alive = false;
-      release();
-    };
-  }, []);
   useEffect(() => {
     if (execution)
       onTitle(
@@ -140,13 +109,7 @@ export function AgentBrowserPanel({
         <IconButton icon="plus" label="New tab" onClick={onNewTab} />
       </div>
       <div className="browser-panel-status" role="status">
-        {t(
-          execution
-            ? "Browser verification"
-            : screenshot
-              ? "Last captured screenshot"
-              : "Verification finished",
-        )}
+        {t(execution ? "Browser verification" : "Verification finished")}
       </div>
       <div
         className="browser-panel-surface"
@@ -167,22 +130,18 @@ export function AgentBrowserPanel({
             }}
           />
         )}
-        {!execution && screenshot ? (
-          <ArtifactPreview id={screenshot.artifact_id} image />
-        ) : (
-          (!execution || background) && (
-            <div className="browser-panel-empty">
-              <Glyph name="globe" size={30} />
-              <strong>
-                {t(
-                  execution
-                    ? "Verification continues in the background"
-                    : "Verification finished",
-                )}
-              </strong>
-              {!!(error || state.error) && <p>{error || state.error}</p>}
-            </div>
-          )
+        {(!execution || background) && (
+          <div className="browser-panel-empty">
+            <Glyph name="globe" size={30} />
+            <strong>
+              {t(
+                execution
+                  ? "Verification continues in the background"
+                  : "Verification finished",
+              )}
+            </strong>
+            {!!(error || state?.error) && <p>{error || state?.error}</p>}
+          </div>
         )}
       </div>
       <footer>

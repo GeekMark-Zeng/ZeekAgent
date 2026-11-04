@@ -39,7 +39,12 @@ const sessions = [
     workspace_id: null,
   },
 ];
-function setup(rows = sessions, projects = workspaces, workspaceId = "", endpoint = "http://localhost:8765") {
+function setup(
+  rows = sessions,
+  projects = workspaces,
+  workspaceId = "",
+  endpoint = "http://localhost:8765",
+) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -89,11 +94,15 @@ it("groups interleaved sessions under workspace headings without row metadata", 
 
 it("restores collapsed workspace IDs after remount while keeping service scopes independent", () => {
   setup();
-  fireEvent.click(screen.getByRole("button", { name: "ZeekAgent", expanded: true }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "ZeekAgent", expanded: true }),
+  );
   cleanup();
   const renamed = workspaces.map((row) => ({ ...row, name: "Same name" }));
   setup(sessions, renamed);
-  expect(screen.getByRole("button", { name: "Same name", expanded: false })).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Same name", expanded: false }),
+  ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Fix tabs" })).toBeNull();
   expect(screen.getByRole("button", { name: "Design editor" })).toBeTruthy();
   cleanup();
@@ -101,7 +110,9 @@ it("restores collapsed workspace IDs after remount while keeping service scopes 
   expect(screen.getByRole("button", { name: "Fix tabs" })).toBeTruthy();
   cleanup();
   setup();
-  fireEvent.click(screen.getByRole("button", { name: "ZeekAgent", expanded: false }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "ZeekAgent", expanded: false }),
+  );
   cleanup();
   setup();
   expect(screen.getByRole("button", { name: "Fix tabs" })).toBeTruthy();

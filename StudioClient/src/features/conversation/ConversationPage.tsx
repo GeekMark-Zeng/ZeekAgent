@@ -28,6 +28,8 @@ import { RunRecoveryNotice } from "./RunRecoveryNotice";
 import { RunAuxiliaryPanel } from "./RunAuxiliaryPanel";
 import { SessionTracePanel } from "./SessionTracePanel";
 import { BrowserPanel } from "../browser/BrowserPanel";
+import { VerificationPreview } from "../browser/VerificationPreview";
+import { WorkspaceFilePreview } from "../workspaces/WorkspaceFilePreview";
 import { AgentBrowserPanel } from "../browser/AgentBrowserPanel";
 import { isAgentBrowserTabId } from "../browser/agent-browser-id";
 import { DockLayout } from "../docking/DockLayout";
@@ -573,6 +575,14 @@ function SessionConversation({
                   />
                 )
               ),
+            verification: <VerificationPreview sessionId={selectedSessionId} />,
+            files: (
+              <WorkspaceFilePreview
+                workspaceId={
+                  selectedSessionId ? text(session.workspace_id) : workspaceId
+                }
+              />
+            ),
             changes: (
               <div className="dock-changes-panel">
                 <ChangesPanel

@@ -98,10 +98,82 @@
   background: var(--tab-background);
   box-shadow: var(--tab-shadow);
 }
+.dockview-theme-studio
+  .dv-tabs-container[aria-orientation="horizontal"]
+  > .dv-tab {
+  flex: 0 1 162px;
+  width: 162px;
+  min-width: 80px;
+  max-width: 162px;
+}
 .dockview-theme-studio .dv-tabs-container .studio-dock-tab {
-  width: 160px;
-  min-width: 160px;
-  max-width: 160px;
+  width: 100%;
+  min-width: 0;
+}
+.dockview-theme-studio .dv-left-actions-container {
+  flex: none;
+  align-self: center;
+}
+.dock-add-tab.icon-button {
+  width: 26px;
+  height: 26px;
+  margin-inline: 2px;
+}
+.dock-add-tab-anchor {
+  display: flex;
+}
+.dv-tabs-and-actions-container[data-tabs-fit] .dv-tabs-overflow-dropdown-root {
+  display: none;
+}
+.tab-chooser {
+  height: 100%;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  padding: 20px;
+  overflow: auto;
+}
+.tab-chooser > div {
+  width: min(100%, 340px);
+}
+.tab-chooser h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+.tab-chooser p {
+  color: var(--muted);
+  margin: 6px 0 18px;
+}
+.tab-chooser button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: start;
+  padding: 14px;
+  margin-block: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: var(--surface);
+  color: var(--text);
+}
+.tab-chooser button:hover {
+  background: var(--hover);
+  border-color: var(--tab-border);
+}
+.tab-chooser button > svg:first-child {
+  color: var(--blue);
+}
+.tab-chooser button span {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+}
+.tab-chooser small {
+  color: var(--muted);
+}
+.dockview-theme-studio .dv-left-actions-container:has(.dock-add-tab) {
+  display: flex;
 }
 .studio-dock-tab {
   width: 100%;
@@ -118,8 +190,10 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
   text-align: left;
+}
+.studio-dock-tab > span[data-overflow] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
 }
 .studio-dock-tab-icon {
   flex-shrink: 0;

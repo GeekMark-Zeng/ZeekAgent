@@ -29,9 +29,11 @@ import {
 import { useFloatingDrag } from "./useFloatingDrag";
 import { useOverflowMenuSurface } from "./use-overflow-menu-surface";
 import { useActiveTabVisibility } from "./use-active-tab-visibility";
+import { useTabStripCapacity } from "./use-tab-strip-capacity";
 import { useAgentBrowserTabs } from "../browser/agent-browser-tabs";
 import { protectSessionGroup } from "./fixed-session";
 import { PanelVisibility } from "./panel-visibility";
+import { TabChooser } from "./TabChooser";
 import {
   ResponsiveInspector,
   type InspectorState,
@@ -44,6 +46,8 @@ import {
   panelKind,
   panelTitle,
   addBrowserTab,
+  openTabChooser,
+  hasRoomForTab,
   defaultLayout,
   restoreLayout,
   saveLayout,
@@ -61,7 +65,7 @@ const ContentContext = createContext<Partial<Record<PanelKind, PanelContent>>>(
 );
 const InspectorContext = createContext({ transient: false, close: () => {} });
 const SessionHeaderContext = createContext<ReactNode>(null);
-function Panel({ api }: IDockviewPanelProps) {
+function Panel({ api, containerApi }: IDockviewPanelProps) {
   const content = useContext(ContentContext);
   const header = useContext(SessionHeaderContext);
   const t = useTranslation();
@@ -82,7 +86,13 @@ function Panel({ api }: IDockviewPanelProps) {
             {header || <h2>{t("Main session")}</h2>}
           </header>
         )}
-        {typeof entry === "function" ? entry(api) : entry}
+        {panelKind(api.id) === "picker" ? (
+          <TabChooser api={containerApi} id={api.id} />
+        ) : typeof entry === "function" ? (
+          entry(api)
+        ) : (
+          entry
+        )}
       </div>
     </PanelVisibility.Provider>
   );
@@ -96,6 +106,24 @@ const theme = {
   dndPanelOverlay: "group" as const,
   dndTabIndicator: "line" as const,
 };
+
+function TabLabel({ title }: { title: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const label = ref.current;
+    if (!label) return;
+    const measure = () =>
+      label.toggleAttribute(
+        "data-overflow",
+        label.scrollWidth > label.clientWidth,
+      );
+    const observer = new ResizeObserver(measure);
+    observer.observe(label);
+    measure();
+    return () => observer.disconnect();
+  }, [title]);
+  return <span ref={ref}>{title}</span>;
+}
 
 function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
   const t = useTranslation();
@@ -146,7 +174,7 @@ function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
         size={16}
         className="studio-dock-tab-icon"
       />
-      <span>{title}</span>
+      <TabLabel title={title} />
       {!transient && (
         <IconButton
           icon="close"
@@ -166,6 +194,29 @@ function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
           }}
         />
       )}
+    </div>
+  );
+}
+
+function AddTab({
+  containerApi,
+  group,
+  activePanel,
+}: IDockviewHeaderActionsProps) {
+  const t = useTranslation();
+  const enabled =
+    !!activePanel && !group.panels.some((panel) => panel.id === "conversation");
+  const anchor = useTabStripCapacity(group.id, enabled);
+  if (!enabled) return null;
+  return (
+    <div ref={anchor} className="dock-add-tab-anchor">
+      <IconButton
+        className="icon-button dock-add-tab"
+        icon="plus"
+        label="Add tab"
+        disabled={!hasRoomForTab(containerApi)}
+        onClick={() => openTabChooser(containerApi, group, t)}
+      />
     </div>
   );
 }
@@ -264,7 +315,8 @@ export function DockLayout({
   sessionHeader,
   sessionId = "",
 }: {
-  panels: Record<PanelKind, PanelContent>;
+  panels: Record<(typeof panelIds)[number], PanelContent> &
+    Partial<Record<"files" | "verification", PanelContent>>;
   toolbar: ReactNode;
   controller: RefObject<DockviewApi | null>;
   sessionHeader?: ReactNode;
@@ -391,7 +443,7 @@ export function DockLayout({
               className="dock-icon-menu"
               disabled={!api}
               options={[
-                ...panelIds
+                ...([...panelIds, "verification"] as const)
                   .filter((id) => id !== "conversation")
                   .map((id) => ({
                     value: id,
@@ -426,6 +478,7 @@ export function DockLayout({
               onReady={ready}
               theme={theme}
               defaultTabComponent={Tab}
+              leftHeaderActionsComponent={AddTab}
               rightHeaderActionsComponent={HeaderActions}
               defaultRenderer="always"
               scrollbars="native"

@@ -161,6 +161,35 @@ function mount() {
   return { ...result, api: controller.current! };
 }
 
+it("offers both tab types at the end of the inspector and replaces the chooser in place", async () => {
+  const { api } = mount();
+  const group = api.getPanel("changes")!.group;
+  const previous = group.panels.map((panel) => panel.id);
+  for (const label of ["Browser tab", "File preview"]) {
+    fireEvent.click(screen.getByRole("button", { name: "Add tab" }));
+    const chooser = group.activePanel!;
+    expect(group.panels.at(-1)?.id).toBe(chooser.id);
+    fireEvent.click(await screen.findByRole("button", { name: label }));
+    expect(group.panels.map((panel) => panel.id).slice(0, -1)).toEqual(
+      previous,
+    );
+    expect(group.activePanel!.id).toMatch(
+      label === "File preview" ? /^files:/ : /^browser:/,
+    );
+    const chosen = group.activePanel!;
+    act(() =>
+      chosen.api.updateParameters({
+        privatePath: "/do-not-store/private.html",
+      }),
+    );
+    saveLayout(api);
+    const saved = localStorage.getItem(layoutStorageKey)!;
+    expect(saved).not.toContain("do-not-store");
+    expect(decodeLayout(saved)?.panels[chosen.id]?.id).toBe(chosen.id);
+    act(() => group.activePanel!.api.close());
+  }
+});
+
 it("shows the current browser tab title and URL in its tooltip", async () => {
   const { api } = mount();
   render(
@@ -298,6 +327,59 @@ it("opens owned verification pages as browser tabs without stealing selection on
   act(() => changed(value));
   expect(api.getPanel(id)).toBeUndefined();
   expect(inspect).not.toHaveBeenCalled();
+});
+
+it("shows captured screenshots separately and returns to the live page on the next browser action", async () => {
+  let emit: (state: unknown) => void = () => {};
+  const execution = {
+    id: "a".repeat(48),
+    session_id: "session-a",
+    run_id: "run-a",
+    step: "browser_click",
+    control: "automatic",
+    viewport: { width: 800, height: 600 },
+  };
+  const initial = { available: true, error: "", executions: [execution] };
+  window.zeekDesktop = {
+    browser: {
+      state: async () => initial,
+      onChanged: (callback: typeof emit) => {
+        emit = callback;
+        return () => {};
+      },
+    },
+  } as never;
+  const { api } = mount();
+  const live = `agent-browser:${execution.id}`;
+  await waitFor(() => expect(api.activePanel?.id).toBe(live));
+  const capture = {
+    ...initial,
+    executions: [{ ...execution, step: "browser_screenshot" }],
+    screenshots: [
+      {
+        session_id: "session-a",
+        execution_id: execution.id,
+        run_id: "run-a",
+        artifact_id: "shot",
+      },
+    ],
+  };
+  act(() => emit(capture));
+  expect(api.activePanel?.id).toBe("verification");
+  act(() => emit({ ...capture, executions: [execution] }));
+  expect(api.activePanel?.id).toBe(live);
+  act(() =>
+    emit({
+      ...capture,
+      executions: [],
+      screenshots: [
+        ...capture.screenshots,
+        { ...capture.screenshots[0], artifact_id: "final-shot" },
+      ],
+    }),
+  );
+  expect(api.activePanel?.id).toBe("verification");
+  expect(api.getPanel(live)).toBeUndefined();
 });
 
 it.each([false, true])(
@@ -499,6 +581,7 @@ it("lists only inspector panels in the layout menu while keeping the fixed main 
     "Processes",
     "Checkpoints",
     "Browser",
+    "Verification preview",
     "Restore default layout",
   ]);
   expect(api.getPanel("conversation")).toBeTruthy();
