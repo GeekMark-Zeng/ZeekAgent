@@ -53,13 +53,23 @@ async def test_native_image_readback_survives_history_reload_without_reexecuting
     assert base64.b64decode(pixels.split(",", 1)[1]) == PNG
     history = await messages(runs, session)
     count = len(requests)
-    second = await accept(runs, session, "recall")
+    second = await accept(runs, session, "Summarize our progress.")
     await driver.execute(await runs.claim("second"))
     assert (await runs.get(second.id)).status == "succeeded"
     assert len(requests) == count + 1
     recalled = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
-    assert recalled["content"] == result["content"]
+    assert pixels not in str(requests[-1]["messages"])
+    assert json.loads(recalled["content"])["archived_images"] == [
+        {key: metadata[key] for key in ("artifact_id", "digest", "media_type")}
+    ]
     assert (await messages(runs, session))[: len(history)] == history
+    requests.clear()
+    third = await accept(runs, session, "Reinspect the original screenshot.")
+    await driver.execute(await runs.claim("third"))
+    assert (await runs.get(third.id)).status == "succeeded"
+    assert len(requests) == 2
+    inspected = [item for item in requests[-1]["messages"] if item["role"] == "tool"][-1]
+    assert inspected["content"] == result["content"]
 
 
 @pytest.mark.parametrize("case", ["foreign_session", "no_vision", "format", "paging"])

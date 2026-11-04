@@ -32,6 +32,8 @@ async def project_tool_messages(
     publish: Callable[[ToolMessage], Awaitable[str]],
     file_page_fits: Callable[[list[AnyMessage]], bool],
     publish_input: Callable[[dict[str, Any]], Awaitable[str]] | None = None,
+    image_readback: bool = False,
+    readable_image_types: frozenset[str] | None = None,
 ) -> tuple[list[AnyMessage], list[ToolPreview]]:
     async def restore(message: ToolMessage) -> ToolMessage:
         saved = message.additional_kwargs.get("zeek_tool_preview")
@@ -186,4 +188,6 @@ async def project_tool_messages(
     projected = project_browser_history(projected)
     if publish_input is not None:
         projected = await project_browser_inputs(projected, publish_input)
-    return project_tool_images(projected), previews
+    return project_tool_images(
+        projected, image_readback=image_readback, readable_image_types=readable_image_types
+    ), previews

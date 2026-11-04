@@ -1,13 +1,19 @@
 """Estimate complete native inputs and stop oversized requests before dispatch."""
 
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from langchain_core.exceptions import ContextOverflowError
-from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
 from langchain_core.messages.utils import count_tokens_approximately
 from pydantic import JsonValue, TypeAdapter
 
+from zeekagent.domain.context_calibration import (
+    BOOTSTRAP_IMAGE_TOKENS,
+    ImageCalibration,
+    ImageInputs,
+)
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
@@ -79,33 +85,68 @@ class InputEstimate:
     system_tokens: int = 0
     tool_names: tuple[str, ...] = ()
     tools_parameter_present: bool = False
+    image_inputs: ImageInputs = field(default_factory=dict)
+    image_adjustment: int = 0
 
     @property
     def total(self) -> int:
-        return sum(self.per_request)
+        return sum(self.per_request) + self.image_adjustment
 
     def diagnostic(self) -> Diagnostic:
         return Diagnostic(
             code="context_token_estimate",
             severity="info",
             message="Input tokens are estimated locally, including tools and response format. "
-            "Image costs use a fixed estimate; provider accounting can differ.",
+            "Inline image estimates use matching route observations when available.",
             details={
                 "estimator": "langchain_count_tokens_approximately",
-                "message_tokens": self.message_tokens,
+                "message_tokens": self.message_tokens + self.image_adjustment,
                 "system_tokens": self.system_tokens,
-                "conversation_tokens": self.message_tokens - self.system_tokens,
+                "conversation_tokens": self.message_tokens
+                - self.system_tokens
+                + self.image_adjustment,
                 "tool_tokens": self.tool_tokens,
                 "tool_names": list(self.tool_names),
                 "tools_parameter_present": self.tools_parameter_present,
                 "accounting_scope": "observed_request_estimate_not_provider_billing",
                 "response_format_tokens": self.format_tokens,
-                "tokens_per_image": 85,
+                "bootstrap_tokens_per_image": BOOTSTRAP_IMAGE_TOKENS,
+                "inline_image_count": sum(n for n, _ in self.image_inputs.values()),
+                "inline_image_encoded_chars": sum(n for _, n in self.image_inputs.values()),
+                "image_token_adjustment": self.image_adjustment,
             },
         )
 
 
-def estimate_input(groups: list[list[BaseMessage]], parameters: dict[str, Any]) -> InputEstimate:
+def inline_image_inputs(messages: Sequence[BaseMessage]) -> ImageInputs:
+    inputs: ImageInputs = {}
+    for message in messages:
+        if not isinstance(message.content, list):
+            continue
+        for block in message.content:
+            if not isinstance(block, dict) or block.get("type") != "image_url":
+                continue
+            image = block.get("image_url")
+            url = image.get("url") if isinstance(image, dict) else image
+            if not isinstance(url, str) or not url.startswith("data:image/"):
+                continue
+            boundary = url.find(",", 0, 128)
+            if boundary < 0 or not url[:boundary].endswith(";base64"):
+                continue
+            carrier = "tool" if isinstance(message, ToolMessage) else "input"
+            detail = image.get("detail", "auto") if isinstance(image, dict) else "auto"
+            key = f"{carrier}/{url[5 : boundary - 7]}/{detail}"
+            count, chars = inputs.get(key, (0, 0))
+            inputs[key] = count + 1, chars + len(url) - boundary - 1
+    return inputs
+
+
+def estimate_input(
+    groups: list[list[BaseMessage]],
+    parameters: dict[str, Any],
+    *,
+    image_calibration: ImageCalibration | None = None,
+) -> InputEstimate:
     tools = parameters.get("tools")
     schema = parameters.get("response_format")
     if isinstance(schema, type):
@@ -120,7 +161,11 @@ def estimate_input(groups: list[list[BaseMessage]], parameters: dict[str, Any]) 
     system_tokens = 0
     tool_tokens = 0
     totals = []
+    images: ImageInputs = {}
     for messages in groups:
+        for key, (count, chars) in inline_image_inputs(messages).items():
+            n, size = images.get(key, (0, 0))
+            images[key] = n + count, size + chars
         counted = []
         for message in messages:
             if isinstance(message, AIMessage) and message.additional_kwargs.get(
@@ -178,4 +223,6 @@ def estimate_input(groups: list[list[BaseMessage]], parameters: dict[str, Any]) 
         system_tokens,
         tuple(names),
         "tools" in parameters,
+        images,
+        image_calibration.adjustment(images) if image_calibration else 0,
     )

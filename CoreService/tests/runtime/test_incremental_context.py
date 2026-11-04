@@ -2,16 +2,19 @@
 
 import json
 from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
 from langchain.agents.middleware import ModelRequest, ModelResponse
 from langchain_core.exceptions import ContextOverflowError
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.outputs import ChatGeneration, LLMResult
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_review_read_context import SOURCE, read_exchange
+from zeekagent.domain.context_calibration import input_calibration_revision
 from zeekagent.domain.context_compression import ConversationSummary
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.modules.context.internal.application.context_artifacts import (
@@ -121,7 +124,9 @@ async def test_recovery_uses_calibration_only_for_the_matching_wire_format(
         "zeek_context_estimation_errors": {binding.model_ref: 4.0},
     }
     if current:
-        state["zeek_context_estimation_revisions"] = {binding.model_ref: "deepseek-tool-images/2"}
+        state["zeek_context_estimation_revisions"] = {
+            binding.model_ref: input_calibration_revision(binding)
+        }
     inputs = []
 
     async def handle(value):
@@ -131,6 +136,57 @@ async def test_recovery_uses_calibration_only_for_the_matching_wire_format(
     await middleware.awrap_model_call(request.override(state=state), handle)
     assert len(calls) == int(current)
     assert any("Stable file evidence " * 100 in message.text for message in inputs) is not current
+
+
+async def test_provider_image_usage_survives_checkpoint_on_its_original_route(segment_request):
+    build, _, *_ = segment_request
+    first, request = build(limit=50000)
+    image = ToolMessage(
+        content=[
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64," + "A" * 4000}}
+        ],
+        tool_call_id="screen",
+    )
+
+    async def observe(middleware, measured):
+        observer = middleware.observer
+        model = middleware.configuration.model_binding.model_ref
+        call = uuid4()
+        await observer.on_chat_model_start(
+            {}, [[image]], run_id=call, metadata={"zeek_model_ref": model}
+        )
+        estimate = observer.calls[str(call)].estimated_input
+        reply = AIMessage(
+            content="Board inspected.",
+            usage_metadata={
+                "input_tokens": measured,
+                "output_tokens": 3,
+                "total_tokens": measured + 3,
+            },
+        )
+        await observer.on_llm_end(
+            LLMResult(generations=[[ChatGeneration(message=reply)]]), run_id=call
+        )
+        return estimate, ModelResponse(result=[reply])
+
+    estimates = []
+
+    async def handle(_):
+        estimate, response = await observe(first, 3100)
+        estimates.append(estimate)
+        return response
+
+    result = await first.awrap_model_call(request, handle)
+    assert estimates[0] < 3100
+    assert result.command.update["zeek_context_estimation_errors"] == {}
+    resumed, request = build(limit=50000, state=result.command.update)
+
+    async def after_resume(_):
+        estimate, response = await observe(resumed, 3100)
+        assert estimate == 3100
+        return response
+
+    await resumed.awrap_model_call(request, after_resume)
 
 
 async def test_missing_summary_restores_exact_history_without_replaying_tools(segment_request):

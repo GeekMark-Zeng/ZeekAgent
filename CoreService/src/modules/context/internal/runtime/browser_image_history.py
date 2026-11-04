@@ -13,7 +13,10 @@ from zeekagent.modules.context.internal.runtime.browser_history import completed
 
 
 def index_browser_images(
-    message: ToolMessage, *, readable_media_types: frozenset[str] | None = None
+    message: ToolMessage,
+    *,
+    readable_media_types: frozenset[str] | None = None,
+    read_artifact_id: str | None = None,
 ) -> ToolMessage:
     blocks = message.content
     if (
@@ -28,29 +31,42 @@ def index_browser_images(
         value = json.loads(blocks[0]["text"])
     except (ValueError, RecursionError):
         return message
-    if (
-        not isinstance(value, dict)
-        or not completed_browser_outcome(message, value)
-        or not isinstance(value.get("browser"), dict)
-        or value["browser"].get("backend") != "playwright_sdk"
-        or not isinstance(value["browser"].get("steps"), list)
-    ):
+    if not isinstance(value, dict):
         return message
-    references = [
-        artifact
-        for step in value["browser"].get("steps", [])
-        if isinstance(step, dict) and isinstance(step.get("artifacts", []), list)
-        for artifact in step.get("artifacts", [])
-        if isinstance(artifact, dict)
-        and isinstance(artifact.get("artifact_id"), str)
-        and isinstance(artifact.get("digest"), str)
-        and isinstance(artifact.get("media_type"), str)
-    ]
+    if read_artifact_id is not None:
+        if message.status != "success" or value.get("artifact_id") != read_artifact_id:
+            return message
+        references = [value]
+    else:
+        browser = value.get("browser")
+        if (
+            not completed_browser_outcome(message, value)
+            or not isinstance(browser, dict)
+            or browser.get("backend") != "playwright_sdk"
+            or not isinstance(browser.get("steps"), list)
+        ):
+            return message
+        references = [
+            artifact
+            for step in browser["steps"]
+            if isinstance(step, dict) and isinstance(step.get("artifacts", []), list)
+            for artifact in step.get("artifacts", [])
+            if isinstance(artifact, dict) and isinstance(artifact.get("artifact_id"), str)
+        ]
     images: list[JsonValue] = []
     for block in blocks[1:]:
-        if not isinstance(block, dict) or block.get("type") != "image_url":
+        if (
+            not isinstance(block, dict)
+            or set(block) != {"type", "image_url"}
+            or block["type"] != "image_url"
+        ):
             return message
         image = block.get("image_url")
+        if isinstance(image, dict) and (
+            set(image) - {"url", "detail"}
+            or image.get("detail") not in (None, "auto", "high", "low", "original")
+        ):
+            return message
         url = image.get("url") if isinstance(image, dict) else image
         if not isinstance(url, str) or not url.startswith("data:image/"):
             return message
@@ -69,7 +85,7 @@ def index_browser_images(
             (
                 item
                 for item in references
-                if item["digest"] == digest and item["media_type"] == media_type
+                if item.get("digest") == digest and item.get("media_type") == media_type
             ),
             None,
         )

@@ -81,6 +81,40 @@ def test_image_estimate_counts_images_without_counting_base64_payload_length():
     assert estimate_input([[image(40)]], {}).total >= 85
 
 
+def test_image_usage_calibrates_only_its_route_and_carrier_without_changing_text_admission():
+    from zeekagent.domain.context_calibration import ImageCalibration, input_calibration_revision
+
+    route = binding("openai_responses")
+    switched = route.model_copy(
+        update={
+            "provider": route.provider.model_copy(update={"base_url": "https://other.example/v1"})
+        }
+    )
+    assert input_calibration_revision(route) != input_calibration_revision(switched)
+    pixels = {
+        "type": "image_url",
+        "image_url": {"url": "data:image/png;base64," + "A" * 4000, "detail": "high"},
+    }
+    group = [[ToolMessage(content=[pixels], tool_call_id="screen")]]
+    plain = [[HumanMessage(content="Inspect the board.")]]
+    calibration = ImageCalibration()
+    text = estimate_input(plain, {})
+    calibration.observe(text.total, text.image_inputs, text.total)
+    first = estimate_input(group, {})
+    measurement = first.total - 85 + 2800
+    calibration.observe(first.total, first.image_inputs, measurement)
+    restored = ImageCalibration.model_validate_json(calibration.model_dump_json())
+    learned = estimate_input(group, {}, image_calibration=restored)
+    assert learned.total == measurement
+    assert learned.per_request == first.per_request
+    assert estimate_input(plain, {}, image_calibration=restored).total == text.total
+    user_image = [[HumanMessage(content=[pixels])]]
+    assert (
+        estimate_input(user_image, {}, image_calibration=restored).total
+        == estimate_input(user_image, {}).total
+    )
+
+
 def test_batches_count_tool_and_format_overhead_for_each_request():
     group = [HumanMessage(content="Hello")]
     parameters = {"tools": [{"name": "tool"}], "response_format": {"type": "json_object"}}

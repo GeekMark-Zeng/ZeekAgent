@@ -9,7 +9,7 @@ from langchain.agents.middleware.types import ExtendedModelResponse
 from langchain_core.exceptions import ContextOverflowError
 from langchain_core.messages import AnyMessage
 
-from zeekagent.domain.context_calibration import input_calibration_revision
+from zeekagent.domain.context_calibration import ImageCalibration, input_calibration_revision
 from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -34,7 +34,11 @@ from zeekagent.modules.context.internal.runtime.summary_capacity import summary_
 from zeekagent.modules.context.internal.runtime.summary_content import quoted_summary_message
 from zeekagent.modules.context.internal.runtime.summary_recovery import SummaryGenerationFailure
 from zeekagent.modules.context.internal.runtime.summary_runner import SummaryRunner
-from zeekagent.modules.contracts.api.context_limits import ContextInputLimit, estimate_input
+from zeekagent.modules.contracts.api.context_limits import (
+    ContextInputLimit,
+    estimate_input,
+    inline_image_inputs,
+)
 from zeekagent.modules.contracts.api.summary_chunks import combine_sources
 from zeekagent.modules.execution.api.model_observer import ModelObserver
 from zeekagent.modules.execution.api.policy import SteeringBoundary
@@ -46,6 +50,7 @@ class CompressionState(AgentState[Any]):
     zeek_context_failed_plans: NotRequired[list[str]]
     zeek_context_estimation_errors: NotRequired[dict[str, float]]
     zeek_context_estimation_revisions: NotRequired[dict[str, str]]
+    zeek_context_image_calibrations: NotRequired[dict[str, dict[str, Any]]]
 
 
 def response_schema(value: Any) -> Any:
@@ -93,6 +98,12 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
         saved_revisions = request.state.get("zeek_context_estimation_revisions", {})
         saved_revisions = saved_revisions if isinstance(saved_revisions, dict) else {}
         self.observer.input_estimation_revisions.update(revisions)
+        saved_images = request.state.get("zeek_context_image_calibrations")
+        for revision in revisions.values():
+            if revision not in self.observer.image_calibrations:
+                value = saved_images.get(revision) if isinstance(saved_images, dict) else None
+                self.observer.image_calibrations[revision] = ImageCalibration.restore(value)
+        images = self.observer.image_calibrations[revisions[binding.model_ref]]
         saved_errors = request.state.get("zeek_context_estimation_errors")
         if isinstance(saved_errors, dict):
             for model_ref, value in saved_errors.items():
@@ -208,6 +219,7 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                     current_turn_id=self.run.turn_id,
                     input_limit=limit,
                     overhead_tokens=overhead,
+                    image_adjustment=images.adjustment(inline_image_inputs(list(messages))),
                     settings=self.settings,
                     force=force,
                     estimated_summary_ratio=observed_summary_ratio(messages),
@@ -346,6 +358,11 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                 "zeek_context_failed_plans": list(dict.fromkeys(failed))[-8:],
                 "zeek_context_estimation_errors": dict(self.observer.input_estimation_errors),
                 "zeek_context_estimation_revisions": dict(self.observer.input_estimation_revisions),
+                "zeek_context_image_calibrations": {
+                    key: value.model_dump(mode="json")
+                    for key, value in self.observer.image_calibrations.items()
+                    if key in revisions.values()
+                },
             }
             return replace_model_context(response, messages, updates=updates)
 

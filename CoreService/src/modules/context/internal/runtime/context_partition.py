@@ -70,6 +70,7 @@ def partition_context(
     force: bool = False,
     estimate_error_ratio: float | None = None,
     estimated_summary_ratio: float = 0.2,
+    image_adjustment: int = 0,
 ) -> CompressionPlan:
     if (
         input_limit <= 0
@@ -86,7 +87,7 @@ def partition_context(
     total = sum(group.tokens for group in groups) + overhead_tokens
     limit = input_limit
     pressure = context_pressure(
-        total,
+        total + image_adjustment,
         limit,
         [group.tokens for group in groups if not group.user_input and not group.summary],
         estimate_error_ratio=estimate_error_ratio,
@@ -117,7 +118,8 @@ def partition_context(
     # Each separated segment needs its own source-bound summary. Prefer the
     # largest useful segments while retaining the original order in the result.
     segments.sort(key=lambda segment: (segment[0].relevance, -sum(g.tokens for g in segment)))
-    target = min(pressure.target, total // 2) if force else pressure.target
+    text_target = max(0, pressure.target - image_adjustment)
+    target = min(text_target, total // 2) if force else text_target
     target = max(minimum, target)
     selected: set[str] = set()
     selected_tokens = 0

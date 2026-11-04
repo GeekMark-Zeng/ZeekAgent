@@ -10,6 +10,7 @@ from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 
+from zeekagent.domain.context_calibration import ImageCalibration, ImageInputs
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.model_budgets import requested_input_capacity, requested_output_tokens
@@ -127,6 +128,9 @@ class ObservedModelCall:
     attempt_id: str
     model_ref: str | None = None
     estimated_input: int = 0
+    image_inputs: ImageInputs = field(default_factory=dict)
+    image_adjustment: int = 0
+    calibration_revision: str | None = None
     output_budget_tokens: int | None = None
     structured_output: bool = False
     message_id: str | None = None
@@ -189,6 +193,7 @@ class ModelObserver(AsyncCallbackHandler):
         self.calls: dict[str, ObservedModelCall] = {}
         self.input_estimation_errors: dict[str, float] = {}
         self.input_estimation_revisions: dict[str, str] = {}
+        self.image_calibrations: dict[str, ImageCalibration] = {}
         self.stream_outputs = stream_outputs
         self.completion_callback: Callable[[str], Awaitable[None]] | None = None
         self.first_request = first_request
@@ -224,7 +229,15 @@ class ModelObserver(AsyncCallbackHandler):
             await record_native_tool_errors(self, messages)
         model_ref = (kwargs.get("metadata") or {}).get("zeek_model_ref")
         parameters = kwargs.get("invocation_params") or {}
-        estimate = await joined_thread(estimate_input, messages, parameters)
+        revision = (
+            self.input_estimation_revisions.get(model_ref) if isinstance(model_ref, str) else None
+        )
+        calibration = (
+            self.image_calibrations.setdefault(revision, ImageCalibration()) if revision else None
+        )
+        estimate = await joined_thread(
+            estimate_input, messages, parameters, image_calibration=calibration
+        )
         contract = output_contract_diagnostic(parameters, messages)
         profile = self.model_profiles.get(model_ref) if isinstance(model_ref, str) else None
         output_budget = (
@@ -249,6 +262,9 @@ class ModelObserver(AsyncCallbackHandler):
             attempt.id,
             model_ref=model_ref,
             estimated_input=estimate.total,
+            image_inputs=estimate.image_inputs,
+            image_adjustment=estimate.image_adjustment,
+            calibration_revision=revision,
             output_budget_tokens=output_budget,
             structured_output=contract is not None,
             tool_names=estimate.tool_names,
@@ -405,10 +421,15 @@ class ModelObserver(AsyncCallbackHandler):
             call.output = generation.message
             measured = reported_usage(call.output).input_tokens
             if call.model_ref and measured is not None and call.estimated_input > 0:
-                self.input_estimation_errors[call.model_ref] = max(
-                    self.input_estimation_errors.get(call.model_ref, 0.0),
-                    max(0, measured - call.estimated_input) / call.estimated_input,
-                )
+                if call.calibration_revision:
+                    self.image_calibrations[call.calibration_revision].observe(
+                        call.estimated_input - call.image_adjustment, call.image_inputs, measured
+                    )
+                if not call.image_inputs:
+                    self.input_estimation_errors[call.model_ref] = max(
+                        self.input_estimation_errors.get(call.model_ref, 0.0),
+                        max(0, measured - call.estimated_input) / call.estimated_input,
+                    )
             if call.workflow_stage is not None:
                 call.output.additional_kwargs["zeek_workflow_output"] = {
                     "run_id": call.workflow_stage.run_id,
@@ -437,17 +458,29 @@ class ModelObserver(AsyncCallbackHandler):
                                 severity="info",
                                 message="Observed input-estimation error for the current model.",
                                 details={
-                                    "underestimate_ratio": self.input_estimation_errors[
-                                        call.model_ref
-                                    ],
+                                    "underestimate_ratio": self.input_estimation_errors.get(
+                                        call.model_ref, 0.03
+                                    ),
                                     "calibration_revision": self.input_estimation_revisions.get(
                                         call.model_ref, "1"
+                                    ),
+                                    **(
+                                        {
+                                            "image_calibration": self.image_calibrations[
+                                                call.calibration_revision
+                                            ].model_dump(mode="json")
+                                        }
+                                        if call.calibration_revision
+                                        else {}
                                     ),
                                 },
                             )
                         ]
                         if call.model_ref is not None
-                        and call.model_ref in self.input_estimation_errors
+                        and (
+                            call.model_ref in self.input_estimation_errors
+                            or call.calibration_revision
+                        )
                         else []
                     ),
                     output_completion_diagnostic(call.output),

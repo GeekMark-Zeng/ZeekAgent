@@ -192,6 +192,8 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             publish=publish,
             publish_input=publish_input,
             file_page_fits=lambda messages: self.file_page_fits(request, messages),
+            image_readback=self.image_readback_available(request),
+            readable_image_types=self.readable_image_types(),
         )
         self.observer.context_diagnostics = [
             item for item in self.observer.context_diagnostics if item.code != "tool_output_preview"

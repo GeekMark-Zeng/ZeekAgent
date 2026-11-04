@@ -10,6 +10,9 @@ from zeekagent.modules.contracts.internal.runtime.context_limits import (
     estimate_input as estimate_input,
 )
 from zeekagent.modules.contracts.internal.runtime.context_limits import (
+    inline_image_inputs as inline_image_inputs,
+)
+from zeekagent.modules.contracts.internal.runtime.context_limits import (
     is_context_overflow as is_context_overflow,
 )
 from zeekagent.modules.contracts.internal.runtime.context_limits import (

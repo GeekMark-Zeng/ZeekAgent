@@ -48,8 +48,8 @@ function InputEstimate({ details }: { details: RecordValue }) {
           ))}
         </dl>
         <p className="muted small">
-          Observed input estimates are separate from provider billing. Image
-          costs use a fixed estimate.
+          Input estimates are separate from provider billing. Image estimates
+          use measurements from this model route when available.
         </p>
         <details className="context-tool-list">
           <summary>

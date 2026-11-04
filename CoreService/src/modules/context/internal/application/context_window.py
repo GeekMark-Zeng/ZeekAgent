@@ -6,7 +6,7 @@ from typing import Any, cast
 from langchain_core.messages import AnyMessage
 
 from zeekagent.config import AppSettings
-from zeekagent.domain.context_calibration import input_calibration_revision
+from zeekagent.domain.context_calibration import ImageCalibration, input_calibration_revision
 from zeekagent.domain.context_compression import ContextSettings, read_context_settings
 from zeekagent.domain.contexts import SessionContextWindow
 from zeekagent.domain.errors import ServiceError
@@ -170,7 +170,14 @@ class SessionContextWindowService:
                 if native_diagnostic is not None:
                     result.diagnostics.append(native_diagnostic)
                 messages = await self._project(
-                    messages, session_id, policy, profile.input_token_limit, system + tools
+                    messages,
+                    session_id,
+                    policy,
+                    profile.input_token_limit,
+                    system + tools,
+                    image_readback=profile.vision
+                    and "read_artifact" in overhead.get("tool_names", []),
+                    readable_image_types=frozenset(profile.image_media_types) or None,
                 )
             except ServiceError as error:
                 result.diagnostics.append(
@@ -182,17 +189,22 @@ class SessionContextWindowService:
                 )
                 return result
         result.status = "ready"
-        result.conversation_tokens = estimate_input([list(messages)], {}).total
+        same_route = overhead.get("model_ref") == binding.model_ref and overhead.get(
+            "calibration_revision"
+        ) == input_calibration_revision(binding)
+        calibration = (
+            ImageCalibration.restore(overhead.get("image_calibration")) if same_route else None
+        )
+        result.conversation_tokens = estimate_input(
+            [list(messages)], {}, image_calibration=calibration
+        ).total
         result.system_tokens, result.tool_tokens = system, tools
         result.estimated_input_tokens = result.conversation_tokens + system + tools
         pressure = context_pressure(
             result.estimated_input_tokens,
             profile.input_token_limit,
             growth_samples(messages),
-            estimate_error_ratio=overhead.get("estimate_error_ratio")
-            if overhead.get("model_ref") == binding.model_ref
-            and overhead.get("calibration_revision", "1") == input_calibration_revision(binding)
-            else None,
+            estimate_error_ratio=overhead.get("estimate_error_ratio") if same_route else None,
         )
         result.compression_threshold_tokens = pressure.threshold
         result.error_margin_tokens = pressure.error_margin
@@ -222,6 +234,14 @@ class SessionContextWindowService:
             and value >= 0
         }
         result["model_ref"] = observed.model_ref
+        result["image_calibration"] = next(
+            (
+                d.details.get("image_calibration")
+                for d in observed.diagnostics
+                if d.code == "context_estimator_calibration"
+            ),
+            None,
+        )
         names = item.details.get("tool_names") if item else None
         result["tool_names"] = (
             [name for name in names if isinstance(name, str)] if isinstance(names, list) else []
@@ -268,6 +288,9 @@ class SessionContextWindowService:
         policy: ContextSettings,
         limit: int,
         overhead: int,
+        *,
+        image_readback: bool = False,
+        readable_image_types: frozenset[str] | None = None,
     ) -> list[AnyMessage]:
         projected, _ = await project_tool_messages(
             messages,
@@ -276,6 +299,8 @@ class SessionContextWindowService:
             max_chars=policy.tool_preview_chars,
             publish=count_reference,
             publish_input=count_reference,
+            image_readback=image_readback,
+            readable_image_types=readable_image_types,
             file_page_fits=lambda candidate: (
                 estimate_input([list(candidate)], {}).total + overhead <= limit
             ),
