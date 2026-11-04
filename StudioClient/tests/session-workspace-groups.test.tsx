@@ -86,6 +86,34 @@ it("groups interleaved sessions under workspace headings without row metadata", 
   ).toEqual(["ZeekAgent", "CoffeePI", "No workspace"]);
 });
 
+it("collapses one workspace across later session pages without changing the selected session", () => {
+  const context = setup(sessions.slice(0, 2));
+  const group = screen.getByRole("group", { name: "ZeekAgent" });
+  const toggle = within(group).getByRole("button", {
+    name: "ZeekAgent",
+    expanded: true,
+  });
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  act(() =>
+    context.api.set("listSessions", { query: {} }, { items: sessions }),
+  );
+  expect(within(group).queryByRole("button", { name: "Fix tabs" })).toBeNull();
+  expect(
+    within(group).queryByRole("button", { name: "Review service" }),
+  ).toBeNull();
+  expect(screen.getByRole("button", { name: "Design editor" })).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(
+    within(group).getByRole("button", { name: "Fix tabs", current: "page" }),
+  ).toBeTruthy();
+  expect(
+    within(group).getByRole("button", { name: "Review service" }),
+  ).toBeTruthy();
+  expect(context.selectSession).not.toHaveBeenCalled();
+  expect(context.selectWorkspace).not.toHaveBeenCalled();
+});
+
 it("does not claim an unfinished session is running without its run state", () => {
   const unfinished = { ...sessions[0], active_run_id: "paused-run" };
   setup([unfinished]);

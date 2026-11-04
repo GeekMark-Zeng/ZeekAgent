@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
 import { text, type RecordValue } from "../../state/records";
@@ -21,6 +21,8 @@ export function WorkspaceSessionGroup({
 }) {
   const t = useTranslation();
   const headingId = useId();
+  const sessionsId = useId();
+  const [expanded, setExpanded] = useState(true);
   const resolved = useQuery(
     "getWorkspace",
     { path: { workspace_id: workspaceId } },
@@ -53,16 +55,33 @@ export function WorkspaceSessionGroup({
     >
       <div className="session-workspace-heading" data-no-i18n>
         <div className="session-workspace-label">
-          <h3
-            id={headingId}
-            className="session-workspace-identity"
-            data-tooltip={identityTooltip}
-            aria-label={name}
-            aria-describedby={identityTooltip ? "zeek-tooltip" : undefined}
-            tabIndex={identityTooltip ? 0 : undefined}
-          >
-            <Glyph name={workspaceId ? "folder" : "sessions"} size={15} />
-            <span>{name}</span>
+          <h3 id={headingId} className="session-workspace-identity">
+            {workspaceId ? (
+              <button
+                type="button"
+                className="session-workspace-toggle"
+                aria-expanded={expanded}
+                aria-controls={sessionsId}
+                data-tooltip={identityTooltip}
+                aria-describedby={identityTooltip ? "zeek-tooltip" : undefined}
+                onClick={() => setExpanded((open) => !open)}
+              >
+                <span className="workspace-disclosure-icon" aria-hidden="true">
+                  <Glyph name={expanded ? "folderOpen" : "folder"} size={15} />
+                  <Glyph
+                    name={expanded ? "caret" : "chevron"}
+                    size={11}
+                    weight="fill"
+                  />
+                </span>
+                <span className="workspace-disclosure-name">{name}</span>
+              </button>
+            ) : (
+              <>
+                <Glyph name="sessions" size={15} />
+                <span className="workspace-disclosure-name">{name}</span>
+              </>
+            )}
           </h3>
           {status && status !== "available" && (
             <span
@@ -83,7 +102,9 @@ export function WorkspaceSessionGroup({
           />
         )}
       </div>
-      {children}
+      <div id={sessionsId} hidden={!expanded}>
+        {children}
+      </div>
     </section>
   );
 }

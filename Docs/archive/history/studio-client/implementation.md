@@ -2776,3 +2776,7 @@ CoreService 的包准备归回 `capabilities.files` 后，桌面 SDK 重定位�
 ## 2026-11-04 模型可用性测试
 
 服务商设置根据探测结果展示模型是否可用，超时提示包含本次期限。默认从受理起 20 秒，排队过期不发送请求；任务详情保留结构化诊断。[服务商运行规则](../../../implementation/core-service/provider-runtime.md)
+
+## 2026-11-04 工作区会话列表折叠
+
+工作区标题使用独立按钮控制会话列表。展开和折叠使用打开与闭合文件夹，鼠标悬停时切换为实心三角。Chromium 验证覆盖四种外观、点击名称右侧空白、键盘切换以及行内新建会话按钮的独立响应。[交互说明](../../../implementation/studio-client/workspace-composer-entry.md)

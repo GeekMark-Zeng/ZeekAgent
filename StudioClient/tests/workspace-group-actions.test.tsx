@@ -111,6 +111,9 @@ it("offers exactly three workspace controls and starts a draft bound to that wor
     within(actions).getByRole("button", { name: "New session in workspace" }),
   );
   expect(context.startSessionDraft).toHaveBeenCalledExactlyOnceWith("w1");
+  expect(
+    screen.getByRole("button", { name: "Project", expanded: true }),
+  ).toBeTruthy();
   expect(context.api.mutate).not.toHaveBeenCalled();
 });
 
