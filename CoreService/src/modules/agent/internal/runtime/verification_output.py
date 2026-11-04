@@ -418,8 +418,9 @@ class ReportOutputFormat(StructuredOutputFormat):
                     schema: type[BaseModel] = GoalCriterionPatch
                     instruction = (
                         "Return only GoalCriterionPatch. For each original criterion, identify "
-                        "one distinct observed item that proves the entire requirement. Use null "
-                        "when no single item proves it; its outcome stays unverified. Similar "
+                        "one observed item that proves the entire requirement. To share an item, "
+                        "quote supporting evidence for each original. Use null when no single "
+                        "item proves it; its outcome stays unverified. Similar "
                         "wording alone is insufficient. No tools execute or repeat verification."
                     )
                     patch_context = criteria.context()
@@ -547,3 +548,11 @@ class VerificationOutputFormat(ReportOutputFormat):
                 "\nGoal verification requires itemized evidence for each necessary criterion. "
                 "Retain service-issued criterion IDs and unresolved requirements across repairs."
             )
+            if self.required_criteria:
+                self.schema["description"] += (
+                    "\nRetained requirements for this review (IDs and quoted data): "
+                    + canonical_json(dict(self.required_criteria))
+                    + "\nUse the exact ID or original wording as requirement. Put refinements in "
+                    "evidence. If an observation demonstrates several originals in full, address "
+                    "each separately. Keep new findings separate and unsupported outcomes blocked."
+                )

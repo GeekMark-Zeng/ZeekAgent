@@ -39,6 +39,78 @@ def follow_up():
     return report, criteria
 
 
+async def test_mixed_verdict_can_address_existing_requirements_by_id_on_first_submission():
+    report, criteria = follow_up()
+    keys = list(criteria)
+    report.update(status="failed", findings=["The second passenger is lost."])
+    for item, key in zip(report["acceptance_items"], keys, strict=True):
+        item["requirement"] = key
+    report["acceptance_items"][1].update(status="failed", evidence="Only one marker remained.")
+    calls = []
+
+    async def handle(actual):
+        calls.append(actual)
+        contract = actual.response_format.schema_specs[0].json_schema["description"]
+        assert all(key in contract and text in contract for key, text in criteria.items())
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(report))], structured_response=report
+        )
+
+    result = await VerificationOutputFormat(
+        receipt_lookup=available, require_items=True, required_criteria=criteria
+    ).awrap_model_call(request(), handle)
+    items = result.structured_response["acceptance_items"]
+    assert [(item["criterion_id"], item["requirement"]) for item in items] == list(criteria.items())
+    assert [item["status"] for item in items] == ["passed", "failed"]
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("quote_is_real", [True, False])
+async def test_shared_observation_requires_explicit_current_evidence_for_each_original(
+    quote_is_real,
+):
+    report, criteria = follow_up()
+    first, second = list(criteria)
+    item = report["acceptance_items"][0]
+    item["evidence"] = "The completed board and both rescued passengers remained after reload."
+    report["acceptance_items"] = [item]
+    quote = (
+        "both rescued passengers remained after reload"
+        if quote_is_real
+        else "Two survivors in storage"
+    )
+    calls = []
+
+    async def handle(actual):
+        calls.append(actual)
+        if len(calls) == 1:
+            value = report
+        else:
+            assert [tool["function"]["name"] for tool in actual.tools] == ["GoalCriterionPatch"]
+            value = {
+                "bindings": [{"criterion_id": second, "item_index": 0, "evidence_quote": quote}]
+            }
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    operation = VerificationOutputFormat(
+        receipt_lookup=available, require_items=True, required_criteria=criteria
+    ).awrap_model_call(request(), handle)
+    if not quote_is_real:
+        with pytest.raises(VerificationReportFailure):
+            await operation
+        assert len(calls) == 3
+        return
+    result = (await operation).structured_response
+    assert result["status"] == "passed"
+    assert [row["criterion_id"] for row in result["acceptance_items"]] == [first, second]
+    assert [row["requirement"] for row in result["acceptance_items"]] == list(criteria.values())
+    assert all(row["evidence"] == item["evidence"] for row in result["acceptance_items"])
+    assert all(row["process_ids"] == item["process_ids"] for row in result["acceptance_items"])
+    assert len(calls) == 2
+
+
 async def test_receipt_and_identity_share_two_native_report_only_corrections_in_one_invocation():
     first, criteria = follow_up()
     first["acceptance_items"][0]["process_ids"].append("failed-probe")

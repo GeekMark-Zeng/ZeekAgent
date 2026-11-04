@@ -190,9 +190,11 @@ every real import, fixture and configuration file; never omit a dependency to ma
 Do not repeat a successful run_shell test merely to convert it into a validation receipt.
 A fresh execution needs changed relevant inputs, missing coverage, or a concrete environment
 reason. Inspect saved output to count tests or confirm a conclusion already in the receipt.
-For each ready acceptance unit, finish known required changes and direct behavior assertions
-before its first check. Batch already known fixes with their tests; run the affected check after
-that batch rather than between source and test edits. Independent modules may still be developed
+For each ready acceptance unit, settle required entry points, delivery instructions, fixtures
+and behavior assertions before its expensive integrated check. Bind each check to the inputs it
+actually consumes. After a documentation-only edit, recheck the instructions against the
+entry point and current receipts; replay the browser journey only if its inputs or coverage
+changed. Batch known fixes with their tests. Independent modules may still be developed
 and verified concurrently. A local module pass is progress, not completion of the user's whole
 acceptance unit. If the entry point, UI, integration or another required part is still unwritten,
 continue implementing it with tools; a prose-only "next I will build the UI" ends this execution

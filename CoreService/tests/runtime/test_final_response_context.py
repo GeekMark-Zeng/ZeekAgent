@@ -10,6 +10,65 @@ from zeekagent.modules.context.internal.runtime.final_response_context import Fi
 from zeekagent.modules.execution.api.task_errors import TaskModelFailure
 
 
+@pytest.mark.parametrize("report_key", ["checks", "reports"])
+async def test_final_delivery_uses_current_item_evidence_after_a_superseded_repair(report_key):
+    user = HumanMessage(content="Build the game and document its controls.")
+    old = AIMessage(
+        content="Delivery instructions are missing.",
+        additional_kwargs={"zeek_workflow_output": {"run_id": "current", "stage": "fix"}},
+    )
+    final = HumanMessage(
+        content="Deliver the recorded result.",
+        additional_kwargs={"zeek_runtime_context": "final_response"},
+    )
+    checks = {
+        "acceptance": {
+            "report": {
+                "status": "blocked",
+                "summary": "One requirement still needs evidence.",
+                "findings": [],
+                "acceptance_items": [
+                    {
+                        "requirement": "Document controls",
+                        "status": "passed",
+                        "evidence": "Verified DELIVERY.md on disk.",
+                    },
+                    {
+                        "requirement": "Restore input focus",
+                        "status": "blocked",
+                        "evidence": "Keyboard focus was unobserved.",
+                    },
+                ],
+            }
+        }
+    }
+
+    checks["old-check"] = {
+        "stale": True,
+        "report": {"status": "passed", "summary": "Obsolete browser result from an older build."},
+    }
+
+    async def handler(request):
+        text = request.system_message.text
+        assert "Verified DELIVERY.md on disk." in text
+        assert "Keyboard focus was unobserved." in text
+        assert old.text not in text
+        assert "Obsolete browser result" not in text and "stale" in text
+        assert user in request.messages and request.tools == []
+        return ModelResponse(
+            result=[AIMessage(content="Documented controls; keyboard focus remains unverified.")]
+        )
+
+    await FinalResponseContext().awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[]),
+            messages=[user, old, final],
+            state={"verification_evidence": {report_key: checks}, "verification_status": "blocked"},
+        ),
+        handler,
+    )
+
+
 async def test_late_refinement_does_not_erase_the_current_runs_original_delivery():
     def handoff(content, run_id):
         return AIMessage(

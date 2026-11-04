@@ -17,16 +17,18 @@ class RunDeliveryContext:
         self.queries = RunDeliveryQueries(database)
         self.run, self.scope_id = run, scope_id
 
-    async def read(self, *, check_name: str | None = None) -> str:
-        context, _ = await self.outcomes(check_name=check_name)
+    async def read(self, include_history: bool = True, *, check_name: str | None = None) -> str:
+        context, _ = await self.outcomes(check_name=check_name, include_history=include_history)
         return context
 
-    async def outcomes(self, *, check_name: str | None = None) -> tuple[str, list[str]]:
+    async def outcomes(
+        self, *, check_name: str | None = None, include_history: bool = True
+    ) -> tuple[str, list[str]]:
         # A workflow node already has its own admitted assignment. Never expose the
         # enclosing conversation or another node's reports through this projection.
         if self.scope_id not in {None, self.run.id}:
             return "", []
-        facts = await self.queries.read(self.run, check_name)
+        facts = await self.queries.read(self.run, check_name, include_reports=include_history)
         constraint = facts.constraint
         guidance = constraint.steering if constraint is not None else None
         guidance = guidance if guidance is not None and guidance.run_id == self.run.id else None
@@ -62,11 +64,11 @@ class RunDeliveryContext:
         # intermediate hypotheses, tool payloads and private reasoning are not needed.
         summaries = [
             item
-            for rows in stages.values()
-            for item in ([rows[0], rows[-1]] if len(rows) > 1 else rows)
+            for stage, rows in stages.items()
+            if include_history or stage == "implementation"
+            for item in ([rows[0], rows[-1]] if include_history and len(rows) > 1 else rows[:1])
         ]
         reports: dict[str, dict[str, Any]] = {}
-        blocked: dict[str, dict[str, Any]] = {}
         for task in task_values:
             name = task.get("contract", {}).get("title", "")
             report = task.get("result", {}).get("structured_result")
@@ -80,9 +82,6 @@ class RunDeliveryContext:
                 "findings": report.get("findings", []),
             }
             reports[name] = entry
-            if report.get("status") == "blocked":
-                blocked[name] = entry
-        historical = {item["task_id"]: item for item in [*blocked.values(), *reports.values()]}
         criteria = guidance.assessment.acceptance_criteria if guidance else [objective.strip()]
         if not all(criteria):
             criteria = []
@@ -101,7 +100,7 @@ class RunDeliveryContext:
                     if guidance
                     else None,
                     "implementation_handoffs": cast(list[JsonValue], summaries),
-                    "historical_verification": list(historical.values()),
+                    "historical_verification": list(reports.values()),
                     "source_copy_operations": source_copies or 0,
                 }
             )

@@ -29,7 +29,9 @@ class RunDeliveryQueries:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    async def read(self, run: Run, check_name: str | None) -> RunDeliveryFacts:
+    async def read(
+        self, run: Run, check_name: str | None, *, include_reports: bool = True
+    ) -> RunDeliveryFacts:
         owners = select(invocations.c.id).where(
             invocations.c.run_id == run.id,
             invocations.c.parent_id.is_(None),
@@ -68,7 +70,7 @@ class RunDeliveryQueries:
             )
             task_values = (
                 []
-                if check_name is not None
+                if check_name is not None or not include_reports
                 else list(
                     await connection.scalars(
                         select(agent_tasks.c.snapshot_json)
