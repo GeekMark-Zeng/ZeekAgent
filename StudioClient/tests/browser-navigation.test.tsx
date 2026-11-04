@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -19,7 +20,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it("navigates only its own tab and opens a new tab without submitting the address again", async () => {
+function mountBrowser() {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -45,8 +46,15 @@ it("navigates only its own tab and opens a new tab without submitting the addres
     canGoForward: false,
   };
   const request = vi.fn().mockResolvedValue({ tabs: [tab] });
+  let update: (state: { tabs: BrowserTabState[] }) => void = () => {};
   window.zeekDesktop = {
-    browsing: { request, onChanged: () => () => {} },
+    browsing: {
+      request,
+      onChanged(listener: typeof update) {
+        update = listener;
+        return () => {};
+      },
+    },
   } as never;
   const onNewTab = vi.fn();
   const onTitle = vi.fn();
@@ -55,6 +63,17 @@ it("navigates only its own tab and opens a new tab without submitting the addres
       <BrowserPanel tabId="browser" onNewTab={onNewTab} onTitle={onTitle} />
     </PreferencesProvider>,
   );
+  return {
+    request,
+    onNewTab,
+    onTitle,
+    goBlank: () =>
+      update({ tabs: [{ ...tab, url: "about:blank", title: "" }] }),
+  };
+}
+
+it("navigates only its own tab and opens a new tab without submitting the address again", async () => {
+  const { request, onNewTab } = mountBrowser();
   const input = await screen.findByRole("textbox", { name: "Browser address" });
   await waitFor(() =>
     expect((input as HTMLInputElement).value).toBe("https://example.com/"),
@@ -69,11 +88,20 @@ it("navigates only its own tab and opens a new tab without submitting the addres
   });
   const navigationCalls = () =>
     request.mock.calls.filter(([value]) => value.action === "navigate");
-  fireEvent.click(screen.getByRole("button", { name: "New tab" }));
+  fireEvent.click(screen.getByRole("button", { name: "New browser tab" }));
   expect(onNewTab).toHaveBeenCalledOnce();
   expect(navigationCalls()).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
   expect(request).toHaveBeenCalledWith({ action: "back", id: "browser" });
   expect(navigationCalls()).toHaveLength(1);
-  expect(onTitle).toHaveBeenCalledWith("Example", "https://example.com/");
+});
+
+it("restores the browser-specific title and empty page when returning from a website to about:blank", async () => {
+  const { onTitle, goBlank } = mountBrowser();
+  await waitFor(() =>
+    expect(onTitle).toHaveBeenLastCalledWith("Example", "https://example.com/"),
+  );
+  act(goBlank);
+  expect(screen.getByText("New browser tab")).toBeTruthy();
+  expect(onTitle).toHaveBeenLastCalledWith("New browser tab", "");
 });

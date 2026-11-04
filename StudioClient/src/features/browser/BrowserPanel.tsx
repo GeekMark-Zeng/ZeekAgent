@@ -56,7 +56,7 @@ export function BrowserPanel({
   }, [tab?.url, blank, editing]);
   useEffect(() => {
     onTitle(
-      blank ? t("New tab") : tab?.title || tab?.url || t("Browser"),
+      blank ? t("New browser tab") : tab?.title || tab?.url || t("Browser"),
       blank ? "" : tab!.url,
     );
   }, [blank, tab?.title, tab?.url, onTitle, t]);
@@ -136,7 +136,7 @@ export function BrowserPanel({
         <IconButton
           type="button"
           icon="plus"
-          label="New tab"
+          label="New browser tab"
           disabled={tabCount >= 32}
           onClick={onNewTab}
         />
@@ -152,7 +152,7 @@ export function BrowserPanel({
         {blank && (
           <div className="browser-panel-empty">
             <Glyph name="globe" size={42} />
-            <strong>{t("New tab")}</strong>
+            <strong>{t("New browser tab")}</strong>
             <p>
               {t(
                 browsing

@@ -32,7 +32,7 @@ const panelResources: Record<PanelKind, ResourceMenuIcon["resource"]> = {
   trace: "events",
   processes: "processes",
   checkpoints: "checkpoints",
-  verification: "artifacts",
+  verification: "browserVerification",
   files: "workspaces",
   picker: "layout",
 };

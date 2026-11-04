@@ -101,7 +101,8 @@
 .dockview-theme-studio
   .dv-tabs-container[aria-orientation="horizontal"]
   > .dv-tab {
-  flex: 0 1 162px;
+  /* Size the strip from the original 160px tab body and its two border pixels. */
+  flex: 0 1 auto;
   width: 162px;
   min-width: 80px;
   max-width: 162px;
@@ -176,6 +177,7 @@
   display: flex;
 }
 .studio-dock-tab {
+  position: relative;
   width: 100%;
   height: 100%;
   display: flex;
@@ -203,22 +205,32 @@
   color: inherit;
 }
 .studio-dock-tab .icon-button {
+  position: absolute;
+  inset-inline-end: 8px;
+  inset-block: 0;
+  margin-block: auto;
   cursor: default;
-  width: 0;
+  width: 22px;
   height: 22px;
-  min-width: 0;
   padding: 0;
-  flex-shrink: 0;
-  margin-left: auto;
   opacity: 0;
   pointer-events: none;
 }
-.studio-dock-tab:hover .icon-button,
-.dv-tab:is(:focus-visible, :has(:focus-visible)) .studio-dock-tab .icon-button {
-  width: 22px;
-  min-width: 22px;
+.dv-tab:is(:hover, :focus-visible, :has(:focus-visible))
+  .studio-dock-tab
+  .icon-button {
   opacity: 1;
   pointer-events: auto;
+}
+.dv-tabs-container
+  .dv-tab:is(:hover, :focus-visible, :has(:focus-visible))
+  .studio-dock-tab:has(.icon-button)
+  > span {
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - 29px),
+    transparent calc(100% - 22px)
+  );
 }
 .studio-dock-tab .icon-button svg {
   width: 12px;
@@ -259,15 +271,12 @@
     0 2px 8px #0002;
 }
 .dockview-theme-studio .dv-tabs-overflow-container .studio-dock-tab {
-  position: relative;
   height: 34px;
-  padding: 0 8px;
+  padding: 0 36px 0 8px;
   gap: 6px;
   cursor: default;
 }
 .dockview-theme-studio .dv-tabs-overflow-container .icon-button {
-  order: 2;
-  margin-left: 0;
   color: var(--muted);
 }
 .dockview-theme-studio .dv-tabs-overflow-container .icon-button:hover {

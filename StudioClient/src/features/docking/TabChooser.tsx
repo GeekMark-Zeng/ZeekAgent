@@ -13,7 +13,7 @@ export function TabChooser({ api, id }: { api: DockviewApi; id: string }) {
         <p>{t("Choose what to open in this tab.")}</p>
         {(["browser", "files"] as const).map((kind) => {
           const browser = kind === "browser";
-          const label = t(browser ? "Browser tab" : "File preview");
+          const label = t(browser ? "New browser tab" : "File preview");
           return (
             <button
               key={kind}

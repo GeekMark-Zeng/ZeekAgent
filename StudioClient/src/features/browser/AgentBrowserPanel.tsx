@@ -106,7 +106,7 @@ export function AgentBrowserPanel({
             )}
           </>
         )}
-        <IconButton icon="plus" label="New tab" onClick={onNewTab} />
+        <IconButton icon="plus" label="New browser tab" onClick={onNewTab} />
       </div>
       <div className="browser-panel-status" role="status">
         {t(execution ? "Browser verification" : "Verification finished")}

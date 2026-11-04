@@ -43,7 +43,7 @@ export const panelIcons: Record<PanelKind, IconName> = {
   trace: "activity",
   processes: "cpu",
   checkpoints: "history",
-  verification: "review",
+  verification: "image",
   picker: "plus",
   files: "folderOpen",
 };
@@ -79,8 +79,9 @@ export function panelKind(id: string): PanelKind | undefined {
       : undefined;
 }
 export function panelTitle(id: string, t: (value: string) => string) {
+  if (isBrowserTabId(id)) return t("New browser tab");
   const kind = panelKind(id);
-  return kind === "browser" ? t("New tab") : kind ? t(panelTitles[kind]) : "";
+  return kind ? t(panelTitles[kind]) : "";
 }
 export const layoutStorageKey = "zeek-studio-dock-layout";
 type Translate = (value: string) => string;

@@ -30,7 +30,7 @@ import {
   GitDiff,
   Files,
   GlobeSimple,
-  Browsers,
+  ImageSquare,
   GitBranch,
   Robot,
   PuzzlePiece,
@@ -154,7 +154,7 @@ export const resourceGlyphs = {
   jobs: Briefcase,
   layout: Layout,
   browserPages: GlobeSimple,
-  browserVerification: Browsers,
+  browserVerification: ImageSquare,
 } as const;
 
 export const actionGlyphs = {

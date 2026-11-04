@@ -165,9 +165,11 @@ it("offers both tab types at the end of the inspector and replaces the chooser i
   const { api } = mount();
   const group = api.getPanel("changes")!.group;
   const previous = group.panels.map((panel) => panel.id);
-  for (const label of ["Browser tab", "File preview"]) {
+  for (const label of ["New browser tab", "File preview"]) {
     fireEvent.click(screen.getByRole("button", { name: "Add tab" }));
     const chooser = group.activePanel!;
+    expect(screen.getByRole("tab", { name: "New tab" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "New browser tab" })).toBeTruthy();
     expect(group.panels.at(-1)?.id).toBe(chooser.id);
     fireEvent.click(await screen.findByRole("button", { name: label }));
     expect(group.panels.map((panel) => panel.id).slice(0, -1)).toEqual(

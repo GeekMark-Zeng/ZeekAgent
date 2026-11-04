@@ -32,7 +32,7 @@ it("renders distinct graphics for different fixed menu functions", () => {
     ...Object.entries(panelIcons).map(
       ([id, icon]) => [`panel:${id}`, icon] as [string, MenuIcon],
     ),
-    ...panelIds.map(
+    ...([...panelIds, "verification"] as const).map(
       (id) => [`merge:${id}`, mergePanelIcon(id)] as [string, MenuIcon],
     ),
   ];

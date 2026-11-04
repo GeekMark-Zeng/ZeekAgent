@@ -24,7 +24,7 @@ export function VerificationPreview({ sessionId }: { sessionId: string }) {
           )
         ) : (
           <div className="browser-panel-empty">
-            <Glyph name="review" size={28} />
+            <Glyph name="image" size={28} />
             <strong>{t("Verification preview")}</strong>
             <p>{t("Screenshots from browser verification appear here.")}</p>
           </div>
