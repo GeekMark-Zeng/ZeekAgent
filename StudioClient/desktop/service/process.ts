@@ -35,6 +35,7 @@ export class OwnedService {
     stop: AbortSignal,
     diagnostic: DiagnosticLog,
     timeout = 60000,
+    debugpy?: string,
   ) {
     const python = join(paths.runtime, "python.exe");
     for (const path of [
@@ -71,6 +72,7 @@ export class OwnedService {
         paths.dataDir,
         "--nonce",
         nonce,
+        ...(debugpy ? ["--debugpy", debugpy] : []),
       ],
       {
         cwd: paths.dataDir,
@@ -117,7 +119,8 @@ export class OwnedService {
             );
         };
         child.stdout.on("data", checkSize);
-        const timer = setTimeout(
+        // An interactive breakpoint can hold startup; cancellation and child-exit checks still apply.
+        const timer = debugpy ? undefined : setTimeout(
           () =>
             reject(
               failure(
@@ -133,7 +136,9 @@ export class OwnedService {
           reject(
             failure(
               "sidecar_exited",
-              "Bundled CoreService exited before becoming ready. Check the sidecar log and data directory lock.",
+              debugpy
+                ? "CoreService exited during startup. Check the Python debugger on 127.0.0.1:5678 and the sidecar log."
+                : "Bundled CoreService exited before becoming ready. Check the sidecar log and data directory lock.",
             ),
           );
         child.once("exit", onExit);

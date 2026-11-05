@@ -102,6 +102,18 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       expect(await stat(external.paths.dataDir).catch(() => null)).toBeNull();
     }, 30000);
 
+    it("reports a missing service debugger without switching the user's saved external connection", async () => {
+      const { root, paths, log } = await fixture();
+      const saved = JSON.stringify({ mode: "external", endpoint: "http://127.0.0.1:8766" });
+      await writeFile(paths.configPath, saved);
+      const debug = new ServiceManager(paths, log, 60000, join(root, "missing-debugpy"));
+      managers.push(debug);
+      await expect(debug.connect()).rejects.toMatchObject({
+        detail: { code: "sidecar_exited", message: expect.stringContaining("Python debugger") },
+      });
+      expect(await readFile(paths.configPath, "utf8")).toBe(saved);
+    }, 30000);
+
     it("reports an occupied directory without stopping or modifying the existing owner", async () => {
       const { manager, paths, log } = await fixture();
       const current = await manager.connect();

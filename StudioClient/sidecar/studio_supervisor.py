@@ -11,7 +11,7 @@ import runpy
 
 
 def supervise(mode: str, data_dir: Path, nonce: str, action: str | None, integration: str | None,
-              proxy_env: str | None) -> int:
+              proxy_env: str | None, debugpy: Path | None = None) -> int:
     if os.name != "nt":
         raise RuntimeError("This desktop runtime supports Windows only.")
     from zeekagent.modules.capabilities.processes.api.windows_job import WindowsJob
@@ -38,7 +38,12 @@ def supervise(mode: str, data_dir: Path, nonce: str, action: str | None, integra
         if repaired:
             print(f"Rebound {repaired} desktop SDK Python environment(s).", file=sys.stderr, flush=True)
     script = "studio_core.py" if mode == "service" else "studio_provider_runtime.py"
-    command = [sys.executable, "-I", "-u", str(runtime / script)]
+    command = [sys.executable, "-I", "-u"]
+    if debugpy is not None:
+        if mode != "service" or not debugpy.is_absolute() or not (debugpy / "__main__.py").is_file():
+            raise ValueError("The service debugger must be an installed debugpy package.")
+        command.extend([str(debugpy), "--connect", "127.0.0.1:5678", "--configure-subProcess", "false"])
+    command.append(str(runtime / script))
     if mode == "sdk":
         if action not in {"inspect", "install"} or not integration:
             raise ValueError("A declared SDK action and integration are required.")
@@ -95,11 +100,13 @@ def main() -> None:
     parser.add_argument("--action", choices=["inspect", "install"])
     parser.add_argument("--integration")
     parser.add_argument("--proxy-env")
+    parser.add_argument("--debugpy", type=Path)
     args = parser.parse_args()
     if not args.data_dir.is_absolute():
         parser.error("The service data directory must be absolute.")
     try:
-        supervise(args.mode, args.data_dir.resolve(), args.nonce, args.action, args.integration, args.proxy_env)
+        supervise(args.mode, args.data_dir.resolve(), args.nonce, args.action, args.integration,
+                  args.proxy_env, args.debugpy)
     except Exception:
         # Do not echo inherited secrets, proxy values, or user content.
         parser.exit(1, "Unable to start the bundled process supervisor.\n")

@@ -21,6 +21,7 @@ export class ServiceManager {
     readonly paths: ServicePaths,
     private diagnostic: DiagnosticLog,
     private startupTimeout = 60000,
+    private debugpy?: string,
   ) {}
 
   connect(
@@ -65,13 +66,13 @@ export class ServiceManager {
           "Connection configuration requires a valid mode and endpoint.",
         );
       validateEndpoint(value.endpoint);
-      this.config = value;
+      this.config = this.debugpy ? { ...value, mode: "managed" } : value;
     }
     const config = { ...this.config };
     if (mode) config.mode = mode;
     if (endpoint != null) config.endpoint = validateEndpoint(endpoint).href;
     validateEndpoint(config.endpoint);
-    await this.save(config);
+    if (!this.debugpy || endpoint != null || mode) await this.save(config);
     this.config = config;
     if (config.mode === "external")
       return {
@@ -87,6 +88,7 @@ export class ServiceManager {
         this.stop.signal,
         this.diagnostic,
         this.startupTimeout,
+        this.debugpy,
       );
     }
     return {

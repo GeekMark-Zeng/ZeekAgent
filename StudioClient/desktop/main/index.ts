@@ -24,6 +24,8 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 const development = !app.isPackaged && process.env.STUDIO_DEV_SERVER === "1";
+const debugpy = development ? process.env.STUDIO_DEBUGPY : undefined;
+delete process.env.STUDIO_DEBUGPY;
 const project = resolve(__dirname, "..");
 const paths = servicePaths({
   localData: process.env.LOCALAPPDATA || app.getPath("appData"),
@@ -45,6 +47,7 @@ let quitReady = false;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
+  if (!app.isPackaged && process.channel) process.once("disconnect", () => app.quit());
   app.on("second-instance", () => {
     if (window?.isMinimized()) window.restore();
     window?.show();
@@ -181,7 +184,7 @@ else {
       );
       host = new DesktopHost(
         main,
-        new ServiceManager(paths, diagnostic),
+        new ServiceManager(paths, diagnostic, undefined, debugpy),
         diagnostic,
         development,
         process.env.STUDIO_STATE_IMPORT ||

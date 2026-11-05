@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 import { resolve } from "node:path";
 const root = resolve(import.meta.dirname, "..");
-await import("./generate-notices.mjs");
+if (!process.argv.includes("--dev")) await import("./generate-notices.mjs");
 await build({
   entryPoints: [resolve(root, "desktop/main/index.ts")],
   outfile: resolve(root, "dist-desktop/main.cjs"),

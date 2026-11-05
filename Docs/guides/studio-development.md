@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-02
+reviewed: 2026-11-05
 ---
 
 # Studio 桌面开发与分发
@@ -17,12 +17,10 @@ reviewed: 2026-11-02
 
 ```powershell
 Set-Location C:\Repos\AgentExplorer\ZeekAgent\StudioClient
-npm ci
-npm run setup:electron
-npm run desktop:dev
+npm.cmd run desktop:dev
 ```
 
-Electron 45 将运行时安装作为显式步骤。下载失败时检查网络/代理；不要关闭 TLS 校验或使用未校验的二进制。打包复用 `node_modules/electron/dist`，避免重复下载。
+首次使用或重新安装依赖时，在上述目录先执行 `npm.cmd ci` 和 `npm.cmd run setup:electron`。之后日常启动只需要 `desktop:dev`。若只想打开已有构建，执行 `npm.cmd run desktop:run`。这两个命令都会以可见窗口启动 Electron，并清除父终端可能遗留的 Node 模式标志。
 
 正常启动不设置 profile，不清空数据。`desktop:dev` 准备 Python 运行时、编译宿主、启动固定端口 Vite 与客户端。修改 React/CSS 可热更新；修改宿主、监督器或服务后，关闭客户端再构建重启。若构建提示运行时仍被占用，等待正常退出并核对日志，不强行删除运行时目录。
 
@@ -39,37 +37,21 @@ Electron 45 将运行时安装作为显式步骤。下载失败时检查网络/�
 
 ## VS Code 调试
 
-用 VS Code 打开仓库根目录 `ZeekAgent`，使用根 `.vscode/launch.json` 和 `.vscode/tasks.json`。不需要单独打开 `StudioClient`。Electron 调试使用 VS Code 自带的 JavaScript Debugger，无需安装旧的 Chrome Debugger、Electron 专用扩展或 Rust 调试扩展。
+在 VS Code 打开仓库根目录，安装推荐的 Python 和 Python Debugger 扩展。在“运行和调试”选择 **ZeekAgent: Full stack**，按 F5。VS Code 和命令行共用桌面启动脚本。它检查随包运行时的源码指纹，构建主进程与 preload，启动本机 Vite，再打开 Electron。窗口关闭后，启动脚本会释放 Vite 端口。
 
-先在 `StudioClient` 完成上面的 `npm ci` 和 `npm run setup:electron`，并关闭正在运行的普通客户端与 `desktop:dev`。默认调试继续使用正常的开发数据；现有单实例锁会阻止同一数据目录同时运行两个客户端，Vite 1420 和 renderer 调试端口 9222 也不能被其他进程占用。
+如果 VS Code 显示“受限模式”，F5 需要当前仓库获得工作区信任。可以在“管理工作区信任”中查看这个仓库的状态。
 
-在“运行和调试”选择以下入口，然后按 F5：
-
-| 调试入口 | 用法 |
+| 断点位置 | 调试目标 |
 |---|---|
-| `Studio: Electron (main + renderer)` | 默认推荐。先准备随包服务、构建 main/preload，再等待 Vite 就绪，启动 Electron 并自动附加界面调试器 |
-| `Studio: Electron (main only)` | 只调试 `desktop/` 的主进程、IPC、网络和生命周期；仍打开真实界面 |
-| `Studio: Attach renderer` | 附加上述 Electron 暴露的 9222 端口，调试 `src/` 和 preload；也用于界面重载后重新附加 |
-| `CoreService: Python (external)` | 可选，使用 `CoreService/.venv/Scripts/python.exe` 启动独立的 Python 服务，需下述微软扩展 |
+| `StudioClient/src/` | React 页面。界面调试器按 `http://localhost:1420/*` 附加到 Studio 页面 |
+| `StudioClient/desktop/main/`、`desktop/ipc/` | Electron 主进程 |
+| `CoreService/src/` | 客户端实际调用的内置 Python 服务。源码映射到本次构建的随包 Python 代码 |
 
-主进程断点可放在 `desktop/main/index.ts`、`desktop/ipc/host.ts`、`desktop/transport/`；React 断点放在 `src/bridge/`、`src/state/` 或对应组件。renderer 调试器按 `http://localhost:1420/*` 选择应用页面，避免附加到其他目标。`desktop/preload/index.ts` 属于界面进程；需要检查启动早期 preload 时，在界面调试器已连接后重载页面。
+F5 使用正常开发数据，保留服务进程监管和浏览器配对。即使之前保存了外部服务地址，本次联合调试也连接内置服务，原连接偏好仍可在普通启动时使用。Python 调试器监听本机回环地址 `127.0.0.1:5678`，只有服务进程连接它；渲染器调试使用 9222。启动前应关闭占用同一开发数据或端口的旧客户端。若从旧版调试配置升级，并且终端仍有 `Studio: Vite` 后台任务，终止该任务一次，释放 1420。
 
-React/CSS 修改由 Vite 热更新；main/preload 修改后结束主进程调试并重新 F5，前置任务会重建带 sourcemap 的输出。主进程停在创建窗口之前时，界面尚不存在；先继续主进程，若界面附加超时，再手动运行 `Studio: Attach renderer`。
+React 和 CSS 支持热更新。修改 Python、主进程或 preload 后，停止调试，再按 F5。检查早期界面初始化或 preload 断点时，在界面调试器附加后刷新页面。Python 停在启动断点时，继续执行即可完成服务连接。
 
-开发页面沿用宿主 CSP，禁止任意内联脚本。React 的 HTML 注入钩子安排在 Vite 内置处理之前，使 Fast Refresh 初始化脚本被 Vite 代理为同源外部模块，避免出现 `@vitejs/plugin-react can't detect preamble` 和白屏；不增加脚本 `unsafe-inline`，不关闭沙箱。修改 Vite 配置后重新启动调试；若仍保留旧后台任务，先终止 `Studio: Vite` 再 F5。
-
-结束联合调试会同时结束附加的 renderer 会话。Vite 是独立后台任务，可在再次调试时复用；全部结束后，通过“终端 → 终止任务”选择 `Studio: Vite` 释放 1420 端口。需要让服务执行正常停服流程时，先关闭客户端窗口。
-
-### Python 服务断点与可选扩展
-
-仓库 `.vscode/extensions.json` 推荐微软官方 [Python](https://marketplace.visualstudio.com/items?itemName=ms-python.python) 和 [Python Debugger](https://marketplace.visualstudio.com/items?itemName=ms-python.debugpy)。只调试 Electron 时无需安装；需要进入服务端调用栈时，在扩展面板安装这两个扩展。
-
-1. 在 `CoreService` 执行 `uv sync --locked`，准备 `.venv`。
-2. 运行 `CoreService: Python (external)`，服务监听 `http://127.0.0.1:8766`，使用 `.dev/core-service/profiles/vscode/` 下独立的数据与用户配置，不自动复制当前开发库或凭据。
-3. 再启动 Electron 调试，在连接窗口选择 external 并填写该地址；在 `CoreService/src/` 设置断点。客户端不会自动附加到内置 Python 子进程。
-4. 结束后停止 Python 调试；下一次正常使用前按需要切回 managed。客户端会保存连接模式，调试器停止不等于连接设置自动恢复。
-
-调试配置依据 [Electron 的 VS Code 调试说明](https://www.electronjs.org/docs/latest/tutorial/debugging-vscode)和 [VS Code JavaScript Debugger 选项](https://github.com/microsoft/vscode-js-debug/blob/main/OPTIONS.md)。正常生产构建不开放这些调试端口。
+[VS Code 联合调试](https://code.visualstudio.com/docs/debugtest/debugging-configuration#_compound-launch-configurations) · [Python 调试](https://code.visualstudio.com/docs/python/debugging)
 
 ## 数据、日志与恢复
 

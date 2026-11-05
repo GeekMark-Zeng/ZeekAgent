@@ -2792,3 +2792,9 @@ CoreService 的包准备归回 `capabilities.files` 后，桌面 SDK 重定位�
 ## 2026-11-05 标签默认宽度、悬停与浏览器命名
 
 在旧构建的 1100 px 宽标签栏复现了六个标签随悬停从 88.5 px 变为 91.7 px。修复后的生产样式在同样条件下保持每个标签 162 px。Chromium 也验证了窄栏、从窄栏拉宽及移除标签后的布局，悬停前后标签和标题的位置与宽度均保持稳定。在中英文生产页面中先打开空白选择页，再选择浏览器，两个标题不同，点击悬停显示的关闭按钮只关闭新开的浏览器标签。“验证预览”在标签、布局菜单和空状态中均显示同一枚图片图标。[交互说明](../../../implementation/studio-client/browser-tabs.md)
+
+## 2026-11-05 Windows 桌面启动与前后端联合调试
+
+同一个 Electron 窗口在启动参数包含 `windowsHide` 时没有可见的主窗口句柄，移除后可由桌面枚举。回归测试还覆盖了终端继承 `ELECTRON_RUN_AS_NODE=1` 导致 Electron 以 Node 运行的情况。开发及已构建启动均使用同一脚本；Computer Use 在已构建客户端读到了真实的首页和会话控件。
+
+VS Code 联合配置与命令行复用同一个启动过程，调试器连接客户端实际启动的 Python 服务。一次独立启动中，Electron CDP 命中了 `src/bridge/bootstrap.ts` 的界面初始化断点，微软 Python 调试适配器也在 `CoreService/src/modules/service/bootstrap.py` 命中了客户端健康请求。覆盖了外部连接偏好保留、正常停服及运行时所有权。测试时 VS Code 的工作区信任门禁阻止了 F5 实窗验证，协议断点在本机回环独立验证。[启动与调试指南](../../../guides/studio-development.md)
