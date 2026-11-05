@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { request } from "../src/bridge/channel-client";
@@ -20,6 +21,30 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.resetAllMocks();
+});
+
+it("shows highlighted source with a separate line-number gutter and preserves empty lines", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const source = 'const label = "<script>alert(1)</script>";\r\n\r\nconsole.log(label);\r\n';
+  vi.mocked(request).mockImplementation(async (_op, options = {}) => ({
+    data: options.query?.path === "."
+      ? { kind: "directory", path: ".", entries: [{ path: "app.js", kind: "file" }] }
+      : { kind: "text", path: "app.js", text: source },
+  }) as never);
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={clientContext({ connected: true })}>
+        <WorkspaceFilePreview workspaceId="workspace" />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "app.js" }));
+  const contents = await screen.findByRole("region", { name: "File contents" });
+  await waitFor(() => expect(contents.querySelector(".hljs-keyword")?.textContent).toBe("const"));
+  expect(contents.querySelector("code")?.textContent?.replace(/\r\n/g, "\n"))
+    .toBe(source.replace(/\r\n/g, "\n"));
+  expect(contents.querySelector("[aria-hidden='true']")?.textContent).toBe("1\n2\n3\n4");
+  expect(contents.querySelector("script")).toBeNull();
 });
 
 it("drops an outstanding file read when the current workspace changes", async () => {

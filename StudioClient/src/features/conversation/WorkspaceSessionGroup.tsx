@@ -3,6 +3,7 @@ import { useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
 import { text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
+import { FolderDisclosureIcon } from "../shared/FolderDisclosureIcon";
 import { WorkspaceActions } from "../workspaces/WorkspaceActions";
 import {
   useWorkspaceAvailability,
@@ -71,7 +72,7 @@ export function WorkspaceSessionGroup({
       role="group"
       aria-labelledby={headingId}
     >
-      <div className="session-workspace-heading" data-no-i18n>
+      <div className="session-workspace-heading folder-disclosure" data-no-i18n>
         <div className="session-workspace-label">
           <h3 id={headingId} className="session-workspace-identity">
             {workspaceId ? (
@@ -84,14 +85,7 @@ export function WorkspaceSessionGroup({
                 aria-describedby={identityTooltip ? "zeek-tooltip" : undefined}
                 onClick={toggle}
               >
-                <span className="workspace-disclosure-icon" aria-hidden="true">
-                  <Glyph name={expanded ? "folderOpen" : "folder"} size={15} />
-                  <Glyph
-                    name={expanded ? "caret" : "chevron"}
-                    size={11}
-                    weight="fill"
-                  />
-                </span>
+                <FolderDisclosureIcon expanded={expanded} />
                 <span className="workspace-disclosure-name">{name}</span>
               </button>
             ) : (

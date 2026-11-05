@@ -5,6 +5,8 @@ import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { Glyph, IconButton } from "../../ui";
 import { usePanelVisible } from "../docking/panel-visibility";
+import { FolderDisclosureIcon } from "../shared/FolderDisclosureIcon";
+import { FileSourceView } from "./FileSourceView";
 import "./workspace-file-preview.css";
 
 type Preview = Schemas["WorkspacePreview"];
@@ -63,6 +65,7 @@ function Directory({ path, ...tree }: TreeProps & { path: string }) {
         return (
           <li key={entry.path}>
             <button
+              className={folder ? "folder-disclosure" : undefined}
               aria-expanded={folder ? expanded : undefined}
               aria-current={
                 !folder && tree.selected === entry.path ? "true" : undefined
@@ -78,10 +81,7 @@ function Directory({ path, ...tree }: TreeProps & { path: string }) {
                   : tree.select(entry.path)
               }
             >
-              <Glyph
-                name={folder ? (expanded ? "folderOpen" : "folder") : "text"}
-                size={15}
-              />
+              {folder ? <FolderDisclosureIcon expanded={expanded} /> : <Glyph name="text" size={15} />}
               <span>{label}</span>
             </button>
             {folder && expanded && <Directory path={entry.path} {...tree} />}
@@ -146,7 +146,7 @@ function FileBody({
           {t("Showing the beginning of this large file.")}
         </small>
       )}
-      <pre className="workspace-file-text">{data.text}</pre>
+      <FileSourceView path={path} text={data.text || ""} />
     </>
   );
 }

@@ -13,6 +13,10 @@ reviewed: 2026-11-05
 
 每个检查器标签组末尾的“＋”打开“新建标签页 / New tab”。这是选择页，选择“新建浏览器标签页”或“文件预览”后，所选页面占用原位置。文件预览按需展开当前工作区的目录，左侧选文件，右侧查看文本或常见栅格图片。切换工作区时会中止旧请求，清除选中的路径。目录默认每页 200 项，文本预览上限 128 KiB，图片预览上限 2 MiB。HTML、SVG 和脚本按文本显示。接口使用已登记目录的身份及相对路径，拒绝目录穿越、Git 元数据和重解析链接。
 
+目录树与会话列表工作区复用同一个展开图标。展开时显示亮色打开文件夹，收起时显示关闭文件夹，鼠标悬停时分别切换为向下或向右的实心三角。文本预览采用铺满内容区的只读代码视图，左侧显示从 1 开始的行号，保留空行，长行通过横向滚动查看，行号栏固定在左侧。源码区域使用代码字体和深浅主题配色。
+
+首次打开源码时按需加载当前 highlight.js 的完整语法集。根据文件名及扩展名选择语法，覆盖常见编程语言、PowerShell、批处理、Dockerfile、Makefile、CMake、TOML、XML 工程文件和 Protobuf 等。整份预览文本一次高亮，跨行注释与字符串保留连续状态。未知语法及语言资源加载失败时显示可读文本，HTML 源码经过转义。达到文本大小上限时显示截断提示。
+
 智能体开始验证时，客户端为当前会话打开实际受控的 Chromium 页面。新截图成功登记为产物后，会在单独的“验证预览”面板中展示，可从“面板布局”再次打开。后续浏览器操作在实时标签继续。不同并发执行各自有实时标签，结束时移除。截图预览使用当前会话的最近捕获记录，产物内容按已有访问规则读取。切换或关闭标签只改变显示，验证可继续在后台执行。
 
 验证标签使用相同的图标、标签形态与地址栏，显示实际固定快照 URL，自动运行期间地址只读。原始视口滚动、后台执行及步骤边界后的手动检查保持原有语义。统一的是用户界面；普通浏览与验证仍有独立身份、Session、网络和 IPC 权限，不能通过普通地址栏导航固定验证源，浏览记录也不能成为质量通过证明。完整验证边界见[固定快照浏览器](../core-service/browser-sdk.md)。
@@ -50,6 +54,8 @@ reviewed: 2026-11-05
 | `StudioClient/src/features/browser/BrowserPanel.tsx` | 地址栏、加载／错误与单个普通标签的控制 |
 | `StudioClient/src/features/browser/VerificationPreview.tsx` | 当前会话的截图产物预览 |
 | `StudioClient/src/features/workspaces/WorkspaceFilePreview.tsx` | 当前工作区的目录树和只读文件内容 |
+| `StudioClient/src/features/workspaces/FileSourceView.tsx`、`src/code-format.ts` | 行号、源码高亮、文件语言识别和延迟语法加载 |
+| `StudioClient/src/features/shared/FolderDisclosureIcon.tsx` | 文件树与会话列表共用的文件夹和悬停三角 |
 | `StudioClient/src/features/browser/AgentBrowserPanel.tsx` | 单个真实验证页面的浏览器标签、只读地址、原始视口和接管 |
 | `StudioClient/src/features/browser/agent-browser-tabs.ts`、`agent-browser-id.ts` | 当前会话自动打开、并发页面区分、切换不抢焦点与临时身份 |
 | `StudioClient/src/features/browser/use-browser-surface.ts` | 两种页面共用的原生表面尺寸、遮挡及拖动协调 |

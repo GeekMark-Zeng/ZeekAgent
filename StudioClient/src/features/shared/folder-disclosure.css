@@ -1,0 +1,21 @@
+.folder-disclosure-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 15px;
+  height: 15px;
+  color: var(--muted);
+}
+.folder-disclosure-icon > :last-child {
+  display: none;
+}
+.folder-disclosure-icon[data-expanded="true"] > :first-child {
+  color: var(--text);
+}
+@media (hover: hover) {
+  .folder-disclosure:hover .folder-disclosure-icon > :first-child {
+    display: none;
+  }
+  .folder-disclosure:hover .folder-disclosure-icon > :last-child {
+    display: block;
+  }
+}

@@ -51,7 +51,8 @@ export default defineConfig({
           if (id.includes("/@xyflow/") || id.includes("/d3-"))
             return "workflow-engine";
           if (id.includes("/dockview")) return "docking-engine";
-          if (id.includes("/highlight.js/")) return "syntax-highlighting";
+          // Keep the full grammar registry lazy when a source file is first opened.
+          if (id.includes("/highlight.js/")) return undefined;
           if (
             id.includes("/node_modules/react/") ||
             id.includes("/node_modules/react-dom/") ||

@@ -127,29 +127,6 @@
   text-align: start;
   font: inherit;
 }
-.workspace-disclosure-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 15px;
-  height: 15px;
-  color: var(--muted);
-}
-.workspace-disclosure-icon > :last-child {
-  display: none;
-}
-.session-workspace-toggle[aria-expanded="true"]
-  .workspace-disclosure-icon
-  > :first-child {
-  color: var(--text);
-}
-@media (hover: hover) {
-  .session-workspace-heading:hover .workspace-disclosure-icon > :first-child {
-    display: none;
-  }
-  .session-workspace-heading:hover .workspace-disclosure-icon > :last-child {
-    display: block;
-  }
-}
 .workspace-disclosure-name {
   overflow: hidden;
   text-overflow: ellipsis;
