@@ -43,6 +43,20 @@ const call = (method: string, args = {}) => ({
   args,
 });
 
+it("records a shutdown stage duration while preserving its original failure", async () => {
+  const root = await directory();
+  const path = join(root, "desktop.log");
+  const log = new DiagnosticLog(path);
+  const failure = new Error("The service could not stop.");
+  await expect(log.measure("desktop_shutdown_service", async () => {
+    throw failure;
+  })).rejects.toBe(failure);
+  await log.flush();
+  const event = JSON.parse((await readFile(path, "utf8")).trim());
+  expect(event.event).toBe("desktop_shutdown_service");
+  expect(event.fields.elapsed_ms).toBeGreaterThanOrEqual(0);
+});
+
 it("admits only named desktop operations and rejects protocol or argument drift", () => {
   expect(validateCall(call("directory")).method).toBe("directory");
   for (const value of [

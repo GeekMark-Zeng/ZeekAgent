@@ -63,6 +63,10 @@ React 和 CSS 支持热更新。修改 Python、主进程或 preload 后，停�
 
 外部模式连接已运行的本机回环服务，客户端不停止外部进程。关闭内置客户端会停止其服务；重启后按服务给出的代次、检查点和未知副作用状态恢复，不能重复发送原任务来替代恢复。
 
+点击窗口关闭按钮后，窗口立即隐藏，桌面宿主继续完成浏览器清理、内置服务停服、存储刷新与渲染器关闭，完成后进程自动退出。退出标志拦截重复关闭及第二实例触发的窗口激活，确保一次退出只执行一轮清理。
+
+诊断日志中的 `desktop_window_hidden.elapsed_ms` 记录进入退出流程到隐藏窗口的时间。`desktop_shutdown_browser_tabs`、`desktop_shutdown_browser_tasks`、`desktop_shutdown_service`、`desktop_shutdown_monitor`、`desktop_shutdown_storage` 和 `desktop_shutdown_renderer` 分别记录清理阶段的单调时钟耗时，`desktop_shutdown_completed` 记录总收尾耗时。阶段异常仍沿原错误路径上报，阶段耗时记录本身不代表该阶段成功。
+
 ## 代码行宽与格式整理
 
 代码行宽尽量控制在 120 列以内，优先拆分长声明、条件、参数列表与链式调用。整理只影响排版，不改变分支、执行顺序、权限规则、接口或字符串值。用户级规则维护在 `C:\Users\84579\.codex\AGENTS.md`。

@@ -52,6 +52,16 @@ export class DiagnosticLog {
       });
     void this.pending.catch(() => {});
   }
+  async measure<T>(event: string, operation: () => T | Promise<T>): Promise<T> {
+    const started = performance.now();
+    try {
+      return await operation();
+    } finally {
+      this.record(event, {
+        elapsed_ms: Math.round((performance.now() - started) * 100) / 100,
+      });
+    }
+  }
   async flush() {
     await this.pending.catch(() => {});
   }

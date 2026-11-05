@@ -461,12 +461,12 @@ export class DesktopHost {
       });
   }
   async shutdown() {
-    await this.browsing.shutdown();
-    await this.browser.shutdown();
     this.closing = true;
     this.menus.closeAll();
+    await this.log.measure("desktop_shutdown_browser_tabs", () => this.browsing.shutdown());
+    await this.log.measure("desktop_shutdown_browser_tasks", () => this.browser.shutdown());
     this.activity.reset();
-    await this.manager.shutdown();
+    await this.log.measure("desktop_shutdown_service", () => this.manager.shutdown());
     await this.log.flush();
   }
 }

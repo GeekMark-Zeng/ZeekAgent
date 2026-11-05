@@ -43,7 +43,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-31 | 5aa314424eb0 |
 | [Studio 使用指南](guides/studio-client.md) | current | 2026-11-04 | 2eaccdd28b32 |
-| [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 5e18ebfd7506 |
+| [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 9d79088f9b7d |
 
 ## implementation/core-service
 

@@ -49,6 +49,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   if (!app.isPackaged && process.channel) process.once("disconnect", () => app.quit());
   app.on("second-instance", () => {
+    if (quitting) return;
     if (window?.isMinimized()) window.restore();
     window?.show();
     window?.focus();
@@ -58,13 +59,23 @@ else {
     event.preventDefault();
     if (quitting) return;
     quitting = true;
+    const started = performance.now();
     diagnostic.record("desktop_exit_requested");
+    if (window && !window.isDestroyed()) {
+      window.hide();
+      diagnostic.record("desktop_window_hidden", {
+        elapsed_ms: Math.round((performance.now() - started) * 100) / 100,
+      });
+    }
     void (async () => {
       await host?.shutdown();
-      await monitor?.shutdown();
+      await diagnostic.measure("desktop_shutdown_monitor", () => monitor?.shutdown());
+      await diagnostic.measure("desktop_shutdown_storage", () => window?.studioContents.session.flushStorageData());
+      await diagnostic.measure("desktop_shutdown_renderer", () => window && closeStudioContents(window));
+      diagnostic.record("desktop_shutdown_completed", {
+        elapsed_ms: Math.round((performance.now() - started) * 100) / 100,
+      });
       await diagnostic.flush();
-      window?.studioContents.session.flushStorageData();
-      if (window) await closeStudioContents(window);
       quitReady = true;
       if (window && !window.isDestroyed()) window.destroy();
       // Service shutdown and storage flush are complete. Do not wait on the
@@ -203,6 +214,7 @@ else {
       await main.studioContents.executeJavaScript(
         "document.fonts.ready.then(() => null)",
       );
+      if (quitting) return;
       main.show();
       diagnostic.record("window_ready", {
         bounds: main.getBounds(),
