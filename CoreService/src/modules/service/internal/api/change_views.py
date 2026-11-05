@@ -16,10 +16,9 @@ from zeekagent.domain.file_snapshots import Digest
 from zeekagent.domain.file_tools import FilePath
 from zeekagent.domain.workspace_preview import WorkspacePreview
 from zeekagent.modules.agent.api.run_change_views import RunChangeViews
-from zeekagent.modules.capabilities.files.api.workspace_preview import preview
 from zeekagent.modules.service.internal.application.workspace_change_views import (
     WorkspaceChangeViews,
-    read_workspace,
+    read_preview,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["Changes"])
@@ -33,7 +32,9 @@ DocumentId = Annotated[str, Query(pattern="^[0-9a-f]{32}$")]
     operation_id="getWorkspacePreview",
     summary="Browse files within the current workspace",
     description="List one directory or preview a regular file as passive text or raster image. "
-    "Paths are relative to the registered root. Links, traversal and Git metadata are denied.",
+    "Paths are relative to the registered root. Links, traversal and Git metadata are denied. "
+    "Set full=true for indexed text without truncation. Pass its document_id and offset "
+    "for subsequent rows; a changed file or expired index returns 409.",
 )
 async def workspace_preview(
     workspace_id: str,
@@ -42,12 +43,21 @@ async def workspace_preview(
     path: Annotated[str, Query(min_length=1, max_length=4096)] = ".",
     limit: Limit = 200,
     offset: Offset = 0,
+    full: bool = False,
+    document_id: DocumentId | None = None,
 ) -> WorkspacePreview:
+    if document_id and not full:
+        raise ServiceError(ErrorCode.INVALID_REQUEST, "Use full=true with document_id.", 422)
     response.headers["Cache-Control"] = "no-store"
-    return await read_workspace(
+    return await read_preview(
         request.app.state.connections.business,
+        request.app.state.change_documents,
         workspace_id,
-        lambda files, control: preview(files, control, path, offset, limit),
+        path,
+        offset,
+        limit,
+        full,
+        document_id,
     )
 
 

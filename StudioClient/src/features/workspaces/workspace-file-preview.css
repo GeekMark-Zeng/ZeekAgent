@@ -69,19 +69,18 @@
   background: var(--blue-soft);
   color: var(--text);
 }
-.workspace-source-view {
-  display: grid;
-  grid-template-columns: max-content minmax(max-content, 1fr);
-  align-content: start;
+.workspace-source-view.change-text-window {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overflow-anchor: none;
   background: var(--base);
-  padding-block: 10px;
+  padding: 0;
+  font-family: var(--code-font);
   font-size: calc(13rem / 14);
   line-height: 1.65;
 }
-.workspace-source-view > pre {
+.workspace-source-view .code-line {
   margin: 0;
   border: 0;
   border-radius: 0;
@@ -96,38 +95,36 @@
   overflow-wrap: normal;
   tab-size: 4;
 }
-.workspace-source-view > .workspace-source-numbers {
+.workspace-source-view .line-number {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  min-width: calc(3ch + 28px);
+  flex: none;
+  width: calc(var(--source-line-digits, 3) * 1ch + 28px);
+  min-width: calc(var(--source-line-digits, 3) * 1ch + 28px);
   padding-inline: 12px 16px;
   background: var(--base);
   color: var(--faint);
   text-align: end;
   user-select: none;
 }
-.workspace-source-code {
-  padding-inline: 0 20px;
-  color: var(--text);
-}
-.workspace-source-code > code {
-  padding: 0;
+.workspace-source-view code {
+  padding: 0 20px 0 0;
   border: 0;
   background: transparent;
   font: inherit;
   color: inherit;
 }
-.workspace-source-code .hljs-name,
-.workspace-source-code .hljs-selector-id,
-.workspace-source-code .hljs-selector-class,
-.workspace-source-code .hljs-link {
+.workspace-source-view .hljs-name,
+.workspace-source-view .hljs-selector-id,
+.workspace-source-view .hljs-selector-class,
+.workspace-source-view .hljs-link {
   color: var(--blue);
 }
-.workspace-source-code .hljs-strong {
+.workspace-source-view .hljs-strong {
   font-weight: 600;
 }
-.workspace-source-code .hljs-emphasis {
+.workspace-source-view .hljs-emphasis {
   font-style: italic;
 }
 .file-preview-hint,

@@ -1,8 +1,10 @@
 """Read workspace files and changes after registration, identity and lifecycle checks."""
 
+import io
+import os
 from collections.abc import Callable
 from pathlib import Path
-from typing import TypeVar
+from typing import BinaryIO, TypeVar
 
 from zeekagent.domain.change_views import (
     ChangeView,
@@ -12,10 +14,13 @@ from zeekagent.domain.change_views import (
 )
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import utc_now
+from zeekagent.domain.workspace_preview import WorkspacePreview
 from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
 from zeekagent.modules.capabilities.files.api.git_change_views import GitChangeReader, changed
+from zeekagent.modules.capabilities.files.api.workspace_capture import identity
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
 from zeekagent.modules.capabilities.files.api.workspace_locations import directory_status
+from zeekagent.modules.capabilities.files.api.workspace_preview import preview
 from zeekagent.modules.execution.api.working_copies import owned_thread
 from zeekagent.modules.storage.api.change_documents import ChangeDocuments
 from zeekagent.modules.storage.api.change_view_diffs import text_preview
@@ -64,6 +69,60 @@ async def read_workspace[T](
                 ErrorCode.DEPENDENCY_CONFLICT, "The workspace registration changed.", 409
             )
     return result
+
+
+async def read_preview(
+    database: Database,
+    documents: ChangeDocuments,
+    identifier: str,
+    path: str,
+    offset: int,
+    limit: int,
+    full: bool,
+    document_id: str | None,
+) -> WorkspacePreview:
+    def capture(files: ReadOnlyFiles, control: CaptureControl) -> WorkspacePreview:
+        def render(meta: WorkspacePreview, source: BinaryIO) -> WorkspacePreview:
+            scope = (
+                "workspace-preview",
+                identifier,
+                str(files.root_identity),
+                path,
+                str(identity(os.fstat(source.fileno()))),
+            )
+            if document_id:
+                saved = documents.read(scope, document_id, "after", offset)
+            else:
+                if offset:
+                    raise ServiceError(
+                        ErrorCode.INVALID_REQUEST,
+                        "Use document_id to request further file rows.",
+                        422,
+                    )
+                saved = documents.open(
+                    scope,
+                    "after",
+                    FileChangePreview(path=path),
+                    io.BytesIO(),
+                    source,
+                    source_only=True,
+                    check=control.check,
+                )
+            return meta.model_copy(
+                update={
+                    "kind": "binary" if saved.binary else "text",
+                    "page": saved.page,
+                }
+            )
+
+        result = preview(files, control, path, offset, limit, render if full else None)
+        if document_id and result.page is None:
+            raise ServiceError(
+                ErrorCode.VERSION_CONFLICT, "The previewed file changed. Reopen the file.", 409
+            )
+        return result
+
+    return await read_workspace(database, identifier, capture)
 
 
 class WorkspaceChangeViews:

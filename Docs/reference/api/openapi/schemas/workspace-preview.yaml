@@ -26,6 +26,10 @@ WorkspacePreview:
       - type: string
       - type: 'null'
       title: Text
+    page:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/ChangeTextPage
+      - type: 'null'
     media_type:
       anyOf:
       - type: string

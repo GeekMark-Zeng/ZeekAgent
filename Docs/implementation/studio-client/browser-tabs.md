@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-05
+reviewed: 2026-11-06
 ---
 
 # 内嵌浏览器标签页
@@ -11,11 +11,15 @@ reviewed: 2026-11-05
 
 普通页面不要求先运行开发任务或连接模型。新的窗口链接转成受控的浏览器标签，不创建带 Node 权限的外部 Electron 窗口。新建标签放在当前工具组开头，避免窄面板将刚打开的活动标签挤进溢出菜单。最多同时保留 32 个用户浏览标签，防止网页弹窗无限创建 renderer；这不是智能体 Token 或任务预算。
 
-每个检查器标签组末尾的“＋”打开“新建标签页 / New tab”。这是选择页，选择“新建浏览器标签页”或“文件预览”后，所选页面占用原位置。文件预览按需展开当前工作区的目录，左侧选文件，右侧查看文本或常见栅格图片。切换工作区时会中止旧请求，清除选中的路径。目录默认每页 200 项，文本预览上限 128 KiB，图片预览上限 2 MiB。HTML、SVG 和脚本按文本显示。接口使用已登记目录的身份及相对路径，拒绝目录穿越、Git 元数据和重解析链接。
+每个检查器标签组末尾的“＋”打开“新建标签页 / New tab”。这是选择页，选择“新建浏览器标签页”或“文件预览”后，所选页面占用原位置。文件预览按需展开当前工作区的目录，左侧选文件，右侧查看文本或常见栅格图片。切换工作区时会中止旧请求，清除选中的路径。目录默认每页 200 项，文本可连续滚动至全文末尾，不再截断到 128 KiB；图片预览上限仍为 2 MiB。HTML、SVG 和脚本按文本显示。接口使用已登记目录的身份及相对路径，拒绝目录穿越、Git 元数据、重解析链接和硬链接。
 
 目录树与会话列表工作区复用同一个展开图标。展开时显示亮色打开文件夹，收起时显示关闭文件夹，鼠标悬停时分别切换为向下或向右的实心三角。文本预览采用铺满内容区的只读代码视图，左侧显示从 1 开始的行号，保留空行，长行通过横向滚动查看，行号栏固定在左侧。源码区域使用代码字体和深浅主题配色。
 
-首次打开源码时按需加载当前 highlight.js 的完整语法集。根据文件名及扩展名选择语法，覆盖常见编程语言、PowerShell、批处理、Dockerfile、Makefile、CMake、TOML、XML 工程文件和 Protobuf 等。整份预览文本一次高亮，跨行注释与字符串保留连续状态。未知语法及语言资源加载失败时显示可读文本，HTML 源码经过转义。达到文本大小上限时显示截断提示。
+首次打开源码时按需加载当前 highlight.js 的完整语法集。根据文件名及扩展名选择语法，覆盖常见编程语言、PowerShell、批处理、Dockerfile、Makefile、CMake、TOML、XML 工程文件和 Protobuf 等。客户端只挂载视口附近的行，缓存相邻页，并对这些片段高亮；相邻页作为跨行语法上下文，每行标签独立闭合。跳转到远处时不会为高亮重新读取整份文件，跨越多个未加载页面的注释或字符串不承诺完整语法状态。未知语法及语言资源加载失败时显示可读文本，HTML 源码经过转义。
+
+全文读取使用 `getWorkspacePreview?full=true`，复用变更视图的临时文本索引与每页 64 段的协议。服务首次打开时流式扫描，在内存阈值之后使用临时文件；滚动和 Home／End 跳转只请求邻近页。超过 2,048 字符的单行拆为连续片段，后续片段用续行符显示，原始行号和内容不丢失。空文件和末尾换行保留编辑器空行。索引沿用最多 6 份、15 分钟未使用淘汰及退出清理；首次扫描仍受原有 15 秒读取截止时间与取消信号保护，超时明确报错。
+
+每一页都重新检查登记工作区、目录身份和实际文件身份；分页句柄绑定工作区、相对路径和文件版本。文件发生变化、索引被淘汰或过期时返回 409，界面提供“重新打开文件”，不拼接新旧版本；尚未加载的区域保持空白，直到用户重新打开。旧 API 调用不传 `full=true` 时保留原有有界内联返回，当前文件预览界面始终使用全文分页。服务只增加只读响应字段与参数，不更改数据库、智能体工具权限或恢复行为。
 
 智能体开始验证时，客户端为当前会话打开实际受控的 Chromium 页面。新截图成功登记为产物后，会在单独的“验证预览”面板中展示，可从“面板布局”再次打开。后续浏览器操作在实时标签继续。不同并发执行各自有实时标签，结束时移除。截图预览使用当前会话的最近捕获记录，产物内容按已有访问规则读取。切换或关闭标签只改变显示，验证可继续在后台执行。
 
@@ -54,7 +58,9 @@ reviewed: 2026-11-05
 | `StudioClient/src/features/browser/BrowserPanel.tsx` | 地址栏、加载／错误与单个普通标签的控制 |
 | `StudioClient/src/features/browser/VerificationPreview.tsx` | 当前会话的截图产物预览 |
 | `StudioClient/src/features/workspaces/WorkspaceFilePreview.tsx` | 当前工作区的目录树和只读文件内容 |
-| `StudioClient/src/features/workspaces/FileSourceView.tsx`、`src/code-format.ts` | 行号、源码高亮、文件语言识别和延迟语法加载 |
+| `StudioClient/src/features/workspaces/FileSourceView.tsx`、`src/features/changes/ChangeTextViewer.tsx`、`src/code-format.ts` | 共用虚拟视口与分页缓存、行号、片段高亮、文件语言识别和延迟语法加载 |
+| `CoreService/src/modules/service/internal/application/workspace_change_views.py` | 组合工作区准入、文件能力与文本索引，绑定每页的文件版本 |
+| `CoreService/src/modules/storage/internal/application/change_documents.py` | 工作区文本与变更视图共用的临时索引、长行分段与淘汰 |
 | `StudioClient/src/features/shared/FolderDisclosureIcon.tsx` | 文件树与会话列表共用的文件夹和悬停三角 |
 | `StudioClient/src/features/browser/AgentBrowserPanel.tsx` | 单个真实验证页面的浏览器标签、只读地址、原始视口和接管 |
 | `StudioClient/src/features/browser/agent-browser-tabs.ts`、`agent-browser-id.ts` | 当前会话自动打开、并发页面区分、切换不抢焦点与临时身份 |

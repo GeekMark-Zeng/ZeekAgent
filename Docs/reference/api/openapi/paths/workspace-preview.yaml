@@ -5,7 +5,8 @@
     summary: Browse files within the current workspace
     description: List one directory or preview a regular file as passive text or raster
       image. Paths are relative to the registered root. Links, traversal and Git metadata
-      are denied.
+      are denied. Set full=true for indexed text without truncation. Pass its document_id
+      and offset for subsequent rows; a changed file or expired index returns 409.
     operationId: getWorkspacePreview
     parameters:
     - name: workspace_id
@@ -40,6 +41,22 @@
         minimum: 0
         default: 0
         title: Offset
+    - name: full
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+        title: Full
+    - name: document_id
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+          pattern: ^[0-9a-f]{32}$
+        - type: 'null'
+        title: Document Id
     responses:
       '200':
         description: Successful Response

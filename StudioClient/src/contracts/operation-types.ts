@@ -168,7 +168,7 @@ export interface Operations {
   getRunChanges: { path: { "run_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: Schemas["RunChanges"] };
   getRunChangeDiff: { path: { "run_id": string }; query: { "path": string; "revision"?: (string | null); "delivery_message_id"?: (string | null); "view"?: ("diff" | "full" | "before" | "after" | null); "document_id"?: (string | null); "offset"?: number }; body: never; response: Schemas["FileChangePreview"] };
   getSessionFileChanges: { path: { "session_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: (Schemas["RunChanges"] | null) };
-  getWorkspacePreview: { path: { "workspace_id": string }; query: { "path"?: string; "limit"?: number; "offset"?: number }; body: never; response: Schemas["WorkspacePreview"] };
+  getWorkspacePreview: { path: { "workspace_id": string }; query: { "path"?: string; "limit"?: number; "offset"?: number; "full"?: boolean; "document_id"?: (string | null) }; body: never; response: Schemas["WorkspacePreview"] };
   streamWorkspaceFileEvents: { path: { "workspace_id": string }; query: {  }; body: never; response: unknown };
   previewProviderScopeMigration: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeTarget"]; response: Schemas["ProviderScopePreview"] };
   migrateProviderScope: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeMigration"]; response: Schemas["ProviderScopeMigrationResult"] };

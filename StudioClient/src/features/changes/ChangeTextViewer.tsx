@@ -1,14 +1,27 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { request, type RequestOptions } from "../../bridge/channel-client";
 import type { Schemas } from "../../contracts/models";
-import { highlightCode, languageForPath } from "../../code-format";
+import {
+  highlightCode,
+  highlightFileLines,
+  languageForPath,
+} from "../../code-format";
 import { useTranslation } from "../../i18n";
 import { Button } from "../../ui";
+import "./changes-panel.css";
 
 type Page = Schemas["ChangeTextPage"];
 type View = Page["view"];
 type Row = Schemas["ChangeTextRow"];
-type Operation = "getWorkspaceGitDiff" | "getRunChangeDiff";
+type Operation =
+  "getWorkspaceGitDiff" | "getRunChangeDiff" | "getWorkspacePreview";
 const views: Record<View, string> = {
   diff: "Differences",
   full: "All lines",
@@ -59,10 +72,14 @@ const TextRow = memo(function TextRow({
   row,
   path,
   height,
+  source = false,
+  html,
 }: {
   row?: Row;
   path: string;
   height: number;
+  source?: boolean;
+  html?: string;
 }) {
   const marker = row?.continuation
     ? ""
@@ -71,56 +88,64 @@ const TextRow = memo(function TextRow({
       : row?.kind === "removed"
         ? "-"
         : "";
-  const plain =
-    !row ||
-    row.continuation ||
-    row.content.length > 500 ||
-    row.kind === "context";
+  const plain = source
+    ? html === undefined
+    : !row ||
+      row.continuation ||
+      row.content.length > 500 ||
+      row.kind === "context";
   return (
     <div
       className={`code-line ${row?.kind ?? "placeholder"}`}
       style={{ height, lineHeight: height + "px" }}
     >
-      <span className="line-number">
+      <span className="line-number" aria-hidden={source || undefined}>
         {row?.continuation ? "↳" : row?.number}
       </span>
-      <span className="line-symbol" aria-hidden="true">
-        {marker}
-      </span>
+      {!source && (
+        <span className="line-symbol" aria-hidden="true">
+          {marker}
+        </span>
+      )}
       {plain ? (
         <code>{row?.content}</code>
       ) : (
         <code
           className="hljs"
           dangerouslySetInnerHTML={{
-            __html: highlightCode(row.content, languageForPath(path)),
+            __html: source
+              ? html!
+              : highlightCode(row!.content, languageForPath(path)),
           }}
         />
       )}
-      {row?.no_newline && <span className="change-eof">∎</span>}
+      {!source && row?.no_newline && <span className="change-eof">∎</span>}
     </div>
   );
 });
 
-function TextWindow({
+export function TextWindow({
   first,
   view,
   operation,
   options,
   onRefresh,
+  source = false,
 }: {
   first: Page;
   view: View;
   operation: Operation;
   options: RequestOptions;
   onRefresh: () => void;
+  source?: boolean;
 }) {
   const t = useTranslation();
   const viewport = useRef<HTMLDivElement>(null);
   const seed = first.view === view ? first : undefined;
   const pages = useRef(new Map<number, Page>(seed ? [[0, seed]] : []));
   const [meta, setMeta] = useState(seed);
-  const [, redraw] = useState(0);
+  const [revision, redraw] = useState(0);
+  const [highlights, setHighlights] = useState(new Map<number, string>());
   const [error, setError] = useState("");
   const [poll, setPoll] = useState(0);
   const [top, setTop] = useState(0);
@@ -179,7 +204,7 @@ function TextWindow({
           query: {
             ...options.query,
             document_id: first.document_id,
-            view,
+            ...(source ? {} : { view }),
             offset,
           },
         });
@@ -215,8 +240,41 @@ function TextWindow({
     lastOffset,
     poll,
     pending,
+    source,
   ]);
   const path = String(options.query?.path ?? "");
+  useEffect(() => {
+    if (!source) return;
+    let active = true;
+    const cache = pages.current;
+    const first = cache.has(firstOffset - pageSize)
+      ? firstOffset - pageSize
+      : firstOffset;
+    const rows: Row[] = [];
+    for (
+      let offset = first;
+      offset <= lastOffset + pageSize;
+      offset += pageSize
+    ) {
+      const page = cache.get(offset);
+      if (!page) break;
+      rows.push(...page.rows);
+    }
+    if (!rows.length) return;
+    void highlightFileLines(rows.map((row) => row.content).join("\n"), path)
+      .then((lines) => {
+        if (active)
+          setHighlights(
+            new Map(lines.map((html, index) => [first + index, html])),
+          );
+      })
+      .catch(() => {
+        // Rows remain readable when optional syntax highlighting cannot be loaded.
+      });
+    return () => {
+      active = false;
+    };
+  }, [source, revision, firstOffset, lastOffset, pageSize, path]);
   const problem =
     meta?.comparison_status === "unavailable" &&
     (view === "diff" || view === "full");
@@ -241,7 +299,14 @@ function TextWindow({
         </p>
       )}
       <div
-        className="diff-code change-text-window"
+        className={`diff-code change-text-window${source ? " workspace-source-view" : ""}`}
+        style={
+          source
+            ? ({
+                "--source-line-digits": Math.max(3, String(total).length),
+              } as CSSProperties)
+            : undefined
+        }
         ref={viewport}
         role="region"
         aria-label={t("File contents")}
@@ -270,6 +335,8 @@ function TextWindow({
                   row={pages.current.get(offset)?.rows[index - offset]}
                   path={path}
                   height={size.row}
+                  source={source}
+                  html={highlights.get(index)}
                 />
               );
             })}

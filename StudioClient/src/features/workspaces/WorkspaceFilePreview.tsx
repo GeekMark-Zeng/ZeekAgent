@@ -17,7 +17,12 @@ type TreeProps = {
   select(path: string): void;
 };
 
-function usePreview(workspaceId: string, path: string, offset = 0) {
+function usePreview(
+  workspaceId: string,
+  path: string,
+  offset = 0,
+  full = false,
+) {
   const [data, setData] = useState<Preview>();
   const [error, setError] = useState("");
   const { connected } = useClient();
@@ -28,7 +33,7 @@ function usePreview(workspaceId: string, path: string, offset = 0) {
     setData(undefined);
     void request("getWorkspacePreview", {
       path: { workspace_id: workspaceId },
-      query: { path, offset },
+      query: { path, offset, ...(full ? { full: true } : {}) },
       signal: controller.signal,
     })
       .then(({ data }) => {
@@ -38,7 +43,7 @@ function usePreview(workspaceId: string, path: string, offset = 0) {
         if (!controller.signal.aborted) setError(reason.message);
       });
     return () => controller.abort();
-  }, [workspaceId, path, offset, connected]);
+  }, [workspaceId, path, offset, full, connected]);
   return { data, error };
 }
 
@@ -81,7 +86,11 @@ function Directory({ path, ...tree }: TreeProps & { path: string }) {
                   : tree.select(entry.path)
               }
             >
-              {folder ? <FolderDisclosureIcon expanded={expanded} /> : <Glyph name="text" size={15} />}
+              {folder ? (
+                <FolderDisclosureIcon expanded={expanded} />
+              ) : (
+                <Glyph name="text" size={15} />
+              )}
               <span>{label}</span>
             </button>
             {folder && expanded && <Directory path={entry.path} {...tree} />}
@@ -112,12 +121,14 @@ function Directory({ path, ...tree }: TreeProps & { path: string }) {
 function FileBody({
   workspaceId,
   path,
+  onRefresh,
 }: {
   workspaceId: string;
   path: string;
+  onRefresh: () => void;
 }) {
   const t = useTranslation();
-  const { data, error } = usePreview(workspaceId, path);
+  const { data, error } = usePreview(workspaceId, path, 0, true);
   if (error)
     return (
       <p className="file-preview-hint" role="alert">
@@ -139,15 +150,17 @@ function FileBody({
         {t("No inline preview is available for this file.")}
       </p>
     );
-  return (
-    <>
-      {data.truncated && (
-        <small className="file-preview-hint">
-          {t("Showing the beginning of this large file.")}
-        </small>
-      )}
-      <FileSourceView path={path} text={data.text || ""} />
-    </>
+  return data.page ? (
+    <FileSourceView
+      path={path}
+      workspaceId={workspaceId}
+      first={data.page}
+      onRefresh={onRefresh}
+    />
+  ) : (
+    <p className="file-preview-hint">
+      {t("No inline preview is available for this file.")}
+    </p>
   );
 }
 
@@ -210,6 +223,7 @@ function FileExplorer({ workspaceId }: { workspaceId: string }) {
               key={JSON.stringify([selected, revision])}
               workspaceId={workspaceId}
               path={selected}
+              onRefresh={() => refresh(revision + 1)}
             />
           </>
         ) : (

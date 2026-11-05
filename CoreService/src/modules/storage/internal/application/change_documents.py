@@ -13,7 +13,7 @@ import time
 from array import array
 from bisect import bisect_right
 from collections import Counter, OrderedDict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import ExitStack
 from typing import BinaryIO, Literal
@@ -38,10 +38,14 @@ Opcode = ChangeSpan
 Status = Literal["ready", "pending", "unavailable"]
 
 
-def text_parts(stream: io.TextIOWrapper) -> Iterator[tuple[str, str | None]]:
+def text_parts(
+    stream: io.TextIOWrapper, check: Callable[[], None] | None = None
+) -> Iterator[tuple[str, str | None]]:
     """Read bounded chunks and preserve line terminators for comparison."""
     carry = ""
     while chunk := stream.read(64 * 1024):
+        if check:
+            check()
         chunk = carry + chunk
         carry = "\r" if chunk.endswith("\r") else ""
         if carry:
@@ -59,7 +63,15 @@ def text_parts(stream: io.TextIOWrapper) -> Iterator[tuple[str, str | None]]:
 
 
 class TextSide:
-    def __init__(self, source: BinaryIO, stack: ExitStack, symbols: dict[bytes, int]) -> None:
+    def __init__(
+        self,
+        source: BinaryIO,
+        stack: ExitStack,
+        symbols: dict[bytes, int],
+        *,
+        source_only: bool = False,
+        check: Callable[[], None] | None = None,
+    ) -> None:
         self.file = stack.enter_context(tempfile.SpooledTemporaryFile(max_size=256 * 1024))
         self.offsets = array("Q", [0])
         self.starts = array("Q", [0])
@@ -78,7 +90,7 @@ class TextSide:
         try:
             digest = hashlib.sha256()
             remainder = ""
-            for value, ending in text_parts(stream):
+            for value, ending in text_parts(stream, check):
                 digest.update(value.encode())
                 value = remainder + value
                 cut = len(value) // SEGMENT * SEGMENT
@@ -94,7 +106,9 @@ class TextSide:
                     self.file.write(remainder.encode())
                     self.offsets.append(self.file.tell())
                 self.starts.append(len(self.offsets) - 1)
-                self.keys.append(symbols.setdefault(digest.digest(), len(symbols)))
+                self.keys.append(
+                    0 if source_only else symbols.setdefault(digest.digest(), len(symbols))
+                )
                 digest = hashlib.sha256()
                 remainder = ""
             if self.no_newline:
@@ -102,7 +116,13 @@ class TextSide:
                     self.file.write(remainder.encode())
                     self.offsets.append(self.file.tell())
                 self.starts.append(len(self.offsets) - 1)
-                self.keys.append(symbols.setdefault(digest.digest(), len(symbols)))
+                self.keys.append(
+                    0 if source_only else symbols.setdefault(digest.digest(), len(symbols))
+                )
+            elif source_only:
+                self.offsets.append(self.file.tell())
+                self.starts.append(len(self.offsets) - 1)
+                self.keys.append(0)
         finally:
             stream.detach()
 
@@ -171,6 +191,8 @@ class Document:
         right: BinaryIO,
         pool: ThreadPoolExecutor,
         native_spans: list[ChangeSpan] | None,
+        source_only: bool = False,
+        check: Callable[[], None] | None = None,
     ) -> None:
         self.meta = meta
         self.files = ExitStack()
@@ -178,9 +200,8 @@ class Document:
         self.future: Future[list[Opcode] | None] = Future()
         try:
             symbols: dict[bytes, int] = {}
-            self.left, self.right = (
-                TextSide(source, self.files, symbols) for source in (left, right)
-            )
+            self.left = TextSide(left, self.files, symbols, check=check)
+            self.right = TextSide(right, self.files, symbols, source_only=source_only, check=check)
             for name, side in (("before", self.left), ("after", self.right)):
                 projection = Projection()
                 projection.add(side, "normal", 0, len(side.keys))
@@ -263,9 +284,12 @@ class ChangeDocuments:
         left: BinaryIO,
         right: BinaryIO,
         native_spans: list[ChangeSpan] | None = None,
+        *,
+        source_only: bool = False,
+        check: Callable[[], None] | None = None,
     ) -> FileChangePreview:
         try:
-            doc = Document(meta, left, right, self.pool, native_spans)
+            doc = Document(meta, left, right, self.pool, native_spans, source_only, check)
         except (UnicodeError, ValueError):
             return meta.model_copy(update={"binary": True, "omitted_reason": "binary"})
         token = uuid4().hex

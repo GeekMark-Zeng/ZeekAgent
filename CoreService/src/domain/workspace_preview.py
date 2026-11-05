@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from zeekagent.domain.change_views import ChangeTextPage
 from zeekagent.domain.models import StrictModel
 
 
@@ -18,6 +19,7 @@ class WorkspacePreview(StrictModel):
     entries: list[WorkspacePreviewEntry] = Field(default_factory=list)
     next_offset: int | None = None
     text: str | None = None
+    page: ChangeTextPage | None = None
     media_type: str | None = None
     content_base64: str | None = None
     byte_length: int = 0

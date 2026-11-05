@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { highlightCode, highlightFile, languageForPath } from "../src/code-format";
+import { highlightCode, highlightFile, highlightFileLines, languageForPath } from "../src/code-format";
 
 it.each([
   ["src/APP.MTS", "typescript"],
@@ -38,4 +38,15 @@ it.each([
   ["messages.proto", 'syntax = "proto3";\nmessage User { string name = 1; }'],
 ])("loads syntax highlighting for %s beyond the common language bundle", async (path, source) => {
   expect(await highlightFile(source, path)).toMatch(/class="hljs-/);
+});
+
+it("keeps multiline comment tokens balanced and escapes source in separately rendered rows", async () => {
+  const rows = await highlightFileLines("/* first\n<script>second</script>\n*/\nconst value = 1;", "app.js");
+  expect(rows).toHaveLength(4);
+  expect(rows[1]).toBe('<span class="hljs-comment">&lt;script&gt;second&lt;/script&gt;</span>');
+  expect(rows[2]).toBe('<span class="hljs-comment">*/</span>');
+  expect(rows[3]).toContain('<span class="hljs-keyword">const</span>');
+  for (const row of rows) {
+    expect((row.match(/<span /g) || []).length).toBe((row.match(/<\/span>/g) || []).length);
+  }
 });

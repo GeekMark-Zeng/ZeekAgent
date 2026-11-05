@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-05
+reviewed: 2026-11-06
 ---
 
 # Current Documentation Catalog
@@ -79,7 +79,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-05 | a05750f838da |
+| [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-06 | bd0745a99fb5 |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-11-02 | 1fdf0c353dd4 |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-03 | c66e897663ee |
@@ -110,7 +110,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-10-28 | 6b8baf62709d |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 7464223e8fe8 |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | f993c2e7b4d1 |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-10-28 | ffb45dbf05fe |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
 | [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 591c5bedb04e |

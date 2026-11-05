@@ -4,6 +4,8 @@ import base64
 import codecs
 import os
 import stat
+from collections.abc import Callable
+from typing import BinaryIO
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workspace_preview import WorkspacePreview, WorkspacePreviewEntry
@@ -27,7 +29,12 @@ def image_type(header: bytes) -> str | None:
 
 
 def preview(
-    files: ReadOnlyFiles, control: CaptureControl, path: str, offset: int, limit: int
+    files: ReadOnlyFiles,
+    control: CaptureControl,
+    path: str,
+    offset: int,
+    limit: int,
+    render_text: Callable[[WorkspacePreview, BinaryIO], WorkspacePreview] | None = None,
 ) -> WorkspacePreview:
     try:
         info = files.target(path).lstat()
@@ -70,6 +77,11 @@ def preview(
                     content_base64=base64.b64encode(data).decode("ascii"),
                 )
             if not mime:
+                if render_text:
+                    source.seek(0)
+                    return render_text(
+                        WorkspacePreview(path=path, kind="text", byte_length=size), source
+                    )
                 data = head + source.read(TEXT_BYTES - len(head))
                 encoding = "utf-8-sig"
                 if head.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):

@@ -4594,6 +4594,7 @@ Additional properties: false. Conditional definitions: none.
 | entries | no | `Array<Schemas["WorkspacePreviewEntry"]>` |  |
 | next_offset | no | `(number \| null)` |  |
 | text | no | `(string \| null)` |  |
+| page | no | `(Schemas["ChangeTextPage"] \| null)` |  |
 | media_type | no | `(string \| null)` |  |
 | content_base64 | no | `(string \| null)` |  |
 | byte_length | no | `number` | default: 0 |

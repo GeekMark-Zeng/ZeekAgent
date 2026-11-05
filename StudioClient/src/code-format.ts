@@ -180,13 +180,36 @@ export function languageForPath(path: string): string {
   if (/^(dockerfile|containerfile)(\.|$)/.test(name)) return "dockerfile";
   if (/^\.env(\.|$)/.test(name)) return "bash";
   const extension = name.split(".").at(-1)!;
-  return namedFileLanguages[name] || fileLanguages[extension] || normalizeLanguage(extension);
+  return (
+    namedFileLanguages[name] ||
+    fileLanguages[extension] ||
+    normalizeLanguage(extension)
+  );
 }
 
-export async function highlightFile(code: string, path: string): Promise<string> {
+export async function highlightFile(
+  code: string,
+  path: string,
+): Promise<string> {
   const { default: highlighter } = await import("highlight.js");
   return highlighter.highlight(code, {
     language: languageForPath(path),
     ignoreIllegals: true,
   }).value;
+}
+
+export async function highlightFileLines(
+  code: string,
+  path: string,
+): Promise<string[]> {
+  const html = await highlightFile(code, path);
+  const spans: string[] = [];
+  return html.split("\n").map((line) => {
+    const prefix = spans.join("");
+    for (const match of line.matchAll(/<span\b[^>]*>|<\/span>/g)) {
+      if (match[0] === "</span>") spans.pop();
+      else spans.push(match[0]);
+    }
+    return prefix + line + "</span>".repeat(spans.length);
+  });
 }
