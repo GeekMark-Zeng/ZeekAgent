@@ -13,8 +13,8 @@ import {
   prepareRequest,
   validateEndpoint,
 } from "../desktop/transport/contract";
-import { SseDecoder, subscribe } from "../desktop/transport/sse";
-import { download, upload } from "../desktop/transport/files";
+import { SseDecoder } from "../desktop/transport/sse";
+import { createDirectTransport } from "../desktop/transport/service";
 import type { ServiceRequest } from "../src/bridge/protocol";
 
 const cleanup: (() => Promise<unknown>)[] = [];
@@ -33,9 +33,13 @@ async function server(
         service.close(() => resolve());
       }),
   );
-  return new CoreClient(
-    `http://127.0.0.1:${(service.address() as { port: number }).port}`,
+  const transport = createDirectTransport(
+    new CoreClient(
+      `http://127.0.0.1:${(service.address() as { port: number }).port}`,
+    ),
   );
+  cleanup.push(async () => transport.close());
+  return transport;
 }
 const request = (
   operation: ServiceRequest["operation"] = "getHealth",
@@ -224,7 +228,9 @@ it("rejects malformed UTF-8 and oversized SSE frames", () => {
 it("reconnects after filtered deltas with signed cursors, then requests snapshot recovery on 410", async () => {
   const observed: (string | undefined)[] = [];
   const client = await server((req, res) => {
-    expect(new URL(req.url!, "http://localhost").searchParams.get("exclude_deltas")).toBe("true");
+    expect(
+      new URL(req.url!, "http://localhost").searchParams.get("exclude_deltas"),
+    ).toBe("true");
     observed.push(req.headers["last-event-id"] as string | undefined);
     if (observed.length === 1) {
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -245,8 +251,7 @@ it("reconnects after filtered deltas with signed cursors, then requests snapshot
       );
   });
   const events: unknown[] = [];
-  await subscribe(
-    client,
+  await client.subscribe(
     { subscription_id: randomUUID(), exclude_deltas: true },
     signal(),
     async (event) => {
@@ -275,8 +280,7 @@ it("does not continue a stream when its consumer cannot acknowledge an event", a
     );
   });
   const cursors: string[] = [];
-  await subscribe(
-    client,
+  await client.subscribe(
     { subscription_id: randomUUID() },
     signal(),
     async (event) => {
@@ -307,8 +311,7 @@ it("subscribes to workspace files without replaying a run cursor on reconnect", 
       'id: ephemeral\ndata: {"type":"workspace.watch_ready","payload":{"workspace_id":"workspace"}}\n\n',
     );
   });
-  await subscribe(
-    client,
+  await client.subscribe(
     { subscription_id: randomUUID(), workspace_id: "workspace" },
     signal(),
     async (event) => event.type !== "stream_event" || observed.length < 2,
@@ -331,8 +334,7 @@ it("uploads actual bytes and multipart metadata through a streamed file", async 
     req.on("end", () => json(res, { id: "artifact" }, 201));
   });
   const id = randomUUID();
-  const result = await upload(
-    client,
+  const result = await client.upload(
     { id, path, purpose: "message", sessionId: "session" },
     signal(),
     async () => true,
@@ -364,8 +366,7 @@ it("keeps the original destination and removes temporary files after digest mism
         }),
   );
   await expect(
-    download(
-      client,
+    client.download(
       { id: randomUUID(), artifactId: "a1", destination },
       signal(),
       async () => true,
@@ -387,8 +388,7 @@ it("atomically replaces a verified download and retains the exact bytes", async 
       : json(res, { status: "ready", byte_length: content.length, digest }),
   );
   expect(
-    await download(
-      client,
+    await client.download(
       { id: randomUUID(), artifactId: "a1", destination },
       signal(),
       async () => true,

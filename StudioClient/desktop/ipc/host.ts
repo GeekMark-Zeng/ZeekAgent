@@ -18,8 +18,12 @@ import { randomUUID } from "node:crypto";
 import { CoreClient } from "../transport/http";
 import { requestLane } from "../transport/capacity";
 import { errorDetail, failure } from "../transport/errors";
-import { subscribe, type Subscription } from "../transport/sse";
-import { download, upload } from "../transport/files";
+import type { Subscription } from "../transport/sse";
+import {
+  createDirectTransport,
+  type ServiceTransport,
+  type TransportFactory,
+} from "../transport/service";
 import { validateIdentity } from "../transport/contract";
 import { ActivityRegistry } from "./activity";
 import { externalUrl, trustedAppUrl, validateCall } from "./validation";
@@ -51,6 +55,7 @@ export class DesktopHost {
   readonly browsing: BrowserTabs;
   readonly activity = new ActivityRegistry();
   private client?: CoreClient;
+  private transport?: ServiceTransport;
   private connecting?: Promise<BridgeEvent>;
   private connectionSerial = Promise.resolve();
   private acks = new Map<string, (sequence: number, epoch: string) => void>();
@@ -62,6 +67,7 @@ export class DesktopHost {
     private log: DiagnosticLog,
     private development: boolean,
     private statePath: string,
+    private transportFactory: TransportFactory = createDirectTransport,
   ) {
     this.menus = new MenuWindows(window, development);
     this.browsing = new BrowserTabs(window);
@@ -147,12 +153,12 @@ export class DesktopHost {
     this.window.studioContents.on("destroyed", () => this.activity.reset());
   }
   private getClient() {
-    if (!this.client)
+    if (!this.transport)
       throw failure(
         "service_not_ready",
         "Connect to the background service before sending requests.",
       );
-    return this.client;
+    return this.transport;
   }
   private async call(input: IpcCall): Promise<unknown> {
     const { method, id, args } = input;
@@ -219,10 +225,13 @@ export class DesktopHost {
           .then(async () => {
             this.activity.reset();
             const previous = this.client;
+            const previousTransport = this.transport;
             this.client = undefined;
+            this.transport = undefined;
             try {
               await this.browser.shutdown();
             } finally {
+              await previousTransport?.close();
               previous?.close();
             }
             const info = await this.manager.connect(
@@ -230,6 +239,7 @@ export class DesktopHost {
               args.mode as ConnectionMode | null,
             );
             this.client = new CoreClient(info.endpoint);
+            this.transport = this.transportFactory(this.client);
             this.browsing.protectService(info.endpoint);
             await this.browser
               .attach(
@@ -346,8 +356,7 @@ export class DesktopHost {
             return {
               type: "response",
               request_id: id,
-              response: await upload(
-                client,
+              response: await client.upload(
                 {
                   id,
                   path: selected.filePaths[0],
@@ -369,8 +378,7 @@ export class DesktopHost {
                 "client_cancelled",
                 "Client request cancelled. Service execution is unchanged.",
               );
-            const bytes = await download(
-              client,
+            const bytes = await client.download(
               {
                 id,
                 artifactId: String(args.artifactId),
@@ -469,7 +477,8 @@ export class DesktopHost {
         return false;
       return await delivery.send(event, signal);
     };
-    void subscribe(client, input, signal, send)
+    void client
+      .subscribe(input, signal, send)
       .catch((error) =>
         this.log.record("stream_failed", { code: errorDetail(error).code }),
       )
@@ -488,6 +497,8 @@ export class DesktopHost {
       this.browser.shutdown(),
     );
     this.activity.reset();
+    await this.transport?.close();
+    this.transport = undefined;
     this.client?.close();
     this.client = undefined;
     await this.log.measure("desktop_shutdown_service", () =>

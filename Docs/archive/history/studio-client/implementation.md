@@ -7,6 +7,10 @@ reviewed: 2026-11-07
 
 # Implementation
 
+## 2026-11-07 传输后端预留边界
+
+将 DesktopHost 的 HTTP、SSE 和文件传输调用统一到 `ServiceTransport` 工厂，默认继续使用已验证的主进程实现。主进程保留来源鉴权、通道准入、文件选择、ACK／取消与浏览器配对控制；不预先启动闲置 utilityProcess。迁移原传输回归到新接口，定向验证幂等、取消、断流恢复、上传／下载摘要及并发边界，供后续有实测依据时替换批量运输后端。
+
 ## 2026-11-07 完整应用混合负载与历史渲染
 
 在实际 Electron／React／CoreService 中并行运行 5 个任务和 60 次 Chromium 验证，同时用 Computer Use 打开长会话和 8 万行 Diff。新增按会话读取 Run 的固定快照分页接口，存储查询沿用消息可见范围；多轮历史完整加载后再展示，单轮已有 Run 保持即时展示。消息离屏布局跳过后，样本主进程最大延迟由约 1007 ms 降到 165 ms，工作集峰值由约 578 MiB 降到 336 MiB。CPU 采样不支持将 HTTP 解析认定为主要瓶颈，因此未引入 utilityProcess。取消／恢复保持原 2 次成功操作，最终恰好 60 次浏览器执行；权限、沙箱与恢复边界未变，数据库仍 current-10。完整测试、失败与局限见[混合负载记录](../../verification/studio-client/mixed-load-2026-11-07.md)。

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-06
+reviewed: 2026-11-07
 ---
 
 # Electron 桌面宿主的实现与边界
@@ -25,6 +25,10 @@ flowchart LR
 ```
 
 ## 代码归属
+
+`desktop/transport/service.ts` 定义受信宿主内的 `ServiceTransport` 和工厂接口，统一普通请求、SSE、上传与下载；当前后端仍复用原 `CoreClient` 和异步解析，没有启动 utilityProcess。`DesktopHost` 只依赖这组高层方法，窗口／来源鉴权、请求通道准入、选文件授权、文档代次、ACK 和取消归属继续位于主进程。浏览器配对私有通道仍使用主进程持有的控制客户端。
+
+后续可替换该工厂，将批量响应或 SSE 搬到 utilityProcess，而不用让 renderer 选择执行后端。替代实现必须保留原请求身份、不自动重发写操作、等待消费 ACK、取消与关闭释放、错误分类及快照恢复；不能暴露原始套接字或任意地址。当前仅落实可替换边界，不宣称已获得进程迁移的性能收益。
 
 | 目录 | 职责 |
 |---|---|
