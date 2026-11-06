@@ -34,6 +34,7 @@ export interface Operations {
   listTurns: { path: { "session_id": Schemas["Id"] }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"] }; body: never; response: Schemas["TurnPage"] };
   createTurn: { path: { "session_id": Schemas["Id"] }; query: {  }; body: Schemas["TurnCreate"]; response: Schemas["RunAccepted"] };
   getTurn: { path: { "turn_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Turn"] };
+  listSessionRuns: { path: { "session_id": Schemas["Id"] }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"] }; body: never; response: Schemas["RunPage"] };
   listTurnRuns: { path: { "turn_id": Schemas["Id"] }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"] }; body: never; response: Schemas["RunPage"] };
   retryTurn: { path: { "turn_id": Schemas["Id"] }; query: {  }; body: Schemas["TurnRetry"]; response: Schemas["RunAccepted"] };
   getRun: { path: { "run_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Run"] };

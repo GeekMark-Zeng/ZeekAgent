@@ -37,6 +37,7 @@ export const operationIconPlans = {
   createTurn: ["turns", "create"],
   getTurn: ["turns", "read"],
   listTurnRuns: ["runs", "list"],
+  listSessionRuns: ["runs", "search"],
   retryTurn: ["turns", "retry"],
   getRun: ["runs", "read"],
   getRunOutputRate: ["attempts", "read"],

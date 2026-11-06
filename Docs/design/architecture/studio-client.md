@@ -1,11 +1,13 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-11-07
 ---
 
 # 当前客户端架构
 
 客户端使用 Electron / TypeScript 的受信宿主、沙箱 preload 和 React renderer。所有 CoreService HTTP/SSE、响应解析、文件上传下载、本机目录选择及子进程归属由 `StudioClient/desktop/` 处理；renderer 只使用受约束的桥接接口。
+
+传输仍由主进程异步处理，配合独立控制通道、有界队列和连接池；不因并发任务数量直接引入 `utilityProcess`。完整应用负载同时覆盖历史会话、大 Diff 与真实 Chromium 场景；优先减少历史查询和离屏布局，容量与进程拆分的判据见[并发验证方法](../../verification/concurrency.md)。
 
 界面采用一体化外框、导航轨、工作区侧栏、固定主会话和可停靠检查器。主会话不是 Dockview 标签，不接收其他面板停靠；子 Agent 通过标题栏智能体列表选择，在同一固定区域查看，返回按钮恢复主视图。
 

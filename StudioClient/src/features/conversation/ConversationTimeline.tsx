@@ -36,7 +36,7 @@ export function ConversationTimeline({
   const { runs, failed, retry, ready } = useConversationRuns(
     messages,
     run,
-    !!session.id,
+    text(session.id),
   );
   if (!ready)
     return (

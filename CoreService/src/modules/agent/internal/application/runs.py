@@ -31,6 +31,7 @@ from zeekagent.modules.storage.api.history import HistoryService
 from zeekagent.modules.storage.api.pagination import Paginator
 from zeekagent.modules.storage.api.resource_records import session_record
 from zeekagent.modules.storage.api.resource_scope import require_session
+from zeekagent.modules.storage.api.run_history import RunHistoryQueries
 from zeekagent.modules.storage.api.run_repository import (
     accepted,
     check_identity,
@@ -629,6 +630,18 @@ class RunService:
                     )
                     recovered.append(run)
         return recovered
+
+    async def list_session_runs(
+        self,
+        session_id: str,
+        *,
+        limit: int,
+        cursor: str | None,
+        snapshot_cursor: str | None,
+    ) -> SnapshotPage:
+        return await RunHistoryQueries(self.database).session_page(
+            session_id, limit=limit, cursor=cursor, snapshot_cursor=snapshot_cursor
+        )
 
     async def list_turn_runs(
         self,

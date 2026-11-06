@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-03
+reviewed: 2026-11-07
 ---
 
 # CoreService 模块职责与通信标准
@@ -186,6 +186,8 @@ CoreService/
 **公开接口。** `storage/api/` 中的实体仓储与事实读取接口；新增明确的[运行上下文查询](../../../CoreService/src/modules/storage/api/run_context.py)、[冻结运行配置](../../../CoreService/src/modules/storage/api/run_configuration.py)、[恢复输入](../../../CoreService/src/modules/storage/api/replay_inputs.py)及[工作流活动查询](../../../CoreService/src/modules/storage/api/workflow_activity.py)。
 
 验证报告的引用存在性通过 [ReportReceiptQueries](../../../CoreService/src/modules/storage/api/report_receipts.py) 查询，实现在 `storage/internal/application/report_receipts.py`。Agent 仅传入当前 Run 和已声明 ID 集合，取得同会话已存在 ID 的子集；不直接查询进程表，不取得其他记录或执行权。Agent 内的 `report_receipt_guard.py` 负责有界引用修正及原报告事实冻结，最终证据是否适用仍由原验证门禁决定。这里没有新增持久字段、服务间 RPC 或数据库版本。
+
+会话历史 Run 通过 `service/internal/api/runs.py` → `agent/api/runs.py` 的 `RunService.list_session_runs` → [RunHistoryQueries](../../../CoreService/src/modules/storage/api/run_history.py) 同步调用。HTTP 保留固定快照分页，存储层以本会话可见消息关联的轮次查询，包含分支继承而排除分支以外的父会话记录；会话可见性与分页在同一事务核对。客户端不逐轮发起历史查询，也不直接访问数据库；不新增运行状态、事件或质量裁决。
 
 Provider 作用域迁移通过 `execution/api/provider_scope_migration.py` 接收类型化请求；计划、依赖、授权与凭据复制策略属于 `execution`，文件 CAS 与替换属于 `capabilities.files`。新增的 [ConfigurationBatchStore](../../../CoreService/src/modules/storage/api/configuration_batches.py) 在原配置日志内预留和结算多文件写入，[ProviderScopeStore](../../../CoreService/src/modules/storage/api/provider_scope.py) 提供库存读取及凭据、会话、幂等结果的事务发布；对应 SQL 只在 `storage/internal/persistence/`。跨模块结果 DTO `MutationResult` 位于 `domain/mutations.py`，存量事务入口继续重导出同一个类型，没有扩大存储适配白名单。具体调用和恢复规则见[Provider 实现](../../implementation/core-service/provider-runtime.md#作用域迁移与恢复)。
 

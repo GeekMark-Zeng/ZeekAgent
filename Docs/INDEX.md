@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-06
+reviewed: 2026-11-07
 ---
 
 # Current Documentation Catalog
@@ -24,8 +24,8 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-10-30 | bc8d7b437192 |
-| [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-11-03 | 86d94af8404b |
-| [当前客户端架构](design/architecture/studio-client.md) | current | 2026-10-28 | 9005745939c8 |
+| [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-11-07 | 071effa92795 |
+| [当前客户端架构](design/architecture/studio-client.md) | current | 2026-11-07 | 09ba433dd2b3 |
 | [当前系统架构](design/architecture/system.md) | current | 2026-11-06 | a63407c48874 |
 | [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-11-02 | 6854d349d635 |
 
@@ -39,7 +39,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-01 | a3b5ef5ea323 |
+| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-01 | a68bdc5f4691 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-31 | 5aa314424eb0 |
 | [Studio 使用指南](guides/studio-client.md) | current | 2026-11-04 | 2eaccdd28b32 |
@@ -82,7 +82,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-06 | bd0745a99fb5 |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-11-06 | 538625429f57 |
-| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-03 | c66e897663ee |
+| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-07 | 497ea5a4d5fd |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-05 | 27a0ef923b38 |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
@@ -110,23 +110,23 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-10-28 | 6b8baf62709d |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 703a077ae95d |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | d7227593e3fa |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-10-28 | ffb45dbf05fe |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | ff9ea7c57672 |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | fe953b041754 |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-03 | ce250e2a4afb |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-07 | cd2df153be40 |
 
 ## verification
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-06 | c803e9390b3b |
+| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-07 | b489c826fc65 |
 | [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-04 | f2f6317a33cf |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-10-28 | 41ae655fc807 |
 | [当前验证方法与验收要求](verification/README.md) | current | 2026-11-06 | 545d95fcca76 |

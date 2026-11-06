@@ -116,7 +116,7 @@ it("does not expose a cached partial transcript while its complete snapshot is l
 it("waits for prior run delivery metadata before revealing historical process messages", async () => {
   let release!: (value: unknown) => void;
   bridge.request.mockImplementation((op: string) =>
-    op === "listTurnRuns"
+    op === "listSessionRuns"
       ? new Promise((resolve) => {
           release = resolve;
         })

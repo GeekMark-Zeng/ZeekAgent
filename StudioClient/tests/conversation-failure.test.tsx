@@ -68,7 +68,8 @@ function setup(initial: RecordValue = { status: "succeeded" }) {
     if (operation === "getWorkspaceAvailability")
       data = { status: "available" };
     if (operation === "listTurns") data = { items: [{ id: "turn-first" }] };
-    if (operation === "listTurnRuns") data = { items: [runs.first] };
+    if (["listSessionRuns", "listTurnRuns"].includes(operation))
+      data = { items: [runs.first] };
     if (operation === "listMessages") data = { items: [reply] };
     if (operation === "getRun") data = runs[options.path.run_id];
     if (operation === "getRunSnapshot")

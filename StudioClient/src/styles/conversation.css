@@ -40,6 +40,8 @@
   position: relative;
   gap: 6px;
   margin-bottom: 25px;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 160px;
 }
 .message.user {
   flex-direction: column;

@@ -246,6 +246,17 @@ async def list_turn_runs(turn_id: str, service: Runs, page: Paging) -> RunPage:
     return output
 
 
+@router.get("/sessions/{session_id}/runs", operation_id="listSessionRuns")
+async def list_session_runs(session_id: str, service: Runs, page: Paging) -> RunPage:
+    result = await service.list_session_runs(
+        session_id, limit=page.limit, cursor=page.cursor, snapshot_cursor=page.snapshot_cursor
+    )
+    output = RunPage.model_validate(result.model_dump())
+    artifacts = ArtifactService(service.database, service.settings)
+    output.items = [await enrich_run(artifacts, run) for run in output.items]
+    return output
+
+
 @router.get("/runs/{run_id}/snapshot", operation_id="getRunSnapshot")
 async def get_run_snapshot(run_id: str, service: Runs) -> RunSnapshot:
     snapshot = await RunSnapshotService(service.database).capture(run_id)

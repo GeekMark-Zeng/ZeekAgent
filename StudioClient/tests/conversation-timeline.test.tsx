@@ -34,13 +34,13 @@ it("keeps completed runtime with its turn without loading planning artifacts", a
     status: "running",
     generation: 1,
   };
-  bridge.request.mockImplementation(async (operation, options) => ({
+  bridge.request.mockImplementation(async (operation) => ({
     status: 200,
     headers: {},
     data: {
       items:
-        operation === "listTurnRuns"
-          ? [options.path.turn_id === "first-turn" ? firstRun : buildRun]
+        operation === "listSessionRuns"
+          ? [firstRun, buildRun]
           : [],
     },
   }));

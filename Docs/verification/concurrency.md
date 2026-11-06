@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-06
+reviewed: 2026-11-07
 ---
 
 # 并发容量与负载验收
@@ -70,4 +70,28 @@ python -m pytest tests/api/test_run_capacity.py -q -p no:cacheprovider --basetem
 
 `tests/api/test_run_capacity.py` 验证任务与模型容量分离，以及 10 个模型请求占满时健康和取消仍可用。`tests/persistence/test_connection_reuse.py` 验证复用、排队取消、未提交回滚及耗尽反馈；事件过滤、游标、事务取消、写锁、检查点和文件归属需要一起回归。
 
-本批原始报告在 `.dev/studio-client/reports/concurrency-2026-11-06/`，日期限定的观察与局限见[验收记录](../archive/verification/studio-client/concurrency-2026-11-06.md)。
+传输层原始报告在 `.dev/studio-client/reports/concurrency-2026-11-06/`，日期限定的观察与局限见[传输层验收](../archive/verification/studio-client/concurrency-2026-11-06.md)；完整 UI、浏览器与恢复的混合负载见[2026-11-07 实测记录](../archive/verification/studio-client/mixed-load-2026-11-07.md)。
+
+## 完整应用混合负载
+
+`StudioClient/tests/helpers/run-mixed-load.mjs` 启动实际生产构建、沙箱 preload、React 页面、随包 CoreService、真实 SQLite／LangGraph 和 Chromium 验证宿主。独立本机模型夹具只负责稳定地产生协议输出，不访问真实 Provider，不据此评价模型能力、真实 Token 成本或 Coding 产物质量。历史消息与大 Diff 是专门生成的 UI 数据，不伪装成真实开发成果。
+
+工作集为 480 条含 Markdown／代码块的历史消息、一个约 8 万行的固定版本 Diff，以及 5 个并发只读任务，每任务执行 12 次真实浏览器场景。场景检查点击、可信键盘输入、连续动画、localStorage、独立上下文、禁用 Node 和外网拒绝，保存真实截图与服务回执。自动验收策略仍保持默认；本夹具按现有只读观察规则不另起重复验证。固定的测试模型 usage 字段只用于协议兼容，不作为成本数据。
+
+在 `StudioClient/` 完成 `npm run prepare:sidecar` 与 `npm run build` 后运行：
+
+```powershell
+$env:STUDIO_MIXED_LABEL = 'current'
+$env:STUDIO_MIXED_CYCLES = '12'
+$env:STUDIO_MIXED_ENFORCE = '1'
+$env:STUDIO_MIXED_RECOVERY = '1'
+node tests/helpers/run-mixed-load.mjs
+```
+
+脚本输出专属临时根目录；先用 Computer Use 打开 `Mixed load - long history`，再向该根目录的 `command.json` 写入 `{"action":"start"}`。运行中打开“最近任务”的大 Diff，滚动历史和 Diff、使用消息定位、切换到任务浏览器页面；通过 `{"action":"phase","name":"diff-scroll"}` 划分测量阶段。全部任务完成后写入 `{"action":"finish"}`，由正常应用退出流程停止自己的服务。15 分钟期限只保护测试进程，不是产品任务时限。所有资料位于 `.dev/studio-client/tmp/mixed-load/`；不清空默认开发 profile，也不写入 ZeekTest。
+
+恢复夹具在第一个任务完成两次浏览器操作、下一次模型响应尚未返回时取消，确认取消状态和检查点后按原版本／generation 继续。最终断言五个任务与检查点成功、每任务恰好 12 个成功浏览器进程、原文件摘要不变、已完成操作身份与结果保留；重放或额外执行会使检查失败。在工具外部效果未明确时取消是另一种场景，必须保留未知结果并拒绝无条件重放，不能用上述安全取消的结论覆盖它。
+
+采样包括主进程事件循环、CPU profile、HTTP 路径／次数／耗时、真实 preload 窗口 IPC 和健康请求、renderer 帧间隔／长任务／真实输入到后续绘制、JS heap 与各 Chromium 进程工作集。Electron 工作集之和不是整台机器物理占用，也不包含独立 Python 服务。CPU profiler、Computer Use 和采样本身有成本；报告要同时列冷加载、稳定运行、峰值和测试环境，不以 P95 隐藏尖峰。稳定混合负载沿用主循环 P95 <50 ms、窗口 IPC P95 <100 ms、控制请求 P95 <250 ms 的目标，并独立审视 >250 ms 的主进程停顿和冷渲染长任务。
+
+当前首先削减无效请求与离屏布局，HTTP/SSE 保留在受信主进程。只有实测解析、序列化或传输队列成为持续热点时，才考虑 `utilityProcess`：保留主进程准入、受限请求协议、取消身份、SSE ACK／游标与断连恢复，把运输与解析移出，不把任意网络或 Node 能力交给 renderer。参照 Electron 的[主进程性能建议](https://www.electronjs.org/docs/latest/tutorial/performance)及[utilityProcess](https://www.electronjs.org/docs/latest/api/utility-process)；是否迁移由本应用数据决定。
