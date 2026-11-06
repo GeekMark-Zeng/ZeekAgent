@@ -21,6 +21,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 const limits = {
+  concurrent_runs: 5,
   subagents_per_run: 5,
   concurrent_model_requests: 10,
   tool_timeout_seconds: 120,
@@ -137,6 +138,24 @@ it("saves the single child concurrency limit independently of model capacity", a
     }),
   );
 });
+it("saves task capacity without changing model or child capacity", async () => {
+  show();
+  fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
+  fireEvent.change(
+    screen.getByRole("spinbutton", { name: "Concurrent tasks" }),
+    {
+      target: { value: "4" },
+    },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith("patchServiceSettings", {
+      headers: { "If-Match": '"1"' },
+      body: { limits: { ...limits, concurrent_runs: 4 } },
+    }),
+  );
+});
+
 it("saving a retention edit preserves execution settings and the version precondition", async () => {
   show();
   fireEvent.click(screen.getByRole("tab", { name: "Retention" }));

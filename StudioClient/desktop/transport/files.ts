@@ -71,6 +71,7 @@ export async function upload(
       {
         method: "POST",
         signal,
+        lane: "transfer",
         body: body(),
         headers: {
           "idempotency-key": input.id,
@@ -133,7 +134,7 @@ export async function download(
       ...request,
       operation: "getArtifactContent",
     });
-    const response = await client.open(url, { signal });
+    const response = await client.open(url, { signal, lane: "transfer" });
     try {
       if (
         !response.statusCode ||

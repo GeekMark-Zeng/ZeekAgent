@@ -181,6 +181,7 @@ export class BrowserHost {
       {
         signal: this.stop.signal,
         readTimeout: 15000,
+        lane: "stream",
         headers: {
           "x-zeek-browser-key": this.key,
           "x-zeek-browser-epoch": this.epoch,

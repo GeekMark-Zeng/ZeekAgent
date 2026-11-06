@@ -224,6 +224,7 @@ it("rejects malformed UTF-8 and oversized SSE frames", () => {
 it("reconnects after filtered deltas with signed cursors, then requests snapshot recovery on 410", async () => {
   const observed: (string | undefined)[] = [];
   const client = await server((req, res) => {
+    expect(new URL(req.url!, "http://localhost").searchParams.get("exclude_deltas")).toBe("true");
     observed.push(req.headers["last-event-id"] as string | undefined);
     if (observed.length === 1) {
       res.writeHead(200, { "content-type": "text/event-stream" });

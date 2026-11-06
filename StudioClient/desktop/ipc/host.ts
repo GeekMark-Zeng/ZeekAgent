@@ -16,6 +16,7 @@ import {
 import { join, basename } from "node:path";
 import { randomUUID } from "node:crypto";
 import { CoreClient } from "../transport/http";
+import { requestLane } from "../transport/capacity";
 import { errorDetail, failure } from "../transport/errors";
 import { subscribe, type Subscription } from "../transport/sse";
 import { download, upload } from "../transport/files";
@@ -217,7 +218,13 @@ export class DesktopHost {
           .catch(() => {})
           .then(async () => {
             this.activity.reset();
+            const previous = this.client;
             this.client = undefined;
+            try {
+              await this.browser.shutdown();
+            } finally {
+              previous?.close();
+            }
             const info = await this.manager.connect(
               args.endpoint as string | null,
               args.mode as ConnectionMode | null,
@@ -253,129 +260,140 @@ export class DesktopHost {
     let acknowledgement:
       ((sequence: number, identity: string) => void) | undefined;
     return this.activity
-      .run(id, async (signal, epoch) => {
-        const assertCurrent = () => {
-          if (signal.aborted || epoch !== this.activity.epoch)
-            throw failure(
-              "client_cancelled",
-              "Client request cancelled. Service execution is unchanged.",
-            );
-        };
-        const delivery = new AcknowledgedDelivery(
-          (value) => this.window.studioContents.send("studio:progress", value),
-          () => {},
-        );
-        acknowledgement = (sequence, identity) =>
-          delivery.acknowledge(sequence, identity);
-        this.acks.set(id, acknowledgement);
-        const progress = async (event: BridgeEvent) => {
-          if (
-            signal.aborted ||
-            epoch !== this.activity.epoch ||
-            this.window.isDestroyed()
-          )
-            return false;
-          return await delivery.send(event, signal);
-        };
-        if (method === "directory") {
-          const selected = await dialog.showOpenDialog(this.window, {
-            properties: ["openDirectory"],
-          });
-          assertCurrent();
-          return {
-            type: "selection",
-            request_id: id,
-            path: selected.canceled ? null : (selected.filePaths[0] ?? null),
+      .run(
+        id,
+        async (signal, epoch) => {
+          const assertCurrent = () => {
+            if (signal.aborted || epoch !== this.activity.epoch)
+              throw failure(
+                "client_cancelled",
+                "Client request cancelled. Service execution is unchanged.",
+              );
           };
-        }
-        if (method === "external") {
-          await shell.openExternal(externalUrl(String(args.url)));
-          assertCurrent();
-          return {
-            type: "response",
-            request_id: id,
-            response: { status: 204, headers: {}, data: null },
+          const delivery = new AcknowledgedDelivery(
+            (value) =>
+              this.window.studioContents.send("studio:progress", value),
+            () => {},
+          );
+          acknowledgement = (sequence, identity) =>
+            delivery.acknowledge(sequence, identity);
+          this.acks.set(id, acknowledgement);
+          const progress = async (event: BridgeEvent) => {
+            if (
+              signal.aborted ||
+              epoch !== this.activity.epoch ||
+              this.window.isDestroyed()
+            )
+              return false;
+            return await delivery.send(event, signal);
           };
-        }
-        const client = this.getClient();
-        if (method === "service")
-          return {
-            type: "response",
-            request_id: id,
-            response: await client.request(
-              args.request as ServiceRequest,
-              signal,
-            ),
-          };
-        if (method === "sdk") {
-          const request = args.request as RuntimeRequest;
-          validateRuntimeRequest(request);
-          const paths = this.manager.runtimePaths(client.endpoint.href);
-          const data = await providerRuntime(paths, request, signal);
-          assertCurrent();
-          return {
-            type: "response",
-            request_id: id,
-            response: { status: 200, headers: {}, data },
-          };
-        }
-        if (method === "upload") {
-          if (!["message", "import", "evidence"].includes(String(args.purpose)))
-            throw failure("invalid_purpose", "Invalid artifact purpose.");
-          const selected = await dialog.showOpenDialog(this.window, {
-            properties: ["openFile"],
-          });
-          assertCurrent();
-          if (selected.canceled || !selected.filePaths[0])
-            throw failure(
-              "client_cancelled",
-              "Client request cancelled. Service execution is unchanged.",
-            );
-          return {
-            type: "response",
-            request_id: id,
-            response: await upload(
+          if (method === "directory") {
+            const selected = await dialog.showOpenDialog(this.window, {
+              properties: ["openDirectory"],
+            });
+            assertCurrent();
+            return {
+              type: "selection",
+              request_id: id,
+              path: selected.canceled ? null : (selected.filePaths[0] ?? null),
+            };
+          }
+          if (method === "external") {
+            await shell.openExternal(externalUrl(String(args.url)));
+            assertCurrent();
+            return {
+              type: "response",
+              request_id: id,
+              response: { status: 204, headers: {}, data: null },
+            };
+          }
+          const client = this.getClient();
+          if (method === "service")
+            return {
+              type: "response",
+              request_id: id,
+              response: await client.request(
+                args.request as ServiceRequest,
+                signal,
+              ),
+            };
+          if (method === "sdk") {
+            const request = args.request as RuntimeRequest;
+            validateRuntimeRequest(request);
+            const paths = this.manager.runtimePaths(client.endpoint.href);
+            const data = await providerRuntime(paths, request, signal);
+            assertCurrent();
+            return {
+              type: "response",
+              request_id: id,
+              response: { status: 200, headers: {}, data },
+            };
+          }
+          if (method === "upload") {
+            if (
+              !["message", "import", "evidence"].includes(String(args.purpose))
+            )
+              throw failure("invalid_purpose", "Invalid artifact purpose.");
+            const selected = await dialog.showOpenDialog(this.window, {
+              properties: ["openFile"],
+            });
+            assertCurrent();
+            if (selected.canceled || !selected.filePaths[0])
+              throw failure(
+                "client_cancelled",
+                "Client request cancelled. Service execution is unchanged.",
+              );
+            return {
+              type: "response",
+              request_id: id,
+              response: await upload(
+                client,
+                {
+                  id,
+                  path: selected.filePaths[0],
+                  purpose: String(args.purpose),
+                  sessionId: args.sessionId as string | null,
+                },
+                signal,
+                progress,
+              ),
+            };
+          }
+          if (method === "download") {
+            const selected = await dialog.showSaveDialog(this.window, {
+              defaultPath: basename(String(args.filename)) || "artifact",
+            });
+            assertCurrent();
+            if (selected.canceled || !selected.filePath)
+              throw failure(
+                "client_cancelled",
+                "Client request cancelled. Service execution is unchanged.",
+              );
+            const bytes = await download(
               client,
               {
                 id,
-                path: selected.filePaths[0],
-                purpose: String(args.purpose),
-                sessionId: args.sessionId as string | null,
+                artifactId: String(args.artifactId),
+                destination: selected.filePath,
               },
               signal,
               progress,
-            ),
-          };
-        }
-        if (method === "download") {
-          const selected = await dialog.showSaveDialog(this.window, {
-            defaultPath: basename(String(args.filename)) || "artifact",
-          });
-          assertCurrent();
-          if (selected.canceled || !selected.filePath)
-            throw failure(
-              "client_cancelled",
-              "Client request cancelled. Service execution is unchanged.",
             );
-          const bytes = await download(
-            client,
-            {
-              id,
-              artifactId: String(args.artifactId),
-              destination: selected.filePath,
-            },
-            signal,
-            progress,
-          );
-          return {
-            type: "file_saved",
-            request_id: id,
-            path: selected.filePath,
-            bytes,
-          };
-        }
-        throw failure("invalid_ipc", "Unsupported desktop operation.");
-      })
+            return {
+              type: "file_saved",
+              request_id: id,
+              path: selected.filePath,
+              bytes,
+            };
+          }
+          throw failure("invalid_ipc", "Unsupported desktop operation.");
+        },
+        method === "service"
+          ? requestLane((args.request as ServiceRequest).operation)
+          : ["upload", "download", "sdk"].includes(method)
+            ? "transfer"
+            : "normal",
+      )
       .finally(() => {
         if (acknowledgement && this.acks.get(id) === acknowledgement)
           this.acks.delete(id);
@@ -415,7 +433,7 @@ export class DesktopHost {
     )
       throw failure("invalid_ipc", "Invalid subscription scope.");
     const client = this.getClient();
-    const registration = this.activity.begin(input.subscription_id);
+    const registration = this.activity.begin(input.subscription_id, "stream");
     const epoch = this.documentEpoch;
     const signal = registration.controller.signal;
     const delivery = new AcknowledgedDelivery(
@@ -463,10 +481,18 @@ export class DesktopHost {
   async shutdown() {
     this.closing = true;
     this.menus.closeAll();
-    await this.log.measure("desktop_shutdown_browser_tabs", () => this.browsing.shutdown());
-    await this.log.measure("desktop_shutdown_browser_tasks", () => this.browser.shutdown());
+    await this.log.measure("desktop_shutdown_browser_tabs", () =>
+      this.browsing.shutdown(),
+    );
+    await this.log.measure("desktop_shutdown_browser_tasks", () =>
+      this.browser.shutdown(),
+    );
     this.activity.reset();
-    await this.log.measure("desktop_shutdown_service", () => this.manager.shutdown());
+    this.client?.close();
+    this.client = undefined;
+    await this.log.measure("desktop_shutdown_service", () =>
+      this.manager.shutdown(),
+    );
     await this.log.flush();
   }
 }

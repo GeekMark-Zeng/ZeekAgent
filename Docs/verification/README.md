@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-04
+reviewed: 2026-11-06
 ---
 
 # 当前验证方法与验收要求
@@ -18,6 +18,7 @@ reviewed: 2026-11-04
 | UI 与宿主 | 受影响 Vitest / Node 测试、`npm run typecheck`；需要分发时构建和 sidecar 测试 |
 | CoreService | 对应 `uv run pytest tests/... -q`、受影响 Ruff / Mypy 检查 |
 | 真实任务 | 用 Computer Use 操作实际客户端，独立记录环境、Provider、目录、场景及证据 |
+| 并发容量 | [并发负载方法](concurrency.md)：真实 Electron 传输、真实图执行与确定性模型替身分层验证 |
 
 表中的 npm 命令在 `StudioClient/` 执行，uv 命令在 `CoreService/` 执行。完整开发命令见[客户端](../guides/studio-development.md)和[服务](../guides/core-service.md)。跳过、模拟和失败必须分别记录，不能合并成通过。
 

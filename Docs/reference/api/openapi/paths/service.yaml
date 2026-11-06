@@ -63,6 +63,7 @@
               pty: false
               client_authentication: none
               limits:
+                concurrent_runs: 5
                 subagents_per_run: 5
                 concurrent_model_requests: 10
                 tool_timeout_seconds: 120
@@ -113,6 +114,7 @@
               created_at: '2026-09-06T00:00:00Z'
               updated_at: '2026-09-06T00:00:00Z'
               limits:
+                concurrent_runs: 5
                 subagents_per_run: 5
                 concurrent_model_requests: 10
                 tool_timeout_seconds: 120
@@ -171,6 +173,7 @@
               created_at: '2026-09-06T00:00:00Z'
               updated_at: '2026-09-06T00:00:00Z'
               limits:
+                concurrent_runs: 5
                 subagents_per_run: 5
                 concurrent_model_requests: 10
                 tool_timeout_seconds: 120

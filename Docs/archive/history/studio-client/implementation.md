@@ -1,11 +1,15 @@
 ---
 status: historical
-reviewed: 2026-11-03
+reviewed: 2026-11-06
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # Implementation
+
+## 2026-11-06 并发容量、连接复用与持久状态验收
+
+通过实际 Electron 的 HTTP/SSE/IPC 压测及真实 LangGraph 的 5 主任务、25 子任务负载，分离任务与模型容量，增加控制保留通道、有限排队、分通道 keep-alive 和服务端增量过滤。第二轮发现业务 SQLite 连接反复创建后，引入有界异步池并保留写锁、回滚与恢复边界；同负载 75 次模型调用保持不变，完成时间从约 100 秒降到两个样本的 32／51 秒。当前推荐为 5 个主任务、10 个模型请求、每任务 5 个子执行槽；数据库仍 current-10，无需清理。客户端和随包服务重建，恢复、并发连接与退出均完成回归。全部指标、失败和跳过的边界见[验收记录](../../verification/studio-client/concurrency-2026-11-06.md)，当前容量见[验证方法](../../../verification/concurrency.md)。
 
 ## 2026-11-03 Goal 六类任务结果与最终构建复验
 

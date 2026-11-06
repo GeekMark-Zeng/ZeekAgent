@@ -29,6 +29,7 @@ from zeekagent.modules.storage.internal.persistence.transactions import Database
 class EventScope:
     session_id: str | None = None
     run_id: str | None = None
+    exclude_deltas: bool = False
 
     def __post_init__(self) -> None:
         if self.session_id is not None and self.run_id is not None:
@@ -38,7 +39,9 @@ class EventScope:
 
     @property
     def digest(self) -> str:
-        return sha256_hex({"session_id": self.session_id, "run_id": self.run_id})
+        value = {"session_id": self.session_id, "run_id": self.run_id}
+        # Existing complete-stream cursors keep their original signed scope.
+        return sha256_hex({**value, **({"exclude_deltas": True} if self.exclude_deltas else {})})
 
     @property
     def snapshot_url(self) -> str:
@@ -196,6 +199,8 @@ class EventLog:
                 query = query.where(tables.events.c.session_id == scope.session_id)
             if scope.run_id is not None:
                 query = query.where(tables.events.c.run_id == scope.run_id)
+            if scope.exclude_deltas:
+                query = query.where(~tables.events.c.type.endswith(".delta"))
             rows = (
                 (
                     await connection.execute(

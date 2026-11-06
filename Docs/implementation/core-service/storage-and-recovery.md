@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-31
+reviewed: 2026-11-06
 ---
 
 # 当前存储、缓存与恢复边界
@@ -8,6 +8,8 @@ reviewed: 2026-10-31
 ## 数据组成
 
 CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store、操作日志和内容寻址存储。业务状态、执行代次、检查点、消息流、产物与保留引用共同构成恢复依据，不是只保留聊天文本。
+
+业务短查询通过 16 个连接的有界异步池复用 SQLite 连接，等待超过 15 秒返回明确容量错误；连接归还先 rollback，异常游标持有时的最终关闭回滚仍保留。原生 Saver／Store 独立连接、业务与检查点共享写锁、BEGIN 重试及不重放事务正文规则不变。连接池不等于允许多条业务写事务无序并行，容量和验证方法见[并发验收](../../verification/concurrency.md)。
 
 当前数据库格式为 `current-10`，来源是 [storage/persistence/database_schema.py](../../../CoreService/src/modules/storage/internal/persistence/database_schema.py)。不匹配的旧格式会拒绝启动，没有静默升级、自动清空或旧图兼容执行。正常客户端使用默认数据目录，独立服务使用显式目录或 `~/.zeek`；详细路径见[开发指南](../../guides/studio-development.md)和[服务指南](../../guides/core-service.md)。
 

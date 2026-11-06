@@ -13,6 +13,7 @@ class StrictModel(BaseModel):
 
 
 class Limits(StrictModel):
+    concurrent_runs: PositiveInt = 5
     subagents_per_run: PositiveInt = 5
     concurrent_model_requests: PositiveInt = 10
     tool_timeout_seconds: PositiveInt = 120

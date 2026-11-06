@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-02
+reviewed: 2026-11-06
 ---
 
 # Studio 桌面桥接协议
@@ -32,13 +32,13 @@ reviewed: 2026-11-02
 
 主进程验证指定窗口、主 frame、固定来源、协议版本、方法、参数与大小。服务操作读取同一份 `src/contracts/operations.json` 和 CSP 兼容校验器。只允许回环 origin、已声明路径/查询/头，不透传任意 URL、Host 或 Origin，不使用代理或跟随重定向。
 
-写操作保留 If-Match 和 Idempotency-Key，不重发未知结果的写请求，也不使用新版本静默覆盖冲突。连接、窗口文档和事件交付各有生命周期身份，旧操作的迟到响应不能污染新连接。活动调用最多 128 个，达到上限返回具体错误。
+写操作保留 If-Match 和 Idempotency-Key，不重发未知结果的写请求，也不使用新版本静默覆盖冲突。连接、窗口文档和事件交付各有生命周期身份，旧操作的迟到响应不能污染新连接。普通调用 32 个执行、128 个排队；控制调用独立保留 8 个执行、16 个排队名额；事件订阅 16 个；传输／SDK 4 个执行、8 个排队。队列满或等候超过 15 秒返回 `desktop_busy`，排队期间已取消的请求不会发送；详见[容量与负载门槛](../verification/concurrency.md)。
 
 ## SSE 与文件
 
 SSE 的 `stream_state` 为 connected/reconnecting/reset_required/failed/closed。保留 UTF-8 分片、BOM、CR/LF/CRLF、多行 data、心跳与签名游标。默认退避从 500 ms 开始、上界 10 秒。410 要求重取冻结快照再恢复，不能跳过历史。
 
-交付确认包含独立 epoch 和 sequence，每次最多一个未确认事件，15 秒消费超时明确进入恢复。`exclude_deltas` 过滤展示而不破坏签名游标推进。取消订阅不会取消业务 Run。
+交付确认包含独立 epoch 和 sequence，每次最多一个未确认事件，15 秒消费超时明确进入恢复。`exclude_deltas` 传给服务端，在读取 JSON 负载前跳过文本增量，保留签名游标推进；过滤选项绑定作用域，完整运行流及存储增量不变。取消订阅不会取消业务 Run。
 
 `subscribe` 还支持独立的 `workspace_id` 文件通知作用域，与 `session_id`、`run_id` 和 `after` 互斥。宿主将其映射到声明的 `/workspaces/{workspace_id}/file-events`；重新连接不发送业务 `Last-Event-ID`，收到 `workspace.watch_ready` 后同步视图。`workspace.files_changed` 只使 Git 视图失效，不充当执行成功、历史回放或权限授权的证据；所有既有消息确认和背压边界保持不变。
 

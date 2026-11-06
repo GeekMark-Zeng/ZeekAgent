@@ -9,13 +9,44 @@ import type {
 } from "../../src/bridge/protocol";
 import { prepareRequest, validateEndpoint } from "./contract";
 import { failure, networkError } from "./errors";
+import { requestLane, transportCapacity, type TransportLane } from "./capacity";
 
 export const maximumResponseBytes = 32 * 1024 * 1024;
 export type RequestBody = Buffer | AsyncIterable<Uint8Array>;
 export class CoreClient {
   readonly endpoint: URL;
+  private readonly pools = new Map<TransportLane, http.Agent>();
+  private closed = false;
   constructor(endpoint: string) {
     this.endpoint = validateEndpoint(endpoint);
+  }
+
+  private pool(lane: TransportLane) {
+    if (this.closed)
+      throw failure("connection_closed", "This service connection is closed.");
+    let agent = this.pools.get(lane);
+    if (!agent) {
+      const Agent =
+        this.endpoint.protocol === "https:" ? https.Agent : http.Agent;
+      agent = new Agent({
+        keepAlive: true,
+        // One internal browser-host event stream does not consume a renderer subscription slot.
+        maxSockets:
+          transportCapacity[lane].active + (lane === "stream" ? 1 : 0),
+        maxTotalSockets:
+          transportCapacity[lane].active + (lane === "stream" ? 1 : 0),
+        maxFreeSockets: transportCapacity[lane].active,
+        scheduling: "lifo",
+      });
+      this.pools.set(lane, agent);
+    }
+    return agent;
+  }
+
+  close() {
+    this.closed = true;
+    for (const agent of this.pools.values()) agent.destroy();
+    this.pools.clear();
   }
 
   async open(
@@ -27,6 +58,7 @@ export class CoreClient {
       signal: AbortSignal;
       totalTimeout?: number;
       readTimeout?: number;
+      lane?: TransportLane;
     },
   ): Promise<IncomingMessage> {
     if (url.origin !== this.endpoint.origin)
@@ -50,7 +82,7 @@ export class CoreClient {
           {
             method: options.method || "GET",
             signal,
-            agent: false,
+            agent: this.pool(options.lane ?? "normal"),
             headers: {
               "user-agent": "ZeekAgent-Studio/0.1.0",
               ...options.headers,
@@ -67,14 +99,17 @@ export class CoreClient {
               : {}),
           },
         );
-        connectTimer = setTimeout(timeout, 5000);
         if (options.totalTimeout)
           totalTimer = setTimeout(timeout, options.totalTimeout);
         request.on("socket", (socket) => {
-          socket.once(
-            url.protocol === "https:" ? "secureConnect" : "connect",
-            () => clearTimeout(connectTimer),
-          );
+          // A reused connection has already connected; do not start a new connect deadline.
+          if (socket.connecting) {
+            connectTimer = setTimeout(timeout, 5000);
+            socket.once(
+              url.protocol === "https:" ? "secureConnect" : "connect",
+              () => clearTimeout(connectTimer),
+            );
+          }
         });
         request.setTimeout(options.readTimeout ?? 60000, timeout);
         const clearTimers = () => {
@@ -146,6 +181,7 @@ export class CoreClient {
           signal,
           totalTimeout: timeout,
           readTimeout: timeout,
+          lane: requestLane(input.operation),
         }),
       );
     } catch (error) {

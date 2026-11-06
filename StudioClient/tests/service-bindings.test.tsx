@@ -82,7 +82,7 @@ it("shows source file line numbers from unified diff hunks", async () => {
   );
   expect(bridge.request).toHaveBeenCalledWith("getRunChangeDiff", {
     path: { run_id: "recorded" },
-    query: { path: "sample.ts", revision: "revision" },
+    query: { path: "sample.ts", revision: "revision", view: "diff" },
   });
 });
 it("addresses working-copy reads with the contract copy_id parameter", async () => {

@@ -108,8 +108,11 @@ export async function subscribe(
       if (input.session_id)
         url.searchParams.set("session_id", input.session_id);
       if (input.run_id) url.searchParams.set("run_id", input.run_id);
+      if (input.exclude_deltas && !input.workspace_id)
+        url.searchParams.set("exclude_deltas", "true");
       const response = await client.open(url, {
         signal,
+        lane: "stream",
         headers: {
           accept: "text/event-stream",
           ...(cursor && !input.workspace_id ? { "Last-Event-ID": cursor } : {}),

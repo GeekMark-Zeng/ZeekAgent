@@ -26,6 +26,11 @@ export const serviceSections: Record<string, SettingsSection[]> = {
         "Control parallel work and how long individual tools may execute.",
       fields: [
         field(
+          "limits.concurrent_runs",
+          "Concurrent tasks",
+          "Additional tasks wait in the durable queue. Applied when the service starts.",
+        ),
+        field(
           "limits.subagents_per_run",
           "Concurrent subagents per task",
           "Developers and read-only specialists share this limit. The main agent is separate.",

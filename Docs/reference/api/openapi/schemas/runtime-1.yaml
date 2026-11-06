@@ -25,6 +25,11 @@ JobStatus:
 Limits:
   type: object
   properties:
+    concurrent_runs:
+      type: integer
+      minimum: 1
+      default: 5
+      description: Concurrent run workers per service process. Additional runs remain in the durable queue.
     subagents_per_run:
       type: integer
       minimum: 1

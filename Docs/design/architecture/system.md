@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-31
+reviewed: 2026-11-06
 ---
 
 # 当前系统架构
@@ -27,6 +27,8 @@ flowchart LR
 ```
 
 ## 边界
+
+默认容量为 5 个活动主任务、全服务 10 个模型请求、每个任务 5 个子智能体执行槽。运行排队与模型等待分开管理；桌面普通请求、控制请求和事件流分别限流并复用连接。SQLite 业务连接有界复用，原生检查点与写锁规则不变。具体调用位置、数值和复测门槛见[并发容量与验收](../../verification/concurrency.md)。
 
 renderer 不持有 Node、服务凭据或任意文件系统能力。preload 只暴露具名接口，宿主验证调用来源和参数，代理 HTTP/SSE 并校验响应。Electron sandbox、contextIsolation 和导航限制是客户端边界，不替代服务工具的隔离。
 

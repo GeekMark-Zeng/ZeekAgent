@@ -538,7 +538,7 @@ def create_app(
                     ),
                 )
                 dispatcher = RunDispatcher(
-                    app.state.runs, driver, max_workers=settings.limits.concurrent_model_requests
+                    app.state.runs, driver, max_workers=settings.limits.concurrent_runs
                 )
                 await dispatcher.start()
             app.state.dispatcher = dispatcher

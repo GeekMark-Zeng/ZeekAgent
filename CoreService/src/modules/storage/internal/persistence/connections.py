@@ -11,8 +11,9 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.store.sqlite import AsyncSqliteStore
 from sqlalchemy import URL, event, text
 from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
-from sqlalchemy.pool import NullPool
+from sqlalchemy.pool import AsyncAdaptedQueuePool, PoolProxiedConnection
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -30,6 +31,20 @@ from zeekagent.modules.storage.internal.persistence.sqlite_connection import (
 )
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
+
+
+class ServiceConnectionPool(AsyncAdaptedQueuePool):
+    def connect(self) -> PoolProxiedConnection:
+        try:
+            return super().connect()
+        except PoolTimeout as exc:
+            raise ServiceError(
+                ErrorCode.CAPACITY_EXCEEDED,
+                "Database connections are busy. Retry using the original request identity.",
+                503,
+                retryable=True,
+                details={"resource": "database_connections"},
+            ) from exc
 
 
 class Connections:
@@ -68,7 +83,11 @@ class Connections:
                     "timeout": self.settings.sqlite_busy_timeout_ms / 1000,
                     "factory": TransactionClosingConnection,
                 },
-                poolclass=NullPool,
+                poolclass=ServiceConnectionPool,
+                pool_size=16,
+                max_overflow=0,
+                pool_timeout=15,
+                pool_reset_on_return="rollback",
             )
             self._stack.push_async_callback(self.engine.dispose)
 

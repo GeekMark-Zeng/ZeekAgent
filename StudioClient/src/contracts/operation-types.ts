@@ -60,7 +60,7 @@ export interface Operations {
   getProcess: { path: { "process_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Process"] };
   stopProcess: { path: { "process_id": Schemas["Id"] }; query: {  }; body: Schemas["ProcessStop"]; response: Schemas["Process"] };
   getRunSnapshot: { path: { "run_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["RunSnapshot"] };
-  streamEvents: { path: {  }; query: { "session_id"?: Schemas["Id"]; "run_id"?: Schemas["Id"]; "after"?: Schemas["Cursor"] }; body: never; response: unknown };
+  streamEvents: { path: {  }; query: { "session_id"?: Schemas["Id"]; "exclude_deltas"?: boolean; "run_id"?: Schemas["Id"]; "after"?: Schemas["Cursor"] }; body: never; response: unknown };
   listApprovals: { path: {  }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"]; "run_id"?: Schemas["Id"]; "job_id"?: Schemas["Id"]; "status"?: "pending" | "approved" | "rejected" | "superseded" | "expired" }; body: never; response: Schemas["ApprovalPage"] };
   getApproval: { path: { "approval_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Approval"] };
   decideApproval: { path: { "approval_id": Schemas["Id"] }; query: {  }; body: Schemas["ApprovalDecision"]; response: Schemas["ApprovalDecisionResult"] };

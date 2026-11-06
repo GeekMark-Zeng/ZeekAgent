@@ -375,7 +375,8 @@ async def test_configured_service_capacity_applies_across_sessions(running_servi
         )
     ).json()
     second = (await create_turn(client, other["id"], "second")).json()
-    assert (await client.get(f"/api/v1/runs/{second['run_id']}")).json()["status"] == "queued"
+    # Run dispatch no longer uses model admission as its worker count.
+    await wait_status(client, second["run_id"], {"running"})
     assert len(probe.requests) == 1
     probe.hold = False
     probe.releases[0].set()

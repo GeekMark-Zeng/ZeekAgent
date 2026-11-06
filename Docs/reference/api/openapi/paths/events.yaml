@@ -86,7 +86,9 @@
       start at the current position. For service and session scope, establish the event stream before loading
       resources and history. An expired or mismatched-epoch cursor returns 410 before stream headers. After
       headers, transport failure closes the stream; reconnect using the last cursor. The wire is SSE text,
-      one ServerEvent JSON object per data field.
+      one ServerEvent JSON object per data field. Set exclude_deltas=true for observation without text deltas;
+      this filter is bound into the signed cursor. Changing it requires a new subscription cursor.
+      Filtering does not remove stored events or alter complete run subscriptions.
     responses:
       '200':
         description: Successful response.
@@ -138,6 +140,13 @@
       schema:
         $ref: ../openapi.yaml#/components/schemas/Id
       description: Filter by session id.
+    - name: exclude_deltas
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Skip .delta event payloads before reading and sending them. Bound into the cursor scope.
     - name: run_id
       in: query
       required: false
