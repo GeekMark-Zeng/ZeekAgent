@@ -2,7 +2,8 @@ import { nativeRequest } from "./channel-client";
 
 export interface ProviderRuntimeInfo {
   integration_id: string;
-  sdk_runtime_ref: string;
+  sdk_runtime_ref: string | null;
+  version?: string | null;
   installed: boolean;
   packages: number;
   system: string;
@@ -12,7 +13,7 @@ export interface ProviderRuntimeInfo {
 
 export async function providerRuntime(
   integrationId: string,
-  action: "inspect" | "install",
+  action: "inspect" | "install" | "upgrade",
   proxyEnv?: string,
   signal?: AbortSignal,
 ): Promise<ProviderRuntimeInfo> {

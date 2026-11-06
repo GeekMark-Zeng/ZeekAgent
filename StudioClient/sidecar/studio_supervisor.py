@@ -45,7 +45,7 @@ def supervise(mode: str, data_dir: Path, nonce: str, action: str | None, integra
         command.extend([str(debugpy), "--connect", "127.0.0.1:5678", "--configure-subProcess", "false"])
     command.append(str(runtime / script))
     if mode == "sdk":
-        if action not in {"inspect", "install"} or not integration:
+        if action not in {"inspect", "install", "upgrade"} or not integration:
             raise ValueError("A declared SDK action and integration are required.")
         command.extend([action, integration])
     command.extend(["--data-dir", str(data_dir)])
@@ -97,7 +97,7 @@ def main() -> None:
     parser.add_argument("mode", choices=["service", "sdk"])
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--nonce", required=True)
-    parser.add_argument("--action", choices=["inspect", "install"])
+    parser.add_argument("--action", choices=["inspect", "install", "upgrade"])
     parser.add_argument("--integration")
     parser.add_argument("--proxy-env")
     parser.add_argument("--debugpy", type=Path)

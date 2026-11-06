@@ -363,6 +363,12 @@ class SDKSession:
             url = httpx2.URL(frame["url"])
             endpoint = httpx2.URL(self.provider.base_url)
             suffix = "/chat/completions"
+            if self.provider.protocol == "openai_responses":
+                suffix = "/responses"
+            elif self.provider.protocol == "anthropic_messages":
+                suffix = "/v1/messages"
+            if self.provider.azure_openai is not None:
+                suffix = f"/openai/deployments/{self.model_name}/chat/completions"
             if self.provider.kalibr is not None:
                 suffix = "/api/v1/routing/decide"
             if self.provider.oci is not None:
@@ -622,6 +628,12 @@ class SDKChatModel(BaseChatModel):
             parameters["bedrock"] = binding.provider.bedrock.model_dump(mode="json")
         if binding.provider.watsonx is not None:
             parameters["watsonx"] = binding.provider.watsonx.model_dump(mode="json")
+        from zeekagent.sdk_catalog import CORE_SDK_ADAPTERS
+
+        if binding.provider.integration_id in CORE_SDK_ADAPTERS:
+            parameters["protocol"] = binding.provider.protocol
+            if binding.provider.azure_openai is not None:
+                parameters["azure_openai"] = binding.provider.azure_openai.model_dump(mode="json")
         if binding.provider.integration_id == "chatperplexity":
             parameters["use_responses_api"] = binding.provider.protocol == "openai_responses"
         if stop is not None:

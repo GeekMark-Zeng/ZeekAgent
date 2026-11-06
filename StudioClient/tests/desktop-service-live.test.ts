@@ -104,12 +104,23 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
 
     it("reports a missing service debugger without switching the user's saved external connection", async () => {
       const { root, paths, log } = await fixture();
-      const saved = JSON.stringify({ mode: "external", endpoint: "http://127.0.0.1:8766" });
+      const saved = JSON.stringify({
+        mode: "external",
+        endpoint: "http://127.0.0.1:8766",
+      });
       await writeFile(paths.configPath, saved);
-      const debug = new ServiceManager(paths, log, 60000, join(root, "missing-debugpy"));
+      const debug = new ServiceManager(
+        paths,
+        log,
+        60000,
+        join(root, "missing-debugpy"),
+      );
       managers.push(debug);
       await expect(debug.connect()).rejects.toMatchObject({
-        detail: { code: "sidecar_exited", message: expect.stringContaining("Python debugger") },
+        detail: {
+          code: "sidecar_exited",
+          message: expect.stringContaining("Python debugger"),
+        },
       });
       expect(await readFile(paths.configPath, "utf8")).toBe(saved);
     }, 30000);
@@ -176,7 +187,7 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
     it("inspects every Windows SDK identity without claiming that it is installed", async () => {
       const { paths } = await fixture();
       await mkdir(paths.dataDir);
-      const references = new Set();
+      const inspected = new Set();
       for (const [id, entry] of Object.entries(
         catalog as Record<string, { sdkPlatforms: string[] }>,
       )) {
@@ -187,19 +198,20 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
           new AbortController().signal,
         );
         expect(result).toMatchObject({ integration_id: id, installed: false });
-        expect(Number(result.packages)).toBeGreaterThan(10);
-        references.add(result.sdk_runtime_ref);
+        expect(result.sdk_runtime_ref).toBeNull();
+        expect(Number(result.packages)).toBe(0);
+        inspected.add(result.integration_id);
       }
-      expect(references.size).toBeGreaterThan(0);
+      expect(inspected.size).toBe(82);
     }, 60000);
 
     it.runIf(process.env.STUDIO_INSTALL_SDK === "1")(
-      "installs one locked SDK and reuses its verified runtime identity",
+      "installs a current SDK and reuses its verified runtime identity",
       async () => {
         const { paths } = await fixture();
         await mkdir(paths.dataDir);
         const input = {
-          integration_id: "chatai21",
+          integration_id: "chatopenai",
           action: "install" as const,
         };
         const installed = await providerRuntime(

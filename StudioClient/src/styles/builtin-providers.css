@@ -78,20 +78,6 @@
 .builtin-provider-card-actions .button {
   border-radius: var(--ui-radius);
 }
-.builtin-provider-models {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.builtin-provider-models > span {
-  font-size: calc(11rem / 14);
-  color: var(--muted);
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
 .builtin-connect-summary {
   display: flex;
   align-items: center;

@@ -383,7 +383,6 @@ class ProviderDefinition(StrictModel):
                         "properties": {
                             "azure_openai": {"type": "object"},
                             "protocol": {"const": "openai_chat"},
-                            "sdk_runtime_ref": {"type": "null"},
                         },
                     },
                     "else": {"properties": {"azure_openai": {"type": "null"}}},
@@ -398,7 +397,6 @@ class ProviderDefinition(StrictModel):
                         "properties": {
                             "shroud": {"type": "object"},
                             "protocol": {"const": "openai_chat"},
-                            "sdk_runtime_ref": {"type": "null"},
                         },
                     },
                     "else": {"properties": {"shroud": {"type": "null"}}},

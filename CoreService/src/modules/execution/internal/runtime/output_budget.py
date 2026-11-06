@@ -88,7 +88,7 @@ class OutputBudgetMiddleware(AgentMiddleware[AgentState[Any], Any]):
             settings[output_parameter(binding)] = capacity
             try:
                 response = await handler(request.override(model_settings=settings))
-            except (StructuredOutputError, *truncated_response_errors()) as error:
+            except (StructuredOutputError,) + truncated_response_errors() as error:
                 message = getattr(error, "ai_message", None)
                 truncated = isinstance(error, truncated_response_errors()) or (
                     isinstance(message, AIMessage)

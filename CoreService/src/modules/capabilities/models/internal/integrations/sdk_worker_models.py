@@ -10,10 +10,11 @@ from typing import Any
 
 # Workers run as isolated scripts; this module must not import the core package dependencies.
 if __package__:
-    from zeekagent.sdk_catalog import SDK_ADAPTERS
+    from zeekagent.sdk_catalog import CORE_SDK_ADAPTERS, SDK_ADAPTERS
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
     SDK_ADAPTERS = importlib.import_module("sdk_catalog").SDK_ADAPTERS
+    CORE_SDK_ADAPTERS = importlib.import_module("sdk_catalog").CORE_SDK_ADAPTERS
 
 content_adapters = importlib.import_module(
     "zeekagent.modules.capabilities.models.internal.integrations.sdk_worker_content"
@@ -75,8 +76,20 @@ def native_class(integration_id: str) -> Any:
 
 
 def http_module_for(integration_id: str) -> Any:
-    if integration_id == "chatanthropicvertex":
-        native = importlib.import_module("anthropic").AsyncAnthropicVertex
+    if integration_id in CORE_SDK_ADAPTERS and integration_id not in {
+        "chatanthropic",
+        "chatanthropictools",
+    }:
+        native = importlib.import_module("openai").AsyncOpenAI
+        annotation = native.__init__.__annotations__.get("http_client", "")
+        return importlib.import_module("httpx2" if "httpx2" in str(annotation) else "httpx")
+    if integration_id in {"chatanthropicvertex", "chatanthropic", "chatanthropictools"}:
+        sdk = importlib.import_module("anthropic")
+        native = (
+            sdk.AsyncAnthropicVertex
+            if integration_id == "chatanthropicvertex"
+            else sdk.AsyncAnthropic
+        )
         annotation = native.__init__.__annotations__.get("http_client", "")
         return importlib.import_module("httpx2" if "httpx2" in str(annotation) else "httpx")
     model = native_class(integration_id)
@@ -90,6 +103,15 @@ def http_module_for(integration_id: str) -> Any:
 async def native_model(
     integration_id: str, parameters: dict[str, Any], broker: Any, reject: Any, channel: Any = None
 ) -> Any:
+    if integration_id in CORE_SDK_ADAPTERS:
+        adapter = importlib.import_module(
+            "zeekagent.modules.capabilities.models.internal.integrations.sdk_worker_core"
+            if __package__
+            else "sdk_worker_core"
+        )
+        async with adapter.core_model(parameters, broker, reject) as model:
+            yield model
+        return
     http = http_module_for(integration_id)
     parameters = dict(parameters)
     window = parameters.pop("context_window_tokens")

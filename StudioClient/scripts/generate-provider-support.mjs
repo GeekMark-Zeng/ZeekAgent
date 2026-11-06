@@ -11,7 +11,14 @@ const support = Object.fromEntries(
     item.id,
     {
       protocols: item.supported_protocols,
-      sdkPlatforms: [],
+      sdkPlatforms:
+        item.implementation_status === "available" &&
+        ["langchain-openai", "langchain-anthropic"].includes(item.package)
+          ? ["win32-amd64"]
+          : [],
+      runtimeOptional: ["langchain-openai", "langchain-anthropic"].includes(
+        item.package,
+      ),
       sourceBuilds: [],
     },
   ]),
@@ -36,9 +43,7 @@ const content = `{\n${Object.entries(support)
   .sort(([a], [b]) => a.localeCompare(b))
   .map(([id, value]) => `${JSON.stringify(id)}:${JSON.stringify(value)}`)
   .join(",\n")}\n}\n`;
-for (const file of [
-  "src/contracts/provider-support.json",
-]) {
+for (const file of ["src/contracts/provider-support.json"]) {
   const path = resolve(studio, file);
   if (process.argv.includes("--check")) {
     if ((await readFile(path, "utf8").catch(() => "")) !== content)

@@ -120,7 +120,7 @@ it("creates Azure CLI identity with its separate auth SDK and without storing an
   expect(
     (mutate.mock.calls[0][1]?.body as { definition: RecordValue }).definition
       .sdk_runtime_ref,
-  ).toBeUndefined();
+  ).toBe(sdk);
 });
 
 it("encrypts AWS JSON credentials and installs the main SDK before creating a cloud provider", async () => {

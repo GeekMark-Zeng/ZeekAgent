@@ -83,7 +83,7 @@ Run接受时解析并冻结具体主/子/辅助/备用模型、Provider目标、
 
 ## 独立 SDK 与受控传输
 
-13项复用核心受控客户端，70项使用按需安装的独立SDK worker；其中现有锁覆盖69个Windows x64/Python3.12接入和Apple的macOS arm64/Python3.12。核心wheel仅含桥接与锁，不捆绑这些虚拟环境、容器镜像或模型权重。
+全部 83 项内置接入支持显式安装的独立 SDK worker；新连接统一按需安装。原 13 项核心协议连接允许继续使用已有无 SDK 引用的冻结定义，避免破坏活动任务和恢复；手动安装升级并保存后，新运行使用指定的独立 SDK。Windows x64 覆盖 82 项安装入口，Apple 保留 macOS arm64 限制；实际安装仍受依赖兼容和平台条件检查。核心不捆绑独立虚拟环境或模型权重。
 
 原生依赖按实际隔离环境导入，避免旧LangChain/OpenAI/HTTPX分支互相破坏核心依赖。第三方仍需要的协议/旧SDK消息转换是当前接入功能，不能因为应用不保留旧数据兼容就删除。
 
@@ -151,5 +151,12 @@ Provider删除检查当前配置默认值、会话模型引用、Agent绑定、�
 真实 SDK 进程加模拟 HTTP 只证明适配链，不能写成供应商真实账号通过。Apple 需要受支持的 macOS、Apple Silicon 和系统模型；Windows 成功也不等于所有 Linux／macOS 锁、云身份、Docker 或包装 sidecar 实机通过。真实端点、部署、费用／配额和模型版本按[当前验收方法](../../verification/provider-acceptance.md)逐项核对；[历史账号矩阵](../../archive/verification/provider-acceptance.md)和[历史人工验收](../../archive/verification/core-service/user-acceptance.md)只保留当时证据，不能作为当前账号可用或最新价格的依据。
 
 ## 能力组合与 SDK 更新
+
+`models/api/sdk_installation.py` 统一 inspect/install/upgrade；`SDKResolver.resolve(integration_id, ...)` 查询当前 PyPI 兼容版本，传入既有 `SDKRuntimePlan` 则保持原固定版本解析。解析结果继续使用原 schema 1.1 完整哈希计划。原生 OpenAI、Responses、Azure、Anthropic 及协议别名通过 `sdk_worker_core.py` 使用 owner 管理的 HTTP 资源，真实凭据只在核心受控请求边界注入。构造 HTTPX 传输时读取实际安装 SDK 的客户端类型，避免 HTTPX 与 HTTPX2 混用。
+
+成功安装以原 manifest 和引用发布，再原子记录 `provider-runtimes/selected/<integration_id>.json` 作为未来安装的复用提示；该指针不是运行绑定，不被模型执行读取。手动升级失败不改变指针或旧环境；Provider 保存沿用 ETag、权限及配置事务，活动 Run／检查点继续保存原引用。新版本未知或内部适配不兼容时保留明确失败，不删除旧 SDK。
+
+客户端删除全部静态模型预设；目录可见不表示某个模型已获授权。SDK 最新版本也不提供可靠的全模型能力列表；继续使用显式发现与人工模型配置，未知能力不填猜测值。公开 API 契约 rc.102 仅解除 Azure／1claw 定义中旧的“SDK 引用必须为空”约束，目标和云身份校验不变；数据库仍 current-10。
+
 
 统一策略根据已声明协议组合选择结构化方式，真实执行仍接受本地校验、权限与恢复约束。升级使用新锁和新环境，不重绑定已有检查点。详见[能力组合及恢复边界](provider-capability-compatibility.md)，当前方法见[Provider 验收](../../verification/provider-acceptance.md)。

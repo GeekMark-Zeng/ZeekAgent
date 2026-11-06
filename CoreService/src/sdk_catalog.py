@@ -6,9 +6,40 @@ from functools import cache
 from pathlib import Path
 from types import MappingProxyType
 
+# Existing providers may keep the bundled client; new connections use installed runtimes.
+CORE_SDK_ADAPTERS = {
+    "chatopenai": ("langchain-openai", "langchain_openai.ChatOpenAI", "openai_chat"),
+    "azurechatopenai": ("langchain-openai", "langchain_openai.AzureChatOpenAI", "openai_chat"),
+    "chatanthropic": (
+        "langchain-anthropic",
+        "langchain_anthropic.ChatAnthropic",
+        "anthropic_messages",
+    ),
+    "chatanthropictools": (
+        "langchain-anthropic",
+        "langchain_anthropic.ChatAnthropic",
+        "anthropic_messages",
+    ),
+    **{
+        name: ("langchain-openai", "langchain_openai.ChatOpenAI", "openai_chat")
+        for name in (
+            "vllm",
+            "1claw",
+            "auxen",
+            "daoxe",
+            "futurmix",
+            "snowflake-cortex-rest-api",
+            "synthorai",
+            "tokenmix",
+            "tuning-engines",
+        )
+    },
+}
+
 # Package, public import path, and default wire protocol. This is not the full UI catalog.
 SDK_ADAPTERS = MappingProxyType(
     {
+        **CORE_SDK_ADAPTERS,
         "chatabso": ("langchain-abso", "langchain_abso.ChatAbso", "openai_chat"),
         "chatwatsonx": ("langchain-ibm", "langchain_ibm.ChatWatsonx", "watsonx_chat"),
         "chatkalibr": ("langchain-kalibr", "langchain_kalibr.ChatKalibr", "kalibr_router"),

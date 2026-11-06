@@ -74,7 +74,7 @@ export function BuiltinProviders({
             preset?.baseUrl ||
             "",
           credential_ref: null,
-          model_profiles: structuredClone(preset?.models || []),
+          model_profiles: [],
           ...initialTargetOptions(id),
         },
         write_scope: workspaceId
@@ -150,17 +150,12 @@ export function BuiltinProviders({
                     ? "This adapter is not executable in the current CoreService."
                     : sdkIntegrations.has(id)
                       ? canInstallSdk(id)
-                        ? "Installs an isolated SDK on first connection."
+                        ? "Downloads the current compatible SDK on first connection."
                         : "Requires a matching platform and installed SDK runtime."
                       : preset
-                        ? "API key setup with ready-to-edit model presets."
+                        ? "Connect, then discover account models or add a model ID."
                         : "Requires endpoint or model configuration."}
                 </p>
-                <div className="builtin-provider-models" data-no-i18n>
-                  {preset?.models.map((model) => (
-                    <span key={text(model.name)}>{text(model.name)}</span>
-                  ))}
-                </div>
                 <div className="builtin-provider-card-actions">
                   {linked.length > 0 && (
                     <Button onClick={() => onConnected(linked[0])}>

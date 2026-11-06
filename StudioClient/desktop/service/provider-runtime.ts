@@ -8,7 +8,7 @@ import type { ServicePaths } from "./paths";
 
 export interface RuntimeRequest {
   integration_id: string;
-  action: "inspect" | "install";
+  action: "inspect" | "install" | "upgrade";
   proxy_env?: string | null;
 }
 const support: Record<string, { sdkPlatforms: string[] }> = catalog;
@@ -18,7 +18,7 @@ export function validateRuntimeRequest(request: RuntimeRequest) {
     Object.keys(request).some(
       (key) => !["integration_id", "action", "proxy_env"].includes(key),
     ) ||
-    !["inspect", "install"].includes(request.action)
+    !["inspect", "install", "upgrade"].includes(request.action)
   )
     throw failure("invalid_sdk_request", "Choose a declared SDK action.");
   if (!support[request.integration_id]?.sdkPlatforms.length)
@@ -50,10 +50,12 @@ export function validateRuntimeResult(data: unknown, request: RuntimeRequest) {
   if (
     !result ||
     result.integration_id !== request.integration_id ||
-    typeof result.sdk_runtime_ref !== "string" ||
-    !/^sdk_[a-f0-9]{64}$/.test(result.sdk_runtime_ref) ||
+    (result.sdk_runtime_ref !== null &&
+      (typeof result.sdk_runtime_ref !== "string" ||
+        !/^sdk_[a-f0-9]{64}$/.test(result.sdk_runtime_ref))) ||
+    (result.installed && !result.sdk_runtime_ref) ||
     typeof result.installed !== "boolean" ||
-    (request.action === "install" && !result.installed)
+    (request.action !== "inspect" && !result.installed)
   )
     throw failure(
       "sdk_installer_identity",
@@ -124,7 +126,7 @@ export async function providerRuntime(
             "SDK setup timed out. Retry to resume installation of the same locked environment.",
           ),
         ),
-      request.action === "install" ? 660000 : 30000,
+      request.action !== "inspect" ? 960000 : 30000,
     );
     const clear = () => {
       clearTimeout(timer);
@@ -158,7 +160,7 @@ export async function providerRuntime(
         reject(
           failure(
             "sdk_install_failed",
-            "SDK setup failed. Check the platform, network, and selected proxy environment variable, then retry.",
+            "SDK setup failed. Check SDK compatibility, platform wheels, network, and the selected proxy environment variable, then retry.",
           ),
         );
         return;

@@ -28,6 +28,9 @@ def main(arguments: list[str]) -> None:
     )
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument(
+        "--latest", action="store_true", help="Resolve the current compatible SDK from PyPI."
+    )
+    parser.add_argument(
         "--output", type=Path, help="New JSON plan path for resolve; never overwritten."
     )
     parser.add_argument("--timeout-seconds", type=int, help="Dependency installation timeout.")
@@ -38,6 +41,8 @@ def main(arguments: list[str]) -> None:
     options = parser.parse_args(arguments)
     if (options.action == "resolve") != (options.output is not None):
         parser.error("resolve requires --output; other actions do not accept it.")
+    if options.latest and (options.action != "resolve" or options.plan not in SDK_ADAPTERS):
+        parser.error("--latest requires resolve with a builtin integration ID.")
     try:
         source = (
             files("zeekagent").joinpath(
@@ -52,11 +57,15 @@ def main(arguments: list[str]) -> None:
             )
         if options.output is not None and options.output.exists():
             raise ValueError("The output plan already exists.")
-        with source.open("rb") as stream:
-            data = stream.read(1024 * 1024 + 1)
-        if len(data) > 1024 * 1024:
-            raise ValueError("SDK plan exceeds its size limit.")
-        plan = SDKRuntimePlan.model_validate_json(data)
+        plan: SDKRuntimePlan | str
+        if options.latest:
+            plan = options.plan
+        else:
+            with source.open("rb") as stream:
+                data = stream.read(1024 * 1024 + 1)
+            if len(data) > 1024 * 1024:
+                raise ValueError("SDK plan exceeds its size limit.")
+            plan = SDKRuntimePlan.model_validate_json(data)
         proxy = os.environ.get(options.proxy_env) if options.proxy_env else None
         if options.proxy_env and not proxy:
             raise ValueError("The selected proxy environment variable is missing.")
@@ -83,6 +92,7 @@ def main(arguments: list[str]) -> None:
                 json.dump(plan.model_dump(mode="json"), destination, indent=2)
                 destination.write("\n")
         elif options.action == "install":
+            assert isinstance(plan, SDKRuntimePlan)
             asyncio.run(
                 SDKEnvironments(settings.data_dir).install(
                     plan,
@@ -91,6 +101,7 @@ def main(arguments: list[str]) -> None:
                     proxy=proxy,
                 )
             )
+        assert isinstance(plan, SDKRuntimePlan)
         print(
             json.dumps(
                 {

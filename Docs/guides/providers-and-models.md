@@ -5,7 +5,7 @@ reviewed: 2026-10-31
 
 # Provider、模型与 SDK
 
-本文区分接入目录、模型声明、SDK 环境、凭据与真实模型验证。预设来自当前客户端源码，不保证等于服务商实时最大能力；配置改变后需要明确验证所用组合。
+本文区分接入目录、模型声明、SDK 环境、凭据与真实模型验证。内置目录不列举模型名称或容量预设；模型来自账号发现或用户明确配置，配置改变后需要验证实际组合。
 
 ## 三种对象
 
@@ -85,32 +85,19 @@ reviewed: 2026-10-31
 
 上下文面板展示当前会话有效窗口、输入容量、预测整理点、输出能力及本地估算，Provider usage 单独记录。整理点由输入误差与近期增长决定，区别于物理容量；只读查询不会触发摘要，最后一次简短交付请求不代表整个工作窗口。实际 observed Context 也不证明远端收到请求或推理成功。null/缺失值保持未知，不补零、不推测默认档位；工具参数未被观测时，不能把空名字列表当成实际没有工具。上下文窗口保持当前会话归属，不随智能体列表切换；输出速度按所选 Agent 查询，估算不是账单。详见[当前上下文实现](../implementation/core-service/context-compression.md)。
 
-## 内置目录与客户端预设
+## 内置接入与账号模型
 
-目录状态、修订号和 SDK 条件来自服务，UI 不固定写死可用类型数量。提供预设的接入先填入可查看/编辑的声明，用户连接后仍可以修改；尚待适配的类型不生成可执行连接。
+全部 83 项接入统一只提供连接及 SDK 安装入口，不展示或自动写入静态“支持模型”清单。客户端只保留厂商显示名称、默认协议和地址；新连接的 `model_profiles` 为空，已有 Provider 的模型和容量设置不被覆盖。
 
-以下表格对应 `src/features/providers/builtin-presets.ts` 的当前声明，不是服务商在线探测结果。修改预设时同步核对源码；实际能力和价格仍以所用目标为准。
+连接后在「模型」页显式执行模型发现，按服务商当前账号实际返回的 ID 选择，或手工添加模型／部署 ID。不提供发现 API 的厂商会明确提示手工配置；发现失败不会换成预设列表。返回中缺少窗口、输出、图片或工具能力时保持未知，用户依据实际模型资料补齐并测试，不从 SDK 版本推断能力。
 
-| 预设接入 | 模型 ID | 总窗口 | 默认输出 |
-|---|---|---:|---:|
-| OpenAI | `gpt-4.1-mini` | 1,047,576 | 8,192 |
-| Anthropic | `claude-sonnet-5` | 1,000,000 | 8,192 |
-| DeepSeek | `deepseek-flash`、`deepseek-v4-pro` | 1,048,576 | 393,216 |
-| Google Gemini | `gemini-2.5-flash` | 1,048,576 | 16,384 |
-| Groq | `llama-3.3-70b-versatile` | 131,072 | 8,192 |
-| OpenRouter | `openai/gpt-4.1-mini` | 1,047,576 | 8,192 |
-| Qwen | `qwen3.8-flash` | 1,000,000 | 16,384 |
-| Moonshot | `kimi-k2.5` | 262,144 | 8,192 |
-
-源码还为 `chatanthropictools` 复用 Anthropic 预设。具体能力布尔值和原资料链接保存在预设源码；全部预设是 `capability_source=declared`，不是本次测试结果。没有可靠预设的接入仍可从目录配置，但可能需要实例地址、部署信息或手工模型声明。
-
-DeepSeek 容量和 low／high／max 档位依据[模型列表](https://api-docs.deepseek.com/api/list-models/)与[Chat 参数说明](https://api-docs.deepseek.com/api/create-chat-completion/)。旧 16K 预设在默认 high 思考下可能在生成工具调用前截断，不能作为该模型最大输出能力。新预设使用当前官方推荐的 `deepseek-flash` 名称；已保存的 Provider、自定义限制和原运行冻结合同不自动重写。旧配置需要显式修正或选择已有容量正确的模型，新执行才采用新声明。截断重试仍有界，不执行不完整工具调用。
+SDK 版本和模型目录是两件事：升级 SDK 解决调用适配，不能授予账号模型权限，也不能保证任意新模型兼容某种工具／思考／Schema 组合。例如 OpenAI 的[模型列表 API](https://developers.openai.com/api/reference/resources/models/methods/list)只返回账号可见模型及基本信息；其他厂商继续使用各自已实现的发现接口。
 
 Ollama 需要已运行服务和已下载模型；Studio 不下载模型权重。vLLM、自有兼容接口和包装路由需要实际实例。地区端点需匹配账号和 Key，不自动将所有厂商请求发送到一个猜测地址。
 
-## SDK 安装
+## SDK 按需安装与手动升级
 
-CoreService 提供 SDK 安装 CLI，没有公共安装 HTTP API。Studio 通过专用 `providerRuntime` preload 方法调用随包入口，安装元数据按接入目录和真实平台锁生成。
+CoreService 提供 SDK 安装 CLI，没有公共安装 HTTP API。Studio 通过专用 `providerRuntime` preload 方法调用随包入口，接入包名固定来自允许目录，下载时查询当前 PyPI 兼容版本，生成完整哈希锁后安装。
 
 ```mermaid
 sequenceDiagram
@@ -120,26 +107,29 @@ sequenceDiagram
     participant Core as CoreService
     UI->>Host: providerRuntime / IPC
     Host->>Installer: Integration ID, Action, Managed Data Directory
-    Installer->>Installer: Verify Lock and Install or Reuse
+    Installer->>Installer: Resolve Current SDK, Verify Hashes, Install or Reuse
     Installer-->>Host: Runtime Reference and Installed State
     Host-->>UI: IPC Response
     UI->>Host: Create Credential / Save Provider
     Host->>Core: Public HTTP API
 ```
 
-命令仅接受随包元数据中的 ID、inspect/install 和代理环境变量名，不允许 UI 指定任意 Python、脚本、锁路径、数据目录或密钥。SDK 锁包含完整依赖/源码构建校验，平台不匹配明确拒绝。查到不可变环境引用不等于 `installed=true`。
+桌面入口只接受登记的 integration ID、`inspect/install/upgrade` 和代理环境变量名。renderer 不能指定包名、版本、索引 URL、Python、脚本、数据目录或凭据。安装器使用 pip 的[公开解析报告](https://pip.pypa.io/en/stable/reference/installation-report/)，仅接受 PyPI 的 HTTPS 制品、完整 SHA-256、实际宿主平台和 Python 3.12；拒绝直接 URL、撤回版本、预发行包和任意源码构建。已有 Watsonx 的显式源码例外继续保持原版本及构建工具哈希锁，不扩大源码执行范围。
 
-自动连接需要 SDK 时先安装，再保存凭据和 Provider；安装失败/取消不会继续创建连接。已完成、可共享的环境可以复用。取消、切换连接和退出按已有拥有关系收束安装进程树。
+首次连接先下载当前兼容 SDK，再保存凭据和 Provider；安装失败或取消不创建连接。同一接入已有安装可以复用，不在应用启动或打开设置时联网升级。全部 83 项接入覆盖这条机制，其中 Apple 仍受 macOS／设备条件限制；Windows 客户端不将平台不支持伪装成可安装。
 
-只有 managed 服务使用客户端本机安装路径。external 模式需在服务实际主机和数据目录运行：
+「连接 → Provider SDK」提供「检查 SDK」「安装 SDK」及已有引用时的「升级 SDK」。手动升级重新解析当前兼容版本，安装到新摘要目录；通过导入检查后只更新编辑草稿，**保存连接后才应用**。检查不会覆盖已有引用。当前安装版本在结果中显示；后续自动升级尚未实现。
+
+升级不原地改写旧环境，不修改活动任务和检查点的冻结引用，不重新执行已完成操作。新版本无法满足受控适配器依赖组合或导入检查时明确失败，原版本继续保留；“当前兼容版本”不保证等于上游任意破坏性主版本。涉及内部构造钩子的适配器仍受已审核版本组合约束，不能用升级绕过安全检查。
+
+只有 managed 服务使用客户端本机安装路径。external 模式在实际服务主机解析、检查并安装新锁：
 
 ```powershell
-zeekagent provider-runtime install <integration_id> --data-dir <actual-data-directory>
+zeekagent provider-runtime resolve <integration_id> --latest --output sdk-plan.json --data-dir <actual-data-directory>
+zeekagent provider-runtime install sdk-plan.json --data-dir <actual-data-directory>
 ```
 
-然后填入返回的环境引用。代理填写环境变量名，例如 `ALL_PROXY`，不传其值。当前随包准备链验收 Windows x64/Python 3.12；Apple 需要适用的 macOS、系统模型和平台 SDK，不能在 Windows 安装。
-
-连接子页可以检查/安装 SDK，得到引用后仍需保存 Provider。检查当前锁不会静默替换其他有效引用，安装不能代替真实账号、服务或模型验证。
+然后将返回引用保存到 Provider。原 `resolve` 不带 `--latest` 时继续按历史锁解析；已有锁可继续显式安装用于恢复。代理填写环境变量名，例如 `ALL_PROXY`，不传其值。SDK 安装不等于真实账号或模型调用验收，仍应执行「测试此模型」。数据库保持 current-10，无需清理开发数据。
 
 ## 厂商目标与云身份
 

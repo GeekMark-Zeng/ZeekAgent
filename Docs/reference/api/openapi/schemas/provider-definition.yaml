@@ -221,8 +221,6 @@ ProviderDefinition:
           type: object
         protocol:
           const: openai_chat
-        sdk_runtime_ref:
-          type: 'null'
       required:
       - azure_openai
   - else:
@@ -241,8 +239,6 @@ ProviderDefinition:
           type: object
         protocol:
           const: openai_chat
-        sdk_runtime_ref:
-          type: 'null'
       required:
       - shroud
   - else:

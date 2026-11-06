@@ -125,7 +125,7 @@ def test_sdk_provider_requires_a_reference_without_accepting_interpreter_paths(c
     if case == "required":
         del value["sdk_runtime_ref"]
     elif case == "wrong-integration":
-        value["integration_id"] = "chatopenai"
+        value["integration_id"] = "unregistered-provider"
     else:
         value["sdk_runtime_ref"] = str(Path(sys.executable))
     with pytest.raises(ValidationError):

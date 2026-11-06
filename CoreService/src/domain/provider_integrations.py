@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from zeekagent.domain.models import StrictModel
-from zeekagent.sdk_catalog import SDK_ADAPTERS
+from zeekagent.sdk_catalog import CORE_SDK_ADAPTERS, SDK_ADAPTERS
 
 ProviderProtocol = Literal[
     "openai_chat",
@@ -87,7 +87,11 @@ def builtin_integration(integration_id: str) -> ProviderIntegration | None:
 def validate_integration_protocol(
     integration_id: str | None, protocol: str, sdk_runtime_ref: str | None = None
 ) -> None:
-    if (integration_id in SDK_ADAPTERS) != (sdk_runtime_ref is not None):
+    if (sdk_runtime_ref is not None and integration_id not in SDK_ADAPTERS) or (
+        integration_id in SDK_ADAPTERS
+        and integration_id not in CORE_SDK_ADAPTERS
+        and sdk_runtime_ref is None
+    ):
         raise ValueError("A locked SDK runtime is required only for native worker integrations.")
     if (
         protocol

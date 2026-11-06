@@ -14,22 +14,12 @@ import { BuiltinProviders } from "../src/features/providers/BuiltinProviders";
 import { ProviderSettings } from "../src/features/providers/ProviderSettings";
 import { ProviderRuntimeSetup } from "../src/features/providers/ProviderRuntimeSetup";
 import { builtinPresets } from "../src/features/providers/builtin-presets";
-import { providerDefinitionIssues } from "../src/features/providers/provider-definition";
+import {
+  providerDefinitionIssues,
+  runtimeInstalls,
+} from "../src/features/providers/provider-definition";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
-
-it("uses DeepSeek's declared native output capacity instead of a small application default", () => {
-  const models = builtinPresets.chatdeepseek.models;
-  for (const model of models) {
-    expect(model.context_window_tokens).toBe(1048576);
-    expect(model.max_output_tokens).toBe(393216);
-    expect(model.reasoning_effort_levels).toEqual(["low", "high", "max"]);
-  }
-  expect(models.map((model) => model.name)).toEqual([
-    "deepseek-flash",
-    "deepseek-v4-pro",
-  ]);
-});
 
 const bridge = vi.hoisted(() => ({
   desktopAvailable: () => false,
@@ -71,7 +61,7 @@ function setup(id = "chatopenai", managed = true) {
     integration_id: id,
     protocol: preset.protocol,
     base_url: preset.baseUrl || "https://api.example.com/v1",
-    model_profiles: structuredClone(preset.models),
+    model_profiles: [],
   };
   const context = clientContext({
     serviceConnection: {
@@ -118,20 +108,32 @@ function setup(id = "chatopenai", managed = true) {
   });
   return { context, mutate, definition, ...view };
 }
-it("creates a preset provider after entering only an API key", async () => {
+it("creates a provider without inventing models after installing its SDK", async () => {
   const { context, mutate, definition } = setup();
-  fireEvent.click(screen.getByRole("button", { name: "Connect provider" }));
+  expect(screen.queryByText("Integration requirements")).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Connect and install SDK" }),
+  );
   await waitFor(() => expect(context.closeDialog).toHaveBeenCalled());
   expect(mutate.mock.calls.map((call) => call[0])).toEqual([
     "createCredential",
     "createProvider",
   ]);
   expect(mutate.mock.calls[1][1]?.body).toEqual({
-    definition: { ...definition, credential_ref: "credential_saved" },
+    definition: {
+      ...definition,
+      credential_ref: "credential_saved",
+      sdk_runtime_ref: `sdk_${"b".repeat(64)}`,
+    },
     write_scope: { scope: "user" },
     enabled: true,
   });
-  expect(runtime.providerRuntime).not.toHaveBeenCalled();
+  expect(runtime.providerRuntime).toHaveBeenCalledWith(
+    "chatopenai",
+    "install",
+    "",
+    expect.any(AbortSignal),
+  );
   expect(JSON.stringify(mutate.mock.calls[1])).not.toContain("test-api-key");
 });
 it("installs the SDK before saving credentials and binds its real reference", async () => {
@@ -212,7 +214,9 @@ it("rechecks live catalog availability before creating the provider", async () =
       integration("chatopenai", false),
     ),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Connect provider" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Connect and install SDK" }),
+  );
   expect(await screen.findByRole("alert")).toHaveProperty(
     "textContent",
     "The selected built-in integration is unavailable or does not support this protocol.",
@@ -274,7 +278,7 @@ it("lists built-ins separately, filters the catalog and prevents pending adapter
       initial: expect.objectContaining({
         definition: expect.objectContaining({
           integration_id: "chatopenai",
-          model_profiles: builtinPresets.chatopenai.models,
+          model_profiles: [],
         }),
       }),
     }),
@@ -334,14 +338,11 @@ it("keeps every reviewed preset valid without treating it as tested or discovere
           integration_id: id,
           protocol: preset.protocol,
           base_url: preset.baseUrl || "https://example.com",
-          model_profiles: preset.models,
+          model_profiles: [],
         },
         true,
       ),
     ).toEqual([]);
-    expect(
-      preset.models.every((model) => model.capability_source === "declared"),
-    ).toBe(true);
   }
 });
 
@@ -427,4 +428,67 @@ it("does not apply a late SDK reference after leaving the connection editor", as
     complete({ installed: true, sdk_runtime_ref: `sdk_${"b".repeat(64)}` }),
   );
   expect(onReference).not.toHaveBeenCalled();
+});
+
+it("does not advertise a static model list for any built-in provider", () => {
+  for (const preset of Object.values(builtinPresets)) {
+    expect(preset).not.toHaveProperty("models");
+  }
+});
+
+it("applies a manual SDK upgrade only to the unsaved connection draft", async () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const context = clientContext({
+    serviceConnection: {
+      mode: "managed",
+      endpoint: "http://localhost:8765",
+      data_dir: "C:/isolated",
+      log_path: null,
+    },
+  });
+  const original = {
+    integration_id: "chatopenai",
+    sdk_runtime_ref: `sdk_${"a".repeat(64)}`,
+  };
+  const onReference = vi.fn();
+  runtime.providerRuntime.mockResolvedValue({
+    installed: true,
+    packages: 30,
+    sdk_runtime_ref: `sdk_${"b".repeat(64)}`,
+    version: "2.0.0",
+  });
+  const mutate = vi.spyOn(context.api, "mutate");
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <ProviderRuntimeSetup definition={original} onReference={onReference} />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Upgrade SDK" }));
+  await waitFor(() =>
+    expect(onReference).toHaveBeenCalledWith(`sdk_${"b".repeat(64)}`),
+  );
+  expect(runtime.providerRuntime).toHaveBeenCalledWith(
+    "chatopenai",
+    "upgrade",
+    "",
+    expect.any(AbortSignal),
+  );
+  expect(original.sdk_runtime_ref).toBe(`sdk_${"a".repeat(64)}`);
+  expect(mutate).not.toHaveBeenCalled();
+});
+
+it("does not schedule an optional SDK migration when editing an existing core connection", () => {
+  const definition = {
+    integration_id: "chatopenai",
+    protocol: "openai_responses",
+  };
+  expect(runtimeInstalls(definition, true, false)).toEqual([]);
+  expect(runtimeInstalls(definition, true)).toEqual([
+    { id: "chatopenai", target: "provider" },
+  ]);
 });

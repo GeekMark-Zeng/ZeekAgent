@@ -37,7 +37,7 @@ from zeekagent.modules.capabilities.models.internal.integrations.sdk_environment
     SDKEnvironments,
     SDKRuntimePlan,
 )
-from zeekagent.sdk_catalog import SDK_ADAPTERS
+from zeekagent.sdk_catalog import CORE_SDK_ADAPTERS, SDK_ADAPTERS
 
 EXPANDED_SDKS = [
     "chathubris",
@@ -59,6 +59,7 @@ COMMON = tuple(
     for identifier in SDK_ADAPTERS
     if identifier
     not in {
+        *CORE_SDK_ADAPTERS,
         "chatdeepseek",
         "chatbedrock",
         "chatcontextual",

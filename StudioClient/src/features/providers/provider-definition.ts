@@ -26,7 +26,12 @@ export const providerProtocols = {
 
 export const providerSupport: Record<
   string,
-  { protocols: string[]; sdkPlatforms: string[]; sourceBuilds: string[] }
+  {
+    protocols: string[];
+    sdkPlatforms: string[];
+    sourceBuilds: string[];
+    runtimeOptional: boolean;
+  }
 > = Object.assign(Object.create(null), support);
 export const sdkIntegrations = new Set(
   Object.keys(support).filter((id) => providerSupport[id].sdkPlatforms.length),
@@ -53,10 +58,19 @@ export function providerUsesCredential(definition: RecordValue) {
 export function absoluteIdentityPath(value: string) {
   return /^(?:[A-Za-z]:[\\/]|[\\/]{2}|\/|~[\\/])/.test(value);
 }
-export function runtimeInstalls(definition: RecordValue, managed: boolean) {
+export function runtimeInstalls(
+  definition: RecordValue,
+  managed: boolean,
+  includeOptional = true,
+) {
   const tasks: Array<{ id: string; target: "provider" | "identity" }> = [];
   const id = text(definition.integration_id);
-  if (managed && canInstallSdk(id) && !definition.sdk_runtime_ref)
+  if (
+    managed &&
+    canInstallSdk(id) &&
+    !definition.sdk_runtime_ref &&
+    (includeOptional || !providerSupport[id]?.runtimeOptional)
+  )
     tasks.push({ id, target: "provider" });
   if (
     managed &&
@@ -95,6 +109,7 @@ export function providerDefinitionIssues(
     );
   if (
     sdkIntegrations.has(integration) &&
+    !providerSupport[integration]?.runtimeOptional &&
     !text(definition.sdk_runtime_ref) &&
     !allowMissingRuntime
   )

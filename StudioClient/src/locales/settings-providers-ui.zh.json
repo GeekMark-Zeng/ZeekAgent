@@ -13,5 +13,15 @@
   "Advanced integration": "\u9ad8\u7ea7\u63a5\u5165\u8bbe\u7f6e",
   "Integration identifiers and SDK setup for providers that require a native runtime.": "\u4e3a\u9700\u8981\u539f\u751f\u8fd0\u884c\u73af\u5883\u7684\u670d\u52a1\u5546\u914d\u7f6e\u63a5\u5165\u6807\u8bc6\u548c SDK\u3002",
   "Model reference": "\u6a21\u578b\u5f15\u7528",
-  "Authentication runtime": "\u8eab\u4efd\u9a8c\u8bc1\u8fd0\u884c\u73af\u5883"
+  "Authentication runtime": "\u8eab\u4efd\u9a8c\u8bc1\u8fd0\u884c\u73af\u5883",
+  "Downloads the current compatible SDK on first connection.": "\u9996\u6b21\u8fde\u63a5\u65f6\u4e0b\u8f7d\u5f53\u524d\u517c\u5bb9\u7684 SDK\u3002",
+  "Connect, then discover account models or add a model ID.": "\u8fde\u63a5\u540e\u83b7\u53d6\u8d26\u53f7\u53ef\u7528\u6a21\u578b\uff0c\u6216\u624b\u52a8\u6dfb\u52a0\u6a21\u578b ID\u3002",
+  "Account models": "\u8d26\u53f7\u6a21\u578b",
+  "Connect first, then discover the models available to your account or add a model ID.": "\u8fde\u63a5\u540e\u83b7\u53d6\u8d26\u53f7\u5f53\u524d\u53ef\u7528\u7684\u6a21\u578b\uff0c\u6216\u624b\u52a8\u6dfb\u52a0\u6a21\u578b ID\u3002",
+  "Connecting downloads the current compatible SDK or reuses your installed version. You can cancel setup.": "\u8fde\u63a5\u65f6\u4e0b\u8f7d\u5f53\u524d\u517c\u5bb9\u7684 SDK\uff0c\u6216\u590d\u7528\u5df2\u5b89\u88c5\u7248\u672c\u3002\u5b89\u88c5\u53ef\u4ee5\u53d6\u6d88\u3002",
+  "Download or manually upgrade the SDK. Save the connection to apply the new version. Existing tasks keep their original runtime.": "\u4e0b\u8f7d\u6216\u624b\u52a8\u5347\u7ea7 SDK\uff0c\u4fdd\u5b58\u8fde\u63a5\u540e\u751f\u6548\u3002\u5df2\u6709\u4efb\u52a1\u4fdd\u7559\u539f\u8fd0\u884c\u73af\u5883\u3002",
+  "Upgrade SDK": "\u5347\u7ea7 SDK",
+  "SDK installed": "SDK \u5df2\u5b89\u88c5",
+  "No SDK installed": "\u5c1a\u672a\u5b89\u88c5 SDK",
+  "List Session Runs": "\u5217\u51fa\u4f1a\u8bdd\u8fd0\u884c"
 }

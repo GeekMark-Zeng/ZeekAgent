@@ -194,6 +194,7 @@ export function ProviderEditorDialog({
     const installs = runtimeInstalls(
       submitted.definition,
       serviceConnection?.mode === "managed",
+      !editing,
     );
     if (
       builtinId &&

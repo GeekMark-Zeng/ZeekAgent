@@ -42,7 +42,7 @@ flowchart LR
 | `StudioClient/sidecar` | 桌面专属 Python 启动监督与进程诊断；不是服务业务层 |
 | `StudioClient/src/bridge` | 保持 React 业务调用接口，接入新 bridge |
 
-宿主和 renderer 共用 `src/contracts`，不再生成第二份操作目录。当前为 171 个操作、363 个模型、68 个请求校验器；私有浏览器宿主路由不进入普通操作目录。
+宿主和 renderer 共用 `src/contracts`，不再生成第二份操作目录。当前为 172 个操作、363 个模型、68 个请求校验器；私有浏览器宿主路由不进入普通操作目录。
 
 ## 窗口内容布局
 

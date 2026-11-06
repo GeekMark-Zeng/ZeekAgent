@@ -29,7 +29,7 @@ export function ProviderRuntimeSetup({
     return () => active.current?.abort();
   }, [id, endpoint, connected]);
   if (!sdkIntegrations.has(id)) return null;
-  const run = async (action: "inspect" | "install") => {
+  const run = async (action: "inspect" | "install" | "upgrade") => {
     if (active.current) return;
     const controller = new AbortController();
     active.current = controller;
@@ -46,7 +46,8 @@ export function ProviderRuntimeSetup({
       setInfo(result);
       if (
         result.installed &&
-        (action === "install" || !definition.sdk_runtime_ref)
+        result.sdk_runtime_ref &&
+        (action !== "inspect" || !definition.sdk_runtime_ref)
       )
         onReference(result.sdk_runtime_ref);
     } catch (error) {
@@ -69,8 +70,8 @@ export function ProviderRuntimeSetup({
         ) : serviceConnection?.mode === "managed" ? (
           <>
             <p className="muted small">
-              Install the reviewed SDK in the built-in service. Save the
-              connection to apply its reference.
+              Download or manually upgrade the SDK. Save the connection to apply
+              the new version. Existing tasks keep their original runtime.
             </p>
             <Field label="Installer proxy environment variable">
               <input
@@ -93,6 +94,14 @@ export function ProviderRuntimeSetup({
               >
                 {busy ? "Setting up SDK…" : "Install SDK"}
               </Button>
+              {!!definition.sdk_runtime_ref && (
+                <Button
+                  disabled={busy || !connected}
+                  onClick={() => void run("upgrade")}
+                >
+                  Upgrade SDK
+                </Button>
+              )}
               {busy && (
                 <Button onClick={() => active.current?.abort()}>
                   Cancel setup
@@ -101,10 +110,9 @@ export function ProviderRuntimeSetup({
             </div>
             {info && (
               <p role="status">
-                {info.installed
-                  ? "Bundled SDK installed"
-                  : "Bundled SDK not installed"}{" "}
-                · {info.packages} <span>locked packages</span>
+                {info.installed ? "SDK installed" : "No SDK installed"} ·{" "}
+                {info.version && <span data-no-i18n>{info.version} � </span>}
+                {info.packages} <span>locked packages</span>
               </p>
             )}
           </>

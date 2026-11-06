@@ -8,11 +8,13 @@ import re
 import shutil
 import sys
 import tempfile
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from anyio import CancelScope
+from packaging.version import Version
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.installations import (
@@ -41,7 +43,20 @@ def canonical_name(value: str) -> str:
     return re.sub(r"[-_.]+", "-", value).lower()
 
 
-def plan_from_report(seed: SDKRuntimePlan, report: Any) -> SDKRuntimePlan:
+def reviewed_sources(identifier: str) -> SDKRuntimePlan | None:
+    """Retain explicitly audited source-build exceptions when resolving a current wheel plan."""
+    if identifier not in SDK_ADAPTERS:
+        raise ValueError("Unknown SDK integration.")
+    source = files("zeekagent").joinpath(
+        f"data/sdk-runtime-locks/{identifier}-{sys.platform}-{platform.machine().lower()}.json"
+    )
+    if not source.is_file():
+        return None
+    plan = SDKRuntimePlan.model_validate_json(source.read_bytes())
+    return plan if plan.source_builds else None
+
+
+def plan_from_report(seed: SDKRuntimePlan | str, report: Any) -> SDKRuntimePlan:
     """Convert a current-host pip report into the existing immutable hash-plan format."""
     try:
         environment = report["environment"]
@@ -56,7 +71,19 @@ def plan_from_report(seed: SDKRuntimePlan, report: Any) -> SDKRuntimePlan:
         ):
             raise ValueError("The resolver report version or host does not match.")
         packages = []
-        pinned = {canonical_name(p.name): p.version for p in seed.requirements.packages}
+        current = isinstance(seed, str)
+        identifier = seed if isinstance(seed, str) else seed.integration_id
+        source_plan = reviewed_sources(seed) if isinstance(seed, str) else seed
+        sources = source_plan.source_builds if source_plan else []
+        pinned = (
+            {}
+            if isinstance(seed, str)
+            else {canonical_name(p.name): p.version for p in seed.requirements.packages}
+        )
+        if current and source_plan:
+            pinned.update(
+                {p.name: p.version for p in source_plan.requirements.packages if p.name in sources}
+            )
         for item in report["install"]:
             info, metadata = item["download_info"], item["metadata"]
             url = urlsplit(info["url"])
@@ -66,7 +93,7 @@ def plan_from_report(seed: SDKRuntimePlan, report: Any) -> SDKRuntimePlan:
                 version=metadata["version"],
                 sha256=[info["archive_info"]["hashes"]["sha256"]],
             )
-            source = package.name in seed.source_builds
+            source = package.name in sources
             prefixes = (package.name.replace("-", "_"), package.name)
             source_filename = any(
                 filename.lower() == f"{prefix}-{package.version.lower()}{suffix}"
@@ -74,7 +101,11 @@ def plan_from_report(seed: SDKRuntimePlan, report: Any) -> SDKRuntimePlan:
                 for suffix in (".tar.gz", ".zip")
             )
             if (
-                item.get("is_direct") is not False
+                current
+                and (
+                    Version(package.version).is_prerelease or Version(package.version).is_devrelease
+                )
+                or item.get("is_direct") is not False
                 or item.get("is_yanked", False) is not False
                 or url.scheme != "https"
                 or url.hostname != "files.pythonhosted.org"
@@ -93,13 +124,12 @@ def plan_from_report(seed: SDKRuntimePlan, report: Any) -> SDKRuntimePlan:
                 raise ValueError("The report contains an unapproved artifact or version.")
             packages.append(package)
         return SDKRuntimePlan(
-            schema_version=seed.schema_version,
-            integration_id=seed.integration_id,
+            integration_id=identifier,
             system=sys.platform,  # type: ignore[arg-type]
             machine=platform.machine(),
             requirements=PluginRequirements(packages=sorted(packages, key=lambda p: p.name)),
-            source_builds=seed.source_builds,
-            build_requirements=seed.build_requirements,
+            source_builds=sources,
+            build_requirements=source_plan.build_requirements if source_plan else None,
         )
     except (KeyError, TypeError, AttributeError, ValueError) as error:
         raise ServiceError(
@@ -116,20 +146,31 @@ class SDKResolver:
 
     async def resolve(
         self,
-        seed: SDKRuntimePlan,
+        seed: SDKRuntimePlan | str,
         limits: InstallationSettings,
         *,
         output: OutputSink | None = None,
         proxy: str | None = None,
     ) -> SDKRuntimePlan:
-        seed = SDKRuntimePlan.model_validate(seed.model_dump(mode="json"))
+        if isinstance(seed, str):
+            if seed not in SDK_ADAPTERS:
+                raise ServiceError(ErrorCode.INVALID_REQUEST, "Unknown SDK integration.", 422)
+        else:
+            seed = SDKRuntimePlan.model_validate(seed.model_dump(mode="json"))
+        identifier = seed if isinstance(seed, str) else seed.integration_id
+        source_plan = reviewed_sources(seed) if isinstance(seed, str) else seed
+        source_builds = source_plan.source_builds if source_plan else []
+        build_requirements = source_plan.build_requirements if source_plan else None
         if sys.version_info[:2] != (3, 12) or sys.platform not in {"win32", "linux", "darwin"}:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE, "Use a supported Python 3.12 host.", 503
             )
-        if seed.requirements.index_url != "https://pypi.org/simple" or (
-            seed.build_requirements is not None
-            and seed.build_requirements.index_url != "https://pypi.org/simple"
+        if not isinstance(seed, str) and (
+            seed.requirements.index_url != "https://pypi.org/simple"
+            or (
+                seed.build_requirements is not None
+                and seed.build_requirements.index_url != "https://pypi.org/simple"
+            )
         ):
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST, "Automatic resolution currently uses PyPI.", 422
@@ -170,23 +211,34 @@ class SDKResolver:
 
         try:
             venv = stage / "environment"
-            if seed.build_requirements is not None:
+            if build_requirements is not None:
                 await prepare_dependency_environment(
-                    venv, seed.build_requirements, limits, output=output, proxy=proxy
+                    venv, build_requirements, limits, output=output, proxy=proxy
                 )
                 environment["SOURCE_DATE_EPOCH"] = "315532800"
             else:
                 await run([sys.executable, "-I", "-m", "venv", "--without-pip", str(venv)])
             constraints = stage / "constraints.txt"
+            constrained = [] if isinstance(seed, str) else list(seed.requirements.packages)
+            if isinstance(seed, str) and source_plan:
+                constrained = [
+                    p for p in source_plan.requirements.packages if p.name in source_builds
+                ]
+                if build_requirements is not None:
+                    constrained.extend(build_requirements.packages)
             await asyncio.to_thread(
                 constraints.write_text,
-                "".join(f"{p.name}=={p.version}\n" for p in seed.requirements.packages),
+                "".join(f"{p.name}=={p.version}\n" for p in constrained),
                 encoding="utf-8",
             )
             report = stage / "report.json"
-            root = SDK_ADAPTERS[seed.integration_id][0]
-            version = next(
-                p.version for p in seed.requirements.packages if canonical_name(p.name) == root
+            root = SDK_ADAPTERS[identifier][0]
+            version = (
+                None
+                if isinstance(seed, str)
+                else next(
+                    p.version for p in seed.requirements.packages if canonical_name(p.name) == root
+                )
             )
             await run(
                 [
@@ -204,11 +256,11 @@ class SDKResolver:
                     "--only-binary=:all:",
                     *(
                         [
-                            "--no-binary=" + ",".join(seed.source_builds),
+                            "--no-binary=" + ",".join(source_builds),
                             "--no-build-isolation",
                             "--check-build-dependencies",
                         ]
-                        if seed.source_builds
+                        if source_builds
                         else []
                     ),
                     "--dry-run",
@@ -219,12 +271,11 @@ class SDKResolver:
                     str(report),
                     "-c",
                     str(constraints),
-                    f"{root}=={version}",
+                    root if isinstance(seed, str) else f"{root}=={version}",
+                    *(["langchain-anthropic"] if identifier == "synthorai" else []),
                     *[
                         f"{package}=={required}"
-                        for package, required in SDK_PINNED_DEPENDENCIES.get(
-                            seed.integration_id, {}
-                        ).items()
+                        for package, required in SDK_PINNED_DEPENDENCIES.get(identifier, {}).items()
                     ],
                 ]
             )
