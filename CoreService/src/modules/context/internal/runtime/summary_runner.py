@@ -22,10 +22,10 @@ from zeekagent.modules.context.internal.runtime.native_summary import (
 )
 from zeekagent.modules.context.internal.runtime.summary_capacity import SUMMARY_INSTRUCTIONS
 from zeekagent.modules.context.internal.runtime.summary_recovery import (
-    SUMMARY_FORMAT_ERRORS,
     SummaryGenerationFailure,
     SummaryOutputFormat,
     summary_failure_reason,
+    summary_format_errors,
     validate_summary,
 )
 from zeekagent.modules.contracts.api.cleanup import complete_cleanup
@@ -147,7 +147,7 @@ class SummaryRunner:
             for attempt in range(2):
                 try:
                     return await generate_once(inputs, repair=attempt > 0)
-                except SUMMARY_FORMAT_ERRORS as error:
+                except summary_format_errors() as error:
                     if attempt:
                         raise SummaryGenerationFailure(error) from error
                     observer.context_diagnostics.append(

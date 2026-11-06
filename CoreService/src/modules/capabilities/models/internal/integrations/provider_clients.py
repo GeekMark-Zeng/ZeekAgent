@@ -1,5 +1,6 @@
 """Own native SDK clients behind scoped credentials and bounded discovery responses."""
 
+import importlib
 import json
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -8,9 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import anthropic
 import httpx2
-import openai
 from anyio import CancelScope
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -450,6 +449,7 @@ async def provider_clients(
         }:
             arguments["base_url"] = definition.base_url.rstrip("/") + "/v1"
         if azure is not None:
+            openai = await joined_thread(importlib.import_module, "openai")
             arguments.pop("base_url")
             arguments.update(
                 azure_endpoint=definition.base_url,
@@ -485,6 +485,7 @@ async def provider_clients(
         }:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":
+            anthropic = await joined_thread(importlib.import_module, "anthropic")
             headers: dict[str, Any] = {name: anthropic.Omit() for name in ambient_names}
             headers.update({"Authorization": anthropic.Omit(), "X-Api-Key": anthropic.Omit()})
             arguments.update(auth_token="", webhook_key="", default_headers=headers)
@@ -496,6 +497,7 @@ async def provider_clients(
                 )
             )
         else:
+            openai = await joined_thread(importlib.import_module, "openai")
             arguments.update(
                 admin_api_key="",
                 organization="",

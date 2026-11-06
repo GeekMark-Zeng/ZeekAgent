@@ -15,7 +15,7 @@ from zeekagent.modules.capabilities.models.internal.integrations.models import M
 async def test_cold_chat_adapter_initialization_leaves_the_event_loop_responsive(
     credentials, monkeypatch, stage
 ):
-    import zeekagent.modules.capabilities.models.internal.integrations.models as models
+    import langchain_openai as models
 
     original = models.ChatOpenAI
     started = threading.Event()

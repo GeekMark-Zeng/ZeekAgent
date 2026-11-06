@@ -11,11 +11,11 @@ from langchain.agents.structured_output import (
 )
 from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import AIMessage
-from openai import LengthFinishReasonError
 from pydantic import ValidationError
 
 from zeekagent.domain.context_compression import ConversationSummary
 from zeekagent.domain.models import Diagnostic
+from zeekagent.modules.capabilities.models.api.provider_failures import truncated_response_errors
 from zeekagent.modules.execution.api.failure_diagnostics import (
     StructuredStageFailure,
     execution_failure_diagnostic,
@@ -30,13 +30,14 @@ class InvalidSummary(ValueError):
     """The local summary schema was not satisfied."""
 
 
-SUMMARY_FORMAT_ERRORS = (
-    OutputBudgetExceeded,
-    StructuredOutputError,
-    LengthFinishReasonError,
-    OutputParserException,
-    InvalidSummary,
-)
+def summary_format_errors() -> tuple[type[BaseException], ...]:
+    return (
+        OutputBudgetExceeded,
+        StructuredOutputError,
+        *truncated_response_errors(),
+        OutputParserException,
+        InvalidSummary,
+    )
 
 
 def validate_summary(value: Any) -> ConversationSummary:

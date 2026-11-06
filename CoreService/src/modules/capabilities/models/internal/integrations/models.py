@@ -2,22 +2,15 @@
 
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from contextvars import ContextVar
-from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-import anthropic
 import httpx2
 from langchain.agents.middleware import ModelRetryMiddleware
-from langchain_anthropic import ChatAnthropic
-from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, BaseCallbackHandler
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.exceptions import ModelError
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessageChunk, BaseMessage
-from langchain_core.outputs import ChatGenerationChunk
-from langchain_openai import AzureChatOpenAI, ChatOpenAI
-from pydantic import Field, SecretStr
+from pydantic import SecretStr
 
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.model_budgets import OutputBudgetPolicy
@@ -41,76 +34,6 @@ from zeekagent.modules.contracts.api.credentials import CredentialReader, Creden
 from zeekagent.modules.contracts.api.threads import joined_thread
 
 ModelAuthorizer = Callable[[ModelBinding], Awaitable[None]]
-_initial_anthropic_usage: ContextVar[dict[str, Any] | None] = ContextVar(
-    "zeek_initial_anthropic_usage", default=None
-)
-
-
-class ManagedChatAnthropic(ChatAnthropic):
-    """Isolate the pinned client's ownership hook; retain all native message conversion."""
-
-    managed_sync_client: anthropic.Anthropic = Field(exclude=True, repr=False)
-    managed_async_client: anthropic.AsyncAnthropic = Field(exclude=True, repr=False)
-
-    @cached_property
-    def _client(self) -> anthropic.Anthropic:
-        return self.managed_sync_client
-
-    @cached_property
-    def _async_client(self) -> anthropic.AsyncAnthropic:
-        return self.managed_async_client
-
-    async def _astream(
-        self,
-        messages: list[BaseMessage],
-        stop: list[str] | None = None,
-        run_manager: AsyncCallbackManagerForLLMRun | None = None,
-        **kwargs: Any,
-    ) -> AsyncIterator[ChatGenerationChunk]:
-        token = _initial_anthropic_usage.set({})
-        try:
-            async for chunk in super()._astream(
-                messages, stop=stop, run_manager=run_manager, **kwargs
-            ):
-                yield chunk
-        finally:
-            _initial_anthropic_usage.reset(token)
-
-    def _make_message_chunk_from_anthropic_event(
-        self,
-        event: anthropic.types.RawMessageStreamEvent,
-        *,
-        stream_usage: bool = True,
-        coerce_content_to_string: bool,
-        block_start_event: anthropic.types.RawMessageStreamEvent | None = None,
-    ) -> tuple[AIMessageChunk | None, anthropic.types.RawMessageStreamEvent | None]:
-        initial = _initial_anthropic_usage.get()
-        if event.type == "message_start" and initial is not None:
-            initial.update(
-                {
-                    name: getattr(event.message.usage, name)
-                    for name in event.message.usage.model_dump(exclude_none=True)
-                }
-            )
-        if event.type == "message_delta" and initial:
-            fallback = {
-                name: initial[name]
-                for name in (
-                    "input_tokens",
-                    "cache_read_input_tokens",
-                    "cache_creation_input_tokens",
-                    "cache_creation",
-                )
-                if getattr(event.usage, name, None) is None and name in initial
-            }
-            if fallback:
-                event = event.model_copy(update={"usage": event.usage.model_copy(update=fallback)})
-        return super()._make_message_chunk_from_anthropic_event(
-            event,
-            stream_usage=stream_usage,
-            coerce_content_to_string=coerce_content_to_string,
-            block_start_event=block_start_event,
-        )
 
 
 def transient_model_error(error: Exception) -> bool:
@@ -276,6 +199,8 @@ class ModelFactory:
             def build_model() -> BaseChatModel:
                 model: BaseChatModel
                 if binding.provider.azure_openai is not None:
+                    from langchain_openai import AzureChatOpenAI
+
                     common.pop("base_url")
                     model = AzureChatOpenAI(
                         **common,
@@ -296,12 +221,16 @@ class ModelFactory:
                         stream_usage=True,
                     )
                 elif binding.provider.protocol == "anthropic_messages":
+                    from .anthropic_model import ManagedChatAnthropic
+
                     model = ManagedChatAnthropic(
                         **common,
                         managed_sync_client=clients.sync,
                         managed_async_client=clients.async_,
                     )
                 else:
+                    from langchain_openai import ChatOpenAI
+
                     model = ChatOpenAI(
                         **common,
                         client=clients.sync.chat.completions,

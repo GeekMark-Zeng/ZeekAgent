@@ -1,13 +1,14 @@
 """Native OpenAI-compatible embeddings with scoped clients and observed response validation."""
 
+from __future__ import annotations
+
 import math
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx2
-from langchain_openai import OpenAIEmbeddings
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import Provider, ProviderDefinition
@@ -16,6 +17,10 @@ from zeekagent.modules.capabilities.models.internal.integrations.provider_client
     provider_clients,
 )
 from zeekagent.modules.contracts.api.credentials import CredentialReader, CredentialReadView
+from zeekagent.modules.contracts.api.threads import joined_thread
+
+if TYPE_CHECKING:
+    from langchain_openai import OpenAIEmbeddings
 
 
 def token_count(value: Any) -> int | None:
@@ -151,4 +156,10 @@ class EmbeddingFactory:
                 "async_client": observer,
                 "request_timeout": timeout_seconds,
             }
-            yield EmbeddingSession(OpenAIEmbeddings(**options), observer)
+
+            def build_model() -> OpenAIEmbeddings:
+                from langchain_openai import OpenAIEmbeddings
+
+                return OpenAIEmbeddings(**options)
+
+            yield EmbeddingSession(await joined_thread(build_model), observer)

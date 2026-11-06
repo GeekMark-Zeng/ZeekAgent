@@ -6,11 +6,11 @@ from typing import Any
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from langchain.agents.structured_output import StructuredOutputError
 from langchain_core.messages import AIMessage, HumanMessage
-from openai import LengthFinishReasonError
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.model_budgets import OutputBudgetPolicy, output_parameter
 from zeekagent.domain.providers import ModelBinding
+from zeekagent.modules.capabilities.models.api.provider_failures import truncated_response_errors
 
 
 class OutputBudgetExceeded(ServiceError):
@@ -88,9 +88,9 @@ class OutputBudgetMiddleware(AgentMiddleware[AgentState[Any], Any]):
             settings[output_parameter(binding)] = capacity
             try:
                 response = await handler(request.override(model_settings=settings))
-            except (StructuredOutputError, LengthFinishReasonError) as error:
+            except (StructuredOutputError, *truncated_response_errors()) as error:
                 message = getattr(error, "ai_message", None)
-                truncated = isinstance(error, LengthFinishReasonError) or (
+                truncated = isinstance(error, truncated_response_errors()) or (
                     isinstance(message, AIMessage)
                     and (
                         output_truncated(message)

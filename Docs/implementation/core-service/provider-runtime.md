@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-04
+reviewed: 2026-11-07
 ---
 
 # Provider、模型与 SDK：当前实现
@@ -24,6 +24,12 @@ reviewed: 2026-11-04
 客户端根据 `ProviderTestJobResult.valid` 展示“可用”或“不可用”。到期结果为 `valid=false`，诊断 `provider_test_timeout` 携带本次秒数。明确的凭据或协议错误直接展示具体原因。后台任务的 `succeeded` 表示已产出探测结果。模型启用状态独立于这次结果，用户可在修正配置后再次测试。常规会话仍按自己的模型请求超时及重试规则执行。
 
 `GET /api/v1/provider-integrations`读随包目录，`GET /api/v1/providers`读用户/项目有效定义，两者不同。模型列表GET读声明/发现缓存；远程刷新使用显式POST和Job，发现失败保留真实诊断，不拿预设列表冒充官方结果。
+
+## 服务启动与按需加载
+
+HTTP 服务启动不导入 OpenAI、Anthropic 及其 LangChain 模型适配器。模型与嵌入在实际调用时通过已有 joined-thread 机制加载和构造；错误分类仅检查已经加载的原生异常类型。数据库格式、启动恢复、资源归属与服务健康就绪检查仍在连接成功之前执行，不提前伪报已连接。
+
+同机空数据目录的三个实际随包服务样本，ready 中位数从 3.92 秒降到 2.74 秒，健康请求完成中位数从 4.23 秒降到 3.22 秒。首次调用仍承担对应 SDK 的冷加载成本，但不阻塞服务事件循环。此测量不代表已有大量恢复任务的数据目录；复现入口是 `StudioClient/tests/helpers/profile-service-startup.ts`。
 
 ## 来源、冻结与激活
 

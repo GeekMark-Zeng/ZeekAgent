@@ -6,12 +6,14 @@ from langchain.agents.structured_output import (
 )
 from langchain_core.messages import AIMessage
 from langgraph.errors import GraphRecursionError
-from openai import LengthFinishReasonError
 from pydantic import JsonValue
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
-from zeekagent.modules.capabilities.models.api.provider_failures import provider_failure_diagnostic
+from zeekagent.modules.capabilities.models.api.provider_failures import (
+    provider_failure_diagnostic,
+    truncated_response_errors,
+)
 from zeekagent.modules.contracts.api.context_limits import is_context_overflow, overflow_diagnostic
 from zeekagent.modules.execution.internal.runtime.graph_budgets import GraphStepBudgetExceeded
 
@@ -68,7 +70,7 @@ def execution_failure_diagnostic(error: BaseException) -> Diagnostic:
         return error.diagnostic
     if is_context_overflow(error):
         return overflow_diagnostic(error)
-    if isinstance(error, (StructuredOutputError, LengthFinishReasonError)):
+    if isinstance(error, (StructuredOutputError, *truncated_response_errors())):
         reason = "invalid_response"
         message = (
             "The model returned an invalid structured response. Retry the run or select a model "
@@ -79,7 +81,7 @@ def execution_failure_diagnostic(error: BaseException) -> Diagnostic:
         incomplete = metadata.get("incomplete_details")
         if (
             (isinstance(incomplete, dict) and incomplete.get("reason") == "max_output_tokens")
-            or isinstance(error, LengthFinishReasonError)
+            or isinstance(error, truncated_response_errors())
             or any(
                 isinstance(value, str) and value in {"length", "max_tokens"}
                 for value in (metadata.get("finish_reason"), metadata.get("stop_reason"))

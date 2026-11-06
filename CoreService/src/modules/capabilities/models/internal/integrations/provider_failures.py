@@ -1,7 +1,7 @@
 """Expose safe provider failure categories while preserving local recovery errors."""
 
-import anthropic
-import openai
+import sys
+
 from langchain_core.exceptions import (
     ModelAPIError,
     ModelAuthenticationError,
@@ -22,6 +22,17 @@ from zeekagent.modules.capabilities.models.internal.integrations.sdk_error_detai
 )
 
 
+def _loaded_sdk_errors(name: str) -> tuple[type[BaseException], ...]:
+    """SDK errors exist only after their SDK is loaded; diagnostics must not load providers."""
+    classes = (getattr(sys.modules.get(module), name, None) for module in ("openai", "anthropic"))
+    return tuple(cls for cls in classes if isinstance(cls, type) and issubclass(cls, BaseException))
+
+
+def truncated_response_errors() -> tuple[type[BaseException], ...]:
+    """Return native truncation errors without initializing an unused provider SDK."""
+    return _loaded_sdk_errors("LengthFinishReasonError")
+
+
 def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
     """Never expose SDK exception text, HTTP bodies, headers, or request content."""
     chain: list[BaseException] = []
@@ -38,7 +49,7 @@ def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
         current = visible_cause(current)
     details = safe_error_details(error)
     for item in chain:
-        if not isinstance(item, (ModelError, openai.APIError, anthropic.APIError)):
+        if not isinstance(item, (ModelError, *_loaded_sdk_errors("APIError"))):
             continue
         status = getattr(item, "status_code", None)
         if type(status) is not int:
@@ -86,16 +97,14 @@ def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
                 "The SDK worker disconnected before completing the response. Progress is retained.",
             )
         elif (
-            isinstance(item, (ModelTimeoutError, openai.APITimeoutError, anthropic.APITimeoutError))
+            isinstance(item, (ModelTimeoutError, *_loaded_sdk_errors("APITimeoutError")))
             or status == 408
         ):
             code, message = (
                 "model_timeout",
                 "The provider request timed out. Check connectivity and retry.",
             )
-        elif isinstance(
-            item, (ModelConnectionError, openai.APIConnectionError, anthropic.APIConnectionError)
-        ):
+        elif isinstance(item, (ModelConnectionError, *_loaded_sdk_errors("APIConnectionError"))):
             code, message = (
                 "model_connection_failed",
                 "Could not connect to the provider. "
@@ -143,7 +152,7 @@ def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
             severity="error",
             details=details,
         )
-    if any(isinstance(item, (ModelError, openai.APIError, anthropic.APIError)) for item in chain):
+    if any(isinstance(item, (ModelError, *_loaded_sdk_errors("APIError"))) for item in chain):
         return Diagnostic(
             code="model_request_failed", message="The model request failed.", severity="error"
         )
