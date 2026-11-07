@@ -170,7 +170,7 @@ async def test_shroud_discovery_and_header_overrides_keep_the_same_identity(
         {"integration_id": None},
         {"integration_id": "chatopenai"},
         {"protocol": "openai_responses"},
-        {"sdk_runtime_ref": "sdk_" + "a" * 64},
+        {"sdk_runtime_ref": "unvalidated-runtime"},
     ],
 )
 async def test_shroud_rejects_ambiguous_or_unsafe_configuration(provider_service, changes):
@@ -179,6 +179,19 @@ async def test_shroud_rejects_ambiguous_or_unsafe_configuration(provider_service
     assert response.status_code == 422, response.text
     assert (await client.get("/api/v1/providers")).json()["items"] == []
     assert not (app.state.settings.data_dir / "config.yaml").exists()
+
+
+async def test_shroud_accepts_locked_sdk_identity_but_reports_an_uninstalled_runtime(
+    provider_service,
+):
+    _, client = provider_service
+    reference = "sdk_" + "a" * 64
+    response = await create(client, definition=shroud_definition() | {"sdk_runtime_ref": reference})
+    assert response.status_code == 201, response.text
+    provider = response.json()
+    assert provider["definition"]["sdk_runtime_ref"] == reference
+    assert provider["definition"]["shroud"] == shroud_definition()["shroud"]
+    assert any(item["code"] == "sdk_runtime_unavailable" for item in provider["diagnostics"])
 
 
 @pytest.mark.parametrize(
