@@ -224,6 +224,14 @@ class AgentTaskCoordinator:
                 result=result,
                 mutation=self.settle_result,
             )
+            failure = result.get("error")
+            if outcome == "failed" and isinstance(failure, dict):
+                diagnostic = Diagnostic.model_validate(failure)
+                if diagnostic.details.get("external_request_exhausted") is True:
+                    self.scheduling_enabled = False
+                    self.allow_verification = False
+                    if self.on_external_failure is not None:
+                        await self.on_external_failure(diagnostic)
         except asyncio.CancelledError:
             if (
                 lease is not None

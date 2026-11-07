@@ -13,10 +13,12 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_run_continuation import continuation
 from tests.runtime.test_skills import system_text
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.domain.operations import ExecutionContext
+from zeekagent.modules.agent.api.run_continuations import RunContinuationService
 from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 from zeekagent.modules.execution.internal.application.operations import OperationService
 from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
@@ -84,6 +86,17 @@ async def test_exhausted_child_model_failure_returns_to_parent(execution, failur
     accepted = await accept(runs, session)
     await driver.execute(await runs.claim("child-failure"))
     await finish_background_run(runs, driver, accepted.id)
+    if failure == "rate_limit":
+        paused = await runs.get(accepted.id)
+        assert paused.status == "paused"
+        assert "retries are exhausted" in paused.reason
+        assert child_calls == 6
+        assert paused.checkpoint_ref is not None and paused.checkpoint_sync == "confirmed"
+        await RunContinuationService(runs, driver.connections.saver).resume(
+            paused.id, continuation(paused), paused.version, "resume-child-report"
+        )
+        await driver.execute(await runs.claim("resume-child-report"))
+        await finish_background_run(runs, driver, accepted.id)
     assert (await runs.get(accepted.id)).status == "succeeded"
     assert child_calls == (6 if failure == "rate_limit" else 1)
     assert len(received) == 1

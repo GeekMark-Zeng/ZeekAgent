@@ -24,6 +24,7 @@ from zeekagent.modules.context.internal.runtime.summary_reuse import (
     SummarySourceMetadata,
     reuse_summaries,
 )
+from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.contracts.api.context_limits import ContextProjectionLimit
 from zeekagent.modules.storage.api import conversation_tables as history
 from zeekagent.modules.storage.api import run_tables as run_tables
@@ -131,7 +132,8 @@ class ContextAssembler:
                     query = query.where(history.messages.c.id.not_in(select(covered.c.value)))
             records = []
             total = 0
-            async with connection.stream(query.execution_options(yield_per=1)) as result:
+            result = await connection.stream(query.execution_options(yield_per=1))
+            try:
                 async for value in result.scalars():
                     total += len(canonical_json(value).encode("utf-8"))
                     if total > self.max_projection_bytes:
@@ -140,6 +142,11 @@ class ContextAssembler:
                             self.max_projection_bytes,
                         )
                     records.append(Message.model_validate(value))
+            finally:
+                # A projection limit interrupts iteration. Close the cursor before returning
+                # this connection to the pool, including during cancellation; rollback alone
+                # can leave a pending SELECT holding an obsolete WAL read snapshot.
+                await complete_cleanup(result.close())
         prepared = await self.project(
             records,
             profile,

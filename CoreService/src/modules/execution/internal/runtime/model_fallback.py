@@ -168,6 +168,8 @@ class LazyModelFallback(AgentMiddleware[AgentState[Any], Any]):
         previous_error: Exception | None,
     ) -> ModelResponse[Any] | AIMessage:
         # Select one compatible candidate per external attempt. Native retry owns the total cap.
+        if retry_number == 0:
+            return await handler(request)
         if retry_number and self.recheck_selection is not None:
             await self.recheck_selection()
         preferred = min(retry_number, self.count - 1)

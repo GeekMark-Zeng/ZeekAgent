@@ -45,11 +45,14 @@ class TaskFailureBoundary(AgentMiddleware[AgentState[Any], Any]):
                 raise TaskModelFailure(
                     diagnostic.model_copy(
                         update={
+                            "message": error.message,
                             "details": {
                                 **diagnostic.details,
+                                "external_request_exhausted": True,
+                                "resume_required": True,
                                 "retry_count": error.details.get("retry_count"),
                                 "max_retries": error.details.get("max_retries"),
-                            }
+                            },
                         }
                     )
                 ) from error
