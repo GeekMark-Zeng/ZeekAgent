@@ -5,7 +5,7 @@ from datetime import date
 from typing import Annotated, ClassVar, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import ConfigDict, Field, StrictBool, field_validator, model_validator
+from pydantic import AwareDatetime, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from zeekagent.domain.cloud_identity import CloudIdentityOptions, secret_identity
 from zeekagent.domain.configuration import ResourceSource, WriteScope
@@ -638,6 +638,7 @@ class DiscoveredModel(StrictModel):
     kind: Literal["discovered"]
     name: NonemptyString
     display_name: str | None = None
+    created_at: AwareDatetime | None = None
     max_input_tokens: PositiveInt | None = None
     max_output_tokens: PositiveInt | None = None
     vision: StrictBool | None = None

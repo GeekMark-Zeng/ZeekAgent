@@ -301,7 +301,7 @@ it("lists built-ins separately, filters the catalog and prevents pending adapter
   ).toBe(true);
   expect(screen.queryByText("OpenAI")).toBeNull();
 });
-it("restores discovered candidates from the service cache without probing the provider", () => {
+it("restores discovered candidates from the service cache without probing the provider", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -327,7 +327,8 @@ it("restores discovered candidates from the service cache without probing the pr
       </ClientTestContext>
     </PreferencesProvider>,
   );
-  expect(screen.getByText("cached-model")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Discover models" }));
+  expect(await screen.findByText("cached-model")).toBeTruthy();
   expect(
     bridge.request.mock.calls.some((call) =>
       ["discoverProviderModels", "testProvider"].includes(call[0]),

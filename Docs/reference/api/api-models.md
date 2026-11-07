@@ -1524,6 +1524,7 @@ Additional properties: false. Conditional definitions: none.
 | kind | yes | `"discovered"` |  |
 | name | yes | `string` | minLength: 1 |
 | display_name | no | `(string \| null)` | default: null |
+| created_at | no | `(string \| null)` | default: null |
 | max_input_tokens | no | `(number \| null)` | default: null |
 | max_output_tokens | no | `(number \| null)` | default: null |
 | vision | no | `(boolean \| null)` | default: null |

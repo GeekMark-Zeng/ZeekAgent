@@ -41,7 +41,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-07 | 47d1c934d759 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
-| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-07 | 8be89a05dc08 |
+| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-07 | c7a4fdcf513e |
 | [Studio 使用指南](guides/studio-client.md) | current | 2026-11-04 | 2eaccdd28b32 |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 9d79088f9b7d |
 
@@ -62,7 +62,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-31 | d0377365a77a |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-31 | 97368d146cb0 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-07 | 1d63f1df94fb |
-| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-11-07 | b06b6359dbaf |
+| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-11-07 | 9118ac29b0f9 |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-11-07 | 749f3bd5b12b |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-10-31 | be65eb3f28f7 |
 | [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-11-07 | 8f49dbd74b8f |
@@ -87,7 +87,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-05 | 27a0ef923b38 |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
-| [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-10-31 | 2eda8aceeabc |
+| [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-10-31 | 72affb14b96d |
 | [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-11-04 | fe8b3dcea105 |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-11-04 | 0abc4cedb907 |
 
@@ -111,7 +111,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-10-28 | 6b8baf62709d |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 901483fc10a7 |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 79ce72194f23 |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-10-28 | ffb45dbf05fe |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
 | [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 052856509544 |

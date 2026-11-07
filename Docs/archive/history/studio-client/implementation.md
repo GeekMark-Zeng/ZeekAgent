@@ -5,6 +5,12 @@ reviewed: 2026-11-07
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-07 模型发现弹窗
+
+移除模型页正文中的发现结果和失效分页箭头，发现入口改为可搜索、多选、按真实日期排序的弹窗。保留服务缓存读取与显式刷新 Job；逐项配置后通过一次带版本校验的请求保存，原模型及凭据引用不丢失。增加服务商详情尚未加载完时的入口保护，重试与恢复边界沿用现有服务接口。
+
+客户端全量失败项经修复及正常 Windows 环境复验清零，汇总 1,088 项通过、21 项条件性跳过。真实客户端 OpenAI 模型发现得到 96 项带日期结果，并验证搜索、多选、配置步骤和缺失容量拦截。客户端已重建启动，未保存测试模型配置。[验收证据](../../verification/studio-client/model-discovery-dialog-2026-11-07.md)
+
 # Implementation
 
 ## 2026-11-07 常见 SDK 随包离线初始化

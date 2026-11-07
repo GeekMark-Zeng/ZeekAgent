@@ -25,6 +25,8 @@ reviewed: 2026-11-07
 
 `GET /api/v1/provider-integrations`读随包目录，`GET /api/v1/providers`读用户/项目有效定义，两者不同。模型列表GET读声明/发现缓存；远程刷新使用显式POST和Job，发现失败保留真实诊断，不拿预设列表冒充官方结果。
 
+`DiscoveredModel.created_at` 是可空的带时区时间。原生发现适配保留 OpenAI 兼容接口的 Unix 秒级 `created` 和 Anthropic 的 `created_at`；缺失、格式错误或没有时区的可选日期保持空，不阻断其余有效模型信息。该字段供客户端排序使用，不能证明模型发布日期、能力或账号推理权限。旧发现缓存缺少字段仍可读取；这是可选元数据扩展，不改变数据库格式或清理现有数据。
+
 ## 服务启动与按需加载
 
 HTTP 服务启动不导入 OpenAI、Anthropic 及其 LangChain 模型适配器，也不加载尚未使用的 Tavily 搜索 SDK。模型、嵌入和 Tavily 搜索在实际调用时通过已有 joined-thread 机制加载和构造；错误分类仅检查已经加载的原生异常类型。`web_search.py` 保留选择与 Brave 路径，Tavily 适配位于 `web_tavily.py`。数据库格式、启动恢复、资源归属与服务健康就绪检查仍在连接成功之前执行，不提前伪报已连接。

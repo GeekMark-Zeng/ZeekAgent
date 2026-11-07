@@ -15,9 +15,11 @@ import { Localized, useTranslation } from "../../i18n";
 export function JobMonitor({
   id,
   onComplete,
+  compact = false,
 }: {
   id: string;
   onComplete?: (result: RecordValue) => void;
+  compact?: boolean;
 }) {
   const { api, openAction, workspaceId, connected } = useClient();
   const t = useTranslation();
@@ -70,7 +72,11 @@ export function JobMonitor({
         <div className="schema-heading">
           <strong>
             <Glyph name="activity" size={15} />
-            {probe ? "Model test" : text(job.row.kind, "Background job")}
+            {probe
+              ? "Model test"
+              : job.row.kind === "model_discovery"
+                ? "Model discovery"
+                : text(job.row.kind, "Background job")}
           </strong>
           {outcome === undefined ? (
             <Badge>{status || "Loading…"}</Badge>
@@ -149,9 +155,10 @@ export function JobMonitor({
               Cancel indexing
             </Button>
           )}
-        {!probe && job.row.result !== undefined && job.row.result !== null && (
-          <DataView value={job.row.result} />
-        )}
+        {!compact &&
+          !probe &&
+          job.row.result !== undefined &&
+          job.row.result !== null && <DataView value={job.row.result} />}
         {draft.schema_version === "zeek.workflow/1" && (
           <Button
             primary
@@ -177,10 +184,12 @@ export function JobMonitor({
           job.row.artifact_ids.length > 0 && (
             <DataView value={{ artifact_ids: job.row.artifact_ids }} />
           )}
-        <details>
-          <summary>Job details</summary>
-          <DataView value={job.data} />
-        </details>
+        {!compact && (
+          <details>
+            <summary>Job details</summary>
+            <DataView value={job.data} />
+          </details>
+        )}
       </div>
     </Localized>
   );

@@ -23,7 +23,7 @@ import { ProviderConnection } from "./ProviderConnection";
 import { JobMonitor } from "../shared/JobMonitor";
 import { BuiltinProviders } from "./BuiltinProviders";
 import { DataView } from "../shared/DataView";
-import { LoadMore } from "../shared/LoadMore";
+import { ModelDiscovery } from "./ModelDiscovery";
 import { providerDefinitionIssues } from "./provider-definition";
 import { modelIdentityHint, supportsModelDiscovery } from "./provider-options";
 export function ProviderSettings() {
@@ -38,11 +38,6 @@ export function ProviderSettings() {
   );
   const id = selectedId || text(providers.rows[0]?.id);
   const query = useQuery("getProvider", { path: { provider_id: id } }, !!id);
-  const cachedModels = useQuery(
-    "listProviderModels",
-    { path: { provider_id: id } },
-    !!id,
-  );
   const provider = query.row;
   const definition = record(provider.definition);
   const [tab, setTab] = useState("Models");
@@ -54,7 +49,6 @@ export function ProviderSettings() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [job, setJob] = useState("");
-  const [discovered, setDiscovered] = useState<RecordValue[]>([]);
   const previousList = useRef(providers.data);
   useEffect(() => {
     if (previousList.current === providers.data) return;
@@ -70,26 +64,16 @@ export function ProviderSettings() {
       setEditor(null);
     }
   }, [providers.data, providers.loaded, providers.error, selectedId]);
-  const candidates = [
-    ...new Map(
-      [
-        ...cachedModels.rows.filter((model) => model.kind === "discovered"),
-        ...discovered,
-      ].map((model) => [text(model.name), model]),
-    ).values(),
-  ];
   useEffect(() => {
     setSelectedId("");
     setEditor(null);
     setJob("");
-    setDiscovered([]);
   }, [workspaceId]);
   const select = (id: string) => {
     setSelectedId(id);
     setEditor(null);
     setError("");
     setJob("");
-    setDiscovered([]);
     setTab("Models");
   };
   const saveModel = async (model: ModelProfile) => {
@@ -118,21 +102,12 @@ export function ProviderSettings() {
       setBusy(false);
     }
   };
-  const execute = async (
-    operation: "testProvider" | "discoverProviderModels",
-    model?: string,
-  ) => {
+  const testModel = async (model: string) => {
     setBusy(true);
     try {
-      const response = await api.mutate(operation, {
+      const response = await api.mutate("testProvider", {
         path: { provider_id: id },
-        body:
-          operation === "testProvider"
-            ? {
-                test_kind: "chat",
-                ...(model ? { model_ref: `${id}/${model}` } : {}),
-              }
-            : {},
+        body: { test_kind: "chat", model_ref: `${id}/${model}` },
       });
       setJob(text(record(response.data).job_id));
     } catch (error) {
@@ -331,18 +306,13 @@ export function ProviderSettings() {
                               configured models
                             </span>
                             <div className="actions">
-                              <Button
-                                icon="search"
-                                iconOnly={false}
+                              <ModelDiscovery
+                                key={id}
+                                provider={provider}
                                 disabled={
                                   busy || !supportsModelDiscovery(definition)
                                 }
-                                onClick={() =>
-                                  void execute("discoverProviderModels")
-                                }
-                              >
-                                Discover models
-                              </Button>
+                              />
                               <Button
                                 primary
                                 icon="plus"
@@ -468,63 +438,12 @@ export function ProviderSettings() {
                               </div>
                               <Button
                                 disabled={busy}
-                                onClick={() =>
-                                  void execute("testProvider", text(model.name))
-                                }
+                                onClick={() => void testModel(text(model.name))}
                               >
                                 Test this model
                               </Button>
                             </article>
                           ))}
-                          {cachedModels.error && (
-                            <p className="error-panel" role="alert">
-                              {cachedModels.error.message}
-                            </p>
-                          )}
-                          <LoadMore
-                            operation="listProviderModels"
-                            options={{ path: { provider_id: id } }}
-                            data={cachedModels.data}
-                          />
-                          {candidates.length > 0 && (
-                            <div className="discovery-results">
-                              <h4>Discovered models</h4>
-                              <p>
-                                Discovery returns candidates. Configure limits
-                                and capabilities before using a model.
-                              </p>
-                              {candidates
-                                .filter(
-                                  (candidate) =>
-                                    !records(definition.model_profiles).some(
-                                      (model) => model.name === candidate.name,
-                                    ),
-                                )
-                                .map((candidate) => (
-                                  <div
-                                    key={text(candidate.name)}
-                                    className="setting-row"
-                                  >
-                                    <code>{text(candidate.name)}</code>
-                                    <Button
-                                      icon="plus"
-                                      iconOnly={false}
-                                      onClick={() =>
-                                        setEditor({
-                                          model: {
-                                            ...emptyModel(),
-                                            name: text(candidate.name),
-                                          },
-                                          base: structuredClone(provider),
-                                        })
-                                      }
-                                    >
-                                      Configure model
-                                    </Button>
-                                  </div>
-                                ))}
-                            </div>
-                          )}
                         </>
                       )
                     ) : (
@@ -533,18 +452,7 @@ export function ProviderSettings() {
                         provider={provider}
                       />
                     )}
-                    {job && (
-                      <JobMonitor
-                        key={job}
-                        id={job}
-                        onComplete={(result) => {
-                          if (result.kind === "model_discovery") {
-                            setDiscovered(records(result.models));
-                            api.refresh("listProviderModels");
-                          }
-                        }}
-                      />
-                    )}
+                    {job && <JobMonitor key={job} id={job} />}
                   </div>
                 </>
               ) : (

@@ -1006,6 +1006,12 @@ DiscoveredModel:
       - type: string
       - type: 'null'
       default: null
+    created_at:
+      anyOf:
+      - type: string
+        format: date-time
+      - type: 'null'
+      default: null
     max_input_tokens:
       anyOf:
       - minimum: 1

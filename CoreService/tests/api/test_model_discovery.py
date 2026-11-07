@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from types import SimpleNamespace
 
 import httpx
 import httpx2
@@ -14,7 +15,16 @@ from tests.integrations.test_common_sdk_models import selected_sdk
 from tests.integrations.test_models import binding
 from tests.session_seeds import seed_session
 from zeekagent.config import AppSettings
+from zeekagent.modules.execution.internal.application.model_discovery import observed_model
 from zeekagent.modules.service.bootstrap import create_app
+
+
+@pytest.mark.parametrize("created", [None, True, "not-a-date", "2026-01-01T12:00:00"])
+def test_optional_invalid_catalog_dates_do_not_invalidate_the_model(created):
+    model = observed_model(SimpleNamespace(id="candidate", created=created), "openai_chat")
+    assert model.name == "candidate"
+    assert model.created_at is None
+    assert model.max_input_tokens is None and model.tool_calling is None
 
 
 @pytest.fixture
@@ -92,6 +102,7 @@ async def test_name_only_discovery_preserves_unknowns_and_requires_execution_con
     assert model["kind"] == "discovered"
     assert model["name"] == "new-model"
     assert model["source"] == "provider"
+    assert model["created_at"] == "1970-01-01T00:00:01Z"
     assert all(
         model[field] is None
         for field in [
@@ -178,6 +189,7 @@ async def test_anthropic_pages_preserve_known_false_and_missing_capabilities(dis
     assert one["tool_calling"] is None
     assert one["max_input_tokens"] == 8192
     assert one["max_output_tokens"] == 1024
+    assert one["created_at"] == "2026-01-01T00:00:00Z"
     assert two["vision"] is None
     assert two["max_input_tokens"] is None
     assert requests[1].url.params["after_id"] == "one"

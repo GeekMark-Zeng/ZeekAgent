@@ -3,6 +3,7 @@
 from typing import Any
 
 import httpx2
+from pydantic import AwareDatetime, TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert
 
@@ -28,6 +29,9 @@ class DiscoveryPayload(StrictModel):
     provider: Provider
 
 
+_creation_time = TypeAdapter(AwareDatetime)
+
+
 def observed_model(value: Any, protocol: str) -> DiscoveredModel:
     name = getattr(value, "id", None)
     if not isinstance(name, str) or not name:
@@ -37,6 +41,15 @@ def observed_model(value: Any, protocol: str) -> DiscoveredModel:
             503,
         )
     fields: dict[str, Any] = {"kind": "discovered", "name": name}
+    created = getattr(value, "created_at", None)
+    if created is None:
+        created = getattr(value, "created", None)
+    if created is not None and not isinstance(created, bool):
+        try:
+            fields["created_at"] = _creation_time.validate_python(created)
+        except ValidationError:
+            # Optional catalog metadata must not invalidate an otherwise usable model ID.
+            pass
     if protocol == "anthropic_messages":
         fields["display_name"] = getattr(value, "display_name", None)
         for target, source in [
