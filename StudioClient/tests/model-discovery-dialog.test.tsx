@@ -63,7 +63,7 @@ afterEach(() => {
   bridge.request.mockReset();
 });
 
-function setup() {
+function setup(catalog: Record<string, unknown>[] = candidates) {
   const context = clientContext();
   context.api.set("listProviders", {}, { items: [provider] });
   context.api.set("getProvider", { path: { provider_id: "p1" } }, provider);
@@ -71,7 +71,7 @@ function setup() {
     "listProviderModels",
     { path: { provider_id: "p1" } },
     {
-      items: candidates,
+      items: catalog,
       next_cursor: "old-pagination",
     },
   );
@@ -86,7 +86,7 @@ function setup() {
     },
   );
   const mutate = context.api.mutate.bind(context.api);
-  vi.spyOn(context.api, "list").mockResolvedValue(candidates);
+  vi.spyOn(context.api, "list").mockResolvedValue(catalog);
   vi.spyOn(context.api, "mutate").mockImplementation(
     async (operation, options) =>
       operation === "discoverProviderModels"
@@ -336,4 +336,104 @@ it("waits for a versioned provider before allowing discovery", () => {
   fireEvent.click(trigger);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(context.api.mutate).not.toHaveBeenCalled();
+});
+
+it("prefills sourced capacities and effort levels while keeping the user's edits", async () => {
+  setup([
+    {
+      kind: "discovered",
+      name: "recent",
+      context_window_tokens: 128000,
+      context_window_kind: "shared",
+      max_output_tokens: 16000,
+      reasoning: true,
+      reasoning_effort_levels: ["low", "medium", "high"],
+      reasoning_effort_default: "medium",
+      vision: true,
+      tool_calling: true,
+      structured_output: true,
+      image_media_types: ["image/png", "image/jpeg"],
+      metadata_sources: [
+        {
+          kind: "sdk",
+          label: "langchain-example",
+          version: "1.2.3",
+          fields: ["context_window_tokens", "reasoning_effort_levels"],
+        },
+      ],
+    },
+  ]);
+  bridge.request.mockResolvedValue({
+    status: 200,
+    headers: {},
+    data: provider,
+  });
+  const dialog = await openDiscovery();
+  fireEvent.click(within(dialog).getByRole("checkbox", { name: "recent" }));
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Configure selected models" }),
+  );
+  expect(
+    (
+      within(dialog).getByRole("spinbutton", {
+        name: "Context window tokens",
+      }) as HTMLInputElement
+    ).value,
+  ).toBe("128000");
+  expect(
+    (
+      within(dialog).getByLabelText(
+        "Supported effort levels",
+      ) as HTMLInputElement
+    ).value,
+  ).toBe("low, medium, high");
+  expect(
+    within(dialog).getByRole("button", { name: "Reasoning effort" })
+      .textContent,
+  ).toContain("medium");
+  expect(within(dialog).getByText("langchain-example · 1.2.3")).toBeTruthy();
+  expect(
+    within(dialog).getByText(
+      "SDK reference data; not an official capability guarantee.",
+    ),
+  ).toBeTruthy();
+  fireEvent.change(
+    within(dialog).getByRole("spinbutton", { name: "Context window tokens" }),
+    { target: { value: "32000" } },
+  );
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Restore initial values" }),
+  );
+  expect(
+    (
+      within(dialog).getByRole("spinbutton", {
+        name: "Context window tokens",
+      }) as HTMLInputElement
+    ).value,
+  ).toBe("128000");
+  fireEvent.change(
+    within(dialog).getByRole("spinbutton", { name: "Context window tokens" }),
+    { target: { value: "96000" } },
+  );
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Save selected models" }),
+  );
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const write = bridge.request.mock.calls.find(
+    ([operation]) => operation === "patchProvider",
+  );
+  expect(write?.[1].body.definition.model_profiles[1]).toMatchObject({
+    context_window_tokens: 96000,
+    context_window_kind: "shared",
+    max_output_tokens: 16000,
+    reasoning_effort: "medium",
+    reasoning_effort_levels: ["low", "medium", "high"],
+    vision: true,
+    tool_calling: true,
+    structured_output: true,
+    image_media_types: ["image/png", "image/jpeg"],
+  });
+  expect(write?.[1].body.definition.model_profiles[1]).not.toHaveProperty(
+    "metadata_sources",
+  );
 });

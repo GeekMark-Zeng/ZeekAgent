@@ -27,6 +27,27 @@ reviewed: 2026-11-07
 
 `DiscoveredModel.created_at` 是可空的带时区时间。原生发现适配保留 OpenAI 兼容接口的 Unix 秒级 `created` 和 Anthropic 的 `created_at`；缺失、格式错误或没有时区的可选日期保持空，不阻断其余有效模型信息。该字段供客户端排序使用，不能证明模型发布日期、能力或账号推理权限。旧发现缓存缺少字段仍可读取；这是可选元数据扩展，不改变数据库格式或清理现有数据。
 
+## 模型发现的初始能力资料
+
+执行模块的 `internal/application/model_discovery.py` 先保留原生模型列表返回，再通过 `models/api/model_metadata.py` 调用模型能力模块。实现位于 `models/internal/integrations/model_metadata.py`：只为已发现的模型补齐缺失资料，输出 `DiscoveredModel` 的可选容量、推理等级、模态与字段级 `metadata_sources`，不会扩充账号可见模型清单或改变执行授权。
+
+| 来源 | 当前提取内容 | 语义 |
+|---|---|---|
+| OpenAI 模型列表 | ID、日期等基本信息 | 不假定返回上下文或推理能力 |
+| Anthropic 模型列表 | 独立输入、输出上限、图片／结构化输出／思考支持、支持的 effort 档位 | 没有报告默认档位时不自行设定 |
+| Google 原生 SDK 列表 | 输入／输出上限、thinking | 保留 `models/` 资源 ID；仅匹配 SDK 资料时去掉该已知前缀 |
+| OpenRouter 列表 | 共享上下文、输出上限、输入／输出模态、支持的参数 | 明确的 false 和空能力列表同样优先保留 |
+| Groq、Mistral 列表 | 共享上下文；Mistral 的工具和视觉支持 | 仅接收真实返回字段 |
+| 当前安装的 LangChain 适配包 | 精确 ID 的共享上下文、输出、能力、模态、推理等级及默认等级 | SDK 参考资料，可能源自 models.dev，不能标为官方保证 |
+
+SDK 资料从当前 `sdk_runtime_ref` 验证后的环境读取；仅旧连接无独立引用时读取服务安装包。通过包元数据定位生成的 `data/_profiles.py`，在线程中解析 `_PROFILES` 的 AST 字面量，不 import、eval 或执行其中代码，也不构造模型、下载依赖或另发网络请求。只接受已知类型和有效值；资料缺失或不合法时保留 API 结果。文件读取最多 8 MiB、缓存 32 份，以路径、修改时间和文件大小失效。这是资料读取保护，不是模型 Token 限制。
+
+API 明确字段优先于 SDK，包括“不支持”；SDK 不能给 API 明确不支持推理的模型开启 effort。支持档位与默认档位分开存储，默认值不能越过已知档位列表。SDK 的 `max_input_tokens` 按其 ModelProfile 约定表示共享上下文容量，不能误当成独立输入；不支持文本输出的专用模型只补模态参考，不伪造聊天容量。UI 引用资料中的音频、视频、PDF 等模态不新增这些媒体的执行通道。
+
+`metadata_sources` 标明来源类型、包名、版本及应用字段。该参考与原发现结果使用既有缓存／Job 保存；客户端只将确认后的执行字段保存为 ModelProfile，用户修改、ETag、凭据与作用域校验继续适用。旧缓存可读取，重新发现后才有完整新资料；没有数据库格式变更，current-11 数据不清理。
+
+字段依据：[OpenAI Models](https://developers.openai.com/api/reference/resources/models/methods/list)、[Anthropic Models](https://platform.claude.com/docs/en/api/models/list)、[Google Models](https://ai.google.dev/api/models)、[OpenRouter Models](https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties)、[Groq API](https://console.groq.com/docs/api-reference)、[Mistral Models](https://docs.mistral.ai/api/endpoint/models)、[LangChain Model Profiles](https://docs.langchain.com/oss/python/langchain/models#model-profiles)。
+
 ## 服务启动与按需加载
 
 HTTP 服务启动不导入 OpenAI、Anthropic 及其 LangChain 模型适配器，也不加载尚未使用的 Tavily 搜索 SDK。模型、嵌入和 Tavily 搜索在实际调用时通过已有 joined-thread 机制加载和构造；错误分类仅检查已经加载的原生异常类型。`web_search.py` 保留选择与 Brave 路径，Tavily 适配位于 `web_tavily.py`。数据库格式、启动恢复、资源归属与服务健康就绪检查仍在连接成功之前执行，不提前伪报已连接。
@@ -166,7 +187,7 @@ Provider删除检查当前配置默认值、会话模型引用、Agent绑定、�
 
 成功安装以原 manifest 和引用发布，再原子记录 `provider-runtimes/selected/<integration_id>.json` 作为未来安装的复用提示；该指针不是运行绑定，不被模型执行读取。手动升级失败不改变指针或旧环境；Provider 保存沿用 ETag、权限及配置事务，活动 Run／检查点继续保存原引用。新版本未知或内部适配不兼容时保留明确失败，不删除旧 SDK。
 
-客户端删除全部静态模型预设；目录可见不表示某个模型已获授权。SDK 最新版本也不提供可靠的全模型能力列表；继续使用显式发现与人工模型配置，未知能力不填猜测值。公开 API 契约 rc.102 仅解除 Azure／1claw 定义中旧的“SDK 引用必须为空”约束，目标和云身份校验不变；数据库仍 current-11。
+客户端删除全部静态模型预设；目录可见不表示某个模型已获授权。已发现模型可使用 SDK 精确条目补全初始资料并标明参考来源，但 SDK 最新版本不等于完整、官方保证的全模型能力列表；缺失值继续由用户确认，不填猜测值。公开 API 契约 rc.102 解除 Azure／1claw 定义中旧的“SDK 引用必须为空”约束，目标和云身份校验不变；数据库仍 current-11。
 
 
 统一策略根据已声明协议组合选择结构化方式，真实执行仍接受本地校验、权限与恢复约束。升级使用新锁和新环境，不重绑定已有检查点。详见[能力组合及恢复边界](provider-capability-compatibility.md)，当前方法见[Provider 验收](../../verification/provider-acceptance.md)。

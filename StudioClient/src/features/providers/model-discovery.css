@@ -149,3 +149,31 @@
     flex-direction: column;
   }
 }
+.model-metadata-reference {
+  padding: 12px;
+  margin-bottom: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: var(--surface);
+}
+.model-metadata-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.model-metadata-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 10px;
+}
+.model-metadata-source small {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+.model-metadata-reference p {
+  color: var(--muted);
+  font-size: calc(12rem / 14);
+  margin: 10px 0 0;
+}

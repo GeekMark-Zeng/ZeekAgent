@@ -4,9 +4,13 @@ import { Button } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { ModelProfileFields } from "./ModelProfileFields";
 import type { ModelProfile } from "./model-profiles";
+import { record, type RecordValue } from "../../state/records";
+import { ModelMetadataReference } from "./ModelMetadataReference";
+import { discoveredProfile } from "./discovered-profile";
 
 export function DiscoveredModelEditor({
   models,
+  baselines,
   onChange,
   onSave,
   onBack,
@@ -14,6 +18,7 @@ export function DiscoveredModelEditor({
   error,
 }: {
   models: ModelProfile[];
+  baselines: RecordValue[];
   onChange: (models: ModelProfile[]) => void;
   onSave: () => void;
   onBack: () => void;
@@ -65,6 +70,20 @@ export function DiscoveredModelEditor({
             ))}
           </nav>
           <fieldset disabled={busy}>
+            <ModelMetadataReference
+              baseline={record(baselines[active])}
+              disabled={busy}
+              onReset={() => {
+                onChange(
+                  models.map((model, index) =>
+                    index === active
+                      ? discoveredProfile(record(baselines[index]))
+                      : model,
+                  ),
+                );
+                setIssue("");
+              }}
+            />
             <ModelProfileFields
               value={models[active]}
               onChange={(value) => {

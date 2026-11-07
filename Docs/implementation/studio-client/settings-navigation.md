@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-31
+reviewed: 2026-11-07
 ---
 
 # 设置导航、搜索与外观
@@ -30,6 +30,8 @@ reviewed: 2026-10-31
 ## 搜索与键盘
 
 服务商的模型发现使用独立弹窗，页面正文只展示已配置模型。`features/providers/ModelDiscovery.tsx` 管理缓存分页、显式发现 Job、连接身份和批量保存；`ModelDiscoveryList.tsx` 负责日期排序、搜索及多选；`DiscoveredModelEditor.tsx` 复用原模型能力字段逐项校验。共用 `JobMonitor` 的紧凑展示保留错误、授权和未知操作恢复入口，不在模型弹窗内重复渲染整份目录 JSON。批量修改仍调用原 Provider PATCH 和 ETag 校验，不增加存储或网络通道。操作说明见[Provider 配置指南](../../guides/providers-and-models.md#发现测试与上下文用量)。
+
+`discovered-profile.ts` 将已知的窗口、输出、能力和推理档位转换为可编辑的初始 ModelProfile；`ModelMetadataReference.tsx` 展示 API／SDK 来源、SDK 包版本、贡献字段及输入／输出模态。SDK 资料明确标为参考，不冒充官方能力保证。编辑器按选中项保留原始发现资料，即使改过模型名称也能使用「恢复初始配置」只恢复当前项；不会覆盖其他模型草稿。保存仅提交用户确认的执行字段，不把来源或模态说明塞入运行配置，也不自动更新已配置模型。
 
 搜索匹配分类、设置名称、说明和服务字段路径，中英文都可使用。字段元数据复用现有服务设置定义；外观、工作区、模型、记忆等页面使用公开的展示词条。搜索在本地执行，既不发模型请求，也不索引凭据或实际配置值。
 

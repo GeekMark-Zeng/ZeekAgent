@@ -27,6 +27,47 @@ def test_optional_invalid_catalog_dates_do_not_invalidate_the_model(created):
     assert model.max_input_tokens is None and model.tool_calling is None
 
 
+def test_openrouter_metadata_preserves_shared_capacity_and_explicit_parameter_support():
+    model = observed_model(
+        SimpleNamespace(
+            id="vendor/exact",
+            context_length=64000,
+            top_provider={"max_completion_tokens": 8000},
+            architecture={"input_modalities": ["text", "image"], "output_modalities": ["text"]},
+            supported_parameters=["tools", "structured_outputs", "reasoning"],
+        ),
+        "openai_chat",
+        "chatopenrouter",
+    )
+    assert model.context_window_tokens == 64000 and model.context_window_kind == "shared"
+    assert model.max_output_tokens == 8000 and model.vision is True
+    assert (
+        model.tool_calling is True and model.structured_output is True and model.reasoning is True
+    )
+    assert model.reasoning_effort_levels is None
+
+
+@pytest.mark.parametrize(
+    "integration, field",
+    [
+        ("chatgroq", "context_window"),
+        ("chatmistralai", "max_context_length"),
+    ],
+)
+def test_native_shared_window_is_not_mislabeled_as_independent_input(integration, field):
+    model = observed_model(
+        SimpleNamespace(
+            id="native", **{field: 32000}, capabilities={"vision": False, "function_calling": True}
+        ),
+        "openai_chat",
+        integration,
+    )
+    assert model.context_window_tokens == 32000 and model.context_window_kind == "shared"
+    assert model.max_input_tokens is None and model.max_output_tokens is None
+    if integration == "chatmistralai":
+        assert model.vision is False and model.tool_calling is True
+
+
 @pytest.fixture
 async def discovery_service(tmp_path, request):
     protocol = getattr(request, "param", "openai_chat")
@@ -155,6 +196,14 @@ async def test_anthropic_pages_preserve_known_false_and_missing_capabilities(dis
                             "capabilities": {
                                 "image_input": {"supported": False},
                                 "structured_outputs": {"supported": True},
+                                "thinking": {"supported": True},
+                                "effort": {
+                                    "supported": True,
+                                    "low": {"supported": True},
+                                    "medium": {"supported": True},
+                                    "high": {"supported": True},
+                                    "max": {"supported": False},
+                                },
                             },
                         }
                     ],
@@ -190,6 +239,8 @@ async def test_anthropic_pages_preserve_known_false_and_missing_capabilities(dis
     assert one["max_input_tokens"] == 8192
     assert one["max_output_tokens"] == 1024
     assert one["created_at"] == "2026-01-01T00:00:00Z"
+    assert one["reasoning_effort_levels"] == ["low", "medium", "high"]
+    assert one["reasoning_effort_default"] is None
     assert two["vision"] is None
     assert two["max_input_tokens"] is None
     assert requests[1].url.params["after_id"] == "one"

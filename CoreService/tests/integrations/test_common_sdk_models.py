@@ -559,6 +559,8 @@ async def test_native_discovery_uses_read_only_sdk_listing_without_chat(common_s
                                 "name": "models/first",
                                 "displayName": "First",
                                 "inputTokenLimit": 1000,
+                                "outputTokenLimit": 400,
+                                "thinking": True,
                             }
                         ],
                         "nextPageToken": "page-two",
@@ -581,7 +583,10 @@ async def test_native_discovery_uses_read_only_sdk_listing_without_chat(common_s
     if identifier == "chatgooglegenerativeai":
         assert list(models) == ["models/first", "models/second"]
         assert models["models/first"].max_input_tokens == 1000
+        assert models["models/first"].max_output_tokens == 400
+        assert models["models/first"].reasoning is True
         assert models["models/second"].max_input_tokens is None
+        assert models["models/second"].reasoning is None
     else:
         assert list(models) == ["local:latest"]
     assert all(model.vision is None and model.tool_calling is None for model in models.values())

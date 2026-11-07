@@ -736,6 +736,7 @@ async def discover_models(
                             "display_name": model.display_name,
                             "max_input_tokens": model.input_token_limit,
                             "max_output_tokens": model.output_token_limit,
+                            "reasoning": getattr(model, "thinking", None),
                         }
                 finally:
                     await client.aio.aclose()

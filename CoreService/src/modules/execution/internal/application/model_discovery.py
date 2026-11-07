@@ -13,6 +13,7 @@ from zeekagent.domain.jobs import JobResult, ModelDiscoveryJobResult
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.providers import DiscoveredModel, ModelDiscover, Provider
 from zeekagent.modules.capabilities.models.api.cloudflare_models import discover_cloudflare_models
+from zeekagent.modules.capabilities.models.api.model_metadata import enrich_model_metadata
 from zeekagent.modules.capabilities.models.api.provider_clients import provider_clients
 from zeekagent.modules.capabilities.models.api.sdk_discovery import discover_sdk_models
 from zeekagent.modules.contracts.api.provider_identity import activation_digest
@@ -32,7 +33,48 @@ class DiscoveryPayload(StrictModel):
 _creation_time = TypeAdapter(AwareDatetime)
 
 
-def observed_model(value: Any, protocol: str) -> DiscoveredModel:
+def _field(value: Any, name: str) -> Any:
+    return value.get(name) if isinstance(value, dict) else getattr(value, name, None)
+
+
+def _provider_metadata(value: Any, integration_id: str | None) -> dict[str, Any]:
+    fields: dict[str, Any] = {}
+    capacity_field = {
+        "chatgroq": "context_window",
+        "chatmistralai": "max_context_length",
+        "chatopenrouter": "context_length",
+    }.get(integration_id or "")
+    capacity = _field(value, capacity_field) if capacity_field else None
+    if type(capacity) is int and capacity > 0:
+        fields.update(context_window_tokens=capacity, context_window_kind="shared")
+    if integration_id == "chatmistralai":
+        capabilities = _field(value, "capabilities")
+        for target, source in (("vision", "vision"), ("tool_calling", "function_calling")):
+            supported = _field(capabilities, source)
+            if isinstance(supported, bool):
+                fields[target] = supported
+    if integration_id == "chatopenrouter":
+        output = _field(_field(value, "top_provider"), "max_completion_tokens")
+        if type(output) is int and output > 0:
+            fields["max_output_tokens"] = output
+        architecture = _field(value, "architecture")
+        for direction in ("input", "output"):
+            modalities = _field(architecture, direction + "_modalities")
+            if isinstance(modalities, list) and all(isinstance(item, str) for item in modalities):
+                fields[direction + "_modalities"] = modalities
+        if "input_modalities" in fields:
+            fields["vision"] = "image" in fields["input_modalities"]
+        supported = _field(value, "supported_parameters")
+        if isinstance(supported, list) and all(isinstance(item, str) for item in supported):
+            fields.update(
+                tool_calling="tools" in supported,
+                structured_output="structured_outputs" in supported,
+                reasoning=bool({"reasoning", "reasoning_effort"}.intersection(supported)),
+            )
+    return fields
+
+
+def observed_model(value: Any, protocol: str, integration_id: str | None = None) -> DiscoveredModel:
     name = getattr(value, "id", None)
     if not isinstance(name, str) or not name:
         raise ServiceError(
@@ -40,7 +82,11 @@ def observed_model(value: Any, protocol: str) -> DiscoveredModel:
             "The provider returned an invalid model identifier.",
             503,
         )
-    fields: dict[str, Any] = {"kind": "discovered", "name": name}
+    fields: dict[str, Any] = {
+        "kind": "discovered",
+        "name": name,
+        **_provider_metadata(value, integration_id),
+    }
     created = getattr(value, "created_at", None)
     if created is None:
         created = getattr(value, "created", None)
@@ -68,6 +114,13 @@ def observed_model(value: Any, protocol: str) -> DiscoveredModel:
             supported = getattr(getattr(capabilities, source, None), "supported", None)
             if isinstance(supported, bool):
                 fields[target] = supported
+        effort = getattr(capabilities, "effort", None)
+        if getattr(effort, "supported", None) is True:
+            fields["reasoning_effort_levels"] = [
+                level
+                for level in ("low", "medium", "high", "xhigh", "max")
+                if getattr(getattr(effort, level, None), "supported", None) is True
+            ]
     return DiscoveredModel.model_validate(fields)
 
 
@@ -216,7 +269,9 @@ class ModelDiscovery:
                 page = await clients.async_.models.list()
             while page is not None:
                 for value in page.data:
-                    observed = observed_model(value, provider.definition.protocol)
+                    observed = observed_model(
+                        value, provider.definition.protocol, provider.definition.integration_id
+                    )
                     models[observed.name] = observed
                 if not page.has_next_page():
                     break
@@ -229,11 +284,12 @@ class ModelDiscovery:
                     )
                 cursors.add(marker)
                 page = await page.get_next_page()
+        models = await enrich_model_metadata(models, provider.definition, self.settings.data_dir)
         unknown = sum(
             any(
                 getattr(model, field) is None
                 for field in (
-                    "max_input_tokens",
+                    "context_window_tokens",
                     "max_output_tokens",
                     "vision",
                     "tool_calling",

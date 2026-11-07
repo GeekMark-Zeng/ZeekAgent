@@ -121,6 +121,7 @@ export interface Schemas {
   Agent: import("./models/Agent").Agent;
   AgentCreate: import("./models/AgentCreate").AgentCreate;
   AgentPatch: import("./models/AgentPatch").AgentPatch;
+  ModelMetadataSource: import("./models/ModelMetadataSource").ModelMetadataSource;
   DiscoveredModel: import("./models/DiscoveredModel").DiscoveredModel;
   ModelProfile: import("./models/ModelProfile").ModelProfile;
   EmbeddingProfile: import("./models/EmbeddingProfile").EmbeddingProfile;

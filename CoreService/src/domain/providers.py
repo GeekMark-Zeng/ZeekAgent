@@ -634,6 +634,13 @@ class ProviderPage(Page[Provider]):
     pass
 
 
+class ModelMetadataSource(StrictModel):
+    kind: Literal["provider", "sdk"]
+    label: NonemptyString
+    version: str | None = None
+    fields: list[str]
+
+
 class DiscoveredModel(StrictModel):
     kind: Literal["discovered"]
     name: NonemptyString
@@ -641,11 +648,18 @@ class DiscoveredModel(StrictModel):
     created_at: AwareDatetime | None = None
     max_input_tokens: PositiveInt | None = None
     max_output_tokens: PositiveInt | None = None
+    context_window_tokens: PositiveInt | None = None
+    context_window_kind: WindowKind | None = None
     vision: StrictBool | None = None
     tool_calling: StrictBool | None = None
     structured_output: StrictBool | None = None
     reasoning: StrictBool | None = None
+    reasoning_effort_levels: list[ReasoningEffort] | None = None
+    reasoning_effort_default: ReasoningEffort | None = None
     image_media_types: list[str] | None = None
+    input_modalities: list[str] | None = None
+    output_modalities: list[str] | None = None
+    metadata_sources: list[ModelMetadataSource] = Field(default_factory=list)
     capability_source: Literal["discovered"] = "discovered"
     source: Literal["provider"] = "provider"
 

@@ -12,43 +12,12 @@ import { Button, IconButton } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { JobMonitor } from "../shared/JobMonitor";
 import { useModalFocus } from "../shared/use-modal-focus";
-import {
-  emptyModel,
-  replaceProfile,
-  type ModelProfile,
-} from "./model-profiles";
+import { replaceProfile, type ModelProfile } from "./model-profiles";
 import { providerDefinitionIssues } from "./provider-definition";
+import { discoveredProfile } from "./discovered-profile";
 import { ModelDiscoveryList } from "./ModelDiscoveryList";
 import { DiscoveredModelEditor } from "./DiscoveredModelEditor";
 import "./model-discovery.css";
-
-function discoveredProfile(candidate: RecordValue): ModelProfile {
-  const value = { ...emptyModel(), name: text(candidate.name) };
-  for (const key of [
-    "vision",
-    "tool_calling",
-    "structured_output",
-    "reasoning",
-  ] as const)
-    if (typeof candidate[key] === "boolean") value[key] = candidate[key];
-  if (
-    typeof candidate.max_input_tokens === "number" &&
-    candidate.max_input_tokens > 0
-  ) {
-    value.context_window_tokens = candidate.max_input_tokens;
-    value.context_window_kind = "input";
-  }
-  if (
-    typeof candidate.max_output_tokens === "number" &&
-    candidate.max_output_tokens > 0
-  )
-    value.max_output_tokens = candidate.max_output_tokens;
-  if (Array.isArray(candidate.image_media_types))
-    value.image_media_types = candidate.image_media_types.filter(
-      (item): item is string => typeof item === "string",
-    );
-  return value;
-}
 
 export function ModelDiscovery({
   provider,
@@ -233,6 +202,9 @@ export function ModelDiscovery({
                 {drafts ? (
                   <DiscoveredModelEditor
                     models={drafts}
+                    baselines={[...selected].map((name) =>
+                      record(models?.find((model) => model.name === name)),
+                    )}
                     onChange={setDrafts}
                     onSave={() => void save()}
                     onBack={() => {

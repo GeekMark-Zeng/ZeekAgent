@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.102; 363 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.102; 364 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -1515,6 +1515,17 @@ Additional properties: false. Conditional definitions: none.
 | definition | no | `Schemas["AgentDefinition"]` |  |
 | enabled | no | `boolean` |  |
 
+## ModelMetadataSource
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"provider" \| "sdk"` |  |
+| label | yes | `string` | minLength: 1 |
+| version | no | `(string \| null)` | default: null |
+| fields | yes | `Array<string>` |  |
+
 ## DiscoveredModel
 
 Additional properties: false. Conditional definitions: none.
@@ -1527,11 +1538,18 @@ Additional properties: false. Conditional definitions: none.
 | created_at | no | `(string \| null)` | default: null |
 | max_input_tokens | no | `(number \| null)` | default: null |
 | max_output_tokens | no | `(number \| null)` | default: null |
+| context_window_tokens | no | `(number \| null)` | default: null |
+| context_window_kind | no | `("shared" \| "input" \| null)` | default: null |
 | vision | no | `(boolean \| null)` | default: null |
 | tool_calling | no | `(boolean \| null)` | default: null |
 | structured_output | no | `(boolean \| null)` | default: null |
 | reasoning | no | `(boolean \| null)` | default: null |
+| reasoning_effort_levels | no | `(Array<string> \| null)` | default: null |
+| reasoning_effort_default | no | `(string \| null)` | default: null |
 | image_media_types | no | `(Array<string> \| null)` | default: null |
+| input_modalities | no | `(Array<string> \| null)` | default: null |
+| output_modalities | no | `(Array<string> \| null)` | default: null |
+| metadata_sources | no | `Array<Schemas["ModelMetadataSource"]>` |  |
 | capability_source | no | `"discovered"` | default: "discovered" |
 | source | no | `"provider"` | default: "provider" |
 

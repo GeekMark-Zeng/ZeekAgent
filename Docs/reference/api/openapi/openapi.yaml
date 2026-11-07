@@ -572,6 +572,8 @@ components:
       $ref: ./schemas/configuration-1.yaml#/AgentCreate
     AgentPatch:
       $ref: ./schemas/configuration-1.yaml#/AgentPatch
+    ModelMetadataSource:
+      $ref: schemas/configuration-2.yaml#/ModelMetadataSource
     DiscoveredModel:
       $ref: schemas/configuration-2.yaml#/DiscoveredModel
     ModelProfile:

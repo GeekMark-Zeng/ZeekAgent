@@ -5,6 +5,10 @@ reviewed: 2026-11-07
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-07 模型发现初始配置与来源
+
+发现资料优先使用服务商 API 的明确返回，缺失项从当前连接绑定 SDK 的精确模型条目补齐；表单预填容量、能力和已知推理档位，显示 API／SDK 来源及包版本，允许修改或恢复当前项的初始值。SDK 参考资料不冒充官方保证，不套用相似模型、不自动覆盖已有模型，不增加推理请求或更改数据库格式。服务端 33 项、客户端 20 项定向测试及生产构建通过；真实 OpenAI 发现返回 96 项，37 项有 SDK 参考来源，实窗验证预填、手工修改和恢复。见[验收记录](../../verification/studio-client/model-discovery-defaults-2026-11-07.md)。
+
 ## 2026-11-07 模型发现弹窗
 
 移除模型页正文中的发现结果和失效分页箭头，发现入口改为可搜索、多选、按真实日期排序的弹窗。保留服务缓存读取与显式刷新 Job；逐项配置后通过一次带版本校验的请求保存，原模型及凭据引用不丢失。增加服务商详情尚未加载完时的入口保护，重试与恢复边界沿用现有服务接口。

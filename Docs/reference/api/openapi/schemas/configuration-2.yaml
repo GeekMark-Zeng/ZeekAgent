@@ -992,58 +992,130 @@ ModelDiscover:
   type: object
   properties: {}
   additionalProperties: false
+ModelMetadataSource:
+  additionalProperties: false
+  properties:
+    kind:
+      enum:
+      - provider
+      - sdk
+      title: Kind
+      type: string
+    label:
+      minLength: 1
+      title: Label
+      type: string
+    version:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Version
+    fields:
+      items:
+        type: string
+      title: Fields
+      type: array
+  required:
+  - kind
+  - label
+  - fields
+  title: ModelMetadataSource
+  type: object
 DiscoveredModel:
   additionalProperties: false
   properties:
     kind:
       const: discovered
+      title: Kind
       type: string
     name:
       minLength: 1
+      title: Name
       type: string
     display_name:
       anyOf:
       - type: string
       - type: 'null'
       default: null
+      title: Display Name
     created_at:
       anyOf:
-      - type: string
-        format: date-time
+      - format: date-time
+        type: string
       - type: 'null'
       default: null
+      title: Created At
     max_input_tokens:
       anyOf:
       - minimum: 1
         type: integer
       - type: 'null'
       default: null
+      title: Max Input Tokens
     max_output_tokens:
       anyOf:
       - minimum: 1
         type: integer
       - type: 'null'
       default: null
+      title: Max Output Tokens
+    context_window_tokens:
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      default: null
+      title: Context Window Tokens
+    context_window_kind:
+      anyOf:
+      - enum:
+        - shared
+        - input
+        type: string
+      - type: 'null'
+      default: null
+      title: Context Window Kind
     vision:
       anyOf:
       - type: boolean
       - type: 'null'
       default: null
+      title: Vision
     tool_calling:
       anyOf:
       - type: boolean
       - type: 'null'
       default: null
+      title: Tool Calling
     structured_output:
       anyOf:
       - type: boolean
       - type: 'null'
       default: null
+      title: Structured Output
     reasoning:
       anyOf:
       - type: boolean
       - type: 'null'
       default: null
+      title: Reasoning
+    reasoning_effort_levels:
+      anyOf:
+      - items:
+          pattern: ^[a-z][a-z0-9_-]{0,31}$
+          type: string
+        type: array
+      - type: 'null'
+      default: null
+      title: Reasoning Effort Levels
+    reasoning_effort_default:
+      anyOf:
+      - pattern: ^[a-z][a-z0-9_-]{0,31}$
+        type: string
+      - type: 'null'
+      default: null
+      title: Reasoning Effort Default
     image_media_types:
       anyOf:
       - items:
@@ -1051,17 +1123,42 @@ DiscoveredModel:
         type: array
       - type: 'null'
       default: null
+      title: Image Media Types
+    input_modalities:
+      anyOf:
+      - items:
+          type: string
+        type: array
+      - type: 'null'
+      default: null
+      title: Input Modalities
+    output_modalities:
+      anyOf:
+      - items:
+          type: string
+        type: array
+      - type: 'null'
+      default: null
+      title: Output Modalities
+    metadata_sources:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ModelMetadataSource
+      title: Metadata Sources
+      type: array
     capability_source:
       const: discovered
       default: discovered
+      title: Capability Source
       type: string
     source:
       const: provider
       default: provider
+      title: Source
       type: string
   required:
   - kind
   - name
+  title: DiscoveredModel
   type: object
 ContextSource:
   type: object
