@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import runpy
+import time
 
 
 def supervise(mode: str, data_dir: Path, nonce: str, action: str | None, integration: str | None,
@@ -27,8 +28,12 @@ def supervise(mode: str, data_dir: Path, nonce: str, action: str | None, integra
     if mode == "service":
         from filelock import Timeout
         try:
+            checking_at = time.perf_counter()
             namespace = runpy.run_path(str(runtime / "studio_sdk_rebase.py"))
             repaired = namespace["rebase_desktop_sdks"](data_dir)
+            print("STUDIO_STARTUP " + json.dumps({
+                "stage": "sdk_rebase", "elapsed_ms": round((time.perf_counter() - checking_at) * 1000, 2),
+            }), file=sys.stderr, flush=True)
         except Timeout:
             print("STUDIO_CORE_ERROR " + json.dumps({"nonce": nonce, "reason": "data_directory_busy"}), flush=True)
             raise

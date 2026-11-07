@@ -11,7 +11,7 @@ def test_service_health_is_available_before_optional_provider_sdks_are_loaded(tm
 import asyncio, importlib.abc, json, pathlib, sys
 class UnavailableSDK(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        providers = {'openai','anthropic','langchain_openai','langchain_anthropic'}
+        providers = {'openai','anthropic','langchain_openai','langchain_anthropic','langchain_tavily'}
         if fullname.split('.')[0] in providers:
             raise ImportError('Unused provider SDK must load only when requested: '+fullname)
 sys.meta_path.insert(0, UnavailableSDK())

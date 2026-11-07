@@ -9,6 +9,7 @@ from pathlib import Path
 import socket
 import sys
 import threading
+import time
 import re
 from typing import BinaryIO
 
@@ -27,10 +28,18 @@ def parent_control_pipe() -> BinaryIO:
 
 
 async def serve(data_dir: Path, nonce: str, control_pipe: BinaryIO) -> None:
+    started_at = time.perf_counter()
     import uvicorn
     from zeekagent.modules.service.api.app import create_app
     from zeekagent.config import AppSettings
     from zeekagent.modules.storage.api.database_schema import DatabaseFormatError
+
+    def timing(stage: str, since: float) -> None:
+        print("STUDIO_STARTUP " + json.dumps({
+            "stage": stage, "elapsed_ms": round((time.perf_counter() - since) * 1000, 2),
+        }), file=sys.stderr, flush=True)
+
+    timing("imports", started_at)
 
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
@@ -49,9 +58,11 @@ async def serve(data_dir: Path, nonce: str, control_pipe: BinaryIO) -> None:
         @asynccontextmanager
         async def report_startup(application):
             started = False
+            recovery_at = time.perf_counter()
             try:
                 async with original_lifespan(application) as state:
                     started = True
+                    timing("storage_and_recovery", recovery_at)
                     yield state
             except DatabaseFormatError:
                 if not started:

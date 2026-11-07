@@ -41,13 +41,15 @@ app.setPath("sessionData", paths.userData);
 const diagnostic = new DiagnosticLog(paths.diagnosticPath);
 let window: StudioWindow | undefined;
 let host: DesktopHost | undefined;
+let service: ServiceManager | undefined;
 let monitor: ReturnType<typeof startProcessMonitor> | undefined;
 let quitting = false;
 let quitReady = false;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  if (!app.isPackaged && process.channel) process.once("disconnect", () => app.quit());
+  if (!app.isPackaged && process.channel)
+    process.once("disconnect", () => app.quit());
   app.on("second-instance", () => {
     if (quitting) return;
     if (window?.isMinimized()) window.restore();
@@ -68,10 +70,18 @@ else {
       });
     }
     void (async () => {
-      await host?.shutdown();
-      await diagnostic.measure("desktop_shutdown_monitor", () => monitor?.shutdown());
-      await diagnostic.measure("desktop_shutdown_storage", () => window?.studioContents.session.flushStorageData());
-      await diagnostic.measure("desktop_shutdown_renderer", () => window && closeStudioContents(window));
+      if (host) await host.shutdown();
+      else await service?.shutdown();
+      await diagnostic.measure("desktop_shutdown_monitor", () =>
+        monitor?.shutdown(),
+      );
+      await diagnostic.measure("desktop_shutdown_storage", () =>
+        window?.studioContents.session.flushStorageData(),
+      );
+      await diagnostic.measure(
+        "desktop_shutdown_renderer",
+        () => window && closeStudioContents(window),
+      );
       diagnostic.record("desktop_shutdown_completed", {
         elapsed_ms: Math.round((performance.now() - started) * 100) / 100,
       });
@@ -119,6 +129,9 @@ else {
         (event, fields) => diagnostic.record(event, fields),
       );
       await monitor.ready;
+      if (quitting) return;
+      service = new ServiceManager(paths, diagnostic, undefined, debugpy);
+      service.preconnect();
       const browserSession = session.defaultSession;
       browserSession.protocol.handle("studio", (request) =>
         serveResource(join(project, "dist"), request),
@@ -195,7 +208,7 @@ else {
       );
       host = new DesktopHost(
         main,
-        new ServiceManager(paths, diagnostic, undefined, debugpy),
+        service,
         diagnostic,
         development,
         process.env.STUDIO_STATE_IMPORT ||

@@ -17,6 +17,7 @@ export class ServiceManager {
   private serial = Promise.resolve();
   private stop = new AbortController();
   private config?: ConnectionConfig;
+  private prepared?: Promise<ConnectionInfo>;
   constructor(
     readonly paths: ServicePaths,
     private diagnostic: DiagnosticLog,
@@ -24,10 +25,21 @@ export class ServiceManager {
     private debugpy?: string,
   ) {}
 
+  preconnect(): void {
+    if (this.prepared || this.stop.signal.aborted) return;
+    this.prepared = this.connect();
+    // Keep failure on the original promise so the normal renderer connection can
+    // display it. Background preparation must not cause an unhandled rejection.
+    void this.prepared.catch(() => {});
+  }
+
   connect(
     endpoint?: string | null,
     mode?: ConnectionMode | null,
   ): Promise<ConnectionInfo> {
+    const prepared = this.prepared;
+    this.prepared = undefined;
+    if (prepared && endpoint == null && mode == null) return prepared;
     const result = this.serial
       .catch(() => {})
       .then(() => this.configure(endpoint, mode));
@@ -72,7 +84,7 @@ export class ServiceManager {
     if (mode) config.mode = mode;
     if (endpoint != null) config.endpoint = validateEndpoint(endpoint).href;
     validateEndpoint(config.endpoint);
-    if (!this.debugpy || endpoint != null || mode) await this.save(config);
+    if (endpoint != null || mode) await this.save(config);
     this.config = config;
     if (config.mode === "external")
       return {
