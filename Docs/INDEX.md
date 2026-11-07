@@ -87,7 +87,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-05 | 27a0ef923b38 |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
-| [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-11-07 | 3e2a74c5aa7a |
+| [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-11-07 | 18e29e86a191 |
 | [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-11-04 | fe8b3dcea105 |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-11-04 | 0abc4cedb907 |
 

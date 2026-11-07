@@ -230,14 +230,6 @@
   list-style: none;
   cursor: pointer;
 }
-.context-environment > summary::before {
-  content: "›";
-  color: var(--muted);
-  margin-right: 8px;
-}
-.context-environment[open] > summary::before {
-  content: "⌄";
-}
 .context-environment > summary strong {
   flex: 1;
   font-size: calc(12rem / 14);

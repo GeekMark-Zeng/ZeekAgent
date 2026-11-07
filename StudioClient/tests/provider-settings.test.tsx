@@ -82,6 +82,42 @@ function showConfiguredProvider() {
   return context;
 }
 
+it("keeps each model test result inside the model card that started it", async () => {
+  const context = showConfiguredProvider();
+  for (const name of ["first", "second"])
+    context.api.set(
+      "getJob",
+      { path: { job_id: `test-${name}` } },
+      {
+        id: `test-${name}`,
+        kind: "provider_test",
+        status: "succeeded",
+        result: { valid: name === "first", diagnostics: [] },
+      },
+    );
+  bridge.request.mockImplementation(async (_operation, options) => ({
+    status: 202,
+    headers: {},
+    data: { job_id: `test-${options.body.model_ref.split("/").at(-1)}` },
+  }));
+  const first = screen.getByText("first").closest("article")!;
+  const second = screen.getByText("second").closest("article")!;
+  fireEvent.click(
+    within(first).getByRole("button", { name: t("Test this model") }),
+  );
+  await waitFor(() =>
+    expect(within(first).getByText(t("Available"))).toBeTruthy(),
+  );
+  expect(within(second).queryByText(t("Model test"))).toBeNull();
+  fireEvent.click(
+    within(second).getByRole("button", { name: t("Test this model") }),
+  );
+  await waitFor(() =>
+    expect(within(second).getByText(t("Unavailable"))).toBeTruthy(),
+  );
+  expect(within(first).getByText(t("Available"))).toBeTruthy();
+});
+
 it("offers direct edit and delete actions without the provider operation menu or scope shortcut", () => {
   const context = showConfiguredProvider();
   const actions = within(

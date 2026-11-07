@@ -48,7 +48,7 @@ export function ProviderSettings() {
   } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [job, setJob] = useState("");
+  const [modelJobs, setModelJobs] = useState<Record<string, string>>({});
   const previousList = useRef(providers.data);
   useEffect(() => {
     if (previousList.current === providers.data) return;
@@ -67,13 +67,11 @@ export function ProviderSettings() {
   useEffect(() => {
     setSelectedId("");
     setEditor(null);
-    setJob("");
   }, [workspaceId]);
   const select = (id: string) => {
     setSelectedId(id);
     setEditor(null);
     setError("");
-    setJob("");
     setTab("Models");
   };
   const saveModel = async (model: ModelProfile) => {
@@ -103,13 +101,17 @@ export function ProviderSettings() {
     }
   };
   const testModel = async (model: string) => {
+    const modelKey = `${id}/${model}`;
     setBusy(true);
     try {
       const response = await api.mutate("testProvider", {
         path: { provider_id: id },
-        body: { test_kind: "chat", model_ref: `${id}/${model}` },
+        body: { test_kind: "chat", model_ref: modelKey },
       });
-      setJob(text(record(response.data).job_id));
+      setModelJobs((current) => ({
+        ...current,
+        [modelKey]: text(record(response.data).job_id),
+      }));
     } catch (error) {
       notice(error instanceof Error ? error.message : String(error));
     } finally {
@@ -442,6 +444,12 @@ export function ProviderSettings() {
                               >
                                 Test this model
                               </Button>
+                              {modelJobs[`${id}/${text(model.name)}`] && (
+                                <JobMonitor
+                                  key={modelJobs[`${id}/${text(model.name)}`]}
+                                  id={modelJobs[`${id}/${text(model.name)}`]}
+                                />
+                              )}
                             </article>
                           ))}
                         </>
@@ -452,7 +460,6 @@ export function ProviderSettings() {
                         provider={provider}
                       />
                     )}
-                    {job && <JobMonitor key={job} id={job} />}
                   </div>
                 </>
               ) : (

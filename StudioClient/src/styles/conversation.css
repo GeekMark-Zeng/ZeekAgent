@@ -538,6 +538,34 @@ summary {
   align-items: center;
   gap: 7px;
   line-height: 1.6;
+  list-style: none;
+  border-radius: var(--ui-radius);
+}
+summary::marker {
+  content: "";
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: "";
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 0 1px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 120ms ease;
+}
+details[open] > summary::before {
+  transform: rotate(45deg);
+}
+.node-property-group > summary::before {
+  display: none;
+}
+summary:hover {
+  color: var(--text);
 }
 details p {
   padding: 11px 0 0;

@@ -234,12 +234,8 @@
 }
 .settings-disclosure > summary,
 .settings-advanced > summary {
-  display: list-item;
-  list-style: disclosure-closed inside;
-}
-.settings-disclosure[open] > summary,
-.settings-advanced[open] > summary {
-  list-style-type: disclosure-open;
+  display: flex;
+  list-style: none;
 }
 .settings-disclosure-content {
   padding-top: 4px;
@@ -345,18 +341,12 @@
 }
 .model-reference-details summary {
   cursor: pointer;
-  display: list-item;
-  list-style: disclosure-closed inside;
-}
-.model-reference-details[open] summary {
-  list-style-type: disclosure-open;
+  display: flex;
+  list-style: none;
 }
 .provider-create-advanced.settings-section-card > summary {
-  display: list-item;
-  list-style: disclosure-closed inside;
-}
-.provider-create-advanced.settings-section-card[open] > summary {
-  list-style-type: disclosure-open;
+  display: flex;
+  list-style: none;
 }
 .settings-disclosure p,
 .settings-advanced p,

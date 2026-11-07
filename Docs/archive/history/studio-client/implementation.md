@@ -5,6 +5,10 @@ reviewed: 2026-11-07
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-07 设置可操作性与模型测试归属
+
+数值输入移除原生步进箭头；补齐各处原生折叠详情的展开方向提示，并保留已有明确箭头的自定义组件。模型测试 Job 按服务商与模型关联，显示在对应卡片内，多个模型的结果互不覆盖。先复现结果不在模型卡片内，再通过 14 项服务商界面测试；TypeScript 检查通过。
+
 ## 2026-11-07 模型发现初始配置与来源
 
 发现资料优先使用服务商 API 的明确返回，缺失项从当前连接绑定 SDK 的精确模型条目补齐；表单预填容量、能力和已知推理档位，显示 API／SDK 来源及包版本，允许修改或恢复当前项的初始值。SDK 参考资料不冒充官方保证，不套用相似模型、不自动覆盖已有模型，不增加推理请求或更改数据库格式。服务端 33 项、客户端 20 项定向测试及生产构建通过；真实 OpenAI 发现返回 96 项，37 项有 SDK 参考来源，实窗验证预填、手工修改和恢复。见[验收记录](../../verification/studio-client/model-discovery-defaults-2026-11-07.md)。
