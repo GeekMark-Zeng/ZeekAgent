@@ -15,6 +15,9 @@ from anyio import CancelScope
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
 from zeekagent.modules.capabilities.models.internal.integrations.ibm_iam import IbmIAMToken
+from zeekagent.modules.capabilities.models.internal.integrations.provider_network import (
+    provider_transport,
+)
 from zeekagent.modules.contracts.api.credentials import CredentialReader
 from zeekagent.modules.contracts.api.threads import joined_thread
 
@@ -409,10 +412,10 @@ async def provider_clients(
 
     def prepare_http() -> None:
         nonlocal sync_http, async_http
-        effective_transport = transport
+        effective_transport = transport or provider_transport(definition.base_url)
         if max_response_bytes is not None:
             effective_transport = BoundedTransport(
-                effective_transport or httpx2.AsyncHTTPTransport(trust_env=False),
+                effective_transport,
                 max_response_bytes,
             )
         sync_http = httpx2.Client(
