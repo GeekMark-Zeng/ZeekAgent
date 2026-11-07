@@ -3,12 +3,14 @@
 import asyncio
 import json
 import os
+import sys
 import tempfile
 from pathlib import Path
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.installations import InstallationSettings
 from zeekagent.modules.capabilities.files.api.package_installation import require_plain_ancestors
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_bundle import bundled_plan
 from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
     SDKEnvironments,
     SDKRuntimePlan,
@@ -18,9 +20,10 @@ from zeekagent.sdk_catalog import SDK_ADAPTERS
 
 
 class SDKInstaller:
-    def __init__(self, data_dir: Path) -> None:
+    def __init__(self, data_dir: Path, *, bundle_dir: Path | None = None) -> None:
         self.environments = SDKEnvironments(data_dir)
         self.resolver = SDKResolver(data_dir)
+        self.bundle_dir = bundle_dir or Path(sys.base_prefix) / "provider-sdk-bundle"
 
     def inspect(self, integration_id: str) -> SDKRuntimePlan | None:
         if integration_id not in SDK_ADAPTERS:
@@ -48,8 +51,16 @@ class SDKInstaller:
         previous = await asyncio.to_thread(self.inspect, integration_id)
         if previous is not None and not upgrade:
             return previous
-        plan = await self.resolver.resolve(integration_id, limits, proxy=proxy)
-        await self.environments.install(plan, limits, proxy=proxy)
+        plan = (
+            None
+            if upgrade
+            else await asyncio.to_thread(bundled_plan, integration_id, self.bundle_dir)
+        )
+        if plan is None:
+            plan = await self.resolver.resolve(integration_id, limits, proxy=proxy)
+            await self.environments.install(plan, limits, proxy=proxy)
+        else:
+            await self.environments.install(plan, limits, wheelhouse=self.bundle_dir / "wheels")
 
         def publish() -> None:
             directory = self.environments.root / "selected"

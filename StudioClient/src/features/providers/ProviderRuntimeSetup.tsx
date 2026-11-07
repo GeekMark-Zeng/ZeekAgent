@@ -7,7 +7,11 @@ import { useClient } from "../../state/client-context";
 import { text, type RecordValue } from "../../state/records";
 import { Button, Field } from "../../ui";
 import { Localized } from "../../i18n";
-import { canInstallSdk, sdkIntegrations } from "./provider-definition";
+import {
+  canInstallSdk,
+  providerSupport,
+  sdkIntegrations,
+} from "./provider-definition";
 
 export function ProviderRuntimeSetup({
   definition,
@@ -70,8 +74,9 @@ export function ProviderRuntimeSetup({
         ) : serviceConnection?.mode === "managed" ? (
           <>
             <p className="muted small">
-              Download or manually upgrade the SDK. Save the connection to apply
-              the new version. Existing tasks keep their original runtime.
+              {providerSupport[id]?.bundled
+                ? "SDK included with Studio. Manual upgrades download a compatible version; existing tasks keep their original runtime."
+                : "Download or manually upgrade the SDK. Save the connection to apply the new version. Existing tasks keep their original runtime."}
             </p>
             <Field label="Installer proxy environment variable">
               <input

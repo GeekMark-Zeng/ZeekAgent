@@ -31,6 +31,7 @@ export const providerSupport: Record<
     sdkPlatforms: string[];
     sourceBuilds: string[];
     runtimeOptional: boolean;
+    bundled: boolean;
   }
 > = Object.assign(Object.create(null), support);
 export const sdkIntegrations = new Set(

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-31
+reviewed: 2026-11-07
 ---
 
 # Provider、模型与 SDK
@@ -116,7 +116,9 @@ sequenceDiagram
 
 桌面入口只接受登记的 integration ID、`inspect/install/upgrade` 和代理环境变量名。renderer 不能指定包名、版本、索引 URL、Python、脚本、数据目录或凭据。安装器使用 pip 的[公开解析报告](https://pip.pypa.io/en/stable/reference/installation-report/)，仅接受 PyPI 的 HTTPS 制品、完整 SHA-256、实际宿主平台和 Python 3.12；拒绝直接 URL、撤回版本、预发行包和任意源码构建。已有 Watsonx 的显式源码例外继续保持原版本及构建工具哈希锁，不扩大源码执行范围。
 
-首次连接先下载当前兼容 SDK，再保存凭据和 Provider；安装失败或取消不创建连接。同一接入已有安装可以复用，不在应用启动或打开设置时联网升级。全部 83 项接入覆盖这条机制，其中 Apple 仍受 macOS／设备条件限制；Windows 客户端不将平台不支持伪装成可安装。
+Windows 客户端随包提供 15 项常见接入的 SDK：OpenAI、Azure OpenAI、Anthropic、DeepSeek、Google Gemini、Groq、OpenRouter、Qwen、QwQ、Moonshot、Ollama、Mistral、Together、Fireworks 和 xAI。首次连接从本地哈希锁定的 wheel 资源初始化独立环境，无需访问 PyPI；相同依赖在安装包中仅保存一份。它们仍需用户配置相应凭据、服务地址或本地模型服务，SDK 不是模型权重，也不保证账号权限。
+
+其他接入首次连接下载当前兼容 SDK，再保存凭据和 Provider；安装失败或取消不创建连接。同一接入已有安装优先复用，不在应用启动或打开设置时联网升级，也不会预先展开全部 15 个环境。全部 83 项接入覆盖安装机制，其中 Apple 仍受 macOS／设备条件限制；Windows 客户端不将平台不支持伪装成可安装。
 
 「连接 → Provider SDK」提供「检查 SDK」「安装 SDK」及已有引用时的「升级 SDK」。手动升级重新解析当前兼容版本，安装到新摘要目录；通过导入检查后只更新编辑草稿，**保存连接后才应用**。检查不会覆盖已有引用。当前安装版本在结果中显示；后续自动升级尚未实现。
 
@@ -130,6 +132,14 @@ zeekagent provider-runtime install sdk-plan.json --data-dir <actual-data-directo
 ```
 
 然后将返回引用保存到 Provider。原 `resolve` 不带 `--latest` 时继续按历史锁解析；已有锁可继续显式安装用于恢复。代理填写环境变量名，例如 `ALL_PROXY`，不传其值。SDK 安装不等于真实账号或模型调用验收，仍应执行「测试此模型」。数据库保持 current-10，无需清理开发数据。
+
+## 模型请求的系统代理
+
+模型发现、测试、推理和嵌入共用的受控 HTTP 客户端读取用户配置的系统代理，Windows 在没有环境覆盖时读取 Internet Settings；也支持 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY` 及系统绕过列表。只接受 HTTP／HTTPS 代理，回环本地模型始终直连。未配置代理时继续直连，不添加代理、不修改系统网络设置。
+
+代理只改变到已授权服务端点的网络路线。每次请求仍检查端点、路径、模型与当前权限，凭据仍按作用域在派发前解析；TLS 证书校验保持开启，不读取环境中的证书替换项，不跟随跨地址重定向。客户端到本地 CoreService 的回环 HTTP 不使用该代理。实现使用 Python 的[系统代理读取接口](https://docs.python.org/3/library/urllib.request.html#urllib.request.getproxies)和显式 HTTP 传输参数，不直接打开 HTTP 客户端的全部环境信任。
+
+SDK 下载代理与模型请求代理是两条路径：安装入口的代理环境变量只作用于显式联网安装／升级，随包离线初始化不使用网络。发现模型成功表示模型目录可达，实际推理仍需验证账号权限和模型参数组合。
 
 ## 厂商目标与云身份
 

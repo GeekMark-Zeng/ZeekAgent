@@ -41,7 +41,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-01 | 0644858a57be |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
-| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-31 | cdbaa0ede706 |
+| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-07 | 9294de8939da |
 | [Studio 使用指南](guides/studio-client.md) | current | 2026-11-04 | 2eaccdd28b32 |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 9d79088f9b7d |
 
@@ -60,8 +60,8 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-04 | a2824ae7ba77 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-31 | d0377365a77a |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-31 | 97368d146cb0 |
-| [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-07 | 42302e835dca |
-| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-11-07 | ff70915ad457 |
+| [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-07 | 1d63f1df94fb |
+| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-11-07 | 638860dfed49 |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-28 | 4e0de6a37c7a |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-10-31 | be65eb3f28f7 |
 | [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-11-01 | 026d420fe3f1 |
@@ -81,7 +81,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-06 | bd0745a99fb5 |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
-| [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-11-07 | 28514165e544 |
+| [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-11-07 | 0a4edefcfa2b |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-07 | 497ea5a4d5fd |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-05 | 27a0ef923b38 |

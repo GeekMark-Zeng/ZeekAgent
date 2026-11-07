@@ -110,6 +110,11 @@ function setup(id = "chatopenai", managed = true) {
 }
 it("creates a provider without inventing models after installing its SDK", async () => {
   const { context, mutate, definition } = setup();
+  expect(
+    screen.getByText(
+      "SDK included with Studio. First connection prepares it locally without a download.",
+    ),
+  ).toBeTruthy();
   expect(screen.queryByText("Integration requirements")).toBeNull();
   fireEvent.click(
     screen.getByRole("button", { name: "Connect and install SDK" }),

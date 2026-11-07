@@ -27,9 +27,9 @@ reviewed: 2026-11-07
 
 ## 服务启动与按需加载
 
-HTTP 服务启动不导入 OpenAI、Anthropic 及其 LangChain 模型适配器。模型与嵌入在实际调用时通过已有 joined-thread 机制加载和构造；错误分类仅检查已经加载的原生异常类型。数据库格式、启动恢复、资源归属与服务健康就绪检查仍在连接成功之前执行，不提前伪报已连接。
+HTTP 服务启动不导入 OpenAI、Anthropic 及其 LangChain 模型适配器，也不加载尚未使用的 Tavily 搜索 SDK。模型、嵌入和 Tavily 搜索在实际调用时通过已有 joined-thread 机制加载和构造；错误分类仅检查已经加载的原生异常类型。`web_search.py` 保留选择与 Brave 路径，Tavily 适配位于 `web_tavily.py`。数据库格式、启动恢复、资源归属与服务健康就绪检查仍在连接成功之前执行，不提前伪报已连接。
 
-同机空数据目录的三个实际随包服务样本，ready 中位数从 3.92 秒降到 2.74 秒，健康请求完成中位数从 4.23 秒降到 3.22 秒。首次调用仍承担对应 SDK 的冷加载成本，但不阻塞服务事件循环。此测量不代表已有大量恢复任务的数据目录；复现入口是 `StudioClient/tests/helpers/profile-service-startup.ts`。
+首次调用仍承担对应 SDK 的冷加载成本，但不阻塞服务事件循环。启动分段日志区分 `sdk_rebase`、`imports` 与 `storage_and_recovery`；不要把空库、文件系统缓存已热的测试结果等同于用户首次启动。空库复现入口是 `StudioClient/tests/helpers/profile-service-startup.ts`，实际默认数据目录仍需单独测量。
 
 ## 来源、冻结与激活
 
@@ -109,6 +109,12 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 ```
 
 安装结果给出 `sdk_runtime_ref`，必须使用同一服务数据目录并写入需要SDK的Provider定义。validate不下载；install才按完整哈希锁下载依赖和检查导入。仅接入允许目录中的SDK，不接受任意用户导入类。
+
+桌面 `SDKInstaller` 另外支持随包离线初始化：`data/bundled-provider-sdks.json` 选择 15 项常见接入，`sdk_bundle.py` 核对当前发行锁与包内清单身份，`SDKEnvironments.install` 复用原安装、导入探针和原子发布，仅将依赖来源指定为受信 wheel 目录。pip 使用 `--no-index --find-links --require-hashes`，不连包索引；缺失、身份不一致或篡改的资源使初始化失败，不悄悄转为下载。构建脚本 `StudioClient/scripts/prepare-provider-sdks.py` 按完整锁下载、校验并去重，清单在资源全部准备后生成。原 `install`、源码例外与 CLI 哈希锁路径保持兼容。
+
+已选安装优先于随包版本。只有显式 `upgrade` 重新解析线上当前兼容版本，不用新发行包自动替换旧的运行引用。工作任务和检查点继续绑定自己的不可变 SDK 摘要，数据库格式不变。
+
+`provider_network.py` 为受控模型 HTTP 传输解析用户系统 HTTP／HTTPS 代理和绕过项，回环始终直连；只读取路由，不启用 ambient SDK 密钥、环境 TLS 替换或重定向。`provider_clients.py` 在注入凭据前继续执行逐请求目标及权限校验。此改动不影响工具网络策略、SDK worker 环境清理或客户端回环服务连接。
 
 缺少目标平台锁时可在实际目标机器显式 `provider-runtime resolve`生成哈希计划，审阅后安装。锁1.0仅wheel；1.1的源码构建须显式source_builds和完整构建工具锁，不能缺哈希或自动补装未核验工具。代理须显式选择环境引用，代理值不写入计划/命令参数。
 

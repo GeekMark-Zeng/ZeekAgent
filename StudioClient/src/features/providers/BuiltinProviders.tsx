@@ -5,7 +5,11 @@ import { record, text, type RecordValue } from "../../state/records";
 import { Badge, Button, Field, Glyph, IconButton, Tabs } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { builtinPresets } from "./builtin-presets";
-import { canInstallSdk, sdkIntegrations } from "./provider-definition";
+import {
+  canInstallSdk,
+  providerSupport,
+  sdkIntegrations,
+} from "./provider-definition";
 import { initialTargetOptions } from "./provider-options";
 import { openExternal } from "../../bridge/channel-client";
 
@@ -16,7 +20,7 @@ export function BuiltinProviders({
   providers: RecordValue[];
   onConnected: (provider: RecordValue) => void;
 }) {
-  const { openAction, workspaceId, notice } = useClient();
+  const { openAction, workspaceId, notice, serviceConnection } = useClient();
   const catalog = useQuery("listProviderIntegrations");
   const [filter, setFilter] = useState("");
   const [status, setStatus] = useState("Available");
@@ -150,7 +154,10 @@ export function BuiltinProviders({
                     ? "This adapter is not executable in the current CoreService."
                     : sdkIntegrations.has(id)
                       ? canInstallSdk(id)
-                        ? "Downloads the current compatible SDK on first connection."
+                        ? providerSupport[id]?.bundled &&
+                          serviceConnection?.mode === "managed"
+                          ? "SDK included with Studio. No download needed."
+                          : "Downloads the current compatible SDK on first connection."
                         : "Requires a matching platform and installed SDK runtime."
                       : preset
                         ? "Connect, then discover account models or add a model ID."

@@ -3,7 +3,11 @@ import { Field, Glyph } from "../../ui";
 import { record, text, type RecordValue } from "../../state/records";
 import { Localized } from "../../i18n";
 import { ProviderCreateFields } from "./ProviderCreateFields";
-import { canInstallSdk, sdkIntegrations } from "./provider-definition";
+import {
+  canInstallSdk,
+  providerSupport,
+  sdkIntegrations,
+} from "./provider-definition";
 import {
   optionForIntegration,
   supportsModelDiscovery,
@@ -54,7 +58,9 @@ export function BuiltinProviderFields({
           <p className="builtin-sdk-note">
             <Glyph name="download" size={17} />
             {serviceConnection?.mode === "managed"
-              ? "Connecting downloads the current compatible SDK or reuses your installed version. You can cancel setup."
+              ? providerSupport[text(definition.integration_id)]?.bundled
+                ? "SDK included with Studio. First connection prepares it locally without a download."
+                : "Connecting downloads the current compatible SDK or reuses your installed version. You can cancel setup."
               : "For an external service, install its SDK with CoreService CLI and enter the resulting reference in advanced settings."}
           </p>
         )}

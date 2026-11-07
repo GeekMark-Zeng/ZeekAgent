@@ -153,6 +153,7 @@ class SDKEnvironments:
         *,
         output: OutputSink | None = None,
         proxy: str | None = None,
+        wheelhouse: Path | None = None,
     ) -> str:
         plan = SDKRuntimePlan.model_validate(plan.model_dump(mode="json"))
         if plan.system != sys.platform or plan.machine.lower() != platform.machine().lower():
@@ -208,6 +209,7 @@ class SDKEnvironments:
                 proxy=proxy,
                 source_builds=frozenset(plan.source_builds),
                 build_requirements=plan.build_requirements,
+                wheelhouse=wheelhouse,
             )
 
             async def discard(stream: StreamName, data: bytes) -> None:

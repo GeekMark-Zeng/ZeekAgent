@@ -76,6 +76,7 @@ function fingerprint() {
     import.meta.filename,
     join(studio, "scripts/prepare-browser-sdk.mjs"),
     join(studio, "scripts/prepare-node-license.mjs"),
+    join(studio, "scripts/prepare-provider-sdks.py"),
     join(studio, "scripts/generated-directory.mjs"),
   ]) {
     hash.update(file.slice(studio.length)).update(readFileSync(file));
@@ -164,6 +165,12 @@ run(uv, [
   join(wheels, wheel),
 ]);
 cpSync(join(studio, "sidecar/studio_core.py"), join(staging, "studio_core.py"));
+run(python, [
+  "-I",
+  join(studio, "scripts/prepare-provider-sdks.py"),
+  join(staging, "provider-sdk-bundle"),
+  join(build, "provider-wheels"),
+]);
 await prepareBrowserSdk(
   join(core, "src/builtin/browser_sdk"),
   join(staging, "Lib/site-packages/zeekagent/builtin/browser_sdk"),

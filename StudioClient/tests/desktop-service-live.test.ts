@@ -206,7 +206,7 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
     }, 60000);
 
     it.runIf(process.env.STUDIO_INSTALL_SDK === "1")(
-      "installs a current SDK and reuses its verified runtime identity",
+      "installs a bundled SDK and reuses its verified runtime identity",
       async () => {
         const { paths } = await fixture();
         await mkdir(paths.dataDir);

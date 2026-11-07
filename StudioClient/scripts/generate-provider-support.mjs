@@ -6,6 +6,11 @@ const core = resolve(studio, "../CoreService/src/data");
 const catalog = JSON.parse(
   await readFile(resolve(core, "provider_integrations.json"), "utf8"),
 );
+const bundled = new Set(
+  JSON.parse(
+    await readFile(resolve(core, "bundled-provider-sdks.json"), "utf8"),
+  ),
+);
 const support = Object.fromEntries(
   catalog.items.map((item) => [
     item.id,
@@ -20,6 +25,7 @@ const support = Object.fromEntries(
         item.package,
       ),
       sourceBuilds: [],
+      bundled: bundled.has(item.id),
     },
   ]),
 );
@@ -34,7 +40,12 @@ for (const file of (await readdir(resolve(core, "sdk-runtime-locks")))
     throw new Error(
       `SDK lock has no catalog integration: ${plan.integration_id}`,
     );
-  entry.sdkPlatforms.push(`${plan.system}-${plan.machine.toLowerCase()}`);
+  entry.sdkPlatforms = [
+    ...new Set([
+      ...entry.sdkPlatforms,
+      `${plan.system}-${plan.machine.toLowerCase()}`,
+    ]),
+  ];
   entry.sourceBuilds = [
     ...new Set([...entry.sourceBuilds, ...(plan.source_builds || [])]),
   ];

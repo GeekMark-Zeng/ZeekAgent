@@ -23,5 +23,8 @@
   "Upgrade SDK": "\u5347\u7ea7 SDK",
   "SDK installed": "SDK \u5df2\u5b89\u88c5",
   "No SDK installed": "\u5c1a\u672a\u5b89\u88c5 SDK",
-  "List Session Runs": "\u5217\u51fa\u4f1a\u8bdd\u8fd0\u884c"
+  "List Session Runs": "\u5217\u51fa\u4f1a\u8bdd\u8fd0\u884c",
+  "SDK included with Studio. No download needed.": "SDK \u5df2\u968f\u5e94\u7528\u63d0\u4f9b\uff0c\u65e0\u9700\u4e0b\u8f7d\u3002",
+  "SDK included with Studio. First connection prepares it locally without a download.": "SDK \u5df2\u968f\u5e94\u7528\u63d0\u4f9b\u3002\u9996\u6b21\u8fde\u63a5\u5728\u672c\u5730\u521d\u59cb\u5316\uff0c\u65e0\u9700\u4e0b\u8f7d\u3002",
+  "SDK included with Studio. Manual upgrades download a compatible version; existing tasks keep their original runtime.": "SDK \u5df2\u968f\u5e94\u7528\u63d0\u4f9b\u3002\u624b\u52a8\u5347\u7ea7\u4f1a\u4e0b\u8f7d\u517c\u5bb9\u7248\u672c\uff0c\u5df2\u6709\u4efb\u52a1\u4fdd\u7559\u539f\u8fd0\u884c\u73af\u5883\u3002"
 }

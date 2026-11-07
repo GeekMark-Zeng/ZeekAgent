@@ -121,6 +121,7 @@ async def prepare_dependency_environment(
     proxy: str | None = None,
     source_builds: frozenset[str] = frozenset(),
     build_requirements: PluginRequirements | None = None,
+    wheelhouse: Path | None = None,
 ) -> None:
     if bool(source_builds) != (build_requirements is not None):
         raise ValueError("Source builds require an explicit build dependency lock.")
@@ -130,6 +131,14 @@ async def prepare_dependency_environment(
         raise ValueError("Every source build must be listed in the package lock.")
 
     def prepare_root() -> None:
+        if wheelhouse is not None:
+            require_plain_ancestors(wheelhouse)
+            if not wheelhouse.is_dir() or source_builds:
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST,
+                    "Offline installation requires a wheel directory.",
+                    422,
+                )
         require_plain_ancestors(root)
         root.parent.mkdir(parents=True, exist_ok=True)
         resource_path(root.parent, root.name)
@@ -220,8 +229,11 @@ async def prepare_dependency_environment(
                     else []
                 ),
                 "--require-hashes",
-                "--index-url",
-                locked.index_url,
+                *(
+                    ["--no-index", "--find-links", str(wheelhouse)]
+                    if wheelhouse is not None
+                    else ["--index-url", locked.index_url]
+                ),
                 "-r",
                 str(lock),
             ]
