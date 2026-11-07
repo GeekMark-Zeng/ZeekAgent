@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-07
+reviewed: 2026-11-08
 ---
 
 # Current Documentation Catalog
@@ -68,7 +68,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-07 | 0c8552eedced |
 | [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-11-07 | 8f49dbd74b8f |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-31 | bd0e88e6e40e |
-| [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-11-07 | 957c281e1ecc |
+| [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-11-08 | 84f87c12b534 |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 4eb2eb97e123 |
 | [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-31 | b1b6cf1c6e77 |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-11-07 | 77c9e03fda44 |
@@ -90,7 +90,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-11-07 | 4124834d7004 |
 | [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-11-04 | fe8b3dcea105 |
-| [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-11-04 | 0abc4cedb907 |
+| [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-11-08 | 9d1b656c46f6 |
 
 ## overview
 

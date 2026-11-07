@@ -11,6 +11,7 @@ import {
   type RecordValue,
 } from "./records";
 import { JobRegistry } from "./job-registry";
+import { SessionActivityRegistry } from "./session-activity";
 import {
   firstPage,
   resourceUnavailable,
@@ -27,6 +28,21 @@ export interface QueryState {
 const empty: QueryState = { loading: false, loaded: false };
 export class CoreApi {
   readonly jobs = new JobRegistry();
+  readonly sessionActivity = new SessionActivityRegistry();
+  private observeActivity(operation: OperationId, value: unknown) {
+    if (operation === "getRun") this.sessionActivity.observe(record(value));
+    if (operation === "listSessions") {
+      for (const row of records(record(value).items)) {
+        const runId =
+          text(row.active_run_id) ||
+          this.sessionActivity.pendingRun(text(row.id));
+        if (runId && !row.deleted_at)
+          void this.read("getRun", { path: { run_id: runId } }, true).catch(
+            () => {},
+          );
+      }
+    }
+  }
   async observeJobEvent(value: unknown) {
     const row = record(value);
     const id = text(row.job_id);
@@ -165,13 +181,18 @@ export class CoreApi {
     const promise = request(operation, options)
       .then((response) => {
         if (epoch === this.epoch) this.jobs.observe(response.data);
-        if (epoch === this.epoch && revision === (this.revisions.get(key) || 0))
+        if (
+          epoch === this.epoch &&
+          revision === (this.revisions.get(key) || 0)
+        ) {
+          this.observeActivity(operation, response.data);
           this.publish(key, {
             data: response.data,
             response,
             loaded: true,
             loading: false,
           });
+        }
         return response.data;
       })
       .catch((error) => {
@@ -199,6 +220,7 @@ export class CoreApi {
   set(operation: OperationId, options: RequestOptions, data: unknown) {
     const key = this.key(operation, options);
     this.revisions.set(key, (this.revisions.get(key) || 0) + 1);
+    if (operation === "getRun") this.sessionActivity.observe(record(data));
     this.publish(key, {
       data,
       loaded: true,

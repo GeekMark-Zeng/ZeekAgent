@@ -1044,6 +1044,12 @@
       "zeekagent.modules.storage.api.conversation_tables:sessions,workspaces",
       "zeekagent.modules.storage.api.transactions:Database,MutationResult,Transaction"
     ],
+    "modules/service/internal/application/session_blob_cleanup.py": [
+      "sqlalchemy:select",
+      "zeekagent.modules.storage.api.artifact_tables:artifacts",
+      "zeekagent.modules.storage.api.transactions:Transaction",
+      "zeekagent.modules.storage.api.working_copy_tables:file_snapshots"
+    ],
     "modules/service/internal/application/session_purge.py": [
       "sqlalchemy:JSON,delete,select,text,update",
       "zeekagent.modules.storage.api.artifact_tables:artifacts",

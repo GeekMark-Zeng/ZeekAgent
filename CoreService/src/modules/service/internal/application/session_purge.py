@@ -328,34 +328,14 @@ async def prepare_cleanup(service: "ResourceLifecycle", lease: JobLease) -> dict
 
 
 async def purge_session(service: "ResourceLifecycle", lease: JobLease) -> SessionDeleteJobResult:
-    plan = await prepare_cleanup(service, lease)
+    from zeekagent.modules.service.internal.application.session_blob_cleanup import reclaim_blobs
     from zeekagent.modules.service.internal.application.task_cache_cleanup import remove_task_caches
 
-    await remove_task_caches(service, plan.get("task_caches", []))
-    for thread_id in plan["threads"]:
-        await service.saver.adelete_thread(thread_id)
-    async with service.database.transaction() as transaction:
-        roots = await retained_references(transaction)
-        for value in (
-            await transaction.connection.execute(select(artifacts.c.snapshot_json))
-        ).scalars():
-            roots.add(value["digest"])
-        for value in (
-            await transaction.connection.execute(select(file_snapshots.c.snapshot_json))
-        ).scalars():
-            manifest = SnapshotBlob.model_validate(value["manifest"])
-            roots.add(manifest.digest)
-            roots.update(
-                item.digest
-                for item in SnapshotContentStore(service.artifacts.blobs)
-                .read_manifest(manifest)
-                .files
-            )
-        reclaimed = 0
-        for digest in plan["blobs"]:
-            if digest not in roots:
-                service.artifacts.blobs.remove(digest)
-                reclaimed += 1
-        result = SessionDeleteJobResult.model_validate(plan["result"])
-        result.deleted_blobs = reclaimed
-        return result
+    async with service.database.maintenance.reclaim_when_idle():
+        plan = await prepare_cleanup(service, lease)
+        await remove_task_caches(service, plan.get("task_caches", []))
+        for thread_id in plan["threads"]:
+            await service.saver.adelete_thread(thread_id)
+    result = SessionDeleteJobResult.model_validate(plan["result"])
+    result.deleted_blobs = await reclaim_blobs(service, plan["blobs"])
+    return result

@@ -47,6 +47,7 @@ export function Composer({
   onWorkspaceSelected,
   onSessionCreated,
   onPendingInput,
+  onInputAccepted,
   onSteeringAccepted,
   toolbarTarget,
   status,
@@ -59,6 +60,7 @@ export function Composer({
   onWorkspaceSelected?: (id: string) => void;
   onSessionCreated?: (session: RecordValue) => void;
   onPendingInput?: (input: RecordValue | null) => void;
+  onInputAccepted?: (receipt: RecordValue) => void;
   onSteeringAccepted?: (input: RecordValue) => void;
   toolbarTarget?: HTMLElement | null;
   status?: ReactNode;
@@ -278,9 +280,9 @@ export function Composer({
         return;
       }
       const input = messageInput;
+      onPendingInput?.(input);
       if (wasDraft) {
         setCreationStarted(true);
-        onPendingInput?.(input);
         let creation = creations.get(storageKey);
         if (!creation) {
           creation = new DraftSessionCreation();
@@ -302,6 +304,7 @@ export function Composer({
         skillDrafts.delete(storageKey);
         creations.delete(storageKey);
         if (alive.current) {
+          onInputAccepted?.(started);
           setDraft("");
           setSelectedSkills([]);
           setAttachments([]);
@@ -360,6 +363,7 @@ export function Composer({
       skillDrafts.delete(storageKey);
       creations.delete(storageKey);
       if (alive.current) {
+        onInputAccepted?.(accepted);
         if (
           steering &&
           accepted.id &&
@@ -413,7 +417,7 @@ export function Composer({
       }
     } finally {
       pending.current = false;
-      if (wasDraft && alive.current) onPendingInput?.(null);
+      if (alive.current) onPendingInput?.(null);
       if (alive.current) setSending(false);
     }
   };

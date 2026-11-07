@@ -325,5 +325,8 @@
   "Browse files within the current workspace": "\u6d4f\u89c8\u5f53\u524d\u5de5\u4f5c\u533a\u6587\u4ef6",
   "Workspace Preview": "\u5de5\u4f5c\u533a\u6587\u4ef6\u9884\u89c8",
   "Workspace Preview Entry": "\u5de5\u4f5c\u533a\u6587\u4ef6\u9879",
-  "Get Workspace Preview": "\u83b7\u53d6\u5de5\u4f5c\u533a\u6587\u4ef6\u9884\u89c8"
+  "Get Workspace Preview": "\u83b7\u53d6\u5de5\u4f5c\u533a\u6587\u4ef6\u9884\u89c8",
+  "Completed, unread": "\u5df2\u5b8c\u6210\uff0c\u672a\u8bfb",
+  "Submitting message": "\u6b63\u5728\u53d1\u9001\u6d88\u606f",
+  "Message accepted": "\u6d88\u606f\u5df2\u63a5\u6536"
 }

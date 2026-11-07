@@ -18,6 +18,7 @@ import { Composer } from "./Composer";
 import { ConversationTranscript } from "./ConversationTranscript";
 import { ConversationViewport } from "./ConversationViewport";
 import { PendingConversation } from "./PendingConversation";
+import { usePendingMessages } from "./use-pending-messages";
 import { ApprovalCard, QuestionCard } from "./PendingDecisions";
 import { ContextPanel } from "./ContextPanel";
 import { ChangesPanel } from "../changes/ChangesPanel";
@@ -153,7 +154,6 @@ function SessionConversation({
     workspace_id: workspaceId || null,
     execution_mode: "trusted_local",
   }));
-  const [pendingInput, setPendingInput] = useState<RecordValue | null>(null);
   const [acceptedSteering, setAcceptedSteering] = useState<RecordValue[]>([]);
   const [viewingAgent, setViewingAgent] = useState("");
   const selectView = useRef<((id: string) => void) | null>(null);
@@ -211,6 +211,7 @@ function SessionConversation({
     [view.loaded, view.messages, messages.rows, view.questions, inputs, run],
   );
   const developmentId = text(run.development_id);
+  const pendingMessages = usePendingMessages(history);
   const tasks = useQuery(
     "listAgentTasks",
     {
@@ -400,9 +401,7 @@ function SessionConversation({
                   >
                     {() => (
                       <>
-                        {!selectedSessionId && pendingInput ? (
-                          <PendingConversation input={pendingInput} />
-                        ) : historyLoading ? (
+                        {historyLoading && !pendingMessages.messages.length ? (
                           <ConversationLoading
                             error={
                               runLookupError ||
@@ -419,7 +418,8 @@ function SessionConversation({
                               }
                             }}
                           />
-                        ) : !history.length ? (
+                        ) : !history.length &&
+                          !pendingMessages.messages.length ? (
                           <div className="welcome">
                             <Glyph name="logo" size={42} />
                             <h1>What are we building?</h1>
@@ -470,6 +470,16 @@ function SessionConversation({
                             }}
                           />
                         )}
+                        {!viewingAgent &&
+                          pendingMessages.messages.map((message) => (
+                            <PendingConversation
+                              key={message.id}
+                              input={message.input}
+                              first={!selectedSessionId}
+                              accepted={!!message.receipt}
+                              createdAt={message.createdAt}
+                            />
+                          ))}
                         <div hidden={!!viewingAgent}>
                           <WorkingCopyNotice
                             copyId={copyId}
@@ -514,7 +524,8 @@ function SessionConversation({
                         onRun={setRunId}
                         draftKey={draftKey}
                         onSessionCreated={onSessionCreated}
-                        onPendingInput={setPendingInput}
+                        onPendingInput={pendingMessages.start}
+                        onInputAccepted={pendingMessages.accept}
                         onSteeringAccepted={(input) =>
                           setAcceptedSteering((previous) =>
                             mergeRunInputs(

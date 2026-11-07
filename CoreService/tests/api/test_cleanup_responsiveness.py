@@ -1,18 +1,105 @@
 """Session reclamation stays observable and bounds work across streamed message versions."""
 
 import asyncio
+import threading
+import time
 
 from sqlalchemy import event, func, insert, select, text, update
 
 from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
+from tests.api.test_artifacts import upload
+from tests.api.test_change_views import register
 from tests.api.test_forks import record
 from tests.api.test_resource_lifecycle import finish_delete, remove, seed
+from tests.api.test_working_copies import create_session, finish_copy
+from zeekagent.modules.storage.api.file_snapshots import SnapshotContentStore
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     message_versions,
     messages,
 )
 from zeekagent.modules.storage.internal.persistence.search import search_tokens
+
+
+async def test_waiting_cleanup_does_not_hold_up_unrelated_workspace_deletion(app, client, tmp_path):
+    identifier = await register(client, tmp_path)
+    session = await seed(client)
+    await remove(client, session["id"])
+    cleanup = None
+    try:
+        async with app.state.connections.business.maintenance.use():
+            cleanup = asyncio.create_task(finish_delete(app))
+            await asyncio.sleep(0.05)
+            assert not cleanup.done()
+            response = await asyncio.wait_for(
+                client.delete(
+                    f"/api/v1/workspaces/{identifier}",
+                    headers={"If-Match": '"1"', "Idempotency-Key": "unrelated-delete"},
+                ),
+                1,
+            )
+            assert response.status_code == 204, response.text
+    finally:
+        if cleanup is not None:
+            assert (await asyncio.wait_for(cleanup, 5)).status == "succeeded"
+
+
+async def test_slow_manifest_scan_allows_writes_and_rechecks_new_shared_blob_references(
+    app, client, tmp_path, monkeypatch
+):
+    root = tmp_path / "survivor"
+    root.mkdir()
+    (root / "keep.txt").write_text("Keep the project", encoding="utf-8")
+    survivor, _ = await create_session(client, root)
+    await finish_copy(app)
+    removed = await seed(client, "removed")
+    original = (
+        await upload(
+            client,
+            data=b"Shared bytes",
+            media="text/plain",
+            key="original",
+            session_id=removed["id"],
+        )
+    ).json()
+    await remove(client, removed["id"])
+    started = threading.Event()
+    release = threading.Event()
+    started_at = []
+    read = SnapshotContentStore.read_manifest
+
+    def slow_read(store, reference):
+        if not started.is_set():
+            started_at.append(time.monotonic())
+            started.set()
+            release.wait(3)
+        return read(store, reference)
+
+    monkeypatch.setattr(SnapshotContentStore, "read_manifest", slow_read)
+    cleanup = asyncio.create_task(finish_delete(app))
+    try:
+        assert await asyncio.to_thread(started.wait, 5)
+        shared = await asyncio.wait_for(
+            upload(
+                client,
+                data=b"Shared bytes",
+                media="text/plain",
+                key="shared",
+                session_id=survivor.json()["id"],
+            ),
+            1,
+        )
+        assert time.monotonic() - started_at[0] < 1
+        assert shared.status_code == 201, shared.text
+        release.set()
+        result = await asyncio.wait_for(cleanup, 5)
+        assert result.status == "succeeded" and result.result.deleted_blobs == 0
+        assert (await client.get(original["content_url"])).status_code == 404
+        assert (await client.get(shared.json()["content_url"])).content == b"Shared bytes"
+        assert (root / "keep.txt").read_text(encoding="utf-8") == "Keep the project"
+    finally:
+        release.set()
+        await asyncio.gather(cleanup, return_exceptions=True)
 
 
 async def test_cleanup_status_and_health_remain_readable_during_reclamation(app, client):

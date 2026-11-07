@@ -40,6 +40,21 @@ class MaintenanceGate:
                     self.condition.notify_all()
 
     @asynccontextmanager
+    async def reclaim_when_idle(self) -> AsyncIterator[None]:
+        """Wait for idle without placing background cleanup ahead of new user work."""
+        async with self.condition:
+            await self.condition.wait_for(
+                lambda: not self.writer and not self.readers and not self.waiters
+            )
+            self.writer = True
+        try:
+            yield
+        finally:
+            async with self.condition:
+                self.writer = False
+                self.condition.notify_all()
+
+    @asynccontextmanager
     async def reclaim(self) -> AsyncIterator[None]:
         async with self.condition:
             self.waiters += 1

@@ -78,6 +78,7 @@ export class EventRefresh {
   private timer: ReturnType<typeof setTimeout> | undefined;
   constructor(private readonly api: CoreApi) {}
   accept(event: ServiceEvent) {
+    this.api.sessionActivity.accept(event);
     if (event.type.endsWith(".delta")) return;
     if (event.type === "files.changed") {
       if (event.session_id) this.changedSessions.add(event.session_id);

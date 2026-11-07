@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-11-07
+reviewed: 2026-11-08
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-08 会话状态、即时发送与删除阻塞
+
+会话侧栏使用真实运行状态显示转圈，后台完成显示持久化未读圆点，查看后消除，并拒绝旧版本／代次覆盖。已有会话发送与首条消息一样先显示待提交气泡，服务接受后按身份与正式历史合并，超时仍复用原请求。修复文件树 SSE 长连接持有维护读锁，导致后台清理及后续写请求无限等待的问题；进一步将清单标记移出长独占区，回收前复核数据库版本。原删除准入、共享历史、项目文件与恢复保障保留。后端 34 项、前端 110 项定向测试及重建通过，真实客户端验证气泡、转圈、未读及已读，并观察原卡住的清理任务成功恢复。见[验收记录](../../verification/studio-client/session-responsiveness-2026-11-08.md)。
 
 ## 2026-11-07 用户／工作区设置分层
 

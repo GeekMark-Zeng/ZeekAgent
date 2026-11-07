@@ -23,7 +23,15 @@ class LifecycleGateMiddleware:
                 and str(scope.get("path", "")).startswith("/api/v1/browser-hosts/")
                 and str(scope.get("path", "")).endswith("/events")
             )
+            or (
+                scope.get("method") == "GET"
+                and str(scope.get("path", "")).startswith("/api/v1/workspaces/")
+                and len(str(scope.get("path", "")).split("/")) == 6
+                and str(scope.get("path", "")).endswith("/file-events")
+            )
         ):
+            # File observers only publish invalidations and recheck workspace visibility.
+            # Holding a reader for their lifetime would starve reclamation and new writes.
             await self.app(scope, receive, send)
             return
         path = scope.get("path", "").rstrip("/")

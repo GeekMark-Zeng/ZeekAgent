@@ -157,8 +157,7 @@ class ResourceLifecycle:
     async def execute(self, lease: JobLease) -> JobResult:
         from zeekagent.modules.service.internal.application.session_purge import purge_session
 
-        async with self.database.maintenance.reclaim():
-            return await purge_session(self, lease)
+        return await purge_session(self, lease)
 
     async def publish(self, transaction: Transaction, lease: JobLease, result: JobResult) -> None:
         assert isinstance(result, SessionDeleteJobResult)

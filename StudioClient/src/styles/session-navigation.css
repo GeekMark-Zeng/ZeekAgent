@@ -194,3 +194,26 @@
     transition: none;
   }
 }
+.session-running,
+.session-unread {
+  flex: none;
+  margin-left: auto;
+  border-radius: 50%;
+}
+.session-running {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--muted);
+  border-top-color: var(--blue);
+  animation: session-running-spin 850ms linear infinite;
+}
+.session-unread {
+  width: 9px;
+  height: 9px;
+  background: var(--blue);
+}
+@keyframes session-running-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

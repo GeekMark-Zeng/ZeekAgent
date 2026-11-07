@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { EventRefresh } from "../src/state/event-refresh";
-import type { CoreApi } from "../src/state/api";
+import { CoreApi } from "../src/state/api";
 import type { ServiceEvent } from "../src/bridge/protocol";
 afterEach(() => vi.useRealTimers());
 function event(type: string, payload: Record<string, unknown>): ServiceEvent {
@@ -18,8 +18,9 @@ it.each(["run.finished", "recovery.required"])(
   "refreshes child outcomes when the parent reports %s",
   (type) => {
     vi.useFakeTimers();
-    const refresh = vi.fn();
-    const queue = new EventRefresh({ refresh } as unknown as CoreApi);
+    const api = new CoreApi();
+    const refresh = vi.spyOn(api, "refresh");
+    const queue = new EventRefresh(api);
     queue.accept(event(type, {}));
     vi.advanceTimersByTime(250);
     const operations = refresh.mock.calls.map(([operation]) => operation);
@@ -30,8 +31,9 @@ it.each(["run.finished", "recovery.required"])(
 );
 it("refreshes task state and delivery receipts when a background subagent changes", () => {
   vi.useFakeTimers();
-  const refresh = vi.fn();
-  const queue = new EventRefresh({ refresh } as unknown as CoreApi);
+  const api = new CoreApi();
+  const refresh = vi.spyOn(api, "refresh");
+  const queue = new EventRefresh(api);
   queue.accept(event("subagent.event", { status: "message_delivered" }));
   vi.advanceTimersByTime(250);
   expect(refresh.mock.calls.map(([operation]) => operation)).toContain(
@@ -44,8 +46,9 @@ it("refreshes task state and delivery receipts when a background subagent change
 });
 it("refreshes a waiting parent even when its public status remains running", () => {
   vi.useFakeTimers();
-  const refresh = vi.fn();
-  const queue = new EventRefresh({ refresh } as unknown as CoreApi);
+  const api = new CoreApi();
+  const refresh = vi.spyOn(api, "refresh");
+  const queue = new EventRefresh(api);
   queue.accept(
     event("run.status", { status: "running", awaiting_children: false }),
   );

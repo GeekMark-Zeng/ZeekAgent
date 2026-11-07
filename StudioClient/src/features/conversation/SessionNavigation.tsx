@@ -13,6 +13,7 @@ import {
 import { Button, Glyph, IconButton } from "../../ui";
 import { LoadMore } from "../shared/LoadMore";
 import { WorkspaceSessionGroup } from "./WorkspaceSessionGroup";
+import { SessionActivityIndicator } from "./SessionActivityIndicator";
 import { useSessionWorkspaces } from "./use-session-workspaces";
 import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
 import { workspacePreferenceScope } from "../workspaces/workspace-preference-scope";
@@ -146,15 +147,7 @@ export function SessionNavigation({
                   <span className="session-copy">
                     <strong>{nameOf(row)}</strong>
                   </span>
-                  {!!row.active_run_id && (
-                    <Localized>
-                      <span
-                        className="status-dot"
-                        aria-label="Unfinished task"
-                        data-tooltip="Unfinished task"
-                      />
-                    </Localized>
-                  )}
+                  <SessionActivityIndicator id={text(row.id)} />
                 </button>
                 {!projects.get(id)?.archived && (
                   <IconButton

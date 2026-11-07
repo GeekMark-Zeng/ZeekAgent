@@ -23,6 +23,9 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const api = useMemo(() => new CoreApi(), []);
   const [page, setPage] = useState<Page>("sessions");
   const [selectedSessionId, selectSession] = useState("");
+  useEffect(() => {
+    api.sessionActivity.view(page === "sessions" ? selectedSessionId : "");
+  }, [api, page, selectedSessionId]);
   const [workspaceId, selectWorkspace] = useState("");
   const [draftKey, setDraftKey] = useState(() => crypto.randomUUID());
   const [endpoint, setEndpoint] = useState("http://127.0.0.1:8765/");
@@ -74,6 +77,11 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         api.jobs.useConnection(
           configured.mode === "managed"
             ? `studio:managed:${configured.data_dir}`
+            : configured.endpoint,
+        );
+        api.sessionActivity.useConnection(
+          configured.mode === "managed"
+            ? `managed:${configured.data_dir}`
             : configured.endpoint,
         );
         await api.read("getHealth");
