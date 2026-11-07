@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-01
+reviewed: 2026-11-07
 ---
 
 # ZeekAgent CoreService
@@ -11,7 +11,7 @@ Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户 Agent 核心服�
 
 当前包版本为 **0.1.0rc2**；维护中的 API 契约为 **1.0.0-rc.102**，操作和模型以[当前机器契约](../reference/api/openapi/openapi.json)为准。支持会话、通用工作 Agent、工作流、权限审批、工作区变更快照、记忆、MCP、导出和恢复。执行规则见[唯一执行体系](../design/architecture/agent-execution.md)，候选包的原始验收见[历史发布记录](../archive/history/releases/core-service/rc2.md)。
 
-应用尚未正式发布，仅支持数据库格式 `current-10`，没有旧格式升级链。格式不匹配时拒绝启动，不自动转换或删除文件；需要全新环境时明确选择空数据目录。过去的清理操作见[历史清理说明](../archive/history/core-service/features/pre-release-cleanup.md)。
+当前运行时使用数据库格式 `current-11`。服务不会静默转换或删除旧库；停止服务后可通过 `zeekagent database --data-dir PATH compact` 将同一框架版本的 `current-10` 无损迁移并压实，也可压实现有 `current-11`。其他旧格式仍拒绝启动。这项维护保留全部检查点和业务记录，并保留原库回退文件，详见[检查点存储](../implementation/core-service/checkpoint-storage.md)。过去的清理操作见[历史清理说明](../archive/history/core-service/features/pre-release-cleanup.md)，不构成当前清理数据的授权。
 
 ## 文档
 

@@ -1,13 +1,13 @@
 ---
 status: current
-reviewed: 2026-10-31
+reviewed: 2026-11-07
 ---
 
 # 自动任务归属与极低置信度确认
 
 普通发送由系统判断是否继续已有开发目标，用户不需要为每条消息选择任务方向。只有关系判断的置信度 **低于 0.20** 才显示确认区；0.20 及以上按最有依据的结果处理。这个数值是产品交互阈值，不是经过统计校准的正确率，也不是文件授权或验收标准。
 
-本规则由 [agent/application/development_routing.py](../../../CoreService/src/modules/agent/internal/application/development_routing.py) 和 [storage/persistence/development_repository.py](../../../CoreService/src/modules/storage/internal/persistence/development_repository.py) 实现，共用原有结构化模型调用、开发目标、执行 epoch 和事务准入。没有新增分类 Agent、模式、数据库表或额外的复核模型调用，数据格式继续为 current-10。
+本规则由 [agent/application/development_routing.py](../../../CoreService/src/modules/agent/internal/application/development_routing.py) 和 [storage/persistence/development_repository.py](../../../CoreService/src/modules/storage/internal/persistence/development_repository.py) 实现，共用原有结构化模型调用、开发目标、执行 epoch 和事务准入。没有新增分类 Agent、模式、数据库表或额外的复核模型调用，数据格式继续为 current-11。
 
 ## 判断与准入流程
 

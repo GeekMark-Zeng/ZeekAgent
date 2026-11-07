@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-03
+reviewed: 2026-11-07
 ---
 
 # 按证据与风险选择验证执行者
@@ -147,4 +147,4 @@ Workflow 共享相同机制，但来源查询严格绑定当前节点的 `execut
 | [agent/runtime/snapshot_scopes.py](../../../CoreService/src/modules/agent/internal/runtime/snapshot_scopes.py) | 精确文件与完整目录的不可变输入投影，供回执、恢复及条目复用共用 |
 | [agent/runtime/zeek_agent.py](../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py) | 同一交付门禁后发布保存答复或生成最终答复 |
 
-以上 `runtime/` 均位于 `CoreService/src/modules/agent/internal/`；对外继续使用完整 Agent 的公开接口。未改变 HTTP/SSE 或数据库 current-10 格式，不需清理开发数据库。
+以上 `runtime/` 均位于 `CoreService/src/modules/agent/internal/`；对外继续使用完整 Agent 的公开接口。未改变 HTTP/SSE 或数据库 current-11 格式，不需清理开发数据库。

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-30
+reviewed: 2026-11-07
 ---
 
 # ZeekAgent 唯一执行体系：设计与安全边界
@@ -116,7 +116,7 @@ flowchart TD
 
 ## 数据和文档边界
 
-数据库采用 `current-10`，格式由源码定义。旧数据库或不兼容图的检查点不能直接交给新版本运行，服务不自动转换或删除数据。显式初始化和恢复范围见[存储与恢复](../../implementation/core-service/storage-and-recovery.md)，不会回滚或删除工作区项目文件。
+数据库采用 `current-11`，格式由源码定义。旧数据库或不兼容图的检查点不能直接交给新版本运行，服务不自动转换或删除数据。显式初始化和恢复范围见[存储与恢复](../../implementation/core-service/storage-and-recovery.md)，不会回滚或删除工作区项目文件。
 
 旧设计和阶段报告集中归档，当前设计、实现与机器契约持续维护。历史耗时、模型调用和 Token 数据只代表当时场景，不代表当前版本或所有服务商已经通过性能验收。
 

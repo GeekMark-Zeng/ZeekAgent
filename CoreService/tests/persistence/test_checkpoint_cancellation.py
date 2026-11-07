@@ -21,6 +21,7 @@ async def test_cancelled_checkpoint_commit_releases_database_writer(
         entered, release = asyncio.Event(), asyncio.Event()
         original = saver.conn.commit
         checkpoint = empty_checkpoint()
+        checkpoint["channel_values"] = {"source": "preserved checkpoint bytes" * 1000}
         config = {"configurable": {"thread_id": "cancellation", "checkpoint_ns": ""}}
         metadata = {"source": "input", "step": -1, "parents": {}}
         if operation != "checkpoint":
@@ -35,7 +36,7 @@ async def test_cancelled_checkpoint_commit_releases_database_writer(
         task = asyncio.create_task(
             saver.aput(config, checkpoint, metadata, {})
             if operation == "checkpoint"
-            else saver.aput_writes(config, [("result", "saved")], "task")
+            else saver.aput_writes(config, [("result", "saved" * 1000)], "task")
             if operation == "writes"
             else saver.adelete_thread("cancellation")
         )
@@ -55,7 +56,7 @@ async def test_cancelled_checkpoint_commit_releases_database_writer(
         else:
             assert saved.checkpoint["id"] == checkpoint["id"]
             if operation == "writes":
-                assert saved.pending_writes == [("task", "result", "saved")]
+                assert saved.pending_writes == [("task", "result", "saved" * 1000)]
     finally:
         await connections.close()
 
@@ -72,9 +73,11 @@ async def test_failed_native_commit_rolls_back_before_next_writer(tmp_path, monk
 
         monkeypatch.setattr(saver.conn, "commit", failed_commit)
         config = {"configurable": {"thread_id": "failed", "checkpoint_ns": ""}}
+        checkpoint = empty_checkpoint()
+        checkpoint["channel_values"] = {"source": "not committed" * 1000}
         with pytest.raises(OSError, match="Commit unavailable"):
             await saver.aput(
-                config, empty_checkpoint(), {"source": "input", "step": -1, "parents": {}}, {}
+                config, checkpoint, {"source": "input", "step": -1, "parents": {}}, {}
             )
         monkeypatch.setattr(saver.conn, "commit", original)
         async with connections.business.transaction() as transaction:

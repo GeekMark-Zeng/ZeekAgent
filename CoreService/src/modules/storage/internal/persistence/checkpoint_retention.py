@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import CheckpointRef
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.modules.storage.internal.persistence.checkpoint_payloads import collection_statements
 from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
 SUPPORTED_SQLITE_SAVER = "3.1.1"
@@ -80,6 +81,12 @@ async def remove_checkpoints(
         "DELETE FROM checkpoints WHERE thread_id = ? AND checkpoint_ns = ? AND checkpoint_id = ?",
         parameters,
     )
+
+
+async def collect_checkpoint_payloads(connection: AsyncConnection) -> None:
+    """Reclaim only unreferenced data, in bounded maintenance batches."""
+    for statement in collection_statements():
+        await connection.exec_driver_sql(statement)
 
 
 async def pin_task_checkpoint(

@@ -61,7 +61,7 @@ from zeekagent.modules.storage.internal.persistence import (
 )
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-10"
+SCHEMA_REVISION = "current-11"
 schema_version = Table(
     "zeek_schema_version",
     metadata,
@@ -80,7 +80,9 @@ def framework_versions() -> dict[str, str]:
     }
 
 
-def require_current_database(database: Path, *, immutable: bool = False) -> None:
+def require_current_database(
+    database: Path, *, immutable: bool = False, allow_compaction_source: bool = False
+) -> None:
     if not database.exists() or database.stat().st_size == 0:
         return
     query = "?mode=ro&immutable=1" if immutable else "?mode=ro"
@@ -96,10 +98,21 @@ def require_current_database(database: Path, *, immutable: bool = False) -> None
             if "zeek_schema_version" in tables
             else None
         )
-        if revision != (SCHEMA_REVISION,):
+        accepted = (
+            {(SCHEMA_REVISION,), ("current-10",)}
+            if allow_compaction_source
+            else {(SCHEMA_REVISION,)}
+        )
+        if revision not in accepted:
+            if revision != ("current-10",):
+                raise DatabaseFormatError(
+                    "This service requires a fresh data directory or its current database format. "
+                    "The existing database was left unchanged. Select a compatible data directory."
+                )
             raise DatabaseFormatError(
-                "This service requires a fresh data directory or its current database format. "
-                "The existing database was left unchanged. Select a new development profile."
+                "The database format does not match this service. Stop the service and use "
+                "'database compact' to migrate current-10 losslessly, or select a compatible "
+                "data directory. The existing database was left unchanged."
             )
         stored = connection.execute(
             "SELECT value_json FROM zeek_service_meta WHERE key = ?", ("framework_versions",)

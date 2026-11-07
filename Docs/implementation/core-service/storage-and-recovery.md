@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-06
+reviewed: 2026-11-07
 ---
 
 # 当前存储、缓存与恢复边界
@@ -11,7 +11,7 @@ CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store
 
 业务短查询通过 16 个连接的有界异步池复用 SQLite 连接，等待超过 15 秒返回明确容量错误；连接归还先 rollback，异常游标持有时的最终关闭回滚仍保留。原生 Saver／Store 独立连接、业务与检查点共享写锁、BEGIN 重试及不重放事务正文规则不变。连接池不等于允许多条业务写事务无序并行，容量和验证方法见[并发验收](../../verification/concurrency.md)。
 
-当前数据库格式为 `current-10`，来源是 [storage/persistence/database_schema.py](../../../CoreService/src/modules/storage/internal/persistence/database_schema.py)。不匹配的旧格式会拒绝启动，没有静默升级、自动清空或旧图兼容执行。正常客户端使用默认数据目录，独立服务使用显式目录或 `~/.zeek`；详细路径见[开发指南](../../guides/studio-development.md)和[服务指南](../../guides/core-service.md)。
+当前数据库格式为 `current-11`，来源是 [storage/persistence/database_schema.py](../../../CoreService/src/modules/storage/internal/persistence/database_schema.py)。不匹配的旧格式会拒绝启动，没有静默升级、自动清空或旧图兼容执行。唯一显式迁移入口是离线 `database compact`：同一框架版本的 `current-10` 可以无损转换检查点存储，不改图和任务身份。正常客户端使用默认数据目录，独立服务使用显式目录或 `~/.zeek`；详细路径见[开发指南](../../guides/studio-development.md)和[服务指南](../../guides/core-service.md)。
 
 开发库初始化、删除凭据及恢复备份是不同维护操作。历史用户授权只属于当次操作，不能从旧文档推导当前仍允许清理数据。项目文件、外部服务与系统凭据状态不能由数据库快照自动回滚。
 
@@ -21,6 +21,8 @@ CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store
 
 恢复沿用原生检查点和已保存工具回执，保留权限、任务合同、文件归属及冻结输入。已完成操作不会重放；运行中、已失败、被取消和结果未知分别处理。恢复前需核对现有配置、文件与外部效果，不能因为检查点存在就跳过这些条件。
 
+原生检查点和 pending writes 的较大序列化负载使用库内内容寻址块去重，并做无损压缩。重复图片、源码和上下文只保存共享字节；读取时在同一个 SQLite 读快照内完整还原并验证摘要，然后才交给原有序列化器。不会缩图、截断上下文或减少模型输入。原有检查点保留数量、固定引用、分叉和暂停任务保护不变；维护只回收引用计数为零的负载与数据块。具体表、事务和验证边界见[检查点存储与无损压实](checkpoint-storage.md)。
+
 ## 缓存与持久引用
 
 `task-workspaces/<task_id>` 是可重建候选缓存。回收器核对任务状态、占用、发布回执、恢复字节、路径与链接安全后清理；活动或结果未知的目录保留。持久快照和仍被引用产物不适用候选软容量淘汰，具体规则见[缓存保留](task-cache-retention.md)。
@@ -29,7 +31,7 @@ CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store
 
 ## 显式离线维护
 
-先停止服务，再使用 `zeekagent database --data-dir PATH` 的 `backup`、`validate`、`restore`、`status`、`activate`、`recover` 子命令。参数以 `database_cli.py` 或 CLI 帮助为准。备份产生一致 SQLite 副本与清单；恢复校验格式和摘要，通过恢复日志管理替换中断。
+先停止服务，再使用 `zeekagent database --data-dir PATH` 的 `backup`、`compact`、`validate`、`restore`、`status`、`activate`、`recover` 子命令。参数以 `database_cli.py` 或 CLI 帮助为准。备份产生一致 SQLite 副本与清单；恢复校验格式、SQLite 完整性及检查点共享块摘要，通过恢复日志管理替换中断。`compact` 保持业务状态不变，不触发恢复后的任务重新执行或外部效果回滚；成功后原库仍在 `rescue_<id>` 中保留，活动数据库变小不等于这份回退文件自动消失。
 
 恢复后先审核报告，再用明确的 restore ID 和 review digest 启用。待处理任务仍需显式恢复；数据库替换不自动重跑任务，也不替代文件、凭据、配置和外部效果对账。中断替换通过 `recover finish|rollback` 处理，不能手工拼接 WAL 或把未知状态当成空库重建。
 

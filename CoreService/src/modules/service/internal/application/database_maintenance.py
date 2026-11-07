@@ -2,8 +2,9 @@
 
 import asyncio
 import json
+import shutil
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from zeekagent.domain.database_restore import BackupManifest, RestoreEnvelope, R
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import canonical_json, new_id, utc_now
 from zeekagent.modules.storage.api.backups import create_backup
+from zeekagent.modules.storage.api.checkpoint_compaction import compact_copy
 from zeekagent.modules.storage.api.connections import Connections
 from zeekagent.modules.storage.api.restore_files import (
     copy_verified,
@@ -36,6 +38,18 @@ from zeekagent.modules.storage.api.restore_guard import (
     require_runtime_ready,
 )
 from zeekagent.modules.storage.api.restore_state import fence_restored_state
+
+
+def _source_stamp(directory: Path) -> list[tuple[int, int, int, int] | None]:
+    stamps: list[tuple[int, int, int, int] | None] = []
+    for name in ("zeek.db", "zeek.db-wal"):
+        path = checked_file(directory / name, exists=False)
+        if path.exists():
+            value = path.stat()
+            stamps.append((value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns))
+        else:
+            stamps.append(None)
+    return stamps
 
 
 class DatabaseMaintenance:
@@ -68,6 +82,47 @@ class DatabaseMaintenance:
 
     def validate(self, source: Path) -> BackupManifest:
         return validate_backup(source.absolute())
+
+    def compact(self, progress: Callable[[str, int], None] | None = None) -> dict[str, object]:
+        """Install a lossless compact copy, retaining the original for rollback."""
+        with self.locked():
+            require_runtime_ready(self.directory)
+            database = checked_file(self.directory / "zeek.db")
+            if shutil.disk_usage(self.directory).free < database.stat().st_size * 3 + 134217728:
+                raise ValueError("Insufficient free disk space for safe database compaction")
+            identifier = new_id("restore")
+            stage, rescue = workspace(self.directory, identifier)
+            marker = self.directory / JOURNAL_NAME
+            original_stamp = _source_stamp(self.directory)
+            stage.mkdir()
+            try:
+                result = compact_copy(database, stage, progress)
+                if _source_stamp(self.directory) != original_stamp:
+                    raise ValueError(
+                        "The original database changed during compaction; it was preserved."
+                    )
+                if progress:
+                    progress("preserve_original", 0)
+                previous = rescue_files(self.directory, rescue)
+                if _source_stamp(self.directory) != original_stamp:
+                    raise ValueError(
+                        "The original database changed during compaction; it was preserved."
+                    )
+                journal = RestoreJournal(
+                    restore_id=identifier,
+                    data_directory=str(self.directory),
+                    staged_digest=digest(stage / "zeek.db"),
+                    previous_files=previous,
+                )
+                write_json(marker, journal.model_dump(mode="json"))
+            except BaseException:
+                if not marker.exists():
+                    discard_stage(self.directory, identifier)
+                raise
+            recover_files(self.directory, "finish")
+            result["original_directory"] = str(rescue)
+            write_json(rescue / "compaction.json", result)
+            return result
 
     async def _prepare(self, stage: Path, fields: dict[str, object]) -> RestoreEnvelope:
         staged = Connections(AppSettings(data_dir=stage), maintenance=True)

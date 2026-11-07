@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-31
+reviewed: 2026-11-07
 ---
 
 # 可复用完整 Agent：实际接口、作用域与恢复
@@ -143,6 +143,6 @@ workflow 在编译时挂载可发现的完整 Agent 图，通过原生父 checkp
 
 ## 版本与数据边界
 
-当前数据库为 `current-10`，完整图身份由源码定义，不保留不兼容旧图或旧数据库的执行入口。公开 API 版本和字段以[机器契约](../../reference/api/openapi/openapi.json)为准。正常客户端不依赖独立 profile；初始化或恢复属于明确维护操作，不由调用工厂自动触发。
+当前数据库为 `current-11`，完整图身份由源码定义，不保留不兼容旧图或旧数据库的执行入口。公开 API 版本和字段以[机器契约](../../reference/api/openapi/openapi.json)为准。正常客户端不依赖独立 profile；初始化或恢复属于明确维护操作，不由调用工厂自动触发。
 
 当前验证方法见[验收要求](../../verification/README.md)，历史实现证据见[工厂验收记录](../../archive/verification/core-service/create-zeek-agent-2026-10-20.md)。

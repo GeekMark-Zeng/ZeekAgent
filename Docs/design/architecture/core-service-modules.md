@@ -181,6 +181,8 @@ CoreService/
 
 **职责。** 管理连接、表、仓储、事务、版本前提、事件、检查点、快照引用、回执、记忆写入日志及引用保留。
 
+检查点在 `checkpoint_saver.py` 保留业务写锁、任务租约与取消收束，`checkpoint_io.py` 负责原生 Saver 的一致读写，`checkpoint_codec.py` 和 `checkpoint_payloads.py` 实现库内无损共享块。跨模块只暴露原 Saver 接口及离线维护用的 `storage/api/checkpoint_compaction.py`；模型、能力和编排模块不读取块表。离线压实仍由服务维护入口持有独占锁，通过既有恢复日志替换已验证副本，具体表、依赖与恢复边界见[检查点存储](../../implementation/core-service/checkpoint-storage.md)。
+
 **输入与输出。** 输入是有身份和版本前提的读取或状态变更；输出是版本化记录、内容引用、提交结果、冲突或恢复诊断。
 
 **公开接口。** `storage/api/` 中的实体仓储与事实读取接口；新增明确的[运行上下文查询](../../../CoreService/src/modules/storage/api/run_context.py)、[冻结运行配置](../../../CoreService/src/modules/storage/api/run_configuration.py)、[恢复输入](../../../CoreService/src/modules/storage/api/replay_inputs.py)及[工作流活动查询](../../../CoreService/src/modules/storage/api/workflow_activity.py)。

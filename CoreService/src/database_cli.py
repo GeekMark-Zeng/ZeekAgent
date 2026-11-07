@@ -20,6 +20,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--data-dir", type=Path, help="Original service data directory.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("backup", help="Create a consistent SQLite backup with a manifest.")
+    commands.add_parser(
+        "compact",
+        help="Losslessly deduplicate checkpoints, preserve the original, and reclaim space.",
+    )
     for name in ("validate", "restore"):
         command = commands.add_parser(name)
         command.add_argument("backup_directory", type=Path)
@@ -41,9 +45,14 @@ def main(argv: list[str] | None = None) -> None:
         if arguments.data_dir is not None:
             values["data_dir"] = arguments.data_dir
         maintenance = DatabaseMaintenance(AppSettings.model_validate(values))
+        output: dict[str, object]
         match arguments.command:
             case "backup":
                 output = {"backup_directory": str(maintenance.backup())}
+            case "compact":
+                output = maintenance.compact(
+                    lambda phase, count: print(f"{phase}: {count}", file=sys.stderr, flush=True)
+                )
             case "validate":
                 output = maintenance.validate(arguments.backup_directory).model_dump(mode="json")
             case "restore":

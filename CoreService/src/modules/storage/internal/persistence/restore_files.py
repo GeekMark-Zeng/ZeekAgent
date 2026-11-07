@@ -12,6 +12,9 @@ from pydantic import JsonValue
 
 from zeekagent.domain.database_restore import BackupManifest, RescuedFile, RestoreJournal
 from zeekagent.domain.serialization import canonical_json, new_id
+from zeekagent.modules.storage.internal.persistence.checkpoint_payload_validation import (
+    validate_payloads,
+)
 from zeekagent.modules.storage.internal.persistence.database_schema import require_current_database
 from zeekagent.modules.storage.internal.persistence.restore_guard import JOURNAL_NAME, checked_file
 
@@ -88,6 +91,8 @@ def validate_backup(backup: Path) -> BackupManifest:
         if revision != manifest.application_revision:
             raise ValueError("The backup schema revision does not match its manifest.")
     require_current_database(source, immutable=True)
+    with closing(sqlite3.connect(source.as_uri() + "?mode=ro&immutable=1", uri=True)) as connection:
+        validate_payloads(connection)
     return manifest
 
 

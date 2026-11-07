@@ -18,6 +18,7 @@ from zeekagent.modules.agent.api.workflow_kernel import COMPILER_VERSION
 from zeekagent.modules.storage.api.agent_task_tables import agent_tasks
 from zeekagent.modules.storage.api.checkpoint_retention import (
     check_retention_schema,
+    collect_checkpoint_payloads,
     remove_checkpoints,
 )
 from zeekagent.modules.storage.api.development_repository import require_settled
@@ -56,6 +57,7 @@ class CheckpointRetention:
     async def prune(self) -> RetentionResult:
         async with self.database.transaction() as transaction:
             await check_retention_schema(transaction.connection)
+            await collect_checkpoint_payloads(transaction.connection)
             candidates = {
                 row[0]: (row[1], row[2])
                 for row in await transaction.connection.exec_driver_sql(

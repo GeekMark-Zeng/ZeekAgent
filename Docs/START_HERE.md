@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-02
+reviewed: 2026-11-07
 ---
 
 # ZeekAgent 当前文档入口
@@ -22,7 +22,7 @@ ZeekAgent 只有一种自适应执行方式。主 Agent 负责理解目标、选
 | 对接 API 与桌面桥接 | [API 用法](reference/api/api-reference.md)、[操作目录](reference/api/operations.md)、[字段模型](reference/api/api-models.md)、[SSE](reference/api/api-events.md)、[IPC](reference/studio-ipc.md) |
 | 查找文章和维护规则 | [当前目录](INDEX.md)、[目录与状态规则](STRUCTURE.md) |
 
-当前源码使用数据库格式 `current-10`。独立服务与桌面客户端的数据目录及启动方式见各自指南；阅读文档不构成清理任何数据的授权。
+当前源码使用数据库格式 `current-11`。独立服务与桌面客户端的数据目录及启动方式见各自指南；阅读文档不构成清理任何数据的授权。
 
 ## 待实施计划
 

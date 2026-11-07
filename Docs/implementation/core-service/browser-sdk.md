@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-03
+reviewed: 2026-11-07
 ---
 
 # 固定快照浏览器验证：Electron Chromium 与 Playwright SDK
@@ -180,7 +180,7 @@ Chromium 每步先记录意图并等待许可，完整结果和产物持久确�
 | `StudioClient/src/features/browser/` | 检查器状态、布局、滚动与受管截图；不执行浏览器引擎 |
 | `StudioClient/scripts/prepare-browser-sdk.mjs` | 构建时准备锁定 SDK、Node、WebKit 与许可 |
 
-不再构建或分发 `webview2.cjs`、COM `host.cpp/host.exe`、专属安全审计或 WebView2 SDK 编译脚本。保留旧 `webview2` 值的最小只读解码；新请求仅接受 Chromium／WebKit，旧未完成操作不能换新引擎继续点击。数据库版本保持 current-10。
+不再构建或分发 `webview2.cjs`、COM `host.cpp/host.exe`、专属安全审计或 WebView2 SDK 编译脚本。保留旧 `webview2` 值的最小只读解码；新请求仅接受 Chromium／WebKit，旧未完成操作不能换新引擎继续点击。数据库版本保持 current-11。
 
 实现、失败调查、自动化证据及尚未完成的实窗验收见[本轮记录](../../archive/verification/core-service/electron-chromium-2026-11-02.md)。历史 WebView2／MCP 记录只说明当时结果，不能作为新宿主的安全或速度证明。单次工具与本地微基准不代表整轮 Coding 的模型耗时已经改善。
 
