@@ -116,3 +116,78 @@
   font-size: calc(12rem / 14);
   line-height: 1.7;
 }
+
+.settings-scope-selector {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin-inline: calc(var(--scrollbar-width) + var(--list-scroll-gap));
+}
+.settings-scope-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 3px;
+  gap: 3px;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+}
+.settings-scope-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  min-width: 0;
+  font-size: calc(12rem / 14);
+  padding: 5px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--muted);
+}
+.settings-scope-tabs button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.settings-scope-tabs button[aria-pressed="true"] {
+  background: var(--blue-soft);
+  border-color: var(--line);
+  color: var(--blue);
+}
+.settings-scope-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+.scoped-setting {
+  min-width: 0;
+  padding: 12px 0;
+}
+.scoped-setting-source {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  min-height: 30px;
+}
+.scoped-setting-source .button {
+  margin-left: auto;
+  min-height: 26px;
+  padding: 4px 8px;
+  background: transparent;
+  font-size: calc(11rem / 14);
+}
+.provider-inherited-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 24px;
+  color: var(--muted);
+  border-top: 1px solid var(--line-soft);
+}

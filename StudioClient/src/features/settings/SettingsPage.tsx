@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppearanceSettings } from "../../AppearanceSettings";
 import { Button, Glyph, SectionTitle } from "../../ui";
 import { Localized } from "../../i18n";
-import { useClient } from "../../state/client-context";
+import { Context, useClient } from "../../state/client-context";
 import { OperationMenu } from "../shared/OperationMenu";
 import { DataView } from "../shared/DataView";
 import { useQuery } from "../../state/queries";
@@ -27,28 +27,70 @@ import "../../styles/settings.css";
 import { settingsPanelId, type SettingsCategory } from "./settings-navigation";
 import type { ThemePreference } from "../../use-theme";
 import { ThemeSettings } from "./ThemeSettings";
-export function SettingsPage({
-  theme,
-  setTheme,
-  category: tab,
-  searchQuery = "",
-}: {
+import { userSettingsTarget, type SettingsTarget } from "./SettingsScope";
+import { WorkspaceScopedSettings } from "./WorkspaceScopedSettings";
+
+interface SettingsPageProps {
   theme: ThemePreference;
   setTheme: (value: ThemePreference) => void;
   category: SettingsCategory;
   searchQuery?: string;
-}) {
+  target?: SettingsTarget;
+  onTargetChange?: (target: SettingsTarget) => void;
+  onDirtyChange?: (dirty: boolean) => void;
+}
+
+export function SettingsPage(props: SettingsPageProps) {
+  const client = useClient();
+  const target = props.target ?? userSettingsTarget;
+  const workspaceId = target.kind === "workspace" ? target.workspaceId : "";
+  return (
+    <Context.Provider value={{ ...client, workspaceId }}>
+      <SettingsContents
+        {...props}
+        target={target}
+        key={`${client.endpoint}:${target.kind}:${workspaceId}`}
+      />
+    </Context.Provider>
+  );
+}
+
+function SettingsContents({
+  theme,
+  setTheme,
+  category: tab,
+  searchQuery = "",
+  target = userSettingsTarget,
+  onTargetChange,
+  onDirtyChange,
+}: SettingsPageProps) {
+  const workspaceScope = target.kind === "workspace";
   const page = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (page.current) page.current.scrollTop = 0;
   }, [tab]);
-  const settings = useQuery("getServiceSettings");
+  const settings = useQuery("getServiceSettings", {}, !workspaceScope);
   const { api, setShowConnection, notice, openAction } = useClient();
   const [base, setBase] = useState<RecordValue>({});
   const [draft, setDraft] = useState<RecordValue>({});
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [workspaceDirty, setWorkspaceDirty] = useState(false);
+  const [providerDirty, setProviderDirty] = useState(false);
+  useEffect(() => {
+    onDirtyChange?.(
+      (!workspaceScope && (dirty || busy)) || workspaceDirty || providerDirty,
+    );
+  }, [
+    workspaceScope,
+    dirty,
+    busy,
+    workspaceDirty,
+    providerDirty,
+    onDirtyChange,
+  ]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   useEffect(() => {
     if (settings.loaded && !dirty) {
       setBase(settings.row);
@@ -80,6 +122,7 @@ export function SettingsPage({
         body,
       });
       api.set("getServiceSettings", {}, response.data);
+      api.invalidateOperation("getWorkspaceConfiguration");
       setBase(record(response.data));
       setDraft(
         editableValues(
@@ -110,10 +153,35 @@ export function SettingsPage({
           description="Control your workspace, models, and execution boundaries."
           actions={
             <>
-              <OperationMenu groups={["Service", "Credentials", "Commands"]} />
-              {tab !== "Providers & models" &&
-                tab !== "Workspace" &&
-                tab !== "Archived sessions" &&
+              {!workspaceScope && (
+                <OperationMenu
+                  groups={["Service", "Credentials", "Commands"]}
+                />
+              )}
+              {!workspaceScope && dirty && (
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    setDraft(
+                      editableValues(
+                        getOperation("patchServiceSettings").body,
+                        base,
+                      ),
+                    );
+                    setDirty(false);
+                    setError("");
+                  }}
+                >
+                  Discard changes
+                </Button>
+              )}
+              {!workspaceScope &&
+                (dirty ||
+                  ![
+                    "Providers & models",
+                    "Workspace",
+                    "Archived sessions",
+                  ].includes(tab)) &&
                 (tab !== "General" || dirty) && (
                   <Button
                     primary
@@ -132,7 +200,17 @@ export function SettingsPage({
             {error}
           </p>
         )}
-        {tab === "General" ? (
+        {workspaceScope && (
+          <WorkspaceScopedSettings
+            category={tab}
+            onDirtyChange={setWorkspaceDirty}
+          />
+        )}
+        {workspaceScope &&
+        (!target.workspaceId ||
+          !["Providers & models", "Archived sessions"].includes(
+            tab,
+          )) ? null : tab === "General" ? (
           <div className="settings-body">
             {settings.error && (
               <p className="error-panel">{settings.error.message}</p>
@@ -158,7 +236,7 @@ export function SettingsPage({
           </div>
         ) : tab === "Providers & models" ? (
           <div className="settings-body provider-settings-body">
-            <ProviderSettings />
+            <ProviderSettings onDirtyChange={setProviderDirty} />
           </div>
         ) : tab === "Archived sessions" ? (
           <div className="settings-body">
@@ -166,7 +244,18 @@ export function SettingsPage({
           </div>
         ) : tab === "Workspace" ? (
           <div className="settings-body">
-            <WorkspaceSettings />
+            <WorkspaceSettings
+              configureDisabled={dirty || busy || providerDirty}
+              onConfigure={
+                onTargetChange
+                  ? (workspaceId) =>
+                      onTargetChange({
+                        kind: "workspace",
+                        workspaceId,
+                      })
+                  : undefined
+              }
+            />
           </div>
         ) : (
           <div className="settings-body">

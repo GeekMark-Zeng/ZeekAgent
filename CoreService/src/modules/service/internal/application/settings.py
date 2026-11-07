@@ -66,6 +66,19 @@ def merge(base: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def reset_overrides(settings: dict[str, Any], paths: list[str]) -> dict[str, Any]:
+    result = deepcopy(settings)
+    for path in paths:
+        group, _, field = path.partition(".")
+        if not field:
+            result.pop(group, None)
+        elif isinstance(result.get(group), dict):
+            result[group].pop(field, None)
+            if not result[group]:
+                result.pop(group)
+    return result
+
+
 class SettingsService:
     def __init__(self, database: Database, baseline: AppSettings, running: AppSettings) -> None:
         self.database, self.baseline, self.running = database, baseline, running
@@ -126,6 +139,8 @@ class SettingsService:
             defaults,
             {name: value for name, value in user.document.settings.items() if name in FIELDS},
         )
+        inherited: dict[str, Any] = {}
+        additions: dict[str, Any] = {}
         try:
             validated = ServiceSettings(
                 id="settings", created_at=utc_now(), updated_at=utc_now(), **effective
@@ -135,7 +150,7 @@ class SettingsService:
                 selected = {
                     name: value
                     for name, value in workspace.document.settings.items()
-                    if name in WorkspaceConfigurationPatch.model_fields
+                    if name in WorkspaceConfigurationPatch.model_fields and name != "reset_fields"
                 }
                 additions = (
                     WorkspaceConfigurationPatch.model_validate(selected).model_dump(
@@ -144,14 +159,12 @@ class SettingsService:
                     if selected
                     else {}
                 )
-                effective = merge(
-                    {
-                        **effective,
-                        "model_ref": effective["default_model_ref"],
-                        "execution_mode": "trusted_local",
-                    },
-                    additions,
-                )
+                inherited = {
+                    **effective,
+                    "model_ref": effective["default_model_ref"],
+                    "execution_mode": "trusted_local",
+                }
+                effective = merge(inherited, additions)
                 schemas: list[tuple[str, type[BaseModel]]] = [
                     ("memory", MemorySettings),
                     ("search", SearchSettings),
@@ -196,6 +209,8 @@ class SettingsService:
             ),
             effective=effective,
             source_layers=layers,
+            inherited=inherited,
+            overrides=additions,
         )
 
     async def publish(self, transaction: Transaction, record: SettingsRecord) -> SettingsRecord:
@@ -204,7 +219,9 @@ class SettingsService:
         )
         current = SettingsRecord.model_validate(value) if value is not None else None
         if current is not None and current.config_digest == record.config_digest:
-            return current
+            return current.model_copy(
+                update={"inherited": record.inherited, "overrides": record.overrides}
+            )
         if current is not None:
             record = record.model_copy(
                 update={"created_at": current.created_at, "version": current.version + 1}
@@ -268,6 +285,8 @@ class SettingsService:
                 config_digest=record.config_digest,
                 effective=record.effective,
                 source_layers=record.source_layers,
+                inherited=record.inherited,
+                overrides=record.overrides,
                 diagnostics=self.diagnostics(record.effective),
             )
         return ServiceSettings.model_validate(
@@ -372,8 +391,13 @@ class SettingsService:
             if current.version != version:
                 raise ServiceError(ErrorCode.VERSION_CONFLICT, "The settings version changed.", 412)
             revision = await self.catalog.read(scope)
+            updates = dict(semantics)
+            reset = updates.pop("reset_fields", [])
             changed = revision.document.model_copy(
-                update={"settings": merge(revision.document.settings, semantics)}, deep=True
+                update={
+                    "settings": merge(reset_overrides(revision.document.settings, reset), updates)
+                },
+                deep=True,
             )
             replacement = ConfigurationRevision(
                 revision.root,

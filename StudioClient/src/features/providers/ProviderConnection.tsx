@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   record,
   text,
@@ -18,11 +18,21 @@ import {
 import { ProviderTargetFields } from "./ProviderTargetFields";
 import { credentialHint } from "./provider-options";
 import { ProviderSelect } from "./ProviderSelect";
-export function ProviderConnection({ provider }: { provider: RecordValue }) {
+export function ProviderConnection({
+  provider,
+  onDirtyChange,
+}: {
+  provider: RecordValue;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const [base, setBase] = useState(provider);
   const [definition, setDefinition] = useState(record(provider.definition));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const dirty =
+    JSON.stringify(definition) !== JSON.stringify(record(base.definition));
+  useEffect(() => onDirtyChange?.(dirty || busy), [dirty, busy, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   const { api, openAction, closeDialog } = useClient();
   const update = (key: string, value: unknown) =>
     setDefinition((current) => ({ ...current, [key]: value }));
@@ -67,6 +77,17 @@ export function ProviderConnection({ provider }: { provider: RecordValue }) {
   return (
     <Localized>
       <div className="provider-connection">
+        {dirty && (
+          <Button
+            disabled={busy}
+            onClick={() => {
+              setDefinition(record(base.definition));
+              setError("");
+            }}
+          >
+            Discard changes
+          </Button>
+        )}
         <section className="settings-section-card">
           <div className="settings-section-heading">
             <h3>Connection endpoint</h3>

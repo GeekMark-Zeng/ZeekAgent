@@ -10,17 +10,30 @@ import {
   type SettingsCategory,
 } from "./settings-navigation";
 import "./settings-navigation.css";
+import {
+  SettingsScope,
+  userSettingsTarget,
+  type SettingsTarget,
+} from "./SettingsScope";
 
 export function SettingsNavigation({
   category,
   onSelect,
   query,
   onQueryChange,
+  target = userSettingsTarget,
+  onTargetChange,
+  preferredWorkspace,
+  scopeLocked = false,
 }: {
   category: SettingsCategory;
   onSelect: (category: SettingsCategory) => void;
   query: string;
   onQueryChange: (query: string) => void;
+  target?: SettingsTarget;
+  onTargetChange?: (target: SettingsTarget) => void;
+  preferredWorkspace?: string;
+  scopeLocked?: boolean;
 }) {
   const t = useTranslation();
   const results = useMemo(() => findSettingsCategories(query), [query]);
@@ -46,6 +59,14 @@ export function SettingsNavigation({
   return (
     <Localized>
       <div className="settings-navigation">
+        {onTargetChange && (
+          <SettingsScope
+            target={target}
+            onChange={onTargetChange}
+            preferredWorkspace={preferredWorkspace}
+            locked={scopeLocked}
+          />
+        )}
         <div className="settings-search">
           <Glyph name="search" size={16} />
           <input

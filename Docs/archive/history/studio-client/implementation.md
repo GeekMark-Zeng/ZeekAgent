@@ -5,6 +5,10 @@ reviewed: 2026-11-07
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-07 用户／工作区设置分层
+
+左侧增加设置作用域切换，默认用户，项目模式才显示项目选择及名称。复用服务端的字段合并与可恢复写入，补充继承值、明确覆盖和 reset_fields；恢复继承删除覆盖，不复制用户当前值。服务级与本机设置明确分类，继承的用户服务商须显式创建项目覆盖后编辑。补齐草稿切换保护、继承缓存失效及旧缓存版本兼容，保持原数据库与检查点语义。后端设置 28 项、契约 7 项通过；实窗验证作用域、恢复、百万级输入和 OpenAI 模型测试卡片。一次前端全量因并行超时中止，失败／中断的 10 个文件低并发复验 50 项通过，未放宽断言，详见[本批验收](../../verification/studio-client/settings-scope-2026-11-07.md)。
+
 ## 2026-11-07 设置可操作性与模型测试归属
 
 数值输入移除原生步进箭头；补齐各处原生折叠详情的展开方向提示，并保留已有明确箭头的自定义组件。模型测试 Job 按服务商与模型关联，显示在对应卡片内，多个模型的结果互不覆盖。先复现结果不在模型卡片内，再通过 14 项服务商界面测试；TypeScript 检查通过。

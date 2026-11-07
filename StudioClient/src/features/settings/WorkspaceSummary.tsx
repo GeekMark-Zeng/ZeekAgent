@@ -8,9 +8,11 @@ import { DataView } from "../shared/DataView";
 export function WorkspaceSummary({
   configuration,
   onEdit,
+  editDisabled = false,
 }: {
   configuration: RecordValue;
   onEdit: () => void;
+  editDisabled?: boolean;
 }) {
   const t = useTranslation();
   const providers = useQuery("listProviders");
@@ -62,7 +64,13 @@ export function WorkspaceSummary({
               can override them.
             </p>
           </div>
-          <Button primary icon="settings" iconOnly={false} onClick={onEdit}>
+          <Button
+            primary
+            icon="settings"
+            iconOnly={false}
+            disabled={editDisabled}
+            onClick={onEdit}
+          >
             Edit workspace configuration
           </Button>
         </div>

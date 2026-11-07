@@ -26,7 +26,11 @@ import { DataView } from "../shared/DataView";
 import { ModelDiscovery } from "./ModelDiscovery";
 import { providerDefinitionIssues } from "./provider-definition";
 import { modelIdentityHint, supportsModelDiscovery } from "./provider-options";
-export function ProviderSettings() {
+export function ProviderSettings({
+  onDirtyChange,
+}: {
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const { api, openAction, notice, workspaceId } = useClient();
   const listOptions = workspaceId
     ? { query: { workspace_id: workspaceId } }
@@ -40,6 +44,8 @@ export function ProviderSettings() {
   const query = useQuery("getProvider", { path: { provider_id: id } }, !!id);
   const provider = query.row;
   const definition = record(provider.definition);
+  const inherited =
+    !!workspaceId && text(record(provider.source).scope).startsWith("user");
   const [tab, setTab] = useState("Models");
   const [editor, setEditor] = useState<{
     model: ModelProfile | RecordValue;
@@ -48,6 +54,12 @@ export function ProviderSettings() {
   } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [connectionDirty, setConnectionDirty] = useState(false);
+  useEffect(
+    () => onDirtyChange?.(!!editor || busy || connectionDirty),
+    [editor, busy, connectionDirty, onDirtyChange],
+  );
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   const [modelJobs, setModelJobs] = useState<Record<string, string>>({});
   const previousList = useRef(providers.data);
   useEffect(() => {
@@ -231,6 +243,7 @@ export function ProviderSettings() {
                     >
                       <Badge>{sourceLabel(provider.source)}</Badge>
                       <Toggle
+                        disabled={inherited}
                         label={`Enable provider ${text(definition.name)}`}
                         checked={provider.enabled !== false}
                         onChange={() =>
@@ -249,7 +262,7 @@ export function ProviderSettings() {
                       <Button
                         icon="edit"
                         iconOnly={false}
-                        disabled={busy || !provider.id}
+                        disabled={busy || !provider.id || inherited}
                         onClick={() =>
                           openAction({
                             operation: "patchProvider",
@@ -263,7 +276,7 @@ export function ProviderSettings() {
                       <Button
                         icon="trash"
                         iconOnly={false}
-                        disabled={busy || !provider.id}
+                        disabled={busy || !provider.id || inherited}
                         onClick={() =>
                           openAction({
                             operation: "deleteProvider",
@@ -275,6 +288,35 @@ export function ProviderSettings() {
                       </Button>
                     </div>
                   </div>
+                  {inherited && (
+                    <div className="provider-inherited-note">
+                      <span>Inherited from user settings</span>
+                      <Button
+                        icon="edit"
+                        iconOnly={false}
+                        disabled={busy}
+                        onClick={() =>
+                          openAction({
+                            operation: "createProvider",
+                            initial: {
+                              definition: structuredClone(definition),
+                              enabled: provider.enabled,
+                              write_scope: {
+                                scope: "workspace",
+                                workspace_id: workspaceId,
+                              },
+                            },
+                            onSuccess: (row) => {
+                              select(text(row.id));
+                              api.refresh("listProviders");
+                            },
+                          })
+                        }
+                      >
+                        Override in workspace
+                      </Button>
+                    </div>
+                  )}
                   <Tabs
                     items={["Models", "Connection"]}
                     value={tab}
@@ -312,12 +354,15 @@ export function ProviderSettings() {
                                 key={id}
                                 provider={provider}
                                 disabled={
-                                  busy || !supportsModelDiscovery(definition)
+                                  busy ||
+                                  inherited ||
+                                  !supportsModelDiscovery(definition)
                                 }
                               />
                               <Button
                                 primary
                                 icon="plus"
+                                disabled={inherited}
                                 iconOnly={false}
                                 onClick={() =>
                                   setEditor({
@@ -356,6 +401,7 @@ export function ProviderSettings() {
                                 </div>
                                 <Button
                                   icon="edit"
+                                  disabled={inherited}
                                   iconOnly={false}
                                   aria-label={`Edit ${text(model.name)}`}
                                   onClick={() =>
@@ -370,6 +416,7 @@ export function ProviderSettings() {
                                 </Button>
                                 <IconButton
                                   icon="trash"
+                                  disabled={inherited}
                                   label={`Remove ${text(model.name)}`}
                                   onClick={() =>
                                     openAction({
@@ -455,10 +502,16 @@ export function ProviderSettings() {
                         </>
                       )
                     ) : (
-                      <ProviderConnection
-                        key={`${id}:${tab}`}
-                        provider={provider}
-                      />
+                      <fieldset
+                        className="settings-form-content"
+                        disabled={inherited}
+                      >
+                        <ProviderConnection
+                          key={`${id}:${tab}`}
+                          provider={provider}
+                          onDirtyChange={setConnectionDirty}
+                        />
+                      </fieldset>
                     )}
                   </div>
                 </>

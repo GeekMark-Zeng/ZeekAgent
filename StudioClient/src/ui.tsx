@@ -349,16 +349,19 @@ export function Toggle({
   checked,
   onChange,
   label,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: () => void;
   label: string;
+  disabled?: boolean;
 }) {
   return (
     <Localized>
       <button
         className={`toggle ${checked ? "on" : ""}`}
         role="switch"
+        disabled={disabled}
         aria-checked={checked}
         aria-label={label}
         onClick={onChange}

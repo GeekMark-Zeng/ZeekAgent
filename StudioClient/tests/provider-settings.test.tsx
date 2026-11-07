@@ -143,6 +143,61 @@ it("offers direct edit and delete actions without the provider operation menu or
   expect(screen.queryByRole("button", { name: t("Change scope") })).toBeNull();
 });
 
+it("requires a workspace override before editing an inherited user provider", () => {
+  const provider = {
+    id: "p1",
+    version: 7,
+    definition,
+    enabled: true,
+    source: { scope: "user_zeek", writable: true },
+  };
+  const context = clientContext({ workspaceId: "project", connected: false });
+  context.api.set(
+    "listProviders",
+    { query: { workspace_id: "project" } },
+    { items: [provider] },
+  );
+  context.api.set("getProvider", { path: { provider_id: "p1" } }, provider);
+  render(
+    <ClientTestContext value={context}>
+      <ProviderSettings />
+    </ClientTestContext>,
+  );
+  const actions = within(
+    screen.getByRole("group", { name: t("Provider actions") }),
+  );
+  expect(actions.getByRole("switch").hasAttribute("disabled")).toBe(true);
+  expect(
+    actions
+      .getByRole("button", { name: t("Edit provider") })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  expect(
+    actions
+      .getByRole("button", { name: t("Delete provider") })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  expect(
+    screen
+      .getByRole("button", { name: t("Edit first") })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  fireEvent.click(
+    screen.getByRole("button", { name: t("Override in workspace") }),
+  );
+  expect(context.openAction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      operation: "createProvider",
+      initial: {
+        definition,
+        enabled: true,
+        write_scope: { scope: "workspace", workspace_id: "project" },
+      },
+    }),
+  );
+  expect(bridge.request).not.toHaveBeenCalled();
+});
+
 it("keeps only model and connection pages in the provider details", () => {
   showConfiguredProvider();
   expect(screen.getByRole("tab", { name: t("Models") })).toBeTruthy();

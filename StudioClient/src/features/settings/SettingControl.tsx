@@ -19,6 +19,7 @@ const groups: Record<string, string> = {
   limits: "Limits",
   pipeline: "PipelineSettings",
   context: "ContextSettings",
+  memory: "MemorySettings",
   search: "SearchSettings",
   permissions: "ToolPermissionSettings",
   working_copies: "WorkingCopySettings",
@@ -30,7 +31,8 @@ function fieldSchema(path: string) {
   const [group, ...keys] = path.split(".");
   if (!keys.length)
     return resolveSchema(
-      record(record(schemas.ServiceSettings).properties)[group],
+      record(record(schemas.ServiceSettings).properties)[group] ??
+        record(record(schemas.WorkspaceConfigurationPatch).properties)[group],
     );
   let schema = resolveSchema(schemas[groups[group]]);
   for (const key of keys)

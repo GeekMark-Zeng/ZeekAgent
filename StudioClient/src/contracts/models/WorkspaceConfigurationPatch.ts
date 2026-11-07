@@ -1,3 +1,3 @@
 // Generated from CoreService OpenAPI. Do not edit.
 import type { Schemas } from "../models";
-export type WorkspaceConfigurationPatch = { "model_ref"?: (string | null); "execution_mode"?: Schemas["ExecutionMode"]; "memory"?: (Schemas["MemorySettings"]); "search"?: Schemas["SearchSettings"]; "context"?: Schemas["ContextSettings"] };
+export type WorkspaceConfigurationPatch = { "model_ref"?: (string | null); "execution_mode"?: "trusted_local" | "isolated"; "memory"?: Schemas["MemorySettings"]; "search"?: Schemas["SearchSettings"]; "context"?: Schemas["ContextSettings"]; "reset_fields"?: Array<string> };

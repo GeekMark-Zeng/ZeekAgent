@@ -436,15 +436,17 @@ Additional properties: false. Conditional definitions: none.
 
 ## EffectiveConfiguration
 
-Additional properties: true. Conditional definitions: none.
+Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | version | yes | `number` | minimum: 1 |
-| config_digest | yes | `Schemas["Digest"]` |  |
-| effective | yes | `Schemas["JsonObject"]` |  |
+| config_digest | yes | `string` |  |
+| effective | yes | `{ [key: string]: Schemas["JsonValue"] }` |  |
 | source_layers | yes | `Array<Schemas["ResourceSource"]>` |  |
 | diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+| inherited | no | `{ [key: string]: Schemas["JsonValue"] }` |  |
+| overrides | no | `{ [key: string]: Schemas["JsonValue"] }` |  |
 
 ## WorkspaceConfigurationPatch
 
@@ -452,11 +454,12 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| model_ref | no | `(string \| null)` |  |
-| execution_mode | no | `Schemas["ExecutionMode"]` |  |
-| memory | no | `(Schemas["MemorySettings"])` |  |
+| model_ref | no | `(string \| null)` | default: null |
+| execution_mode | no | `"trusted_local" \| "isolated"` |  |
+| memory | no | `Schemas["MemorySettings"]` |  |
 | search | no | `Schemas["SearchSettings"]` |  |
 | context | no | `Schemas["ContextSettings"]` |  |
+| reset_fields | no | `Array<string>` | Remove workspace overrides to inherit user settings; use paths such as memory.top_k.; maxItems: 32 |
 
 ## WorkspaceImport
 

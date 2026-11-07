@@ -11,6 +11,10 @@ import { ResourceLibrary } from "./features/shared/ResourceLibrary";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { SettingsNavigation } from "./features/settings/SettingsNavigation";
 import {
+  SettingsScopeHeading,
+  userSettingsTarget,
+} from "./features/settings/SettingsScope";
+import {
   settingsSearchId,
   type SettingsCategory,
 } from "./features/settings/settings-navigation";
@@ -70,6 +74,8 @@ export default function App() {
   const [settingsCategory, setSettingsCategory] =
     useState<SettingsCategory>("General");
   const [settingsQuery, setSettingsQuery] = useState("");
+  const [settingsTarget, setSettingsTarget] = useState(userSettingsTarget);
+  const [settingsDirty, setSettingsDirty] = useState(false);
   useEffect(explorer.closeOverlay, [
     page,
     selectedSessionId,
@@ -227,6 +233,10 @@ export default function App() {
           >
             {settingsActive ? (
               <SettingsNavigation
+                target={settingsTarget}
+                onTargetChange={setSettingsTarget}
+                preferredWorkspace={workspaceId || recentWorkspaceId}
+                scopeLocked={settingsDirty}
                 category={settingsCategory}
                 onSelect={setSettingsCategory}
                 query={settingsQuery}
@@ -285,7 +295,13 @@ export default function App() {
           <main className="main-shell">
             <div className="page-content">
               {page !== "sessions" && (
-                <div className="page-breadcrumb">{heading}</div>
+                <div className="page-breadcrumb">
+                  {page === "settings" ? (
+                    <SettingsScopeHeading target={settingsTarget} />
+                  ) : (
+                    heading
+                  )}
+                </div>
               )}
               <div className="page-body">
                 <ViewErrorBoundary
@@ -295,6 +311,9 @@ export default function App() {
                     <ConversationPage heading={heading} draftKey={draftKey} />
                   ) : page === "settings" ? (
                     <SettingsPage
+                      target={settingsTarget}
+                      onTargetChange={setSettingsTarget}
+                      onDirtyChange={setSettingsDirty}
                       theme={themePreference}
                       setTheme={setTheme}
                       category={settingsCategory}

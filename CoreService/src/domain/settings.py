@@ -71,11 +71,36 @@ class WorkspaceConfigurationPatch(PatchModel):
     )
     search: SearchSettings | None = None
     context: ContextSettings | None = None
+    reset_fields: list[str] = Field(
+        default_factory=list,
+        max_length=32,
+        description=(
+            "Remove workspace overrides to inherit user settings; use paths such as memory.top_k."
+        ),
+    )
 
     @model_validator(mode="after")
     def global_embedding_only(self) -> Self:
         if self.memory is not None and "embedding_provider_ref" in self.memory.model_fields_set:
             raise ValueError("Embedding provider selection is a service setting.")
+        allowed = {"model_ref", "execution_mode", "memory", "search", "context"}
+        for group, schema in (
+            ("memory", MemorySettings),
+            ("search", SearchSettings),
+            ("context", ContextSettings),
+        ):
+            allowed.update(
+                f"{group}.{key}" for key in schema.model_fields if key != "embedding_provider_ref"
+            )
+        changed = self.model_dump(exclude_unset=True, exclude={"reset_fields"})
+        for path in self.reset_fields:
+            if path not in allowed:
+                raise ValueError(f"This setting cannot be reset at workspace scope: {path}")
+            group, _, field = path.partition(".")
+            if group in changed and (not field or field in changed[group]):
+                raise ValueError(f"Do not update and reset the same setting: {path}")
+        if len(set(self.reset_fields)) != len(self.reset_fields):
+            raise ValueError("Reset setting paths must be unique.")
         return self
 
 
@@ -85,6 +110,8 @@ class EffectiveConfiguration(StrictModel):
     effective: dict[str, JsonValue]
     source_layers: list[ResourceSource]
     diagnostics: list[Diagnostic]
+    inherited: dict[str, JsonValue] = Field(default_factory=dict)
+    overrides: dict[str, JsonValue] = Field(default_factory=dict)
 
 
 class SettingsRecord(Resource):
@@ -92,3 +119,5 @@ class SettingsRecord(Resource):
     config_digest: str
     effective: dict[str, JsonValue]
     source_layers: list[ResourceSource]
+    inherited: dict[str, JsonValue] = Field(default_factory=dict)
+    overrides: dict[str, JsonValue] = Field(default_factory=dict)

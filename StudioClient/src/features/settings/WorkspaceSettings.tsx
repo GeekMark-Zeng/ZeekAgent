@@ -8,7 +8,13 @@ import { MenuSelect } from "../shared/MenuSelect";
 import { Localized, useTranslation } from "../../i18n";
 import { WorkspaceSummary } from "./WorkspaceSummary";
 
-export function WorkspaceSettings() {
+export function WorkspaceSettings({
+  onConfigure,
+  configureDisabled = false,
+}: {
+  onConfigure?: (id: string) => void;
+  configureDisabled?: boolean;
+}) {
   const { workspaceId, openAction } = useClient();
   const t = useTranslation();
   const workspaces = useQuery("listWorkspaces");
@@ -183,20 +189,23 @@ export function WorkspaceSettings() {
                 </p>
               ) : (
                 <WorkspaceSummary
+                  editDisabled={configureDisabled}
                   configuration={configuration.row}
                   onEdit={() =>
-                    openAction({
-                      operation: "patchWorkspaceConfiguration",
-                      title: "Workspace overrides",
-                      options: {
-                        path: { workspace_id: id },
-                        headers: versionHeaders(
-                          configuration.row,
-                          configuration.response?.headers.etag,
-                        ),
-                      },
-                      initial: {},
-                    })
+                    onConfigure
+                      ? onConfigure(id)
+                      : openAction({
+                          operation: "patchWorkspaceConfiguration",
+                          title: "Workspace overrides",
+                          options: {
+                            path: { workspace_id: id },
+                            headers: versionHeaders(
+                              configuration.row,
+                              configuration.response?.headers.etag,
+                            ),
+                          },
+                          initial: {},
+                        })
                   }
                 />
               ))}

@@ -20,9 +20,11 @@ import { workspacePreferenceScope } from "../workspaces/workspace-preference-sco
 export function SessionNavigation({
   workspaces,
   archived = false,
+  workspaceFilter = "",
 }: {
   workspaces: RecordValue[];
   archived?: boolean;
+  workspaceFilter?: string;
 }) {
   const client = useClient();
   const scope = workspacePreferenceScope(client);
@@ -30,7 +32,9 @@ export function SessionNavigation({
   const current = useRef(client);
   current.current = client;
   const [busy, setBusy] = useState<string[]>([]);
-  const options = { query: {} };
+  const options = {
+    query: workspaceFilter ? { workspace_id: workspaceFilter } : {},
+  };
   const sessions = useQuery("listSessions", options);
   const projects = useSessionWorkspaces(sessions.rows, workspaces);
   // Workspace archives affect presentation without rewriting each session's archive flag.
@@ -41,6 +45,7 @@ export function SessionNavigation({
     const workspace = projects.get(text(row.workspace_id));
     return (
       !row.deleted_at &&
+      (!workspaceFilter || row.workspace_id === workspaceFilter) &&
       !workspace?.deleted_at &&
       Boolean(row.archived || workspace?.archived) === archived
     );
@@ -54,6 +59,7 @@ export function SessionNavigation({
   }
   for (const workspace of projects.values()) {
     const id = text(workspace.id);
+    if (workspaceFilter && id !== workspaceFilter) continue;
     if (
       id &&
       Boolean(workspace.archived) === archived &&
