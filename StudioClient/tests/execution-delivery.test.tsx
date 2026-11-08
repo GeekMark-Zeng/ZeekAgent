@@ -152,7 +152,7 @@ it("keeps retry records inside the completed process while leaving only the fina
   expect(screen.queryByRole("status", { name: "Run activity" })).toBeNull();
 });
 
-it("places the authoritative incomplete verification label before a conflicting final answer", () => {
+it("keeps incomplete verification in the final answer without a separate banner or completed claim", () => {
   const current = {
     ...run,
     phases: [
@@ -169,12 +169,19 @@ it("places the authoritative incomplete verification label before a conflicting 
       },
     ],
   };
-  setup(current);
-  const label = screen.getByText("Verification incomplete");
-  const answer = screen.getByText("The verified board is ready.");
-  expect(
-    label.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
+  const answer =
+    "The board is saved. Verification remains incomplete: touch input is unverified.";
+  setup(current, [
+    user,
+    progress,
+    {
+      ...final,
+      content_blocks: [{ type: "text", text: answer }],
+    },
+  ]);
+  expect(screen.getByText(answer).closest("article")).not.toBeNull();
+  expect(screen.queryByText("Verification incomplete")).toBeNull();
+  expect(screen.queryByRole("note")).toBeNull();
   expect(
     within(
       screen.getByRole("button", { name: "Execution process" }),

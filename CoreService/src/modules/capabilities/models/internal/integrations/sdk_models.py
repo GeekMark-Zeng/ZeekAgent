@@ -573,7 +573,24 @@ class SDKChatModel(BaseChatModel):
         options = dict(kwargs)
         if tool_choice is not None:
             options["tool_choice"] = tool_choice
-        return self.bind(tools=[convert_to_openai_tool(tool) for tool in tools], **options)
+        formatted = [convert_to_openai_tool(tool) for tool in tools]
+        binding = self.session.binding
+        if (
+            isinstance(binding, ModelBinding)
+            and binding.provider.protocol == "openai_responses"
+            and not binding.profile.structured_output
+            and options.get("strict") is None
+        ):
+            # Responses may normalize omitted strictness into Structured Outputs.
+            # Keep disabled profiles explicit, without rewriting schemas or caller-owned tools.
+            for index, tool in enumerate(formatted):
+                definition = tool.get("function", tool)
+                if tool.get("type") == "function" and "strict" not in definition:
+                    function = {**definition, "strict": False}
+                    formatted[index] = (
+                        {**tool, "function": function} if "function" in tool else function
+                    )
+        return self.bind(tools=formatted, **options)
 
     def _generate(
         self,

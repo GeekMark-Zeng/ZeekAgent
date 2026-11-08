@@ -53,23 +53,17 @@ export function ConversationTimeline({
     <>
       {sections.map((entry, index) =>
         entry.kind === "messages" ? (
-          <Fragment key={entry.key}>
-            {entry.verificationIncomplete && (
-              <p className="delivery-verification-limit" role="note">
-                {t("Verification incomplete")}
-              </p>
-            )}
-            <CompactConversationMessages
-              messages={entry.messages}
-              activeTools={activeTools}
-              run={run}
-              invocations={invocations}
-              streamState={streamState}
-              liveActivity={
-                index === sections.length - 1 ? liveActivity : undefined
-              }
-            />
-          </Fragment>
+          <CompactConversationMessages
+            key={entry.key}
+            messages={entry.messages}
+            activeTools={activeTools}
+            run={run}
+            invocations={invocations}
+            streamState={streamState}
+            liveActivity={
+              index === sections.length - 1 ? liveActivity : undefined
+            }
+          />
         ) : entry.kind === "process" ? (
           <ExecutionProcess
             key={entry.key}

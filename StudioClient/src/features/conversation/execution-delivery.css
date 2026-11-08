@@ -1,9 +1,3 @@
-.delivery-verification-limit {
-  margin: 8px 0;
-  color: var(--amber);
-  font-weight: 600;
-}
-
 .execution-process {
   margin: 8px 0 20px;
   min-width: 0;
@@ -46,9 +40,13 @@
   font-size: calc(11rem / 14);
 }
 .execution-process-content {
-  margin: 8px 0 0 14px;
-  padding: 12px 0 0 15px;
+  display: flow-root;
+  margin: 4px 0 0 14px;
+  padding: 4px 0 0 15px;
   border-left: 1px solid var(--line);
+}
+.execution-process-content > :first-child {
+  margin-top: 0;
 }
 .execution-process-content > :last-child {
   margin-bottom: 0;

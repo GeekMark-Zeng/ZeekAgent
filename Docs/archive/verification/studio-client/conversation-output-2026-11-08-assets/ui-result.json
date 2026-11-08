@@ -1,0 +1,12 @@
+{
+  "assertions": [
+    "Expanded gap reproduced and reduced without overlap",
+    "Final answer retains limitations without a separate banner",
+    "Tool details remain accessible",
+    "Execution history still collapses normally"
+  ],
+  "pageErrors": [],
+  "previousGapPx": 30,
+  "currentGapPx": 8,
+  "passed": true
+}
