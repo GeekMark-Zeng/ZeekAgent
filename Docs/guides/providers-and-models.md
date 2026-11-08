@@ -199,7 +199,10 @@ Provider 健康状态和依赖引用是不同问题。一次运行失败不会�
 | 限流/配额 | 根据服务返回的重试信息和账号额度处理。 |
 | 超时/连接 | 分清 SDK 本地初始化、网络和目标服务，不只看通用包装异常。 |
 | 参数/结构化响应拒绝 | 核对该接入支持的参数和模型能力；不自动伪造能力或切换协议。 |
+| 响应提前截断 | 对比声明额度、实际 HTTP 请求、服务回显额度和报告用量；不能仅凭 `max_output_tokens` 原因声称到达本地配置上限。 |
 | 版本冲突 | 刷新 Provider，再审核保存。 |
+
+SDK 模型完成后的上下文 `model_output_completion.provider_transport` 记录实际网络边界证据，包括请求额度、HTTP 状态和可用请求编号；Responses 另记录服务回显额度、终态和用量。字段缺失表示未观测，不用模型声明值补造。观察器只保留白名单数值、枚举及有界编号，不记录正文或鉴权头；超大帧、未知编码及畸形流会标记观察限制，不改变原始流转发。服务提前截断时仍拒绝不完整工具调用，保留已有进度与一次有界恢复，原输出额度不变。
 
 相关代码位于 `src/features/providers/`、`src/features/conversation/ComposerSettings.tsx`、`CoreService/src/domain/providers.py` 和 `CoreService/src/modules/capabilities/models/internal/integrations/provider_failures.py`。使用入口见 [用户指南](studio-client.md)，SDK/运行时调试见 [运行与调试](studio-development.md)。历史 S108 凭据事故及历次厂商接入验收应放历史栏目，不作为本次真实推理通过证明。
 
