@@ -62,6 +62,24 @@ async def finish_catalog(
                     ),
                     control,
                 )
+                removed_ids = {row["id"] for row in removed_artifacts + removed_snapshots}
+                pins = [
+                    dict(row)
+                    for row in (
+                        await connection.execute(
+                            select(*retention_pins.primary_key).where(
+                                retention_pins.c.owner_id.in_(identities(removed_ids))
+                                | retention_pins.c.target_id.in_(identities(removed_ids)),
+                            )
+                        )
+                    ).mappings()
+                ]
+                artifact_delete = delete(artifacts).where(
+                    artifacts.c.id.in_(identities([row["id"] for row in removed_artifacts]))
+                )
+                snapshot_delete = delete(file_snapshots).where(
+                    file_snapshots.c.id.in_(identities([row["id"] for row in removed_snapshots]))
+                )
                 await connection.rollback()
             async with database.maintenance.try_reclaim() as idle:
                 if idle:
@@ -72,17 +90,9 @@ async def finish_catalog(
                             await connection.exec_driver_sql("PRAGMA data_version")
                         ).scalar_one()
                         if current_version == version:
-                            removed_ids = {
-                                row["id"] for row in removed_artifacts + removed_snapshots
-                            }
-                            await transaction.connection.execute(
-                                delete(retention_pins).where(
-                                    retention_pins.c.owner_id.in_(identities(removed_ids))
-                                    | retention_pins.c.target_id.in_(identities(removed_ids)),
-                                )
-                            )
-                            await delete_rows(transaction, artifacts, removed_artifacts)
-                            await delete_rows(transaction, file_snapshots, removed_snapshots)
+                            await delete_rows(transaction, retention_pins, pins)
+                            await transaction.connection.execute(artifact_delete)
+                            await transaction.connection.execute(snapshot_delete)
                             result = {
                                 **inventory["progress"]["result"],
                                 "deleted_artifacts": len(removed_artifacts),

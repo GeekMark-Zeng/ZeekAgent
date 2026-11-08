@@ -59,6 +59,7 @@ from zeekagent.modules.storage.internal.persistence import workflow_tables as wo
 from zeekagent.modules.storage.internal.persistence import (
     working_copy_tables as working_copy_tables,
 )
+from zeekagent.modules.storage.internal.persistence.cleanup_indexes import CLEANUP_INDEXES
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
 SCHEMA_REVISION = "current-11"
@@ -130,6 +131,10 @@ async def initialize_schema(engine: AsyncEngine) -> None:
             "SELECT name FROM sqlite_master WHERE type='table' AND name='zeek_schema_version'"
         )
         if tables.first() is not None:
+            # Optional indexes preserve the current format, data and foreign-key enforcement.
+            # Existing databases get them once; subsequent starts only inspect index metadata.
+            for index in CLEANUP_INDEXES:
+                await connection.run_sync(index.create, checkfirst=True)
             return
         await connection.run_sync(metadata.create_all)
         await connection.exec_driver_sql(

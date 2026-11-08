@@ -13,7 +13,7 @@ from zeekagent.modules.service.internal.application.session_cleanup_inventory im
 )
 from zeekagent.modules.storage.api import conversation_tables as history
 from zeekagent.modules.storage.api.cleanup_references import identities
-from zeekagent.modules.storage.api.lifecycle_records import retire_replays
+from zeekagent.modules.storage.api.lifecycle_records import delete_rows, retire_replays
 from zeekagent.modules.storage.api.operation_tables import retention_pins
 from zeekagent.modules.storage.api.tables import events, metadata
 from zeekagent.modules.storage.api.transactions import Transaction
@@ -45,17 +45,33 @@ async def reclaim_private(
     database = service.database
     progress = inventory["progress"]
     identifier = inventory["session_id"]
+    private_pins: list[dict[str, Any]] = []
+    pin_offset = 0
+    if progress["phase"] == "pins":
+        # Admission fenced these owners against new work. On retry, rediscover remaining keys;
+        # committed pin batches are already absent, so no large pin journal is necessary.
+        async with database.maintenance.use(control=True), database.engine.connect() as connection:
+            private_pins = [
+                dict(row)
+                for row in (
+                    await connection.execute(
+                        select(*retention_pins.primary_key).where(
+                            retention_pins.c.owner_id.in_(identities(inventory["owners"]))
+                        )
+                    )
+                ).mappings()
+            ]
     while progress["phase"] != "catalog":
         previous_progress = json.dumps(progress, sort_keys=True)
         async with database.maintenance.reclaim_when_idle(), database.transaction() as transaction:
             connection = transaction.connection
             phase = progress["phase"]
             if phase == "pins":
-                if not await delete_batch(
-                    transaction,
-                    retention_pins,
-                    retention_pins.c.owner_id.in_(identities(inventory["owners"])),
-                ):
+                batch = private_pins[pin_offset : pin_offset + BATCH_SIZE]
+                if batch:
+                    await delete_rows(transaction, retention_pins, batch)
+                    pin_offset += len(batch)
+                else:
                     progress["phase"] = "events"
             elif phase == "events":
                 offset = progress["event"]
