@@ -7,6 +7,8 @@ reviewed: 2026-11-08
 
 ## 2026-11-08 会话状态、即时发送与删除阻塞
 
+用户改用 GPT-6.1 Terra 后，普通模式同题实窗重测观察到一次 3,917 Token 的上游提前截断，但自动恢复成功并交付 7 文件，活动耗时 715.469 秒、3,087,569 Token。两次正式验收发现并推动修复存储读取故障保护，最后因部分端到端证据受阻而明确交付“验收尚未通过”；运行 succeeded 不等于产品验收通过。既有测试回执 12 项通过，结束后在封存副本上补验文件导入、下载落盘、组合操作、触控仿真和故障路径；保留实机／系统窗口边界，未回写原自主结果。项目及恢复状态保留，无后台活动，详见[新模型重测](../../verification/core-service/goal-standard-harbor-2026-11-08.md)。
+
 用户关闭 structured_output 后，同提示词实窗重测确认新快照为 false，意图判断改为本地文本校验；同 SDK 离线序列化亦无原生 JSON Schema／strict 工具约束。真实文件生成仍在 7,219／4,977 输出后收到上游 incomplete / max_output_tokens（请求及回显均 128,000）。运行耗时 107.235 秒、69,678 Token，未交付文件；安全结束测试目标，保留用户关闭后的配置。该开关不是已验证修复，工具 JSON 参数与原生结构化报告须区分。证据见[关闭后重测](../../verification/core-service/goal-standard-harbor-2026-11-08.md)。
 
 用户确认官方 OpenAI API 后，核查可选 `max_output_tokens` 文档并做 A→B→B→A 独立请求对照。最终 HTTP 核实两组只差额度字段：显式 128,000 两次 completed，省略两次中一次 completed、一次在 10,375 输出后仍返回 incomplete / max_output_tokens。省略参数并非已验证修复；未改应用配置、未执行工具，不将该小样本解释为稳定率或交付质量结论。官方说明、相关问题辨析及脱敏证据已补入[对照及诊断记录](../../verification/core-service/goal-standard-harbor-2026-11-08.md)。
