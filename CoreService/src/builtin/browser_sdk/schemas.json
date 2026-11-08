@@ -1,4 +1,16 @@
 {
+  "browser_download": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Unique locator for the export/download control. Click once and capture one real browser download from the owned main frame. Chromium desktop only. Returns original bytes as a private artifact plus filename, media type, size and SHA-256. A completed download proves delivery, not content correctness; inspect and verify the bytes against the requirement. Unsolicited downloads remain denied. No host destination may be supplied."
+      }
+    },
+    "required": ["target"],
+    "additionalProperties": false
+  },
   "browser_expect_dialog": {
     "type": "object",
     "description": "Declare exactly one real page alert or confirm before its triggering action. Unexpected or mismatched dialogs are cancelled and fail the scenario. Assert the resulting page state separately; never replace window.confirm.",
@@ -172,7 +184,7 @@
     },
     "required": ["key"],
     "additionalProperties": false,
-    "examples": [{"key": "ArrowRight", "hold_ms": 350}]
+    "examples": [{ "key": "ArrowRight", "hold_ms": 350 }]
   },
   "browser_press_keys": {
     "type": "object",

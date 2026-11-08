@@ -57,12 +57,23 @@ exports.perform = async function perform(
   index,
   observations,
   dialogs,
+  download,
 ) {
   const locator = (target) => page.locator(target);
   const button = args.button || "left";
   const files = [];
   let value;
   switch (tool) {
+    case "browser_download": {
+      if (!download)
+        throw new Error(
+          "Download capture requires the owned Chromium desktop host.",
+        );
+      const result = await download(() => locator(args.target).click(), index);
+      value = result.value;
+      files.push(...result.files);
+      break;
+    }
     case "browser_expect_dialog":
       dialogs.expect(args);
       value = { expected_dialog: args };

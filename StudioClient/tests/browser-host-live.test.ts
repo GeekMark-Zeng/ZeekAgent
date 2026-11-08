@@ -44,7 +44,11 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         join(root, "snapshot/index.html"),
         `<button id="start">Start</button><canvas></canvas>
 <button id="corner" style="position:fixed;right:0;bottom:0" onclick="this.textContent='Corner clicked'">Corner</button>
+<button id="export" onclick="exportData()">Export</button>
 <script>window.keys=[];window.frames=0;start.onclick=()=>{localStorage.saved="yes";start.textContent="Playing"};
+function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(
+new Blob([JSON.stringify({items:[{id:'tea',stock:7}],total:0.3})],{type:'application/json'}));
+a.download='stock.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 onkeydown=e=>keys.push([e.type,e.isTrusted]);onkeyup=e=>keys.push([e.type,e.isTrusted]);
 function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
       );
@@ -182,6 +186,13 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
               }`),
             ],
           })),
+          ...["preview", "file", "http"].map((mode) => ({
+            ...entry,
+            entry_mode: mode,
+            calls: [
+              { tool: "browser_download", arguments: { target: "#export" } },
+            ],
+          })),
         ]),
       );
       const app = join(root, "app.cjs");
@@ -262,17 +273,35 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
       expect(reports[3].reason).toContain("reconcile");
       expect(
         reports
-          .slice(4)
+          .slice(4, 6)
           .map((report: { assertions: number }) => report.assertions),
       ).toEqual([3, 3]);
       expect(
         reports
-          .slice(4)
+          .slice(4, 6)
           .every((report: { steps: { status: string }[] }) =>
             report.steps.every((step) => step.status === "success"),
           ),
-        JSON.stringify(reports.slice(4)),
+        JSON.stringify(reports.slice(4, 6)),
       ).toBe(true);
+      for (const report of reports.slice(6)) {
+        const downloaded = report.steps.at(-1);
+        expect(downloaded.status, JSON.stringify(downloaded)).toBe("success");
+        const metadata = JSON.parse(downloaded.text);
+        expect(metadata).toMatchObject({
+          suggested_filename: "stock.json",
+          media_type: "application/json",
+        });
+        const download = downloaded.artifacts.find(
+          (file: { filename: string }) => file.filename.startsWith("download-"),
+        );
+        const downloadBytes = await readFile(join(root, download.filename));
+        expect(JSON.parse(downloadBytes.toString())).toEqual({
+          items: [{ id: "tea", stock: 7 }],
+          total: 0.3,
+        });
+        expect(metadata.bytes).toBe(downloadBytes.length);
+      }
       const image = reports[0].steps
         .flatMap(
           (step: { artifacts: { filename: string }[] }) => step.artifacts,

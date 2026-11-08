@@ -45,6 +45,7 @@ ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
         "browser_navigate",
         "browser_reload",
         "browser_expect_dialog",
+        "browser_download",
         "browser_add_init_script",
         "browser_console_messages",
         "browser_network_requests",
@@ -238,6 +239,10 @@ class BrowserScenario(_BrowserScenario):
     def admitted_entry_transport(self) -> Self:
         if self.engine != "chromium" and self.entry_mode != "preview":
             raise ValueError("File and HTTP snapshot entries require paired Chromium.")
+        if self.engine != "chromium" and any(
+            call.tool == "browser_download" for call in self.calls
+        ):
+            raise ValueError("Download capture requires paired Chromium.")
         return self
 
 

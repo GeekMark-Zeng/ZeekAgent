@@ -6,6 +6,35 @@ from pydantic import ValidationError
 from zeekagent.domain.browser_tools import BrowserScenario
 
 
+def test_download_captures_only_a_target_and_rejects_a_host_destination():
+    from zeekagent.domain.errors import ServiceError
+    from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import browser_arguments
+
+    scenario = BrowserScenario.model_validate(
+        {
+            "entry_path": "index.html",
+            "input_paths": ["index.html"],
+            "calls": [{"tool": "browser_download", "arguments": {"target": "#export"}}],
+        }
+    )
+    assert browser_arguments(scenario.model_dump_json())[-1] == scenario.model_dump_json()
+    scenario.calls[0].arguments["path"] = "C:/Users/Public/export.json"
+    with pytest.raises(ServiceError):
+        browser_arguments(scenario.model_dump_json())
+
+
+def test_non_chromium_download_is_rejected_before_execution():
+    with pytest.raises(ValidationError, match="Chromium"):
+        BrowserScenario.model_validate(
+            {
+                "engine": "webkit",
+                "entry_path": "index.html",
+                "input_paths": ["index.html"],
+                "calls": [{"tool": "browser_download", "arguments": {"target": "#export"}}],
+            }
+        )
+
+
 def test_select_option_accepts_an_empty_html_option_value_without_an_empty_selection():
     from zeekagent.domain.errors import ServiceError
     from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import browser_arguments

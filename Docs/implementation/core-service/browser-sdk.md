@@ -27,6 +27,8 @@ reviewed: 2026-11-09
 
 网页原生 `alert`／`confirm` 使用 `browser_expect_dialog` 在触发前声明一次精确类型、消息和 accept 布尔值，随后另行断言页面结果。未出现、未声明或内容不匹配都会失败；未声明的弹窗取消，不无限阻塞。Electron 45.0.0 的宿主会在 CDP 已处理时仍创建原生窗口，因此只对所属验证页绑定版本限定的对话框适配器，保留真实 Blink 回调，避免原生展示，关闭时取消待处理回调并恢复原处理器。没有覆盖网页的 `window.confirm`、全局自动确认或改动普通用户浏览页。Electron 的 `window.prompt` 仍不支持，不声称已经验证。版本或监听器合同变化时拒绝启动，必须重新验收适配器。
 
+Chromium 的 `browser_download {target:'#export'}` 通过一次原生点击捕获一份实际下载，返回原始文件产物及文件名、MIME、字节数、SHA-256；只允许所属主框架、相同页面来源，下载只能写到宿主生成名称的当前执行临时目录。无主机保存路径参数；未声明下载仍禁止。16 MiB 大小边界、十秒完成等待、关闭取消与执行结束清理适用；WebKit 在执行前拒绝此动作。下载完成不属于内容通过断言，需要读取产物，依据业务数据另行核对。替换 Blob、URL 或锚点点击只能检查应用生成逻辑，不能代替真实文件交付。
+
 页面动作或断言失败后，SDK 在同一受限页面只读观察 `document.activeElement`，将可取得的 tag、id、role、type 和 content_editable 写入失败步骤与错误反馈。标识长度有界，不读取输入值或正文；这是主文档当时的焦点，不能声称已检查 iframe 或封闭 Shadow DOM 内部焦点。页面已关闭或无法观察时不伪造焦点，也不覆盖原错误。该观察不增加模型调用、页面交互或通过断言；原整批停止、超时、取消和进程树清理继续适用。
 
 可见性优先使用 `browser_verify_element_visible`／`browser_verify_element_hidden`，参数为实际观察到的 `target`。后者通过真实渲染器确认元素不可见或已移除，而不是只检查 `hidden` 属性，或猜测 computed style 的 `display`／`visibility` 文本。`display:none` 的元素仍可能有 `visibility:visible`，这不表示它被绘制。CSS 将 `[hidden]` 元素重新显示时，隐藏断言必须失败；普通样式值观察也不会被记为通过断言。

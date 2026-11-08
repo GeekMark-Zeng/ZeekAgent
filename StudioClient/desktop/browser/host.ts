@@ -8,6 +8,7 @@ import { CoreClient } from "../transport/http";
 import { SseDecoder } from "../transport/sse";
 import { denyNetwork } from "./network";
 import { snapshotSite } from "./snapshot-site";
+import { ControlledDownloads } from "./downloads";
 
 const assets = [
   "actions.cjs",
@@ -231,7 +232,8 @@ export class BrowserHost {
     });
     ses.setPermissionRequestHandler((_w, _p, callback) => callback(false));
     ses.setPermissionCheckHandler(() => false);
-    ses.on("will-download", (event) => event.preventDefault());
+    const denyDownload = (event: Electron.Event) => event.preventDefault();
+    ses.on("will-download", denyDownload);
     ses.webRequest.onBeforeRequest((details, callback) =>
       callback({
         cancel: !allows(details.url),
@@ -311,6 +313,8 @@ export class BrowserHost {
     shield.setVisible(false);
     await mkdir(this.scratch, { recursive: true });
     const output = await mkdtemp(join(this.scratch, "execution-"));
+    ses.removeListener("will-download", denyDownload);
+    const downloads = new ControlledDownloads(ses, view.webContents, output);
     let connection: any;
     let site: Awaited<ReturnType<typeof snapshotSite>> | undefined;
     const report = async (kind: string, payload: unknown) => {
@@ -434,6 +438,8 @@ export class BrowserHost {
         scenario: claimed.scenario,
         output,
         entryUrl: site.entryUrl,
+        download: (click: () => Promise<unknown>, index: number) =>
+          downloads.capture(click, index),
         checkpoint: async (kind: string, payload: any) => {
           if (kind === "step") {
             execution.viewport =
@@ -481,6 +487,7 @@ export class BrowserHost {
         }).catch(() => {});
       throw error;
     } finally {
+      downloads.dispose();
       await connection?.close().catch(() => {});
       this.close(execution);
       await site?.close();
