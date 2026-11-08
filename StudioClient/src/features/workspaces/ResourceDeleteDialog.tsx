@@ -29,6 +29,7 @@ export function ResourceDeleteDialog() {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  const [idle, setIdle] = useState(false);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState<Error | null>(null);
   const [accepted, setAccepted] = useState(false);
@@ -62,31 +63,34 @@ export function ResourceDeleteDialog() {
       requestScope.current = { endpoint: client.endpoint, operation, id };
     }
     setReady(false);
+    setIdle(false);
     if (!id || !client.connected) return;
     setLoading(true);
     setTarget({});
     setError(null);
     void (async () => {
       try {
-        const row = record(
-          await client.api.read(
+        const [resource, status] = await Promise.all([
+          client.api.read(
             workspace ? "getWorkspace" : "getSession",
             { path: { [parameter]: id } },
             true,
           ),
-        );
+          workspace
+            ? Promise.resolve(null)
+            : client.api.read(
+                "getSessionActivity",
+                { path: { session_id: id } },
+                true,
+              ),
+        ]);
+        const row = record(resource);
         if (!alive.current || generation.current !== stamp) return;
         setTarget(row);
         if (!workspace) {
-          const state = record(
-            await client.api.read(
-              "getSessionActivity",
-              { path: { session_id: id } },
-              true,
-            ),
-          );
-          if (!alive.current || generation.current !== stamp) return;
+          const state = record(status);
           setActivity(records(state.resources));
+          setIdle(state.can_delete === true);
         }
         setReady(
           !!row.id &&
@@ -152,7 +156,7 @@ export function ResourceDeleteDialog() {
       );
     };
     try {
-      if (!workspace && !attempt.current) {
+      if (!workspace && !idle && !attempt.current) {
         setStopping(true);
         stopAttempt.current ??= {
           path: { session_id: id },
@@ -294,12 +298,12 @@ export function ResourceDeleteDialog() {
                 </p>
               </>
             )}
-            {loading && <p role="status">Loading latest resource…</p>}
+            {loading && <p role="status">Checking deletion status…</p>}
             {busy && !accepted && (
               <p role="status">
                 {stopping
                   ? "Stopping session work…"
-                  : "Checking active work and uncertain operations…"}
+                  : "Submitting deletion request…"}
               </p>
             )}
             {error && (
@@ -338,12 +342,14 @@ export function ResourceDeleteDialog() {
                 {busy
                   ? stopping
                     ? "Stopping…"
-                    : "Checking deletion…"
+                    : "Deleting…"
                   : attempt.current
                     ? "Retry deletion"
                     : workspace
                       ? "Delete workspace"
-                      : "Stop and delete session"}
+                      : idle
+                        ? "Delete session"
+                        : "Stop and delete session"}
               </Button>
             )}
           </footer>

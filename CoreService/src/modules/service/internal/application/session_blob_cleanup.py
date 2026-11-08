@@ -10,8 +10,8 @@ from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
 from zeekagent.modules.execution.api.working_copies import owned_thread
 from zeekagent.modules.storage.api.artifact_tables import artifacts
+from zeekagent.modules.storage.api.cleanup_references import identities, retained_values
 from zeekagent.modules.storage.api.file_snapshots import SnapshotContentStore
-from zeekagent.modules.storage.api.transactions import Transaction
 from zeekagent.modules.storage.api.working_copy_tables import file_snapshots
 
 if TYPE_CHECKING:
@@ -35,8 +35,6 @@ def manifest_roots(
 
 
 async def reclaim_blobs(service: "ResourceLifecycle", candidates: list[str]) -> int:
-    from zeekagent.modules.service.internal.application.session_purge import retained_references
-
     if not candidates:
         return 0
     database = service.database
@@ -49,9 +47,17 @@ async def reclaim_blobs(service: "ResourceLifecycle", candidates: list[str]) -> 
         async with database.engine.connect() as connection:
             async with database.maintenance.use(control=True):
                 version = (await connection.exec_driver_sql("PRAGMA data_version")).scalar_one()
-                roots = await retained_references(Transaction(connection))
-                for value in await connection.scalars(select(artifacts.c.snapshot_json)):
-                    roots.add(value["digest"])
+                roots = await retained_values(connection, set(candidates))
+                digest = artifacts.c.snapshot_json["digest"].as_string()
+                roots.update(
+                    await connection.scalars(
+                        select(digest)
+                        .where(
+                            digest.in_(identities(candidates)),
+                        )
+                        .distinct()
+                    )
+                )
                 manifests = [
                     SnapshotBlob.model_validate(value["manifest"])
                     for value in await connection.scalars(select(file_snapshots.c.snapshot_json))

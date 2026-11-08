@@ -68,6 +68,7 @@ class JobDispatcher:
         self.stopping = False
         self.loop_task: asyncio.Task[None] | None = None
         self.workers: dict[str, asyncio.Task[None]] = {}
+        self.worker_kinds: dict[str, JobKind] = {}
 
     async def start(self) -> None:
         if self.loop_task is not None:
@@ -190,20 +191,38 @@ class JobDispatcher:
                             task.cancel()
                     if task.done():
                         self.workers.pop(job_id)
+                        self.worker_kinds.pop(job_id, None)
                         if not task.cancelled() and task.exception() is not None:
                             logger.error(
                                 "A job worker requires reconciliation.", extra={"job_id": job_id}
                             )
-                while not self.stopping and len(self.workers) < self.max_workers:
-                    lease = await self.jobs.claim_next(
-                        set(self.handlers), exclude_ids=set(self.workers)
+                while not self.stopping:
+                    cleanup_active = "session_delete" in self.worker_kinds.values()
+                    foreground = sum(
+                        kind != "session_delete" for kind in self.worker_kinds.values()
                     )
+                    kinds = (
+                        set(self.handlers) - {"session_delete"}
+                        if foreground < self.max_workers
+                        else set()
+                    )
+                    # Reclamation has one bounded background slot. Waiting for idle must not
+                    # consume every slot needed by the foreground work it is waiting on.
+                    if "session_delete" in self.handlers and not cleanup_active:
+                        kinds.add("session_delete")
+                    if not kinds:
+                        break
+                    lease = await self.jobs.claim_next(kinds, exclude_ids=set(self.workers))
                     if lease is None:
                         break
                     worker = asyncio.create_task(self._execute(lease))
                     self.workers[lease.job.id] = worker
+                    self.worker_kinds[lease.job.id] = lease.job.kind
                     worker.add_done_callback(lambda _: self.notify())
-                if len(self.workers) >= self.max_workers:
+                if (
+                    sum(kind != "session_delete" for kind in self.worker_kinds.values())
+                    >= self.max_workers
+                ):
                     await self._expire_queued()
             except Exception:
                 logger.error("Background job scheduling temporarily failed.")
@@ -223,6 +242,7 @@ class JobDispatcher:
         if self.workers:
             await asyncio.gather(*self.workers.values(), return_exceptions=True)
         self.workers.clear()
+        self.worker_kinds.clear()
         await self.jobs.recover_interrupted()
 
     async def cancel_index(self, identifier: str) -> None:

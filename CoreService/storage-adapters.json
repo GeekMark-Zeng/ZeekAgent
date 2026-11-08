@@ -1047,17 +1047,35 @@
     "modules/service/internal/application/session_blob_cleanup.py": [
       "sqlalchemy:select",
       "zeekagent.modules.storage.api.artifact_tables:artifacts",
-      "zeekagent.modules.storage.api.transactions:Transaction",
       "zeekagent.modules.storage.api.working_copy_tables:file_snapshots"
     ],
-    "modules/service/internal/application/session_purge.py": [
-      "sqlalchemy:JSON,delete,select,text,update",
+    "modules/service/internal/application/session_catalog_cleanup.py": [
+      "sqlalchemy:delete,select,update",
       "zeekagent.modules.storage.api.artifact_tables:artifacts",
       "zeekagent.modules.storage.api.job_tables:jobs",
       "zeekagent.modules.storage.api.operation_tables:retention_pins",
-      "zeekagent.modules.storage.api.tables:events,idempotency,metadata",
-      "zeekagent.modules.storage.api.transactions:Transaction",
       "zeekagent.modules.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "modules/service/internal/application/session_cleanup_batches.py": [
+      "sqlalchemy.sql.elements:ColumnElement",
+      "sqlalchemy:Table,delete,select,tuple_,update",
+      "zeekagent.modules.storage.api.operation_tables:retention_pins",
+      "zeekagent.modules.storage.api.tables:events,metadata",
+      "zeekagent.modules.storage.api.transactions:Transaction"
+    ],
+    "modules/service/internal/application/session_cleanup_inventory.py": [
+      "sqlalchemy.sql.elements:ColumnElement",
+      "sqlalchemy:Table,func,or_,select,update",
+      "sqlalchemy:tuple_",
+      "zeekagent.modules.storage.api.job_tables:jobs",
+      "zeekagent.modules.storage.api.tables:events,metadata",
+      "zeekagent.modules.storage.api.transactions:Transaction"
+    ],
+    "modules/service/internal/application/session_purge.py": [
+      "sqlalchemy:delete,select,update",
+      "zeekagent.modules.storage.api.job_tables:jobs",
+      "zeekagent.modules.storage.api.operation_tables:retention_pins",
+      "zeekagent.modules.storage.api.transactions:Transaction"
     ],
     "modules/service/internal/application/session_starts.py": [
       "sqlalchemy:select",

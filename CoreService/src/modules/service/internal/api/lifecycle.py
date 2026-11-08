@@ -45,12 +45,22 @@ class LifecycleGateMiddleware:
             # This handler must acquire its own exclusive maintenance lease before any mutation.
             await self.app(scope, receive, send)
             return
+        parts = path.split("/")
+        metadata_read = (
+            len(parts) == 5
+            and parts[1:3] == ["api", "v1"]
+            and parts[3] in {"sessions", "workspaces"}
+        ) or (
+            len(parts) == 6 and parts[1:4] == ["api", "v1", "sessions"] and parts[5] == "activity"
+        )
         status_read = scope.get("method") in {"GET", "HEAD"} and (
             path in {"/api/v1/health", "/readyz"}
             or (path.startswith("/api/v1/jobs/") and len(path.split("/")) == 5)
+            or metadata_read
         )
         if status_read:
-            # Status reads only durable metadata, never files being reclaimed.
+            # Identity and activity reads only inspect durable metadata, never reclaimed files.
+            # Their normal visibility checks still reject tombstoned resources.
             # Keep cleanup progress and liveness available while the gate is exclusive.
             await self.app(scope, receive, send)
             return

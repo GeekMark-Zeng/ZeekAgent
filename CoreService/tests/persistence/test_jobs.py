@@ -8,7 +8,11 @@ from pydantic import ValidationError
 from tests.api.contracts import assert_design_schema
 from tests.persistence import test_transactions as fixtures
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.jobs import ModelDiscoveryJobResult, ProviderTestJobResult
+from zeekagent.domain.jobs import (
+    ModelDiscoveryJobResult,
+    ProviderTestJobResult,
+    SessionDeleteJobResult,
+)
 from zeekagent.modules.service.internal.runtime.job_dispatcher import JobDispatcher, JobHandler
 from zeekagent.modules.storage.internal.application.jobs import JobService
 from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
@@ -37,6 +41,46 @@ async def wait_job(jobs, job_id, status):
             if job.status == status:
                 return job
             await asyncio.sleep(0.01)
+
+
+async def test_cleanup_has_one_background_slot_without_starving_interactive_jobs(jobs):
+    started = asyncio.Event()
+    release = asyncio.Event()
+    active = []
+
+    async def cleanup(lease):
+        active.append(lease.job.id)
+        started.set()
+        await release.wait()
+        return SessionDeleteJobResult(session_id="retired")
+
+    async def discover(lease):
+        return ModelDiscoveryJobResult(provider_id="example")
+
+    first = await enqueue(jobs, "cleanup-one", kind="session_delete")
+    second = await enqueue(jobs, "cleanup-two", kind="session_delete")
+    probe = await enqueue(jobs, "probe")
+    dispatcher = JobDispatcher(
+        jobs,
+        {
+            "session_delete": JobHandler(cleanup),
+            "model_discovery": JobHandler(discover),
+        },
+        max_workers=1,
+    )
+    await dispatcher.start()
+    try:
+        await asyncio.wait_for(started.wait(), 1)
+        result = await asyncio.wait_for(wait_job(jobs, probe, "succeeded"), 1)
+        assert result.result.provider_id == "example"
+        assert active == [first]
+        assert (await jobs.get(second)).status == "queued"
+        release.set()
+        await wait_job(jobs, second, "succeeded")
+        assert active == [first, second]
+    finally:
+        release.set()
+        await dispatcher.stop()
 
 
 async def test_idempotent_job_acceptance_and_concurrent_claim_have_one_owner(jobs):

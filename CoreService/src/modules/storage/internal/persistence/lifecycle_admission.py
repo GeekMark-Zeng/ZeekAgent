@@ -6,6 +6,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from zeekagent.modules.storage.internal.persistence.agent_task_lease_tables import agent_task_leases
 from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
+from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions
 from zeekagent.modules.storage.internal.persistence.development_repository import (
     abandon_development,
 )
@@ -102,13 +103,26 @@ async def deletion_records(
         .cte("deletion_effects")
     )
     terminal = ["succeeded", "failed", "cancelled"]
+    active_jobs = select(jobs.c.id, jobs.c.status).where(
+        jobs.c.id.in_(select(job_ids.c.id)), jobs.c.status.not_in(terminal)
+    )
+    if workspace_id is not None:
+        # Logical workspace deletion need not wait for physical reclamation already admitted
+        # for a tombstoned session. Its uncertain effects are still checked through job_ids.
+        retired_sessions = select(sessions.c.id).where(
+            sessions.c.workspace_id == workspace_id, sessions.c.deleted_at.is_not(None)
+        )
+        active_jobs = active_jobs.where(
+            ~(
+                (jobs.c.kind == "session_delete")
+                & jobs.c.payload_json["session_id"].as_string().in_(retired_sessions)
+            )
+        )
     checks = {
         runs.name: select(runs.c.id, runs.c.status).where(
             runs.c.id.in_(scoped_runs), runs.c.status.not_in(terminal)
         ),
-        jobs.name: select(jobs.c.id, jobs.c.status).where(
-            jobs.c.id.in_(select(job_ids.c.id)), jobs.c.status.not_in(terminal)
-        ),
+        jobs.name: active_jobs,
         operations.name: select(effects).where(effects.c.status.in_(["running", "unknown"])),
         processes.name: select(processes.c.id, processes.c.status).where(
             or_(

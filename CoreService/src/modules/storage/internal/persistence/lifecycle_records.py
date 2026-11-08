@@ -48,8 +48,11 @@ def identity(table: Table, row: dict[str, Any]) -> tuple[Any, ...]:
     return tuple(row[c.name] for c in table.primary_key)
 
 
-async def owned_records(transaction: Transaction, session_ids: list[str]) -> Rows:
-    await reap_run_reservations(transaction.connection)
+async def owned_records(
+    transaction: Transaction, session_ids: list[str], *, reap: bool = True
+) -> Rows:
+    if reap:
+        await reap_run_reservations(transaction.connection)
     records: Rows = {sessions.name: [{"id": value} for value in session_ids]}
     changed = True
     while changed:

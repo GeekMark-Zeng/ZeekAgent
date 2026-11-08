@@ -250,6 +250,58 @@ async def test_workspace_deletion_rejects_queued_copy_and_stale_version(app, cli
     assert (await client.delete(url, headers={**headers, "If-Match": '"2"'})).status_code == 412
 
 
+async def test_workspace_delete_can_complete_while_a_retired_session_waits_for_cleanup(
+    app, client, tmp_path
+):
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "keep.txt").write_text("Keep the project", encoding="utf-8")
+    response, _ = await create_session(client, root)
+    await finish_copy(app)
+    session = response.json()
+    await remove(client, session["id"])
+    deleted = await client.delete(
+        f"/api/v1/workspaces/{session['workspace_id']}",
+        headers={"If-Match": '"1"', "Idempotency-Key": "delete-retired-workspace"},
+    )
+    assert deleted.status_code == 204, deleted.text
+    assert (await finish_delete(app)).status == "succeeded"
+    assert (root / "keep.txt").read_text(encoding="utf-8") == "Keep the project"
+
+
+async def test_retired_session_cleanup_does_not_hide_an_uncertain_workspace_effect(
+    app, client, tmp_path
+):
+    from zeekagent.domain.operations import ExecutionContext
+
+    root = tmp_path / "uncertain-project"
+    root.mkdir()
+    source, _ = await create_session(client, root)
+    await finish_copy(app)
+    session = source.json()
+    accepted = await remove(client, session["id"])
+    lease = await app.state.jobs.claim_next({"session_delete"})
+    assert lease is not None and lease.job.id == accepted.json()["job_id"]
+    operation = await app.state.operations.register(
+        "publish",
+        {"action": "external"},
+        {},
+        ExecutionContext(mode="trusted_local"),
+        job_id=accepted.json()["job_id"],
+    )
+    effect = await app.state.operations.record_start(operation.id, operation.version)
+    await app.state.operations.record_result(effect, "unknown", None)
+    response = await client.delete(
+        f"/api/v1/workspaces/{session['workspace_id']}",
+        headers={"If-Match": '"1"', "Idempotency-Key": "delete-with-uncertain-effect"},
+    )
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["details"]["blocking_resources"] == [
+        {"kind": "operation", "id": operation.id, "status": "unknown"},
+    ]
+    assert (await client.get(f"/api/v1/workspaces/{session['workspace_id']}")).status_code == 200
+
+
 async def test_global_event_replay_excludes_deleted_session_content(app, client):
     source = await seed(client)
     await record(app, source["id"], text="No event replay")

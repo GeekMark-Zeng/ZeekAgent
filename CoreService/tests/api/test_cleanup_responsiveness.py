@@ -3,6 +3,7 @@
 import asyncio
 import threading
 import time
+import tracemalloc
 
 from sqlalchemy import event, func, insert, select, text, update
 
@@ -14,11 +15,189 @@ from tests.api.test_forks import record
 from tests.api.test_resource_lifecycle import finish_delete, remove, seed
 from tests.api.test_working_copies import create_session, finish_copy
 from zeekagent.modules.storage.api.file_snapshots import SnapshotContentStore
+from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     message_versions,
     messages,
 )
 from zeekagent.modules.storage.internal.persistence.search import search_tokens
+from zeekagent.modules.storage.internal.persistence.tables import events
+
+
+async def test_cleanup_resumes_after_a_rolled_back_message_batch_without_double_counting(
+    app, client, monkeypatch
+):
+    from zeekagent.modules.service.internal.application import session_cleanup_batches as batches
+
+    session = await seed(client)
+    for index in range(17):
+        await record(app, session["id"], text=f"Private message {index}")
+    accepted = await remove(client, session["id"])
+    lease = await app.state.jobs.claim_next({"session_delete"})
+    assert lease is not None
+    saved = batches.save_progress
+
+    async def fail_after_progress(transaction, job_id, progress):
+        await saved(transaction, job_id, progress)
+        if progress["message"] == 16:
+            raise OSError("Interrupted message batch")
+
+    monkeypatch.setattr(batches, "save_progress", fail_after_progress)
+    import pytest
+
+    with pytest.raises(OSError, match="Interrupted message batch"):
+        await app.state.lifecycle.execute(lease)
+    await app.state.jobs.finish(lease, "failed")
+    async with app.state.connections.business.engine.connect() as connection:
+        assert await connection.scalar(select(func.count()).select_from(messages)) == 9
+        assert (await connection.execute(text("PRAGMA foreign_key_check"))).all() == []
+    monkeypatch.setattr(batches, "save_progress", saved)
+    job = await app.state.jobs.get(accepted.json()["job_id"])
+    resumed = await client.post(
+        f"/api/v1/jobs/{job.id}/resume",
+        json={"expected_version": job.version},
+        headers={"If-Match": f'"{job.version}"', "Idempotency-Key": "resume-private-cleanup"},
+    )
+    assert resumed.status_code == 202, resumed.text
+    result = await finish_delete(app)
+    assert result.result.deleted_messages == 17
+    assert (await client.get(f"/api/v1/sessions/{session['id']}")).status_code == 404
+
+
+async def test_new_reference_published_after_catalog_marking_prevents_artifact_reclamation(
+    app, client, monkeypatch
+):
+    from zeekagent.modules.service.internal.application import session_catalog_cleanup as catalog
+
+    session = await seed(client)
+    private = (await upload(client, session_id=session["id"])).json()
+    await remove(client, session["id"])
+    scanned = asyncio.Event()
+    release = asyncio.Event()
+    original = catalog.unshared_catalog_rows
+
+    async def delayed(*args):
+        result = await original(*args)
+        if not scanned.is_set():
+            scanned.set()
+            await release.wait()
+        return result
+
+    monkeypatch.setattr(catalog, "unshared_catalog_rows", delayed)
+    cleanup = asyncio.create_task(finish_delete(app))
+    try:
+        await asyncio.wait_for(scanned.wait(), 5)
+        async with app.state.connections.business.maintenance.use():
+            async with app.state.connections.business.transaction() as transaction:
+                await transaction.connection.execute(
+                    insert(artifacts).values(
+                        id="shared-root",
+                        snapshot_json={
+                            **private,
+                            "id": "shared-root",
+                            "origin": {"artifact_id": private["id"]},
+                        },
+                    )
+                )
+        release.set()
+        result = await asyncio.wait_for(cleanup, 5)
+        assert result.result.deleted_artifacts == 0
+        async with app.state.connections.business.engine.connect() as connection:
+            assert await connection.scalar(select(func.count()).select_from(artifacts)) == 2
+    finally:
+        release.set()
+        await asyncio.gather(cleanup, return_exceptions=True)
+
+
+async def test_cleanup_memory_is_bounded_when_unrelated_artifact_catalog_grows(app, client):
+    session = await seed(client)
+    original = (
+        await upload(client, data=b"Private bytes", media="text/plain", session_id=session["id"])
+    ).json()
+    database = app.state.connections.business
+    async with database.transaction() as transaction:
+        await transaction.connection.execute(
+            insert(artifacts),
+            [
+                {
+                    "id": f"unrelated-{index}",
+                    "snapshot_json": {
+                        **original,
+                        "id": f"unrelated-{index}",
+                        "origin": {"detail": "unrelated " * 1024},
+                    },
+                }
+                for index in range(2500)
+            ],
+        )
+    await remove(client, session["id"])
+    tracemalloc.start()
+    try:
+        result = await finish_delete(app)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert result.status == "succeeded"
+    assert result.result.deleted_artifacts == 1
+    assert peak < 12 * 1024 * 1024
+    async with database.engine.connect() as connection:
+        assert await connection.scalar(select(func.count()).select_from(artifacts)) == 2500
+
+
+async def test_event_cleanup_does_not_rescan_unrelated_history_for_each_batch(app, client):
+    removed = await seed(client, "removed")
+    retained = await seed(client, "retained")
+    database = app.state.connections.business
+    async with database.transaction() as transaction:
+        await transaction.connection.execute(
+            insert(events),
+            [
+                {
+                    "event_id": f"history-{index}",
+                    "epoch": "history",
+                    "type": "message.delta",
+                    "session_id": retained["id"] if index < 20000 else removed["id"],
+                    "payload_json": {},
+                    "committed_at": "2026-11-08T00:00:00Z",
+                }
+                for index in range(25000)
+            ],
+        )
+    await remove(client, removed["id"])
+    await database.engine.dispose()
+    work = 0
+
+    def budget():
+        nonlocal work
+        work += 1000
+        return int(work > 2_000_000)
+
+    def configure(connection, _):
+        connection.run_async(lambda native: native.set_progress_handler(budget, 1000))
+
+    event.listen(database.engine.sync_engine, "connect", configure)
+    try:
+        assert (await finish_delete(app)).status == "succeeded"
+    finally:
+        event.remove(database.engine.sync_engine, "connect", configure)
+        await database.engine.dispose()
+    async with database.engine.connect() as connection:
+        assert (
+            await connection.scalar(
+                select(func.count())
+                .select_from(events)
+                .where(events.c.session_id == retained["id"], events.c.type == "message.delta")
+            )
+            == 20000
+        )
+        assert (
+            await connection.scalar(
+                select(func.count())
+                .select_from(events)
+                .where(events.c.session_id == removed["id"], events.c.type == "message.delta")
+            )
+            == 0
+        )
 
 
 async def test_waiting_cleanup_does_not_hold_up_unrelated_workspace_deletion(app, client, tmp_path):
@@ -109,7 +288,7 @@ async def test_cleanup_status_and_health_remain_readable_during_reclamation(app,
     assert lease is not None
     protected = None
     async with app.state.connections.business.maintenance.reclaim():
-        protected = asyncio.create_task(client.get(f"/api/v1/sessions/{session['id']}"))
+        protected = asyncio.create_task(client.get(f"/api/v1/sessions/{session['id']}/messages"))
         health, ready, job = await asyncio.wait_for(
             asyncio.gather(
                 client.get("/api/v1/health"),
@@ -123,6 +302,29 @@ async def test_cleanup_status_and_health_remain_readable_during_reclamation(app,
         assert job.status_code == 200 and job.json()["status"] == "running"
         assert not protected.done()
     assert (await protected).status_code == 404
+
+
+async def test_deletion_review_metadata_remains_readable_during_other_cleanup(
+    app, client, tmp_path
+):
+    workspace_id = await register(client, tmp_path)
+    session = await seed(client)
+    removed = await seed(client, "removed")
+    await remove(client, removed["id"])
+    async with app.state.connections.business.maintenance.reclaim():
+        workspace, current, activity, deleted = await asyncio.wait_for(
+            asyncio.gather(
+                client.get(f"/api/v1/workspaces/{workspace_id}"),
+                client.get(f"/api/v1/sessions/{session['id']}"),
+                client.get(f"/api/v1/sessions/{session['id']}/activity"),
+                client.get(f"/api/v1/sessions/{removed['id']}"),
+            ),
+            1,
+        )
+        assert workspace.status_code == 200 and workspace.json()["id"] == workspace_id
+        assert current.status_code == 200 and current.json()["version"] == session["version"]
+        assert activity.status_code == 200 and activity.json()["can_delete"] is True
+        assert deleted.status_code == 404
 
 
 async def test_cleanup_many_message_versions_finishes_with_bounded_database_work(app, client):
