@@ -1,0 +1,17 @@
+{
+  "browser_version": "157.0.4341.42",
+  "results": [
+    {
+      "name": "keyboard_import_opens_file_selection_and_restores_original_download",
+      "passed": true
+    }
+  ],
+  "screenshots": [
+    {
+      "filename": "keyboard-import-restored.png",
+      "sha256": "ffdc667ed30eda0056026f87613579e2804803279923797914753672d1a8bf7a"
+    }
+  ],
+  "blocked_network": [],
+  "mode": "standard"
+}

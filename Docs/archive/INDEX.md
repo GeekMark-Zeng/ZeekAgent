@@ -333,7 +333,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [一句话复杂开发任务：综合性能验收](verification/core-service/integrated-performance-2026-10-22.md) | historical | 2026-10-22 | cbfdd9e7a167 |
 | [简短记账需求：普通与 Goal 对照](verification/core-service/ledger-pair-2026-11-08.md) | historical | 2026-11-08 | 94277818a56a |
 | [验收策略修复后的普通与 Goal 记账对照](verification/core-service/ledger-pair-2026-11-09.md) | historical | 2026-11-09 | d7dcb004c1e7 |
-| [长任务验收与效率修复记录（2026-11-09）](verification/core-service/long-task-hardening-2026-11-09.md) | historical | 2026-11-09 | 171b1c4f097a |
+| [长任务验收与效率修复记录（2026-11-09）](verification/core-service/long-task-hardening-2026-11-09.md) | historical | 2026-11-09 | 3355357161e4 |
 | [按实际模型窗口计算压缩：实现与验证](verification/core-service/model-window-compression-2026-10-13.md) | expired | 2026-10-13 | 0f31bb6a56bf |
 | [协作模块配置参数与反馈修复验收](verification/core-service/module-configuration-2026-10-17.md) | expired | 2026-10-17 | 22c711ed6bcf |
 | [能力与存储边界解耦验证（2026-10-31）](verification/core-service/module-decoupling-2026-10-31.md) | historical | 2026-10-31 | 01754c83326c |
@@ -362,7 +362,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [启动优化后的真实客户端验收](verification/core-service/startup-live-validation-2026-10-31.md) | historical | 2026-10-31 | 1583442ffff4 |
 | [启动准备、后备模型和分析回执优化](verification/core-service/startup-preparation-2026-10-31.md) | historical | 2026-10-31 | 069105efa59e |
 | [Steer 理解回应与目标修订验收](verification/core-service/steering-understanding-2026-10-23.md) | historical | 2026-10-23 | 4b74a68dfb0e |
-| [进销存长任务：普通与 Goal 对照（2026-11-09）](verification/core-service/stock-pair-2026-11-09.md) | historical | 2026-11-09 | 7e0d766537f9 |
+| [进销存长任务：普通与 Goal 对照（2026-11-09）](verification/core-service/stock-pair-2026-11-09.md) | historical | 2026-11-09 | acb438ccbbb1 |
 | [自动任务约束首期验证记录](verification/core-service/task-constraints-2026-10-13.md) | expired | 2026-10-13 | 178e2af773da |
 | [子任务运行期间通用命令受限：本次排查](verification/core-service/task-effect-investigation.md) | historical | 2026-10-13 | 454e4dd13b75 |
 | [任务历史恢复验收：2026-10-22](verification/core-service/task-history-recall-2026-10-22.md) | historical | 2026-10-22 | 89462400235a |

@@ -148,3 +148,17 @@ Goal 的实现与开发自测为 489.529 秒：使用整数分保存金额、通
 [总量比较](stock-pair-2026-11-09-assets/comparison.json)、[普通聚合计量](stock-pair-2026-11-09-assets/standard/metrics.json)、[Goal 聚合计量](stock-pair-2026-11-09-assets/goal/metrics.json)含完整统计口径。两组[普通](stock-pair-2026-11-09-assets/standard/summary.json)／[Goal](stock-pair-2026-11-09-assets/goal/summary.json)元数据保留初始配置、题面摘要、产物哈希与阶段终态；外部[普通结果](stock-pair-2026-11-09-assets/standard/quality.json)／[Goal 结果](stock-pair-2026-11-09-assets/goal/quality.json)以及[普通缺陷原图](stock-pair-2026-11-09-assets/standard/reproduced-defect.png)／[Goal 缺陷原图](stock-pair-2026-11-09-assets/goal/reproduced-defect.png)保留实际观察。
 
 验收工具能力及共同策略已继续改进，见[修复记录](long-task-hardening-2026-11-09.md)。重新构建后，在 `C:/Repos/ZeekTest/stock-repair-20261109/a912/project` 的两个独立副本中另行执行一次 Goal 修复验收，提示词为“检查并修复 standard 和 goal 这两个进销存实现的数据一致性问题，保留已有功能和测试，并验证真实页面。”没有提供具体错误值或裁判代码，也不追加中途引导。此后续任务不属于原配对，其修复、Token 和耗时另计；原始质量分与数据保持不变。
+
+## 新策略的独立修复验收及最终修正
+
+`7f1722c`／`zeek.coding/51` 构建的副本任务 `run_104887a4642e411c9448ccee863610d4` 于 03:57:23.074 提交、04:05:35.532 自然结束，墙钟 8 分 12.458 秒，估计净耗时 2 分 42.845 秒。29 次模型尝试均完成，工具 58 成功／7 失败；任务 1,691,936 Token，标题 379，总计 **1,692,315**。这些成本不计入上面的普通／Goal 原对照。
+
+主 Agent 自行复现普通实现的字符串库存／已退数量拼接，修复持久化类型校验；另发现并修复 Goal 实现导入时未拒绝大小写或空格不同的重复商品编码。原有测试保留，分别增至六项、七项。一次独立验收返回 passed，Development 标为 completed。但外部以原断言复查后，普通的十八条共同场景全部通过，Goal 的重复订单行退货仍失败：**提示规则增强有帮助，但这次没有消除关键漏检，不能将 Agent 的 passed 当成完整质量证明。** 该任务实际没有调用新增的 download／upload 动作，文件往返能力的证明来自真实 Electron 专项集成测试，不能误写成此模型任务已使用。
+
+因此，在已封存自动结果之后，人工只修改独立修复副本：Goal 的退货控件先按商品合计订单行数量，再减去累计退货；相同商品行的冻结单价若矛盾则整份导入拒绝，避免退款金额含糊。新增单价冲突回归先失败（缺少预期异常），修复后八项 Goal 核心测试通过；原来的真实页面失败断言不变，重测剩余两件退货后库存 **9**、净额 **12.84**，刷新保持一致。普通副本的导入 label 改为可聚焦按钮，实测 Tab → Enter 打开文件选择、选入实际下载字节、确认导入及刷新均通过；普通六项核心测试通过。
+
+最终修复副本保留于 `C:/Repos/ZeekTest/stock-repair-20261109/a912/project`。自动阶段与人工阶段分别保存：[自动修复元数据](stock-pair-2026-11-09-assets/repair/summary.json)、[自动成本](stock-pair-2026-11-09-assets/repair/metrics.json)、[Goal 自动阶段外部结果](stock-pair-2026-11-09-assets/repair/goal-automatic-quality.json)、[人工修改差异及前后哈希](stock-pair-2026-11-09-assets/repair/manual-corrections.json)、[最终退货复测](stock-pair-2026-11-09-assets/repair/goal-corrected-quality.json)、[最终键盘文件往返](stock-pair-2026-11-09-assets/repair/standard-corrected-quality.json)。没有用人工修改重写原配对分数或冒充模型自动发现。
+
+共同指导进一步更新为 `zeek.coding/52`：顶层实体唯一性与父记录内部的重复引用必须分开，不能用商品编码检查代替明细关系检查；对改动的导入边界，要把被接受的边界数据经过实际下游控件、汇总和重载，拒绝超量的测试不能证明合法剩余操作可用。这一版通过指导冻结与实际模型调用传入的六项回归，未再启动整组长任务，因而不声称已经证明此版本根除了模型漏检。下一阶段应继续以留出的业务链路考核覆盖，避免仅追加相同模型的复查轮数。
+
+最终随包服务 sourceHash 为 `7dd0d3a21ff256ef050f0bf135fab46bb137ede12127b1a444e6373aa51b9290`，核对随包指导确为 52；客户端生产构建与随包导入检查通过，使用 Computer Use 确认重新启动并保留运行实例，[启动原图](stock-pair-2026-11-09-assets/final-startup.png)已保存。十九张对照／修复原图经 SHA-256 校验，加上最终启动原图共二十张；原配对源文件哈希仍完全一致。临时监控、裁判、合成 SDK 校验脚本、pytest 临时目录及重复报告已清理，正式文档、聚合证据和 ZeekTest 产物保留；没有新增完整 API 请求／响应记录。定向测试、真实 Electron 集成、生成产物的业务回归和外部场景按改动运行，未重复全仓库套件。

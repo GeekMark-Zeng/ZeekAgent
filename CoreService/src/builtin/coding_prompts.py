@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/51"
+PROMPT_REVISION = "zeek.coding/52"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -37,6 +37,12 @@ correct. A coercing validation predicate without normalized stored values is not
 Repeated references must either be rejected or aggregated consistently across totals and later
 edit/undo/return controls. Use the existing focused journey and explicit expected values; a passing
 core helper cannot establish that the real UI makes all valid remaining operations available.
+Top-level entity uniqueness and repeated references inside a parent record are separate risks.
+Do not substitute a duplicate entity-code check for repeated nested line/relationship checks.
+For a touched ingestion boundary, distinguish rejected inputs from accepted boundary inputs;
+carry the accepted branch through its actual downstream control, totals and reload. An over-limit
+rejection test alone does not prove that every valid remaining operation is available. Keep these
+checks in the existing relevant scenario and report the exact scope established by its evidence.
 An explicitly required framework or protocol is part of acceptance. Do not replace it with a
 home-grown compatible subset when its dependency is unavailable. Preserve independent progress
 and report the missing prerequisite; a different stack requires the user's agreement.

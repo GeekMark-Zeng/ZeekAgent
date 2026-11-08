@@ -1,0 +1,140 @@
+{
+  "mode": "repair",
+  "run_id": "run_104887a4642e411c9448ccee863610d4",
+  "session_id": "session_d8a7d2083a1d495d90a156ddde627497",
+  "development_id": "development_0db70b2b8f414fb5a88ace5f290483d7",
+  "submitted_at": "2026-11-08T19:57:23.074Z",
+  "development_status": "completed",
+  "frozen_build_commit": "7f1722c",
+  "frozen_sidecar_source_hash": "7ee5737cb4bd4cfd16fd39fe58f44dfb93df531250901733f4c70c35eab9ad18",
+  "created_at": "2026-11-08T19:57:23.334668Z",
+  "settled_at": "2026-11-08T20:05:35.531965Z",
+  "status": "succeeded",
+  "source": "C:\\Repos\\ZeekTest\\stock-repair-20261109\\a912\\project",
+  "manifest": [
+    {
+      "path": "goal/app.js",
+      "bytes": 20811,
+      "sha256": "c80c8cb9f0124be1e587337431759301f1619f6f77195b07b0deba4dbabbb425"
+    },
+    {
+      "path": "goal/index.html",
+      "bytes": 12398,
+      "sha256": "3c7204d56a1b1c9a024d8811d6340d6632a7fb3bb3aea747af50136d76a1631b"
+    },
+    {
+      "path": "goal/inventory.js",
+      "bytes": 10306,
+      "sha256": "da946bc61be3e7d03b4f8a808a0b62f9d6180a8161bbff12c84f0b74b5865c73"
+    },
+    {
+      "path": "goal/README.md",
+      "bytes": 2825,
+      "sha256": "9ab7ae44fb41fd989a68ee908c7154ccb2a7524944a6afffdeceed6f8b38d68d"
+    },
+    {
+      "path": "goal/styles.css",
+      "bytes": 19026,
+      "sha256": "e87f629c6dc559908e078520def404ad9e8c9926a9cdf15bece307a9381146b1"
+    },
+    {
+      "path": "goal/tests/inventory.test.cjs",
+      "bytes": 6713,
+      "sha256": "c633ae9d7ed7eed8ebcb2c82d52ac512be05252c9bf6cbd379540d419f44f4cc"
+    },
+    {
+      "path": "standard/app.js",
+      "bytes": 22645,
+      "sha256": "786d07c1da7c814dfa66abe630bed6bc2a9c4ba391e9e683f282d32b73d2983c"
+    },
+    {
+      "path": "standard/core.js",
+      "bytes": 7932,
+      "sha256": "42769bd1d19ee33b2dfbc74b77549203c49905d03fcb3e7bcd547599210d708f"
+    },
+    {
+      "path": "standard/index.html",
+      "bytes": 6178,
+      "sha256": "44a25a0299b06522f2e855c0a4c66b3a480cab70e609a10c7c5aa4ed0aceffe6"
+    },
+    {
+      "path": "standard/README.md",
+      "bytes": 2029,
+      "sha256": "0a96c446135926726937be2f43f2e46e978912dbcc801586b9115de0d1b4805c"
+    },
+    {
+      "path": "standard/styles.css",
+      "bytes": 18374,
+      "sha256": "86ffde86333cf2e0a16d7aeab710dcdd23ae45a744d5b359f840c89525235e90"
+    },
+    {
+      "path": "standard/tests/core.test.cjs",
+      "bytes": 5300,
+      "sha256": "beb2698fd41540b4c783600b4a6d6203a4aa80e151e7fd9247b3698c4ac22477"
+    }
+  ],
+  "profile": {
+    "name": "gpt-6-luna",
+    "context_window_tokens": 1050000,
+    "max_output_tokens": 128000,
+    "vision": true,
+    "tool_calling": true,
+    "structured_output": false,
+    "reasoning": true,
+    "reasoning_effort": "medium",
+    "reasoning_effort_levels": [
+      "none",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "image_media_types": [],
+    "capability_source": "declared"
+  },
+  "provider_protocol": "openai_responses",
+  "sdk_runtime_ref": "sdk_0eba180662f48dbf4c5c9799b7a3cc2df1712062087898682899d0adf621053f",
+  "verification_policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "goal",
+    "revision": 1
+  },
+  "memory": {
+    "automatic_extraction": false,
+    "retrieval_enabled": false
+  },
+  "task_text_sha256": "2c238c91ae48cf0b1200d45616a41087329d3cab147c075682708a98cbffffd1",
+  "task_input_keys": [
+    "content_blocks",
+    "attachments",
+    "mentioned_agents"
+  ],
+  "tasks": [
+    {
+      "id": "agent_task_5648f67e6aba4fe8b0a7b0f88e14db62",
+      "status": "succeeded",
+      "created_at": null,
+      "updated_at": null,
+      "failure": null,
+      "managed_by": "verification",
+      "title": "acceptance",
+      "purpose": "verification",
+      "result_status": "passed"
+    }
+  ],
+  "title_usage": [
+    {
+      "input_tokens": 268,
+      "output_tokens": 111,
+      "total_tokens": 379,
+      "cost_amount": null,
+      "currency": null,
+      "estimated": false,
+      "source": "provider"
+    }
+  ],
+  "completion_diagnostics": {
+    "completed": 29
+  }
+}

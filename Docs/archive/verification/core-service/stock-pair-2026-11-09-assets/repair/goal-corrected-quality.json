@@ -1,0 +1,21 @@
+{
+  "browser_version": "157.0.4341.42",
+  "results": [
+    {
+      "name": "accepted_duplicate_lines_allow_all_remaining_returns_and_reload",
+      "passed": true,
+      "details": {
+        "stock": 9,
+        "netRevenue": 12.84
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "filename": "corrected-return.png",
+      "sha256": "f246d974ce0712fce738fe77abd2dfd22c87027851626b99561d0084c40efa87"
+    }
+  ],
+  "blocked_network": [],
+  "mode": "goal"
+}
