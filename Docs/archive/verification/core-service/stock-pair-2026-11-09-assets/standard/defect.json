@@ -1,0 +1,8 @@
+{
+  "kind": "typed_import_arithmetic",
+  "actual_stock": 71,
+  "expected_stock": 8,
+  "net_revenue": 12.94,
+  "expected_net_revenue": 12.94,
+  "keyboard_import_reachable": false
+}

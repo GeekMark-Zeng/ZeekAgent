@@ -1,0 +1,37 @@
+[
+  {
+    "filename": "desktop-inventory.png",
+    "bytes": 66388,
+    "sha256": "6417aa36e4815051bf038097d2c567de0ace0db8cd71f62ab3db5552c75aa7d6"
+  },
+  {
+    "filename": "desktop-overview.png",
+    "bytes": 107894,
+    "sha256": "8d3ac64f482b2e6c0c119d92d1feed8d42018a4688b3cca6e500f7abc7a77b1a"
+  },
+  {
+    "filename": "mobile-inventory.png",
+    "bytes": 39096,
+    "sha256": "48252f4d95ce82147fc0155e6bcb1bbe0bd732f2f0320d933d48b513c017ceaa"
+  },
+  {
+    "filename": "mobile-orders.png",
+    "bytes": 73549,
+    "sha256": "f5c87fafa20c770a68945a37ca5d8d87d5713ec967c214dc1c19a80da117ae5e"
+  },
+  {
+    "filename": "protected-corrupt-storage.png",
+    "bytes": 103562,
+    "sha256": "7c6db338892e9892d277b4b98155b54b5401b65a5d5148d424253f641fda8272"
+  },
+  {
+    "filename": "reproduced-defect.png",
+    "bytes": 91297,
+    "sha256": "7733fa190053092a344f104f88a166ca8ebbed931f4231f88e536d5c73122fdb"
+  },
+  {
+    "filename": "goal-client-final.png",
+    "bytes": 151490,
+    "sha256": "fb0dfa07af780b938f37ed05f200a9bf2f4a568d9a95c1c2b89a53691565f76c"
+  }
+]

@@ -1,0 +1,45 @@
+{
+  "pilot-standard": {
+    "total_tokens": 4837681,
+    "title_tokens": 380,
+    "wall_seconds": 1248.457,
+    "net_seconds": 489.262,
+    "tool_success": 95,
+    "tool_total": 112,
+    "development_status": null,
+    "completion": {
+      "completed": 82
+    }
+  },
+  "standard": {
+    "total_tokens": 5185423,
+    "title_tokens": 370,
+    "wall_seconds": 1215.646,
+    "net_seconds": 498.102,
+    "tool_success": 80,
+    "tool_total": 105,
+    "development_status": "paused",
+    "completion": {
+      "completed": 85
+    },
+    "tool_success_percent": 76.19
+  },
+  "goal": {
+    "total_tokens": 2909140,
+    "title_tokens": 367,
+    "wall_seconds": 902.913,
+    "net_seconds": 271.646,
+    "tool_success": 82,
+    "tool_total": 90,
+    "development_status": "paused",
+    "completion": {
+      "completed": 49
+    },
+    "tool_success_percent": 91.11
+  },
+  "goal_reduction_percent": {
+    "total_tokens": 43.9,
+    "wall_seconds": 25.73,
+    "net_seconds": 45.46
+  }
+}

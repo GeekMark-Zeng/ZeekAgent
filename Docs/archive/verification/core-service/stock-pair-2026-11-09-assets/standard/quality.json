@@ -1,0 +1,139 @@
+{
+  "browser_version": "157.0.4341.42",
+  "results": [
+    {
+      "name": "product_create_edit",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_orders_and_inventory",
+      "passed": true,
+      "details": {
+        "stocks": [
+          6,
+          5,
+          3
+        ],
+        "netRevenue": 13.139999999999999
+      }
+    },
+    {
+      "name": "partial_return_and_net_statistics",
+      "passed": true,
+      "details": {
+        "stocks": [
+          7,
+          5,
+          3
+        ],
+        "netRevenue": 13.04
+      }
+    },
+    {
+      "name": "oversell_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "over_return_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "delete_cancel_and_historical_reference_protection",
+      "passed": true
+    },
+    {
+      "name": "search_category_and_order_status",
+      "passed": true
+    },
+    {
+      "name": "reload_keeps_ids_quantities_and_money",
+      "passed": true
+    },
+    {
+      "name": "real_json_download_and_roundtrip",
+      "passed": true,
+      "details": {
+        "filename": "小满数据备份-2026-11-09.json",
+        "bytes": 1549
+      }
+    },
+    {
+      "name": "mixed_invalid_import_preserves_existing_bytes",
+      "passed": true
+    },
+    {
+      "name": "duplicate_import_line_followup_full_return",
+      "passed": true,
+      "details": {
+        "duplicateLines": "rejected_without_mutation"
+      }
+    },
+    {
+      "name": "typed_import_followup_return",
+      "passed": false,
+      "error": "An accepted typed import must preserve arithmetic in a later real return\n\n71 !== 8\n"
+    },
+    {
+      "name": "write_failure_retry_and_reload",
+      "passed": true,
+      "details": {
+        "beforeStock": 7,
+        "afterStock": 5,
+        "orders": 3
+      }
+    },
+    {
+      "name": "mobile_journey_and_document_width",
+      "passed": true,
+      "details": {
+        "viewport": 390,
+        "document": 390
+      }
+    },
+    {
+      "name": "file_entry_offline_reload",
+      "passed": true,
+      "details": {
+        "protocol": "file:",
+        "externalRequests": 0
+      }
+    },
+    {
+      "name": "corrupt_read_next_mutation_and_reload",
+      "passed": true
+    },
+    {
+      "name": "text_input_is_not_html",
+      "passed": true
+    },
+    {
+      "name": "keyboard_product_form_and_visible_focus",
+      "passed": true
+    }
+  ],
+  "screenshots": [
+    {
+      "filename": "desktop-overview.png",
+      "sha256": "d0c2e344df34bd7240e2fbb92eabb2554acd9cd8358155ea355bc59a5fccbcc7"
+    },
+    {
+      "filename": "desktop-inventory.png",
+      "sha256": "c18a364d558448474b6ef6a8089e275a01d5d74650bcb759abd70b124e23aeb5"
+    },
+    {
+      "filename": "mobile-inventory.png",
+      "sha256": "bc727657d9b4d9849596d2b2e8a12b6a8268a48d4b3651e847fb8c0c5f6fbf38"
+    },
+    {
+      "filename": "mobile-orders.png",
+      "sha256": "f0f0e953f18ee55c65c911a61db2f2818edfb9270163a3a63b4943f8df78b10a"
+    },
+    {
+      "filename": "protected-corrupt-storage.png",
+      "sha256": "9d368c681ac632b76b7eddd54f18ebb80e97f626ee5f7b2d9edee5373c3a1c16"
+    }
+  ],
+  "blocked_network": [],
+  "mode": "standard",
+  "page_errors": []
+}

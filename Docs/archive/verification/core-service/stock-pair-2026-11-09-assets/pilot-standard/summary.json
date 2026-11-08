@@ -1,0 +1,179 @@
+{
+  "mode": "pilot-standard",
+  "run_id": "run_61d0203a3a2f48e98892f077815961f5",
+  "session_id": "session_7baee9c5042647fd85f4ba50e2891014",
+  "development_id": "development_a435d80b4a3e458b8a6731a9955839f3",
+  "submitted_at": "2026-11-08T18:39:24.903Z",
+  "created_at": "2026-11-08T18:39:25.108772Z",
+  "settled_at": "2026-11-08T19:00:13.360294Z",
+  "status": "succeeded",
+  "source": "C:\\Repos\\ZeekTest\\stock-pair-20261109\\e41a\\project",
+  "manifest": [
+    {
+      "path": "app.js",
+      "bytes": 18672,
+      "sha256": "50a6792b1dcc256c4f42f8ff3d15599d8ecf3786c0679822c5b06ab174938b40"
+    },
+    {
+      "path": "index.html",
+      "bytes": 4763,
+      "sha256": "8867df09f13622e37cb046fb00bc42e5f24db56795890f6d0fb188a924093008"
+    },
+    {
+      "path": "README.md",
+      "bytes": 2654,
+      "sha256": "cd8734c0173fb5dbcdc705d3ba8bd6e76fb8886b26eb50f386038137041d7727"
+    },
+    {
+      "path": "store.js",
+      "bytes": 10461,
+      "sha256": "c95f4ff63831ffad5b37e587890c009fc7b2ba7078c7e89938e1af304327e33a"
+    },
+    {
+      "path": "styles.css",
+      "bytes": 13628,
+      "sha256": "9161fe7c93cca64dcbd61c8d1cad59c78fb4a8fe4fd7943f39f4a4f45bf0ac59"
+    },
+    {
+      "path": "tests/store.test.js",
+      "bytes": 6990,
+      "sha256": "77f4d56156b593ea62d3e1443416c07cd2f252276739a4a2d6e526bd376f4384"
+    }
+  ],
+  "profile": {
+    "name": "gpt-6-luna",
+    "context_window_tokens": 1050000,
+    "max_output_tokens": 128000,
+    "vision": true,
+    "tool_calling": true,
+    "structured_output": false,
+    "reasoning": true,
+    "reasoning_effort": "medium",
+    "reasoning_effort_levels": [
+      "none",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "image_media_types": [],
+    "capability_source": "declared"
+  },
+  "provider_protocol": "openai_responses",
+  "sdk_runtime_ref": "sdk_0eba180662f48dbf4c5c9799b7a3cc2df1712062087898682899d0adf621053f",
+  "verification_policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "standard",
+    "revision": 1
+  },
+  "memory": {
+    "automatic_extraction": false,
+    "retrieval_enabled": false
+  },
+  "task_input_keys": [
+    "content_blocks",
+    "attachments",
+    "mentioned_agents"
+  ],
+  "tasks": [
+    {
+      "id": "agent_task_a06f7d4ca5114a6ea363fb8f11a47351",
+      "kind": null,
+      "status": "succeeded",
+      "title": null,
+      "created_at": null,
+      "updated_at": null,
+      "failure": null
+    },
+    {
+      "id": "agent_task_3b41fbdcac524ea384eb6167fc43ff90",
+      "kind": null,
+      "status": "succeeded",
+      "title": null,
+      "created_at": null,
+      "updated_at": null,
+      "failure": null
+    }
+  ],
+  "title_usage": [
+    {
+      "input_tokens": 310,
+      "output_tokens": 70,
+      "total_tokens": 380,
+      "cost_amount": null,
+      "currency": null,
+      "estimated": false,
+      "source": "provider"
+    }
+  ],
+  "completion_diagnostics": {
+    "completed": 82
+  },
+  "phase_verdicts": [
+    {
+      "phase": "context",
+      "iteration": 0,
+      "status": "completed",
+      "reason": null,
+      "reports": {}
+    },
+    {
+      "phase": "intent",
+      "iteration": 0,
+      "status": "completed",
+      "reason": "\u7528\u6237\u8981\u6c42\u5728\u5f53\u524d\u5de5\u4f5c\u533a\u5b9e\u73b0\u79bb\u7ebf\u8fdb\u9500\u5b58\u7f51\u9875\uff0c\u5305\u542b\u5546\u54c1\u3001\u8ba2\u5355\u4e0e\u9000\u8d27\u3001\u5e93\u5b58\u8054\u52a8\u3001\u7edf\u8ba1\u3001\u672c\u5730\u4fdd\u5b58\u548c JSON \u5bfc\u5165\u5bfc\u51fa\uff0c\u5e76\u63d0\u4f9b\u542f\u52a8\u8bf4\u660e\u53ca\u53ef\u590d\u8dd1\u6d4b\u8bd5\u3002",
+      "reports": {}
+    },
+    {
+      "phase": "execute",
+      "iteration": 0,
+      "status": "completed",
+      "reason": null,
+      "reports": {}
+    },
+    {
+      "phase": "verify",
+      "iteration": 0,
+      "status": "failed",
+      "reason": null,
+      "reports": {
+        "acceptance": "failed"
+      }
+    },
+    {
+      "phase": "fix",
+      "iteration": 1,
+      "status": "completed",
+      "reason": null,
+      "reports": {
+        "acceptance": "failed"
+      }
+    },
+    {
+      "phase": "fix",
+      "iteration": 2,
+      "status": "completed",
+      "reason": null,
+      "reports": {
+        "acceptance": "blocked"
+      }
+    },
+    {
+      "phase": "verify",
+      "iteration": 1,
+      "status": "failed",
+      "reason": null,
+      "reports": {
+        "acceptance": "blocked"
+      }
+    },
+    {
+      "phase": "response",
+      "iteration": 0,
+      "status": "completed",
+      "reason": null,
+      "reports": {}
+    }
+  ]
+}

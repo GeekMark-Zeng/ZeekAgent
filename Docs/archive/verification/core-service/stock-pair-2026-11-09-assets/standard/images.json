@@ -1,0 +1,37 @@
+[
+  {
+    "filename": "desktop-inventory.png",
+    "bytes": 74854,
+    "sha256": "c18a364d558448474b6ef6a8089e275a01d5d74650bcb759abd70b124e23aeb5"
+  },
+  {
+    "filename": "desktop-overview.png",
+    "bytes": 108239,
+    "sha256": "d0c2e344df34bd7240e2fbb92eabb2554acd9cd8358155ea355bc59a5fccbcc7"
+  },
+  {
+    "filename": "mobile-inventory.png",
+    "bytes": 55894,
+    "sha256": "bc727657d9b4d9849596d2b2e8a12b6a8268a48d4b3651e847fb8c0c5f6fbf38"
+  },
+  {
+    "filename": "mobile-orders.png",
+    "bytes": 69411,
+    "sha256": "f0f0e953f18ee55c65c911a61db2f2818edfb9270163a3a63b4943f8df78b10a"
+  },
+  {
+    "filename": "protected-corrupt-storage.png",
+    "bytes": 115408,
+    "sha256": "9d368c681ac632b76b7eddd54f18ebb80e97f626ee5f7b2d9edee5373c3a1c16"
+  },
+  {
+    "filename": "reproduced-defect.png",
+    "bytes": 82316,
+    "sha256": "ed65696299956888a80ac8a89d587b0542d32b8cfcbcb9805c313de81ba1a049"
+  },
+  {
+    "filename": "standard-client-final.png",
+    "bytes": 147679,
+    "sha256": "a750a8b3b444bdcdc049bef632370f19edc3249509a4d84b3a38caa827cd068c"
+  }
+]

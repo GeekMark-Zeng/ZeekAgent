@@ -1,0 +1,178 @@
+{
+  "mode": "standard",
+  "run_id": "run_bd52fe31fcdf4e5f9c286843108c69d1",
+  "session_id": "session_1cbe6e9fb90343e49611c54f6a9ba670",
+  "development_id": "development_5744434684b1452fa36d2e78e760c547",
+  "submitted_at": "2026-11-08T19:07:12.590Z",
+  "development_status": "paused",
+  "frozen_build_commit": "eba5cb9",
+  "frozen_sidecar_source_hash": "f49f49af3e55bd6724fc1383a85de8b954f75aab43544685cbb3520c6199ff8b",
+  "created_at": "2026-11-08T19:07:12.822499Z",
+  "settled_at": "2026-11-08T19:27:28.235728Z",
+  "status": "succeeded",
+  "source": "C:\\Repos\\ZeekTest\\stock-pair-r2-20261109\\c28d\\project",
+  "manifest": [
+    {
+      "path": "app.js",
+      "bytes": 22645,
+      "sha256": "786d07c1da7c814dfa66abe630bed6bc2a9c4ba391e9e683f282d32b73d2983c"
+    },
+    {
+      "path": "core.js",
+      "bytes": 7642,
+      "sha256": "0cf1b44fd229140d28fa60ed3a16d4767be14bf56c9af241934189941a777476"
+    },
+    {
+      "path": "index.html",
+      "bytes": 6178,
+      "sha256": "44a25a0299b06522f2e855c0a4c66b3a480cab70e609a10c7c5aa4ed0aceffe6"
+    },
+    {
+      "path": "README.md",
+      "bytes": 2029,
+      "sha256": "0a96c446135926726937be2f43f2e46e978912dbcc801586b9115de0d1b4805c"
+    },
+    {
+      "path": "styles.css",
+      "bytes": 18374,
+      "sha256": "86ffde86333cf2e0a16d7aeab710dcdd23ae45a744d5b359f840c89525235e90"
+    },
+    {
+      "path": "tests/core.test.cjs",
+      "bytes": 4378,
+      "sha256": "40f61c4ad979e393ecf067c30acf1f86fad7ce74363252cdd4d49b297f5ca307"
+    }
+  ],
+  "profile": {
+    "name": "gpt-6-luna",
+    "context_window_tokens": 1050000,
+    "max_output_tokens": 128000,
+    "vision": true,
+    "tool_calling": true,
+    "structured_output": false,
+    "reasoning": true,
+    "reasoning_effort": "medium",
+    "reasoning_effort_levels": [
+      "none",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "image_media_types": [],
+    "capability_source": "declared"
+  },
+  "provider_protocol": "openai_responses",
+  "sdk_runtime_ref": "sdk_0eba180662f48dbf4c5c9799b7a3cc2df1712062087898682899d0adf621053f",
+  "verification_policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "standard",
+    "revision": 1
+  },
+  "memory": {
+    "automatic_extraction": false,
+    "retrieval_enabled": false
+  },
+  "task_text_sha256": "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8",
+  "task_input_keys": [
+    "content_blocks",
+    "attachments",
+    "mentioned_agents"
+  ],
+  "tasks": [
+    {
+      "id": "agent_task_81adc1439a8448adb837576401c7976a",
+      "status": "accepted",
+      "created_at": null,
+      "updated_at": null,
+      "failure": null,
+      "managed_by": null,
+      "title": "\u72ec\u7acb\u5ba1\u67e5\u5c0f\u5e97\u79bb\u7ebf\u7ecf\u8425\u53f0\u5b9e\u73b0",
+      "purpose": "verification",
+      "result_status": "failed"
+    },
+    {
+      "id": "agent_task_b3a023feb3104e93a7438a3fcf24cd0e",
+      "status": "succeeded",
+      "created_at": null,
+      "updated_at": null,
+      "failure": null,
+      "managed_by": "verification",
+      "title": "acceptance",
+      "purpose": "verification",
+      "result_status": "blocked"
+    }
+  ],
+  "title_usage": [
+    {
+      "input_tokens": 310,
+      "output_tokens": 60,
+      "total_tokens": 370,
+      "cost_amount": null,
+      "currency": null,
+      "estimated": false,
+      "source": "provider"
+    }
+  ],
+  "completion_diagnostics": {
+    "completed": 85
+  },
+  "phase_verdicts": [
+    {
+      "phase": "context",
+      "iteration": 0,
+      "status": "completed",
+      "reason": null,
+      "reports": {}
+    },
+    {
+      "phase": "intent",
+      "iteration": 0,
+      "status": "completed",
+      "reason": "\u9700\u8981\u5b9e\u73b0\u79bb\u7ebf\u8fdb\u9500\u5b58\u7f51\u9875\u53ca\u5546\u54c1\u3001\u8ba2\u5355\u9000\u8d27\u3001\u5e93\u5b58\u3001\u641c\u7d22\u7edf\u8ba1\u3001\u672c\u5730\u6301\u4e45\u5316\u548c JSON \u5bfc\u5165\u5bfc\u51fa\u529f\u80fd\uff0c\u5e76\u63d0\u4f9b\u542f\u52a8\u8bf4\u660e\u4e0e\u53ef\u590d\u8dd1\u6d4b\u8bd5\u3002",
+      "reports": {}
+    },
+    {
+      "phase": "execute",
+      "iteration": 0,
+      "status": "completed",
+      "reason": null,
+      "reports": {}
+    },
+    {
+      "phase": "fix",
+      "iteration": 1,
+      "status": "completed",
+      "reason": null,
+      "reports": {
+        "acceptance": "blocked"
+      }
+    },
+    {
+      "phase": "verify",
+      "iteration": 0,
+      "status": "failed",
+      "reason": null,
+      "reports": {
+        "acceptance": "blocked"
+      }
+    },
+    {
+      "phase": "fix",
+      "iteration": 0,
+      "status": "skipped",
+      "reason": "No automatic repair was necessary or permitted.",
+      "reports": {
+        "acceptance": "blocked"
+      }
+    },
+    {
+      "phase": "response",
+      "iteration": 0,
+      "status": "completed",
+      "reason": null,
+      "reports": {}
+    }
+  ]
+}

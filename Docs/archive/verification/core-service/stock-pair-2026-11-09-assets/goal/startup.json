@@ -1,0 +1,38 @@
+{
+  "python": "3.12.14 (main, Sep  1 2026, 14:17:39) [MSC v.1944 64 bit (AMD64)]",
+  "command": [
+    "C:\\Repos\\AgentExplorer\\ZeekAgent\\CoreService\\.venv\\Scripts\\python.exe",
+    "-m",
+    "http.server",
+    "11881",
+    "--bind",
+    "127.0.0.1",
+    "--directory",
+    "C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\reports\\stock-pair-20261109\\goal\\delivery"
+  ],
+  "requested_instructions": "Python static server",
+  "differences": "Explicit loopback bind and an available port instead of the example port 8000",
+  "resources": [
+    {
+      "path": "index.html",
+      "status": 200,
+      "sha256": "3c7204d56a1b1c9a024d8811d6340d6632a7fb3bb3aea747af50136d76a1631b"
+    },
+    {
+      "path": "app.js",
+      "status": 200,
+      "sha256": "c80c8cb9f0124be1e587337431759301f1619f6f77195b07b0deba4dbabbb425"
+    },
+    {
+      "path": "inventory.js",
+      "status": 200,
+      "sha256": "7dc8d63ae0261cb597c9fb913e4a429282c29edcb86dd8d9a5ad014b328466d3"
+    },
+    {
+      "path": "styles.css",
+      "status": 200,
+      "sha256": "e87f629c6dc559908e078520def404ad9e8c9926a9cdf15bece307a9381146b1"
+    }
+  ],
+  "passed": true
+}

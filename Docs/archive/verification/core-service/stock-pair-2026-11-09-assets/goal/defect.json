@@ -1,0 +1,9 @@
+{
+  "kind": "duplicate_line_remaining_return",
+  "actual_stock": 7,
+  "expected_stock": 9,
+  "net_revenue": 13.04,
+  "expected_net_revenue": 12.84,
+  "return_limit": "1",
+  "keyboard_import_reachable": true
+}

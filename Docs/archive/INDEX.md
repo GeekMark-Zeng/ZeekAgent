@@ -362,7 +362,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [启动优化后的真实客户端验收](verification/core-service/startup-live-validation-2026-10-31.md) | historical | 2026-10-31 | 1583442ffff4 |
 | [启动准备、后备模型和分析回执优化](verification/core-service/startup-preparation-2026-10-31.md) | historical | 2026-10-31 | 069105efa59e |
 | [Steer 理解回应与目标修订验收](verification/core-service/steering-understanding-2026-10-23.md) | historical | 2026-10-23 | 4b74a68dfb0e |
-| [进销存长任务：普通与 Goal 对照（2026-11-09）](verification/core-service/stock-pair-2026-11-09.md) | historical | 2026-11-09 | bf814f9a65c3 |
+| [进销存长任务：普通与 Goal 对照（2026-11-09）](verification/core-service/stock-pair-2026-11-09.md) | historical | 2026-11-09 | 7e0d766537f9 |
 | [自动任务约束首期验证记录](verification/core-service/task-constraints-2026-10-13.md) | expired | 2026-10-13 | 178e2af773da |
 | [子任务运行期间通用命令受限：本次排查](verification/core-service/task-effect-investigation.md) | historical | 2026-10-13 | 454e4dd13b75 |
 | [任务历史恢复验收：2026-10-22](verification/core-service/task-history-recall-2026-10-22.md) | historical | 2026-10-22 | 89462400235a |
