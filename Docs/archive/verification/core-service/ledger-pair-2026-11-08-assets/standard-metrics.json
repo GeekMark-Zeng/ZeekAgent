@@ -1,0 +1,224 @@
+{
+  "format": "zeek.evaluation/1",
+  "run_id": "run_f1e06cbccd404d44b86efccb9a55c4f8",
+  "status": "succeeded",
+  "active_elapsed_ms": 569719,
+  "time_excluding_model_wait": {
+    "method": "observed_first_output_interval_union",
+    "estimated": true,
+    "active_elapsed_ms": 569719.0,
+    "observed_wait_union_ms": 317905,
+    "parallel_work_during_wait_ms": 0,
+    "deducted_wait_ms": 317905,
+    "net_elapsed_ms": 251814,
+    "unmeasured_model_attempts": 1,
+    "unidentified_tool_attempts": 0,
+    "timeout_wait_attempts": 0,
+    "coverage_complete": false,
+    "notice": "Exclude the union of observed waits before first text, reasoning or tool output, including no-output timeouts. Retain concurrent generation and tool work. Lifecycle pauses are not deducted twice. Missing first-output evidence remains unknown; known-only adjustment is an upper estimate when coverage is incomplete. Callback timing includes unseparated local preparation and hidden provider work. Retry backoff and post-first-output stalls are not separately deducted."
+  },
+  "model_attempts": {
+    "succeeded": 42
+  },
+  "tool_attempts": {
+    "succeeded": 48,
+    "failed": 9
+  },
+  "tool_argument_rejections": {
+    "observed": true,
+    "count": 0,
+    "by_tool": {}
+  },
+  "model_interval_union_ms": 501469,
+  "tokens": {
+    "input_tokens": {
+      "known_sum": 1576059,
+      "unknown_attempts": 0,
+      "complete": true
+    },
+    "output_tokens": {
+      "known_sum": 44400,
+      "unknown_attempts": 0,
+      "complete": true
+    },
+    "total_tokens": {
+      "known_sum": 1620459,
+      "unknown_attempts": 0,
+      "complete": true
+    }
+  },
+  "processes": {
+    "count": 12,
+    "passed": 10,
+    "not_passed": 2
+  },
+  "first_formal_verdict": {
+    "acceptance": "failed"
+  },
+  "first_formal_pass": false,
+  "steer_inputs": 0,
+  "phase_timings": [
+    {
+      "phase": "context",
+      "iteration": 0,
+      "generation": 1,
+      "timing": {
+        "format": "zeek.phase-timing/1",
+        "started_at": "2026-11-08T14:46:55.862709+00:00",
+        "cycle_started_at": "2026-11-08T14:46:55.862709+00:00",
+        "cycle_count": 1,
+        "accumulated": {},
+        "start_observed": true,
+        "finished_at": "2026-11-08T14:46:55.890736+00:00",
+        "wall_ms": 28,
+        "span_ms": 28,
+        "suspended_ms": 0,
+        "model_ms": 28,
+        "tool_ms": 0,
+        "overlap_ms": 0,
+        "unattributed_ms": 0,
+        "model_calls": 1,
+        "tool_calls": 0
+      }
+    },
+    {
+      "phase": "intent",
+      "iteration": 0,
+      "generation": 1,
+      "timing": {
+        "format": "zeek.phase-timing/1",
+        "started_at": "2026-11-08T14:46:55.326453+00:00",
+        "cycle_started_at": "2026-11-08T14:46:55.326453+00:00",
+        "cycle_count": 1,
+        "accumulated": {},
+        "start_observed": true,
+        "finished_at": "2026-11-08T14:47:01.334401+00:00",
+        "wall_ms": 6008,
+        "span_ms": 6008,
+        "suspended_ms": 0,
+        "model_ms": 5889,
+        "tool_ms": 0,
+        "overlap_ms": 0,
+        "unattributed_ms": 119,
+        "model_calls": 1,
+        "tool_calls": 0
+      }
+    },
+    {
+      "phase": "execute",
+      "iteration": 0,
+      "generation": 1,
+      "timing": {
+        "format": "zeek.phase-timing/1",
+        "started_at": "2026-11-08T14:47:01.355477+00:00",
+        "cycle_started_at": "2026-11-08T14:47:01.355477+00:00",
+        "cycle_count": 1,
+        "accumulated": {},
+        "start_observed": true,
+        "finished_at": "2026-11-08T14:51:57.828220+00:00",
+        "wall_ms": 296473,
+        "span_ms": 296473,
+        "suspended_ms": 0,
+        "model_ms": 263116,
+        "tool_ms": 17452,
+        "overlap_ms": 0,
+        "unattributed_ms": 15905,
+        "model_calls": 18,
+        "tool_calls": 20
+      }
+    },
+    {
+      "phase": "verify",
+      "iteration": 0,
+      "generation": 1,
+      "timing": {
+        "format": "zeek.phase-timing/1",
+        "started_at": "2026-11-08T14:51:58.569038+00:00",
+        "cycle_started_at": "2026-11-08T14:51:58.569038+00:00",
+        "cycle_count": 1,
+        "accumulated": {},
+        "start_observed": true,
+        "finished_at": "2026-11-08T14:53:00.886640+00:00",
+        "wall_ms": 62318,
+        "span_ms": 62318,
+        "suspended_ms": 0,
+        "model_ms": 53750,
+        "tool_ms": 1787,
+        "overlap_ms": 0,
+        "unattributed_ms": 6780,
+        "model_calls": 6,
+        "tool_calls": 14
+      }
+    },
+    {
+      "phase": "fix",
+      "iteration": 1,
+      "generation": 1,
+      "timing": {
+        "format": "zeek.phase-timing/1",
+        "started_at": "2026-11-08T14:53:00.925344+00:00",
+        "cycle_started_at": "2026-11-08T14:53:00.925344+00:00",
+        "cycle_count": 1,
+        "accumulated": {},
+        "start_observed": true,
+        "finished_at": "2026-11-08T14:55:12.061451+00:00",
+        "wall_ms": 131136,
+        "span_ms": 131136,
+        "suspended_ms": 0,
+        "model_ms": 114360,
+        "tool_ms": 9957,
+        "overlap_ms": 0,
+        "unattributed_ms": 6820,
+        "model_calls": 9,
+        "tool_calls": 10
+      }
+    },
+    {
+      "phase": "verify",
+      "iteration": 1,
+      "generation": 1,
+      "timing": {
+        "format": "zeek.phase-timing/1",
+        "started_at": "2026-11-08T14:55:12.388691+00:00",
+        "cycle_started_at": "2026-11-08T14:55:12.388691+00:00",
+        "cycle_count": 1,
+        "accumulated": {},
+        "start_observed": true,
+        "finished_at": "2026-11-08T14:56:16.999630+00:00",
+        "wall_ms": 64611,
+        "span_ms": 64611,
+        "suspended_ms": 0,
+        "model_ms": 58433,
+        "tool_ms": 574,
+        "overlap_ms": 0,
+        "unattributed_ms": 5604,
+        "model_calls": 7,
+        "tool_calls": 13
+      }
+    },
+    {
+      "phase": "response",
+      "iteration": 0,
+      "generation": 1,
+      "timing": {
+        "format": "zeek.phase-timing/1",
+        "started_at": "2026-11-08T14:56:17.148505+00:00",
+        "cycle_started_at": "2026-11-08T14:56:17.148505+00:00",
+        "cycle_count": 1,
+        "accumulated": {},
+        "start_observed": true,
+        "finished_at": "2026-11-08T14:56:24.745049+00:00",
+        "wall_ms": 7597,
+        "span_ms": 7597,
+        "suspended_ms": 0,
+        "model_ms": 5922,
+        "tool_ms": 0,
+        "overlap_ms": 0,
+        "unattributed_ms": 1674,
+        "model_calls": 1,
+        "tool_calls": 0
+      }
+    }
+  ],
+  "notice": "One run including child attempts. Token totals are known subtotals, not billing. Malformed argument rejections are separate from tool attempts because they executed no tool; their count includes only retained native rejection records. Parallel model intervals are unioned. First formal pass is not a product-quality score; external acceptance and interventions must be recorded separately."
+}

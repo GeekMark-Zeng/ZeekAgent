@@ -223,7 +223,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-08 | eb75d7e0d074 |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-08 | 0e41c34724f0 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service
@@ -331,7 +331,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [普通与 Goal 单提示词港口看板对照](verification/core-service/goal-standard-harbor-2026-11-08.md) | historical | 2026-11-08 | 2f59c1e805fb |
 | [验证调度与 Agent 步数预算修复](verification/core-service/graph-step-budgets-2026-10-17.md) | historical | 2026-10-17 | 3ce3770645ae |
 | [一句话复杂开发任务：综合性能验收](verification/core-service/integrated-performance-2026-10-22.md) | historical | 2026-10-22 | cbfdd9e7a167 |
-| [简短记账需求：普通与 Goal 对照](verification/core-service/ledger-pair-2026-11-08.md) | historical | 2026-11-08 | a96ceb58d345 |
+| [简短记账需求：普通与 Goal 对照](verification/core-service/ledger-pair-2026-11-08.md) | historical | 2026-11-08 | 94277818a56a |
 | [按实际模型窗口计算压缩：实现与验证](verification/core-service/model-window-compression-2026-10-13.md) | expired | 2026-10-13 | 0f31bb6a56bf |
 | [协作模块配置参数与反馈修复验收](verification/core-service/module-configuration-2026-10-17.md) | expired | 2026-10-17 | 22c711ed6bcf |
 | [能力与存储边界解耦验证（2026-10-31）](verification/core-service/module-decoupling-2026-10-31.md) | historical | 2026-10-31 | 01754c83326c |
