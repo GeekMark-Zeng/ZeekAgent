@@ -115,3 +115,34 @@ Goal 的最后一次响应报告输出 3,793 Token，错误正确指出未能证
 - [普通组桌面原图](goal-standard-harbor-2026-11-08-assets/standard-desktop.png)、[普通组手机原图](goal-standard-harbor-2026-11-08-assets/standard-mobile.png)
 
 图像直接复制原始浏览器截图并校验 SHA-256 相同，未修饰；可见未加载样式的 HTML 骨架，结合脚本缺失和主要操作无响应，不能算作完整应用交付。
+
+## 官方资料及省略输出上限对照
+
+2026-11-08 用户明确使用 OpenAI 官方 API，并提出尝试不传最大输出 Token。本轮仅进行独立请求实验，没有改变应用或服务商配置，也没有给之前的普通／Goal 任务追加消息。
+
+### 官方与公开问题记录
+
+- 官方 [Responses Python API 参考](https://developers.openai.com/api/reference/python/resources/responses/methods/create) 将 `max_output_tokens` 列为可选参数，含义是可见输出与推理的总上界。可以完全省略请求字段；文档没有承诺省略后不会截断，也没有在该字段处给出所有模型统一的默认数值。模型能力上限仍见 [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) 的 128,000 输出、1,050,000 上下文。
+- 官方 [Reasoning models](https://developers.openai.com/api/docs/guides/reasoning) 说明达到输出额度或上下文窗口时可收到 `incomplete / max_output_tokens`。这解释该结束信号的通常含义，但没有解释本次已发送且回显 128,000、用量远低于该值时仍提前结束的具体内部条件。
+- [openai-python #3263](https://github.com/openai/openai-python/issues/3263) 是开发者对流式结构化输出过早解析的复现报告：截断可能先表现为 JSON 校验错误，掩盖最后的 incomplete 事件。它是相关的客户端处理问题，不是本次上游提前结束的已证实根因；本项目已有原始网络终态证据，不依赖该 JSON 错误推断截断。
+- [社区输入裁剪讨论](https://community.openai.com/t/ultra-aggressive-truncation-behavior/1376390) 中有人建议删除 `max_output_tokens`，但发帖者随后澄清讨论的是 `truncation:auto` 对输入的裁剪，不能把该建议当作本次输出截断的验证修复。部分搜索结果来自第三方中转，未把它们的参数限制套用到用户的官方连接。
+- 官方 [请求调试说明](https://developers.openai.com/api/reference/overview#debugging-requests) 建议保留 `x-request-id` 供支持团队定位。没有查到针对本次 gpt-6-luna 现象且给出确定根因／修复办法的官方说明。
+
+### A/B 方法与结果
+
+沿用同一冻结绑定、官方域名、实际安装 SDK、medium 推理和现有受控代理／TLS／作用域凭据路径。使用原任务正文，加同一段隔离诊断说明，只捕获 write_file 提议，不执行工具、不写入 ZeekTest、不宣称完成浏览器或功能验收。按 A→B→B→A 顺序发出四个独立请求，A 显式传 128,000，B 在 SDK 构造时不指定额度。通过真实发送前 HTTP 钩子断言 B 中 `max_tokens`、`max_completion_tokens` 和 `max_output_tokens` 三个字段均不存在，A 则为 `max_output_tokens=128000`，没有用 0 或字符串 infinity 冒充省略。
+
+四次请求在去掉额度字段后的完整 JSON 摘要均为 `d9b98489661e023e6b722817d67086311083864dfc721514c313020869d73e0b`；原任务正文摘要仍与前述合同相同。每次输入均报告 646 Token。该试验是协议与代码生成探针，不是完整 Agent 流程重测，也不能替换原质量配对。
+
+| 顺序 | 实际 HTTP 最大输出字段 | 报告输出 Token | 其中推理 | 终态 | 墙钟耗时 |
+|---|---|---:|---:|---|---:|
+| A1 | 128,000 | 3,370 | 1,096 | completed | 28.843 秒 |
+| B1 | 完全省略 | 2,941 | 996 | completed | 26.641 秒 |
+| B2 | 完全省略 | 10,375 | 902 | incomplete / max_output_tokens | 77.575 秒 |
+| A2 | 128,000 | 2,874 | 516 | completed | 27.011 秒 |
+
+B2 的请求编号为 `req_3f27a804e2db48d1a7564beb511f3cf2`，响应编号为 `resp_0834fa2029fb09a1016af0227536c087d29ed75bfc44d74c0d`，HTTP 200。原始终态和用量与 SDK 投影相同。省略组没有观测到数值型回显额度，不推测服务采用了哪个默认数字。虽然 SDK 将 B2 中四项工具参数投影为可解析对象，这不代表响应完整或代码通过验收；没有执行任何调用。
+
+**结论：可以不传，但此次实测证明“不传”也会触发同类截断，不能作为已验证的修复。** 三次 completed 仅表示模型完成了当前响应，产物提议范围也不同，不能据四个随机样本断言某个设置整体更稳定。继续保留现有应用配置、截断拒绝和恢复保护。如果以后增加“服务默认额度”选项，应与模型能力上限及上下文预留分开，而不是删除能力资料或把所有服务商都改为不传。
+
+[本轮完整脱敏请求证据](goal-standard-harbor-2026-11-08-assets/output-limit-ab.json) 已归档；无生产代码改动。临时探针脚本在运行完成后移除。验证包含四次真实 API 请求、其余请求参数一致性断言、SDK 与原始用量一致性检查，以及文档索引／链接检查；未运行应用全量测试，因为应用行为和配置均未改变。
