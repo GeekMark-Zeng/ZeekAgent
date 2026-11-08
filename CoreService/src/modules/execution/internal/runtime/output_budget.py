@@ -14,14 +14,48 @@ from zeekagent.modules.capabilities.models.api.provider_failures import truncate
 
 
 class OutputBudgetExceeded(ServiceError):
-    def __init__(self, capacity: int) -> None:
+    def __init__(self, capacity: int, reported_tokens: int | None = None) -> None:
+        explanation = (
+            "The model reached its declared output capacity without completing the response. "
+            if reported_tokens is not None and reported_tokens >= capacity
+            else "The provider truncated the response before completion. The reported usage "
+            "does not establish that the configured output capacity was reached. "
+        )
         super().__init__(
             ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
-            "The model reached its declared output capacity without completing the response. "
-            "No tool calls from the incomplete response were executed.",
+            explanation
+            + "No tool calls from the incomplete response were executed. Progress is retained.",
             422,
-            details={"reason": "response_truncated", "output_budget_tokens": capacity},
+            details={
+                "reason": "response_truncated",
+                "output_budget_tokens": capacity,
+                "reported_output_tokens": reported_tokens,
+                "progress_retained": True,
+            },
         )
+
+
+def reported_output_tokens(message: Any) -> int | None:
+    usage = message.usage_metadata if isinstance(message, AIMessage) else None
+    value = usage.get("output_tokens") if usage else None
+    return value if type(value) is int and value >= 0 else None
+
+
+def truncation_context(capacity: int, reported_tokens: int | None) -> str:
+    observed = (
+        f"The provider reported {reported_tokens} output tokens in that response. "
+        if reported_tokens is not None
+        else "The provider did not report an output token count. "
+    )
+    return (
+        f"The provider returned a truncated response although the request allowed {capacity} "
+        "output tokens. "
+        + observed
+        + "The configured allowance is unchanged; a larger declared allowance does not "
+        "guarantee that this provider will finish a large individual response. "
+        "For file edits, split cohesive modules or use separate complete edit calls for chunks. "
+        "Finish the full task across steps without reducing functionality or verification. "
+    )
 
 
 def output_truncated(message: AIMessage) -> bool:
@@ -80,6 +114,7 @@ class OutputBudgetMiddleware(AgentMiddleware[AgentState[Any], Any]):
         capacity = binding.profile.max_output_tokens
         for attempt in range(2):
             missing_output = False
+            reported_tokens = None
             settings = {
                 name: value
                 for name, value in request.model_settings.items()
@@ -90,6 +125,7 @@ class OutputBudgetMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 response = await handler(request.override(model_settings=settings))
             except (StructuredOutputError,) + truncated_response_errors() as error:
                 message = getattr(error, "ai_message", None)
+                reported_tokens = reported_output_tokens(message)
                 truncated = isinstance(error, truncated_response_errors()) or (
                     isinstance(message, AIMessage)
                     and (
@@ -103,8 +139,16 @@ class OutputBudgetMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 if not truncated:
                     raise
                 if attempt or not self.policy.recover_truncation:
-                    raise OutputBudgetExceeded(capacity) from error
+                    raise OutputBudgetExceeded(capacity, reported_tokens) from error
             else:
+                reported_tokens = next(
+                    (
+                        value
+                        for message in reversed(response.result)
+                        if (value := reported_output_tokens(message)) is not None
+                    ),
+                    None,
+                )
                 truncated = any(
                     output_truncated(message)
                     for message in response.result
@@ -116,7 +160,7 @@ class OutputBudgetMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 if attempt or not self.policy.recover_truncation:
                     if not truncated:
                         raise incomplete_response_error()
-                    raise OutputBudgetExceeded(capacity)
+                    raise OutputBudgetExceeded(capacity, reported_tokens)
             request = request.override(
                 messages=[
                     *request.messages,
@@ -127,7 +171,7 @@ class OutputBudgetMiddleware(AgentMiddleware[AgentState[Any], Any]):
                             "with a tool call, or a truthful answer if the work is ready "
                             "to hand off. "
                             if missing_output
-                            else "The previous response reached the model's output capacity. "
+                            else truncation_context(capacity, reported_tokens)
                         )
                         + "No tools from that incomplete response were executed. Keep completed "
                         "operations and their receipts; do not repeat them. Continue with one "

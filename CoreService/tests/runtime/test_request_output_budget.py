@@ -12,6 +12,45 @@ from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_budget import reasoning_only_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.modules.storage.internal.application.contexts import ContextService
+from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
+
+
+@pytest.mark.parametrize("reported_tokens", [4018, None])
+async def test_early_provider_truncation_does_not_claim_the_configured_capacity_was_reached(
+    execution, reported_tokens
+):
+    runs, driver, session, requests, path, document = execution
+    profile = document["providers"]["test"]["definition"]["model_profiles"][0]
+    profile.update(context_window_tokens=1000000, max_output_tokens=128000)
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+    async def respond(payload):
+        stream = chat_stream().replace('"finish_reason": "stop"', '"finish_reason": "length"')
+        if reported_tokens is None:
+            return stream.replace(
+                '"usage": {"prompt_tokens": 4, "completion_tokens": 1, "total_tokens": 5}',
+                '"usage": null',
+            )
+        return stream.replace('"completion_tokens": 1', f'"completion_tokens": {reported_tokens}')
+
+    transport(execution, respond)
+    accepted = await accept(runs, session)
+    await driver.execute(await runs.claim("provider-truncation-evidence"))
+    assert (await runs.get(accepted.id)).status == "failed"
+    assert [request["max_completion_tokens"] for request in requests] == [128000, 128000]
+    attempts = await ExecutionReads(runs.database).page(
+        accepted.id, "attempts", limit=50, cursor=None, snapshot_cursor=None
+    )
+    error = next(item["error"] for item in attempts.items if item["kind"] == "graph")
+    assert "reached its declared output capacity" not in error["message"]
+    assert error["details"]["output_budget_tokens"] == 128000
+    assert error["details"]["reported_output_tokens"] == reported_tokens
+    assert error["details"]["progress_retained"] is True
+    recovery = requests[1]["messages"][-1]["content"]
+    assert "128000" in recovery
+    assert "provider" in recovery.lower()
+    if reported_tokens is not None:
+        assert str(reported_tokens) in recovery
 
 
 @pytest.mark.parametrize("reasoning,expected", [(False, 384000), (True, 384000)])

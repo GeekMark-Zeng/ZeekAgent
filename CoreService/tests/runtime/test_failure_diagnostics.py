@@ -140,7 +140,10 @@ async def test_structured_failure_is_actionable_in_run_and_attempt_without_raw_r
     )
     assert diagnostic["details"]["reason"] == reason
     if finish_reason == "length":
-        assert "declared output capacity" in diagnostic["message"].lower()
+        assert "provider truncated" in diagnostic["message"].lower()
+        # The native structured parser raises at the finish frame, before the usage frame.
+        assert diagnostic["details"]["reported_output_tokens"] is None
+        assert diagnostic["details"]["progress_retained"] is True
     else:
         assert "structured" in diagnostic["message"].lower()
         assert "retry" in diagnostic["message"].lower()
