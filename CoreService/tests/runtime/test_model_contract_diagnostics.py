@@ -197,19 +197,13 @@ async def test_completion_metadata_allowlist_excludes_secrets_and_free_form_reas
         "text_characters": len("Private output"),
         "tool_call_count": 0,
         "invalid_tool_call_count": 0,
-        "provider_transport": {
-            "request_max_output_tokens": 128000,
-            "response_max_output_tokens": 128000,
-            "reported_output_tokens": 4018,
-            "request_id": "req_diagnostic",
-            "response_status": "incomplete",
-        },
         "finish_reason": "other",
         "stop_reason": "max_tokens",
         "status": "incomplete",
         "incomplete_reason": "max_output_tokens",
     }
     assert "Private" not in json.dumps(diagnostics)
+    assert "req_diagnostic" not in json.dumps(diagnostics)
 
 
 @pytest.mark.parametrize("native", [True, False])

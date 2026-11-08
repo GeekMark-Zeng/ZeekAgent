@@ -10,7 +10,6 @@ from langchain.agents.structured_output import ProviderStrategy, ToolStrategy
 from langchain_core.messages import AIMessage, BaseMessage
 
 from zeekagent.domain.models import Diagnostic
-from zeekagent.modules.capabilities.models.api.provider_transport import safe_transport_evidence
 
 _contract: ContextVar[tuple[str, str] | None] = ContextVar("zeek_output_contract", default=None)
 _name = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,79}\Z")
@@ -161,9 +160,6 @@ def output_completion_diagnostic(message: AIMessage) -> Diagnostic:
         "invalid_tool_call_count": len(message.invalid_tool_calls),
     }
     metadata = message.response_metadata
-    transport = safe_transport_evidence(metadata.get("zeek_provider_transport"))
-    if transport:
-        details["provider_transport"] = transport
     for key, allowed in (
         ("finish_reason", _finish_reasons),
         ("stop_reason", _finish_reasons),

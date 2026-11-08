@@ -31,9 +31,6 @@ from pydantic import Field
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.model_budgets import requested_output_tokens
 from zeekagent.domain.providers import ModelBinding, ProviderDefinition
-from zeekagent.modules.capabilities.models.internal.integrations.provider_transport import (
-    ProviderTransportObservation,
-)
 from zeekagent.modules.capabilities.models.internal.integrations.runpod_jobs import RunPodAttempt
 from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
     SDKEnvironments,
@@ -138,7 +135,6 @@ class SDKSession:
         delegation_error: Exception | None = None
         phase = "startup"
         activity = SDKWorkerActivity(self.timeout)
-        observation = ProviderTransportObservation()
         runpod = (
             RunPodAttempt(self.http, definition.base_url, self.model_name or "")
             if definition.integration_id == "chatrunpod"
@@ -192,9 +188,7 @@ class SDKSession:
                         if relay is not None:
                             await relay
                         relay = asyncio.create_task(
-                            self._relay(
-                                channel, frame, runpod, activity=activity, observation=observation
-                            )
+                            self._relay(channel, frame, runpod, activity=activity)
                         )
                         self.tasks.add(relay)
                         relay.add_done_callback(self.tasks.discard)
@@ -242,18 +236,6 @@ class SDKSession:
                             raise delegation_error
                         if relay is not None:
                             await relay
-                        if request.get("action") is None and observation.details:
-                            yield {
-                                "kind": "chunk",
-                                "message": message_to_dict(
-                                    AIMessageChunk(
-                                        content="",
-                                        response_metadata={
-                                            "zeek_provider_transport": observation.details
-                                        },
-                                    )
-                                ),
-                            }
                         return
                     elif frame.get("kind") == "error":
                         if delegation_error is not None:
@@ -366,7 +348,6 @@ class SDKSession:
         runpod: RunPodAttempt | None = None,
         *,
         activity: SDKWorkerActivity | None = None,
-        observation: ProviderTransportObservation | None = None,
     ) -> None:
         async def send(value: dict[str, Any]) -> None:
             if activity is None:
@@ -485,14 +466,8 @@ class SDKSession:
                 headers=headers,
                 content=base64.b64decode(frame["body"], validate=True),
             )
-            if observation is not None:
-                observation.request(request)
             response = await self.http.send(request, stream=True)
             try:
-                if observation is not None:
-                    observation.response(
-                        response, responses_api=self.provider.protocol == "openai_responses"
-                    )
                 headers = [
                     (key, value)
                     for key, value in response.headers.multi_items()
@@ -507,8 +482,6 @@ class SDKSession:
                     }
                 )
                 async for data in response_body(response):
-                    if observation is not None:
-                        observation.body(data)
                     for offset in range(0, len(data), 65536):
                         await send(
                             {

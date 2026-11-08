@@ -1,4 +1,4 @@
-"""Transport evidence distinguishes requested allowances from provider completion markers."""
+"""Native transport preserves output and usage without retaining investigation records."""
 
 import gzip
 import json
@@ -17,7 +17,7 @@ from zeekagent.modules.capabilities.models.api.sdk_environments import SDKEnviro
 
 
 @pytest.mark.parametrize("compressed,incomplete", [(False, False), (True, True)])
-async def test_responses_wire_evidence_survives_the_native_sdk_without_private_content(
+async def test_native_response_preserves_completion_without_wire_recording(
     credentials, tmp_path, monkeypatch, compressed, incomplete
 ):
     monkeypatch.setattr(SDKEnvironments, "resolve", lambda *args: Path(sys.executable))
@@ -70,59 +70,7 @@ async def test_responses_wire_evidence_survives_the_native_sdk_without_private_c
     assert answer.text == "Hello"
     assert answer.usage_metadata["total_tokens"] == 5
     assert sent[0]["max_output_tokens"] == 128000
-    evidence = answer.response_metadata["zeek_provider_transport"]
-    assert evidence == {
-        "request_count": 1,
-        "request_max_output_tokens": 128000,
-        "http_status": 200,
-        "request_id": "req_transport_test",
-        "response_id": "resp_test",
-        "response_max_output_tokens": 128000,
-        "response_status": "incomplete" if incomplete else "completed",
-        "reported_input_tokens": 4,
-        "reported_output_tokens": 1,
-        "reported_reasoning_tokens": 0,
-        **({"incomplete_reason": "max_output_tokens"} if incomplete else {}),
-    }
-    assert "private" not in json.dumps(evidence).lower()
-
-
-@pytest.mark.parametrize("compressed", [False, True])
-def test_transport_observer_bounds_malformed_frames_and_excludes_untrusted_metadata(compressed):
-    from zeekagent.modules.capabilities.models.internal.integrations.provider_transport import (
-        ProviderTransportObservation,
-        safe_transport_evidence,
-    )
-
-    observer = ProviderTransportObservation()
-    observer.request(httpx2.Request("POST", "https://example.test", json={"max_tokens": 128000}))
-    observer.response(
-        httpx2.Response(
-            200,
-            headers={
-                "content-type": "text/event-stream",
-                **({"content-encoding": "gzip"} if compressed else {}),
-            },
-            stream=httpx2.ByteStream(b""),
-        ),
-        responses_api=True,
-    )
-    raw = b'data: {"type": {}}\n\n' + b"data: " + b"x" * (3 * 1024 * 1024)
-    observer.body(gzip.compress(raw) if compressed else raw)
-    assert observer.details["observation_limit"] == "frame_size"
-    assert observer.details["request_max_tokens"] == 128000
-    assert safe_transport_evidence(
-        {
-            **observer.details,
-            "request_id": "Private task text with spaces",
-            "response_status": "Private provider content",
-            "headers": {"authorization": "private-key"},
-            "reported_output_tokens": True,
-            "response_max_output_tokens": -1,
-        }
-    ) == {
-        "request_count": 1,
-        "request_max_tokens": 128000,
-        "http_status": 200,
-        "observation_limit": "frame_size",
-    }
+    assert "zeek_provider_transport" not in answer.response_metadata
+    assert answer.response_metadata["status"] == ("incomplete" if incomplete else "completed")
+    assert "req_transport_test" not in json.dumps(answer.response_metadata)
+    assert "private-response-cookie" not in json.dumps(answer.response_metadata)
