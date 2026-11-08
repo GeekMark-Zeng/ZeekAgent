@@ -70,7 +70,7 @@ async def test_seen_pixels_leave_unrelated_requests_and_return_on_explicit_readb
     first[1].content[0]["text"] = json.dumps(payload)
     original = deepcopy(first)
     judgment = AIMessage(
-        content="The next button overlaps the board.",
+        content="Image `image`: the next button overlaps the board.",
         tool_calls=[{"name": "read_file", "args": {"path": "layout.css"}, "id": "inspect"}],
     )
     unrelated = [judgment, ToolMessage(content="CSS observation", tool_call_id="inspect")]
@@ -84,6 +84,58 @@ async def test_seen_pixels_leave_unrelated_requests_and_return_on_explicit_readb
     again = await project([*first, *unrelated, *recheck], image_readback=True)
     assert again[-2:] == recheck and PIXELS not in str(again[:-2])
     assert first == original
+
+
+@pytest.mark.parametrize("text", ["", "I will inspect the related stylesheet next."])
+async def test_another_tool_call_does_not_prove_an_image_has_been_reviewed(text):
+    group = exchange("unreviewed")
+    group[1].content[0]["text"] = json.dumps(
+        {
+            "artifact_id": "image",
+            "digest": "sha256:" + hashlib.sha256(base64.b64decode(PIXELS)).hexdigest(),
+            "media_type": "image/png",
+        }
+    )
+    messages = [
+        *group,
+        AIMessage(
+            content=text,
+            tool_calls=[{"id": "read-source", "name": "read_file", "args": {"path": "style.css"}}],
+        ),
+        ToolMessage(content="Stylesheet", tool_call_id="read-source"),
+    ]
+    assert await project(messages, image_readback=True) == messages
+
+
+async def test_a_visual_finding_releases_only_the_referenced_image():
+    first, second = (
+        exchange("desktop"),
+        exchange("mobile", pixels=base64.b64encode(b"mobile" * 500).decode()),
+    )
+    for group, identifier in ((first, "artifact_desktop"), (second, "artifact_mobile")):
+        group[0].tool_calls[0]["args"]["artifact_id"] = identifier
+        url = group[1].content[1]["image_url"]["url"]
+        group[1].content[0]["text"] = json.dumps(
+            {
+                "artifact_id": identifier,
+                "media_type": "image/png",
+                "digest": "sha256:"
+                + hashlib.sha256(base64.b64decode(url.split(",")[1])).hexdigest(),
+            }
+        )
+    messages = [
+        *first,
+        *second,
+        AIMessage(
+            content="artifact_desktop: the dialog overlaps the toolbar.",
+            tool_calls=[{"id": "inspect", "name": "read_file", "args": {"path": "layout.css"}}],
+        ),
+        ToolMessage(content="Stylesheet", tool_call_id="inspect"),
+    ]
+    projected = await project(messages, image_readback=True)
+    assert "archived_images" in projected[1].text
+    assert projected[3] == second[1]
+    assert projected[4:] == messages[4:]
 
 
 async def test_seen_pixels_remain_if_reference_or_readback_cannot_restore_the_exact_image():

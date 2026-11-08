@@ -88,45 +88,42 @@ def project_tool_images(
     image_readback: bool = False,
     readable_image_types: frozenset[str] | None = None,
 ) -> list[AnyMessage]:
-    # A later native assistant response acknowledges the preceding tool batch.
-    # A user message, service prompt, interrupted stream or retry is not an acknowledgment.
+    # Dispatching another tool does not prove the preceding pixels were reviewed.
+    # Retain them until a cited visible finding or a completed native answer exists.
     observations = list(_eligible(messages))
-    image_reads = {
-        message.tool_call_id
-        for _, message, call in observations
-        if call["name"] == "read_artifact"
-        and any(isinstance(b, dict) and b.get("type") == "image_url" for b in message.content)
-    }
-    boundary = (
-        next(
-            (
-                i
-                for i in reversed(range(len(messages)))
-                if isinstance((reply := messages[i]), AIMessage)
-                and not reply.invalid_tool_calls
-                and not reply.additional_kwargs.get("zeek_runtime_context")
-                and not reply.additional_kwargs.get("zeek_summary_artifact")
-                and (reply.tool_calls or reply.text.strip())
-                and not (
-                    reply.tool_calls and all(c.get("id") in image_reads for c in reply.tool_calls)
-                )
-            ),
-            -1,
-        )
-        if image_readback
-        else -1
-    )
+    findings = [
+        (index, reply)
+        for index, reply in enumerate(messages)
+        if isinstance(reply, AIMessage)
+        and not reply.invalid_tool_calls
+        and not reply.additional_kwargs.get("zeek_runtime_context")
+        and not reply.additional_kwargs.get("zeek_summary_artifact")
+        and reply.text.strip()
+    ]
     projected = list(messages)
     eligible = []
     for index, message, call in observations:
         artifact_id = call["args"].get("artifact_id")
-        if index < boundary and (call["name"] == "run_browser" or isinstance(artifact_id, str)):
+        if image_readback and (call["name"] == "run_browser" or isinstance(artifact_id, str)):
             indexed = index_browser_images(
                 message,
                 readable_media_types=readable_image_types,
                 read_artifact_id=artifact_id if call["name"] == "read_artifact" else None,
             )
-            if indexed is not message:
+            references = (
+                json.loads(indexed.text).get("archived_images", [])
+                if indexed is not message
+                else []
+            )
+            reviewed = bool(references) and any(
+                later > index
+                and (
+                    not reply.tool_calls
+                    or all(reference["artifact_id"] in reply.text for reference in references)
+                )
+                for later, reply in findings
+            )
+            if reviewed:
                 projected[index] = indexed
                 continue
         if message.status == "success":

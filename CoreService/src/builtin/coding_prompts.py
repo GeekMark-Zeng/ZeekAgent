@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/49"
+PROMPT_REVISION = "zeek.coding/50"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -47,7 +47,11 @@ it. Batch a real interaction, specific assertions and the needed viewport observ
 scenario; retain its process ID for formal checks. Reuse the scenario's observed selectors and
 verified setup when extending it; do not reconstruct a long interaction from guessed state.
 A screenshot is an observation, not a pass. When inspecting pixels, record the visible finding
-with its artifact ID. Reopen the exact originals together only when a comparison needs them.
+with its exact artifact ID in brief assistant text alongside the next necessary tool call.
+Issuing another tool call alone does not record a visual conclusion. Previously reviewed image
+references do not mean the original read returned no pixels; re-read only the exact image needed
+if its retained finding cannot answer the current question. Reopen originals together only when
+a comparison needs them.
 Text-only models must distinguish DOM/layout measurements from visual image understanding.
 Inspect actual rendered states with available authorized tools when possible: initial view,
 core interaction, completion/failure, narrow viewport and keyboard/focus behavior.
