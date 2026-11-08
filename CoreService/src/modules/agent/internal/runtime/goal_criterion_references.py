@@ -8,6 +8,7 @@ from pydantic import Field
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.verification import VerificationReport
+from zeekagent.modules.agent.internal.runtime.report_local_references import LocalReferences
 from zeekagent.modules.agent.internal.runtime.verification_delta import parse_review_context
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 
@@ -45,7 +46,10 @@ async def retained_criteria(task: AgentTask | None, artifacts: ArtifactService) 
 
 
 class CriterionBinding(StrictModel):
-    criterion_id: str
+    criterion_id: str = Field(
+        description="Copy the short criterion reference from required, e.g. criterion:1. "
+        "It is resolved only within this review; do not invent or edit identifiers."
+    )
     item_index: Annotated[int, Field(strict=True, ge=0, le=63)] | None = Field(
         description="Existing item whose evidence demonstrates the entire original requirement. "
         "Use null when no such observation exists; the requirement stays unverified."
@@ -64,6 +68,7 @@ class GoalCriterionPatch(StrictModel):
 class GoalCriterionGuard:
     def __init__(self, required: dict[str, str]) -> None:
         self.required = required
+        self.references = LocalReferences("criterion", required)
         self.original: VerificationReport | None = None
         self.missing: dict[str, str] = {}
 
@@ -74,9 +79,10 @@ class GoalCriterionGuard:
         items = []
         covered = set()
         for item in report.acceptance_items:
+            reference = self.references.resolve(item.requirement)
             key = (
-                item.requirement
-                if item.requirement in self.required
+                reference
+                if reference in self.required
                 else by_name.get(" ".join(item.requirement.casefold().split()))
             )
             if item.requirement.startswith("criterion:") and (
@@ -106,7 +112,8 @@ class GoalCriterionGuard:
     def context(self) -> dict[str, Any]:
         assert self.original is not None
         return {
-            "required": self.missing,
+            "required": {self.references.short(key): text for key, text in self.missing.items()},
+            "references": self.references.references,
             "observed_items": [
                 {"item_index": i, **item.model_dump(mode="json")}
                 for i, item in enumerate(self.original.acceptance_items)
@@ -116,7 +123,12 @@ class GoalCriterionGuard:
 
     def patch(self, value: Any) -> VerificationReport:
         assert self.original is not None
-        bindings = GoalCriterionPatch.model_validate(value).bindings
+        bindings = [
+            binding.model_copy(
+                update={"criterion_id": self.references.resolve(binding.criterion_id)}
+            )
+            for binding in GoalCriterionPatch.model_validate(value).bindings
+        ]
         if len(bindings) != len(self.missing) or {b.criterion_id for b in bindings} != set(
             self.missing
         ):

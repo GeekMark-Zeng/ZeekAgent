@@ -418,6 +418,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                     schema: type[BaseModel] = GoalCriterionPatch
                     instruction = (
                         "Return only GoalCriterionPatch. For each original criterion, identify "
+                        "its short reference from required (e.g. criterion:1) and "
                         "one observed item that proves the entire requirement. To share an item, "
                         "quote supporting evidence for each original. Use null when no single "
                         "item proves it; its outcome stays unverified. Similar "
@@ -429,6 +430,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                     schema = ReceiptCitationPatch
                     instruction = (
                         "Return only ReceiptCitationPatch to correct unsupported process IDs. "
+                        "Prefer the short receipt references in the current reference table. "
                         "Use already observed receipt IDs; preserve each available reference "
                         "and its requirement attribution. An empty replacement list removes an "
                         "unsupported citation without establishing any new coverage. Do not "
@@ -549,10 +551,18 @@ class VerificationOutputFormat(ReportOutputFormat):
                 "Retain service-issued criterion IDs and unresolved requirements across repairs."
             )
             if self.required_criteria:
+                local = GoalCriterionGuard(self.required_criteria).references
                 self.schema["description"] += (
                     "\nRetained requirements for this review (IDs and quoted data): "
-                    + canonical_json(dict(self.required_criteria))
-                    + "\nUse the exact ID or original wording as requirement. Put refinements in "
+                    + canonical_json(
+                        {
+                            local.short(key): {"criterion_id": key, "requirement": text}
+                            for key, text in self.required_criteria.items()
+                        }
+                    )
+                    + "\nPrefer the short reference (e.g. criterion:1) as requirement and omit "
+                    "criterion_id; the service restores its exact original ID and wording. "
+                    "The full ID or original wording also remains valid. Put refinements in "
                     "evidence. If an observation demonstrates several originals in full, address "
                     "each separately. Keep new findings separate and unsupported outcomes blocked."
                 )

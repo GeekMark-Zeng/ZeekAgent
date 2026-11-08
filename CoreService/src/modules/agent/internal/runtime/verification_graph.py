@@ -21,6 +21,8 @@ from zeekagent.modules.agent.internal.runtime.verification_recovery import (
     harness_only_failures,
     pending_recovery_keys,
     recovery_keys,
+    report_protocol_failure,
+    specialist_only_failures,
 )
 from zeekagent.modules.agent.internal.runtime.verification_selection import expanded_checks
 from zeekagent.modules.contracts.api.protection import MAX_STRATEGY_RECOVERIES
@@ -175,9 +177,12 @@ def build_verification_graph(
                 reason = (
                     "unchanged_recovery_evidence"
                     if unchanged_recovery
-                    and report.status == "blocked"
                     and check.executor == "worker"
-                    and not previous.get("failure")
+                    and (
+                        report.status == "blocked"
+                        and not previous.get("failure")
+                        or report_protocol_failure(previous)
+                    )
                     else "previous_failed"
                 )
             elif check.required and report.status == "skipped":
@@ -421,6 +426,10 @@ def build_verification_graph(
             "Goal made no further required-outcome progress after a strategy adjustment. "
             "Current evidence and checkpoint are preserved."
             if state.get("goal_stalled", 0) >= 2 and state.get("goal_adjustment_used")
+            else "The verification specialist could not establish a valid report. "
+            "Retained requirements remain unresolved; source changes are not justified by "
+            "the report failure alone."
+            if specialist_only_failures(dict(state))
             else "Verification could not obtain a stable file snapshot."
             if state["status"] == "unstable"
             else "The verification harness still cannot establish the required result after "
@@ -472,7 +481,11 @@ def build_verification_graph(
             # repair budget or repeatedly dispatch a denied/unavailable command.
             # Other independent gaps may still have a supported recovery path below.
         failures = recovery_keys(dict(state))
-        if failures and (state["status"] == "blocked" or harness_only_failures(dict(state))):
+        if failures and (
+            state["status"] == "blocked"
+            or harness_only_failures(dict(state))
+            or specialist_only_failures(dict(state))
+        ):
             if (
                 callable(getattr(backend, "recover", None))
                 and state.get("recovery_round", 0) < MAX_STRATEGY_RECOVERIES

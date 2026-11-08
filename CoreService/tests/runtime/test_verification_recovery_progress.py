@@ -99,3 +99,36 @@ async def test_changed_requirement_is_reviewed_even_when_recovery_did_not_execut
     state = await build_verification_graph(backend).ainvoke(first)
     assert backend.calls == ["review", "review"]
     assert state["status"] != "completed"
+
+
+async def test_rejected_follow_up_report_cannot_restart_source_repairs_for_a_retained_defect():
+    backend = EvidenceBackend()
+    base_check = backend.check
+    recoveries = []
+
+    async def check(selected, state):
+        value = await base_check(selected, state)
+        if len(backend.calls) == 1:
+            value["report"]["status"] = "failed"
+            value["report"]["findings"] = ["The saved value disappears on reload."]
+            value["report"]["acceptance_items"][0]["status"] = "failed"
+        else:
+            value["report"] = report("blocked")
+            value["failure"] = {"error": {"code": "verification_report_invalid"}}
+        return value
+
+    async def recover(state):
+        recoveries.append(state["reports"]["review"]["failure"])
+        return state["messages"]
+
+    backend.check, backend.recover = check, recover
+    state = await execute(backend, [("review", "review")])
+    for _ in range(5):
+        if state["status"] != "continuing":
+            break
+        state = await build_verification_graph(backend).ainvoke(state)
+    assert backend.repairs == 1
+    assert len(recoveries) == 1
+    assert backend.calls == ["review", "review"]
+    assert state["status"] == "incomplete"
+    assert state["reports"]["review"]["report"]["acceptance_items"][0]["status"] == "failed"

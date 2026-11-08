@@ -5,7 +5,11 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.report_citation_patch import apply_citation_patch
+from zeekagent.modules.agent.internal.runtime.report_citation_patch import (
+    ReceiptCitationPatch,
+    apply_citation_patch,
+)
+from zeekagent.modules.agent.internal.runtime.report_local_references import LocalReferences
 
 ReceiptLookup = Callable[[frozenset[str], bool], Awaitable[frozenset[str]]]
 
@@ -26,6 +30,7 @@ class ReportReceiptGuard:
         self._item_references: tuple[frozenset[str], ...] = ()
         self._original: VerificationReport | None = None
         self._unavailable: frozenset[str] = frozenset()
+        self._references = LocalReferences("receipt", ())
 
     @property
     def repairing(self) -> bool:
@@ -34,13 +39,24 @@ class ReportReceiptGuard:
     def patch(self, candidate: Any) -> VerificationReport:
         if self._original is None:
             raise ValueError("No citation repair is pending.")
-        return apply_citation_patch(self._original, self._unavailable, candidate)
+        patch = ReceiptCitationPatch.model_validate(candidate).model_dump(mode="json")
+        for replacement in patch["replacements"]:
+            replacement["unavailable_id"] = self._references.resolve(replacement["unavailable_id"])
+            replacement["process_ids"] = [
+                self._references.resolve(value) for value in replacement["process_ids"]
+            ]
+        return apply_citation_patch(self._original, self._unavailable, patch)
 
     def patch_context(self) -> dict[str, Any]:
         assert self._original is not None
         return {
             "unavailable_ids": sorted(self._unavailable),
             "available_ids": sorted(self._known),
+            "references": self._references.references,
+            "unavailable_references": [
+                self._references.short(key) for key in sorted(self._unavailable)
+            ],
+            "available_references": [self._references.short(key) for key in sorted(self._known)],
             "summary": self._original.summary,
             "reference_sites": [
                 {
@@ -98,6 +114,7 @@ class ReportReceiptGuard:
             self._unavailable = unknown
             self._facts = report_facts(report)
             self._known = available
+            self._references = LocalReferences("receipt", identifiers)
             self._item_references = tuple(
                 frozenset(item.process_ids) & available for item in report.acceptance_items
             )

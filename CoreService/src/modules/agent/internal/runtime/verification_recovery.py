@@ -84,6 +84,22 @@ def harness_only_failures(state: dict[str, Any]) -> bool:
     return bool(reports) and all(harness_failure(report) for report in reports)
 
 
+def specialist_only_failures(state: dict[str, Any]) -> bool:
+    """A retained product failure cannot turn a rejected follow-up into a new code diagnosis."""
+    failed = [
+        item
+        for item in state["reports"].values()
+        if item.get("required") is not False and item["report"]["status"] == "failed"
+    ]
+    return bool(failed) and all(item.get("failure") for item in failed)
+
+
+def report_protocol_failure(item: dict[str, Any]) -> bool:
+    return bool(
+        (item.get("failure") or {}).get("error", {}).get("code") == "verification_report_invalid"
+    )
+
+
 def recovery_keys(state: dict[str, Any]) -> list[str]:
     """Try each unchanged evidence gap once, independently of source repair limits."""
     return [key for group in _recovery_groups(state) for key in group]
@@ -110,9 +126,11 @@ def _recovery_groups(
     groups = []
     for name, item in sorted(state["reports"].items()):
         harness = not failures_only and harness_failure(item["report"])
-        if item["report"]["status"] != "blocked" and not harness:
-            continue
         failure = item.get("failure")
+        if item.get("required") is False or (
+            item["report"]["status"] != "blocked" and not harness and not failure
+        ):
+            continue
         if not failure and (failures_only or item.get("execution_requests") or item.get("stale")):
             continue
         identity = (
