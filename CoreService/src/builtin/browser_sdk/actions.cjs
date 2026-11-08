@@ -3,6 +3,52 @@ const assert = require("node:assert/strict");
 const { join } = require("node:path");
 const { writeFileSync } = require("node:fs");
 
+exports.validateScripts = async function validateScripts(page, calls) {
+  const scripts = calls.flatMap((call, index) => {
+    const expression = [
+      "browser_evaluate",
+      "browser_verify_expression",
+    ].includes(call.tool);
+    const field = expression
+      ? "function"
+      : call.tool === "browser_add_init_script"
+        ? "script"
+        : null;
+    return field
+      ? [
+          {
+            path: `calls[${index}].arguments.${field}`,
+            source: call.arguments[field],
+            expression,
+          },
+        ]
+      : [];
+  });
+  if (!scripts.length) return;
+  const errors = await page.evaluate(
+    (inputs) =>
+      inputs.flatMap((input) => {
+        try {
+          // Compile in the isolated blank page. Never invoke the supplied code during preflight.
+          new Function(
+            input.expression
+              ? "return (" + input.source.trim().replace(/;+$/, "") + "\n)"
+              : input.source,
+          );
+          return [];
+        } catch (error) {
+          return [input.path + ": " + error.message];
+        }
+      }),
+    scripts,
+  );
+  if (errors.length)
+    throw new Error(
+      "Browser script syntax rejected. No scenario action was executed.\n" +
+        errors.join("\n"),
+    );
+};
+
 exports.perform = async function perform(
   page,
   tool,

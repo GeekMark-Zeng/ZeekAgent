@@ -70,6 +70,7 @@ async def receipt_catalog_context(
                 "command_preview": arguments[:96],
                 "command_preview_complete": len(arguments) <= 96,
                 "evidence_artifact_id": artifact.id,
+                "read_artifact": {"artifact_id": artifact.id},
                 "total_chars": len(content),
                 **(
                     {"engine": browser.get("engine"), "assertions": browser.get("assertions")}
@@ -84,6 +85,8 @@ async def receipt_catalog_context(
             "receipts": entries,
             "instructions": "Every indexed receipt passed the same eligibility checks. "
             "Read the relevant evidence_artifact_id with read_artifact before judging coverage; "
+            "copy the entry's read_artifact object as the exact tool arguments. Its id is a "
+            "process identity for report citations, not an artifact; never change its prefix. "
             "set max_chars to the needed size within the tool schema, using offsets if required. "
             "The artifact retains complete arguments, observations and receipt metadata. "
             "A short command_preview is not execution evidence or permission. "

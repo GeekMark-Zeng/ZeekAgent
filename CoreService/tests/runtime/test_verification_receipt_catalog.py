@@ -33,6 +33,8 @@ async def test_receipt_catalog_retains_the_complete_result_without_another_execu
         assert entry["id"] == identifier
         assert entry["exit_code"] == 0
         assert artifact_inputs == {entry["evidence_artifact_id"]}
+        assert entry["read_artifact"] == {"artifact_id": entry["evidence_artifact_id"]}
+        assert entry["read_artifact"]["artifact_id"] != identifier
         artifact, content = await parent.processes.artifacts.content(entry["evidence_artifact_id"])
         assert artifact.origin["run_id"] == parent.run.id
         assert json.loads(content) == candidate

@@ -1,5 +1,5 @@
 // One action implementation is shared by native workers and the paired desktop host.
-const { perform, snapshot } = require("./actions.cjs");
+const { perform, snapshot, validateScripts } = require("./actions.cjs");
 const { observe, readDocumentFocus } = require("./observations.cjs");
 const { controlDialogs } = require("./dialogs.cjs");
 
@@ -34,6 +34,7 @@ exports.runScenario = async function runScenario({
       await checkpoint("intent", { index, tool: call.tool });
       let step;
       try {
+        if (index === 0) await validateScripts(page, scenario.calls);
         const result = await perform(
           page,
           call.tool,
