@@ -1,0 +1,35 @@
+"""Entry transport is explicit, bounded and preserved in immutable browser recipes."""
+
+import pytest
+from pydantic import ValidationError
+
+from zeekagent.domain.browser_tools import BrowserScenario
+
+
+@pytest.mark.parametrize("mode", ["file", "http"])
+def test_chromium_entry_mode_preserves_the_scoped_snapshot_and_fixed_navigation(mode):
+    scenario = BrowserScenario.model_validate(
+        {"entry_path": "app/index.html", "input_paths": ["app"], "entry_mode": mode}
+    )
+    assert scenario.model_dump()["entry_mode"] == mode
+    with pytest.raises(ValidationError, match="fixed entry"):
+        BrowserScenario.model_validate(
+            {
+                **scenario.model_dump(),
+                "calls": [
+                    {"tool": "browser_navigate", "arguments": {"url": "file:///C:/Windows/win.ini"}}
+                ],
+            }
+        )
+
+
+def test_non_chromium_entry_mode_is_rejected_before_execution():
+    with pytest.raises(ValidationError, match="Chromium"):
+        BrowserScenario.model_validate(
+            {
+                "entry_path": "index.html",
+                "input_paths": ["index.html"],
+                "engine": "webkit",
+                "entry_mode": "file",
+            }
+        )

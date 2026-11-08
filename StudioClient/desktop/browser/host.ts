@@ -7,6 +7,7 @@ import type { StudioWindow } from "../main/window";
 import { CoreClient } from "../transport/http";
 import { SseDecoder } from "../transport/sse";
 import { denyNetwork } from "./network";
+import { snapshotSite } from "./snapshot-site";
 
 const assets = [
   "actions.cjs",
@@ -15,6 +16,8 @@ const assets = [
   "preview.cjs",
   "scenario-runner.cjs",
   "electron.cjs",
+  "electron-dialogs.cjs",
+  "dialogs.cjs",
 ];
 const shieldUrl =
   "data:text/html,<html style='background:transparent'>" +
@@ -219,39 +222,19 @@ export class BrowserHost {
       );
     const require = createRequire(join(this.root, "package.json"));
     const preview = require("./preview.cjs");
+    let allows: (url: string) => boolean = (url) => url === "about:blank";
     const ses = session.fromPartition("browser-" + randomUUID());
     await ses.setProxy({
       mode: "fixed_servers",
       proxyRules: this.network!.rules,
       proxyBypassRules: "<-loopback>",
     });
-    ses.protocol.handle("https", async (request) => {
-      const result = await preview.resource(
-        request.url,
-        request.method,
-        readResource,
-      );
-      return new Response(new Uint8Array(result.body), {
-        status: result.status,
-        headers: result.headers,
-      });
-    });
-    ses.protocol.handle(
-      "http",
-      () => new Response("Network denied", { status: 403 }),
-    );
-    ses.protocol.handle(
-      "file",
-      () => new Response("Host files denied", { status: 403 }),
-    );
     ses.setPermissionRequestHandler((_w, _p, callback) => callback(false));
     ses.setPermissionCheckHandler(() => false);
     ses.on("will-download", (event) => event.preventDefault());
     ses.webRequest.onBeforeRequest((details, callback) =>
       callback({
-        cancel:
-          !details.url.startsWith("https://preview.zeek.invalid/") &&
-          details.url !== "about:blank",
+        cancel: !allows(details.url),
       }),
     );
     const view = new WebContentsView({
@@ -272,11 +255,7 @@ export class BrowserHost {
     view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     view.webContents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
     view.webContents.on("will-navigate", (event, url) => {
-      if (
-        !url.startsWith("https://preview.zeek.invalid/") &&
-        url !== "about:blank"
-      )
-        event.preventDefault();
+      if (!allows(url)) event.preventDefault();
     });
     // A separate transparent native view owns physical input while CDP controls the tested page beneath it.
     const shieldSession = session.fromPartition(
@@ -333,6 +312,7 @@ export class BrowserHost {
     await mkdir(this.scratch, { recursive: true });
     const output = await mkdtemp(join(this.scratch, "execution-"));
     let connection: any;
+    let site: Awaited<ReturnType<typeof snapshotSite>> | undefined;
     const report = async (kind: string, payload: unknown) => {
       const envelope = {
         sequence: ++execution.sequence,
@@ -407,6 +387,14 @@ export class BrowserHost {
       }
     };
     try {
+      site = await snapshotSite(
+        ses,
+        claimed.scenario.entry_mode || "preview",
+        output,
+        claimed.scenario.entry_path,
+        (url, method) => preview.resource(url, method, readResource),
+      );
+      allows = site.allows;
       connection = await require("./electron.cjs").connect({
         chromium: require("playwright-core").chromium,
         contents: view.webContents,
@@ -438,11 +426,14 @@ export class BrowserHost {
           isolated_session: ses !== session.defaultSession,
         },
       });
-      await preview.default({ page: connection.page, readResource });
+      await connection.page
+        .context()
+        .routeWebSocket("**/*", (socket: { close(): void }) => socket.close());
       await require("./scenario-runner.cjs").runScenario({
         page: connection.page,
         scenario: claimed.scenario,
         output,
+        entryUrl: site.entryUrl,
         checkpoint: async (kind: string, payload: any) => {
           if (kind === "step") {
             execution.viewport =
@@ -492,6 +483,7 @@ export class BrowserHost {
     } finally {
       await connection?.close().catch(() => {});
       this.close(execution);
+      await site?.close();
       this.executions.delete(id);
       await ses.clearStorageData();
       await ses.clearCache();

@@ -98,7 +98,7 @@ async def test_revision_requires_a_settled_operation(recipe, state):
     assert failure.value.code == ErrorCode.DEPENDENCY_CONFLICT
 
 
-@pytest.mark.parametrize("change", ["digest", "index", "inputs", "mixed"])
+@pytest.mark.parametrize("change", ["digest", "index", "inputs", "entry_mode", "mixed"])
 async def test_revision_rejects_stale_identity_and_ambiguous_or_expanded_inputs(recipe, change):
     tools, request, *_ = recipe
     value = request.model_dump(mode="json")
@@ -108,6 +108,8 @@ async def test_revision_rejects_stale_identity_and_ambiguous_or_expanded_inputs(
         value["reuse"]["replacements"][0]["index"] = 2
     elif change == "inputs":
         value["input_paths"] = ["app"]
+    elif change == "entry_mode":
+        value["entry_mode"] = "file"
     else:
         value["calls"] = [{"tool": "browser_snapshot", "arguments": {}}]
     with pytest.raises((ServiceError, ValidationError)):

@@ -21,7 +21,8 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
     const temporary = resolve("../.dev/studio-client/tmp/browser-host-live");
     await mkdir(temporary, { recursive: true });
     const root = await mkdtemp(join(temporary, "run-"));
-    if (!root.startsWith(temporary + sep)) throw new Error("Test directory escaped its owner.");
+    if (!root.startsWith(temporary + sep))
+      throw new Error("Test directory escaped its owner.");
     const sdk = resolve("../CoreService/src/builtin/browser_sdk");
     const secret = randomBytes(32).toString("hex");
     let browser: ChildProcess | undefined;
@@ -162,6 +163,25 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
               { tool: "browser_click", arguments: { target: "button" } },
             ],
           },
+          ...["file", "http"].map((mode) => ({
+            ...entry,
+            entry_mode: mode,
+            calls: [
+              check(
+                `() => location.protocol === '${mode}:' && start.textContent === 'Start'`,
+              ),
+              { tool: "browser_click", arguments: { target: "#start" } },
+              { tool: "browser_reload", arguments: {} },
+              check("() => localStorage.saved === 'yes'"),
+              check(`async () => {
+                const paths = ['file:///C:/Windows/win.ini', 'http://127.0.0.1:${tcpPort}/blocked',
+                  'https://external.zeek.invalid/blocked'];
+                const results = await Promise.all(paths.map(p=>fetch(p).then(()=>false,()=>true)));
+                const missing = await fetch('./undeclared.txt').then(r=>r.status===404,()=>true);
+                return results.every(Boolean) && missing;
+              }`),
+            ],
+          })),
         ]),
       );
       const app = join(root, "app.cjs");
@@ -240,6 +260,19 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
       expect(reports[2].steps).toHaveLength(2);
       expect(reports[3]).toMatchObject({ _cancelled: true });
       expect(reports[3].reason).toContain("reconcile");
+      expect(
+        reports
+          .slice(4)
+          .map((report: { assertions: number }) => report.assertions),
+      ).toEqual([3, 3]);
+      expect(
+        reports
+          .slice(4)
+          .every((report: { steps: { status: string }[] }) =>
+            report.steps.every((step) => step.status === "success"),
+          ),
+        JSON.stringify(reports.slice(4)),
+      ).toBe(true);
       const image = reports[0].steps
         .flatMap(
           (step: { artifacts: { filename: string }[] }) => step.artifacts,

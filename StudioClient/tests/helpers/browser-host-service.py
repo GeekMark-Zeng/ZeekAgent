@@ -54,6 +54,7 @@ async def main():
 
     try:
         for scenario in json.loads((root / "scenarios.json").read_text()):
+            stop.clear()
             cancelling = scenario["entry_path"] == "cancel.html"
             try:
                 result = await DesktopBrowserExecutor(

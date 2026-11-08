@@ -20,6 +20,8 @@ SHARED_ASSETS = (
     "preview.cjs",
     "scenario-runner.cjs",
     "electron.cjs",
+    "electron-dialogs.cjs",
+    "dialogs.cjs",
 )
 
 
@@ -74,6 +76,7 @@ def runtime_fingerprint(engine: str = "chromium") -> str:
             root / "schemas.json",
             root / "preview.cjs",
             root / "scenario-runner.cjs",
+            root / "dialogs.cjs",
         ]
         if engine == "webkit":
             registry = root / "node_modules/playwright-core/browsers.json"

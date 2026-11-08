@@ -44,6 +44,7 @@ ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
         "browser_resize",
         "browser_navigate",
         "browser_reload",
+        "browser_expect_dialog",
         "browser_add_init_script",
         "browser_console_messages",
         "browser_network_requests",
@@ -154,6 +155,14 @@ class BrowserCall(StrictModel):
 
 
 class _BrowserScenario(StrictModel):
+    entry_mode: Literal["preview", "file", "http"] = Field(
+        default="preview",
+        exclude_if=lambda value: value == "preview",
+        description="Chromium entry transport: preview is isolated HTTPS; file uses the real "
+        "file protocol over owned snapshot bytes; http uses an owned loopback static server. "
+        "No mode admits arbitrary host paths, servers or network. HTTP checks static serving, "
+        "not execution of a project's server command. Navigation records the actual URL.",
+    )
     entry_path: Annotated[str, Field(min_length=1, max_length=4096)] = Field(
         description="Workspace-root-relative entry file, in the same namespace as input_paths.",
         examples=["game/index.html"],
@@ -224,6 +233,12 @@ class _BrowserScenario(StrictModel):
 
 class BrowserScenario(_BrowserScenario):
     engine: Literal["chromium", "webkit"] = "chromium"
+
+    @model_validator(mode="after")
+    def admitted_entry_transport(self) -> Self:
+        if self.engine != "chromium" and self.entry_mode != "preview":
+            raise ValueError("File and HTTP snapshot entries require paired Chromium.")
+        return self
 
 
 class RecordedBrowserScenario(_BrowserScenario):

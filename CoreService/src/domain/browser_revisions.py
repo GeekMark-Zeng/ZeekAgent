@@ -36,8 +36,8 @@ class BrowserScenarioInput(BrowserScenario):
         exclude_if=lambda value: value is None,
         description="To fix an earlier scenario without rewriting it, copy its scenario_reference "
         "process_id and digest, then supply replacements for the incorrect action arguments. "
-        "Omit calls; keep the same entry_path, input_paths and engine. The source must be your "
-        "own settled browser execution in this run. Every step executes again in a fresh "
+        "Omit calls; keep the same entry_path, input_paths, engine and entry_mode. The source must "
+        "be your own settled browser execution in this run. Every step executes again in a fresh "
         "isolated page; this is recipe reuse, not reuse of a failed verdict or page state.",
     )
 

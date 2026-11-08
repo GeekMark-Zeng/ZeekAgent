@@ -1,4 +1,5 @@
 // Bind the public SDK transport to one owned Electron page, never the application's browser endpoint.
+const { bindDialogs } = require("./electron-dialogs.cjs");
 exports.connect = async function connect({
   chromium,
   contents,
@@ -16,6 +17,7 @@ exports.connect = async function connect({
     "Target.getTargetInfo",
   );
   const children = new Set();
+  const dialogs = bindDialogs(contents);
   const transport = {
     async send(message) {
       try {
@@ -79,6 +81,8 @@ exports.connect = async function connect({
               : message.params,
             message.sessionId === "owned-page" ? undefined : message.sessionId,
           );
+          if (message.method === "Page.handleJavaScriptDialog")
+            dialogs.answer(message.params);
         }
         transport.onmessage?.({
           id: message.id,
@@ -94,8 +98,10 @@ exports.connect = async function connect({
       }
     },
     close() {
+      dialogs.cancel();
       if (!contents.isDestroyed() && contents.debugger.isAttached())
         contents.debugger.detach();
+      dialogs.dispose();
     },
   };
   const message = (_event, method, params, sessionId) => {
@@ -124,9 +130,14 @@ exports.connect = async function connect({
       browser,
       page,
       close: async () => {
-        await browser.close();
-        contents.debugger.removeListener("message", message);
-        contents.debugger.removeListener("detach", detach);
+        dialogs.cancel();
+        try {
+          await browser.close();
+        } finally {
+          dialogs.dispose();
+          contents.debugger.removeListener("message", message);
+          contents.debugger.removeListener("detach", detach);
+        }
       },
     };
   } catch (error) {

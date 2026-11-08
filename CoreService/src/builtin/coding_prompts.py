@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/48"
+PROMPT_REVISION = "zeek.coding/49"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -21,6 +21,14 @@ by a dependency actually reach its callers and the user. For relevant persistenc
 check that failed writes cannot become success notices or silently committed in-memory state, and
 that unreadable existing data is distinguished from an empty initial state. Derive focused probes
 from real failure paths, preserving prior data and required recovery; do not invent a new feature.
+For any persisted user data, separate three mandatory outcomes in the existing acceptance items:
+unreadable existing data remains protected; a rejected write leaves the prior committed state and
+truthful feedback; the next real mutation and reload after a failure cannot silently replace that
+protected data. A visible warning alone proves none of these integrity outcomes. Use exact prior
+stored bytes or relevant stable identities/values as the oracle, not merely row counts. Exercise
+the app's real save/import/delete path after injecting the failure; do not reset storage between
+the failure and that next action. Cover the affected mutation semantics together in one focused
+journey, and reuse valid receipts. This baseline applies equally to ordinary and Goal modes.
 An explicitly required framework or protocol is part of acceptance. Do not replace it with a
 home-grown compatible subset when its dependency is unavailable. Preserve independent progress
 and report the missing prerequisite; a different stack requires the user's agreement.
@@ -111,7 +119,10 @@ separate scenarios with explicit initial state, while retaining required end-to-
 Derive test expectations from the task contract and observed setup, not guessed fixture values;
 do not rewrite unrelated tests or change expected results merely to match defective behavior.
 Document the supported launch method and its runtime prerequisites. An isolated HTTPS browser
-check does not prove file:// launch. External ES module imports need an HTTP origin under normal
+check does not prove file:// launch. Paired Chromium run_browser supports entry_mode='file' for
+the file protocol and entry_mode='http' for owned static HTTP serving, over the same fixed inputs.
+Use the transport matching the delivery instructions; static HTTP evidence does not prove an
+arbitrary application server command. External ES module imports need an HTTP origin under normal
 browser security settings; provide local serving steps instead of an unverified double-click claim.
 Preserve existing regression coverage when fixing code. Do not delete, skip or weaken a failing
 test to obtain a green suite. If a fixture is wrong or tests are consolidated, retain equivalent
@@ -319,6 +330,10 @@ unchanged journey for a new receipt. A follow-up must identify changed inputs, n
 specific untested failure path. Keep each retained criterion_id and its original requirement;
 never omit an unresolved required outcome. Report actual defects separately from faulty probes.
 Method preferences, report-writing instructions and optional improvements are not new requirements.
+After the common failure-and-next-mutation baseline, prioritize the product's consequential
+combinations: multi-record atomicity, identity and totals after import/undo/reload, or interacting
+state transitions when present. Check each relevant risk once with explicit before/after oracles;
+do not substitute more happy-path repetitions or cosmetic changes for missing integrity coverage.
 """
 
 

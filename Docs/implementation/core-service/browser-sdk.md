@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-07
+reviewed: 2026-11-09
 ---
 
 # 固定快照浏览器验证：Electron Chromium 与 Playwright SDK
@@ -21,7 +21,11 @@ reviewed: 2026-11-07
 
 范围闭合后，服务从实际固定快照清单检查入口是否为一个存在的文件；目录声明包含入口路径，不代表目录内已经有该文件。缺少入口返回 `browser_entry_unavailable` 及准确相对路径，在物化验证视图、注册操作或准备浏览器进程之前停止，不借用实时工作区文件。已确认完成的操作仍先返回原回执，恢复不会因当前入口变化而重新执行。
 
-该入口使用隔离的 HTTPS 源，不是 `file://`。通过此处验收不能证明直接双击文件也可运行；交付文档必须准确说明实际支持的启动方式和所需运行时。外部 ES module 导入在普通浏览器安全策略下需要 HTTP 源，应提供本地服务启动步骤，不通过关闭浏览器安全设置来兑现未经验证的双击启动说明。此区别同时写入 Coding 提示和工具描述，没有额外模型调用或环境降级。
+入口默认 `entry_mode="preview"`，使用隔离 HTTPS。配对 Chromium 另支持 `file` 和 `http`：前者在真实 `file://` 页面源下读取所属快照字节，检验文件协议的资源、存储与页面行为；后者使用宿主创建的临时回环静态 HTTP 服务。它们仍只访问同一份固定快照，不读取实时工作区，也不开放任意宿主路径或服务器。WebKit 当前只支持 preview，不支持的组合在执行前拒绝。
+
+首次导航记录实际 URL；显式 `browser_navigate` 仍填写原逻辑 HTTPS 入口，由宿主映射到已选择的传输。回执与场景复用保留 `entry_mode`，复用时不能偷换入口类型。文件协议验收不证明 Windows 文件关联或其他浏览器版本；静态 HTTP 验收也不证明 README 中任意项目后端或 `python -m http.server` 命令已启动。交付说明必须准确，承诺的自有服务启动需要独立命令证据。外部 ES module 导入在正常文件协议安全策略下可能失败，不能关闭浏览器安全设置来通过验收。
+
+网页原生 `alert`／`confirm` 使用 `browser_expect_dialog` 在触发前声明一次精确类型、消息和 accept 布尔值，随后另行断言页面结果。未出现、未声明或内容不匹配都会失败；未声明的弹窗取消，不无限阻塞。Electron 45.0.0 的宿主会在 CDP 已处理时仍创建原生窗口，因此只对所属验证页绑定版本限定的对话框适配器，保留真实 Blink 回调，避免原生展示，关闭时取消待处理回调并恢复原处理器。没有覆盖网页的 `window.confirm`、全局自动确认或改动普通用户浏览页。Electron 的 `window.prompt` 仍不支持，不声称已经验证。版本或监听器合同变化时拒绝启动，必须重新验收适配器。
 
 页面动作或断言失败后，SDK 在同一受限页面只读观察 `document.activeElement`，将可取得的 tag、id、role、type 和 content_editable 写入失败步骤与错误反馈。标识长度有界，不读取输入值或正文；这是主文档当时的焦点，不能声称已检查 iframe 或封闭 Shadow DOM 内部焦点。页面已关闭或无法观察时不伪造焦点，也不覆盖原错误。该观察不增加模型调用、页面交互或通过断言；原整批停止、超时、取消和进程树清理继续适用。
 
@@ -84,7 +88,7 @@ flowchart TD
 
 默认 Chromium 的安全配置是 `electron_sandboxed_snapshot_v1`。真实页面启动时核对 `app.getAppMetrics().sandboxed`、页面内 `process`／`require` 不可用，以及 Session 与 Studio 分离。回执明确记录 `outer_appcontainer: false`：可信 SDK／宿主在 Electron 主进程，故障域与可信计算基比旧整树 AppContainer 更大，不能沿用旧的 `all_appcontainer=true` 或 Win32k 进程审计声明。没有关闭 renderer sandbox、放宽项目 ACL 或引入 Linux 容器。
 
-资源只能来自服务封闭的固定快照。Session HTTPS handler 与 SDK route 共用 `preview.cjs` 的读取规则，固定 `https://preview.zeek.invalid/`，只允许 GET／HEAD 常规文件，拒绝路径逃逸、链接、`.git` 和缺失资源。协议处理没有真实 HTTPS／DNS 回退；webRequest、WebSocket 拒绝与每个宿主的私有只拒绝代理共同封闭网络。WebRTC 使用代理限制策略，代理不解析、保存或转发请求；不靠页面 JavaScript 覆盖全局对象作为安全边界。下载、新窗口、宿主文件与页面权限均拒绝。
+资源只能来自服务封闭的固定快照。Electron Session 协议 handler 与 WebKit SDK route 共用 `preview.cjs` 的读取规则，只允许 GET／HEAD 常规文件，拒绝路径逃逸、链接、`.git` 和缺失资源。Electron 按选定模式映射私有文件命名空间或静态 HTTP 源；回环服务器需要只有可信宿主持有的随机租约，其他本机客户端直接访问返回 403，结束时关闭监听和连接。不存在任意 HTTPS／DNS 或宿主文件回退；webRequest、WebSocket 拒绝与每个宿主的私有只拒绝代理共同封闭其他网络。WebRTC 使用代理限制策略，代理不解析、保存或转发请求；不靠页面 JavaScript 覆盖全局对象作为安全边界。下载、新窗口、工作区外文件与页面权限均拒绝。
 
 每场景空存储、页面内 JavaScript、键鼠、Canvas、同场景刷新与 worker／iframe 保持原语义；场景结束关闭所属视图、清空 Session 并删除私有输出目录。不会清理用户浏览器、系统 Runtime、开发数据库或工作区项目文件。WebKit 继续通过原 `NativeStdioChannel` 与 PSEC 执行，不将 Chromium 的 renderer 证明写成 WebKit 的安全字段。
 

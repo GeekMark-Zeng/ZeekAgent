@@ -10,14 +10,20 @@ exports.perform = async function perform(
   output,
   index,
   observations,
+  dialogs,
 ) {
   const locator = (target) => page.locator(target);
   const button = args.button || "left";
   const files = [];
   let value;
   switch (tool) {
+    case "browser_expect_dialog":
+      dialogs.expect(args);
+      value = { expected_dialog: args };
+      break;
     case "browser_navigate":
       await page.goto(args.url, { waitUntil: "load" });
+      value = { url: page.url() };
       break;
     case "browser_reload":
       await page.reload({ waitUntil: "load" });

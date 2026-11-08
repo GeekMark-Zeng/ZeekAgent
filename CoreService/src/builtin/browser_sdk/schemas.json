@@ -1,4 +1,15 @@
 {
+  "browser_expect_dialog": {
+    "type": "object",
+    "description": "Declare exactly one real page alert or confirm before its triggering action. Unexpected or mismatched dialogs are cancelled and fail the scenario. Assert the resulting page state separately; never replace window.confirm.",
+    "properties": {
+      "type": { "enum": ["alert", "confirm"] },
+      "message": { "type": "string", "maxLength": 4000 },
+      "accept": { "type": "boolean" }
+    },
+    "required": ["type", "message", "accept"],
+    "additionalProperties": false
+  },
   "browser_navigate": {
     "type": "object",
     "properties": {

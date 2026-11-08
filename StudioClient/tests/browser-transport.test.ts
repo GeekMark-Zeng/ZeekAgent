@@ -1,12 +1,18 @@
 import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const adapter = createRequire(import.meta.url)(
   "../../CoreService/src/builtin/browser_sdk/electron.cjs",
 );
 
 it("rejects application-wide CDP commands and target or session identities outside the owned page", async () => {
+  vi.stubGlobal("process", {
+    ...process,
+    versions: { ...process.versions, electron: "45.0.0" },
+  });
   const received: {
     id: number;
     result?: unknown;
@@ -21,11 +27,12 @@ it("rejects application-wide CDP commands and target or session identities outsi
         ? { targetInfo: { targetId: "owned" } }
         : { allowed: true },
   });
-  const contents = {
+  const contents = Object.assign(new EventEmitter(), {
     loadURL: async () => {},
     debugger: debuggerApi,
     isDestroyed: () => false,
-  };
+  });
+  contents.on("-run-dialog", () => {});
   let transport: {
     send(message: unknown): Promise<void>;
     onmessage?: (message: unknown) => void;

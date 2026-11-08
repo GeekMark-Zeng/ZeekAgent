@@ -59,14 +59,15 @@ async def resolve_browser_scenario(
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT, "The browser recipe digest does not match.", 409
         )
-    if (source.engine, source.entry_path, source.input_paths) != (
+    if (source.engine, source.entry_path, source.input_paths, source.entry_mode) != (
         request.engine,
         request.entry_path,
         request.input_paths,
+        request.entry_mode,
     ):
         raise ServiceError(
             ErrorCode.INVALID_REQUEST,
-            "A recipe revision must preserve engine, entry_path and input_paths. "
+            "A recipe revision must preserve engine, entry_path, input_paths and entry_mode. "
             "Use a new explicit calls list for a different scenario.",
             422,
         )
