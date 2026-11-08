@@ -332,7 +332,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [验证调度与 Agent 步数预算修复](verification/core-service/graph-step-budgets-2026-10-17.md) | historical | 2026-10-17 | 3ce3770645ae |
 | [一句话复杂开发任务：综合性能验收](verification/core-service/integrated-performance-2026-10-22.md) | historical | 2026-10-22 | cbfdd9e7a167 |
 | [简短记账需求：普通与 Goal 对照](verification/core-service/ledger-pair-2026-11-08.md) | historical | 2026-11-08 | 94277818a56a |
-| [验收策略修复后的普通与 Goal 记账对照](verification/core-service/ledger-pair-2026-11-09.md) | historical | 2026-11-09 | a4bd67860133 |
+| [验收策略修复后的普通与 Goal 记账对照](verification/core-service/ledger-pair-2026-11-09.md) | historical | 2026-11-09 | d7dcb004c1e7 |
 | [按实际模型窗口计算压缩：实现与验证](verification/core-service/model-window-compression-2026-10-13.md) | expired | 2026-10-13 | 0f31bb6a56bf |
 | [协作模块配置参数与反馈修复验收](verification/core-service/module-configuration-2026-10-17.md) | expired | 2026-10-17 | 22c711ed6bcf |
 | [能力与存储边界解耦验证（2026-10-31）](verification/core-service/module-decoupling-2026-10-31.md) | historical | 2026-10-31 | 01754c83326c |
