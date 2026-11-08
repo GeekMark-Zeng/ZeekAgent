@@ -6,6 +6,43 @@ from pydantic import ValidationError
 from zeekagent.domain.browser_tools import BrowserScenario
 
 
+def test_upload_selects_prior_download_bytes_without_accepting_a_host_file():
+    from zeekagent.domain.errors import ServiceError
+    from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import browser_arguments
+
+    scenario = BrowserScenario.model_validate(
+        {
+            "entry_path": "index.html",
+            "input_paths": ["index.html"],
+            "calls": [
+                {"tool": "browser_download", "arguments": {"target": "#export"}},
+                {"tool": "browser_upload", "arguments": {"target": "#import", "download_step": 0}},
+            ],
+        }
+    )
+    assert browser_arguments(scenario.model_dump_json())[-1] == scenario.model_dump_json()
+    scenario.calls[1].arguments["path"] = "C:/Users/Public/private.json"
+    with pytest.raises(ServiceError):
+        browser_arguments(scenario.model_dump_json())
+
+
+@pytest.mark.parametrize("source", [-1, 0, True])
+def test_upload_cannot_reference_an_uncompleted_or_invalid_step(source):
+    with pytest.raises(ValidationError, match="earlier browser_download"):
+        BrowserScenario.model_validate(
+            {
+                "entry_path": "index.html",
+                "input_paths": ["index.html"],
+                "calls": [
+                    {
+                        "tool": "browser_upload",
+                        "arguments": {"target": "#import", "download_step": source},
+                    }
+                ],
+            }
+        )
+
+
 def test_download_captures_only_a_target_and_rejects_a_host_destination():
     from zeekagent.domain.errors import ServiceError
     from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import browser_arguments

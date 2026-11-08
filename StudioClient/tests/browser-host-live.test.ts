@@ -45,6 +45,7 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         `<button id="start">Start</button><canvas></canvas>
 <button id="corner" style="position:fixed;right:0;bottom:0" onclick="this.textContent='Corner clicked'">Corner</button>
 <button id="export" onclick="exportData()">Export</button>
+<input id="restore" type="file" onchange="this.files[0].text().then(t=>window.restored=JSON.parse(t))">
 <script>window.keys=[];window.frames=0;start.onclick=()=>{localStorage.saved="yes";start.textContent="Playing"};
 function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(
 new Blob([JSON.stringify({items:[{id:'tea',stock:7}],total:0.3})],{type:'application/json'}));
@@ -191,6 +192,13 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
             entry_mode: mode,
             calls: [
               { tool: "browser_download", arguments: { target: "#export" } },
+              {
+                tool: "browser_upload",
+                arguments: { target: "#restore", download_step: 0 },
+              },
+              check(
+                "() => window.restored.items[0].stock === 7 && window.restored.total === 0.3",
+              ),
             ],
           })),
         ]),
@@ -285,7 +293,7 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
         JSON.stringify(reports.slice(4, 6)),
       ).toBe(true);
       for (const report of reports.slice(6)) {
-        const downloaded = report.steps.at(-1);
+        const downloaded = report.steps[1];
         expect(downloaded.status, JSON.stringify(downloaded)).toBe("success");
         const metadata = JSON.parse(downloaded.text);
         expect(metadata).toMatchObject({
@@ -301,6 +309,9 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
           total: 0.3,
         });
         expect(metadata.bytes).toBe(downloadBytes.length);
+        expect(report.steps.at(-1).status, JSON.stringify(report.steps)).toBe(
+          "success",
+        );
       }
       const image = reports[0].steps
         .flatMap(

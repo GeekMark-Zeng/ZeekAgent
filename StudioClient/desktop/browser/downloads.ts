@@ -7,7 +7,7 @@ import type {
 } from "electron";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 const maximumBytes = 16 * 1024 * 1024;
 interface DownloadResult {
@@ -16,11 +16,13 @@ interface DownloadResult {
     media_type: string;
     bytes: number;
     sha256: string;
+    download_step: number;
   };
   files: { filename: string; kind: string; media_type: string }[];
 }
 interface PendingDownload {
   filename: string;
+  step: number;
   item?: DownloadItem;
   done?: boolean;
   resolve: (result: DownloadResult) => void;
@@ -31,6 +33,7 @@ interface PendingDownload {
 export class ControlledDownloads {
   private pending?: PendingDownload;
   private closed = false;
+  private retained = new Map<number, DownloadResult>();
 
   constructor(
     private session: Session,
@@ -86,6 +89,7 @@ export class ControlledDownloads {
             media_type: item.getMimeType(),
             bytes: bytes.length,
             sha256: createHash("sha256").update(bytes).digest("hex"),
+            download_step: pending.step,
           },
           files: [
             {
@@ -109,6 +113,7 @@ export class ControlledDownloads {
     const complete = new Promise<DownloadResult>((resolve, reject) => {
       pending = {
         filename: `download-${index}-${randomUUID()}.bin`,
+        step: index - 1,
         resolve,
         reject,
       };
@@ -122,6 +127,9 @@ export class ControlledDownloads {
     let retained = false;
     try {
       const [, result] = await Promise.all([click(), complete]);
+      if (this.closed)
+        throw new Error("Download owner closed before capture completed.");
+      this.retained.set(pending.step, result);
       retained = true;
       return result;
     } finally {
@@ -134,9 +142,37 @@ export class ControlledDownloads {
     }
   }
 
+  async upload(
+    setFiles: (file: {
+      name: string;
+      mimeType: string;
+      buffer: Buffer;
+    }) => Promise<unknown>,
+    step: number,
+  ) {
+    const source = this.retained.get(step);
+    if (this.closed || !source)
+      throw new Error("No completed download belongs to this scenario step.");
+    const bytes = await readFile(join(this.output, source.files[0].filename));
+    if (
+      this.closed ||
+      bytes.length !== source.value.bytes ||
+      createHash("sha256").update(bytes).digest("hex") !== source.value.sha256
+    ) {
+      throw new Error("Downloaded bytes or their owner changed before upload.");
+    }
+    await setFiles({
+      name: basename(source.value.suggested_filename),
+      mimeType: source.value.media_type || "application/octet-stream",
+      buffer: bytes,
+    });
+    return { ...source.value, source_download_step: step };
+  }
+
   dispose = () => {
     if (this.closed) return;
     this.closed = true;
+    this.retained.clear();
     this.session.removeListener("will-download", this.onDownload);
     // Retain a deny handler until the owned session is discarded.
     this.session.on("will-download", (event) => event.preventDefault());

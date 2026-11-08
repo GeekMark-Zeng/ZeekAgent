@@ -127,3 +127,36 @@ it("removes an oversized completed file instead of publishing it", async () => {
   ).rejects.toThrow("byte boundary");
   expect(await readdir(root)).toEqual([]);
 });
+
+it("does not select files from missing or closed download ownership", async () => {
+  const select = vi.fn(async () => {});
+  await expect(controller.upload(select, 0)).rejects.toThrow(
+    "No completed download",
+  );
+  controller.dispose();
+  await expect(controller.upload(select, 0)).rejects.toThrow(
+    "No completed download",
+  );
+  expect(select).not.toHaveBeenCalled();
+});
+
+it("rejects changed downloaded bytes before touching a file input", async () => {
+  const download = item();
+  await controller.capture(async () => {
+    session.emit(
+      "will-download",
+      { preventDefault: vi.fn() },
+      download,
+      contents,
+      contents.mainFrame,
+    );
+    await writeFile(download.setSavePath.mock.calls[0][0], "original");
+    download.emit("done", {}, "completed");
+  }, 1);
+  await writeFile(download.setSavePath.mock.calls[0][0], "tampered");
+  const select = vi.fn(async () => {});
+  await expect(controller.upload(select, 0)).rejects.toThrow(
+    "changed before upload",
+  );
+  expect(select).not.toHaveBeenCalled();
+});

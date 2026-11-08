@@ -46,6 +46,7 @@ ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
         "browser_reload",
         "browser_expect_dialog",
         "browser_download",
+        "browser_upload",
         "browser_add_init_script",
         "browser_console_messages",
         "browser_network_requests",
@@ -240,9 +241,19 @@ class BrowserScenario(_BrowserScenario):
         if self.engine != "chromium" and self.entry_mode != "preview":
             raise ValueError("File and HTTP snapshot entries require paired Chromium.")
         if self.engine != "chromium" and any(
-            call.tool == "browser_download" for call in self.calls
+            call.tool in {"browser_download", "browser_upload"} for call in self.calls
         ):
             raise ValueError("Download capture requires paired Chromium.")
+        for index, call in enumerate(self.calls):
+            if call.tool != "browser_upload":
+                continue
+            source = call.arguments.get("download_step")
+            if (
+                type(source) is not int
+                or not 0 <= source < index
+                or self.calls[source].tool != "browser_download"
+            ):
+                raise ValueError("download_step must name an earlier browser_download calls index.")
         return self
 
 

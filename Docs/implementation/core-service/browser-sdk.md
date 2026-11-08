@@ -29,6 +29,8 @@ reviewed: 2026-11-09
 
 Chromium 的 `browser_download {target:'#export'}` 通过一次原生点击捕获一份实际下载，返回原始文件产物及文件名、MIME、字节数、SHA-256；只允许所属主框架、相同页面来源，下载只能写到宿主生成名称的当前执行临时目录。无主机保存路径参数；未声明下载仍禁止。16 MiB 大小边界、十秒完成等待、关闭取消与执行结束清理适用；WebKit 在执行前拒绝此动作。下载完成不属于内容通过断言，需要读取产物，依据业务数据另行核对。替换 Blob、URL 或锚点点击只能检查应用生成逻辑，不能代替真实文件交付。
 
+`browser_upload {target:'#import-file',download_step:0}` 可在同一场景中把此前实际下载的原始字节选入真实文件输入框，包括隐藏的 input。`download_step` 是不含自动导航的 `calls` 零起始编号，也由下载结果返回。只接受本场景已完成下载，选入前再次核对字节摘要；没有任意路径、跨任务文件或新的网络权限。先声明可能出现的确认框，再验证导入后状态及重载。该动作验证网页文件选择与应用导入逻辑，不操作或声称验收了操作系统原生文件选择窗口。
+
 页面动作或断言失败后，SDK 在同一受限页面只读观察 `document.activeElement`，将可取得的 tag、id、role、type 和 content_editable 写入失败步骤与错误反馈。标识长度有界，不读取输入值或正文；这是主文档当时的焦点，不能声称已检查 iframe 或封闭 Shadow DOM 内部焦点。页面已关闭或无法观察时不伪造焦点，也不覆盖原错误。该观察不增加模型调用、页面交互或通过断言；原整批停止、超时、取消和进程树清理继续适用。
 
 可见性优先使用 `browser_verify_element_visible`／`browser_verify_element_hidden`，参数为实际观察到的 `target`。后者通过真实渲染器确认元素不可见或已移除，而不是只检查 `hidden` 属性，或猜测 computed style 的 `display`／`visibility` 文本。`display:none` 的元素仍可能有 `visibility:visible`，这不表示它被绘制。CSS 将 `[hidden]` 元素重新显示时，隐藏断言必须失败；普通样式值观察也不会被记为通过断言。

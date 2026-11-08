@@ -440,6 +440,14 @@ export class BrowserHost {
         entryUrl: site.entryUrl,
         download: (click: () => Promise<unknown>, index: number) =>
           downloads.capture(click, index),
+        upload: (
+          setFiles: (file: {
+            name: string;
+            mimeType: string;
+            buffer: Buffer;
+          }) => Promise<unknown>,
+          step: number,
+        ) => downloads.upload(setFiles, step),
         checkpoint: async (kind: string, payload: any) => {
           if (kind === "step") {
             execution.viewport =

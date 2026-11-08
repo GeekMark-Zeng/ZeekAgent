@@ -10,6 +10,7 @@ exports.runScenario = async function runScenario({
   checkpoint,
   entryUrl,
   download,
+  upload,
 }) {
   const observations = observe(page, output);
   const dialogs = controlDialogs(page);
@@ -49,6 +50,7 @@ exports.runScenario = async function runScenario({
           observations,
           dialogs,
           download,
+          upload,
         );
         await dialogs.settle(index === calls.length - 1);
         if (observations.error) throw new Error(observations.error);

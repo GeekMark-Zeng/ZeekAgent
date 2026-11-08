@@ -1,4 +1,22 @@
 {
+  "browser_upload": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Observed file input locator, including a hidden input. Selects unchanged bytes from a completed browser_download in this same scenario through the browser's real file-input mechanism, without opening an OS dialog or replacing application handlers."
+      },
+      "download_step": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 127,
+        "description": "Zero-based calls index of an earlier browser_download. Copy its returned download_step. Never accepts an arbitrary host path or another scenario's output."
+      }
+    },
+    "required": ["target", "download_step"],
+    "additionalProperties": false
+  },
   "browser_download": {
     "type": "object",
     "properties": {

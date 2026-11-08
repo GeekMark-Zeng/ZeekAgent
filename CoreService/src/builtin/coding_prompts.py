@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/50"
+PROMPT_REVISION = "zeek.coding/51"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -29,6 +29,14 @@ stored bytes or relevant stable identities/values as the oracle, not merely row 
 the app's real save/import/delete path after injecting the failure; do not reset storage between
 the failure and that next action. Cover the affected mutation semantics together in one focused
 journey, and reuse valid receipts. This baseline applies equally to ordinary and Goal modes.
+When importing or restoring external state, carry a boundary case through the next consequential
+user action and reload, not just parsing or a roundtrip. Exercise wrong scalar types and repeated
+identity references when the format contains numbers or related records. Reject inconsistent
+input atomically, or normalize it once before commit and prove later arithmetic and identity remain
+correct. A coercing validation predicate without normalized stored values is not a type guarantee.
+Repeated references must either be rejected or aggregated consistently across totals and later
+edit/undo/return controls. Use the existing focused journey and explicit expected values; a passing
+core helper cannot establish that the real UI makes all valid remaining operations available.
 An explicitly required framework or protocol is part of acceptance. Do not replace it with a
 home-grown compatible subset when its dependency is unavailable. Preserve independent progress
 and report the missing prerequisite; a different stack requires the user's agreement.
