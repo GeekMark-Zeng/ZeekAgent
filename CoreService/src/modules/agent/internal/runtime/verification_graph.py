@@ -6,6 +6,7 @@ from typing import Annotated, Any, NotRequired, Protocol, TypedDict, cast
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Overwrite, Send
+from pydantic import JsonValue
 
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import (
@@ -47,6 +48,8 @@ class VerificationState(TypedDict):
     coordinated_requests: NotRequired[list[str]]
     recovery_round: NotRequired[int]
     recovered_failures: NotRequired[list[str]]
+    review_observation: NotRequired[str | None]
+    recovery_observation: NotRequired[str | None]
     verification_selection: NotRequired[dict[str, Any]]
     replay_invocation_ids: NotRequired[list[str]]
     completion_reason: NotRequired[str]
@@ -128,6 +131,21 @@ def build_verification_graph(
         validate = getattr(backend, "evidence_current", None)
         return await validate(item, snapshot) if callable(validate) else True
 
+    async def observation(snapshot: dict[str, Any], checks: list[dict[str, Any]]) -> str | None:
+        read = getattr(backend, "evidence_revision", None)
+        if not callable(read):
+            return None
+        current_policy = await policy()
+        return content_digest(
+            {
+                "snapshot": snapshot["digest"],
+                "environment": snapshot["capture_config_digest"],
+                "checks": cast(JsonValue, checks),
+                "policy": {key: current_policy.get(key) for key in ("strategy", "revision")},
+                "executions": await read(),
+            }
+        )
+
     async def select_pending(state: VerificationState) -> dict[str, Any]:
         snapshot = await backend.capture()
         changed_paths = await task_changes(state["baseline"], snapshot)
@@ -138,6 +156,9 @@ def build_verification_graph(
         pending = []
         decisions = {}
         goal = (await policy()).get("strategy") == "goal"
+        unchanged_recovery = bool(state.get("recovery_observation")) and state.get(
+            "recovery_observation"
+        ) == await observation(snapshot, definitions)
         for check in checks:
             previous = state["reports"].get(check.name)
             if previous is None:
@@ -151,7 +172,14 @@ def build_verification_graph(
             elif goal and previous.get("verification_executor") == "main":
                 reason = "goal_requires_independent_evidence"
             elif report.status in {"failed", "blocked"}:
-                reason = "previous_failed"
+                reason = (
+                    "unchanged_recovery_evidence"
+                    if unchanged_recovery
+                    and report.status == "blocked"
+                    and check.executor == "worker"
+                    and not previous.get("failure")
+                    else "previous_failed"
+                )
             elif check.required and report.status == "skipped":
                 reason = "required_skipped"
             elif previous.get("check_digest") != content_digest(check.model_dump(mode="json")):
@@ -165,7 +193,7 @@ def build_verification_graph(
             else:
                 reason = "unchanged_evidence"
             decisions[check.name] = reason
-            if reason != "unchanged_evidence":
+            if reason not in {"unchanged_evidence", "unchanged_recovery_evidence"}:
                 pending.append(check.name)
         selection = {"snapshot_digest": snapshot["digest"], "checks": decisions}
         await backend.publish(
@@ -317,6 +345,7 @@ def build_verification_graph(
                 "changed_paths": changed_paths,
                 "status": status,
                 "stabilization": state["stabilization"] + (status == "unstable"),
+                "review_observation": await observation(snapshot, checks),
                 **goal_state,
             },
         )
@@ -332,6 +361,7 @@ def build_verification_graph(
             "changed_paths": changed_paths,
             "status": status,
             "stabilization": updated["stabilization"],
+            "review_observation": updated["review_observation"],
             **{key: value for key, value in updated.items() if key.startswith("goal_")},
         }
 
@@ -358,6 +388,8 @@ def build_verification_graph(
     async def recover(state: VerificationState) -> dict[str, Any]:
         return {
             "messages": await backend.recover(state),
+            # Capture at assessment, not after an interrupted recovery has already produced effects.
+            "recovery_observation": state.get("review_observation"),
             "recovery_round": state.get("recovery_round", 0) + 1,
             "recovered_failures": [
                 *state.get("recovered_failures", []),

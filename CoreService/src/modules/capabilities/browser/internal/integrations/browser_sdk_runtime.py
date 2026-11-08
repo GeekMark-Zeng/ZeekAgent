@@ -117,9 +117,15 @@ def browser_arguments(scenario_json: str) -> list[str]:
         if problem:
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST,
-                problem + " No browser action or snapshot preparation was performed.",
+                problem
+                + " No browser action or snapshot preparation was performed.\n"
+                + "Local argument schema for "
+                + call.tool
+                + ": "
+                + json.dumps(schema, separators=(",", ":"))
+                + "\nCorrect this action and reissue the scenario; no values were inferred.",
                 422,
-                details={"step": index, "tool": call.tool},
+                details={"step": index, "tool": call.tool, "argument_schema": schema},
             )
     runtime_fingerprint(scenario.engine)
     return [str(node_executable()), str(runtime_directory() / "launch.cjs"), scenario_json]

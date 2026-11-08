@@ -10,6 +10,7 @@ from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
+from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.agent.internal.runtime.process_tools import process_summary
 from zeekagent.modules.agent.internal.runtime.receipt_inputs import matching_inputs
 from zeekagent.modules.agent.internal.runtime.validation_failures import environment_digest
@@ -27,6 +28,29 @@ from zeekagent.modules.storage.api.working_copy_tables import file_snapshots
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+
+
+async def execution_observation_revision(parent: "FileToolMiddleware") -> str:
+    """Detect new settled observations without admitting their ownership or coverage as evidence."""
+    async with parent.journal.database.engine.connect() as connection:
+        rows = (
+            await connection.execute(
+                select(
+                    processes.c.id,
+                    processes.c.status,
+                    processes.c.snapshot_json["exit_code"].as_integer(),
+                    processes.c.snapshot_json["finished_at"].as_string(),
+                )
+                .where(
+                    processes.c.run_id == parent.run.id,
+                    processes.c.snapshot_json["generation"].as_integer() == parent.run.generation,
+                    processes.c.snapshot_json["finished_at"].as_string().is_not(None),
+                )
+                .order_by(processes.c.id)
+            )
+        ).all()
+    # Failed probes also add information; the normal receipt gate still evaluates every citation.
+    return content_digest([list(row) for row in rows])
 
 
 async def reusable_processes(

@@ -7,6 +7,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langgraph.errors import GraphInterrupt
 from pydantic import JsonValue
 
+from zeekagent.builtin.coding_prompts import GOAL_VERIFICATION
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.pipeline import IntentDecision
@@ -49,7 +50,10 @@ from zeekagent.modules.agent.internal.runtime.verification_items import collect_
 from zeekagent.modules.agent.internal.runtime.verification_output import VerificationReportFailure
 from zeekagent.modules.agent.internal.runtime.verification_read_scope import verification_read_paths
 from zeekagent.modules.agent.internal.runtime.verification_recovery import recovery_keys
-from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.runtime.verification_reuse import (
+    execution_observation_revision,
+    reusable_processes,
+)
 from zeekagent.modules.agent.internal.runtime.verification_summary import publish_summary
 from zeekagent.modules.execution.api.file_mutations import FileMutationCall
 from zeekagent.modules.execution.api.graph_budgets import (
@@ -186,6 +190,9 @@ class VerificationStage:
     async def task_changes(self, paths: list[str]) -> list[str]:
         return await self.snapshots.task_changes(paths)
 
+    async def evidence_revision(self) -> str:
+        return await execution_observation_revision(self.parent)
+
     def checks_for(self, changed: list[str]) -> list[VerificationCheck]:
         """Select from frozen configuration without asking a model to classify the redesign."""
         return select_checks(self.settings, changed, requested=False)
@@ -222,6 +229,8 @@ class VerificationStage:
                     "coordinated_requests": state.get("coordinated_requests", []),
                     "recovery_round": state.get("recovery_round", 0),
                     "recovered_failures": state.get("recovered_failures", []),
+                    "review_observation": state.get("review_observation"),
+                    "recovery_observation": state.get("recovery_observation"),
                     "completion_reason": state.get("completion_reason"),
                 },
             }
@@ -283,17 +292,7 @@ class VerificationStage:
         )
         instructions += verification_handoff(state.get("messages", []))
         if policy.get("strategy") == "goal":
-            instructions += (
-                "\nGoal verification: assess required outcomes, relevant boundary interactions, "
-                "regressions and user-requested visual consistency with concrete evidence. "
-                "Separate independently falsifiable product outcomes into acceptance_items, "
-                "including the consequences of interacting actions on the same state. "
-                "Report-writing instructions are not product requirements. "
-                "Optional preferences do not block delivery. Do not expand the objective or "
-                "rerun sufficient unchanged coverage. Keep each retained criterion_id and its "
-                "original requirement when updating acceptance_items; never omit an unresolved "
-                "required outcome. Report actual product defects separately from harness errors."
-            )
+            instructions += "\n" + GOAL_VERIFICATION.strip()
         instructions += (
             "\nFor user_answer, follow the user's reply language when supplied; otherwise "
             "keep the conversational language of the implementation handoff. English check "

@@ -5,6 +5,7 @@ import hashlib
 import json
 from typing import TYPE_CHECKING, Any
 
+from zeekagent.builtin.coding_prompts import GOAL_VERIFICATION
 from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.module_pipeline import ModulePipelinePlan, ModuleVerificationScope
@@ -49,12 +50,7 @@ if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
     from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 
-GOAL_SCOPE_GUIDANCE = (
-    "\nGoal verification: itemize the necessary requirements and retain unresolved "
-    "criteria from prior evidence. Check meaningful boundary and interaction cases "
-    "within this exact module scope. Reuse current receipts for unchanged inputs; "
-    "optional preferences do not justify a failure or an unrelated new requirement."
-)
+GOAL_SCOPE_GUIDANCE = "\n" + GOAL_VERIFICATION.strip()
 
 
 def conflict(message: str) -> ServiceError:

@@ -71,6 +71,36 @@ def test_valid_explicit_expected_value_is_forwarded_without_rewriting_the_scenar
     assert prepared == ["chromium"]
 
 
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        (
+            "browser_fill_form",
+            {"fields": [{"target": "#amount", "type": "number", "value": "private-value"}]},
+        ),
+        ("browser_select_option", {"target": "#category", "value": "private-value"}),
+    ],
+)
+def test_rejected_action_supplies_its_exact_local_contract_without_echoing_input(
+    monkeypatch, tool, arguments
+):
+    prepared = []
+    monkeypatch.setattr(browser_sdk_runtime, "runtime_fingerprint", prepared.append)
+    scenario = {
+        "entry_path": "index.html",
+        "input_paths": ["index.html"],
+        "calls": [{"tool": tool, "arguments": arguments}],
+    }
+    with pytest.raises(ServiceError) as failure:
+        browser_arguments(json.dumps(scenario))
+    schema = browser_sdk_runtime.browser_action_schema(tool)
+    assert failure.value.details["argument_schema"] == schema
+    assert json.dumps(schema, separators=(",", ":")) in failure.value.message
+    assert "private-value" not in failure.value.message
+    assert "private-value" not in json.dumps(failure.value.details)
+    assert prepared == []
+
+
 @pytest.mark.parametrize("hold_ms", [0, 350, 5000])
 def test_native_key_hold_preserves_the_requested_duration(monkeypatch, hold_ms):
     prepared = []

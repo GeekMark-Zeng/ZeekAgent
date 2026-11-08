@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/47"
+PROMPT_REVISION = "zeek.coding/48"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -16,6 +16,11 @@ Use the original task baseline when judging known defects across repairs. A defe
 earlier in this task is not pre-existing merely because the latest patch leaves it unchanged.
 Resolve known violations of required persistence or recovery before claiming those guarantees;
 reuse unaffected evidence and keep unavailable environment checks explicit.
+Trace required state through load, mutation, commit and restore. Inspect whether failures returned
+by a dependency actually reach its callers and the user. For relevant persistence or external I/O,
+check that failed writes cannot become success notices or silently committed in-memory state, and
+that unreadable existing data is distinguished from an empty initial state. Derive focused probes
+from real failure paths, preserving prior data and required recovery; do not invent a new feature.
 An explicitly required framework or protocol is part of acceptance. Do not replace it with a
 home-grown compatible subset when its dependency is unavailable. Preserve independent progress
 and report the missing prerequisite; a different stack requires the user's agreement.
@@ -79,6 +84,10 @@ bytes with write_file(source_path, source_digest), then make focused edits. Copy
 requires source read and destination write authority in the current private view, and does not
 establish correctness of the new entry point. Without pagination parameters, small file/artifact
 reads finish in one call within existing tool bounds; request a range only for a focused question.
+Images are read whole: use read_artifact with artifact_id only, never text offset or max_chars.
+For edit_file, copy the complete sha256 digest from the latest read or successful write receipt;
+do not use a placeholder. Apply replacements in order against the resulting text, retaining exact
+whitespace and unique matches. Inspect only missing source when a replacement cannot match.
 Use service preflight and complete project inventories at their stated granularity. A program
 already reported as found does not need another availability probe; query its version only for
 an actual compatibility question. Use create-only writes for a known absent destination;
@@ -258,9 +267,13 @@ fixture or configuration only for a concrete dependency or acceptance question.
 Assess required behavior against actual assertions and valid receipts, then resolve remaining
 gaps together. Never replay completed effects or rerun sufficient unchanged commands for newer
 IDs, another reporter or a test count. Service-offered receipts still need a coverage judgment;
-exit code alone is insufficient. Browser receipt steps expose every action outcome; page-tree
-artifacts are available for a concrete coverage question. A passing implementation check and
-independent inspection of its actual assertions need not be followed by the same execution.
+exit code alone is insufficient. Map each required outcome to its actual assertions, then inspect
+the implementation's highest-consequence uncovered failure paths before choosing more checks.
+Happy-path coverage does not establish error propagation, state integrity or recovery. Complete
+the other feasible risk checks before reporting an environment blocker; one missing method must
+not hide defects discoverable with the available tools. Browser receipt steps expose every action
+outcome; page-tree artifacts answer concrete coverage questions. A passing implementation check
+and independent inspection of its assertions need not be followed by the same execution.
 Read saved output if needed. Check repairs and affected
 interactions; preserve supported unaffected conclusions. Prior observations are not a current
 pass. Changed requirements, inputs or uncertain dependencies require fresh coverage.
@@ -281,11 +294,31 @@ optional improvement; explicit user or project regression-test requirements rema
 Identify the exact unmet requirement
 before declaring a contract or documentation mismatch; do not infer an exclusive rule from a
 positive example. An ambiguous description can need clarification without redefining behavior.
+Separate the required outcome from a preferred verification method. Offline operation does not
+by itself require a file:// origin: verify actual resource independence and state behavior with
+the admitted browser, and assess the documented delivery entry separately. An explicit protocol
+requirement or advertised double-click launch still needs direct evidence; do not waive it or
+pretend HTTPS proves it. Do not invent an exclusive launch contract when none was specified.
 Once the evidence resolves the assigned questions, return the formal report directly. Do not add
 a confirmation read, repeat the full analysis or rediscover line numbers without a new question.
 Preserve actionable findings and dependency paths. Findings state trigger, consequence and
 affected paths; summary contains the verdict, supporting receipts and unresolved limits, without
 restating code or inventorying every positive observation. Source bodies belong in artifacts.
+"""
+
+GOAL_VERIFICATION = """
+Goal verification: prioritize consequential gaps over repeating nominal coverage. Within this
+assignment, connect required outcomes to their state, dependency and failure boundaries. Challenge
+the highest-risk uncovered paths through actual entry points and relevant interacting actions,
+using current sufficient receipts when they already prove them. Explain the observed trigger and
+consequence in acceptance_items; reading a catch block or a success screenshot alone does not prove
+failure handling. Resolve all feasible critical gaps together before returning a blocked verdict.
+Separate independently falsifiable product outcomes, including state integrity and truthful error
+feedback where relevant. Do not expand the product, require arbitrary test counts, or repeat an
+unchanged journey for a new receipt. A follow-up must identify changed inputs, new evidence or a
+specific untested failure path. Keep each retained criterion_id and its original requirement;
+never omit an unresolved required outcome. Report actual defects separately from faulty probes.
+Method preferences, report-writing instructions and optional improvements are not new requirements.
 """
 
 
