@@ -1,0 +1,207 @@
+{
+  "standard": {
+    "identity": {
+      "mode": "standard",
+      "run_id": "run_64baa6c098ba419b9fd9f3510373e20d",
+      "session_id": "session_78eb62c752ac43ca8080ad26f51e5f1f",
+      "development_id": "development_e5c6638812d14147a33b7271072a131e",
+      "submitted_at_ms": 1794119222825,
+      "code_commit": "857816b",
+      "service_hash": "04f2555f57ed0947aa65e1c36e83d838104d4f6fa84ad7327e4bbe288767ac07",
+      "prompt_sha256": "efbd0e8ba019c4dd7468f0fb93106c03e6730e9bad141b2bc0325307586b13d1",
+      "model_ref": "provider_d55b08ae270b6a50afc81172a63c1f63/gpt-6-luna",
+      "profile": {
+        "name": "gpt-6-luna",
+        "context_window_tokens": 1050000,
+        "max_output_tokens": 128000,
+        "vision": true,
+        "tool_calling": true,
+        "structured_output": true,
+        "reasoning": true,
+        "reasoning_effort": "medium",
+        "reasoning_effort_levels": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "image_media_types": [],
+        "capability_source": "declared"
+      },
+      "policy": {
+        "format": "zeek.verification-policy/1",
+        "strategy": "standard",
+        "revision": 1
+      },
+      "memory": {
+        "embedding_provider_ref": null,
+        "automatic_extraction": false,
+        "extraction_model_ref": null,
+        "top_k": 5,
+        "retrieval_enabled": true
+      },
+      "workspace_id": "workspace_8eba6f39a7e340b2b6446db8c563cf7a",
+      "execution_mode": "trusted_local",
+      "fallback_count": 0,
+      "preflight": {
+        "workspace_empty": true,
+        "prior_test_goals_cancelled": true,
+        "reservations": 0,
+        "active_ownership": 0
+      }
+    },
+    "status": "failed",
+    "active_elapsed_ms": 108610,
+    "time_excluding_model_wait": {
+      "method": "observed_first_output_interval_union",
+      "estimated": true,
+      "active_elapsed_ms": 108610.0,
+      "observed_wait_union_ms": 16007,
+      "parallel_work_during_wait_ms": 0,
+      "deducted_wait_ms": 16007,
+      "net_elapsed_ms": 92603,
+      "unmeasured_model_attempts": 1,
+      "unidentified_tool_attempts": 0,
+      "timeout_wait_attempts": 0,
+      "coverage_complete": false,
+      "notice": "Exclude the union of observed waits before first text, reasoning or tool output, including no-output timeouts. Retain concurrent generation and tool work. Lifecycle pauses are not deducted twice. Missing first-output evidence remains unknown; known-only adjustment is an upper estimate when coverage is incomplete. Callback timing includes unseparated local preparation and hidden provider work. Retry backoff and post-first-output stalls are not separately deducted."
+    },
+    "tokens": {
+      "input_tokens": {
+        "known_sum": 80197,
+        "unknown_attempts": 0,
+        "complete": true
+      },
+      "output_tokens": {
+        "known_sum": 11303,
+        "unknown_attempts": 0,
+        "complete": true
+      },
+      "total_tokens": {
+        "known_sum": 91500,
+        "unknown_attempts": 0,
+        "complete": true
+      }
+    },
+    "steer_inputs": 0,
+    "first_formal_verdict": null,
+    "quality": {
+      "mode": "standard",
+      "external_requests": [],
+      "failed_resources": [
+        {
+          "path": "/styles.css",
+          "status": 404
+        },
+        {
+          "path": "/app.js",
+          "status": 404
+        }
+      ],
+      "screenshots": [
+        "standard-desktop.png",
+        "standard-mobile.png"
+      ],
+      "primary_action_opened_dialog": false,
+      "title": "\u6e2f\u5e8f \u00b7 \u6e2f\u53e3\u4efb\u52a1\u770b\u677f",
+      "buttons": [
+        "\uff0b \u65b0\u589e\u4efb\u52a1",
+        "\u21a5 \u5bfc\u51fa JSON",
+        "\u21a7 \u5bfc\u5165 JSON"
+      ],
+      "mobile_horizontal_overflow": false,
+      "delivery_gate_passed": false
+    }
+  },
+  "goal": {
+    "identity": {
+      "mode": "goal",
+      "run_id": "run_2a7574389ace402faef4186607847e07",
+      "session_id": "session_f72c48ec2a3f4e1b8fe666adc6aea56e",
+      "development_id": "development_261e8eae52224780945ce904a8569793",
+      "submitted_at_ms": 1794119743537,
+      "code_commit": "857816b",
+      "service_hash": "04f2555f57ed0947aa65e1c36e83d838104d4f6fa84ad7327e4bbe288767ac07",
+      "prompt_sha256": "efbd0e8ba019c4dd7468f0fb93106c03e6730e9bad141b2bc0325307586b13d1",
+      "model_ref": "provider_d55b08ae270b6a50afc81172a63c1f63/gpt-6-luna",
+      "profile": {
+        "name": "gpt-6-luna",
+        "context_window_tokens": 1050000,
+        "max_output_tokens": 128000,
+        "vision": true,
+        "tool_calling": true,
+        "structured_output": true,
+        "reasoning": true,
+        "reasoning_effort": "medium",
+        "reasoning_effort_levels": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "image_media_types": [],
+        "capability_source": "declared"
+      },
+      "policy": {
+        "format": "zeek.verification-policy/1",
+        "strategy": "goal",
+        "revision": 1
+      },
+      "memory": {
+        "embedding_provider_ref": null,
+        "automatic_extraction": false,
+        "extraction_model_ref": null,
+        "top_k": 5,
+        "retrieval_enabled": true
+      },
+      "workspace_id": "workspace_8eba6f39a7e340b2b6446db8c563cf7a",
+      "execution_mode": "trusted_local",
+      "fallback_count": 0
+    },
+    "status": "failed",
+    "active_elapsed_ms": 89578,
+    "time_excluding_model_wait": {
+      "method": "observed_first_output_interval_union",
+      "estimated": true,
+      "active_elapsed_ms": 89578.0,
+      "observed_wait_union_ms": 21650,
+      "parallel_work_during_wait_ms": 0,
+      "deducted_wait_ms": 21650,
+      "net_elapsed_ms": 67928,
+      "unmeasured_model_attempts": 1,
+      "unidentified_tool_attempts": 0,
+      "timeout_wait_attempts": 0,
+      "coverage_complete": false,
+      "notice": "Exclude the union of observed waits before first text, reasoning or tool output, including no-output timeouts. Retain concurrent generation and tool work. Lifecycle pauses are not deducted twice. Missing first-output evidence remains unknown; known-only adjustment is an upper estimate when coverage is incomplete. Callback timing includes unseparated local preparation and hidden provider work. Retry backoff and post-first-output stalls are not separately deducted."
+    },
+    "tokens": {
+      "input_tokens": {
+        "known_sum": 70228,
+        "unknown_attempts": 0,
+        "complete": true
+      },
+      "output_tokens": {
+        "known_sum": 9138,
+        "unknown_attempts": 0,
+        "complete": true
+      },
+      "total_tokens": {
+        "known_sum": 79366,
+        "unknown_attempts": 0,
+        "complete": true
+      }
+    },
+    "steer_inputs": 0,
+    "first_formal_verdict": null,
+    "quality": {
+      "mode": "goal",
+      "artifact_count": 0,
+      "missing_entry": true,
+      "delivery_gate_passed": false
+    }
+  }
+}
