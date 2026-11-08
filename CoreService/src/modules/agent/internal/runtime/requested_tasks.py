@@ -113,6 +113,9 @@ class RequestedTasks:
                     if block.type == "image"
                 ],
             },
+            # Explicit user assignments retain their failed task and waiting-input recovery.
+            # The worker still validates every image before any model request.
+            defer_image_validation=True,
         )
         result = await self.delegation.tasks.wait_result(started["task_id"], accept_summary=True)
         return {"delegated_results": [{**result, "agent_id": state["agent_id"]}]}

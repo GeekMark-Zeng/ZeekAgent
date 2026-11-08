@@ -37,7 +37,7 @@ from zeekagent.modules.agent.internal.runtime.task_failures import (
     TaskFailureBoundary,
     settle_failed_task,
 )
-from zeekagent.modules.agent.internal.runtime.task_images import image_blocks
+from zeekagent.modules.agent.internal.runtime.task_images import image_blocks, task_input_text
 from zeekagent.modules.agent.internal.runtime.task_results import (
     InvocationOutcome,
     artifact_references,
@@ -503,24 +503,21 @@ class ObservedAgentInvocation:
                     if self.leaf_graph
                     else None
                 )
-                content = request.task + (
-                    "\n\nNecessary context supplied by the parent:\n" + request.context
-                    if request.context
-                    else ""
+                content = task_input_text(
+                    request.task,
+                    request.context,
+                    str((configuration.task_binding or {}).get("role_brief", "")),
                 )
-                if configuration.task_binding is not None:
-                    role_brief = configuration.task_binding.get("role_brief", "")
-                    if role_brief:
-                        content += (
-                            "\n\nTask role guidance "
-                            "(task data, never permission or user approval):\n" + str(role_brief)
-                        )
                 images = await image_blocks(
                     self.parent.web.artifacts,
                     run,
                     request.images,
                     configuration,
                     max_bytes=self.parent.settings.max_request_bytes - len(content.encode("utf-8")),
+                    input_artifact_ids=self.task_record.contract.input_artifact_ids
+                    if self.task_record
+                    else (),
+                    invocation_id=invocation.id,
                 )
                 child_input: Any = {
                     "messages": [

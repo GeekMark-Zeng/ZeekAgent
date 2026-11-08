@@ -63,7 +63,12 @@ class AgentTaskContract(StrictModel):
         "An ID in prose does not grant access. Own outputs and accepted declared dependency "
         "outputs remain readable without copying their contents into the task prompt.",
     )
-    images: Annotated[list[InputImageBlock], Field(max_length=16)] = Field(default_factory=list)
+    images: Annotated[list[InputImageBlock], Field(max_length=16)] = Field(
+        default_factory=list,
+        description="Original images supplied directly to the task model. User images must "
+        "belong to this conversation's current context; generated screenshots must also be "
+        "explicitly granted in input_artifact_ids. Neither field bypasses parent authority.",
+    )
 
     @property
     def result_format(self) -> Literal["summary", "delivery", "verification"]:

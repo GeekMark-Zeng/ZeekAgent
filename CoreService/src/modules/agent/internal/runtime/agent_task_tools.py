@@ -605,6 +605,7 @@ class AgentTaskTools:
         managed_by: Literal["coordinator", "verification"] = "coordinator",
         command_check: dict[str, Any] | None = None,
         execution_parent: FileToolMiddleware | None = None,
+        defer_image_validation: bool = False,
     ) -> dict[str, Any]:
         request = AgentTaskContract.model_validate(arguments)
         if managed_by == "verification" and request.purpose != "verification":
@@ -659,6 +660,7 @@ class AgentTaskTools:
             execution_parent or self.parent,
             request,
             service_verification=managed_by == "verification",
+            defer_image_validation=defer_image_validation,
         )
         if self.parent.files is None and request.writable_paths:
             raise ServiceError(

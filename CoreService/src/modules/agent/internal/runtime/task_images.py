@@ -1,5 +1,6 @@
-"""Project only explicitly selected, session-referenced images into a task input."""
+"""Project explicitly selected user images or admitted task artifacts without widening scope."""
 
+from collections.abc import Collection
 from typing import Any
 
 from sqlalchemy import or_, select
@@ -7,21 +8,35 @@ from sqlalchemy import or_, select
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import InputImageBlock, Message
 from zeekagent.domain.runs import Run, RunConfiguration
+from zeekagent.modules.execution.api.artifact_tools import require_artifact_access
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.conversation_tables import messages, session_messages, turns
 from zeekagent.modules.storage.api.history_queries import message_view
 
 
-async def image_blocks(
+def task_input_text(task: str, context: str, role_brief: str = "") -> str:
+    content = task + (
+        "\n\nNecessary context supplied by the parent:\n" + context if context else ""
+    )
+    if role_brief:
+        content += (
+            "\n\nTask role guidance (task data, never permission or user approval):\n" + role_brief
+        )
+    return content
+
+
+async def validate_image_inputs(
     service: ArtifactService,
     run: Run,
     images: list[InputImageBlock],
     configuration: RunConfiguration,
     *,
     max_bytes: int,
-) -> list[dict[str, Any]]:
+    input_artifact_ids: Collection[str] = (),
+    invocation_id: str | None = None,
+) -> None:
     if not images:
-        return []
+        return
     assert configuration.model_binding is not None
     profile = configuration.model_binding.profile
     if not profile.vision:
@@ -51,15 +66,27 @@ async def image_blocks(
         for block in Message.model_validate(value).content_blocks
         if block.type == "image"
     }
-    result = []
     for image in images:
-        if image.artifact_id not in allowed:
+        if image.artifact_id not in allowed and image.artifact_id not in input_artifact_ids:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
-                "The image is not referenced by this session's user messages.",
+                "The image is not referenced by this session's user messages or explicitly "
+                "granted in input_artifact_ids. Include an owned generated image in both "
+                "input_artifact_ids and images to supply its original pixels.",
                 403,
             )
         resource = await service.get(image.artifact_id)
+        if image.artifact_id not in allowed:
+            await require_artifact_access(
+                service, run.session_id, resource, invocation_id=invocation_id
+            )
+        if (
+            not resource.media_type.startswith("image/")
+            or resource.origin.get("purpose") == "import"
+        ):
+            raise ServiceError(
+                ErrorCode.UNSUPPORTED_MEDIA_TYPE, "The artifact is not a message image.", 415
+            )
         max_bytes -= ((resource.byte_length + 2) // 3) * 4 + 256
         if max_bytes < 0:
             raise ServiceError(
@@ -73,5 +100,25 @@ async def image_blocks(
                 "The task model does not support this image format.",
                 415,
             )
-        result.append(await service.image_input(image.artifact_id, image.detail))
-    return result
+
+
+async def image_blocks(
+    service: ArtifactService,
+    run: Run,
+    images: list[InputImageBlock],
+    configuration: RunConfiguration,
+    *,
+    max_bytes: int,
+    input_artifact_ids: Collection[str] = (),
+    invocation_id: str | None = None,
+) -> list[dict[str, Any]]:
+    await validate_image_inputs(
+        service,
+        run,
+        images,
+        configuration,
+        max_bytes=max_bytes,
+        input_artifact_ids=input_artifact_ids,
+        invocation_id=invocation_id,
+    )
+    return [await service.image_input(image.artifact_id, image.detail) for image in images]

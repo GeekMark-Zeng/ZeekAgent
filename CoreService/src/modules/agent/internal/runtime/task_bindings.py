@@ -67,7 +67,11 @@ async def execution_parent_id(parent: "FileToolMiddleware", identifier: str) -> 
 
 
 async def prepare_binding(
-    parent: "FileToolMiddleware", contract: AgentTaskContract, *, service_verification: bool = False
+    parent: "FileToolMiddleware",
+    contract: AgentTaskContract,
+    *,
+    service_verification: bool = False,
+    defer_image_validation: bool = False,
 ) -> TaskExecutionBinding:
     configuration = parent.configuration
     from zeekagent.domain.pipeline import PipelineSettings
@@ -159,6 +163,23 @@ async def prepare_binding(
     if model is None:
         raise ServiceError(
             ErrorCode.DEPENDENCY_UNAVAILABLE, "Select a model before starting a task.", 409
+        )
+    if contract.images and not defer_image_validation:
+        from zeekagent.modules.agent.internal.runtime.task_images import (
+            task_input_text,
+            validate_image_inputs,
+        )
+        from zeekagent.modules.storage.api.artifacts import ArtifactService
+
+        content = task_input_text(contract.task, contract.context, contract.role_brief)
+        await validate_image_inputs(
+            ArtifactService(parent.journal.database, parent.settings),
+            parent.run,
+            contract.images,
+            configuration.model_copy(update={"model_binding": model}),
+            max_bytes=parent.settings.max_request_bytes - len(content.encode("utf-8")),
+            input_artifact_ids=contract.input_artifact_ids,
+            invocation_id=parent.observer.invocation_id,
         )
     capabilities = contract.requested_capabilities
     if capabilities is None:
