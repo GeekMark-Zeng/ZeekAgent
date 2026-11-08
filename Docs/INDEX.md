@@ -52,7 +52,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-11-07 | e197774caaf8 |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-02 | 69f38d28f8f3 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-11-07 | d9f972070651 |
-| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-11-07 | fe310e01d929 |
+| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-11-09 | 6a972f4bcc56 |
 | [检查点存储与无损压实](implementation/core-service/checkpoint-storage.md) | current | 2026-11-07 | 02b2f8debc3a |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-11-07 | aa3719f7ad79 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-11-07 | f2da3b234177 |

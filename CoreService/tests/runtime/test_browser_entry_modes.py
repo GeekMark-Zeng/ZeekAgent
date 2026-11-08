@@ -6,6 +6,28 @@ from pydantic import ValidationError
 from zeekagent.domain.browser_tools import BrowserScenario
 
 
+def test_select_option_accepts_an_empty_html_option_value_without_an_empty_selection():
+    from zeekagent.domain.errors import ServiceError
+    from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import browser_arguments
+
+    scenario = BrowserScenario.model_validate(
+        {
+            "entry_path": "index.html",
+            "input_paths": ["index.html"],
+            "calls": [
+                {
+                    "tool": "browser_select_option",
+                    "arguments": {"target": "#category", "values": [""]},
+                }
+            ],
+        }
+    )
+    assert browser_arguments(scenario.model_dump_json())[-1] == scenario.model_dump_json()
+    scenario.calls[0].arguments["values"] = []
+    with pytest.raises(ServiceError):
+        browser_arguments(scenario.model_dump_json())
+
+
 @pytest.mark.parametrize("mode", ["file", "http"])
 def test_chromium_entry_mode_preserves_the_scoped_snapshot_and_fixed_navigation(mode):
     scenario = BrowserScenario.model_validate(
