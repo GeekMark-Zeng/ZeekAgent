@@ -38,6 +38,8 @@ reviewed: 2026-11-08
 
 ## 相近公开案例及适用边界
 
+后续完整请求／响应采集见本文末尾；没有用旧请求的重建结果替代新采集。
+
 | 来源 | 报告现象 | 与本次的关系 |
 |---|---|---|
 | [openai/codex #54285](https://github.com/openai/codex/issues/54285) | 作者报告模型与字符串长度约束组合有关；评论者报告 Responses 严格函数工具也出现数秒后 incomplete / max_output_tokens、零 usage，显式 strict=false 等方式可完成 | 是值得核查的 schema 线索，但属于用户报告，模型、schema 规模和 usage 与本次不同，不能当作官方根因确认 |
@@ -75,3 +77,23 @@ reviewed: 2026-11-08
 - 客户端生产构建、类型检查、模型模块严格 Mypy（82 个源码文件）、Ruff 与模块边界检查通过。未运行全量套件：改动集中在消息展示样式和 Responses 的单一绑定分支，已覆盖受影响链路。
 - 服务运行时已重建，源码指纹为 `ec7584bd5b319779c8e83be43a0859301b2dd4d5c9bbbbd3d9f1ff110a467095`，通过正常命令重新启动客户端。构建期间发现 SDK 诊断的解释器基于现有内置运行时，等待诊断结束后再替换，未强制覆盖活动运行时。
 - 自动化验收脚本早期有两个环境问题：未打开历史会话就等待过程按钮，以及生产 CSP 阻止临时覆盖旧样式。分别改为正常打开会话、在独立沙箱中对照旧样式，未删除或放宽间距断言。最终脚本通过后移除临时脚本。
+
+## 2026-11-08 21:01 单次完整 HTTP／SSE 采集
+
+用户要求实际发起一次请求并查看完整参数及截断原因。通过 ModelResolver 读取当时 ZeekTest 的有效配置，实际模型仍为 GPT-6.1 Terra、128,000 输出、structured_output=false，使用应用既有的 SDK 环境、凭据作用域校验和系统代理通道。只发起一次 POST `/v1/responses`，没有重试、降额、备用路由或工具执行。
+
+本次输入是单次诊断任务：要求以一个 write_file 调用返回港口看板的完整单文件 HTML。这是新请求，只有两个输入消息和一个函数定义，不冒充此前含 30 个工具和不同上下文的复杂 Agent 请求重放。
+
+在 SDK 解析前保存真实请求字节、脱敏 HTTP 头及完整响应字节；原始 SSE 为 2,293,122 字节，SHA-256 为 `995eb4598acdba1e3ddcd7a669581e3d6550c7dcf5b1370e40e9881cf6fe7bc1`。请求正文不包含认证信息，Authorization／Cookie 等敏感头统一遮盖。原始流、脱敏头和可下载采集包保留在 `.dev/studio-client/reports/full-api-capture-20261108/`；没有长期启用全量生产请求日志。
+
+- [完整实际请求体](conversation-output-2026-11-08-assets/capture-request.json)：不是骨架，包含完整 input、tools Schema、tool_choice 和所有实际发送字段。
+- [完整终态 Response 对象](conversation-output-2026-11-08-assets/capture-response.json)：从原始 response.completed 事件提取，保留全部响应参数及完整工具参数。
+- [采集回执](conversation-output-2026-11-08-assets/capture-summary.json)：请求编号、响应编号、事件计数、用量、耗时和原始流摘要。
+
+实际请求只有 model、stream、input、max_output_tokens、store、tool_choice、tools 七个顶层字段。额度发送／回显均为 128,000，工具 strict 发送／回显均为 false。请求未显式发送 reasoning、temperature 或 top_p；终态响应回显 reasoning.effort=medium、temperature=1.0、top_p=0.98，service_tier=default。将服务回显与客户端显式设置区分，不能倒推这些字段也出现在请求里。
+
+本次 HTTP 200，耗时 104.687 秒；输入 521、输出 9,038（其中推理 417），合计 9,559 Token。终态为 completed，incomplete_details=null、error=null；整个流没有 response.incomplete、response.failed 或 error 事件。返回一个完整 write_file 参数，本地 schema 校验通过，正文 29,611 字符，没有执行它或写入用户项目。
+
+**本次没有截断，因此没有新的截断详细原因可供读取。** 不能据此断言原复杂任务问题已解决，也不能用本次 null 去替代旧响应的 max_output_tokens。OpenAI [Response 参考](https://developers.openai.com/api/reference/python/resources/responses/methods/create) 和[流事件参考](https://developers.openai.com/api/reference/resources/responses/streaming-events) 将 incomplete_details、error 及终态事件作为观察入口；本次保存的是这些字段的实际值，没有自行补充服务端内部原因。
+
+核验包括请求原始字节与格式化 JSON 等价、原始响应 SHA-256、SSE 终态与完整 Response 对象一致、arguments.done 与终态函数参数完全一致、函数参数本地校验，以及认证头遮盖和单请求计数。未修改生产代码或用户设置，未运行全量测试；临时采集脚本已移除。

@@ -415,7 +415,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [2026-11-06 并发容量测试与改进](verification/studio-client/concurrency-2026-11-06.md) | historical | 2026-11-06 | 51ed95c74b34 |
 | [复杂长任务、压缩与 steer 实测](verification/studio-client/context-long-task-2026-10-23.md) | historical | 2026-10-23 | 28ea91dcb842 |
 | [会话窗口与复杂 Coding 产品交付验收](verification/studio-client/context-quality-2026-10-23.md) | historical | 2026-10-23 | 34fcd8c7aff7 |
-| [提前截断、中间回答与执行过程展示核查](verification/studio-client/conversation-output-2026-11-08.md) | historical | 2026-11-08 | c6d372343b8b |
+| [提前截断、中间回答与执行过程展示核查](verification/studio-client/conversation-output-2026-11-08.md) | historical | 2026-11-08 | 995bffcc33ea |
 | [会话标题、加载与时间线验收](verification/studio-client/conversation-presentation-2026-10-25.md) | historical | 2026-10-25 | 403738d3f7b3 |
 | [删除目录提交的维护锁长尾复核](verification/studio-client/deletion-lock-tail-2026-11-08.md) | historical | 2026-11-08 | 6994ec4a4110 |
 | [删除预检、停止与清理锁优化](verification/studio-client/deletion-locks-2026-11-08.md) | historical | 2026-11-08 | 4d208dd30bf9 |
