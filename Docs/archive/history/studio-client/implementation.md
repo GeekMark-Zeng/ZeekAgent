@@ -7,6 +7,8 @@ reviewed: 2026-11-08
 
 ## 2026-11-08 会话状态、即时发送与删除阻塞
 
+用户关闭 structured_output 后，同提示词实窗重测确认新快照为 false，意图判断改为本地文本校验；同 SDK 离线序列化亦无原生 JSON Schema／strict 工具约束。真实文件生成仍在 7,219／4,977 输出后收到上游 incomplete / max_output_tokens（请求及回显均 128,000）。运行耗时 107.235 秒、69,678 Token，未交付文件；安全结束测试目标，保留用户关闭后的配置。该开关不是已验证修复，工具 JSON 参数与原生结构化报告须区分。证据见[关闭后重测](../../verification/core-service/goal-standard-harbor-2026-11-08.md)。
+
 用户确认官方 OpenAI API 后，核查可选 `max_output_tokens` 文档并做 A→B→B→A 独立请求对照。最终 HTTP 核实两组只差额度字段：显式 128,000 两次 completed，省略两次中一次 completed、一次在 10,375 输出后仍返回 incomplete / max_output_tokens。省略参数并非已验证修复；未改应用配置、未执行工具，不将该小样本解释为稳定率或交付质量结论。官方说明、相关问题辨析及脱敏证据已补入[对照及诊断记录](../../verification/core-service/goal-standard-harbor-2026-11-08.md)。
 
 普通／Goal 同构建单提示词配对均在实现阶段因输出截断结束，分别耗时 108.610／89.578 秒、91,500／79,366 Token，未进入独立验收，不能据此评价质量优劣。独立真实传输探针可输出 11,740 Token，排除固定约 4,000 的普遍上限。补齐 SDK 实际请求及 Responses 回显额度、原始用量和请求编号的有界白名单诊断；46 项定向回归、严格类型与边界检查通过。重建实窗独立复现确认请求与服务回显均为 128,000，但上游原始响应在 8,076／4,697 输出后返回 incomplete；内部触发条件仍需服务方按请求编号追查，不改 Token、权限、隔离或恢复规则。详见[对照及诊断记录](../../verification/core-service/goal-standard-harbor-2026-11-08.md)。
