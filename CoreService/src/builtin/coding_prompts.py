@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/52"
+PROMPT_REVISION = "zeek.coding/53"
 
 ENGINEERING_QUALITY = """
 For stateful data or concurrent services, check the claimed invariants at supported boundaries,
@@ -43,6 +43,10 @@ For a touched ingestion boundary, distinguish rejected inputs from accepted boun
 carry the accepted branch through its actual downstream control, totals and reload. An over-limit
 rejection test alone does not prove that every valid remaining operation is available. Keep these
 checks in the existing relevant scenario and report the exact scope established by its evidence.
+When the service supplies behavior coverage obligations, bind each to its concrete scenario and
+executed assertion references. One successful process may cover multiple outcomes through distinct
+assertions; do not rerun it merely to obtain more receipts. Source-only observations use inspection
+evidence, never a substitute for a required behavior. Missing coverage remains explicit at closure.
 An explicitly required framework or protocol is part of acceptance. Do not replace it with a
 home-grown compatible subset when its dependency is unavailable. Preserve independent progress
 and report the missing prerequisite; a different stack requires the user's agreement.

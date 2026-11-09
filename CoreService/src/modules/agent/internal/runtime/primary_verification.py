@@ -130,6 +130,7 @@ async def precheck_primary_receipts(
             reusable_process_snapshots=await process_input_digests(
                 parent, snapshot, report.process_ids
             ),
+            snapshot_store=parent.mutations.writes.store if parent.mutations else None,
         )
         if checked.status != "passed":
             reason = checked.summary
@@ -270,6 +271,19 @@ async def primary_evidence(
         requires_process=requires_execution(changed),
         instructions="Verify the required outcomes using actual scoped primary-agent evidence.",
     )
+    from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
+        coverage_checks,
+        coverage_input_paths,
+    )
+
+    check = VerificationCheck.model_validate(
+        coverage_checks(
+            [check.model_dump(mode="json")],
+            state.get("intent", {}),
+            coverage_input_paths(changed, [item.path for item in after.files]),
+            goal=False,
+        )[0]
+    )
     candidates = await reusable_processes(
         parent, snapshot, identifiers=frozenset(report.process_ids)
     )
@@ -292,6 +306,7 @@ async def primary_evidence(
         reusable_process_snapshots=await process_input_digests(
             parent, snapshot, report.process_ids
         ),
+        snapshot_store=parent.mutations.writes.store if parent.mutations else None,
     )
     if report.status != "passed":
         return None, ["main_receipts_invalid"]
@@ -310,7 +325,10 @@ async def primary_evidence(
     )
     if not observed and not receipts:
         return None, ["missing_direct_evidence"]
-    if check.requires_process and any(not item.process_ids for item in report.acceptance_items):
+    if check.requires_process and any(
+        not item.process_ids and item.evidence_kind != "inspection"
+        for item in report.acceptance_items
+    ):
         return None, ["outcome_without_execution_evidence"]
     for receipt in receipts:
         if receipt["execution_origin"] == "verification":

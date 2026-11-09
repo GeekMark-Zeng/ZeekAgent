@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.102; 364 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.103; 367 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -3881,6 +3881,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| coverage_requirements | no | `Array<Schemas["CoverageRequirement"]>` | maxItems: 12 |
 | name | yes | `string` | pattern: "^[a-zA-Z0-9_-]{1,64}$" |
 | executor | no | `"command" \| "worker"` | default: "worker" |
 | template_ref | no | `(string \| null)` | default: null |
@@ -3892,12 +3893,50 @@ Additional properties: false. Conditional definitions: none.
 | required | no | `boolean` | default: true |
 | enabled | no | `boolean` | default: true |
 
+## CoverageRequirement
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `"input_types" \| "entity_identity" \| "relationship_integrity" \| "accepted_transition" \| "failure_recovery" \| "independent_composition"` |  |
+| requirement | yes | `string` | minLength: 1; maxLength: 2048 |
+| browser_required | no | `boolean` | default: false |
+| inspection_allowed | no | `boolean` | default: false |
+
+## BehaviorScenario
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| given | yes | `string` | Concrete input and prior state, including boundary values.; minLength: 1; maxLength: 2048 |
+| when | yes | `string` | Actual entry point and ordered downstream actions exercised.; minLength: 1; maxLength: 2048 |
+| then | yes | `string` | Expected observable result, derived from the requirement.; minLength: 1; maxLength: 2048 |
+| observed | yes | `string` | Actual values and outcome from the cited execution.; minLength: 1; maxLength: 2048 |
+| oracle | yes | `string` | Why the expected result follows from the public contract or business invariant; do not derive the expected value by calling the implementation being checked.; minLength: 1; maxLength: 2048 |
+| assertions | yes | `Array<Schemas["AssertionReference"]>` | minItems: 1; maxItems: 32 |
+
+## AssertionReference
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| process_id | yes | `string` | minLength: 1; maxLength: 256 |
+| browser_step | no | `(number \| null)` | Zero-based index in the recorded run_browser calls array, pointing to an actual browser_verify_* assertion, not evaluate, snapshot or screenshot. Reuse a valid existing step; a new execution is not required just to label old evidence.; default: null |
+| test_path | no | `(string \| null)` | For a command receipt, the executed test source within its input snapshot.; default: null |
+| test_name | no | `(string \| null)` | Exact test or assertion name in that source; inspect actual execution output to confirm it ran. A command exit code alone does not establish this assertion.; default: null |
+
 ## AcceptanceEvidence
 
 Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| coverage_id | no | `("input_types" \| "entity_identity" \| "relationship_integrity" \| "accepted_transition" \| "failure_recovery" \| "independent_composition" \| null)` | default: null |
+| scenario | no | `(Schemas["BehaviorScenario"] \| null)` | default: null |
+| evidence_kind | no | `"execution" \| "inspection"` | Use inspection only for source/documentation observations. Required behavioral outcomes need execution. An explicitly permitted inapplicable coverage dimension needs concrete inspected source paths and an explanation, never a nominal passing test.; default: "execution" |
 | criterion_id | no | `(string \| null)` | Copy the service-issued Goal criterion identity and preserve its original requirement.; default: null |
 | failure_origin | no | `("product" \| "test_harness" \| null)` | For a failed item only: product means required behavior is defective; test_harness means observed fixture, selector or probe code is wrong and has not established a product defect. Explain the concrete diagnosis in evidence. Unknown origins retain conservative source-repair routing. This never grants a pass or waives the requirement; corrected evidence must still be independently assessed.; default: null |
 | obligation_id | no | `(string \| null)` | Copy the service-supplied regression obligation ID when accounting for an existing test change. Explain removed/disabled behavior and the current replacement assertions in evidence; cite their test paths and matching executed receipts.; default: null |

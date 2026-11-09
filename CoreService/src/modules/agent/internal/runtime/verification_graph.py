@@ -14,6 +14,7 @@ from zeekagent.domain.verification import (
     VerificationReport,
     enforce_check_requirement,
 )
+from zeekagent.modules.agent.internal.runtime.behavior_coverage import coverage_checks
 from zeekagent.modules.agent.internal.runtime.validation_failures import pending_commands
 from zeekagent.modules.agent.internal.runtime.verification_evidence import invalidated
 from zeekagent.modules.agent.internal.runtime.verification_items import collected_report
@@ -62,6 +63,7 @@ class VerificationState(TypedDict):
     goal_adjustment_used: NotRequired[bool]
     main_finalization: NotRequired[bool]
     intent: NotRequired[dict[str, Any]]
+    coverage_input_paths: NotRequired[list[str]]
 
 
 class ReviewInput(VerificationState):
@@ -154,10 +156,18 @@ def build_verification_graph(
         definitions = expanded_checks(
             backend, state["checks"], sorted(set(state["original_paths"]) | set(changed_paths))
         )
+        goal = (await policy()).get("strategy") == "goal"
+        definitions = coverage_checks(
+            definitions,
+            state.get("intent", {}),
+            sorted(
+                set(state.get("coverage_input_paths", state["original_paths"])) | set(changed_paths)
+            ),
+            goal=goal,
+        )
         checks = [VerificationCheck.model_validate(value) for value in definitions]
         pending = []
         decisions = {}
-        goal = (await policy()).get("strategy") == "goal"
         unchanged_recovery = bool(state.get("recovery_observation")) and state.get(
             "recovery_observation"
         ) == await observation(snapshot, definitions)

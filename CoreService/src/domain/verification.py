@@ -8,6 +8,7 @@ from zeekagent.domain.agent_reports import AgentReport
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.processes import CommandInput
+from zeekagent.domain.verification_coverage import BehaviorScenario, CoverageId, CoverageRequirement
 
 Text = Annotated[str, Field(min_length=1, max_length=32768)]
 
@@ -23,6 +24,9 @@ class VerificationCheck(StrictModel):
     requires_process: StrictBool = False
     required: StrictBool = True
     enabled: StrictBool = True
+    coverage_requirements: Annotated[list[CoverageRequirement], Field(max_length=12)] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
 
     @model_validator(mode="after")
     def execution_contract(self) -> Self:
@@ -56,6 +60,16 @@ class VerificationSettings(StrictModel):
 
 
 class AcceptanceEvidence(StrictModel):
+    coverage_id: CoverageId | None = Field(default=None, exclude_if=lambda value: value is None)
+    scenario: BehaviorScenario | None = Field(default=None, exclude_if=lambda value: value is None)
+    evidence_kind: Literal["execution", "inspection"] = Field(
+        default="execution",
+        exclude_if=lambda value: value == "execution",
+        description="Use inspection only for source/documentation observations. Required "
+        "behavioral "
+        "outcomes need execution. An explicitly permitted inapplicable coverage dimension needs "
+        "concrete inspected source paths and an explanation, never a nominal passing test.",
+    )
     criterion_id: Annotated[str, Field(pattern=r"^criterion:[a-f0-9]{64}$")] | None = Field(
         default=None,
         exclude_if=lambda value: value is None,
@@ -88,6 +102,10 @@ class AcceptanceEvidence(StrictModel):
     def failure_classification(self) -> Self:
         if self.failure_origin is not None and self.status != "failed":
             raise ValueError("Only failed acceptance items can declare a failure origin.")
+        if self.scenario and not {ref.process_id for ref in self.scenario.assertions} <= set(
+            self.process_ids
+        ):
+            raise ValueError("Scenario assertions must reference this item's process receipts.")
         return self
 
     @field_validator("dependency_paths")

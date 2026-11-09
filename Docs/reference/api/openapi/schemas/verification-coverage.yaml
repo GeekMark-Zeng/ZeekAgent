@@ -1,0 +1,120 @@
+CoverageRequirement:
+  additionalProperties: false
+  properties:
+    id:
+      enum:
+      - input_types
+      - entity_identity
+      - relationship_integrity
+      - accepted_transition
+      - failure_recovery
+      - independent_composition
+      title: Id
+      type: string
+    requirement:
+      maxLength: 2048
+      minLength: 1
+      title: Requirement
+      type: string
+    browser_required:
+      default: false
+      title: Browser Required
+      type: boolean
+    inspection_allowed:
+      default: false
+      title: Inspection Allowed
+      type: boolean
+  required:
+  - id
+  - requirement
+  title: CoverageRequirement
+  type: object
+BehaviorScenario:
+  additionalProperties: false
+  properties:
+    given:
+      description: Concrete input and prior state, including boundary values.
+      maxLength: 2048
+      minLength: 1
+      title: Given
+      type: string
+    when:
+      description: Actual entry point and ordered downstream actions exercised.
+      maxLength: 2048
+      minLength: 1
+      title: When
+      type: string
+    then:
+      description: Expected observable result, derived from the requirement.
+      maxLength: 2048
+      minLength: 1
+      title: Then
+      type: string
+    observed:
+      description: Actual values and outcome from the cited execution.
+      maxLength: 2048
+      minLength: 1
+      title: Observed
+      type: string
+    oracle:
+      description: Why the expected result follows from the public contract or business invariant; do
+        not derive the expected value by calling the implementation being checked.
+      maxLength: 2048
+      minLength: 1
+      title: Oracle
+      type: string
+    assertions:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/AssertionReference
+      maxItems: 32
+      minItems: 1
+      title: Assertions
+      type: array
+  required:
+  - given
+  - when
+  - then
+  - observed
+  - oracle
+  - assertions
+  title: BehaviorScenario
+  type: object
+AssertionReference:
+  additionalProperties: false
+  properties:
+    process_id:
+      maxLength: 256
+      minLength: 1
+      title: Process Id
+      type: string
+    browser_step:
+      anyOf:
+      - minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      description: Zero-based index in the recorded run_browser calls array, pointing to an actual browser_verify_*
+        assertion, not evaluate, snapshot or screenshot. Reuse a valid existing step; a new execution
+        is not required just to label old evidence.
+      title: Browser Step
+    test_path:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      description: For a command receipt, the executed test source within its input snapshot.
+      title: Test Path
+    test_name:
+      anyOf:
+      - maxLength: 2048
+        minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      description: Exact test or assertion name in that source; inspect actual execution output to confirm
+        it ran. A command exit code alone does not establish this assertion.
+      title: Test Name
+  required:
+  - process_id
+  title: AssertionReference
+  type: object

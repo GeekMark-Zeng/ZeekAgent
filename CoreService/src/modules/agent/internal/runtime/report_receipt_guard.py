@@ -19,7 +19,18 @@ def report_facts(report: VerificationReport) -> dict[str, Any]:
     facts.pop("process_ids", None)
     for item in facts.get("acceptance_items", []):
         item.pop("process_ids", None)
+        for assertion in item.get("scenario", {}).get("assertions", []):
+            assertion.pop("process_id", None)
     return facts
+
+
+def assertion_receipts(report: VerificationReport) -> list[str]:
+    return [
+        ref.process_id
+        for item in report.acceptance_items
+        if item.scenario is not None
+        for ref in item.scenario.assertions
+    ]
 
 
 class ReportReceiptGuard:
@@ -84,6 +95,13 @@ class ReportReceiptGuard:
             ):
                 return "Citation correction cannot remove or move an available evidence reference."
             original = self._original
+            if original is not None and any(
+                before in self._known and before != after
+                for before, after in zip(
+                    assertion_receipts(original), assertion_receipts(report), strict=True
+                )
+            ):
+                return "Citation correction cannot reassign an available assertion reference."
             if (
                 original is not None
                 and report.status == "passed"

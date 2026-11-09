@@ -1,5 +1,6 @@
 """Validate process receipts and invalidate reports after relevant file changes."""
 
+import asyncio
 import json
 from typing import Any
 
@@ -8,7 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.agent_tasks import AgentTask
-from zeekagent.domain.file_snapshots import validate_snapshot_path
+from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.file_snapshots import SnapshotBlob, validate_snapshot_path
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
@@ -20,6 +22,8 @@ from zeekagent.domain.verification import (
     VerificationSettings,
     enforce_check_requirement,
 )
+from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_behavior_coverage
+from zeekagent.modules.contracts.api.snapshots import SnapshotWriter
 from zeekagent.modules.execution.api.development_evidence import prior_evidence_runs
 from zeekagent.modules.storage.api.agent_task_tables import agent_tasks
 from zeekagent.modules.storage.api.execution_tables import invocations
@@ -305,6 +309,7 @@ async def validate_receipts(
     expected_snapshot_digest: str | None = None,
     expected_capture_config_digest: str | None = None,
     reusable_process_snapshots: dict[str, str] | None = None,
+    snapshot_store: SnapshotWriter | None = None,
 ) -> tuple[VerificationReport, list[dict[str, Any]]]:
     report = enforce_check_requirement(check, report)
     if not report.process_ids:
@@ -315,7 +320,7 @@ async def validate_receipts(
                     "summary": "This check requires an actual managed process receipt.",
                 }
             )
-        return report, []
+        return enforce_behavior_coverage(report, check, {}), []
     async with database.engine.connect() as connection:
         values = (
             list(
@@ -345,6 +350,33 @@ async def validate_receipts(
             else []
         )
         by_operation = {item["id"]: item for item in operation_values}
+        command_assertions = {
+            ref.process_id
+            for item in report.acceptance_items
+            if item.scenario is not None and item.status == "passed"
+            for ref in item.scenario.assertions
+            if ref.test_path is not None
+        }
+        unscoped = [
+            by_operation[record.operation_id]["normalized_action"]
+            for record in records
+            if record.id in command_assertions
+            and record.operation_id in by_operation
+            and by_operation[record.operation_id]["normalized_action"].get("closed_input_paths")
+            is None
+        ]
+        if unscoped:
+            identifiers = [action.get("before_snapshot_id") for action in unscoped]
+            manifests: dict[str, Any] = {
+                identifier: manifest
+                for identifier, manifest in (
+                    await connection.execute(
+                        select(
+                            file_snapshots.c.id, file_snapshots.c.snapshot_json["manifest"]
+                        ).where(file_snapshots.c.id.in_(identifiers))
+                    )
+                ).all()
+            }
         development_id = await connection.scalar(
             select(config_snapshots.c.snapshot_json["development_id"].as_string())
             .join(runs, runs.c.config_snapshot_id == config_snapshots.c.id)
@@ -447,6 +479,28 @@ async def validate_receipts(
         )
         for record in records
     )
+    if unscoped:
+        input_cache: dict[str, list[str]] = {}
+        for action in unscoped:
+            identifier = action.get("before_snapshot_id")
+            action["closed_input_paths"] = []
+            if (
+                not valid
+                or not snapshots_valid
+                or snapshot_store is None
+                or identifier not in manifests
+            ):
+                continue
+            if identifier not in input_cache:
+                try:
+                    manifest = await asyncio.to_thread(
+                        snapshot_store.read_manifest,
+                        SnapshotBlob.model_validate(manifests[identifier]),
+                    )
+                except (OSError, ValueError, ServiceError):
+                    continue
+                input_cache[identifier] = [entry.path for entry in manifest.files]
+            action["closed_input_paths"] = input_cache[identifier]
     reason = None
     if not valid:
         reason = "The report referenced unavailable or unowned process evidence."
@@ -479,6 +533,18 @@ async def validate_receipts(
         )
     if reason:
         report = report.model_copy(update={"status": "blocked", "summary": reason})
+    report = enforce_behavior_coverage(
+        report,
+        check,
+        {
+            record.id: by_operation[record.operation_id]["normalized_action"]
+            for record in records
+            if valid
+            and record.status == "exited"
+            and record.exit_code == 0
+            and record.termination_reason == "completed"
+        },
+    )
     return report, [
         {
             "process_id": record.id,

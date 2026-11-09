@@ -115,6 +115,12 @@ VerificationSettings:
 VerificationCheck:
   additionalProperties: false
   properties:
+    coverage_requirements:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CoverageRequirement
+      maxItems: 12
+      title: Coverage Requirements
+      type: array
     name:
       pattern: ^[a-zA-Z0-9_-]{1,64}$
       title: Name
@@ -178,6 +184,34 @@ VerificationCheck:
 AcceptanceEvidence:
   additionalProperties: false
   properties:
+    coverage_id:
+      anyOf:
+      - enum:
+        - input_types
+        - entity_identity
+        - relationship_integrity
+        - accepted_transition
+        - failure_recovery
+        - independent_composition
+        type: string
+      - type: 'null'
+      default: null
+      title: Coverage Id
+    scenario:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/BehaviorScenario
+      - type: 'null'
+      default: null
+    evidence_kind:
+      default: execution
+      description: Use inspection only for source/documentation observations. Required behavioral
+        outcomes need execution. An explicitly permitted inapplicable coverage dimension needs concrete
+        inspected source paths and an explanation, never a nominal passing test.
+      enum:
+      - execution
+      - inspection
+      title: Evidence Kind
+      type: string
     criterion_id:
       anyOf:
       - type: string

@@ -45,4 +45,11 @@ def apply_citation_patch(
     value["process_ids"] = replace(value["process_ids"])
     for item in value.get("acceptance_items", []):
         item["process_ids"] = replace(item["process_ids"])
+        for assertion in item.get("scenario", {}).get("assertions", []):
+            replacements = mapping.get(assertion["process_id"], [assertion["process_id"]])
+            if len(replacements) != 1:
+                raise ValueError(
+                    "Scenario assertion receipts require an unambiguous one-to-one correction."
+                )
+            assertion["process_id"] = replacements[0]
     return VerificationReport.model_validate(value)
