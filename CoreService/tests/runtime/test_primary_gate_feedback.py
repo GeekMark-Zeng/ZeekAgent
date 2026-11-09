@@ -32,8 +32,9 @@ from zeekagent.modules.agent.internal.runtime.verification_stage import Verifica
 
 
 @pytest.mark.parametrize("corrected", [True, False])
+@pytest.mark.parametrize("collected_status", ["passed", "blocked"])
 async def test_current_rejection_reaches_main_repair_once_and_replaces_stale_feedback(
-    execution, tmp_path, monkeypatch, corrected
+    execution, tmp_path, monkeypatch, corrected, collected_status
 ):
     import zeekagent.modules.agent.internal.runtime.primary_verification as module
 
@@ -55,18 +56,24 @@ async def test_current_rejection_reaches_main_repair_once_and_replaces_stale_fee
             assert state["main_finalization"] is True
         return state["messages"]
 
-    collect = AsyncMock(return_value=PrimaryCollection([], submitted, {"submission": {}}))
+    collected_pass = PrimaryCollection([], submitted, {"submission": {}})
+    collected_blocked = PrimaryCollection([], rejected, None)
+    collect = AsyncMock(
+        side_effect=[
+            collected_pass if collected_status == "passed" else collected_blocked,
+            collected_pass if corrected or collected_status == "passed" else collected_blocked,
+        ]
+    )
     rejected_decision = PrimaryEvidenceDecision(
         reasons=["main_receipts_invalid"], rejected_report=rejected
     )
     admitted = PrimaryEvidenceDecision(evidence={"report": submitted.model_dump(mode="json")})
-    gate = AsyncMock(
-        side_effect=[
-            PrimaryEvidenceDecision(reasons=["no_main_submission"]),
-            rejected_decision,
-            admitted if corrected else rejected_decision,
-        ]
-    )
+    decisions = [PrimaryEvidenceDecision(reasons=["no_main_submission"])]
+    if collected_status == "passed":
+        decisions.extend([rejected_decision, admitted if corrected else rejected_decision])
+    elif corrected:
+        decisions.append(admitted)
+    gate = AsyncMock(side_effect=decisions)
     monkeypatch.setattr(module, "primary_evidence", gate)
     monkeypatch.setattr(parent.journal, "phase", AsyncMock())
     delegate = SimpleNamespace(parent=parent, tasks=None, execute_report=AsyncMock())

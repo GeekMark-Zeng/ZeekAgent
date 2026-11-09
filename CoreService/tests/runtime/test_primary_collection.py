@@ -10,6 +10,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
+from zeekagent.modules.storage.api.execution_repository import get_invocation
 from zeekagent.modules.storage.internal.persistence.development_repository import get_development
 
 
@@ -110,7 +111,9 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
     transport(execution, respond)
     run = await start(execution, session)
     assert run.status == "succeeded", run.reason
-    assert collections == (3 if collected_status == "invalid_format" else 1)
+    assert collections == (
+        3 if collected_status == "invalid_format" else 2 if collected_status == "blocked" else 1
+    )
     assert review_calls == 4
     verify = next(phase for phase in reversed(run.phases) if phase.phase == "verify")
     assert verify.details["verification_policy"]["admissions_used"] == 2
@@ -126,8 +129,24 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
         )
     if collected_status == "security_risk":
         assert "sensitive_behavior" in reasons
+    if collected_status == "blocked":
+        assert verify.details["verification_route"]["gate_recovery_rounds"] == 1
+        report = verify.details["reports"]["acceptance"]
+        async with execution[0].database.engine.connect() as connection:
+            source = await get_invocation(connection, report["invocation_id"])
+        assert source.run_id == run.id
+        assert source.kind == "main_agent"
+        assert report["report"]["acceptance_items"][0]["status"] == "blocked"
+        assert (
+            report["report"]["acceptance_items"][0]["requirement"]
+            == (outcome("blocked")["acceptance_items"][0]["requirement"])
+        )
     assert verify.details["reports"]["acceptance"]["report"]["status"] == (
-        "passed" if collected_status == "passed" else "failed"
+        "passed"
+        if collected_status == "passed"
+        else "blocked"
+        if collected_status == "blocked"
+        else "failed"
     )
     if collected_status == "passed":
         item = verify.details["reports"]["acceptance"]["report"]["acceptance_items"][0]

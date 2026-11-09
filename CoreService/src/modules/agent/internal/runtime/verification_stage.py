@@ -176,14 +176,17 @@ class VerificationStage:
                     submission_envelope=collected.envelope,
                 )
                 if collected.envelope is not None
-                else PrimaryEvidenceDecision(reasons=["main_report_incomplete"])
+                else PrimaryEvidenceDecision(
+                    reasons=["main_report_incomplete"],
+                    rejected_report=collected.report if collected.report.acceptance_items else None,
+                )
             )
             evidence, reasons = decision.evidence, decision.reasons
             if decision.rejected_report is None or collection_round:
                 break
-            # The admission gate can discover citation/coverage gaps after the main
-            # model handed off. Feed that actual current judgment back once, through
-            # the same repair authority, instead of pausing on a generic reason code.
+            # Both collection and admission can identify missing current evidence.
+            # Return the actual judgment once through the existing repair authority.
+            # An empty format-failure report has no concrete obligation to repair.
             # Independent admission limits and all snapshot/permission gates remain.
             current_reports = {
                 **state["reports"],
@@ -193,6 +196,7 @@ class VerificationStage:
                         "report": decision.rejected_report.model_dump(mode="json"),
                         "snapshot": snapshot,
                         "verification_executor": "main",
+                        "invocation_id": self.parent.observer.invocation_id,
                         "check_digest": content_digest(check),
                     }
                     for check in state["checks"]
