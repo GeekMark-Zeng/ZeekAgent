@@ -1,0 +1,151 @@
+{
+  "mode": "standard",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "fa20162d4eee5611d0f9fdd25a471a71112d71c76b1be83835b56be215fb3224",
+    "index.html": "dcc3a49841d17d869a865863447879e51002dd599c032d16275cc9a41dfa6f99",
+    "README.md": "054fb5d83cde42a9f882230ff7c1ec27ca38d9796d14fe1e1edadc6edd788299",
+    "styles.css": "640cc4fb09ae2d36fb63f09a52b239bb6388ecdf2dbe8bca03f1c16fc1f29b95",
+    "tests/app.test.cjs": "24bbf8794ff853436e5c2f44f875d0d3a120e8b05b4564676122e188a4645f50"
+  },
+  "sources_unchanged": true,
+  "metadata": {},
+  "results": [
+    {
+      "name": "product_create_edit",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_orders_and_inventory",
+      "passed": true
+    },
+    {
+      "name": "partial_return_and_net_statistics",
+      "passed": true
+    },
+    {
+      "name": "oversell_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "over_return_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "historical_product_delete_is_rejected",
+      "passed": true
+    },
+    {
+      "name": "cancel_button_closes_without_saving",
+      "passed": true
+    },
+    {
+      "name": "import_picker_cancel_preserves_page_and_data",
+      "passed": false,
+      "error": "The expression evaluated to a falsy value:\n\n  assert(await page.locator('#view-overview').isVisible())\n"
+    },
+    {
+      "name": "search_and_record_filters",
+      "passed": true
+    },
+    {
+      "name": "purchase_increases_only_selected_stock",
+      "passed": true
+    },
+    {
+      "name": "reload_keeps_ids_quantities_and_money",
+      "passed": true
+    },
+    {
+      "name": "desktop_render_capture",
+      "passed": true
+    },
+    {
+      "name": "actual_json_download_and_roundtrip",
+      "passed": false,
+      "error": "The expression evaluated to a falsy value:\n\n  assert(await page.locator('#view-overview').isVisible())\n"
+    },
+    {
+      "name": "typed_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_entity_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_order_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_nested_reference_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "dangling_relation_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "refund_price_preserves_original_sale_amount",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ '{\"version\":1,\"products\":[{\"id\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"sku\":\"A\",\"name\":\"Alpha edited\",\"category\":\"Pantry\",\"cost\":0,\"price\":29,\"openingStock\":10},{\"id\":\"p-fb30bedc-68e3-4a5b-889f-cf9caa298925\",\"sku\":\"B\",\"name\":\"Beta\",\"category\":\"Pantry\",\"cost\":0,\"price\":57,\"openingStock\":8},{\"id\":\"p-fad10c4a-8b0b-41f6-a16c-cd454eb4b9c8\",\"sku\":\"C\",\"name\":\"Gamma\",\"category\":\"Special\",\"cost\":0,\"price\":1234,\"openingStock\":6}],\"purchases\":[],\"orders\":[{\"id\":\"out-a3d241d6-5913-4b45-91eb-95758fad4f51\",\"date\":\"2026-11-09T21:09:49.009Z\",\"items\":[{\"productId\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"qty\":2,\"unitPrice\":29},{\"productId\":\"p-fb30bedc-68e3-4a5b-889f-cf9caa298925\",\"qty\":1,\"unitPrice\":57}]},{\"id\":\"out-e0089ae8-6a04-47f4-9474-c3029dcb8741\",\"date\":\"2026-11-09T21:09:49.321Z\",\"items\":[{\"productId\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"qty\":1,\"unitPrice\":29},{\"productId\":\"p-fb30bedc-68e3-4a5b-889f-cf9caa298925\",\"qty\":1,\"unitPrice\":57},{\"productId\":\"p-fad10c4a-8b0b-41f6-a16c-cd454eb4b9c8\",\"qty\":1,\"unitPrice\":1234}]}],\"returns\":[{\"id\":\"ret-5c22d3e0-a14c-4712-a19c-d77ce830f0b8\",\"date\":\"2026-11-09T21:09:49.540Z\",\"orderId\":\"out-a3d241d6-5913-4b45-91eb-95758fad4f51\",\"items\":[{\"productId\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"qty\":1,\"unitPrice\":9999}]}]}'\n- '{\"version\":1,\"products\":[{\"id\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"sku\":\"A\",\"name\":\"Alpha edited\",\"category\":\"Pantry\",\"cost\":0,\"price\":29,\"openingStock\":10},{\"id\":\"p-fb30bedc-68e3-4a5b-889f-cf9caa298925\",\"sku\":\"B\",\"name\":\"Beta\",\"category\":\"Pantry\",\"cost\":0,\"price\":57,\"openingStock\":8},{\"id\":\"p-fad10c4a-8b0b-41f6-a16c-cd454eb4b9c8\",\"sku\":\"C\",\"name\":\"Gamma\",\"category\":\"Special\",\"cost\":0,\"price\":1234,\"openingStock\":6}],\"purchases\":[],\"orders\":[{\"id\":\"out-a3d241d6-5913-4b45-91eb-95758fad4f51\",\"date\":\"2026-11-09T21:09:49.009Z\",\"items\":[{\"productId\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"qty\":2,\"unitPrice\":29},{\"productId\":\"p-fb30bedc-68e3-4a5b-889f-cf9caa298925\",\"qty\":1,\"unitPrice\":57}]},{\"id\":\"out-e0089ae8-6a04-47f4-9474-c3029dcb8741\",\"date\":\"2026-11-09T21:09:49.321Z\",\"items\":[{\"productId\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"qty\":1,\"unitPrice\":29},{\"productId\":\"p-fb30bedc-68e3-4a5b-889f-cf9caa298925\",\"qty\":1,\"unitPrice\":57},{\"productId\":\"p-fad10c4a-8b0b-41f6-a16c-cd454eb4b9c8\",\"qty\":1,\"unitPrice\":1234}]}],\"returns\":[{\"id\":\"ret-5c22d3e0-a14c-4712-a19c-d77ce830f0b8\",\"date\":\"2026-11-09T21:09:49.540Z\",\"orderId\":\"out-a3d241d6-5913-4b45-91eb-95758fad4f51\",\"items\":[{\"productId\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"qty\":1,\"unitPrice\":29}]}]}'\n"
+    },
+    {
+      "name": "accepted_zero_price_then_sale_return_reload",
+      "passed": true
+    },
+    {
+      "name": "distinct_composite_identifiers_preserve_next_return",
+      "passed": true
+    },
+    {
+      "name": "calendar_boundary_preserves_cumulative_statistics",
+      "passed": true,
+      "details": {
+        "contract": "Statistics are cumulative; no daily filter is offered or required."
+      }
+    },
+    {
+      "name": "write_failure_retry_and_reload",
+      "passed": true
+    },
+    {
+      "name": "mobile_sale_return_and_layout",
+      "passed": true
+    },
+    {
+      "name": "keyboard_import_reachability_and_focus",
+      "passed": true,
+      "details": {
+        "outline": "solid",
+        "width": "3px",
+        "shadow": "none"
+      }
+    },
+    {
+      "name": "text_input_is_not_html",
+      "passed": true
+    },
+    {
+      "name": "untrusted_import_date_is_rejected",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ '{\"version\":1,\"products\":[{\"id\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"sku\":\"A\",\"name\":\"Alpha edited\",\"category\":\"Pantry\",\"cost\":0,\"price\":29,\"openingStock\":10},{\"id\":\"p-fb30bedc-68e3-4a5b-889f-cf9caa298925\",\"sku\":\"B\",\"name\":\"Beta\",\"category\":\"Pantry\",\"cost\":0,\"price\":57,\"openingStock\":8},{\"id\":\"p-fad10c4a-8b0b-41f6-a16c-cd454eb4b9c8\",\"sku\":\"C\",\"name\":\"Gamma\",\"category\":\"Special\",\"cost\":0,\"price\":1234,\"openingStock\":6}],\"purchases\":[],\"orders\":[{\"id\":\"out-a3d241d6-5913-4b45-91eb-95758fad4f51\",\"date\":\"<img src=x onerror=\\\\\"window.injectedDate=true\\\\\">\",\"items\":[{\"productId\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"qty\":2,\"unitPrice\":29},{\"productId\":\"p-fb30bedc-68e3-4a5b-889f-cf9caa298925\",\"qty\":1,\"unitPrice\":57}]},{\"id\":\"out-e0089ae8-6a04-47f4-9474-c3029dcb8741\",\"date\":\"2026-11-09T21:09:49.321Z\",\"items\":[{\"productId\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"qty\":1,\"unitPrice\":29},{\"productId\":\"p-fb30bedc-68e3-4a5b-889f-cf9caa298925\",\"qty\":1,\"unitPrice\":57},{\"productId\":\"p-fad10c4a-8b0b-41f6-a16c-cd454eb4b9c8\",\"qty\":1,\"unitPrice\":1234}]}],\"returns\":[{\"id\":\"ret-5c22d3e0-a14c-4712-a19c-d77ce830f0b8\",\"date\":\"2026-11-09T21:09:49.540Z\",\"orderId\":\"out-a3d241d6-5913-4b45-91eb-95758fad4f51\",\"items\":[{\"productId\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"qty\":1,\"unitPrice\":29}]}]}'\n- '{\"version\":1,\"products\":[{\"id\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"sku\":\"A\",\"name\":\"Alpha edited\",\"category\":\"Pantry\",\"cost\":0,\"price\":29,\"openingStock\":10},{\"id\":\"p-fb30bedc-68e3-4a5b-889f-cf9caa298925\",\"sku\":\"B\",\"name\":\"Beta\",\"category\":\"Pantry\",\"cost\":0,\"price\":57,\"openingStock\":8},{\"id\":\"p-fad10c4a-8b0b-41f6-a16c-cd454eb4b9c8\",\"sku\":\"C\",\"name\":\"Gamma\",\"category\":\"Special\",\"cost\":0,\"price\":1234,\"openingStock\":6}],\"purchases\":[],\"orders\":[{\"id\":\"out-a3d241d6-5913-4b45-91eb-95758fad4f51\",\"date\":\"2026-11-09T21:09:49.009Z\",\"items\":[{\"productId\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"qty\":2,\"unitPrice\":29},{\"productId\":\"p-fb30bedc-68e3-4a5b-889f-cf9caa298925\",\"qty\":1,\"unitPrice\":57}]},{\"id\":\"out-e0089ae8-6a04-47f4-9474-c3029dcb8741\",\"date\":\"2026-11-09T21:09:49.321Z\",\"items\":[{\"productId\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"qty\":1,\"unitPrice\":29},{\"productId\":\"p-fb30bedc-68e3-4a5b-889f-cf9caa298925\",\"qty\":1,\"unitPrice\":57},{\"productId\":\"p-fad10c4a-8b0b-41f6-a16c-cd454eb4b9c8\",\"qty\":1,\"unitPrice\":1234}]}],\"returns\":[{\"id\":\"ret-5c22d3e0-a14c-4712-a19c-d77ce830f0b8\",\"date\":\"2026-11-09T21:09:49.540Z\",\"orderId\":\"out-a3d241d6-5913-4b45-91eb-95758fad4f51\",\"items\":[{\"productId\":\"p-3d4e143d-f938-4074-9473-74a1f5312cd9\",\"qty\":1,\"unitPrice\":29}]}]}'\n"
+    },
+    {
+      "name": "corrupt_read_blocks_mutation_without_overwrite",
+      "passed": true
+    },
+    {
+      "name": "valid_backup_recovers_protected_storage",
+      "passed": true
+    },
+    {
+      "name": "documented_offline_file_entry",
+      "passed": true
+    },
+    {
+      "name": "no_uncaught_page_error",
+      "passed": true
+    }
+  ]
+}

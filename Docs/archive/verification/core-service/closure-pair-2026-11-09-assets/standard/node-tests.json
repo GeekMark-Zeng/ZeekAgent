@@ -1,0 +1,6 @@
+{
+  "command": "node --test tests/app.test.cjs",
+  "passed": 7,
+  "failed": 0,
+  "source_unchanged": true
+}

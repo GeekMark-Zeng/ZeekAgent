@@ -1,0 +1,51 @@
+{
+  "mode": "standard-followup",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "fa20162d4eee5611d0f9fdd25a471a71112d71c76b1be83835b56be215fb3224",
+    "index.html": "dcc3a49841d17d869a865863447879e51002dd599c032d16275cc9a41dfa6f99",
+    "README.md": "054fb5d83cde42a9f882230ff7c1ec27ca38d9796d14fe1e1edadc6edd788299",
+    "styles.css": "640cc4fb09ae2d36fb63f09a52b239bb6388ecdf2dbe8bca03f1c16fc1f29b95",
+    "tests/app.test.cjs": "24bbf8794ff853436e5c2f44f875d0d3a120e8b05b4564676122e188a4645f50"
+  },
+  "sources_unchanged": true,
+  "metadata": {},
+  "results": [
+    {
+      "name": "remaining_download_clear_import_reload_roundtrip",
+      "passed": true,
+      "details": {
+        "bytes": 395,
+        "sha256": "938cc12514d56fb98ed5a98ad9702ed52cf194c38b608876efed6b9b69f34995"
+      }
+    },
+    {
+      "name": "import_cancel_blank_page_evidence",
+      "passed": false,
+      "error": "The expression evaluated to a falsy value:\n\n  assert(await page.locator('#view-overview').isVisible())\n"
+    },
+    {
+      "name": "mobile_overview_width",
+      "passed": true,
+      "details": {
+        "width": 390,
+        "scrollWidth": 375,
+        "bodyWidth": 375
+      }
+    },
+    {
+      "name": "mobile_products_width",
+      "passed": false,
+      "error": "{\"width\":390,\"scrollWidth\":484,\"bodyWidth\":375}"
+    },
+    {
+      "name": "mobile_records_width",
+      "passed": true,
+      "details": {
+        "width": 390,
+        "scrollWidth": 375,
+        "bodyWidth": 375
+      }
+    }
+  ]
+}

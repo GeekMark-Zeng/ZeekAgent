@@ -1,0 +1,13 @@
+{
+  "method": "running_desktop_local_api",
+  "reason": "Windows security prompt blocks native UI input.",
+  "mode": "goal",
+  "session_id": "session_cfd551635f5a4e18982417788f3152e8",
+  "run_id": "run_64560f707e8048fe8a5ae204ea7b8ebf",
+  "workspace_id": "workspace_50de741131b945c8886cb5fe35fdd1fe",
+  "project": "C:\\Repos\\ZeekTest\\stock-closure-20261109\\n27e\\project",
+  "prompt_sha256": "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8",
+  "build_commit": "e70a3ab",
+  "sidecar_source_hash": "611b06ac5910edf7f1377f146f658ab015fd0ab539117e8818d9829ebe8e0595",
+  "user_messages_submitted": 1
+}
