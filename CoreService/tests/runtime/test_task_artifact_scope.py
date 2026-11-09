@@ -138,6 +138,42 @@ async def test_task_history_cannot_be_delegated_as_an_artifact(pipeline):
     assert error.value.code == ErrorCode.PERMISSION_DENIED
 
 
+async def test_long_verification_input_preserves_every_explicit_grant_and_rejects_unlisted_data(
+    pipeline,
+):
+    parent = pipeline.parent
+    service = ArtifactService(parent.journal.database, parent.settings)
+    artifacts = []
+    for index in range(258):
+        artifacts.append(
+            await publish_context_artifact(
+                service,
+                parent.run,
+                parent.observer.invocation_id,
+                f"long-evidence:{index}",
+                f"Saved proof {index}".encode(),
+                "tool_output",
+            )
+        )
+    _, task = await candidate(pipeline, "a.py", input_artifact_ids=[a.id for a in artifacts[:257]])
+    result = await read_artifact(
+        service,
+        parent.run.session_id,
+        {"artifact_id": artifacts[256].id},
+        invocation_id=task.invocation_id,
+    )
+    assert result["text"] == "Saved proof 256"
+    assert len(task.contract.input_artifact_ids) == 257
+    with pytest.raises(ServiceError) as failure:
+        await read_artifact(
+            service,
+            parent.run.session_id,
+            {"artifact_id": artifacts[257].id},
+            invocation_id=task.invocation_id,
+        )
+    assert failure.value.code == ErrorCode.PERMISSION_DENIED
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("own_output", [True, False])
 async def test_browser_evidence_uses_its_durable_operation_owner(pipeline, own_output):

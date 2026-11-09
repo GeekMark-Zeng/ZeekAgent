@@ -79,7 +79,7 @@ async def receipt_catalog_context(
                 ),
             }
         )
-    return canonical_json(
+    catalog = canonical_json(
         {
             "representation": "receipt_catalog",
             "receipts": entries,
@@ -91,6 +91,31 @@ async def receipt_catalog_context(
             "The artifact retains complete arguments, observations and receipt metadata. "
             "A short command_preview is not execution evidence or permission. "
             "Do not repeat a check because its full receipt is stored in an artifact.",
+        }
+    )
+    if len(catalog) <= 12000:
+        return catalog
+    artifact = await publish_context_artifact(
+        service,
+        parent.run,
+        parent.observer.invocation_id,
+        "verification-catalog:" + content_digest(catalog),
+        catalog.encode("utf-8"),
+        "tool_output",
+    )
+    if artifact_inputs is not None:
+        artifact_inputs.add(artifact.id)
+    return canonical_json(
+        {
+            "representation": "receipt_catalog_artifact",
+            "evidence_artifact_id": artifact.id,
+            "read_artifact": {"artifact_id": artifact.id},
+            "receipt_count": len(entries),
+            "total_chars": len(catalog),
+            "instructions": "Read this complete catalog, then each relevant entry's "
+            "evidence artifact. "
+            "All indexed receipts remain available with their original scope checks. Use offsets "
+            "when necessary; the pointer is not proof and does not waive any required check.",
         }
     )
 

@@ -1,0 +1,36 @@
+{
+  "mode": "diagnostic-goal-followup",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "deb2f106a885fb02a50e922c4958e0cae738dff88359a2c9a5580721652842f6",
+    "index.html": "3e923dc3d3888e355284a8eef456273e45d13998a3818a4f6321ce844762e160",
+    "README.md": "090672ff88c6862e1f1760423bf798d94e2dcc30cd98e28594b3a6316bb19efb",
+    "store.js": "503e9c8b427eaf697712ccf96e57fa3b286e0d02780ad8a8658476e0d01c17c6",
+    "styles.css": "1db526b0c220372cb4ab8c0ae4daa279512808e8334705c5787f2e723ec0c244",
+    "tests/store.test.cjs": "3bd4027bcd95819a87c9c8a6bcebd5e3f6f26bbac58cf4e8b149b4a02ce22b29"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "historical_products_cannot_be_removed",
+      "passed": true
+    },
+    {
+      "name": "search_category_and_returning_to_page",
+      "passed": true
+    },
+    {
+      "name": "all_exposed_stock_and_order_filters",
+      "passed": true
+    },
+    {
+      "name": "keyboard_import_reachability_and_focus",
+      "passed": false,
+      "error": "The reached import control has no visible focus ring."
+    },
+    {
+      "name": "text_input_is_not_html",
+      "passed": true
+    }
+  ]
+}

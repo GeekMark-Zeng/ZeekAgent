@@ -36,6 +36,16 @@ def complete_verification_references(candidate: Any) -> Any:
     for item in candidate["acceptance_items"]:
         scenario = item.get("scenario") if isinstance(item, dict) else None
         references = scenario.get("assertions") if isinstance(scenario, dict) else None
+        observed = scenario.get("observed") if isinstance(scenario, dict) else None
+        if (
+            isinstance(item, dict)
+            and "evidence" not in item
+            and isinstance(observed, str)
+            and observed.strip()
+            and len(observed) <= 4096
+        ):
+            # Reuse the report's exact existing observation, never create a new factual claim.
+            item = {**item, "evidence": observed}
         if (
             isinstance(item, dict)
             and "process_ids" not in item

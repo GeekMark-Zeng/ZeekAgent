@@ -406,6 +406,8 @@ class ReportOutputFormat(StructuredOutputFormat):
                     feedback=feedback,
                 )
             data = report_data(output, self.report_name)
+            if self.report_model is VerificationReport:
+                data = complete_verification_references(data)
             if attempt == 0 and isinstance(data, dict):
                 anchors = {
                     key: data[key]

@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
+from zeekagent.domain.artifacts import MAX_TASK_ARTIFACT_INPUTS
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.module_pipeline import PlanId
 from zeekagent.domain.resources import InputImageBlock
@@ -57,7 +58,7 @@ class AgentTaskContract(StrictModel):
     depends_on: Annotated[list[str], Field(max_length=64)] = Field(default_factory=list)
     input_artifact_ids: list[str] = Field(
         default_factory=list,
-        max_length=256,
+        max_length=MAX_TASK_ARTIFACT_INPUTS,
         exclude_if=lambda value: not value,
         description="Explicit immutable artifact inputs admitted from the parent's scope. "
         "An ID in prose does not grant access. Own outputs and accepted declared dependency "

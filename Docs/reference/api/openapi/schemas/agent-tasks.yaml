@@ -215,7 +215,7 @@ AgentTaskContract:
     input_artifact_ids:
       items:
         type: string
-      maxItems: 256
+      maxItems: 4096
       description: Explicit immutable artifact inputs admitted from the parent scope.
         An ID in prose grants no access.
       title: Input Artifact Ids

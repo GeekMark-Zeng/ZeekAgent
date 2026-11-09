@@ -1,0 +1,123 @@
+{
+  "mode": "goal",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "deb2f106a885fb02a50e922c4958e0cae738dff88359a2c9a5580721652842f6",
+    "index.html": "3e923dc3d3888e355284a8eef456273e45d13998a3818a4f6321ce844762e160",
+    "README.md": "090672ff88c6862e1f1760423bf798d94e2dcc30cd98e28594b3a6316bb19efb",
+    "store.js": "503e9c8b427eaf697712ccf96e57fa3b286e0d02780ad8a8658476e0d01c17c6",
+    "styles.css": "1db526b0c220372cb4ab8c0ae4daa279512808e8334705c5787f2e723ec0c244",
+    "tests/store.test.cjs": "3bd4027bcd95819a87c9c8a6bcebd5e3f6f26bbac58cf4e8b149b4a02ce22b29"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "product_create_edit",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_orders_and_inventory",
+      "passed": true
+    },
+    {
+      "name": "partial_return_and_net_statistics",
+      "passed": true
+    },
+    {
+      "name": "oversell_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "over_return_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "historical_products_cannot_be_removed",
+      "passed": false,
+      "error": "locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-delete=\"prd-mw9grojh-3w9ch5\"]')\u001b[22m\n\u001b[2m    - locator resolved to <button class=\"small-action danger\" aria-label=\"删除 Alpha edited\" data-delete=\"prd-mw9grojh-3w9ch5\">删除</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not stable\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m    - element is not stable\u001b[22m\n\u001b[2m  - retrying click action\u001b[22m\n\u001b[2m    - waiting 100ms\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m    - element is visible, enabled and stable\u001b[22m\n\u001b[2m    - scrolling into view if needed\u001b[22m\n\u001b[2m    - done scrolling\u001b[22m\n\u001b[2m    - performing click action\u001b[22m\n"
+    },
+    {
+      "name": "search_category_and_returning_to_page",
+      "passed": false,
+      "error": "locator.selectOption: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#category-filter')\u001b[22m\n"
+    },
+    {
+      "name": "all_exposed_stock_and_order_filters",
+      "passed": false,
+      "error": "locator.selectOption: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#stock-filter')\u001b[22m\n"
+    },
+    {
+      "name": "reload_keeps_ids_quantities_and_money",
+      "passed": true
+    },
+    {
+      "name": "real_json_download_cancel_and_roundtrip",
+      "passed": true,
+      "details": {
+        "downloaded_bytes": 1990
+      }
+    },
+    {
+      "name": "typed_import_preserves_original",
+      "passed": true
+    },
+    {
+      "name": "duplicate_import_line_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "duplicate_entity_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "duplicate_business_code_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "dangling_relation_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "accepted_zero_boundary_then_sale_return_reload",
+      "passed": true
+    },
+    {
+      "name": "distinct_composite_identifiers_preserve_next_return",
+      "passed": true
+    },
+    {
+      "name": "local_calendar_boundary_statistics",
+      "passed": true
+    },
+    {
+      "name": "write_failure_retry_and_reload",
+      "passed": true
+    },
+    {
+      "name": "mobile_flow_and_import_entry",
+      "passed": true
+    },
+    {
+      "name": "keyboard_import_reachability_and_focus",
+      "passed": false,
+      "error": "The expression evaluated to a falsy value:\n\n  assert(focus.some(s => s.opacity !== '0'\n"
+    },
+    {
+      "name": "text_input_is_not_html",
+      "passed": false,
+      "error": "locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.nav-list [data-view=\"products\"]')\u001b[22m\n\u001b[2m    - locator resolved to <button class=\"nav-item\" data-view=\"products\">…</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <dialog open=\"\" id=\"data-modal\" class=\"modal compact-modal\">…</dialog> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <dialog open=\"\" id=\"data-modal\" class=\"modal compact-modal\">…</dialog> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    9 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <dialog open=\"\" id=\"data-modal\" class=\"modal compact-modal\">…</dialog> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n"
+    },
+    {
+      "name": "corrupt_read_blocks_mutation_without_overwrite",
+      "passed": true
+    },
+    {
+      "name": "offline_file_entry",
+      "passed": true
+    },
+    {
+      "name": "no_uncaught_page_error",
+      "passed": true
+    }
+  ]
+}

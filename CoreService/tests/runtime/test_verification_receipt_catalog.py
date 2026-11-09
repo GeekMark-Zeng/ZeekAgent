@@ -97,3 +97,37 @@ async def test_reusable_receipt_inputs_include_registered_browser_outputs_only(
     assert uploaded.body["id"] in inputs
     assert process.stdout_artifact_id in inputs
     assert await receipt_artifact_inputs(parent.journal.database, ["unregistered-process"]) == set()
+
+
+async def test_many_receipts_use_a_complete_readable_catalog_without_overflowing_the_assignment(
+    execution, tmp_path, monkeypatch
+):
+    from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+        receipt_catalog_context,
+    )
+
+    parent, snapshot = await validation_run(execution, tmp_path, monkeypatch, command="check")
+    template = next(iter((await reusable_processes(parent, snapshot)).values()))
+    candidates = {
+        f"process-catalog-{index}": {
+            **template,
+            "id": f"process-catalog-{index}",
+            "arguments": {"command": f"check {index}"},
+        }
+        for index in range(40)
+    }
+    inputs = set()
+    context = await receipt_catalog_context(parent, candidates, artifact_inputs=inputs)
+    assert len(context) < 12000
+    pointer = json.loads(context)
+    identifier = pointer["evidence_artifact_id"]
+    assert pointer["read_artifact"] == {"artifact_id": identifier}
+    assert identifier in inputs
+    _, content = await parent.processes.artifacts.content(identifier)
+    entries = json.loads(content)["receipts"]
+    assert {entry["id"] for entry in entries} == set(candidates)
+    assert len(entries) == 40
+    for entry in (entries[0], entries[-1]):
+        assert entry["evidence_artifact_id"] in inputs
+        _, full = await parent.processes.artifacts.content(entry["evidence_artifact_id"])
+        assert json.loads(full) == candidates[entry["id"]]

@@ -1,0 +1,14 @@
+[
+  {
+    "opacity": "0",
+    "outline": "auto",
+    "width": "1px",
+    "shadow": "none"
+  },
+  {
+    "opacity": "1",
+    "outline": "none",
+    "width": "3px",
+    "shadow": "none"
+  }
+]

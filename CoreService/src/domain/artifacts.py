@@ -7,6 +7,8 @@ from pydantic import Field, JsonValue
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.resources import Page, Resource
 
+MAX_TASK_ARTIFACT_INPUTS = 4096
+
 
 class ArtifactUploadMetadata(StrictModel):
     purpose: Literal["message", "import", "evidence"] = "message"

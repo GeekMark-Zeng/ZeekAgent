@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
+from zeekagent.domain.artifacts import MAX_TASK_ARTIFACT_INPUTS
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.pipeline import IntentDecision
 
@@ -66,7 +67,7 @@ class TaskContractUpdate(StrictModel):
     non_goals: list[Text] = Field(max_length=64)
     input_artifact_ids: list[str] = Field(
         default_factory=list,
-        max_length=256,
+        max_length=MAX_TASK_ARTIFACT_INPUTS,
         description="Replace explicit artifact inputs only when supplied. The parent must be "
         "authorized to read each artifact; omitted inputs retain the existing grant.",
     )
