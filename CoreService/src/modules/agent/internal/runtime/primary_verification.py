@@ -12,6 +12,7 @@ from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import VerificationCheck
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.primary_review_history import has_reviewed_outcome
 from zeekagent.modules.agent.internal.runtime.receipt_inputs import (
     closed_manifest,
     process_input_digests,
@@ -220,12 +221,7 @@ async def primary_evidence(
     before, after = manifests
     intent = IntentDecision.model_validate(state["intent"])
     reasons = independent_reasons(submission, intent, before, after, changed)
-    reviewed_outcome = any(
-        entry.get("invocation_id")
-        and entry.get("verification_executor") != "main"
-        and entry.get("report", {}).get("status") in {"passed", "failed"}
-        for entry in (prior_reports or {}).values()
-    )
+    reviewed_outcome = any(has_reviewed_outcome(entry) for entry in (prior_reports or {}).values())
     if reviewed_snapshot is not None and prior_reports and reviewed_outcome:
         # An independent review has already inspected the new unit. Only non-sensitive
         # incremental fixes may now be closed by the main agent with current receipts.

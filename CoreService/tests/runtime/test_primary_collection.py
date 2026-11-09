@@ -118,7 +118,12 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
     reasons = verify.details["verification_route"]["reasons"]
     if collected_status == "business_risk":
         assert "sensitive_behavior" not in reasons
-        assert "prior_requirements_missing_from_main_closure" in reasons
+        assert reasons == ["main_report_incomplete"]
+        assert verify.details["verification_route"]["proposed_status"] == "blocked"
+        unresolved = verify.details["reports"]["acceptance"]["report"]["acceptance_items"]
+        assert any(
+            item.get("required", True) and item["status"] == "blocked" for item in unresolved
+        )
     if collected_status == "security_risk":
         assert "sensitive_behavior" in reasons
     assert verify.details["reports"]["acceptance"]["report"]["status"] == (

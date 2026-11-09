@@ -1,0 +1,58 @@
+{
+  "mode": "diagnostic-standard-v3-followup",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.mjs": "f0befab445aadd56b0e3bbed70b68851456cadab76c14c4d2c38973906ee8bd8",
+    "core.mjs": "4c0e2ec25267a3b82e38e46a777de4e72af9504bcbbe706dc4c99cef6e6a2d4f",
+    "index.html": "ba40379a67316e20f3cdd02dcaa8d8744a8a7fe4b2005b879b5f3bd225c33fa3",
+    "README.md": "b68a3b7ea92a290212934b19eda4ce80b23329f875bbe2e44cf137327bbdc853",
+    "styles.css": "90aa11b070137fe213fe2e1ebd49178eb46200bd27a8cedf690d3125e18ceebf",
+    "tests/core.test.mjs": "a3f3687936374937ec9d2565bc0c12f4c87e06ab6b3838019c91bd4bd8ec6e40"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "product_create_edit",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_orders_and_inventory",
+      "passed": true
+    },
+    {
+      "name": "partial_return_and_net_statistics",
+      "passed": true
+    },
+    {
+      "name": "search_category_and_returning_to_page",
+      "passed": false,
+      "error": "locator.selectOption: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#category-filter')\u001b[22m\n\u001b[2m    - locator resolved to <select aria-label=\"按分类筛选\" id=\"category-filter\">…</select>\u001b[22m\n\u001b[2m  - attempting select option action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying select option action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying select option action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    10 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m       - element is not visible\u001b[22m\n\u001b[2m     - retrying select option action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n"
+    },
+    {
+      "name": "all_exposed_stock_and_order_filters",
+      "passed": false,
+      "error": "locator.selectOption: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#stock-filter')\u001b[22m\n\u001b[2m    - locator resolved to <select id=\"stock-filter\" aria-label=\"按库存筛选\">…</select>\u001b[22m\n\u001b[2m  - attempting select option action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying select option action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying select option action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    10 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m       - element is not visible\u001b[22m\n\u001b[2m     - retrying select option action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n"
+    },
+    {
+      "name": "reload_keeps_ids_quantities_and_money",
+      "passed": true
+    },
+    {
+      "name": "accepted_zero_boundary_then_sale_return_reload",
+      "passed": true
+    },
+    {
+      "name": "distinct_composite_identifiers_preserve_next_return",
+      "passed": true
+    },
+    {
+      "name": "mobile_flow_and_import_entry",
+      "passed": true
+    },
+    {
+      "name": "keyboard_import_reachability_and_focus",
+      "passed": false,
+      "error": "The import entry is not reachable using Tab."
+    }
+  ]
+}

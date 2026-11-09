@@ -9,7 +9,10 @@ from sqlalchemy import select
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
-from zeekagent.modules.agent.internal.runtime.primary_review_history import primary_review_history
+from zeekagent.modules.agent.internal.runtime.primary_review_history import (
+    has_reviewed_outcome,
+    primary_review_history,
+)
 from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 from zeekagent.modules.storage.api.operation_tables import operations
@@ -155,9 +158,11 @@ async def resolve_primary_probes(
         ):
             continue
         for review in reversed(list(history.values())):
-            if process.finished_at < datetime.fromisoformat(review["review_started_at"]) and set(
-                paths
-            ) <= set(review["report"].get("dependency_paths", [])):
+            if (
+                has_reviewed_outcome(review)
+                and process.finished_at < datetime.fromisoformat(review["review_started_at"])
+                and set(paths) <= set(review["report"].get("dependency_paths", []))
+            ):
                 resolved[identifier] = {
                     "kind": "independently_reviewed_history",
                     "invocation_id": review["invocation_id"],

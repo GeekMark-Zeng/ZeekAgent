@@ -16,11 +16,13 @@ from zeekagent.domain.verification import (
 )
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.primary_collection import PrimaryCollection
+from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
 
 
 @pytest.mark.parametrize(
-    "defect", [None, "unaccepted", "epoch", "foreign_receipt", "stale_submission"]
+    "defect",
+    [None, "unaccepted", "epoch", "foreign_receipt", "stale_submission", "partial_submission"],
 )
 async def test_final_collection_gets_only_owned_settled_review_history(
     execution, tmp_path, monkeypatch, defect
@@ -55,7 +57,9 @@ async def test_final_collection_gets_only_owned_settled_review_history(
 
     async def collect(state, messages):
         historical = [entry for entry in state["reports"].values() if entry.get("historical")]
-        assert len(historical) == (1 if defect in {None, "stale_submission"} else 0)
+        assert len(historical) == (
+            1 if defect in {None, "stale_submission", "partial_submission"} else 0
+        )
         if historical:
             assert historical[0]["task_id"] == task.id
             assert historical[0]["snapshot"]["digest"] == baseline["digest"]
@@ -65,7 +69,25 @@ async def test_final_collection_gets_only_owned_settled_review_history(
     collector = AsyncMock(side_effect=collect)
     monkeypatch.setattr(parent.journal, "phase", AsyncMock())
     messages = []
-    if defect == "stale_submission":
+    if defect in {"stale_submission", "partial_submission"}:
+        envelope = {"snapshot": baseline}
+        if defect == "partial_submission":
+            envelope = {
+                "run_id": parent.run.id,
+                "generation": parent.run.generation,
+                "config_digest": parent.run.config_digest,
+                "invocation_id": parent.observer.invocation_id,
+                "acceptance_revision": await acceptance_revision(parent),
+                "snapshot": current,
+                "submission": {
+                    "executor": "main",
+                    "change_scope": "documentation",
+                    "reason": "Only the new local correction was inspected.",
+                    "report": report.model_copy(update={"acceptance_items": []}).model_dump(
+                        mode="json"
+                    ),
+                },
+            }
         messages = [
             ToolMessage(
                 content="The old draft was submitted.",
@@ -73,7 +95,7 @@ async def test_final_collection_gets_only_owned_settled_review_history(
                 name="submit_verification",
                 additional_kwargs={
                     "zeek_tool_observation": {"tool": "submit_verification"},
-                    "zeek_verification_submission": {"snapshot": baseline},
+                    "zeek_verification_submission": envelope,
                 },
             )
         ]

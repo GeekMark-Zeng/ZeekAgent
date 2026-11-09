@@ -1,0 +1,196 @@
+{
+  "mode": "standard",
+  "run_id": "run_55b1ff8957da48a8918101fedbea7ad9",
+  "session_id": "session_845180f6f82549fe89797e62e264b2c3",
+  "status": "succeeded",
+  "development_id": "development_a3eabbb6be164b9a9526107a034de8f8",
+  "development_status": "paused",
+  "created_at": "2026-11-09T17:01:35.148292Z",
+  "updated_at": "2026-11-09T17:26:09.992059Z",
+  "source": "C:\\Repos\\ZeekTest\\stock-closure-20261109\\b65e\\project",
+  "frozen_build_commit": "7fcba04",
+  "frozen_sidecar_source_hash": "147f05f17360df411e71259e105f3ced8e82bf62660c7f7b1c1d4d9b735c21f0",
+  "profile": {
+    "name": "gpt-6-luna",
+    "context_window_tokens": 1050000,
+    "max_output_tokens": 128000,
+    "vision": true,
+    "tool_calling": true,
+    "structured_output": false,
+    "reasoning": true,
+    "reasoning_effort": "medium",
+    "reasoning_effort_levels": [
+      "none",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "image_media_types": [],
+    "capability_source": "declared"
+  },
+  "memory": {
+    "embedding_provider_ref": null,
+    "automatic_extraction": false,
+    "extraction_model_ref": null,
+    "top_k": 5,
+    "retrieval_enabled": false
+  },
+  "permission_level": "workspace_full",
+  "verification_policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "standard",
+    "revision": 1
+  },
+  "execution_mode": "trusted_local",
+  "reports": [
+    {
+      "iteration": 0,
+      "status": "failed",
+      "route": {
+        "executor": "main",
+        "reasons": [
+          "nonlocal_execution_effects",
+          "unresolved_validation_failure"
+        ],
+        "snapshot_digest": "sha256:faf4fa81faaae29a75c0d6f501e83b8065470f11787827dc0e971042929af549"
+      },
+      "policy": {
+        "format": "zeek.verification-policy/1",
+        "strategy": "standard",
+        "revision": 1,
+        "admissions_used": 2
+      },
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "summary": "对冻结快照的复核重用了已提供且输入未变的有效证据，未重复执行宽泛测试。`process_ec4a20fe2a7d4fe1828eeeb4f5f84263` 的 `node --test tests/core.test.mjs` 为 6/6 通过；浏览器流程覆盖了真实备份输入、销售/退货及刷新后的库存和金额、损坏存档保护、写入失败恢复。README 中的精确 Python 静态服务命令也在 `process_1ce2c58aec62485591386bc34346fc3a` 成功提供并核对了 `index.html`、`styles.css`、`app.mjs`、`core.mjs`。桌面截图 artifact `artifact_592cf953b7334d7a8e8b687f1ccc71cc` 显示层级清晰、留白和统计卡布局协调、内容易读；浏览器断言覆盖 320px 窄屏不横溢且导入控件可见，以及更窄/移动视口的真实交互。仍阻塞的唯一服务选定覆盖项是 `entity_identity`：`process_3621a7e14dd74a178d953a3de4cbdd97` 的内联探针确实执行并通过了重复商品/订单 ID 拒绝及更新保留 ID 检查，但该项没有可引用的快照内测试源路径和断言名，`tests/core.test.mjs` 中也没有对应的顶层重复 ID 断言；按本次报告的断言引用要求，不能将该探针虚报为有路径的测试。\nMissing behavior coverage: 相关记录保留身份、数量与总额；父订单中的重复商品引用不会产生不一致关系。: This assertion already covers a different obligation; cite the distinct check. 通过实际输入入口接受有效边界表示，执行其后续依赖操作并断言状态/总额；适用时使用真实 UI 并重载持久化数据。: This assertion already covers a different obligation; cite the distinct check. Main verification could not close all requirements: nonlocal_execution_effects, unresolved_validation_failure. Progress and evidence are preserved.",
+          "coverage": [
+            {
+              "coverage_id": "input_types",
+              "status": "passed"
+            },
+            {
+              "coverage_id": "entity_identity",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "relationship_integrity",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "accepted_transition",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "coverage_id": null,
+              "status": "passed"
+            },
+            {
+              "coverage_id": null,
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "lifecycle": [
+    {
+      "at": "2026-11-09T17:01:36.294776+00:00",
+      "status": "running"
+    },
+    {
+      "at": "2026-11-09T17:20:07.610673+00:00",
+      "status": "waiting_approval"
+    },
+    {
+      "at": "2026-11-09T17:20:13.810416+00:00",
+      "status": "running"
+    },
+    {
+      "at": "2026-11-09T17:26:09.993871+00:00",
+      "status": "succeeded"
+    }
+  ],
+  "report_calls": [
+    {
+      "name": "VerificationReport",
+      "attempt_id": "attempt_e1c58921750042bda949c7125bd20322",
+      "usage": {
+        "input_tokens": 98914,
+        "output_tokens": 9820,
+        "total_tokens": 108734,
+        "cost_amount": null,
+        "currency": null,
+        "estimated": false,
+        "source": "provider"
+      }
+    },
+    {
+      "name": "AssertionCitationPatch",
+      "attempt_id": "attempt_b86f76bf8d1c45f3a18cca38d19f8973",
+      "usage": {
+        "input_tokens": 68990,
+        "output_tokens": 145,
+        "total_tokens": 69135,
+        "cost_amount": null,
+        "currency": null,
+        "estimated": false,
+        "source": "provider"
+      }
+    },
+    {
+      "name": "VerificationReport",
+      "attempt_id": "attempt_b5dfaf8690fe4aeb87a5e4e4bdebb209",
+      "usage": {
+        "input_tokens": 79828,
+        "output_tokens": 10614,
+        "total_tokens": 90442,
+        "cost_amount": null,
+        "currency": null,
+        "estimated": false,
+        "source": "provider"
+      }
+    }
+  ],
+  "prompt_hashes": [
+    "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8"
+  ],
+  "user_messages": 1,
+  "title_usage": [
+    {
+      "input_tokens": 310,
+      "output_tokens": 58,
+      "total_tokens": 368,
+      "cost_amount": null,
+      "currency": null,
+      "estimated": false,
+      "source": "provider"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "agent_task_3d8c39fa1cb34ca8a421ce91e604b62c",
+      "status": "succeeded",
+      "epoch": 1,
+      "purpose": "verification",
+      "managed_by": "verification",
+      "report_status": "blocked"
+    },
+    {
+      "id": "agent_task_8289f707f190439992e4de55681cef3b",
+      "status": "succeeded",
+      "epoch": 1,
+      "purpose": "verification",
+      "managed_by": "verification",
+      "report_status": "blocked"
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "mode": "standard",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.mjs": "f0befab445aadd56b0e3bbed70b68851456cadab76c14c4d2c38973906ee8bd8",
+    "core.mjs": "4c0e2ec25267a3b82e38e46a777de4e72af9504bcbbe706dc4c99cef6e6a2d4f",
+    "index.html": "ba40379a67316e20f3cdd02dcaa8d8744a8a7fe4b2005b879b5f3bd225c33fa3",
+    "README.md": "b68a3b7ea92a290212934b19eda4ce80b23329f875bbe2e44cf137327bbdc853",
+    "styles.css": "90aa11b070137fe213fe2e1ebd49178eb46200bd27a8cedf690d3125e18ceebf",
+    "tests/core.test.mjs": "a3f3687936374937ec9d2565bc0c12f4c87e06ab6b3838019c91bd4bd8ec6e40"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "product_create_edit",
+      "passed": false,
+      "error": "locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-product-edit=\"p-caf24296-86e6-439a-9a97-6168de709f07\"]')\u001b[22m\n\u001b[2m    - locator resolved to <button class=\"mini-action\" data-product-edit=\"p-caf24296-86e6-439a-9a97-6168de709f07\">编辑</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div data-close-modal=\"\" class=\"modal-backdrop\"></div> from <div id=\"modal-layer\" class=\"modal-layer\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div data-close-modal=\"\" class=\"modal-backdrop\"></div> from <div id=\"modal-layer\" class=\"modal-layer\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    8 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div data-close-modal=\"\" class=\"modal-backdrop\"></div> from <div id=\"modal-layer\" class=\"modal-layer\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n"
+    },
+    {
+      "name": "two_multiline_orders_and_inventory",
+      "passed": false,
+      "error": "Cannot read properties of undefined (reading 'id')"
+    },
+    {
+      "name": "partial_return_and_net_statistics",
+      "passed": false,
+      "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n+   9,\n+   7\n-   8,\n-   6,\n-   5\n  ]\n"
+    },
+    {
+      "name": "oversell_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "over_return_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "historical_products_cannot_be_removed",
+      "passed": true
+    },
+    {
+      "name": "search_category_and_returning_to_page",
+      "passed": false,
+      "error": "locator.selectOption: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#category-filter')\u001b[22m\n\u001b[2m    - locator resolved to <select aria-label=\"按分类筛选\" id=\"category-filter\">…</select>\u001b[22m\n\u001b[2m  - attempting select option action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m      - did not find some options\u001b[22m\n\u001b[2m    - retrying select option action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m      - did not find some options\u001b[22m\n\u001b[2m    - retrying select option action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    10 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m       - did not find some options\u001b[22m\n\u001b[2m     - retrying select option action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n"
+    },
+    {
+      "name": "all_exposed_stock_and_order_filters",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n0 !== 1\n"
+    },
+    {
+      "name": "reload_keeps_ids_quantities_and_money",
+      "passed": false,
+      "error": "The input did not match the regular expression /14\\.06/. Input:\n\n'¥0.86'\n"
+    },
+    {
+      "name": "real_json_download_cancel_and_roundtrip",
+      "passed": true,
+      "details": {
+        "downloaded_bytes": 1069,
+        "sha256": "31671db8bc77949746d595dfdda5e3c54e9780a08315cad06072b0b74c04fb51"
+      }
+    },
+    {
+      "name": "typed_import_preserves_original",
+      "passed": true
+    },
+    {
+      "name": "duplicate_import_line_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "duplicate_entity_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "dangling_relation_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "accepted_zero_boundary_then_sale_return_reload",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n9 !== 8\n"
+    },
+    {
+      "name": "distinct_composite_identifiers_preserve_next_return",
+      "passed": false,
+      "error": "Cannot read properties of undefined (reading 'id')"
+    },
+    {
+      "name": "local_calendar_boundary_statistics",
+      "passed": true
+    },
+    {
+      "name": "write_failure_retry_and_reload",
+      "passed": true
+    },
+    {
+      "name": "mobile_flow_and_import_entry",
+      "passed": false,
+      "error": "locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.nav-item[data-view=\"orders\"]')\u001b[22m\n\u001b[2m    - locator resolved to <button data-view=\"orders\" class=\"nav-item active\">…</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <button type=\"submit\" class=\"button button-primary\">确认销售</button> from <main class=\"main-area\">…</main> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <button type=\"submit\" class=\"button button-primary\">确认销售</button> from <main class=\"main-area\">…</main> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    9 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <button type=\"submit\" class=\"button button-primary\">确认销售</button> from <main class=\"main-area\">…</main> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n"
+    },
+    {
+      "name": "keyboard_import_reachability_and_focus",
+      "passed": false,
+      "error": "The import entry is not reachable using Tab."
+    },
+    {
+      "name": "text_input_is_not_html",
+      "passed": true
+    },
+    {
+      "name": "corrupt_read_blocks_mutation_without_overwrite",
+      "passed": true
+    },
+    {
+      "name": "offline_local_http_entry",
+      "passed": true,
+      "details": {
+        "entry": "local HTTP, external network denied",
+        "direct_file_claim": false
+      }
+    },
+    {
+      "name": "no_uncaught_page_error",
+      "passed": true
+    }
+  ]
+}

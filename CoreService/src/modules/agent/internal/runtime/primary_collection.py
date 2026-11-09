@@ -113,9 +113,8 @@ class PrimaryEvidenceCollector:
                 item.get("criterion_id")
                 or "criterion:" + content_digest(item["requirement"])[7:]: item["requirement"]
                 for entry in state["reports"].values()
-                if entry.get("report", {}).get("status") in {"passed", "failed"}
-                for item in entry["report"].get("acceptance_items", [])
-                if item.get("required", True) and item.get("status") in {"passed", "failed"}
+                for item in entry.get("report", {}).get("acceptance_items", [])
+                if item.get("required", True)
             },
         )
         middleware = replace_tool_middleware(self.middleware, tools)

@@ -101,10 +101,10 @@ class VerificationStage:
 
     async def finalize(self, state: VerificationState) -> dict[str, Any]:
         from zeekagent.modules.agent.internal.runtime.primary_review_history import (
+            has_reviewed_outcome,
             primary_review_history,
         )
         from zeekagent.modules.agent.internal.runtime.primary_verification import (
-            latest_submission,
             primary_evidence,
         )
         from zeekagent.modules.agent.internal.runtime.verification_context import (
@@ -121,36 +121,13 @@ class VerificationStage:
             with primary_finalization_scope():
                 messages = await self.repair({**state, "main_finalization": True})
         snapshot = await self.capture()
-        if self.settings.max_repairs and automatic and self.collect_callback is not None:
-            from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
-
-            submitted = latest_submission({"messages": messages}) or {}
-            identity = {
-                "run_id": self.parent.run.id,
-                "generation": self.parent.run.generation,
-                "config_digest": self.parent.run.config_digest,
-                "invocation_id": self.parent.observer.invocation_id,
-                "acceptance_revision": await acceptance_revision(self.parent),
-            }
-            recorded = submitted.get("snapshot")
-            recorded = recorded if isinstance(recorded, dict) else {}
-            if any(submitted.get(key) != value for key, value in identity.items()) or any(
-                recorded.get(key) != snapshot.get(key)
-                for key in ("digest", "capture_config_digest", "input_paths")
-            ):
-                with primary_finalization_scope():
-                    collected = await self.collect_callback(state, messages)
-                messages = collected.messages
-                snapshot = await self.capture()
         changed, before, after = await self.snapshots.difference(state["baseline"], snapshot)
         changed = await self.task_changes(changed)
         reviewed = next(
             (
                 item["snapshot"]
                 for item in reversed(list(state["reports"].values()))
-                if item.get("invocation_id")
-                and item.get("verification_executor") != "main"
-                and item.get("report", {}).get("status") in {"passed", "failed"}
+                if has_reviewed_outcome(item)
             ),
             None,
         )
@@ -168,6 +145,34 @@ class VerificationStage:
             if automatic
             else (None, ["project_independent_checks"])
         )
+        if (
+            evidence is None
+            and automatic
+            and self.settings.max_repairs
+            and self.collect_callback is not None
+        ):
+            # A fresh partial submission is not a complete delivery report. Only the
+            # full evidence gate can make another collection unnecessary.
+            with primary_finalization_scope():
+                collected = await self.collect_callback(state, messages)
+            messages = collected.messages
+            snapshot = await self.capture()
+            changed, before, after = await self.snapshots.difference(state["baseline"], snapshot)
+            changed = await self.task_changes(changed)
+            evidence, reasons = (
+                await primary_evidence(
+                    self.parent,
+                    {"messages": messages, "intent": state["intent"]},
+                    snapshot,
+                    changed,
+                    (before, after),
+                    reviewed_snapshot=reviewed,
+                    prior_reports=state["reports"],
+                    submission_envelope=collected.envelope,
+                )
+                if collected.envelope is not None
+                else (None, ["main_report_incomplete"])
+            )
         if collected is not None and collected.envelope is None:
             reasons = ["main_report_incomplete"]
         self.verification_route = {

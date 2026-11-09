@@ -16,6 +16,22 @@ if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 
 
+def has_reviewed_outcome(entry: dict[str, Any]) -> bool:
+    """A mixed blocked review can contain real observations, never automatic acceptance."""
+    report = entry.get("report", {})
+    return bool(
+        entry.get("invocation_id")
+        and entry.get("verification_executor") != "main"
+        and (
+            report.get("status") in {"passed", "failed"}
+            or any(
+                item.get("status") in {"passed", "failed"} and item.get("process_ids")
+                for item in report.get("acceptance_items", [])
+            )
+        )
+    )
+
+
 async def primary_review_history(
     parent: "FileToolMiddleware", current: dict[str, Any]
 ) -> dict[str, dict[str, Any]]:
@@ -81,8 +97,7 @@ async def primary_review_history(
                 and not value.get("delegation_task_id")
             }
             if (
-                report.status not in {"passed", "failed"}
-                or not set(report.process_ids).intersection(own)
+                not set(report.process_ids).intersection(own)
                 or not set(report.process_ids) <= own | main
             ):
                 continue

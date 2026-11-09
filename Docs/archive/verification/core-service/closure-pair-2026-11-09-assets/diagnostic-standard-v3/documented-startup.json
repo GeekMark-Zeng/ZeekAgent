@@ -1,0 +1,23 @@
+{
+  "command": "python -m http.server 8000 --bind 127.0.0.1",
+  "checks": [
+    {
+      "path": "index.html",
+      "status": 200
+    },
+    {
+      "path": "styles.css",
+      "status": 200
+    },
+    {
+      "path": "app.mjs",
+      "status": 200
+    },
+    {
+      "path": "core.mjs",
+      "status": 200
+    }
+  ],
+  "passed": true,
+  "owned_process_stopped": true
+}
