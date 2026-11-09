@@ -11,6 +11,9 @@ from tests.runtime.test_assertion_citation_repair import original_report
 from tests.runtime.test_report_receipt_correction import available, request
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.steering import TaskContractUpdate
+from zeekagent.modules.agent.internal.runtime.report_references import (
+    complete_verification_references,
+)
 from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
     VerificationReportFailure,
@@ -64,6 +67,21 @@ def test_complete_report_evidence_does_not_replay_image_bytes_or_private_reasoni
     assert "PRIVATE_PIXELS" not in text
     assert "Private internal analysis" not in text
     assert messages[1].content[1]["image_url"]["url"].endswith("PRIVATE_PIXELS")
+
+
+@pytest.mark.parametrize("case", ["empty_item", "invalid_item", "empty_report", "invalid_report"])
+def test_dependency_completion_never_overrides_explicit_or_missing_scope(case):
+    original = original_report()
+    item = original["acceptance_items"][0]
+    if case in {"empty_item", "invalid_item"}:
+        item["dependency_paths"] = [] if case == "empty_item" else None
+    else:
+        item.pop("dependency_paths")
+        original["dependency_paths"] = [] if case == "empty_report" else [None]
+    before = json.dumps(original, sort_keys=True)
+    result = complete_verification_references(original)
+    assert json.dumps(result, sort_keys=True) == before
+    assert json.dumps(original, sort_keys=True) == before
 
 
 @pytest.mark.parametrize("update", [False, True])

@@ -1,0 +1,142 @@
+{
+  "mode": "goal",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "d81e463c18600b956960100cdb599d6f9fe4f35f1a50a813d53a4d3627871f90",
+    "core.js": "9a9ebe8e010949e2786b4026e9ef318b39086f42d2e02add06223ba479d19928",
+    "index.html": "326bb1c807dacbbde2d83d2e18b2c68d228a66660b792d8724a339f7ed300a19",
+    "README.md": "44fc7a947820398effcb9280e361d9482dd87d92510f24ce2c70a6110e87f7be",
+    "styles.css": "deb4d74618b9b26540a63ff7a41ac16a416693b6365c43f7871f47db119886c5",
+    "tests/core.test.cjs": "4c90dac4bbc02806f21ef9b360afbb4b0803bb7447c0bd24a0922a22fe01e5b0"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "product_create_edit",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_orders_and_inventory",
+      "passed": true
+    },
+    {
+      "name": "partial_return_and_net_statistics",
+      "passed": true
+    },
+    {
+      "name": "oversell_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "over_return_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "historical_products_cannot_be_removed",
+      "passed": true
+    },
+    {
+      "name": "search_category_and_returning_to_page",
+      "passed": true
+    },
+    {
+      "name": "stock_adjustment_preserves_history",
+      "passed": true
+    },
+    {
+      "name": "reload_keeps_ids_quantities_and_money",
+      "passed": true
+    },
+    {
+      "name": "real_json_download_cancel_and_roundtrip",
+      "passed": true,
+      "details": {
+        "downloaded_bytes": 2134,
+        "sha256": "e88e2252771d12629851106706264553b92f5b95c280e28ad260d5566a64acb7"
+      }
+    },
+    {
+      "name": "typed_import_preserves_original",
+      "passed": true
+    },
+    {
+      "name": "duplicate_import_line_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "duplicate_entity_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "dangling_relation_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "accepted_zero_boundary_then_sale_return_reload",
+      "passed": true
+    },
+    {
+      "name": "distinct_composite_identifiers_preserve_next_return",
+      "passed": true
+    },
+    {
+      "name": "calendar_boundary_preserves_aggregate_statistics",
+      "passed": true,
+      "details": {
+        "statistics_scope": "all-time aggregate; no day/month counter is exposed"
+      }
+    },
+    {
+      "name": "write_failure_retry_and_reload",
+      "passed": true
+    },
+    {
+      "name": "mobile_flow_and_import_entry",
+      "passed": true
+    },
+    {
+      "name": "keyboard_import_reachability_and_focus",
+      "passed": true,
+      "details": {
+        "opacity": "1",
+        "outline": "solid",
+        "width": "3px",
+        "shadow": "none"
+      }
+    },
+    {
+      "name": "all_visible_import_entries_work",
+      "passed": false,
+      "error": "page.waitForEvent: Timeout 5000ms exceeded while waiting for event \"filechooser\"\n=========================== logs ===========================\nwaiting for event \"filechooser\"\n============================================================"
+    },
+    {
+      "name": "text_input_is_not_html",
+      "passed": true
+    },
+    {
+      "name": "untrusted_import_date_is_not_html",
+      "passed": true
+    },
+    {
+      "name": "corrupt_read_blocks_mutation_without_overwrite",
+      "passed": true
+    },
+    {
+      "name": "explicit_backup_recovers_protected_storage",
+      "passed": false,
+      "error": "locator.waitFor: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#confirm-import') to be visible\u001b[22m\n"
+    },
+    {
+      "name": "documented_offline_file_entry",
+      "passed": true,
+      "details": {
+        "entry": "file://",
+        "external_network": "denied"
+      }
+    },
+    {
+      "name": "no_uncaught_page_error",
+      "passed": true
+    }
+  ]
+}

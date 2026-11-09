@@ -128,9 +128,7 @@ async def test_mixed_malformed_and_unattributed_assertions_use_one_scoped_patch(
     second = copy.deepcopy(original["acceptance_items"][0])
     second["requirement"] = "A second retained requirement has its own declared receipts."
     second["process_ids"] = ["process-browser"]
-    second["scenario"]["assertions"][1] = {
-        "process_id": "process-tests", "browser_step": 7
-    }
+    second["scenario"]["assertions"][1] = {"process_id": "process-tests", "browser_step": 7}
     original["acceptance_items"].append(second)
     preserved = copy.deepcopy(original)
     calls = 0
@@ -161,3 +159,41 @@ async def test_mixed_malformed_and_unattributed_assertions_use_one_scoped_patch(
     assert result.structured_response == expected
     assert original == preserved
     assert calls == 2
+
+
+async def test_missing_item_paths_do_not_spend_a_retry_before_local_reference_repair():
+    original = original_report()
+    item = original["acceptance_items"][0]
+    item.pop("dependency_paths")
+    item["scenario"]["assertions"].append({"process_id": "unavailable-probe", "browser_step": 4})
+    preserved = copy.deepcopy(original)
+    calls = 0
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            value = original
+        else:
+            assert [tool["function"]["name"] for tool in actual.tools] == ["AssertionCitationPatch"]
+            value = {
+                "replacements": [
+                    {"item_index": 0, "assertion_index": index, "reference": None}
+                    for index in (1, 2)
+                ]
+            }
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    result = await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(
+        request(), handle
+    )
+    expected = copy.deepcopy(original)
+    expected["acceptance_items"][0]["dependency_paths"] = list(original["dependency_paths"])
+    expected["acceptance_items"][0]["scenario"]["assertions"] = [
+        expected["acceptance_items"][0]["scenario"]["assertions"][0]
+    ]
+    assert result.structured_response == expected
+    assert calls == 2
+    assert original == preserved

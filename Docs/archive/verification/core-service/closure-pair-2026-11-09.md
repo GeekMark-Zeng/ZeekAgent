@@ -120,3 +120,21 @@ Ruff 和八个修改模块的 Mypy 通过。未跑全仓库套件：本轮集中
 [运行指标](closure-pair-2026-11-09-assets/diagnostic-standard-v3/metrics.json)、[门禁摘要](closure-pair-2026-11-09-assets/diagnostic-standard-v3/summary.json)、[原检查](closure-pair-2026-11-09-assets/diagnostic-standard-v3/quality.json)、[聚焦时序复查](closure-pair-2026-11-09-assets/diagnostic-standard-v3-followup/initial-checks.json)、[筛选定向复查](closure-pair-2026-11-09-assets/diagnostic-standard-v3-followup/quality.json)、[实际启动检查](closure-pair-2026-11-09-assets/diagnostic-standard-v3/documented-startup.json)。
 
 本批受影响回归共 33 项通过，五个生产模块严格 Mypy 与 Ruff 通过；重建随包服务后六项启动、健康与退出检查通过。测试首次使用公共临时目录遇到权限错误，改用任务自己的 `.dev` 测试目录，没有更改系统目录权限。未运行全仓库套件，集中验证了完整收集、部分独立观察、未决要求、epoch／归属及原生副作用保护；产品自带测试另为 7/7。之后冻结本批构建，重新使用空目录进行 Goal → 普通的串行配对。
+
+## 第二个 Goal 诊断：组合格式错误与一次异常长输出
+
+构建 `e5fb3db` / 随包摘要 `77bef39eb0710aad56eb7a2a09aa9dbae2bcbbd0637c2d6aa6fa9129a9a666f4`，目录 `C:/Repos/ZeekTest/stock-closure-20261109/h72c/project`，Run `run_3f7e20af6d774e66bf095bd3e86a9d6c`。同一句正文、无中途引导。第一份报告被接收，第二份在引用校验中失败，最终仍为 Run succeeded、Development paused。
+
+活动 38 分 0.391 秒，净时间上界估算 23 分 30.415 秒；一次模型调用无首输出计时。模型调用 55 次，工具 60 成功 / 13 失败，另有 1 次未进入执行的无效工具参数；含拒参的成功率为 60/74，即 81.08%。任务 Token 3,460,452，标题 368，合计 **3,460,820**。五份诊断合计 Token **22,487,205**，均保留为诊断而非最终模式排名。
+
+一次 `run_browser` 参数生成持续 917.750 秒，首输出在 31.984 秒，服务商用量为输入 58,374、输出 128,000、总计 186,374 Token。已有应用记录中的无效参数为 252,532 字符，仅 51 个空白字符；按 64 字符对齐分块，最常见片段出现 3,880 次，约占 98%。因此这次不能描述为“只是等待”或“重复空白”；应用拒绝了无效 JSON，未执行它，后续自行恢复。冻结配置仍为 structured_output=false、max_output_tokens=128000。未新增 API 全文记录，保留的只是[聚合异常统计](closure-pair-2026-11-09-assets/diagnostic-goal-v2/output-anomaly.json)，不足以独立区分服务商生成与 SDK 聚合中的重复来源。净时间算法没有扣除首输出后的生成或停顿，因此此异常仍包含在原始时间和 Token 中，不从主指标里删除。
+
+引用失败的具体组合为：首稿七个条目省略 dependency_paths；同稿还有内联命令缺少测试路径，以及断言引用不在条目索引中的错误。首次整份格式重试填上路径，却把不存在的 ID 加进索引；下一次局部补丁用尽机会后，未知 ID 才被可用性检查拒绝。真实数据库里没有相近 ID，不能按拼写猜测回执。另一个实现细节是：断言子字段未通过时，Pydantic 不会继续执行该项父级范围校验，同项的其他无效引用因此被遮蔽。
+
+修复前回归确认该组合不能直接进入一次局部补丁。现在缺省逐项依赖保守继承报告原有的完整非空依赖范围，显式空值或未声明范围不补全；局部守卫同时收集被子字段错误遮蔽的超范围引用。原事实和有效引用不改写，所有引用仍受原归属与执行门禁核对，不新增重试。50 项关联回归通过，两模块严格 Mypy、Ruff 通过。在内存中重放原首稿，七个依赖范围可确定性补全，12 个错误位置可一次列出；保守移除时原七项要求全部保留，原 passed 降为 blocked，未知 ID 被去除。这只证明修正路径可用，不能追认历史验收通过。
+
+外部现场检查 27 项中 25 项通过：正常销售、退货、金额、异常 JSON、身份关系、实际下载回导、手机和键盘路径均通过。首页“导入备份”按钮没有事件处理，页脚同类入口可用，这是实际产品缺陷；损坏存储没有直接 UI 恢复入口，但 README 明确给出的手动保留原值、移除测试键、刷新后确认导入流程另经复核通过，作为恢复易用性限制保留。原五项 Node 测试通过；桌面、手机原图已查看，源文件摘要不变。
+
+[指标](closure-pair-2026-11-09-assets/diagnostic-goal-v2/metrics.json)、[门禁摘要](closure-pair-2026-11-09-assets/diagnostic-goal-v2/summary.json)、[现场检查](closure-pair-2026-11-09-assets/diagnostic-goal-v2/quality.json)、[文档恢复路径复核](closure-pair-2026-11-09-assets/diagnostic-goal-v2-followup/quality.json)、[真实客户端最终状态](closure-pair-2026-11-09-assets/diagnostic-goal-v2/client-final.png)。普通目录 j94a 尚未执行，接下来在本批修复后重新冻结构建，以 j94a 和新的空 Goal 目录完成同构建配对。
+
+本批随包服务重建及六项服务测试通过。后续普通目录为 j94a，Goal 目录为 k08b；初始配置均为相同 SHA-256 `da214345d68e46207d0ed22704c6959f5bdf531b7b48d71a73d99322b5d9e3cb`。不运行全仓库套件，报告规范化的 50 项定向回归和实际失败报告内存重放已覆盖本批变更；不会将历史失败样本改标为成功。

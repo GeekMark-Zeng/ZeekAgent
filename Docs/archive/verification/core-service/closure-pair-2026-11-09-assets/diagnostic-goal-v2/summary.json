@@ -1,0 +1,213 @@
+{
+  "mode": "goal",
+  "run_id": "run_3f7e20af6d774e66bf095bd3e86a9d6c",
+  "session_id": "session_bb72ca9de99e4f6db907fcbf308b9dda",
+  "status": "succeeded",
+  "development_id": "development_aec688974bd04aa29d7bcec6f95a3dc1",
+  "development_status": "paused",
+  "created_at": "2026-11-09T17:46:35.282986Z",
+  "updated_at": "2026-11-09T18:24:36.931961Z",
+  "source": "C:\\Repos\\ZeekTest\\stock-closure-20261109\\h72c\\project",
+  "frozen_build_commit": "e5fb3db",
+  "frozen_sidecar_source_hash": "77bef39eb0710aad56eb7a2a09aa9dbae2bcbbd0637c2d6aa6fa9129a9a666f4",
+  "profile": {
+    "name": "gpt-6-luna",
+    "context_window_tokens": 1050000,
+    "max_output_tokens": 128000,
+    "vision": true,
+    "tool_calling": true,
+    "structured_output": false,
+    "reasoning": true,
+    "reasoning_effort": "medium",
+    "reasoning_effort_levels": [
+      "none",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "image_media_types": [],
+    "capability_source": "declared"
+  },
+  "memory": {
+    "embedding_provider_ref": null,
+    "automatic_extraction": false,
+    "extraction_model_ref": null,
+    "top_k": 5,
+    "retrieval_enabled": false
+  },
+  "permission_level": "workspace_full",
+  "verification_policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "goal",
+    "revision": 1
+  },
+  "execution_mode": "trusted_local",
+  "reports": [
+    {
+      "iteration": 0,
+      "status": "failed",
+      "route": {
+        "executor": "configured",
+        "reasons": [
+          "project_checks"
+        ],
+        "snapshot_digest": "sha256:679ce61ce79d5e472593053ef5efe6a7496dbbc6ad67cf5196f2c625221058c3"
+      },
+      "policy": {
+        "format": "zeek.verification-policy/1",
+        "strategy": "goal",
+        "revision": 1,
+        "admissions_used": 2
+      },
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "summary": "Work is saved, but VerificationReport receipt citations remained unsupported (unavailable or unowned references, or failed evidence for a pass) after two report-only retries. Its outcome is unverified.\nMissing behavior coverage: External input preserves numeric and other primitive types. Exercise wrong types and boundary values: Required behavior coverage was not supplied. Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identif: Required behavior coverage was not supplied. Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling re: Required behavior coverage was not supplied. Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Required behavior coverage was not supplied. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Required behavior coverage was not supplied. Independently derive a high-risk combination from the public requirements and data contract before r: Required behavior coverage was not supplied.",
+          "coverage": [
+            {
+              "coverage_id": "input_types",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "entity_identity",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "relationship_integrity",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "accepted_transition",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "failure_recovery",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "independent_composition",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": null,
+              "status": "blocked"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "lifecycle": [
+    {
+      "at": "2026-11-09T17:46:36.554242+00:00",
+      "status": "running"
+    },
+    {
+      "at": "2026-11-09T18:24:36.933963+00:00",
+      "status": "succeeded"
+    }
+  ],
+  "report_calls": [
+    {
+      "name": "VerificationReport",
+      "attempt_id": "attempt_2788c268b3ba417a85a03471c37a833a",
+      "usage": {
+        "input_tokens": 114813,
+        "output_tokens": 7262,
+        "total_tokens": 122075,
+        "cost_amount": null,
+        "currency": null,
+        "estimated": false,
+        "source": "provider"
+      }
+    },
+    {
+      "name": "VerificationReport",
+      "attempt_id": "attempt_843763ee8df742fcbfe257c63367a4a6",
+      "usage": {
+        "input_tokens": 93124,
+        "output_tokens": 7117,
+        "total_tokens": 100241,
+        "cost_amount": null,
+        "currency": null,
+        "estimated": false,
+        "source": "provider"
+      }
+    },
+    {
+      "name": "VerificationReport",
+      "attempt_id": "attempt_0af0a8fe208b4b7a9f88221bec0aff5d",
+      "usage": {
+        "input_tokens": 57899,
+        "output_tokens": 5156,
+        "total_tokens": 63055,
+        "cost_amount": null,
+        "currency": null,
+        "estimated": false,
+        "source": "provider"
+      }
+    },
+    {
+      "name": "VerificationReport",
+      "attempt_id": "attempt_3401d3fb79f441459dca257ddcd32bc0",
+      "usage": {
+        "input_tokens": 67247,
+        "output_tokens": 5895,
+        "total_tokens": 73142,
+        "cost_amount": null,
+        "currency": null,
+        "estimated": false,
+        "source": "provider"
+      }
+    },
+    {
+      "name": "AssertionCitationPatch",
+      "attempt_id": "attempt_473c2108cdcd4e6290fde6134e78d58a",
+      "usage": {
+        "input_tokens": 58600,
+        "output_tokens": 1330,
+        "total_tokens": 59930,
+        "cost_amount": null,
+        "currency": null,
+        "estimated": false,
+        "source": "provider"
+      }
+    }
+  ],
+  "prompt_hashes": [
+    "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8"
+  ],
+  "user_messages": 1,
+  "title_usage": [
+    {
+      "input_tokens": 310,
+      "output_tokens": 58,
+      "total_tokens": 368,
+      "cost_amount": null,
+      "currency": null,
+      "estimated": false,
+      "source": "provider"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "agent_task_299367901b004c329b553f8fae65aaa6",
+      "status": "succeeded",
+      "epoch": 1,
+      "purpose": "verification",
+      "managed_by": "verification",
+      "report_status": "blocked"
+    },
+    {
+      "id": "agent_task_d1f67bece48847c78389d4f10581ae05",
+      "status": "failed",
+      "epoch": 1,
+      "purpose": "verification",
+      "managed_by": "verification",
+      "report_status": null
+    }
+  ]
+}

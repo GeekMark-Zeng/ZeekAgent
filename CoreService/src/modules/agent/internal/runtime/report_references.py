@@ -39,6 +39,14 @@ def complete_verification_references(candidate: Any) -> Any:
         observed = scenario.get("observed") if isinstance(scenario, dict) else None
         if (
             isinstance(item, dict)
+            and "dependency_paths" not in item
+            and candidate["dependency_paths"]
+        ):
+            # The report already declared these dependencies. Inheriting the entire
+            # scope is conservative for invalidation; it adds no receipt or observation.
+            item = {**item, "dependency_paths": list(candidate["dependency_paths"])}
+        if (
+            isinstance(item, dict)
             and "evidence" not in item
             and isinstance(observed, str)
             and observed.strip()

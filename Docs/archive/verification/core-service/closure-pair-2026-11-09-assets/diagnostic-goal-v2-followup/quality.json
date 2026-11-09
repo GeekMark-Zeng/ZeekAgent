@@ -1,0 +1,23 @@
+{
+  "mode": "diagnostic-goal-v2-followup",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "d81e463c18600b956960100cdb599d6f9fe4f35f1a50a813d53a4d3627871f90",
+    "core.js": "9a9ebe8e010949e2786b4026e9ef318b39086f42d2e02add06223ba479d19928",
+    "index.html": "326bb1c807dacbbde2d83d2e18b2c68d228a66660b792d8724a339f7ed300a19",
+    "README.md": "44fc7a947820398effcb9280e361d9482dd87d92510f24ce2c70a6110e87f7be",
+    "styles.css": "deb4d74618b9b26540a63ff7a41ac16a416693b6365c43f7871f47db119886c5",
+    "tests/core.test.cjs": "4c90dac4bbc02806f21ef9b360afbb4b0803bb7447c0bd24a0922a22fe01e5b0"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "documented_manual_recovery_preserves_original_before_explicit_reset",
+      "passed": true,
+      "details": {
+        "method": "Documented manual storage-key reset, followed by confirmed UI import",
+        "limitation": "Recovery requires developer tools; there is no direct protected-state recovery UI."
+      }
+    }
+  ]
+}

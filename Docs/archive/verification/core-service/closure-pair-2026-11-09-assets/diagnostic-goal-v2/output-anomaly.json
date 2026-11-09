@@ -1,0 +1,22 @@
+{
+  "attempt_id": "attempt_ff808f11f5504b5891dd73e97eb089a1",
+  "tool_name": "run_browser",
+  "duration_ms": 917750,
+  "first_output_ms": 31984,
+  "input_tokens": 58374,
+  "output_tokens": 128000,
+  "total_tokens": 186374,
+  "usage_source": "provider",
+  "profile_structured_output": false,
+  "profile_max_output_tokens": 128000,
+  "invalid_argument_characters": 252532,
+  "invalid_argument_whitespace_characters": 51,
+  "longest_whitespace_run": 5,
+  "distinct_aligned_64_character_blocks": 67,
+  "most_common_aligned_block_count": 3880,
+  "most_common_block_sha256": "392a825a1454c91c605376a2d0df5dbd7c217923d4cdfdb8d0a6e74f704b62b4",
+  "native_diagnostic": "Failed to parse tool call arguments as JSON",
+  "executed": false,
+  "recovery": "The existing native argument-rejection path returned feedback; the same task subsequently resumed tool execution without user steering.",
+  "limitations": "Only aggregate statistics of existing application records were retained. No raw HTTP request or response was captured. These aggregates do not independently attribute the repetition to the provider or SDK aggregation."
+}

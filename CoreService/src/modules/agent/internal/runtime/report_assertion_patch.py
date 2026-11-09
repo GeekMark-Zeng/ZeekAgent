@@ -68,6 +68,21 @@ class ReportAssertionGuard:
             ):
                 return False
             sites.add((loc[1], loc[4]))
+        # A malformed child field can prevent Pydantic from running the parent scope
+        # validator. Include those independently invalid sites in the same bounded patch.
+        for item_index, item in enumerate(candidate.get("acceptance_items", [])):
+            if not isinstance(item, dict) or not isinstance(item.get("scenario"), dict):
+                continue
+            references = item["scenario"].get("assertions", [])
+            if not isinstance(references, list) or not isinstance(item.get("process_ids"), list):
+                continue
+            for index, reference in enumerate(references):
+                if (
+                    isinstance(reference, dict)
+                    and isinstance(reference.get("process_id"), str)
+                    and reference["process_id"] not in item["process_ids"]
+                ):
+                    sites.add((item_index, index))
         if not sites or len(sites) > 128:
             return False
         self.original = deepcopy(candidate)
