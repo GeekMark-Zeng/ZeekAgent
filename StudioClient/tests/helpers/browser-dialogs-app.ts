@@ -45,6 +45,7 @@ void app
         body:
           '<button id="remove" onclick="window.removed=confirm(\'Delete?\')">Delete</button>' +
           '<input id="restore" type="file" hidden onchange="window.uploadDone=this.files[0].text().then(t=>window.uploaded=JSON.parse(t))">' +
+          '<input id="other" type="file" hidden><input id="visible" type="file">' +
           '<button id="choose" onclick="restore.click()">Choose file</button>',
       }),
     );
@@ -112,6 +113,37 @@ void app
     ]);
     const fileChooserListenersRestored =
       page.listenerCount("filechooser") === 0;
+    const orphanUpload = await run([
+      {
+        tool: "browser_upload",
+        arguments: { target: "#restore", download_step: 0 },
+      },
+    ]);
+    const mismatchedUpload = await run([
+      { tool: "browser_click", arguments: { target: "#choose" } },
+      {
+        tool: "browser_upload",
+        arguments: { target: "#other", download_step: 0 },
+      },
+    ]);
+    const scriptedUpload = await run([
+      {
+        tool: "browser_evaluate",
+        arguments: {
+          function: "() => document.querySelector('#restore').click()",
+        },
+      },
+      {
+        tool: "browser_upload",
+        arguments: { target: "#restore", download_step: 0 },
+      },
+    ]);
+    const visibleUpload = await run([
+      {
+        tool: "browser_upload",
+        arguments: { target: "#visible", download_step: 0 },
+      },
+    ]);
     let opened!: () => void;
     const opening = new Promise<void>((resolve) => {
       opened = resolve;
@@ -145,6 +177,10 @@ void app
         fileSelection,
         fileChooserKeptWindowEnabled,
         fileChooserListenersRestored,
+        orphanUpload,
+        mismatchedUpload,
+        scriptedUpload,
+        visibleUpload,
       }),
     );
     view.webContents.close({ waitForBeforeUnload: false });

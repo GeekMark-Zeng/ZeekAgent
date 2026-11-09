@@ -1,0 +1,139 @@
+{
+  "mode": "standard",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "0510254dacce86a9ba0d912b4afd185a73089619e7ccd3821cff488bbb78f154",
+    "index.html": "127d53ee69e64b75dedddc4c3e5dc08dda540741188555775a1e97fe9bc58fe9",
+    "README.md": "ad60d666d1f2755f6f59e83fbdebf2c8e67977c0e06ddaa7b55fad7e25833ca6",
+    "styles.css": "60f11e80fe301011a088ea72c3888f7a3e8b5aba108c583e2405501a66d6589c",
+    "tests/app.test.cjs": "0b82f3f84cc2150426bc1a567ef5e2fe7d3fe4359561e62aee65d6e6d116a08f"
+  },
+  "sources_unchanged": true,
+  "metadata": {
+    "hidden_input_fixture_uploads": 23,
+    "import_note": "Hidden-input fixture uploads never establish a usable import UI; its entry is checked separately."
+  },
+  "results": [
+    {
+      "name": "product_create_edit",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_orders_and_inventory",
+      "passed": true
+    },
+    {
+      "name": "partial_return_and_net_statistics",
+      "passed": true
+    },
+    {
+      "name": "oversell_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "over_return_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "historical_products_cannot_be_removed",
+      "passed": true
+    },
+    {
+      "name": "user_visible_import_entry",
+      "passed": false,
+      "error": "No visible button can open the hidden import input."
+    },
+    {
+      "name": "search_category_and_navigation",
+      "passed": true
+    },
+    {
+      "name": "all_exposed_stock_order_and_date_filters",
+      "passed": true
+    },
+    {
+      "name": "stock_adjustment_and_movement_filters",
+      "passed": true
+    },
+    {
+      "name": "reload_keeps_ids_quantities_and_money",
+      "passed": true
+    },
+    {
+      "name": "actual_json_download_cancel_and_data_roundtrip",
+      "passed": true,
+      "details": {
+        "bytes": 2763,
+        "sha256": "4e44d51eb223e2e80f368bdadd0fb6a2cae1eb261181444be3c4b906eb5a975f"
+      }
+    },
+    {
+      "name": "typed_import_preserves_original",
+      "passed": true
+    },
+    {
+      "name": "duplicate_line_identity_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "duplicate_entity_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "dangling_relation_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "accepted_minimum_price_then_sale_return_reload",
+      "passed": true,
+      "details": {
+        "boundary": "The product declares a minimum sale price of one cent; zero cost is accepted."
+      }
+    },
+    {
+      "name": "distinct_composite_identifiers_preserve_next_return",
+      "passed": true
+    },
+    {
+      "name": "local_calendar_boundary_statistics",
+      "passed": true
+    },
+    {
+      "name": "write_failure_retry_and_reload",
+      "passed": true
+    },
+    {
+      "name": "mobile_sale_return_and_layout",
+      "passed": true
+    },
+    {
+      "name": "keyboard_import_reachability_and_focus",
+      "passed": false,
+      "error": "No visible import entry exists."
+    },
+    {
+      "name": "text_input_is_not_html",
+      "passed": true
+    },
+    {
+      "name": "untrusted_import_date_is_rejected",
+      "passed": true
+    },
+    {
+      "name": "corrupt_read_blocks_mutation_without_overwrite",
+      "passed": true
+    },
+    {
+      "name": "valid_backup_recovers_protected_storage",
+      "passed": true
+    },
+    {
+      "name": "documented_offline_file_entry",
+      "passed": true
+    },
+    {
+      "name": "no_uncaught_page_error",
+      "passed": true
+    }
+  ]
+}

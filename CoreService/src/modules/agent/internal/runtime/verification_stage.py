@@ -105,6 +105,7 @@ class VerificationStage:
             primary_review_history,
         )
         from zeekagent.modules.agent.internal.runtime.primary_verification import (
+            PrimaryEvidenceDecision,
             primary_evidence,
         )
         from zeekagent.modules.agent.internal.runtime.verification_context import (
@@ -131,7 +132,7 @@ class VerificationStage:
             ),
             None,
         )
-        evidence, reasons = (
+        decision = (
             await primary_evidence(
                 self.parent,
                 {"messages": messages, "intent": state["intent"]},
@@ -143,14 +144,18 @@ class VerificationStage:
                 submission_envelope=collected.envelope if collected else None,
             )
             if automatic
-            else (None, ["project_independent_checks"])
+            else PrimaryEvidenceDecision(reasons=["project_independent_checks"])
         )
-        if (
-            evidence is None
-            and automatic
-            and self.settings.max_repairs
-            and self.collect_callback is not None
-        ):
+        evidence, reasons = decision.evidence, decision.reasons
+        gate_recovery_rounds = 0
+        for collection_round in range(2):
+            if (
+                evidence is not None
+                or not automatic
+                or not self.settings.max_repairs
+                or self.collect_callback is None
+            ):
+                break
             # A fresh partial submission is not a complete delivery report. Only the
             # full evidence gate can make another collection unnecessary.
             with primary_finalization_scope():
@@ -159,7 +164,7 @@ class VerificationStage:
             snapshot = await self.capture()
             changed, before, after = await self.snapshots.difference(state["baseline"], snapshot)
             changed = await self.task_changes(changed)
-            evidence, reasons = (
+            decision = (
                 await primary_evidence(
                     self.parent,
                     {"messages": messages, "intent": state["intent"]},
@@ -171,14 +176,47 @@ class VerificationStage:
                     submission_envelope=collected.envelope,
                 )
                 if collected.envelope is not None
-                else (None, ["main_report_incomplete"])
+                else PrimaryEvidenceDecision(reasons=["main_report_incomplete"])
             )
+            evidence, reasons = decision.evidence, decision.reasons
+            if decision.rejected_report is None or collection_round:
+                break
+            # The admission gate can discover citation/coverage gaps after the main
+            # model handed off. Feed that actual current judgment back once, through
+            # the same repair authority, instead of pausing on a generic reason code.
+            # Independent admission limits and all snapshot/permission gates remain.
+            current_reports = {
+                **state["reports"],
+                **{
+                    check["name"]: {
+                        "name": check["name"],
+                        "report": decision.rejected_report.model_dump(mode="json"),
+                        "snapshot": snapshot,
+                        "verification_executor": "main",
+                        "check_digest": content_digest(check),
+                    }
+                    for check in state["checks"]
+                },
+            }
+            gate_recovery_rounds += 1
+            state = {
+                **state,
+                "reports": current_reports,
+                "snapshot": snapshot,
+                "changed_paths": changed,
+                "messages": messages,
+                "repairs": state["repairs"] + 1,
+                "main_finalization": True,
+            }
+            with primary_finalization_scope():
+                messages = await self.repair(state)
         if collected is not None and collected.envelope is None:
             reasons = ["main_report_incomplete"]
         self.verification_route = {
             "executor": "main",
             "reasons": reasons or ["review_limit_main_closure"],
             "snapshot_digest": snapshot["digest"],
+            "gate_recovery_rounds": gate_recovery_rounds,
             **(
                 {
                     "submission_source": "service_collection",
@@ -192,6 +230,9 @@ class VerificationStage:
         for check in state["checks"]:
             previous = state["reports"].get(check["name"], {})
             unresolved = previous.get("report", {})
+            if decision.rejected_report is not None:
+                unresolved = decision.rejected_report.model_dump(mode="json")
+                previous = {**previous, "snapshot": snapshot}
             closure_reason = (
                 "Main verification could not close all requirements: "
                 + ", ".join(reasons)
@@ -861,9 +902,10 @@ class VerificationStage:
                 primary_evidence,
             )
 
-            evidence, reasons = await primary_evidence(
+            decision = await primary_evidence(
                 self.parent, state, snapshot, changed, (before, after)
             )
+            evidence, reasons = decision.evidence, decision.reasons
             self.verification_route = {
                 "executor": "independent" if evidence is None else "main",
                 "reasons": reasons or ["supported_bounded_change"],

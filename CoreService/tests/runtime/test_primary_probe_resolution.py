@@ -164,7 +164,7 @@ async def test_current_primary_evidence_can_close_a_previously_independently_rev
     _, before, after = await PipelineSnapshots(parent).difference(snapshot, snapshot)
     intent = decision("question")
     intent.pop("task_constraint", None)
-    evidence, reasons = await primary_evidence(
+    admission = await primary_evidence(
         parent,
         {"messages": messages, "intent": intent},
         snapshot,
@@ -174,6 +174,7 @@ async def test_current_primary_evidence_can_close_a_previously_independently_rev
         prior_reports=history,
         submission_envelope=envelope,
     )
+    evidence, reasons = admission.evidence, admission.reasons
     if nonlocal_effect:
         assert evidence is None
         assert "nonlocal_execution_effects" in reasons

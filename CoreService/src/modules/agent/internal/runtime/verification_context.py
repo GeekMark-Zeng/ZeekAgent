@@ -14,6 +14,13 @@ _reserved_checks: ContextVar[frozenset[str]] = ContextVar(
 primary_finalization: ContextVar[bool] = ContextVar(
     "primary_verification_finalization", default=False
 )
+_repair_checks: ContextVar[tuple[Mapping[str, Any], ...]] = ContextVar(
+    "verification_repair_definitions", default=()
+)
+
+
+def active_repair_checks() -> tuple[Mapping[str, Any], ...]:
+    return _repair_checks.get()
 
 
 @contextmanager
@@ -33,10 +40,12 @@ def verification_repair_scope(checks: Sequence[Mapping[str, Any]]) -> Iterator[N
         if item.get("enabled", True) and str(item.get("instructions", "")).strip()
     )
     token = _reserved_checks.set(identifiers)
+    definitions = _repair_checks.set(tuple(checks))
     try:
         yield
     finally:
         _reserved_checks.reset(token)
+        _repair_checks.reset(definitions)
 
 
 def ensure_verification_dispatch_allowed(

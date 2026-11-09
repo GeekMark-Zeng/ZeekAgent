@@ -2,6 +2,7 @@
 const { perform, snapshot, validateScripts } = require("./actions.cjs");
 const { observe, readDocumentFocus } = require("./observations.cjs");
 const { controlDialogs } = require("./dialogs.cjs");
+const { controlFileSelection } = require("./file-selection.cjs");
 
 exports.runScenario = async function runScenario({
   page,
@@ -14,10 +15,7 @@ exports.runScenario = async function runScenario({
 }) {
   const observations = observe(page, output);
   const dialogs = controlDialogs(page);
-  // Intercept only this automated page's picker. The scoped upload action remains
-  // the sole source of selected files; ordinary user browser tabs keep native pickers.
-  const fileChooser = () => {};
-  page.on("filechooser", fileChooser);
+  const fileSelection = controlFileSelection(page);
   page.setDefaultTimeout(5000);
   page.setDefaultNavigationTimeout(15000);
   const fixedEntry =
@@ -41,6 +39,7 @@ exports.runScenario = async function runScenario({
       let step;
       try {
         if (index === 0) await validateScripts(page, scenario.calls);
+        fileSelection.begin(call.tool);
         const result = await perform(
           page,
           call.tool,
@@ -55,6 +54,7 @@ exports.runScenario = async function runScenario({
           dialogs,
           download,
           upload,
+          fileSelection,
         );
         await dialogs.settle(index === calls.length - 1);
         if (observations.error) throw new Error(observations.error);
@@ -92,7 +92,7 @@ exports.runScenario = async function runScenario({
     }
     return steps;
   } finally {
-    page.off("filechooser", fileChooser);
+    fileSelection.dispose();
     await dialogs.dispose();
   }
 };

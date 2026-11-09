@@ -1,6 +1,7 @@
 """Validate primary-agent evidence with the same immutable receipt and scope rules."""
 
 import json
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from langchain_core.messages import ToolMessage
@@ -9,9 +10,12 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.serialization import content_digest
-from zeekagent.domain.verification import VerificationCheck
+from zeekagent.domain.verification import VerificationCheck, VerificationReport
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.primary_requirements import (
+    missing_primary_requirements,
+)
 from zeekagent.modules.agent.internal.runtime.primary_review_history import has_reviewed_outcome
 from zeekagent.modules.agent.internal.runtime.receipt_inputs import (
     closed_manifest,
@@ -19,6 +23,7 @@ from zeekagent.modules.agent.internal.runtime.receipt_inputs import (
 )
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
+from zeekagent.modules.agent.internal.runtime.verification_context import active_repair_checks
 from zeekagent.modules.agent.internal.runtime.verification_evidence import (
     observed_dependencies,
     validate_receipts,
@@ -32,6 +37,13 @@ from zeekagent.modules.agent.internal.runtime.verification_routes import (
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+
+
+@dataclass
+class PrimaryEvidenceDecision:
+    evidence: dict[str, Any] | None = None
+    reasons: list[str] = field(default_factory=list)
+    rejected_report: VerificationReport | None = None
 
 
 def latest_submission(state: dict[str, Any]) -> dict[str, Any] | None:
@@ -129,6 +141,16 @@ async def precheck_primary_receipts(
                 stage="review",
                 instructions="Check the proposed current process evidence.",
                 requires_process=requires_execution(report.affected_paths),
+                coverage_requirements=list(
+                    {
+                        requirement.id: requirement
+                        for definition in active_repair_checks()
+                        for requirement in VerificationCheck.model_validate(
+                            definition
+                        ).coverage_requirements
+                        if definition.get("required", True) and definition.get("enabled", True)
+                    }.values()
+                ),
             ),
             run_id=parent.run.id,
             generation=parent.run.generation,
@@ -188,10 +210,10 @@ async def primary_evidence(
     reviewed_snapshot: dict[str, Any] | None = None,
     prior_reports: dict[str, Any] | None = None,
     submission_envelope: dict[str, Any] | None = None,
-) -> tuple[dict[str, Any] | None, list[str]]:
+) -> PrimaryEvidenceDecision:
     envelope = submission_envelope if submission_envelope is not None else latest_submission(state)
     if envelope is None:
-        return None, ["no_main_submission"]
+        return PrimaryEvidenceDecision(reasons=["no_main_submission"])
     expected = {
         "run_id": parent.run.id,
         "generation": parent.run.generation,
@@ -200,24 +222,24 @@ async def primary_evidence(
         "acceptance_revision": await acceptance_revision(parent),
     }
     if any(envelope.get(key) != value for key, value in expected.items()):
-        return None, ["submission_scope_changed"]
+        return PrimaryEvidenceDecision(reasons=["submission_scope_changed"])
     observed_risks = observation_risks(
         state.get("messages", []),
         {key: expected[key] for key in ("run_id", "generation", "invocation_id")},
         set(parent.mcp_bindings),
     )
     if "nonlocal_execution_effects" in observed_risks:
-        return None, observed_risks
+        return PrimaryEvidenceDecision(reasons=observed_risks)
     recorded = envelope.get("snapshot")
     if not isinstance(recorded, dict) or any(
         recorded.get(key) != snapshot.get(key)
         for key in ("digest", "capture_config_digest", "input_paths")
     ):
-        return None, ["submission_inputs_changed"]
+        return PrimaryEvidenceDecision(reasons=["submission_inputs_changed"])
     try:
         submission = VerificationSubmission.model_validate(envelope.get("submission"))
     except ValueError:
-        return None, ["invalid_main_submission"]
+        return PrimaryEvidenceDecision(reasons=["invalid_main_submission"])
     before, after = manifests
     intent = IntentDecision.model_validate(state["intent"])
     reasons = independent_reasons(submission, intent, before, after, changed)
@@ -261,26 +283,18 @@ async def primary_evidence(
         if "sensitive_inputs_changed" not in incremental and retained:
             reasons = [reason for reason in reasons if reason != "sensitive_inputs_changed"]
     if reasons:
-        return None, reasons
+        return PrimaryEvidenceDecision(reasons=reasons)
     report = submission.report
     if report is None:
-        return None, ["missing_main_report"]
+        return PrimaryEvidenceDecision(reasons=["missing_main_report"])
     if prior_reports:
-        requirements = {
-            " ".join(item["requirement"].casefold().split())
-            for entry in prior_reports.values()
-            for item in entry.get("report", {}).get("acceptance_items", [])
-        }
-        submitted = {
-            " ".join(item.requirement.casefold().split()) for item in report.acceptance_items
-        }
-        if not requirements <= submitted:
-            return None, ["prior_requirements_missing_from_main_closure"]
+        if missing_primary_requirements(report, prior_reports):
+            return PrimaryEvidenceDecision(reasons=["prior_requirements_missing_from_main_closure"])
     current_paths = {item.path for item in after.files}
     declared = set(report.dependency_paths) | set(report.affected_paths)
     covered = set().union(*(set(item.dependency_paths) for item in report.acceptance_items))
     if not declared <= current_paths or not set(changed) <= covered:
-        return None, ["uncovered_changed_inputs"]
+        return PrimaryEvidenceDecision(reasons=["uncovered_changed_inputs"])
     check = VerificationCheck(
         name="acceptance",
         stage="review",
@@ -308,7 +322,7 @@ async def primary_evidence(
         or candidates[identifier].get("execution_scope") != "readonly_snapshot"
         for identifier in report.process_ids
     ):
-        return None, ["missing_scoped_process_evidence"]
+        return PrimaryEvidenceDecision(reasons=["missing_scoped_process_evidence"])
     report, receipts = await validate_receipts(
         parent.journal.database,
         report,
@@ -325,7 +339,7 @@ async def primary_evidence(
         snapshot_store=parent.mutations.writes.store if parent.mutations else None,
     )
     if report.status != "passed":
-        return None, ["main_receipts_invalid"]
+        return PrimaryEvidenceDecision(reasons=["main_receipts_invalid"], rejected_report=report)
     executed_paths: set[str] = set()
     for candidate in candidates.values():
         paths = candidate.get("input_paths")
@@ -333,19 +347,19 @@ async def primary_evidence(
         if manifest is not None:
             executed_paths.update(item.path for item in manifest.files)
     if check.requires_process and not set(changed) <= executed_paths:
-        return None, ["unexecuted_changed_inputs"]
+        return PrimaryEvidenceDecision(reasons=["unexecuted_changed_inputs"])
     if requires_rendered_evidence(submission, changed) and not has_rendered_evidence(candidates):
-        return None, ["missing_rendered_evidence"]
+        return PrimaryEvidenceDecision(reasons=["missing_rendered_evidence"])
     observed, _ = await observed_dependencies(
         parent.journal.database, parent.run.session_id, parent.observer.invocation_id
     )
     if not observed and not receipts:
-        return None, ["missing_direct_evidence"]
+        return PrimaryEvidenceDecision(reasons=["missing_direct_evidence"])
     if check.requires_process and any(
         not item.process_ids and item.evidence_kind != "inspection"
         for item in report.acceptance_items
     ):
-        return None, ["outcome_without_execution_evidence"]
+        return PrimaryEvidenceDecision(reasons=["outcome_without_execution_evidence"])
     resolved = {}
     if observed_risks:
         from zeekagent.modules.agent.internal.runtime.primary_probe_resolution import (
@@ -362,18 +376,20 @@ async def primary_evidence(
             resolved_process_ids=frozenset(resolved),
         )
         if remaining:
-            return None, remaining
+            return PrimaryEvidenceDecision(reasons=remaining)
     for receipt in receipts:
         if receipt["execution_origin"] == "verification":
             receipt["execution_origin"] = "implementation"
-    return {
-        "name": check.name,
-        "required": True,
-        "report": report.model_dump(mode="json"),
-        "snapshot": snapshot,
-        "configuration_digest": parent.run.config_digest,
-        "invocation_id": parent.observer.invocation_id,
-        "receipts": receipts,
-        "verification_executor": "main",
-        **({"resolved_validation_probes": resolved} if resolved else {}),
-    }, []
+    return PrimaryEvidenceDecision(
+        evidence={
+            "name": check.name,
+            "required": True,
+            "report": report.model_dump(mode="json"),
+            "snapshot": snapshot,
+            "configuration_digest": parent.run.config_digest,
+            "invocation_id": parent.observer.invocation_id,
+            "receipts": receipts,
+            "verification_executor": "main",
+            **({"resolved_validation_probes": resolved} if resolved else {}),
+        }
+    )

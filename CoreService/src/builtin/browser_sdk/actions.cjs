@@ -59,6 +59,7 @@ exports.perform = async function perform(
   dialogs,
   download,
   upload,
+  fileSelection,
 ) {
   const locator = (target) => page.locator(target);
   const button = args.button || "left";
@@ -71,7 +72,7 @@ exports.perform = async function perform(
           "File selection requires the owned Chromium desktop host.",
         );
       value = await upload(
-        (file) => locator(args.target).setInputFiles(file),
+        (file) => fileSelection.select(locator(args.target), file),
         args.download_step,
       );
       break;

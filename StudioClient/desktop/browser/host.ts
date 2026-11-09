@@ -19,6 +19,7 @@ const assets = [
   "electron.cjs",
   "electron-dialogs.cjs",
   "dialogs.cjs",
+  "file-selection.cjs",
 ];
 const shieldUrl =
   "data:text/html,<html style='background:transparent'>" +

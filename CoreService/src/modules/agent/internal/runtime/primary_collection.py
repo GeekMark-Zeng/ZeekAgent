@@ -14,12 +14,13 @@ from langgraph.errors import GraphInterrupt
 from pydantic import JsonValue
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.primary_requirements import primary_requirements
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.tool_middleware import replace_tool_middleware
 from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
@@ -109,13 +110,7 @@ class PrimaryEvidenceCollector:
             receipt_lookup=ReportReceiptQueries(parent.journal.database, parent.run.id).known_ids,
             report_name="PrimaryVerificationReport",
             require_items=True,
-            required_criteria={
-                item.get("criterion_id")
-                or "criterion:" + content_digest(item["requirement"])[7:]: item["requirement"]
-                for entry in state["reports"].values()
-                for item in entry.get("report", {}).get("acceptance_items", [])
-                if item.get("required", True)
-            },
+            required_criteria=primary_requirements(state["reports"]),
         )
         middleware = replace_tool_middleware(self.middleware, tools)
         position = next(
@@ -136,7 +131,11 @@ class PrimaryEvidenceCollector:
             system_prompt="Collect the MAIN agent's final verification report from existing "
             "evidence. This is a required workflow step after ordinary independent reviews, "
             "not a new reviewer or permission to run more checks. Return a VerificationReport "
-            "through the declared schema, even when blocked or failed. Preserve every required "
+            "through the declared schema, even when blocked or failed. Service coverage IDs "
+            "identify the same contract across reviews: emit exactly one item per coverage ID, "
+            "not one for each historical paraphrase. Keep additional product requirements "
+            "without assigning them duplicate coverage IDs. Historical findings remain "
+            "unresolved until current evidence addresses them. Preserve every required "
             "outcome and unresolved defect. Use the current receipts and inspected sources; "
             "read their full evidence when needed. Missing evidence stays blocked. Do not claim "
             "delivery authority. The service records identity and immutable inputs, then runs "

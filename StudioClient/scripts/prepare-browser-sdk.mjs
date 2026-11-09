@@ -41,6 +41,7 @@ export async function prepareBrowserSdk(source, destination, cache) {
     "electron.cjs",
     "electron-dialogs.cjs",
     "dialogs.cjs",
+    "file-selection.cjs",
     "actions.cjs",
     "observations.cjs",
     "preview.cjs",

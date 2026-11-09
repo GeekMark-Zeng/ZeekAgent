@@ -65,6 +65,19 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         result.fileSelection.map((step: { status: string }) => step.status),
         JSON.stringify(result.fileSelection.at(-1)),
       ).toEqual(Array(4).fill("success"));
+      for (const resultName of [
+        "orphanUpload",
+        "mismatchedUpload",
+        "scriptedUpload",
+      ]) {
+        expect(result[resultName].at(-1).status, resultName).toBe("error");
+        expect(result[resultName].at(-1).text).toContain(
+          "visible upload control",
+        );
+      }
+      expect(
+        result.visibleUpload.map((step: { status: string }) => step.status),
+      ).toEqual(["success", "success"]);
     } finally {
       child?.kill();
       await rm(root, { recursive: true, force: true });
