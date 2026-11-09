@@ -507,6 +507,20 @@ class ReportOutputFormat(StructuredOutputFormat):
 
 
 class VerificationOutputFormat(ReportOutputFormat):
+    def retained_outcome(
+        self, validated: BaseModel, anchors: dict[str, Any], attempt: int
+    ) -> BaseModel:
+        if "process_ids" in anchors:
+            # Item references may become valid only after missing evidence is formatted.
+            # Complete the frozen aggregate using the same deterministic normalization;
+            # this must not mistake our index completion for a changed recorded fact.
+            expected = complete_verification_references(
+                {**validated.model_dump(mode="json"), **anchors}
+            )
+            anchors = {**anchors, "process_ids": expected["process_ids"]}
+        # Receipt ownership and snapshot admission still apply to every completed ID.
+        return super().retained_outcome(validated, anchors, attempt)
+
     def validate_report(self, candidate: Any) -> VerificationReport:
         report = VerificationReport.model_validate(complete_verification_references(candidate))
         if self.require_items and report.status != "blocked" and not report.acceptance_items:

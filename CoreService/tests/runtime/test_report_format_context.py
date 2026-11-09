@@ -14,6 +14,58 @@ from zeekagent.modules.agent.internal.runtime.verification_output import (
 )
 
 
+async def test_format_repair_can_complete_receipt_index_without_changing_recorded_failure():
+    original = {
+        "status": "failed",
+        "summary": "A valid decimal price was rejected by the actual page.",
+        "user_answer": "The price validation still needs repair.",
+        "findings": ["The product form rejects 0.29."],
+        "affected_paths": ["app.js"],
+        "dependency_paths": ["app.js"],
+        "process_ids": ["process-tests"],
+        "acceptance_items": [
+            {
+                "requirement": "Accept valid decimal prices",
+                "status": "failed",
+                "dependency_paths": ["app.js"],
+                "process_ids": ["process-browser"],
+            }
+        ],
+    }
+    calls = 0
+    inspected = []
+
+    async def lookup(identifiers, passing=False):
+        inspected.append(identifiers)
+        assert not passing
+        return identifiers & {"process-tests", "process-browser"}
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        value = json.loads(json.dumps(original))
+        if calls > 1:
+            assert {tool["function"]["name"] for tool in actual.tools} <= {"VerificationReport"}
+            value["acceptance_items"][0]["evidence"] = (
+                "The recorded page rejected the submitted price."
+            )
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    request = ModelRequest(
+        model=FakeListChatModel(responses=[], profile={"tool_calling": True}),
+        messages=[HumanMessage(content="Report the observed check without executing it again.")],
+    )
+    result = await VerificationOutputFormat(receipt_lookup=lookup).awrap_model_call(request, handle)
+    expected = json.loads(json.dumps(original))
+    expected["process_ids"].append("process-browser")
+    expected["acceptance_items"][0]["evidence"] = "The recorded page rejected the submitted price."
+    assert result.structured_response == expected
+    assert calls == 2
+    assert inspected == [frozenset({"process-tests", "process-browser"})]
+
+
 @pytest.mark.parametrize("invalid_receipt", [False, True])
 async def test_report_format_repairs_quotes_but_preserves_receipt_attribution(invalid_receipt):
     report = {

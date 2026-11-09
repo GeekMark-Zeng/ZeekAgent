@@ -1,0 +1,42 @@
+{
+  "observed_at": "2026-11-09T03:06:11.230759+00:00",
+  "run_id": "run_66c4ce369f124f2aabdf05194b5db81d",
+  "session_id": "session_d08c9286c39846028a3428e5cebe5846",
+  "status": "waiting_approval",
+  "submitted_at": "2026-11-09T02:29:50.927Z",
+  "frozen_build_commit": "4d40961",
+  "source": "C:/Repos/ZeekTest/stock-coverage-20261109/f29b/project",
+  "approval_id": "approval_5d892ac30929461fac06fae27dbb5d2a",
+  "approval_requested_at": "2026-11-09T02:40:02.561632Z",
+  "approval_scope": "One native local HTTP entry check on 127.0.0.1:8000; no persistent grant.",
+  "attempts_so_far": [
+    {
+      "kind": "graph",
+      "status": "succeeded",
+      "count": 1
+    },
+    {
+      "kind": "model",
+      "status": "succeeded",
+      "count": 32
+    },
+    {
+      "kind": "tool",
+      "status": "cancelled",
+      "count": 1
+    },
+    {
+      "kind": "tool",
+      "status": "failed",
+      "count": 7
+    },
+    {
+      "kind": "tool",
+      "status": "succeeded",
+      "count": 39
+    }
+  ],
+  "title_tokens": 374,
+  "terminal": false,
+  "final_cost_and_quality_comparison": null
+}

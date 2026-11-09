@@ -1,0 +1,28 @@
+{
+  "name": "keyboard_import_entry",
+  "passed": false,
+  "reached": true,
+  "fileChooser": true,
+  "keyUsed": "Enter",
+  "visibleFocus": false,
+  "focusStyle": {
+    "opacity": "0",
+    "outline": "rgb(157, 196, 167) solid 3px",
+    "boxShadow": "none",
+    "parentOutline": "rgb(53, 92, 72) none 3px",
+    "parentShadow": "none",
+    "focusVisible": true
+  },
+  "focusCycle": [
+    {
+      "id": "export-button",
+      "tag": "BUTTON",
+      "text": "↓ 导出 JSON 备份"
+    },
+    {
+      "id": "import-file",
+      "tag": "INPUT",
+      "text": ""
+    }
+  ]
+}

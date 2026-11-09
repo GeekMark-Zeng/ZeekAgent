@@ -1,0 +1,18 @@
+{
+  "browser_cases_passed": 19,
+  "browser_cases_total": 19,
+  "supplemental_keyboard_import_passed": false,
+  "business_tests_passed": 8,
+  "business_tests_total": 8,
+  "source_hashes_unchanged": true,
+  "title_tokens": 376,
+  "total_tokens_including_title": 4695191,
+  "formal_acceptance": "incomplete",
+  "overall_quality": "incomplete_keyboard_focus",
+  "reviewed_screenshots": [
+    "desktop-overview.png",
+    "mobile-inventory.png",
+    "mobile-orders.png",
+    "keyboard-import.png"
+  ]
+}

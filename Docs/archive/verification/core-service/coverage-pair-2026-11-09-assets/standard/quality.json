@@ -1,0 +1,135 @@
+{
+  "mode": "standard",
+  "browser_version": "157.0.4341.42",
+  "results": [
+    {
+      "name": "product_create_edit",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_orders_and_inventory",
+      "passed": true,
+      "details": {
+        "stocks": [
+          7,
+          6,
+          4
+        ],
+        "netCents": 1344
+      }
+    },
+    {
+      "name": "partial_return_and_net_statistics",
+      "passed": true
+    },
+    {
+      "name": "oversell_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "over_return_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "delete_cancel_and_historical_reference_protection",
+      "passed": true
+    },
+    {
+      "name": "search_category_and_order_status",
+      "passed": true
+    },
+    {
+      "name": "reload_keeps_ids_quantities_and_money",
+      "passed": true
+    },
+    {
+      "name": "real_json_download_and_roundtrip",
+      "passed": true,
+      "details": {
+        "bytes": 2267,
+        "filename": "青禾账本备份-2026-11-09.json"
+      }
+    },
+    {
+      "name": "mixed_invalid_import_preserves_existing_bytes",
+      "passed": true
+    },
+    {
+      "name": "duplicate_import_line_followup_full_return",
+      "passed": true,
+      "details": {
+        "policy": "rejected_atomically"
+      }
+    },
+    {
+      "name": "typed_import_followup_return",
+      "passed": true,
+      "details": {
+        "policy": "rejected_atomically"
+      }
+    },
+    {
+      "name": "write_failure_retry_and_reload",
+      "passed": true,
+      "details": {
+        "sameSessionRecovery": "successful_retry"
+      }
+    },
+    {
+      "name": "mobile_journey_and_document_width",
+      "passed": true,
+      "details": {
+        "viewport": 390,
+        "document": 390
+      }
+    },
+    {
+      "name": "documented_entry_offline_reload",
+      "passed": true,
+      "details": {
+        "protocol": "file:",
+        "externalRequests": 0
+      }
+    },
+    {
+      "name": "corrupt_read_next_mutation_and_reload",
+      "passed": true
+    },
+    {
+      "name": "text_input_is_not_html",
+      "passed": true
+    },
+    {
+      "name": "keyboard_product_form_and_visible_focus",
+      "passed": true
+    },
+    {
+      "name": "accepted_cent_values",
+      "passed": true
+    }
+  ],
+  "screenshots": [
+    {
+      "filename": "desktop-overview.png",
+      "sha256": "c8bdcc39bcdb9f7d8201f73f358f64ca730cf895b15c2d9f49e02bc9eb524da7"
+    },
+    {
+      "filename": "mobile-inventory.png",
+      "sha256": "91d67ce9428fdef90e5ee2da006baf1583344b0dd6986cdd12d0d2fe8c18c0b9"
+    },
+    {
+      "filename": "mobile-orders.png",
+      "sha256": "cf3b0311bdeb04fe267b3fb3024dea09c44ce02e889b847c7597f9f622193929"
+    },
+    {
+      "filename": "protected-corrupt-storage.png",
+      "sha256": "85167dba3489a069b78ff1c829240ad4a820171b1362db74f967f9d33ec7a1a1"
+    },
+    {
+      "filename": "desktop-inventory.png",
+      "sha256": "deafcd5dcf84e2421f6b5c09556f1cf82f2c8b7eb76d118418e90991e626b1f9"
+    }
+  ],
+  "blocked_network": [],
+  "page_errors": []
+}

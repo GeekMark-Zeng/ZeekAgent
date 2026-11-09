@@ -1,0 +1,42 @@
+[
+  {
+    "path": "goal/approval.png",
+    "bytes": 164671,
+    "sha256": "8fc07b5bb27d48c1f0b93f9269a7cfe2c9fa88e1c67a423a8760a6c2c696362e"
+  },
+  {
+    "path": "standard/desktop-inventory.png",
+    "bytes": 80496,
+    "sha256": "deafcd5dcf84e2421f6b5c09556f1cf82f2c8b7eb76d118418e90991e626b1f9"
+  },
+  {
+    "path": "standard/desktop-overview.png",
+    "bytes": 108767,
+    "sha256": "c8bdcc39bcdb9f7d8201f73f358f64ca730cf895b15c2d9f49e02bc9eb524da7"
+  },
+  {
+    "path": "standard/keyboard-import.png",
+    "bytes": 158979,
+    "sha256": "308fcf520ff292022d82f9be68ad7883683bb78e537a751b255033b64e8ba549"
+  },
+  {
+    "path": "standard/mobile-inventory.png",
+    "bytes": 61317,
+    "sha256": "91d67ce9428fdef90e5ee2da006baf1583344b0dd6986cdd12d0d2fe8c18c0b9"
+  },
+  {
+    "path": "standard/mobile-orders.png",
+    "bytes": 94357,
+    "sha256": "cf3b0311bdeb04fe267b3fb3024dea09c44ce02e889b847c7597f9f622193929"
+  },
+  {
+    "path": "standard/protected-corrupt-storage.png",
+    "bytes": 112480,
+    "sha256": "85167dba3489a069b78ff1c829240ad4a820171b1362db74f967f9d33ec7a1a1"
+  },
+  {
+    "path": "standard/start.png",
+    "bytes": 119061,
+    "sha256": "3736f44e32bfab5a46c939856d0afb6a26feb67113a9ef085868866a7c3c1524"
+  }
+]

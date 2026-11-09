@@ -318,7 +318,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [上下文压缩重设计验收](verification/core-service/context-compression-2026-10-23.md) | historical | 2026-10-23 | 14251a3b6ced |
 | [验证收敛、阶段上下文与固定案例](verification/core-service/convergence-routing-2026-11-01.md) | historical | 2026-11-01 | 3c3d092e9195 |
 | [阶段交接与对话语言连贯性](verification/core-service/conversation-stages-2026-10-19.md) | historical | 2026-10-19 | fe5fc62ddd7f |
-| [行为覆盖门禁与普通／Goal 再验证](verification/core-service/coverage-pair-2026-11-09.md) | historical | 2026-11-09 | aec80f88a54c |
+| [行为覆盖门禁与普通／Goal 再验证](verification/core-service/coverage-pair-2026-11-09.md) | historical | 2026-11-09 | c5f2cfef1187 |
 | [完整 Agent 内核验证记录](verification/core-service/create-zeek-agent-2026-10-20.md) | historical | 2026-10-21 | aa724a971be1 |
 | [默认 current-7 启动与全量回归](verification/core-service/current7-default-full-regression-2026-10-18.md) | expired | 2026-10-18 | f431753b1058 |
 | [依赖锁定与兼容性验证](verification/core-service/dependency-validation.md) | historical | 2026-10-13 | c5523570bd81 |

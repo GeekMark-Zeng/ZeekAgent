@@ -174,11 +174,15 @@ async def test_prose_report_is_formatted_without_repeating_tools_or_creating_a_s
     transport(execution, respond)
     run = await start(execution, session)
     assert run.status == "succeeded"
-    assert report_calls == 4
+    assert report_calls == 3
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     result = verify.details["reports"]["review"]["report"]
     assert result["status"] == "blocked"
     assert "formatting" in result["summary"]
+    assert verify.details["verification_policy"]["admissions_used"] == 1
+    assert verify.details["verification_selection"]["checks"] == {
+        "review": "unchanged_recovery_evidence"
+    }
     attempts = await ExecutionReads(execution[0].database).page(
         run.id, "attempts", limit=50, cursor=None, snapshot_cursor=None
     )
@@ -206,13 +210,17 @@ async def test_repeated_invalid_reports_block_verification_after_two_formatting_
 
     transport(execution, respond)
     run = await start(execution, session)
-    assert report_calls == 6
+    assert report_calls == 3
     assert run.status == "succeeded"
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     result = verify.details["reports"]["review"]
     assert result["report"]["status"] == "blocked"
     assert "format" in result["report"]["summary"]
     assert result["invocation_id"]
+    assert verify.details["verification_policy"]["admissions_used"] == 1
+    assert verify.details["verification_selection"]["checks"] == {
+        "review": "unchanged_recovery_evidence"
+    }
     attempts = await ExecutionReads(execution[0].database).page(
         run.id, "attempts", limit=50, cursor=None, snapshot_cursor=None
     )
@@ -291,9 +299,13 @@ async def test_hallucinated_execution_tool_during_formatting_is_never_dispatched
     transport(execution, respond)
     run = await start(execution, session)
     assert run.status == "succeeded"
-    assert report_calls == 5
+    assert report_calls == 4
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     assert verify.details["reports"]["review"]["report"]["status"] == "blocked"
+    assert verify.details["verification_policy"]["admissions_used"] == 1
+    assert verify.details["verification_selection"]["checks"] == {
+        "review": "unchanged_recovery_evidence"
+    }
     assert not (tmp_path / "project" / "unexpected.txt").exists()
     attempts = await ExecutionReads(execution[0].database).page(
         run.id, "attempts", limit=50, cursor=None, snapshot_cursor=None
