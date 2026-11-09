@@ -39,6 +39,26 @@ class ReportAssertionGuard:
         sites = set()
         for detail in error.errors():
             loc = detail["loc"]
+            if (
+                len(loc) == 2
+                and loc[0] == "acceptance_items"
+                and isinstance(loc[1], int)
+                and detail["type"] == "value_error"
+                and detail["msg"].endswith(
+                    "Scenario assertions must reference this item's process receipts."
+                )
+            ):
+                item = candidate["acceptance_items"][loc[1]]
+                references = item.get("scenario", {}).get("assertions", [])
+                invalid = {
+                    (loc[1], index)
+                    for index, reference in enumerate(references)
+                    if reference.get("process_id") not in item.get("process_ids", [])
+                }
+                if not invalid:
+                    return False
+                sites.update(invalid)
+                continue
             if not (
                 len(loc) >= 5
                 and loc[0] == "acceptance_items"

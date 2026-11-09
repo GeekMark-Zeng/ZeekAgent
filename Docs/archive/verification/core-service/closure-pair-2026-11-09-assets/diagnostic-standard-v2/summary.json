@@ -1,0 +1,130 @@
+{
+  "mode": "standard",
+  "run_id": "run_4c1c8ab1e2034719a9785d75bfd5afaa",
+  "session_id": "session_49899bf7bd0545d9892cd361d8a63fc8",
+  "status": "succeeded",
+  "development_id": "development_049963258992417c9cfb0095fd26dccd",
+  "development_status": "paused",
+  "created_at": "2026-11-09T15:11:40.310594Z",
+  "updated_at": "2026-11-09T15:29:17.491019Z",
+  "source": "C:\\Repos\\ZeekTest\\stock-closure-20261109\\c26e\\project",
+  "frozen_build_commit": "23f8b04",
+  "frozen_sidecar_source_hash": "9b803966e188dd7adec11d1b0fa16af1aaff655c5e334ff0f6b1aa9f8f61b696",
+  "profile": {
+    "name": "gpt-6-luna",
+    "context_window_tokens": 1050000,
+    "max_output_tokens": 128000,
+    "vision": true,
+    "tool_calling": true,
+    "structured_output": false,
+    "reasoning": true,
+    "reasoning_effort": "medium",
+    "reasoning_effort_levels": [
+      "none",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "image_media_types": [],
+    "capability_source": "declared"
+  },
+  "memory": {
+    "embedding_provider_ref": null,
+    "automatic_extraction": false,
+    "extraction_model_ref": null,
+    "top_k": 5,
+    "retrieval_enabled": false
+  },
+  "permission_level": "workspace_full",
+  "verification_policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "standard",
+    "revision": 1
+  },
+  "execution_mode": "trusted_local",
+  "reports": [
+    {
+      "iteration": 0,
+      "status": "failed",
+      "route": {
+        "executor": "independent",
+        "reasons": [
+          "no_main_submission"
+        ],
+        "snapshot_digest": "sha256:6cfc0e104daeedc646602069e9ab5060e8a13cb41a3607cd2b7ac443eb21402a"
+      },
+      "policy": {
+        "format": "zeek.verification-policy/1",
+        "strategy": "standard",
+        "revision": 1,
+        "admissions_used": 1
+      },
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "summary": "Work is saved, but the VerificationReport format remained invalid after two formatting retries. Its outcome is unverified.\nMissing behavior coverage: External input preserves numeric and other primitive types. Exercise wrong types and boundary values: Required behavior coverage was not supplied. Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identif: Required behavior coverage was not supplied. Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling re: Required behavior coverage was not supplied. Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Required behavior coverage was not supplied. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Required behavior coverage was not supplied.",
+          "coverage": [
+            {
+              "coverage_id": "input_types",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "entity_identity",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "relationship_integrity",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "accepted_transition",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "failure_recovery",
+              "status": "blocked"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "lifecycle": [
+    {
+      "at": "2026-11-09T15:11:41.619427+00:00",
+      "status": "running"
+    },
+    {
+      "at": "2026-11-09T15:29:17.493020+00:00",
+      "status": "succeeded"
+    }
+  ],
+  "prompt_hashes": [
+    "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8"
+  ],
+  "user_messages": 1,
+  "title_usage": [
+    {
+      "input_tokens": 310,
+      "output_tokens": 65,
+      "total_tokens": 375,
+      "cost_amount": null,
+      "currency": null,
+      "estimated": false,
+      "source": "provider"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "agent_task_33a451ca61cf44e18a3d64cb36f68eeb",
+      "status": "failed",
+      "epoch": 1,
+      "purpose": "verification",
+      "managed_by": "verification",
+      "report_status": null
+    }
+  ]
+}

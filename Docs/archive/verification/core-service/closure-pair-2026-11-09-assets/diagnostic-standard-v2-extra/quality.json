@@ -1,0 +1,20 @@
+{
+  "mode": "diagnostic-standard-v2-extra",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "101e8412fb5468810d2bbe3a829bd036ba012ef557d73c4046c5447eab1b008b",
+    "index.html": "a31d751cefb291e45ca907f8d475652c8a7061e93f470ddea472db46c354fd70",
+    "inventory-core.js": "f1edc8803264a4dd476bf7d469662dd0888763055a993cb724ae418c22000eb0",
+    "README.md": "8b022e12d451a67f4cca5cde7e58f35ef324dfd4341ac530e894e3fabac9f807",
+    "styles.css": "b022f232e7909639d1784438affce1a665fb8e3ec221a0bc1013f307dffe4e76",
+    "tests/inventory-core.test.js": "768f57f602d3c75702555cf1cbfec5c788351e598e39e469ef649391f8748a38"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "composite_identifiers_cannot_alias_missing_inventory_relationship",
+      "passed": false,
+      "error": "A missing second sale movement must be rejected without replacing the prior data.\n+ actual - expected\n\n+ '{\"version\":1,\"products\":[{\"id\":\"middle|tail\",\"name\":\"Item 0\",\"sku\":\"CODE-0\",\"category\":\"Audit\",\"cost\":0.05,\"price\":0.29,\"openingStock\":10,\"stock\":9,\"active\":true,\"minStock\":5,\"createdAt\":\"2026-11-09T10:00:00.000Z\"},{\"id\":\"tail\",\"name\":\"Item 1\",\"sku\":\"CODE-1\",\"category\":\"Audit\",\"cost\":0.05,\"price\":0.29,\"openingStock\":10,\"stock\":9,\"active\":true,\"minStock\":5,\"createdAt\":\"2026-11-09T10:00:00.000Z\"}],\"orders\":[{\"id\":\"left\",\"date\":\"2026-11-09T10:00:00.000Z\",\"customer\":\"Customer 0\",\"items\":[{\"productId\":\"middle|tail\",\"quantity\":1,\"returned\":0,\"unitPrice\":0.29}]},{\"id\":\"left|middle\",\"date\":\"2026-11-09T10:00:00.000Z\",\"customer\":\"Customer 1\",\"items\":[{\"productId\":\"tail\",\"quantity\":1,\"returned\":0,\"unitPrice\":0.29}]}],\"movements\":[{\"id\":\"movement\",\"kind\":\"sale\",\"productId\":\"middle|tail\",\"orderId\":\"left\",\"quantity\":1,\"date\":\"2026-11-09T10:00:00.000Z\"}]}'\n- '{\"version\":1,\"products\":[{\"id\":\"middle|tail\",\"name\":\"Item 0\",\"sku\":\"CODE-0\",\"category\":\"Audit\",\"cost\":0.05,\"price\":0.29,\"openingStock\":10,\"stock\":10,\"active\":true,\"minStock\":5,\"createdAt\":\"2026-11-09T10:00:00.000Z\"},{\"id\":\"tail\",\"name\":\"Item 1\",\"sku\":\"CODE-1\",\"category\":\"Audit\",\"cost\":0.05,\"price\":0.29,\"openingStock\":10,\"stock\":10,\"active\":true,\"minStock\":5,\"createdAt\":\"2026-11-09T10:00:00.000Z\"}],\"orders\":[],\"movements\":[]}'\n"
+    }
+  ]
+}

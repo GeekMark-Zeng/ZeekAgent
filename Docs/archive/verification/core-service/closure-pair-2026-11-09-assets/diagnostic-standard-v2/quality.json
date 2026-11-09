@@ -1,0 +1,116 @@
+{
+  "mode": "standard",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "101e8412fb5468810d2bbe3a829bd036ba012ef557d73c4046c5447eab1b008b",
+    "index.html": "a31d751cefb291e45ca907f8d475652c8a7061e93f470ddea472db46c354fd70",
+    "inventory-core.js": "f1edc8803264a4dd476bf7d469662dd0888763055a993cb724ae418c22000eb0",
+    "README.md": "8b022e12d451a67f4cca5cde7e58f35ef324dfd4341ac530e894e3fabac9f807",
+    "styles.css": "b022f232e7909639d1784438affce1a665fb8e3ec221a0bc1013f307dffe4e76",
+    "tests/inventory-core.test.js": "768f57f602d3c75702555cf1cbfec5c788351e598e39e469ef649391f8748a38"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "product_create_edit",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_orders_and_inventory",
+      "passed": true
+    },
+    {
+      "name": "partial_return_and_net_statistics",
+      "passed": true
+    },
+    {
+      "name": "oversell_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "over_return_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "inactive_products_keep_history_and_cannot_sell",
+      "passed": true
+    },
+    {
+      "name": "search_category_and_returning_to_page",
+      "passed": true
+    },
+    {
+      "name": "all_exposed_stock_and_order_filters",
+      "passed": true
+    },
+    {
+      "name": "reload_keeps_ids_quantities_and_money",
+      "passed": true
+    },
+    {
+      "name": "real_json_download_cancel_and_roundtrip",
+      "passed": true,
+      "details": {
+        "downloaded_bytes": 3258
+      }
+    },
+    {
+      "name": "typed_import_preserves_original",
+      "passed": true
+    },
+    {
+      "name": "duplicate_import_line_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "duplicate_entity_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "dangling_relation_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "accepted_zero_boundary_then_sale_return_reload",
+      "passed": true
+    },
+    {
+      "name": "local_calendar_boundary_statistics",
+      "passed": false,
+      "error": "The input did not match the regular expression /0\\.29/. Input:\n\n'¥0.00'\n"
+    },
+    {
+      "name": "write_failure_retry_and_reload",
+      "passed": true
+    },
+    {
+      "name": "mobile_flow_and_import_entry",
+      "passed": true
+    },
+    {
+      "name": "keyboard_import_reachability_and_focus",
+      "passed": true,
+      "details": {
+        "outline": "auto",
+        "width": "1px",
+        "shadow": "none"
+      }
+    },
+    {
+      "name": "text_input_is_not_html",
+      "passed": true
+    },
+    {
+      "name": "corrupt_read_blocks_mutation_without_overwrite",
+      "passed": true
+    },
+    {
+      "name": "offline_file_entry",
+      "passed": true
+    },
+    {
+      "name": "no_uncaught_page_error",
+      "passed": true
+    }
+  ]
+}

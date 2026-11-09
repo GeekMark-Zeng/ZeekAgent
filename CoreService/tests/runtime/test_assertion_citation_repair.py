@@ -116,3 +116,48 @@ async def test_assertion_patch_cannot_rewrite_valid_evidence_or_borrow_receipts(
     with pytest.raises(VerificationReportFailure):
         await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(request(), handle)
     assert calls == 3
+
+
+@pytest.mark.parametrize("status", ["passed", "failed"])
+async def test_mixed_malformed_and_unattributed_assertions_use_one_scoped_patch(status):
+    original = original_report()
+    original["status"] = status
+    original["acceptance_items"][0]["status"] = status
+    if status == "failed":
+        original["findings"] = ["The storage recovery changed committed bytes."]
+    second = copy.deepcopy(original["acceptance_items"][0])
+    second["requirement"] = "A second retained requirement has its own declared receipts."
+    second["process_ids"] = ["process-browser"]
+    second["scenario"]["assertions"][1] = {
+        "process_id": "process-tests", "browser_step": 7
+    }
+    original["acceptance_items"].append(second)
+    preserved = copy.deepcopy(original)
+    calls = 0
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            value = original
+        else:
+            assert [tool["function"]["name"] for tool in actual.tools] == ["AssertionCitationPatch"]
+            value = {
+                "replacements": [
+                    {"item_index": index, "assertion_index": 1, "reference": None}
+                    for index in range(2)
+                ]
+            }
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    result = await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(
+        request(), handle
+    )
+    expected = copy.deepcopy(original)
+    for item in expected["acceptance_items"]:
+        item["scenario"]["assertions"].pop()
+    assert result.structured_response == expected
+    assert original == preserved
+    assert calls == 2
