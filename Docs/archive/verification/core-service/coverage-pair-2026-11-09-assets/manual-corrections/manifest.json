@@ -1,0 +1,196 @@
+{
+  "standard": {
+    "source": "C:\\Repos\\ZeekTest\\stock-coverage-20261109\\a17c\\project",
+    "copy": "C:\\Repos\\ZeekTest\\stock-coverage-20261109\\manual-fixes\\standard",
+    "before": [
+      {
+        "path": "app.js",
+        "bytes": 23361,
+        "sha256": "06ebb9af5859bd7ce729c92c4c422f42ff7ae1eafd8f116ab39840d09c976477"
+      },
+      {
+        "path": "core.js",
+        "bytes": 10415,
+        "sha256": "25fb7c14f9c84b5b2cb368a9ab47fd10a2568d30569976f6a69d0d74352ed456"
+      },
+      {
+        "path": "index.html",
+        "bytes": 13167,
+        "sha256": "27442afe78adb8977e641f1fc7c97b08af2b30a968552e201e6f4b1f4550d596"
+      },
+      {
+        "path": "package.json",
+        "bytes": 223,
+        "sha256": "ae798d752319af275b3dfe287896c59147460b97ee0be9b01bbbb0fe3ebf85c4"
+      },
+      {
+        "path": "README.md",
+        "bytes": 2575,
+        "sha256": "51e8d18ae2af0141c8b272aeb437006c5ed53d991cf944be3dcc238ca7399c0a"
+      },
+      {
+        "path": "styles.css",
+        "bytes": 21196,
+        "sha256": "2c8de25afed47a78cf41499e1d2e9c437bbb16f088565353a4a0e80d575f337b"
+      },
+      {
+        "path": "tests/core.test.js",
+        "bytes": 7421,
+        "sha256": "732f35e0b8c946acb0af9fe4ee5466c2748241d7f8d64ee313791d10619e802f"
+      }
+    ],
+    "after": [
+      {
+        "path": "app.js",
+        "bytes": 23361,
+        "sha256": "06ebb9af5859bd7ce729c92c4c422f42ff7ae1eafd8f116ab39840d09c976477"
+      },
+      {
+        "path": "core.js",
+        "bytes": 10415,
+        "sha256": "25fb7c14f9c84b5b2cb368a9ab47fd10a2568d30569976f6a69d0d74352ed456"
+      },
+      {
+        "path": "index.html",
+        "bytes": 13167,
+        "sha256": "27442afe78adb8977e641f1fc7c97b08af2b30a968552e201e6f4b1f4550d596"
+      },
+      {
+        "path": "package.json",
+        "bytes": 223,
+        "sha256": "ae798d752319af275b3dfe287896c59147460b97ee0be9b01bbbb0fe3ebf85c4"
+      },
+      {
+        "path": "README.md",
+        "bytes": 2575,
+        "sha256": "51e8d18ae2af0141c8b272aeb437006c5ed53d991cf944be3dcc238ca7399c0a"
+      },
+      {
+        "path": "styles.css",
+        "bytes": 21291,
+        "sha256": "1e6d4bfbc6321c5f6a10b038096d3413d7d5ee45c480536a2a4f3c027c79489c"
+      },
+      {
+        "path": "tests/core.test.js",
+        "bytes": 7421,
+        "sha256": "732f35e0b8c946acb0af9fe4ee5466c2748241d7f8d64ee313791d10619e802f"
+      }
+    ],
+    "changes": [
+      {
+        "path": "styles.css",
+        "unified_diff_lines": [
+          "--- original/styles.css",
+          "+++ corrected/styles.css",
+          "@@ -5,0 +6,5 @@",
+          "+",
+          "+.import-label:focus-within {",
+          "+  outline: 3px solid #9dc4a7;",
+          "+  outline-offset: 2px;",
+          "+}"
+        ]
+      }
+    ]
+  },
+  "goal": {
+    "source": "C:\\Repos\\ZeekTest\\stock-coverage-20261109\\f29b\\project",
+    "copy": "C:\\Repos\\ZeekTest\\stock-coverage-20261109\\manual-fixes\\goal",
+    "before": [
+      {
+        "path": "app.js",
+        "bytes": 13293,
+        "sha256": "a109bb40dc699c7326c725211145ef6fcb8c692a9cb9ebb2de23ede2b3ac735a"
+      },
+      {
+        "path": "index.html",
+        "bytes": 10019,
+        "sha256": "c0d6642a9a30086b7d290b88e9e0ed6a207a635308dd34d7827a8e75e455105e"
+      },
+      {
+        "path": "README.md",
+        "bytes": 3282,
+        "sha256": "6ed051894e1e854944e1807520936675b75f2f45c8f479d70bf3b4be51f211d6"
+      },
+      {
+        "path": "store.js",
+        "bytes": 6810,
+        "sha256": "23ed77bb475cd1afa5365f9b7321dc93645ed184c7c3f49d1aa4f3c23fa29ef2"
+      },
+      {
+        "path": "styles.css",
+        "bytes": 14057,
+        "sha256": "358d87c59647971fc19a098af51d032e72dc668345e232485e8067007c2d48a5"
+      },
+      {
+        "path": "tests/store.test.cjs",
+        "bytes": 5149,
+        "sha256": "f47edc3d6ce4cb43d52ec5d76358770e9823c8bf70b93fd42c055185a841102e"
+      }
+    ],
+    "after": [
+      {
+        "path": "app.js",
+        "bytes": 13441,
+        "sha256": "acc04b5dc2836dc0825caeae8cb24c570632f2bee0a46f04110a613e2219a04c"
+      },
+      {
+        "path": "index.html",
+        "bytes": 10394,
+        "sha256": "807efe394d3c64cded860a1018ee305b433d0ddbe11a943ec79c97aded4f27d3"
+      },
+      {
+        "path": "README.md",
+        "bytes": 3282,
+        "sha256": "6ed051894e1e854944e1807520936675b75f2f45c8f479d70bf3b4be51f211d6"
+      },
+      {
+        "path": "store.js",
+        "bytes": 6810,
+        "sha256": "23ed77bb475cd1afa5365f9b7321dc93645ed184c7c3f49d1aa4f3c23fa29ef2"
+      },
+      {
+        "path": "styles.css",
+        "bytes": 14057,
+        "sha256": "358d87c59647971fc19a098af51d032e72dc668345e232485e8067007c2d48a5"
+      },
+      {
+        "path": "tests/store.test.cjs",
+        "bytes": 5149,
+        "sha256": "f47edc3d6ce4cb43d52ec5d76358770e9823c8bf70b93fd42c055185a841102e"
+      }
+    ],
+    "changes": [
+      {
+        "path": "app.js",
+        "unified_diff_lines": [
+          "--- original/app.js",
+          "+++ corrected/app.js",
+          "@@ -91 +91,3 @@",
+          "-    $('#import-trigger').addEventListener('click',()=>$('#import-file').click());",
+          "+    $$('[data-import]').forEach(button => {",
+          "+      button.addEventListener('click',()=>$('#import-file').click());",
+          "+    });"
+        ]
+      },
+      {
+        "path": "index.html",
+        "unified_diff_lines": [
+          "--- original/index.html",
+          "+++ corrected/index.html",
+          "@@ -21 +21 @@",
+          "-      <div class=\"sidebar-bottom\"><div class=\"offline-pill\"><i></i>\u79bb\u7ebf\u53ef\u7528</div><p>\u6570\u636e\u4ec5\u4fdd\u5b58\u5728\u8fd9\u53f0\u8bbe\u5907\u7684\u6d4f\u89c8\u5668\u4e2d\u3002</p><button id=\"export-btn\" class=\"side-action\" type=\"button\">\u2193\u3000\u5bfc\u51fa\u5907\u4efd</button><button id=\"import-trigger\" class=\"side-action\" type=\"button\">\u2191\u3000\u5bfc\u5165 JSON</button><input id=\"import-file\" type=\"file\" accept=\"application/json,.json\" hidden></div>",
+          "+      <div class=\"sidebar-bottom\"><div class=\"offline-pill\"><i></i>\u79bb\u7ebf\u53ef\u7528</div><p>\u6570\u636e\u4ec5\u4fdd\u5b58\u5728\u8fd9\u53f0\u8bbe\u5907\u7684\u6d4f\u89c8\u5668\u4e2d\u3002</p><button id=\"export-btn\" class=\"side-action\" type=\"button\">\u2193\u3000\u5bfc\u51fa\u5907\u4efd</button><button id=\"import-trigger\" data-import class=\"side-action\" type=\"button\">\u2191\u3000\u5bfc\u5165 JSON</button><input id=\"import-file\" type=\"file\" accept=\"application/json,.json\" hidden></div>",
+          "@@ -35 +35,7 @@",
+          "-          <article class=\"panel quick-panel\"><div class=\"panel-heading\"><div><h2>\u5feb\u6377\u64cd\u4f5c</h2><p>\u5e38\u7528\u529f\u80fd\uff0c\u4e00\u6b65\u5230\u4f4d</p></div></div><button data-open-product class=\"quick-action\"><span class=\"quick-icon mint\">\uff0b</span><span><b>\u6dfb\u52a0\u5546\u54c1</b><small>\u5f55\u5165\u5546\u54c1\u548c\u521d\u59cb\u5e93\u5b58</small></span><span class=\"chevron\">\u203a</span></button><button data-open-sale class=\"quick-action\"><span class=\"quick-icon peach\">\u2197</span><span><b>\u767b\u8bb0\u9500\u552e</b><small>\u81ea\u52a8\u6263\u51cf\u5bf9\u5e94\u5e93\u5b58</small></span><span class=\"chevron\">\u203a</span></button><button id=\"quick-export\" class=\"quick-action\"><span class=\"quick-icon lavender\">\u2193</span><span><b>\u5907\u4efd\u6570\u636e</b><small>\u4e0b\u8f7d\u4e00\u4efd JSON \u6587\u4ef6</small></span><span class=\"chevron\">\u203a</span></button></article>",
+          "+          <article class=\"panel quick-panel\"><div class=\"panel-heading\"><div><h2>\u5feb\u6377\u64cd\u4f5c</h2><p>\u5e38\u7528\u529f\u80fd\uff0c\u4e00\u6b65\u5230\u4f4d</p></div></div><button data-open-product class=\"quick-action\"><span class=\"quick-icon mint\">\uff0b</span><span><b>\u6dfb\u52a0\u5546\u54c1</b><small>\u5f55\u5165\u5546\u54c1\u548c\u521d\u59cb\u5e93\u5b58</small></span><span class=\"chevron\">\u203a</span></button><button data-open-sale class=\"quick-action\"><span class=\"quick-icon peach\">\u2197</span><span><b>\u767b\u8bb0\u9500\u552e</b><small>\u81ea\u52a8\u6263\u51cf\u5bf9\u5e94\u5e93\u5b58</small></span><span class=\"chevron\">\u203a</span></button><button id=\"quick-export\" class=\"quick-action\"><span class=\"quick-icon lavender\">\u2193</span><span><b>\u5907\u4efd\u6570\u636e</b><small>\u4e0b\u8f7d\u4e00\u4efd JSON \u6587\u4ef6</small></span><span class=\"chevron\">\u203a</span></button>",
+          "+<button id=\"quick-import\" type=\"button\" class=\"quick-action\" data-import>",
+          "+<span class=\"quick-icon lavender\">&#8593;</span>",
+          "+<span><b>&#x6062;&#x590d;&#x5907;&#x4efd;</b>",
+          "+<small>&#x4ece; JSON &#x6062;&#x590d;&#x672c;&#x673a;&#x8d26;&#x672c;</small></span>",
+          "+<span class=\"chevron\">&#8250;</span></button>",
+          "+</article>"
+        ]
+      }
+    ]
+  }
+}

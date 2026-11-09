@@ -1,0 +1,24 @@
+[
+  {
+    "mode": "standard",
+    "passed": true,
+    "checks": [
+      "visible_entry_or_focus",
+      "real_file_chooser",
+      "cancel_preserves_state",
+      "restore_downloaded_bytes",
+      "reload_preserves_identity"
+    ]
+  },
+  {
+    "mode": "goal",
+    "passed": true,
+    "checks": [
+      "visible_entry_or_focus",
+      "real_file_chooser",
+      "cancel_preserves_state",
+      "restore_downloaded_bytes",
+      "reload_preserves_identity"
+    ]
+  }
+]

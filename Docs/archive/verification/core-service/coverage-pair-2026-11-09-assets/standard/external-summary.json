@@ -14,5 +14,7 @@
     "mobile-inventory.png",
     "mobile-orders.png",
     "keyboard-import.png"
-  ]
+  ],
+  "supplemental_mobile_import_passed": true,
+  "descriptive_score": 99
 }

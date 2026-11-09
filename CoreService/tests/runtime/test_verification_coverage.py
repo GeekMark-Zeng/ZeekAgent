@@ -14,6 +14,17 @@ from zeekagent.modules.agent.internal.runtime.verification_evidence import valid
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 
 
+def test_inline_probe_rejection_identifies_the_missing_snapshot_test_source():
+    from zeekagent.domain.verification_coverage import AssertionReference
+
+    with pytest.raises(ValueError, match="test_path") as rejected:
+        AssertionReference.model_validate(
+            {"process_id": "process-inline", "test_name": "Inline Node probe checks stored types"}
+        )
+    assert "browser_step" in str(rejected.value)
+    assert "invent" in str(rejected.value)
+
+
 async def test_executed_check_cannot_borrow_another_items_receipt(execution, tmp_path, monkeypatch):
     parent, snapshot = await validation_run(execution, tmp_path, monkeypatch)
     candidates = await reusable_processes(parent, snapshot)

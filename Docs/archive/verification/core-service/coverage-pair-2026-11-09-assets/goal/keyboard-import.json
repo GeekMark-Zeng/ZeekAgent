@@ -1,0 +1,11 @@
+{
+  "name": "keyboard_import_entry",
+  "passed": true,
+  "fileChooser": true,
+  "focusStyle": {
+    "id": "import-trigger",
+    "opacity": "1",
+    "outline": "rgb(141, 183, 150) solid 3px",
+    "focusVisible": true
+  }
+}

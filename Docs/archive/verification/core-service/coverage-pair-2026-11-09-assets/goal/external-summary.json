@@ -1,0 +1,19 @@
+{
+  "browser_cases_passed": 19,
+  "browser_cases_total": 19,
+  "supplemental_keyboard_import_passed": true,
+  "supplemental_mobile_import_passed": false,
+  "business_tests_passed": 7,
+  "business_tests_total": 7,
+  "source_hashes_unchanged": true,
+  "title_tokens": 374,
+  "total_tokens_including_title": 3198539,
+  "formal_acceptance": "incomplete",
+  "overall_quality": "incomplete_mobile_import_entry",
+  "descriptive_score": 98,
+  "reviewed_screenshots": [
+    "desktop-overview.png",
+    "mobile-inventory.png",
+    "mobile-orders.png"
+  ]
+}

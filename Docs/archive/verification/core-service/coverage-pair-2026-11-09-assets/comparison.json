@@ -1,0 +1,53 @@
+{
+  "standard": {
+    "total_tokens": 4695191,
+    "active_ms": 1039844,
+    "net_ms": 445795,
+    "tools": {
+      "succeeded": 67,
+      "failed": 18,
+      "cancelled": 2
+    },
+    "models": {
+      "succeeded": 65
+    },
+    "quality": {
+      "main_page_cases": 19,
+      "passed": 19,
+      "keyboard_import": false,
+      "mobile_import": true
+    }
+  },
+  "goal": {
+    "total_tokens": 3198539,
+    "active_ms": 1091250,
+    "net_ms": 488547,
+    "wall_ms": 31074019.809,
+    "approval_wait_ms": 29981448.143,
+    "wall_without_approval_ms": 1092571.666,
+    "tools": {
+      "succeeded": 73,
+      "failed": 20,
+      "cancelled": 1
+    },
+    "models": {
+      "succeeded": 51
+    },
+    "quality": {
+      "main_page_cases": 19,
+      "passed": 19,
+      "keyboard_import": true,
+      "mobile_import": false
+    }
+  },
+  "goal_relative_change": {
+    "tokens_percent": -31.87627510787101,
+    "active_percent": 4.943626159308501,
+    "net_percent": 9.590058210612495
+  },
+  "frozen_build_commit": "4d40961",
+  "prompt_sha256": "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8",
+  "user_messages_per_mode": 1,
+  "mid_task_guidance_messages": 0,
+  "same_profile_memory_permission_policy": true
+}

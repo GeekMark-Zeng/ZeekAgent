@@ -5,6 +5,66 @@
     "sha256": "8fc07b5bb27d48c1f0b93f9269a7cfe2c9fa88e1c67a423a8760a6c2c696362e"
   },
   {
+    "path": "goal/desktop-inventory.png",
+    "bytes": 62955,
+    "sha256": "37aee18cd7dfce593e6c3dff02ba577446529cadb6b59c7de55bd94b962c222b"
+  },
+  {
+    "path": "goal/desktop-overview.png",
+    "bytes": 107452,
+    "sha256": "6a76c89f87cc8fbdd5255b44751bbdb69595d0040cb8d8c53c556ceb55d3ec26"
+  },
+  {
+    "path": "goal/final.png",
+    "bytes": 137954,
+    "sha256": "386e74209dc286333b288d562bced1c847ac40185b70796eca039f610622bd75"
+  },
+  {
+    "path": "goal/keyboard-import.png",
+    "bytes": 95467,
+    "sha256": "0884192461fa0beb593caf18097bb65d1833078b24b5af02b1cee6c64c193c39"
+  },
+  {
+    "path": "goal/mobile-import.png",
+    "bytes": 76075,
+    "sha256": "c74ddef462a32fa483be9f1a08bcf5e00713b5da2e65f47e42fd640ed843c3d7"
+  },
+  {
+    "path": "goal/mobile-inventory.png",
+    "bytes": 37777,
+    "sha256": "334098d17451a585260ae64a7f53c5ff47acdde2a7d2368366c8757c6c9eb510"
+  },
+  {
+    "path": "goal/mobile-orders.png",
+    "bytes": 45814,
+    "sha256": "5a014a968de1370a440789f186e24edec511dd98b59d0f866715648078470032"
+  },
+  {
+    "path": "goal/protected-corrupt-storage.png",
+    "bytes": 109535,
+    "sha256": "3bced625df0b7a83491ddf8716d792b2d28018d3aa44610eff42acc4dd1321b5"
+  },
+  {
+    "path": "goal/restarted.png",
+    "bytes": 141916,
+    "sha256": "de34cb4de36d1de72e835096fed2abd4578e5e847c474281bd36440c7e17e952"
+  },
+  {
+    "path": "manual-corrections/goal-fixed.png",
+    "bytes": 81334,
+    "sha256": "746f0861c6ac10301a3fef8a831f10db4122ac98b432c5ebe1d467f68bc006b8"
+  },
+  {
+    "path": "manual-corrections/goal-import-in-view.png",
+    "bytes": 55137,
+    "sha256": "1680b391e0261b9bd565fe75291c943f6c5325139500c448aad3579890ce4aef"
+  },
+  {
+    "path": "manual-corrections/standard-fixed.png",
+    "bytes": 129051,
+    "sha256": "06761c071e98e5488e9b928a25d2e196ef7cabc0ff7603ea0db5f1847724e078"
+  },
+  {
     "path": "standard/desktop-inventory.png",
     "bytes": 80496,
     "sha256": "deafcd5dcf84e2421f6b5c09556f1cf82f2c8b7eb76d118418e90991e626b1f9"
@@ -18,6 +78,11 @@
     "path": "standard/keyboard-import.png",
     "bytes": 158979,
     "sha256": "308fcf520ff292022d82f9be68ad7883683bb78e537a751b255033b64e8ba549"
+  },
+  {
+    "path": "standard/mobile-import.png",
+    "bytes": 110075,
+    "sha256": "0dcbea59603da85fc04a0f613208b95c890284d6ac3a7dbe338d241bc1d82b8f"
   },
   {
     "path": "standard/mobile-inventory.png",

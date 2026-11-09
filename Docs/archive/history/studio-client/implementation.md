@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-11-08
+reviewed: 2026-11-09
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-09 行为覆盖配对验收与客户端重启
+
+用户单次批准后，原 Goal 任务按相同构建继续，无中途引导。两组十九条共同外部页面检查与交付测试通过，另分别发现普通导入焦点隐藏、Goal 手机导入入口缺失；在独立副本修正并验证实际文件回导，原始成绩不覆盖。应用内部两组仍未完成正式验收，记录报告恢复及证据提交原因。完成配对后重建包含索引纠错和精确引用提示的随包服务，六项 bundle 检查通过，启动客户端实窗验证；比较、原图及恢复时间边界见[覆盖门禁与对照](../../verification/core-service/coverage-pair-2026-11-09.md)。
 
 ## 2026-11-08 会话状态、即时发送与删除阻塞
 

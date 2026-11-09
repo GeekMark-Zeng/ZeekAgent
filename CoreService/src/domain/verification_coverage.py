@@ -49,7 +49,11 @@ class AssertionReference(StrictModel):
             if self.test_path is not None or self.test_name is not None:
                 raise ValueError("A browser assertion cannot also be a command test reference.")
         elif self.test_path is None or self.test_name is None:
-            raise ValueError("Reference either a browser assertion step or an executed named test.")
+            raise ValueError(
+                "Command assertions require both test_path and test_name from an executed "
+                "snapshot test file. An inline probe description has no test_path. Cite an "
+                "existing browser_step or an actual test file; never invent a source path."
+            )
         return self
 
     @field_validator("test_path")
