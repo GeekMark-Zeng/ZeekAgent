@@ -7,7 +7,7 @@ reviewed: 2026-11-10
 
 本轮延续[上一对照](coverage-pair-2026-11-09.md)，解决普通模式没有提交正式证据、Goal 修正引用后仍被旧报告覆盖的问题。未修改模型输出上限、独立审查次数、覆盖要求、权限或隔离保障。
 
-当前进度：下述六次运行均为修复过程中保留的诊断样本，不构成同构建最终配对。最后一次离线重放定位到历史覆盖要求重复和门禁反馈丢失，已补结构修复；最终配对的结果将在完成后追加，不能把这些不同构建的结果当作普通／Goal 优劣结论。
+当前进度：下述七次运行均为修复过程中保留的诊断样本，不构成同构建最终配对。最后一次 Goal 运行定位到覆盖身份重复及冻结原文引用失配，已补结构修复；最终配对的结果将在完成后追加，不能把这些不同构建的结果当作普通／Goal 优劣结论。
 
 ## 结构性修改
 
@@ -166,3 +166,18 @@ Ruff 和八个修改模块的 Mypy 通过。未跑全仓库套件：本轮集中
 受影响服务测试共 73 项最终通过（包含两条新增实际门禁／预检验证）；运行时夹具在引入报告契约后需补齐 acceptance_items 和剥离意图提案专用字段，最终精确断言原通过项保留、五个缺口全部阻塞。浏览器对话框实窗、脚本预检和下载边界 11 项通过。七个修改模块严格 Mypy、Ruff、客户端 TypeScript 和完整前端／Electron 构建通过；不重复运行全仓库套件。
 
 [指标](closure-pair-2026-11-09-assets/diagnostic-standard-v4/metrics.json)、[正式门禁摘要](closure-pair-2026-11-09-assets/diagnostic-standard-v4/summary.json)、[独立页面检查](closure-pair-2026-11-09-assets/diagnostic-standard-v4/quality.json)、[真实客户端结论](closure-pair-2026-11-09-assets/diagnostic-standard-v4/client-final.png)。六个诊断样本累计 30,009,636 Token（含标题），全部保留成本，不剔除失败运行后宣称节省。
+
+
+## 第三个 Goal 诊断：固定覆盖身份与观察引用
+
+构建 `67089a9`，随包源摘要 `c0febb98bf621f5a7917adab73151a1a75c76497881895066a9315726ea56a0b`，目录 `C:/Repos/ZeekTest/stock-closure-20261109/k08b/project`，Run `run_8a19655043654ae0bbfe580859cb7ed1`。仍是一条相同正文，无中途引导或审批等待。活跃时间 **35 分 9.078 秒**，净时间估算 **14 分 57.336 秒**；扣除模型首输出等待 20 分 11.742 秒，1 次缺少计时。107 次模型调用完成；工具 131 成功 / 20 失败（86.75%）。任务 Token 为输入 7,188,397 + 输出 160,384 = 7,348,781，标题 371，合计 **7,349,152**。
+
+主 Agent 自行补了手机底部导航和存储失败状态反馈。第一轮独立审查成功交回真实 failed：两个内部 ID 不同的订单可以有相同展示订单号，导致搜索和列表歧义。主 Agent 修复该缺陷并新增回归。第二轮未能给保留的离线入口、损坏数据恢复要求绑定足够观察；主流程补证后进入第三轮。第三轮已经执行相应检查，但 GoalCriterionPatch 引用长证据片段时与冻结原文不符，两次格式纠正后失败。Run succeeded、Development paused，不能算正式闭环。
+
+内存检查还发现，同一固定 coverage_id 从先前表述改为服务合同的规范表述时，Goal 的匹配及台账仍按文本生成身份，因此残留旧要求、重复同一覆盖项。这不是增加提示词就能消除的矛盾。现按本次授权上下文中的唯一覆盖映射保留原身份与原要求；历史歧义不猜测，额外产品要求不删除。观察补丁增加服务端 observation_ref 选择，引用整段原观察而非重新抄写证据；不能跨项引用或改事实。共享观察的副本不再重复它的 coverage_id，其他覆盖义务依旧需要各自有效断言。新增回归先复现，报告引用及 Goal 调度、复用、短引用关联组共 94 项通过，五个更新模块严格 Mypy 和 Ruff 通过。
+
+独立产品检查共 28 项：24 项通过，4 项失败对应两个仍未被自主验收发现的缺陷：本地日期与 UTC 日期混用，使今日销售额／今日筛选在时区边界错误；导入入口是不可 Tab 到达的 label。非零金额的销售与退货、跨午夜场景复现了日期问题，不能用零价边界的“合计为零”替代该验证。8 项项目自带 Node 测试通过；README 的原 Python 启动命令在仅包含已审计产物的隔离副本中启动，578ms 内返回相同首页字节，随后自有进程已关闭。直接 file:// 入口也通过。
+
+首次外部夹具在完成 10 项后遇到隐藏 Electron 窗口截图超时，原结果保留，剩余项目在可见隔离窗口完成；另有取消导入夹具误加“没有确认弹窗”的矛盾断言，修正为确认取消后字节不变，仅复跑这一项通过。两处均未修改产品或删除产品断言。桌面与手机原图已查看、源码哈希未变化。七次诊断累计 **37,358,788 Token**（含标题），失败成本没有排除。
+
+[聚合指标](closure-pair-2026-11-09-assets/diagnostic-goal-v3/metrics.json)、[正式状态](closure-pair-2026-11-09-assets/diagnostic-goal-v3/summary.json)、[首批检查](closure-pair-2026-11-09-assets/diagnostic-goal-v3/quality.json)、[剩余检查与原图](closure-pair-2026-11-09-assets/diagnostic-goal-v3-followup/quality.json)、[取消与回导复查](closure-pair-2026-11-09-assets/diagnostic-goal-v3-download/quality.json)、[实际启动](closure-pair-2026-11-09-assets/diagnostic-goal-v3/readme-startup.json)、[客户端终态](closure-pair-2026-11-09-assets/diagnostic-goal-v3/client-final.png)。尚未使用的普通 m16f 目录保持为空，新构建配对按普通 → Goal 串行执行，避免混用构建。

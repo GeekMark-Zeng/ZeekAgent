@@ -1,6 +1,7 @@
 """Bind an independent follow-up's observations to its existing Goal requirements."""
 
 import json
+from dataclasses import dataclass, field
 from typing import Annotated, Any
 
 from pydantic import Field
@@ -8,23 +9,32 @@ from pydantic import Field
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.verification import VerificationReport
+from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_identities
 from zeekagent.modules.agent.internal.runtime.report_local_references import LocalReferences
 from zeekagent.modules.agent.internal.runtime.verification_delta import parse_review_context
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 
 
-async def retained_criteria(task: AgentTask | None, artifacts: ArtifactService) -> dict[str, str]:
+@dataclass
+class RetainedCriteria:
+    requirements: dict[str, str] = field(default_factory=dict)
+    coverage: dict[str, str] = field(default_factory=dict)
+
+
+async def retained_requirements(
+    task: AgentTask | None, artifacts: ArtifactService
+) -> RetainedCriteria:
     if not task or task.managed_by != "verification" or task.verification_strategy != "goal":
-        return {}
+        return RetainedCriteria()
     context = parse_review_context(task.contract.context)
     review = context.get("review", context)
     if not isinstance(review, dict) or review.get("review_mode") != "follow_up":
-        return {}
+        return RetainedCriteria()
     previous = review.get("previous_report")
     if previous is None and review.get("previous_report_available"):
         identifier = review.get("details_artifact_id")
         if not isinstance(identifier, str) or identifier not in task.contract.input_artifact_ids:
-            return {}
+            return RetainedCriteria()
         metadata = await artifacts.get(identifier)
         if (
             metadata.digest != review.get("details_digest")
@@ -32,17 +42,22 @@ async def retained_criteria(task: AgentTask | None, artifacts: ArtifactService) 
             or metadata.origin.get("run_id") != task.run_id
             or metadata.origin.get("purpose") != "tool_input"
         ):
-            return {}
+            return RetainedCriteria()
         _, data = await artifacts.content(identifier)
         previous = json.loads(data).get("previous_report")
     if previous is None:
-        return {}
+        return RetainedCriteria()
     reusable = {item.get("criterion_id") for item in review.get("unchanged_acceptance_items", [])}
-    return {
+    items = VerificationReport.model_validate(previous).acceptance_items
+    required = {
         item.criterion_id: item.requirement
-        for item in VerificationReport.model_validate(previous).acceptance_items
+        for item in items
         if item.criterion_id and item.criterion_id not in reusable
     }
+    coverage = coverage_identities(item.model_dump(mode="json") for item in items)
+    return RetainedCriteria(
+        required, {key: value for key, value in coverage.items() if value in required}
+    )
 
 
 class CriterionBinding(StrictModel):
@@ -56,8 +71,14 @@ class CriterionBinding(StrictModel):
     )
     evidence_quote: Annotated[str, Field(min_length=1, max_length=4096)] | None = Field(
         default=None,
-        description="To share an already attributed observation, quote the part of its evidence "
-        "that demonstrates this entire original requirement. Never infer coverage from its title.",
+        description="Optional exact excerpt from the selected observation. Prefer evidence_ref "
+        "to cite its complete existing evidence without recopying it. Never write a new claim.",
+    )
+    evidence_ref: Annotated[str, Field(pattern=r"^observation:[1-9][0-9]*$")] | None = Field(
+        default=None,
+        description="Copy this selected item's observation_ref when its entire existing evidence "
+        "demonstrates the full original requirement. The service retains that exact evidence, "
+        "verdict, dependencies and receipts. It cannot refer to another item or create evidence.",
     )
 
 
@@ -66,8 +87,9 @@ class GoalCriterionPatch(StrictModel):
 
 
 class GoalCriterionGuard:
-    def __init__(self, required: dict[str, str]) -> None:
+    def __init__(self, required: dict[str, str], coverage: dict[str, str] | None = None) -> None:
         self.required = required
+        self.coverage = coverage or {}
         self.references = LocalReferences("criterion", required)
         self.original: VerificationReport | None = None
         self.missing: dict[str, str] = {}
@@ -85,6 +107,12 @@ class GoalCriterionGuard:
                 if reference in self.required
                 else by_name.get(" ".join(item.requirement.casefold().split()))
             )
+            if key is None and item.coverage_id is not None and item.coverage_id in self.coverage:
+                # The fixed service contract, not the reviewer's translated wording,
+                # identifies this obligation. Ownership and behavior still get gated.
+                mapped = self.coverage[item.coverage_id]
+                if mapped in self.required and item.criterion_id in {None, mapped}:
+                    key = mapped
             if item.requirement.startswith("criterion:") and (
                 not key or item.criterion_id not in {None, key}
             ):
@@ -115,7 +143,11 @@ class GoalCriterionGuard:
             "required": {self.references.short(key): text for key, text in self.missing.items()},
             "references": self.references.references,
             "observed_items": [
-                {"item_index": i, **item.model_dump(mode="json")}
+                {
+                    "item_index": i,
+                    "observation_ref": f"observation:{i + 1}",
+                    **item.model_dump(mode="json"),
+                }
                 for i, item in enumerate(self.original.acceptance_items)
                 if item.obligation_id is None
             ],
@@ -138,6 +170,8 @@ class GoalCriterionGuard:
         for binding in bindings:
             index = binding.item_index
             if index is None:
+                if binding.evidence_ref is not None:
+                    raise ValueError("An observation reference requires its observed item index.")
                 unsupported.append(self.missing[binding.criterion_id])
                 continue
             if index >= len(self.original.acceptance_items) or items[index].obligation_id:
@@ -145,11 +179,17 @@ class GoalCriterionGuard:
             observed = items[index]
             shared = observed.criterion_id not in {None, binding.criterion_id}
             quote = (binding.evidence_quote or "").strip()
-            if (shared or binding.evidence_quote is not None) and (
+            if (
+                binding.evidence_ref is not None
+                and binding.evidence_ref != f"observation:{index + 1}"
+            ):
+                raise ValueError("Copy the observation_ref belonging to the selected current item.")
+            if (shared and binding.evidence_ref is None or binding.evidence_quote is not None) and (
                 not quote or quote not in observed.evidence
             ):
                 raise ValueError(
-                    "To share an observation, quote supporting text from its current evidence."
+                    "To share an observation, select its observation_ref or quote exact supporting "
+                    "text from its current evidence. Neither option can add facts or waive checks."
                 )
             attributed = observed.model_copy(
                 update={
@@ -158,7 +198,10 @@ class GoalCriterionGuard:
                 }
             )
             if shared:
-                items.append(attributed)
+                # Multiple product requirements can cite the same complete observation.
+                # Its service coverage contract remains on the original item exactly once;
+                # attributing another criterion cannot establish another coverage obligation.
+                items.append(attributed.model_copy(update={"coverage_id": None}))
             else:
                 items[index] = attributed
         result = self.original.model_dump(mode="json")

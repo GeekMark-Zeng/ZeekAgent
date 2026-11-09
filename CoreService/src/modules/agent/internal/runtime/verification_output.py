@@ -125,6 +125,7 @@ class ReportOutputFormat(StructuredOutputFormat):
         self.immutable_fields = immutable_fields
         self.receipt_lookup = receipt_lookup
         self.required_criteria: dict[str, str] = {}
+        self.required_coverage: dict[str, str] = {}
         example = REPORT_EXAMPLES.get(self.report_name)
         if example is not None:
             schema.model_validate(example)
@@ -234,7 +235,7 @@ class ReportOutputFormat(StructuredOutputFormat):
         original_report: dict[str, Any] = {}
         original = request
         references = ReportReceiptGuard(self.receipt_lookup) if self.receipt_lookup else None
-        criteria = GoalCriterionGuard(self.required_criteria)
+        criteria = GoalCriterionGuard(self.required_criteria, self.required_coverage)
         assertions = ReportAssertionGuard() if self.report_model is VerificationReport else None
 
         async def admit(
@@ -470,7 +471,9 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "Return only GoalCriterionPatch. For each original criterion, identify "
                         "its short reference from required (e.g. criterion:1) and "
                         "one observed item that proves the entire requirement. To share an item, "
-                        "quote supporting evidence for each original. Use null when no single "
+                        "prefer its observation_ref as evidence_ref to retain its complete exact "
+                        "evidence; an exact evidence_quote also remains valid. Use null when no "
+                        "single "
                         "item proves it; its outcome stays unverified. Similar "
                         "wording alone is insufficient. No tools execute or repeat verification."
                     )
@@ -593,6 +596,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         receipt_lookup: ReceiptLookup | None = None,
         require_items: bool = False,
         required_criteria: dict[str, str] | None = None,
+        required_coverage: dict[str, str] | None = None,
         report_name: str = "VerificationReport",
     ) -> None:
         self.require_items = require_items
@@ -611,6 +615,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         self.schema["title"] = report_name
         if require_items:
             self.required_criteria = required_criteria or {}
+            self.required_coverage = required_coverage or {}
             self.schema.setdefault("allOf", []).append(
                 {
                     "if": {"properties": {"status": {"enum": ["passed", "failed"]}}},

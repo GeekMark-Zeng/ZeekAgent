@@ -14,7 +14,7 @@ from tests.runtime.test_report_auto_tools import AutomaticModel
 from tests.runtime.test_report_receipt_correction import available, corrected_report, request
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.goal_criterion_references import retained_criteria
+from zeekagent.modules.agent.internal.runtime.goal_criterion_references import retained_requirements
 from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key
 from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
@@ -109,6 +109,86 @@ async def test_shared_observation_requires_explicit_current_evidence_for_each_or
     assert all(row["evidence"] == item["evidence"] for row in result["acceptance_items"])
     assert all(row["process_ids"] == item["process_ids"] for row in result["acceptance_items"])
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("reference", ["observation:1", "observation:2", "observation:999"])
+async def test_shared_observation_can_select_its_exact_service_reference(reference):
+    report, criteria = follow_up()
+    item = report["acceptance_items"][0]
+    item["evidence"] = "The completed board and both rescued passengers remained after reload."
+    report["acceptance_items"] = [item]
+    calls = []
+
+    async def handle(actual):
+        calls.append(actual)
+        value = (
+            report
+            if len(calls) == 1
+            else {
+                "bindings": [
+                    {"criterion_id": list(criteria)[1], "item_index": 0, "evidence_ref": reference}
+                ]
+            }
+        )
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    operation = VerificationOutputFormat(
+        receipt_lookup=available, require_items=True, required_criteria=criteria
+    ).awrap_model_call(request(), handle)
+    if reference != "observation:1":
+        with pytest.raises(VerificationReportFailure):
+            await operation
+        assert len(calls) == 3
+        return
+    result = (await operation).structured_response
+    assert result["status"] == "passed"
+    assert [row["criterion_id"] for row in result["acceptance_items"]] == list(criteria)
+    assert all(row["evidence"] == item["evidence"] for row in result["acceptance_items"])
+    assert all(row["process_ids"] == item["process_ids"] for row in result["acceptance_items"])
+    assert len(calls) == 2
+
+
+async def test_sharing_an_observation_does_not_duplicate_its_service_coverage_identity():
+    report, criteria = follow_up()
+    item = report["acceptance_items"][0]
+    item.update(coverage_id="failure_recovery", evidence="The board and both passengers remain.")
+    report["acceptance_items"] = [item]
+    calls = 0
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        value = (
+            report
+            if calls == 1
+            else {
+                "bindings": [
+                    {
+                        "criterion_id": list(criteria)[1],
+                        "item_index": 0,
+                        "evidence_quote": "both passengers remain",
+                    }
+                ]
+            }
+        )
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    result = (
+        await VerificationOutputFormat(
+            receipt_lookup=available, require_items=True, required_criteria=criteria
+        ).awrap_model_call(request(), handle)
+    ).structured_response
+    assert [row.get("coverage_id") for row in result["acceptance_items"]] == [
+        "failure_recovery",
+        None,
+    ]
+    assert [row["requirement"] for row in result["acceptance_items"]] == list(criteria.values())
+    assert all(row["evidence"] == item["evidence"] for row in result["acceptance_items"])
+    assert calls == 2
 
 
 async def test_receipt_and_identity_share_two_native_report_only_corrections_in_one_invocation():
@@ -234,6 +314,8 @@ async def test_retained_references_come_only_from_the_admitted_formal_review(sou
     report, criteria = follow_up()
     for item, (key, text) in zip(report["acceptance_items"], criteria.items(), strict=True):
         item.update(criterion_id=key, requirement=text)
+    report["acceptance_items"][0]["coverage_id"] = "entity_identity"
+    report["acceptance_items"][1]["coverage_id"] = "failure_recovery"
     review = {
         "review_mode": "follow_up",
         "previous_report": report,
@@ -275,7 +357,10 @@ async def test_retained_references_come_only_from_the_admitted_formal_review(sou
             },
         }
     )
-    result = await retained_criteria(task, artifacts)
+    result = await retained_requirements(task, artifacts)
     expected = list(criteria.items())[1:]
-    assert result == (dict(expected) if source in {"inline", "module", "spill"} else {})
+    assert result.requirements == (dict(expected) if source in {"inline", "module", "spill"} else {})
+    assert result.coverage == (
+        {"failure_recovery": expected[0][0]} if source in {"inline", "module", "spill"} else {}
+    )
     assert artifacts.content.await_count == int(source == "spill")

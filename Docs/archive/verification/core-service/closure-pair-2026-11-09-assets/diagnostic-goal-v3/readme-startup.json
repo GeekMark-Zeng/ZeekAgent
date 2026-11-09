@@ -1,0 +1,7 @@
+{
+  "command": "python -m http.server 8000",
+  "isolated_product_copy": true,
+  "passed": true,
+  "startup_ms": 578,
+  "owned_server_stopped": true
+}

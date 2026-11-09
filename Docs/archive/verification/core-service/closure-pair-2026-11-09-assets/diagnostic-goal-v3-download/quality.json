@@ -1,0 +1,26 @@
+{
+  "mode": "diagnostic-goal-v3-download",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "ae93914fab072640c3726dafa293afaa7015506cb223d3447ceac6613d289c31",
+    "core.js": "df7a6f13466c9befcaf1cdd9117f800f2189dff43da2a52aa14b3a68ceb51557",
+    "index.html": "5502b0bb3368aa0a3f045605f04b91447979bed3ebdb649461061842241f4c9b",
+    "mobile.css": "1997199a7f6b443ea04a5e8e8075ec8f1bc5870ccd0086494a1376c15cb5efed",
+    "package.json": "69bc7957846f2f545085091da759a80ecda3a87d1d5a51e378a598bf15b50155",
+    "README.md": "8d43f8ba08f30cdf18479cca8355e8aa17bb58fc667f5aca9a8b8cdb2fd2451c",
+    "styles.css": "873b6b37e4bcf27eb3e02d87cfc0f2355e33802bd26bd83f3303e22c9f3907e3",
+    "tests/core.test.cjs": "6a394930cf3341d1e86292d9503e75badb7df64dd39e48c44ed23638f5a51434"
+  },
+  "sources_unchanged": true,
+  "metadata": {},
+  "results": [
+    {
+      "name": "actual_json_download_cancel_and_roundtrip",
+      "passed": true,
+      "details": {
+        "bytes": 2116,
+        "sha256": "65bf2ffb1ccb20a45f65fe58fe02ab8d360df9a7466bffc71bb9fcfa6f19f394"
+      }
+    }
+  ]
+}

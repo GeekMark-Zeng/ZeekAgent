@@ -31,7 +31,7 @@ from zeekagent.modules.agent.internal.runtime.file_tools import (
     FileContextMiddleware,
     FileToolMiddleware,
 )
-from zeekagent.modules.agent.internal.runtime.goal_criterion_references import retained_criteria
+from zeekagent.modules.agent.internal.runtime.goal_criterion_references import retained_requirements
 from zeekagent.modules.agent.internal.runtime.review_progress import ReviewProgressMiddleware
 from zeekagent.modules.agent.internal.runtime.task_failures import (
     TaskFailureBoundary,
@@ -387,14 +387,16 @@ class ObservedAgentInvocation:
                         )
                     )
                 if self.response_schema is not None:
+                    criteria = await retained_requirements(
+                        self.task_record, self.parent.web.artifacts
+                    )
                     middleware.append(
                         VerificationOutputFormat(
                             receipt_lookup=ReportReceiptQueries(journal.database, run.id).known_ids,
                             require_items=self.task_record is not None
                             and self.task_record.verification_strategy == "goal",
-                            required_criteria=await retained_criteria(
-                                self.task_record, self.parent.web.artifacts
-                            ),
+                            required_criteria=criteria.requirements,
+                            required_coverage=criteria.coverage,
                         )
                         if (self.response_schema is VerificationReport)
                         else ReportOutputFormat(

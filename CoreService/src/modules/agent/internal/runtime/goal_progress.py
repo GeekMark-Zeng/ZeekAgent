@@ -4,6 +4,7 @@ from typing import Any
 
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
+from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_identities
 
 
 def criterion_key(check: str, requirement: str) -> str:
@@ -65,11 +66,21 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
             for item in previous_items
         }
         items: dict[str, dict[str, Any]] = {}
+        service_coverage = coverage_identities(
+            {**value, "criterion_id": identity} for identity, value in known.items()
+        )
         for item in report.acceptance_items:
             value = item.model_dump(mode="json")
             identity = criterion_key(name, item.requirement)
             # A model-supplied identifier cannot delete or rename an existing obligation.
-            if item.criterion_id is not None and item.criterion_id in known:
+            if (
+                item.criterion_id is None
+                and item.coverage_id is not None
+                and item.coverage_id in service_coverage
+            ):
+                identity = service_coverage[item.coverage_id]
+                value["requirement"] = known[identity]["requirement"]
+            elif item.criterion_id is not None and item.criterion_id in known:
                 identity = item.criterion_id
                 original = known[identity]
                 if criterion_key(name, item.requirement) != criterion_key(
