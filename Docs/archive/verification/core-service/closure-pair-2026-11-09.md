@@ -215,4 +215,6 @@ Ruff 和八个修改模块的 Mypy 通过。未跑全仓库套件：本轮集中
 
 Goal 第一轮独立报告已正常提交：保留了 README 实际启动未验证的 blocked 结果，没有把内置 HTTP 预览冒充指定命令启动成功。主流程申请在 n27e/project 原生执行仅绑定 127.0.0.1:8000 的临时 Python 服务，读取首页和三个静态资源后关闭。审批 `approval_bc7bc5586087448da7b0b7040c6da5b3` 于 2026-11-09 21:23:55 UTC 挂起，需用户批准一次；未改动权限或代为批准，也未追加任务提示。冻结对比与独立最终质量检查尚未完成，不对 Goal 质量、Token 或耗时提前排名。
 
+11 月 10 日用户反馈已处理后，Computer Use 确认 Windows 防火墙提示已消失，恢复了原生客户端操作。通过最近会话打开“离线小店进销存网页开发需求”，界面与数据库均仍显示同一条审批 pending，decision 为空；已把“批准一次”卡片留在前台供用户处理。没有重复提交任务或代替用户授予权限。[当前审批原图](closure-pair-2026-11-09-assets/goal/approval-wait.png)记录工作目录及请求范围。人工等待仍计入独立暂停区间，不能把它作为 Goal 运行效率差异。
+
 [普通提交](closure-pair-2026-11-09-assets/standard/submission.json)、[普通指标](closure-pair-2026-11-09-assets/standard/metrics.json)、[普通正式状态](closure-pair-2026-11-09-assets/standard/summary.json)、[首批页面检查](closure-pair-2026-11-09-assets/standard/quality.json)、[定向复核](closure-pair-2026-11-09-assets/standard-followup/quality.json)、[实际启动](closure-pair-2026-11-09-assets/standard/readme-startup.json)、[产品测试](closure-pair-2026-11-09-assets/standard/node-tests.json)、[Goal 提交](closure-pair-2026-11-09-assets/goal/submission.json)。这些均是汇总、原图和产物引用，没有保存 API 请求响应全文。

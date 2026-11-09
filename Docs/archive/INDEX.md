@@ -313,7 +313,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [集成浏览器真实长任务与缺陷闭环](verification/core-service/browser-sdk-long-task-2026-10-24.md) | historical | 2026-10-24 | 9ab03deec4f0 |
 | [检查点数据库无损去重验收记录](verification/core-service/checkpoint-compaction-2026-11-07.md) | historical | 2026-11-07 | d88ae50257ef |
 | [Chromium 在 Windows 原生隔离内的启动诊断](verification/core-service/chromium-isolation-2026-10-24.md) | historical | 2026-10-24 | 4a0941479d19 |
-| [正式验收闭环修复与同题对照](verification/core-service/closure-pair-2026-11-09.md) | historical | 2026-11-10 | 6a480fb96854 |
+| [正式验收闭环修复与同题对照](verification/core-service/closure-pair-2026-11-09.md) | historical | 2026-11-10 | 80a5020a2e77 |
 | [协作路线按并行收益选择：2026-10-17](verification/core-service/collaboration-benefit-2026-10-17.md) | expired | 2026-10-17 | f54e4593398a |
 | [Computer Use 镜面解谜开发与局部补修验收](verification/core-service/computer-use-prism-2026-10-28.md) | historical | 2026-10-29 | 283f424934ec |
 | [上下文压缩重设计验收](verification/core-service/context-compression-2026-10-23.md) | historical | 2026-10-23 | 14251a3b6ced |
