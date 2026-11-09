@@ -14,6 +14,10 @@ exports.runScenario = async function runScenario({
 }) {
   const observations = observe(page, output);
   const dialogs = controlDialogs(page);
+  // Intercept only this automated page's picker. The scoped upload action remains
+  // the sole source of selected files; ordinary user browser tabs keep native pickers.
+  const fileChooser = () => {};
+  page.on("filechooser", fileChooser);
   page.setDefaultTimeout(5000);
   page.setDefaultNavigationTimeout(15000);
   const fixedEntry =
@@ -88,6 +92,7 @@ exports.runScenario = async function runScenario({
     }
     return steps;
   } finally {
+    page.off("filechooser", fileChooser);
     await dialogs.dispose();
   }
 };

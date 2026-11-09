@@ -14,7 +14,7 @@ from langgraph.errors import GraphInterrupt
 from pydantic import JsonValue
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.serialization import canonical_json
+from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.domain.verification_routes import VerificationSubmission
@@ -108,6 +108,15 @@ class PrimaryEvidenceCollector:
         output = VerificationOutputFormat(
             receipt_lookup=ReportReceiptQueries(parent.journal.database, parent.run.id).known_ids,
             report_name="PrimaryVerificationReport",
+            require_items=True,
+            required_criteria={
+                item.get("criterion_id")
+                or "criterion:" + content_digest(item["requirement"])[7:]: item["requirement"]
+                for entry in state["reports"].values()
+                if entry.get("report", {}).get("status") in {"passed", "failed"}
+                for item in entry["report"].get("acceptance_items", [])
+                if item.get("required", True) and item.get("status") in {"passed", "failed"}
+            },
         )
         middleware = replace_tool_middleware(self.middleware, tools)
         position = next(

@@ -124,6 +124,10 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
     assert verify.details["reports"]["acceptance"]["report"]["status"] == (
         "passed" if collected_status == "passed" else "failed"
     )
+    if collected_status == "passed":
+        item = verify.details["reports"]["acceptance"]["report"]["acceptance_items"][0]
+        assert item["criterion_id"].startswith("criterion:")
+        assert item["requirement"] == outcome("failed")["acceptance_items"][0]["requirement"]
     async with execution[0].database.engine.connect() as connection:
         development = await get_development(connection, run.development_id)
     assert development.status == ("completed" if collected_status == "passed" else "paused")

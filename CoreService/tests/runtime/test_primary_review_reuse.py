@@ -1,0 +1,94 @@
+"""Historical independent judgments can retain already-authorized main receipts."""
+
+from copy import deepcopy
+
+import pytest
+from sqlalchemy import insert, select
+
+from tests.runtime.test_driver import execution as execution
+from tests.runtime.test_retained_review_handoff import reviewed_task
+from zeekagent.modules.agent.internal.runtime.primary_review_history import primary_review_history
+from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.storage.api.operation_tables import operations
+from zeekagent.modules.storage.api.process_tables import processes
+
+
+async def root_receipt(parent, snapshot, identifier):
+    async with parent.journal.database.transaction() as transaction:
+        process_row = dict(
+            (
+                await transaction.connection.execute(
+                    select(processes).where(processes.c.id == identifier)
+                )
+            )
+            .mappings()
+            .one()
+        )
+        operation_row = dict(
+            (
+                await transaction.connection.execute(
+                    select(operations).where(operations.c.id == process_row["operation_id"])
+                )
+            )
+            .mappings()
+            .one()
+        )
+        process = deepcopy(process_row["snapshot_json"])
+        operation = deepcopy(operation_row["snapshot_json"])
+        process_id, operation_id = "process-main-reuse", "operation-main-reuse"
+        process.update(
+            id=process_id, operation_id=operation_id, invocation_id=parent.observer.invocation_id
+        )
+        operation.update(id=operation_id, invocation_id=parent.observer.invocation_id)
+        action = operation["normalized_action"]
+        action.pop("delegation_task_id", None)
+        action.pop("delegation_epoch", None)
+        action["capture_config_digest"] = snapshot["capture_config_digest"]
+        operation["result"]["process_id"] = process_id
+        await transaction.connection.execute(
+            insert(operations).values(
+                {
+                    **operation_row,
+                    "id": operation_id,
+                    "logical_key": "main-reused-receipt",
+                    "snapshot_json": operation,
+                }
+            )
+        )
+        await transaction.connection.execute(
+            insert(processes).values(
+                {
+                    **process_row,
+                    "id": process_id,
+                    "operation_id": operation_id,
+                    "snapshot_json": process,
+                }
+            )
+        )
+    return process_id
+
+
+@pytest.mark.parametrize("wrong_epoch", [False, True])
+async def test_history_preserves_main_receipt_reuse_without_losing_child_epoch(
+    execution, tmp_path, monkeypatch, wrong_epoch
+):
+    parent, snapshot, identifier, repository, task, report = await reviewed_task(
+        execution, tmp_path, monkeypatch
+    )
+    main = await root_receipt(parent, snapshot, identifier)
+    assert main in await reusable_processes(parent, snapshot)
+    await repository.change(
+        task.id,
+        task.revision,
+        execution_epoch=task.execution_epoch + int(wrong_epoch),
+        result={
+            **task.result,
+            "structured_result": report.model_copy(
+                update={"process_ids": [identifier, main]}
+            ).model_dump(mode="json"),
+        },
+    )
+    result = await primary_review_history(parent, snapshot)
+    assert len(result) == (0 if wrong_epoch else 1)
+    if not wrong_epoch:
+        assert next(iter(result.values()))["report"]["process_ids"] == [identifier, main]

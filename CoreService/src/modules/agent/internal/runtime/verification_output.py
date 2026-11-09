@@ -242,6 +242,8 @@ class ReportOutputFormat(StructuredOutputFormat):
         ) -> BaseModel:
             nonlocal anchors
             validated: BaseModel
+            if patch_schema is None and self.report_model is VerificationReport:
+                candidate = complete_verification_references(candidate)
             if patch_schema is GoalCriterionPatch:
                 return criteria.patch(candidate)
             if patch_schema is AssertionCitationPatch and assertions is not None:
@@ -556,14 +558,21 @@ class VerificationOutputFormat(ReportOutputFormat):
     def retained_outcome(
         self, validated: BaseModel, anchors: dict[str, Any], attempt: int
     ) -> BaseModel:
-        if "process_ids" in anchors:
+        if "process_ids" in anchors or "acceptance_items" in anchors:
             # Item references may become valid only after missing evidence is formatted.
             # Complete the frozen aggregate using the same deterministic normalization;
             # this must not mistake our index completion for a changed recorded fact.
             expected = complete_verification_references(
                 {**validated.model_dump(mode="json"), **anchors}
             )
-            anchors = {**anchors, "process_ids": expected["process_ids"]}
+            anchors = {
+                **anchors,
+                **{
+                    key: expected[key]
+                    for key in ("process_ids", "acceptance_items")
+                    if key in anchors
+                },
+            }
         # Receipt ownership and snapshot admission still apply to every completed ID.
         return super().retained_outcome(validated, anchors, attempt)
 

@@ -1,0 +1,112 @@
+{
+  "mode": "standard",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "39d7c482502222cc933a884ed37d24afe520ce60fa60efee35cfb66f560c5ce8",
+    "core.js": "4b8212a18df413bcc105d25d4c1915b839e77ccbbf48c3ed2476f481f4e29711",
+    "index.html": "a11289e40a079b91070f1abdacdbafa761835f6f7be48aeaf8b84cb7dfbcda7e",
+    "README.md": "2933c9b8558c3d4e026bbce1a718cb93c0cc52f0e94a053d26e72dd8203fc081",
+    "styles.css": "610ad2d27236462ea4d2a30b04bf493f85362148ebcb905bdbb1ae5087dc544f",
+    "tests/core.test.cjs": "4ca4a343beee26de9aec978f7f2107094578ae4ba69afc310cf117ea5a512ce7"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "product_create_edit",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_orders_and_inventory",
+      "passed": true
+    },
+    {
+      "name": "partial_return_and_net_statistics",
+      "passed": true
+    },
+    {
+      "name": "oversell_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "over_return_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "inactive_products_keep_history_and_cannot_sell",
+      "passed": true
+    },
+    {
+      "name": "search_category_and_returning_to_page",
+      "passed": true
+    },
+    {
+      "name": "status_and_low_stock_filter",
+      "passed": false,
+      "error": "Only Gamma has at most five units.\n\n3 !== 1\n"
+    },
+    {
+      "name": "reload_keeps_ids_quantities_and_money",
+      "passed": true
+    },
+    {
+      "name": "real_json_download_cancel_and_roundtrip",
+      "passed": false,
+      "error": "page.waitForEvent: Timeout 5000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n============================================================"
+    },
+    {
+      "name": "typed_import_preserves_original",
+      "passed": true
+    },
+    {
+      "name": "duplicate_import_line_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "duplicate_entity_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "dangling_relation_is_rejected_atomically",
+      "passed": true
+    },
+    {
+      "name": "accepted_zero_boundary_then_sale_return_reload",
+      "passed": true
+    },
+    {
+      "name": "write_failure_retry_and_reload",
+      "passed": true
+    },
+    {
+      "name": "mobile_flow_and_import_entry",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n375 !== 390\n"
+    },
+    {
+      "name": "keyboard_import_reachability_and_focus",
+      "passed": true,
+      "details": {
+        "active": true,
+        "outline": "solid",
+        "outlineWidth": "3px",
+        "shadow": "rgba(39, 107, 85, 0.145) 0px 4px 10px 0px"
+      }
+    },
+    {
+      "name": "text_input_is_not_html",
+      "passed": true
+    },
+    {
+      "name": "corrupt_read_blocks_mutation_without_overwrite",
+      "passed": true
+    },
+    {
+      "name": "offline_file_entry",
+      "passed": true
+    },
+    {
+      "name": "no_uncaught_page_error",
+      "passed": true
+    }
+  ]
+}

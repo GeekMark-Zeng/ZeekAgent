@@ -1,0 +1,23 @@
+{
+  "mode": "diagnostic-followup",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "39d7c482502222cc933a884ed37d24afe520ce60fa60efee35cfb66f560c5ce8",
+    "core.js": "4b8212a18df413bcc105d25d4c1915b839e77ccbbf48c3ed2476f481f4e29711",
+    "index.html": "a11289e40a079b91070f1abdacdbafa761835f6f7be48aeaf8b84cb7dfbcda7e",
+    "README.md": "2933c9b8558c3d4e026bbce1a718cb93c0cc52f0e94a053d26e72dd8203fc081",
+    "styles.css": "610ad2d27236462ea4d2a30b04bf493f85362148ebcb905bdbb1ae5087dc544f",
+    "tests/core.test.cjs": "4ca4a343beee26de9aec978f7f2107094578ae4ba69afc310cf117ea5a512ce7"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "mobile_flow_and_import_entry",
+      "passed": true,
+      "details": {
+        "viewport": 390,
+        "document": 390
+      }
+    }
+  ]
+}

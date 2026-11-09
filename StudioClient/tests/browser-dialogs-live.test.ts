@@ -59,6 +59,12 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       expect(result.unconsumed.at(-1).text).toContain("not observed");
       expect(result.mismatch.at(-1)).toMatchObject({ status: "error" });
       expect(result.mismatch.at(-1).text).toContain("did not match");
+      expect(result.fileChooserKeptWindowEnabled).toBe(true);
+      expect(result.fileChooserListenersRestored).toBe(true);
+      expect(
+        result.fileSelection.map((step: { status: string }) => step.status),
+        JSON.stringify(result.fileSelection.at(-1)),
+      ).toEqual(Array(4).fill("success"));
     } finally {
       child?.kill();
       await rm(root, { recursive: true, force: true });

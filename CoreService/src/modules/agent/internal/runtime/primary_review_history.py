@@ -4,13 +4,12 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
+from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.agent.internal.runtime.verification_evidence import (
     accepted_child_invocations,
 )
-from zeekagent.modules.agent.internal.runtime.verification_handoff import (
-    retained_verification_reports,
-)
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.storage.api.execution_tables import invocations
 from zeekagent.modules.storage.api.working_copy_tables import file_snapshots
 
 if TYPE_CHECKING:
@@ -35,6 +34,16 @@ async def primary_review_history(
                 )
             )
         ).all()
+        started = {
+            str(row[0]): str(row[1])
+            for row in (
+                await connection.execute(
+                    select(invocations.c.id, invocations.c.created_at).where(
+                        invocations.c.id.in_(tasks)
+                    )
+                )
+            ).all()
+        }
     history: dict[str, dict[str, Any]] = {}
     for identifier, digest in rows:
         snapshot = {
@@ -45,20 +54,51 @@ async def primary_review_history(
         # Validate ownership, settled epochs, source closure and environment against the
         # original immutable inputs. A changed current file does not erase an old finding.
         reusable = await reusable_processes(parent, snapshot)
-        reports = await retained_verification_reports(parent, snapshot, reusable)
-        for item in reports:
-            if not isinstance(item, dict):
+        for task in tasks.values():
+            if (
+                task.baseline_snapshot_id != identifier
+                or task.contract.purpose != "verification"
+                or task.contract.writable_paths
+                or (task.run_id, task.generation) != (parent.run.id, parent.run.generation)
+                or task.result.get("invocation_id") != task.invocation_id
+            ):
                 continue
-            report = item.get("report")
-            if not isinstance(report, dict) or report.get("status") not in {"passed", "failed"}:
+            try:
+                report = VerificationReport.model_validate(task.result.get("structured_result"))
+            except ValueError:
                 continue
-            name = "historical:" + str(item["task_id"])
+            own = {
+                key
+                for key, value in reusable.items()
+                if value.get("invocation_id") == task.invocation_id
+                and value.get("delegation_task_id") == task.id
+                and value.get("delegation_epoch") == task.execution_epoch
+            }
+            main = {
+                key
+                for key, value in reusable.items()
+                if value.get("invocation_id") == parent.observer.invocation_id
+                and not value.get("delegation_task_id")
+            }
+            if (
+                report.status not in {"passed", "failed"}
+                or not set(report.process_ids).intersection(own)
+                or not set(report.process_ids) <= own | main
+            ):
+                continue
+            # Borrowing an eligible main receipt must not erase this independent review.
+            # At least one owned receipt still binds the judgment to its settled epoch.
+            name = "historical:" + task.id
             history[name] = {
-                **item,
+                "task_id": task.id,
+                "invocation_id": task.invocation_id,
+                "execution_epoch": task.execution_epoch,
+                "report": report.model_dump(mode="json"),
                 "name": name,
                 "historical": True,
                 "snapshot": snapshot,
+                "review_started_at": started[str(task.invocation_id)],
                 "verification_executor": "independent_history",
                 "configuration_digest": parent.run.config_digest,
             }
-    return history
+    return dict(sorted(history.items(), key=lambda item: (item[1]["review_started_at"], item[0])))

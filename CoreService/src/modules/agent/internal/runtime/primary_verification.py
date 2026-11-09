@@ -49,7 +49,13 @@ def latest_submission(state: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def observation_risks(messages: list[Any], owner: dict[str, Any], mcp_names: set[str]) -> list[str]:
+def observation_risks(
+    messages: list[Any],
+    owner: dict[str, Any],
+    mcp_names: set[str],
+    *,
+    resolved_process_ids: frozenset[str] = frozenset(),
+) -> list[str]:
     failures: dict[str, bool] = {}
     reasons = []
     for name, arguments, message in observed_calls(messages, owner):
@@ -67,6 +73,8 @@ def observation_risks(messages: list[Any], owner: dict[str, Any], mcp_names: set
         except ValueError:
             continue
         if not isinstance(result, dict) or not result.get("process_id"):
+            continue
+        if result["process_id"] in resolved_process_ids:
             continue
         key = content_digest(
             {key: value for key, value in arguments.items() if key != "input_paths"}
@@ -197,7 +205,7 @@ async def primary_evidence(
         {key: expected[key] for key in ("run_id", "generation", "invocation_id")},
         set(parent.mcp_bindings),
     )
-    if observed_risks:
+    if "nonlocal_execution_effects" in observed_risks:
         return None, observed_risks
     recorded = envelope.get("snapshot")
     if not isinstance(recorded, dict) or any(
@@ -342,6 +350,23 @@ async def primary_evidence(
         for item in report.acceptance_items
     ):
         return None, ["outcome_without_execution_evidence"]
+    resolved = {}
+    if observed_risks:
+        from zeekagent.modules.agent.internal.runtime.primary_probe_resolution import (
+            resolve_primary_probes,
+        )
+
+        resolved = await resolve_primary_probes(
+            parent, state.get("messages", []), snapshot, declared
+        )
+        remaining = observation_risks(
+            state.get("messages", []),
+            {key: expected[key] for key in ("run_id", "generation", "invocation_id")},
+            set(parent.mcp_bindings),
+            resolved_process_ids=frozenset(resolved),
+        )
+        if remaining:
+            return None, remaining
     for receipt in receipts:
         if receipt["execution_origin"] == "verification":
             receipt["execution_origin"] = "implementation"
@@ -354,4 +379,5 @@ async def primary_evidence(
         "invocation_id": parent.observer.invocation_id,
         "receipts": receipts,
         "verification_executor": "main",
+        **({"resolved_validation_probes": resolved} if resolved else {}),
     }, []

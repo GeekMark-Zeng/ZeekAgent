@@ -28,6 +28,33 @@ def complete_verification_references(candidate: Any) -> Any:
             isinstance(value, str) for value in values
         ):
             return candidate
+    # A missing item index can be derived from its explicit assertion references only
+    # when every identifier is already in the report's declared aggregate. An explicit
+    # item index, including an empty one, remains authoritative and is never expanded.
+    declared = set(candidate["process_ids"])
+    indexed = []
+    for item in candidate["acceptance_items"]:
+        scenario = item.get("scenario") if isinstance(item, dict) else None
+        references = scenario.get("assertions") if isinstance(scenario, dict) else None
+        if (
+            isinstance(item, dict)
+            and "process_ids" not in item
+            and isinstance(references, list)
+            and references
+            and all(
+                isinstance(ref, dict)
+                and isinstance(ref.get("process_id"), str)
+                and ref["process_id"] in declared
+                for ref in references
+            )
+        ):
+            item = {
+                **item,
+                "process_ids": list(dict.fromkeys(ref["process_id"] for ref in references)),
+            }
+        indexed.append(item)
+    if indexed != candidate["acceptance_items"]:
+        candidate = {**candidate, "acceptance_items": indexed}
     try:
         items = [AcceptanceEvidence.model_validate(item) for item in candidate["acceptance_items"]]
     except ValidationError:

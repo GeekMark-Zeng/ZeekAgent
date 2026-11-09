@@ -1,0 +1,140 @@
+{
+  "mode": "standard",
+  "run_id": "run_d6bbd8c06a64496ead24da73ceb1a357",
+  "session_id": "session_f7e9927778ae4050bdebe84149fb8718",
+  "status": "succeeded",
+  "development_id": "development_00a8652265314568ab44a8e048fa98e9",
+  "development_status": "paused",
+  "created_at": "2026-11-09T13:42:19.950166Z",
+  "updated_at": "2026-11-09T14:10:36.639004Z",
+  "source": "C:\\Repos\\ZeekTest\\stock-closure-20261109\\a83d\\project",
+  "frozen_build_commit": "55f5560",
+  "frozen_sidecar_source_hash": "299e951bc8a688033718ba280403f719184ef579be32865d0019475ebc73f224",
+  "profile": {
+    "name": "gpt-6-luna",
+    "context_window_tokens": 1050000,
+    "max_output_tokens": 128000,
+    "vision": true,
+    "tool_calling": true,
+    "structured_output": false,
+    "reasoning": true,
+    "reasoning_effort": "medium",
+    "reasoning_effort_levels": [
+      "none",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "image_media_types": [],
+    "capability_source": "declared"
+  },
+  "memory": {
+    "embedding_provider_ref": null,
+    "automatic_extraction": false,
+    "extraction_model_ref": null,
+    "top_k": 5,
+    "retrieval_enabled": false
+  },
+  "permission_level": "workspace_full",
+  "verification_policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "standard",
+    "revision": 1
+  },
+  "execution_mode": "trusted_local",
+  "reports": [
+    {
+      "iteration": 0,
+      "status": "failed",
+      "route": {
+        "executor": "main",
+        "reasons": [
+          "unresolved_validation_failure"
+        ],
+        "snapshot_digest": "sha256:3936a182bda1348f28f83ee566218a7c221c69fe7dc0eeff7e1233b5a5761bbe",
+        "submission_source": "service_collection",
+        "proposed_status": "passed"
+      },
+      "policy": {
+        "format": "zeek.verification-policy/1",
+        "strategy": "standard",
+        "revision": 1,
+        "admissions_used": 2
+      },
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "summary": "Work is saved, but the VerificationReport format remained invalid after two formatting retries. Its outcome is unverified.\nMissing behavior coverage: External input preserves numeric and other primitive types. Exercise wrong types and boundary values: Required behavior coverage was not supplied. Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identif: Required behavior coverage was not supplied. Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling re: Required behavior coverage was not supplied. Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Required behavior coverage was not supplied. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Required behavior coverage was not supplied. Main verification could not close all requirements: unresolved_validation_failure. Progress and evidence are preserved.",
+          "coverage": [
+            {
+              "coverage_id": "input_types",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "entity_identity",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "relationship_integrity",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "accepted_transition",
+              "status": "blocked"
+            },
+            {
+              "coverage_id": "failure_recovery",
+              "status": "blocked"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "lifecycle": [
+    {
+      "at": "2026-11-09T13:42:21.183731+00:00",
+      "status": "running"
+    },
+    {
+      "at": "2026-11-09T14:10:36.644009+00:00",
+      "status": "succeeded"
+    }
+  ],
+  "prompt_hashes": [
+    "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8"
+  ],
+  "user_messages": 1,
+  "title_usage": [
+    {
+      "input_tokens": 310,
+      "output_tokens": 59,
+      "total_tokens": 369,
+      "cost_amount": null,
+      "currency": null,
+      "estimated": false,
+      "source": "provider"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "agent_task_0c469f3c979f4e93ba956273c71cb01c",
+      "status": "succeeded",
+      "epoch": 1,
+      "purpose": "verification",
+      "managed_by": "verification",
+      "report_status": "passed"
+    },
+    {
+      "id": "agent_task_c15cffa2025540a3ab11248d597dc08a",
+      "status": "failed",
+      "epoch": 1,
+      "purpose": "verification",
+      "managed_by": "verification",
+      "report_status": null
+    }
+  ]
+}

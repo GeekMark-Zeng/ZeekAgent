@@ -42,10 +42,14 @@ void app
     await page.route("https://preview.zeek.invalid/**", (route: any) =>
       route.fulfill({
         contentType: "text/html",
-        body: '<button id="remove" onclick="window.removed=confirm(\'Delete?\')">Delete</button>',
+        body:
+          '<button id="remove" onclick="window.removed=confirm(\'Delete?\')">Delete</button>' +
+          '<input id="restore" type="file" hidden onchange="window.uploadDone=this.files[0].text().then(t=>window.uploaded=JSON.parse(t))">' +
+          '<button id="choose" onclick="restore.click()">Choose file</button>',
       }),
     );
     let sequence = 0;
+    let fileChooserKeptWindowEnabled = true;
     const run = async (calls: unknown[]) => {
       const output = join(root, "scenario-" + sequence++);
       await mkdir(output);
@@ -53,7 +57,23 @@ void app
         page,
         scenario: { entry_path: "index.html", calls },
         output,
-        checkpoint: async () => {},
+        checkpoint: async (kind: string, value: any) => {
+          if (
+            kind === "step" &&
+            value.step.tool === "browser_click" &&
+            calls.some((call: any) => call.arguments?.target === "#choose")
+          ) {
+            fileChooserKeptWindowEnabled &&= window.isEnabled();
+          }
+        },
+        upload: async (action: (file: unknown) => Promise<void>) => {
+          await action({
+            name: "fixture.json",
+            mimeType: "application/json",
+            buffer: Buffer.from('{"value":7}'),
+          });
+          return { selected: true };
+        },
       });
     };
     const expectDialog = (accept: boolean, message = "Delete?") => ({
@@ -76,6 +96,22 @@ void app
     const unexpected = await run([click]);
     const unconsumed = await run([expectDialog(true)]);
     const mismatch = await run([expectDialog(true, "Another record?"), click]);
+    const fileSelection = await run([
+      { tool: "browser_click", arguments: { target: "#choose" } },
+      {
+        tool: "browser_upload",
+        arguments: { target: "#restore", download_step: 0 },
+      },
+      {
+        tool: "browser_verify_expression",
+        arguments: {
+          function:
+            "async () => { await window.uploadDone; return window.uploaded.value === 7; }",
+        },
+      },
+    ]);
+    const fileChooserListenersRestored =
+      page.listenerCount("filechooser") === 0;
     let opened!: () => void;
     const opening = new Promise<void>((resolve) => {
       opened = resolve;
@@ -106,6 +142,9 @@ void app
         unexpected,
         unconsumed,
         mismatch,
+        fileSelection,
+        fileChooserKeptWindowEnabled,
+        fileChooserListenersRestored,
       }),
     );
     view.webContents.close({ waitForBeforeUnload: false });
