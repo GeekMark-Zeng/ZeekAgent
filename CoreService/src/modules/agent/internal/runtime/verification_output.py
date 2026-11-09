@@ -23,6 +23,10 @@ from zeekagent.modules.agent.internal.runtime.goal_criterion_references import (
     GoalCriterionGuard,
     GoalCriterionPatch,
 )
+from zeekagent.modules.agent.internal.runtime.report_assertion_patch import (
+    AssertionCitationPatch,
+    ReportAssertionGuard,
+)
 from zeekagent.modules.agent.internal.runtime.report_citation_patch import ReceiptCitationPatch
 from zeekagent.modules.agent.internal.runtime.report_json import read_report_json
 from zeekagent.modules.agent.internal.runtime.report_receipt_guard import (
@@ -156,7 +160,8 @@ class ReportOutputFormat(StructuredOutputFormat):
             output is None
             or not output.tool_calls
             or any(
-                call["name"] not in {"ReceiptCitationPatch", "GoalCriterionPatch"}
+                call["name"]
+                not in {"ReceiptCitationPatch", "GoalCriterionPatch", "AssertionCitationPatch"}
                 for call in output.tool_calls
             )
         ):
@@ -230,18 +235,37 @@ class ReportOutputFormat(StructuredOutputFormat):
         original = request
         references = ReportReceiptGuard(self.receipt_lookup) if self.receipt_lookup else None
         criteria = GoalCriterionGuard(self.required_criteria)
+        assertions = ReportAssertionGuard() if self.report_model is VerificationReport else None
 
         async def admit(
             candidate: Any, patch_schema: type[BaseModel] | None, attempt: int
         ) -> BaseModel:
+            nonlocal anchors
+            validated: BaseModel
             if patch_schema is GoalCriterionPatch:
                 return criteria.patch(candidate)
-            validated = (
-                references.patch(candidate)
-                if patch_schema is ReceiptCitationPatch and references is not None
-                else self.validate_format_report(candidate, anchors, attempt)
-            )
-            validated = self.retained_outcome(validated, anchors, attempt)
+            if patch_schema is AssertionCitationPatch and assertions is not None:
+                validated = assertions.patch(candidate)
+                anchors = {
+                    key: getattr(validated, key)
+                    for key in (*self.immutable_fields, "user_answer")
+                    if key not in {"process_ids", "acceptance_items"}
+                }
+            else:
+                try:
+                    validated = (
+                        references.patch(candidate)
+                        if patch_schema is ReceiptCitationPatch and references is not None
+                        else self.validate_format_report(candidate, anchors, attempt)
+                    )
+                except ValidationError as error:
+                    if assertions is not None and assertions.capture(candidate, error):
+                        raise InvalidVerificationReport(
+                            "Correct only the listed malformed assertion references. "
+                            "All other original facts and valid references are retained."
+                        ) from None
+                    raise
+                validated = self.retained_outcome(validated, anchors, attempt)
             if isinstance(validated, VerificationReport):
                 if references is not None and (reason := await references.check(validated)):
                     raise InvalidVerificationReport(reason)
@@ -250,7 +274,9 @@ class ReportOutputFormat(StructuredOutputFormat):
 
         for attempt in range(3):
             patch_schema = (
-                GoalCriterionPatch
+                AssertionCitationPatch
+                if assertions is not None and assertions.pending
+                else GoalCriterionPatch
                 if criteria.original is not None
                 else ReceiptCitationPatch
                 if references is not None and references.repairing
@@ -409,13 +435,33 @@ class ReportOutputFormat(StructuredOutputFormat):
                     anchors["user_answer"] = (
                         answer.strip() if same_outcome and isinstance(answer, str) else None
                     ) or None
-            if criteria.original is not None or (references is not None and references.repairing):
+            if (
+                assertions is not None
+                and assertions.pending
+                or criteria.original is not None
+                or references is not None
+                and references.repairing
+            ):
                 # The guard freezes every non-reference fact and each known attribution.
                 # Whole-field anchors would also freeze the unavailable spelling itself.
                 anchors.pop("process_ids", None)
                 anchors.pop("acceptance_items", None)
-                if criteria.original is not None:
-                    schema: type[BaseModel] = GoalCriterionPatch
+                schema: type[BaseModel]
+                if assertions is not None and assertions.pending:
+                    schema = AssertionCitationPatch
+                    instruction = (
+                        "Return only AssertionCitationPatch for the listed zero-based sites. "
+                        "Correct references using already observed assertions and the item's "
+                        "declared process IDs. Inline command descriptions are not test files; "
+                        "never invent a source path. Use null only for an unsupported extra "
+                        "reference. If no assertion remains the item becomes blocked. Other "
+                        "facts, requirements and valid assertions cannot change. This does not "
+                        "grant a pass: current-input and behavior coverage gates still apply. "
+                        "No execution tools are available."
+                    )
+                    patch_context = assertions.context()
+                elif criteria.original is not None:
+                    schema = GoalCriterionPatch
                     instruction = (
                         "Return only GoalCriterionPatch. For each original criterion, identify "
                         "its short reference from required (e.g. criterion:1) and "
@@ -536,6 +582,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         receipt_lookup: ReceiptLookup | None = None,
         require_items: bool = False,
         required_criteria: dict[str, str] | None = None,
+        report_name: str = "VerificationReport",
     ) -> None:
         self.require_items = require_items
         super().__init__(
@@ -549,6 +596,8 @@ class VerificationOutputFormat(ReportOutputFormat):
                 "acceptance_items",
             ),
         )
+        self.report_name = report_name
+        self.schema["title"] = report_name
         if require_items:
             self.required_criteria = required_criteria or {}
             self.schema.setdefault("allOf", []).append(

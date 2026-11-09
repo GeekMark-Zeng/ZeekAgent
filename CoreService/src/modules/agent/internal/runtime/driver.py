@@ -500,6 +500,7 @@ class RunDriver:
                         )
                     )
                     if pipeline_enabled and delegation:
+                        from .primary_collection import PrimaryEvidenceCollector
                         from .verification_execution import (
                             VerificationExecutionRunner,
                         )
@@ -509,6 +510,7 @@ class RunDriver:
                             PipelineSettings.model_validate(configuration.pipeline).verification,
                             RepairRunner(delegation.parent, model, middleware, delegation.tasks),
                             VerificationExecutionRunner(delegation.parent, model, middleware),
+                            PrimaryEvidenceCollector(delegation.parent, model, middleware),
                         )
                     execution = prepare_agent_execution(
                         model,

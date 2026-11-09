@@ -276,12 +276,17 @@ class WorkflowAgentRunner(ObservedAgentInvocation):
             self.driver.factory_builder(self.driver.policy.authorize),
         )
         middleware = [ScopeResolutionMiddleware(intent), *middleware]
+        from zeekagent.modules.agent.internal.runtime.primary_collection import (
+            PrimaryEvidenceCollector,
+        )
+
         verification = (
             VerificationStage(
                 self.delegation,
                 pipeline.verification,
                 RepairRunner(tools, model, middleware, self.delegation.tasks),
                 VerificationExecutionRunner(tools, model, middleware),
+                PrimaryEvidenceCollector(tools, model, middleware),
             )
             if pipeline.enabled and self.delegation.tasks is not None
             else None

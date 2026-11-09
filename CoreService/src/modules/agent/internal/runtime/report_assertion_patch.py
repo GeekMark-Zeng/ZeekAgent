@@ -1,0 +1,116 @@
+"""Repair only malformed assertion sites while retaining the original review facts."""
+
+from copy import deepcopy
+from typing import Annotated, Any
+
+from pydantic import Field, ValidationError
+
+from zeekagent.domain.models import StrictModel
+from zeekagent.domain.verification import VerificationReport
+from zeekagent.domain.verification_coverage import AssertionReference
+from zeekagent.modules.agent.internal.runtime.report_references import (
+    complete_verification_references,
+)
+
+
+class AssertionCitationReplacement(StrictModel):
+    item_index: Annotated[int, Field(strict=True, ge=0)]
+    assertion_index: Annotated[int, Field(strict=True, ge=0)]
+    reference: AssertionReference | None = Field(
+        description="A corrected reference to an actual assertion, using one of this item's "
+        "already declared process IDs. Null removes only this malformed reference; it never "
+        "establishes coverage. With no remaining assertion the item becomes blocked."
+    )
+
+
+class AssertionCitationPatch(StrictModel):
+    replacements: Annotated[list[AssertionCitationReplacement], Field(min_length=1, max_length=128)]
+
+
+class ReportAssertionGuard:
+    def __init__(self) -> None:
+        self.original: dict[str, Any] | None = None
+        self.sites: frozenset[tuple[int, int]] = frozenset()
+        self.pending = False
+
+    def capture(self, candidate: Any, error: ValidationError) -> bool:
+        if self.original is not None or not isinstance(candidate, dict):
+            return False
+        sites = set()
+        for detail in error.errors():
+            loc = detail["loc"]
+            if not (
+                len(loc) >= 5
+                and loc[0] == "acceptance_items"
+                and isinstance(loc[1], int)
+                and loc[2:4] == ("scenario", "assertions")
+                and isinstance(loc[4], int)
+            ):
+                return False
+            sites.add((loc[1], loc[4]))
+        if not sites or len(sites) > 128:
+            return False
+        self.original = deepcopy(candidate)
+        self.sites = frozenset(sites)
+        self.pending = True
+        return True
+
+    def context(self) -> dict[str, Any]:
+        assert self.original is not None
+        items = self.original["acceptance_items"]
+        return {
+            "status": self.original["status"],
+            "sites": [
+                {
+                    "item_index": i,
+                    "assertion_index": j,
+                    "requirement": items[i]["requirement"],
+                    "evidence": items[i]["evidence"],
+                    "allowed_process_ids": items[i].get("process_ids", []),
+                    "malformed_reference": items[i]["scenario"]["assertions"][j],
+                    "retained_assertions": [
+                        ref
+                        for index, ref in enumerate(items[i]["scenario"]["assertions"])
+                        if (i, index) not in self.sites
+                    ],
+                }
+                for i, j in sorted(self.sites)
+            ],
+        }
+
+    def patch(self, candidate: Any) -> VerificationReport:
+        if self.original is None:
+            raise ValueError("No assertion citation correction is pending.")
+        changes = AssertionCitationPatch.model_validate(candidate).replacements
+        mapping = {(item.item_index, item.assertion_index): item.reference for item in changes}
+        if len(mapping) != len(changes) or mapping.keys() != self.sites:
+            raise ValueError(
+                "Correct each listed malformed assertion once; valid sites cannot change."
+            )
+        result = deepcopy(self.original)
+        blocked = False
+        for (i, j), reference in sorted(mapping.items(), reverse=True):
+            item = result["acceptance_items"][i]
+            if reference is not None:
+                if reference.process_id not in item.get("process_ids", []):
+                    raise ValueError(
+                        "An assertion correction cannot borrow another item's process."
+                    )
+                item["scenario"]["assertions"][j] = reference.model_dump(mode="json")
+            else:
+                del item["scenario"]["assertions"][j]
+            if not item["scenario"]["assertions"]:
+                item.pop("scenario")
+                if item["status"] == "passed":
+                    item["status"] = "blocked"
+                    blocked = True
+                item["evidence"] = (
+                    item["evidence"] + " No valid assertion reference remains for this outcome."
+                )[:4096]
+        if blocked:
+            if result["status"] not in {"failed", "blocked"}:
+                result["status"] = "blocked"
+            result["user_answer"] = None
+        report = VerificationReport.model_validate(complete_verification_references(result))
+        self.pending = False
+        return report

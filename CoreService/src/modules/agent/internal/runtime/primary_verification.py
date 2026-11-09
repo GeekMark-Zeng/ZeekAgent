@@ -178,8 +178,9 @@ async def primary_evidence(
     *,
     reviewed_snapshot: dict[str, Any] | None = None,
     prior_reports: dict[str, Any] | None = None,
+    submission_envelope: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any] | None, list[str]]:
-    envelope = latest_submission(state)
+    envelope = submission_envelope if submission_envelope is not None else latest_submission(state)
     if envelope is None:
         return None, ["no_main_submission"]
     expected = {
@@ -211,10 +212,21 @@ async def primary_evidence(
     before, after = manifests
     intent = IntentDecision.model_validate(state["intent"])
     reasons = independent_reasons(submission, intent, before, after, changed)
-    if reviewed_snapshot is not None and prior_reports:
+    reviewed_outcome = any(
+        entry.get("invocation_id")
+        and entry.get("verification_executor") != "main"
+        and entry.get("report", {}).get("status") in {"passed", "failed"}
+        for entry in (prior_reports or {}).values()
+    )
+    if reviewed_snapshot is not None and prior_reports and reviewed_outcome:
         # An independent review has already inspected the new unit. Only non-sensitive
         # incremental fixes may now be closed by the main agent with current receipts.
         reasons = [reason for reason in reasons if reason != "new_acceptance_unit"]
+        # Ordinary data repairs can close after the required independent assessment.
+        # Security boundaries and explicitly requested independent review remain mandatory;
+        # the current behavior obligations and every prior requirement are still checked below.
+        if set(intent.verification_risks).union(submission.risks) <= {"data_integrity", "recovery"}:
+            reasons = [reason for reason in reasons if reason != "sensitive_behavior"]
         _, reviewed, current = await PipelineSnapshots(parent).difference(
             reviewed_snapshot, snapshot
         )

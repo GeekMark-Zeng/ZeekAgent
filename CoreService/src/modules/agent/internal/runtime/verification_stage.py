@@ -1,7 +1,7 @@
 """Connect native verification scheduling to owned specialists, snapshots, and decisions."""
 
 from collections.abc import Awaitable, Callable
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langgraph.errors import GraphInterrupt
@@ -63,6 +63,9 @@ from zeekagent.modules.execution.api.graph_budgets import (
 )
 from zeekagent.modules.execution.api.task_errors import TaskModelFailure
 
+if TYPE_CHECKING:
+    from zeekagent.modules.agent.internal.runtime.primary_collection import PrimaryCollection
+
 
 class VerificationStage:
     def __init__(
@@ -71,6 +74,8 @@ class VerificationStage:
         settings: VerificationSettings,
         repair: Callable[[VerificationState], Awaitable[list[Any]]],
         coordinate: Callable[[VerificationState], Awaitable[list[Any]]] | None = None,
+        collect: Callable[[VerificationState, list[Any]], Awaitable["PrimaryCollection"]]
+        | None = None,
     ) -> None:
         self.delegation = delegation
         self.parent = delegation.parent
@@ -82,6 +87,7 @@ class VerificationStage:
         self.snapshots = PipelineSnapshots(self.parent)
         self.repair_callback = repair
         self.coordinate_callback = coordinate
+        self.collect_callback = collect
         self.execution_round = 0
         self.coordinated_requests: list[str] = []
         self.recovery_round = 0
@@ -94,23 +100,57 @@ class VerificationStage:
         return await task_policy(self.parent)
 
     async def finalize(self, state: VerificationState) -> dict[str, Any]:
-        from zeekagent.modules.agent.internal.runtime.primary_verification import primary_evidence
+        from zeekagent.modules.agent.internal.runtime.primary_review_history import (
+            primary_review_history,
+        )
+        from zeekagent.modules.agent.internal.runtime.primary_verification import (
+            latest_submission,
+            primary_evidence,
+        )
         from zeekagent.modules.agent.internal.runtime.verification_context import (
             primary_finalization_scope,
         )
 
+        automatic = self.settings.automatic and not self.settings.checks
+        if automatic:
+            history = await primary_review_history(self.parent, state["snapshot"])
+            state = {**state, "reports": {**history, **state["reports"]}}
         messages = state["messages"]
+        collected = None
         if self.settings.max_repairs:
             with primary_finalization_scope():
                 messages = await self.repair({**state, "main_finalization": True})
         snapshot = await self.capture()
+        if self.settings.max_repairs and automatic and self.collect_callback is not None:
+            from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
+
+            submitted = latest_submission({"messages": messages}) or {}
+            identity = {
+                "run_id": self.parent.run.id,
+                "generation": self.parent.run.generation,
+                "config_digest": self.parent.run.config_digest,
+                "invocation_id": self.parent.observer.invocation_id,
+                "acceptance_revision": await acceptance_revision(self.parent),
+            }
+            recorded = submitted.get("snapshot")
+            recorded = recorded if isinstance(recorded, dict) else {}
+            if any(submitted.get(key) != value for key, value in identity.items()) or any(
+                recorded.get(key) != snapshot.get(key)
+                for key in ("digest", "capture_config_digest", "input_paths")
+            ):
+                with primary_finalization_scope():
+                    collected = await self.collect_callback(state, messages)
+                messages = collected.messages
+                snapshot = await self.capture()
         changed, before, after = await self.snapshots.difference(state["baseline"], snapshot)
         changed = await self.task_changes(changed)
         reviewed = next(
             (
                 item["snapshot"]
                 for item in reversed(list(state["reports"].values()))
-                if item.get("invocation_id") and item.get("verification_executor") != "main"
+                if item.get("invocation_id")
+                and item.get("verification_executor") != "main"
+                and item.get("report", {}).get("status") in {"passed", "failed"}
             ),
             None,
         )
@@ -123,14 +163,25 @@ class VerificationStage:
                 (before, after),
                 reviewed_snapshot=reviewed,
                 prior_reports=state["reports"],
+                submission_envelope=collected.envelope if collected else None,
             )
-            if self.settings.automatic and not self.settings.checks
+            if automatic
             else (None, ["project_independent_checks"])
         )
+        if collected is not None and collected.envelope is None:
+            reasons = ["main_report_incomplete"]
         self.verification_route = {
             "executor": "main",
             "reasons": reasons or ["review_limit_main_closure"],
             "snapshot_digest": snapshot["digest"],
+            **(
+                {
+                    "submission_source": "service_collection",
+                    "proposed_status": collected.report.status,
+                }
+                if collected
+                else {}
+            ),
         }
         reports = {}
         for check in state["checks"]:

@@ -120,9 +120,10 @@ async def test_invalid_primary_receipt_returns_feedback_before_the_main_agent_ha
     run = await start(execution, session)
     assert run.status == "succeeded", run.reason
     assert feedback is not None
-    verify = next(phase for phase in run.phases if phase.phase == "verify")
-    assert verify.details["verification_executor"] == "main"
-    assert verify.details["verification_policy"]["admissions_used"] == 2
+    verify = next(phase for phase in reversed(run.phases) if phase.phase == "verify")
+    # No repair is allowed and no new evidence exists: another review must not be spent.
+    assert verify.details["verification_executor"] == "independent"
+    assert verify.details["verification_policy"]["admissions_used"] == 1
     assert verify.details["reports"]["acceptance"]["report"]["status"] == "blocked"
 
 
@@ -357,9 +358,10 @@ async def test_primary_proposal_cannot_waive_independent_requirements(
     run = await start(execution, session)
     assert run.status == "succeeded", run.reason
     assert checks
-    verify = next(phase for phase in run.phases if phase.phase == "verify")
-    assert verify.details["verification_executor"] == "main"
-    assert verify.details["verification_policy"]["admissions_used"] == 2
+    verify = next(phase for phase in reversed(run.phases) if phase.phase == "verify")
+    # An unchanged blocked review cannot be retried merely to exhaust the policy allowance.
+    assert verify.details["verification_executor"] == "independent"
+    assert verify.details["verification_policy"]["admissions_used"] == 1
     expected = {
         "sensitive_path": "sensitive_inputs_changed",
         "explicit_independent": "required_independent_review",

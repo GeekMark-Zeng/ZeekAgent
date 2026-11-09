@@ -1,0 +1,118 @@
+"""Malformed assertion references must not freeze otherwise valid review facts."""
+
+import copy
+import json
+
+import pytest
+from langchain.agents.middleware import ModelResponse
+from langchain_core.messages import AIMessage
+
+from tests.runtime.test_report_receipt_correction import available, corrected_report, request
+from zeekagent.modules.agent.internal.runtime.verification_output import (
+    VerificationOutputFormat,
+    VerificationReportFailure,
+)
+
+
+def original_report(*, sole_reference=False):
+    value = corrected_report()
+    item = value["acceptance_items"][0]
+    item["process_ids"] = ["process-browser", "process-tests"]
+    item["coverage_id"] = "failure_recovery"
+    item["scenario"] = {
+        "given": "A committed item exists and the next storage write fails.",
+        "when": "Retry a valid operation, then reload the actual page.",
+        "then": "The committed state and visible state remain consistent.",
+        "observed": "The prior bytes survived and the next operation retained the item.",
+        "oracle": "A failed transaction cannot change the committed data.",
+        "assertions": [
+            *(
+                []
+                if sole_reference
+                else [
+                    {
+                        "process_id": "process-browser",
+                        "browser_step": 3,
+                        "test_path": None,
+                        "test_name": None,
+                    }
+                ]
+            ),
+            {"process_id": "process-tests", "test_name": "Inline Node storage probe"},
+        ],
+    }
+    return value
+
+
+@pytest.mark.parametrize("sole_reference", [False, True])
+async def test_invalid_inline_reference_uses_a_small_patch_and_preserves_review_facts(
+    sole_reference,
+):
+    original = original_report(sole_reference=sole_reference)
+    preserved = copy.deepcopy(original)
+    calls = 0
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            value = original
+        else:
+            assert [tool["function"]["name"] for tool in actual.tools] == ["AssertionCitationPatch"]
+            value = {
+                "replacements": [
+                    {
+                        "item_index": 0,
+                        "assertion_index": 0 if sole_reference else 1,
+                        "reference": None,
+                    }
+                ]
+            }
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    result = await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(
+        request(), handle
+    )
+    output = result.structured_response
+    item = output["acceptance_items"][0]
+    assert calls == 2
+    assert original == preserved
+    assert item["requirement"] == original["acceptance_items"][0]["requirement"]
+    assert item["dependency_paths"] == ["app.js"]
+    assert item["process_ids"] == ["process-browser", "process-tests"]
+    if sole_reference:
+        assert output["status"] == item["status"] == "blocked"
+        assert "scenario" not in item
+        assert "user_answer" not in output
+    else:
+        expected = copy.deepcopy(original)
+        expected["acceptance_items"][0]["scenario"]["assertions"].pop()
+        assert output == expected
+
+
+@pytest.mark.parametrize("defect", ["valid_site", "foreign_process", "duplicate_site"])
+async def test_assertion_patch_cannot_rewrite_valid_evidence_or_borrow_receipts(defect):
+    calls = 0
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        reference = {"item_index": 0, "assertion_index": 1, "reference": None}
+        if defect == "valid_site":
+            reference["assertion_index"] = 0
+        elif defect == "foreign_process":
+            reference["reference"] = {"process_id": "foreign-process", "browser_step": 3}
+        value = (
+            original_report()
+            if calls == 1
+            else {"replacements": [reference] * (2 if defect == "duplicate_site" else 1)}
+        )
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    with pytest.raises(VerificationReportFailure):
+        await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(request(), handle)
+    assert calls == 3

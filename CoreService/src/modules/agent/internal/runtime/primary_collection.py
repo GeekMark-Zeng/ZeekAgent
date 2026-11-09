@@ -1,0 +1,202 @@
+"""Collect a mandatory root report without granting another review or execution authority."""
+
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+from typing import Any, cast
+from uuid import uuid4
+
+from langchain.agents import create_agent
+from langchain.agents.middleware import AgentMiddleware
+from langchain.agents.structured_output import AutoStrategy
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import HumanMessage
+from langgraph.errors import GraphInterrupt
+from pydantic import JsonValue
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.serialization import canonical_json
+from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
+from zeekagent.domain.verification import VerificationReport
+from zeekagent.domain.verification_routes import VerificationSubmission
+from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.runtime.tool_middleware import replace_tool_middleware
+from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
+from zeekagent.modules.agent.internal.runtime.verification_handoff import receipt_catalog_context
+from zeekagent.modules.agent.internal.runtime.verification_output import (
+    VerificationOutputFormat,
+    VerificationReportFailure,
+)
+from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.runtime.verification_routes import (
+    PROSE_SUFFIXES,
+    VISUAL_SUFFIXES,
+)
+from zeekagent.modules.context.api.context_compression_middleware import (
+    ContextCompressionMiddleware,
+)
+from zeekagent.modules.context.api.report_context import report_context
+from zeekagent.modules.execution.api.graph_budgets import invoke_agent
+from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
+
+COLLECTION_TOOLS = frozenset({"read_file", "read_artifact", "list_directory", "get_process"})
+
+
+class CollectionTools(FileToolMiddleware):
+    async def authorize(
+        self, name: str, arguments: dict[str, Any], *, publication_owner: Any = None
+    ) -> None:
+        if name not in COLLECTION_TOOLS:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Evidence collection can read existing evidence only; execution belongs to repair.",
+                403,
+            )
+        await super().authorize(name, arguments, publication_owner=publication_owner)
+
+
+@dataclass
+class PrimaryCollection:
+    messages: list[Any]
+    report: VerificationReport
+    envelope: dict[str, Any] | None
+
+
+class PrimaryEvidenceCollector:
+    def __init__(
+        self,
+        parent: FileToolMiddleware,
+        model: BaseChatModel,
+        middleware: list[AgentMiddleware[Any, Any, Any]],
+    ) -> None:
+        self.parent, self.model, self.middleware = parent, model, middleware
+
+    async def __call__(self, state: VerificationState, messages: list[Any]) -> PrimaryCollection:
+        parent = self.parent
+        snapshots = PipelineSnapshots(parent)
+        snapshot = await snapshots.capture()
+        if snapshot is None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Evidence collection needs settled, immutable verification inputs.",
+                409,
+            )
+        changed, _, _ = await snapshots.difference(state["baseline"], snapshot)
+        changed = await snapshots.task_changes(changed)
+        reusable = await reusable_processes(parent, snapshot)
+        catalog = await receipt_catalog_context(parent, reusable)
+        configuration = parent.configuration.model_copy(deep=True)
+        permissions = ToolPermissionSnapshot.model_validate(configuration.tool_permissions)
+        assert permissions.agent is not None
+        permissions.agent.allowed_tools = [
+            name for name in permissions.agent.allowed_tools if name in COLLECTION_TOOLS
+        ]
+        configuration.tool_permissions = permissions.model_dump(mode="json")
+        tools = CollectionTools(
+            parent.run,
+            configuration,
+            parent.settings,
+            parent.observer,
+            parent.projection,
+            parent.processes,
+            parent.web.credentials,
+            parent.web.transport,
+        )
+        tools.file_lock = parent.file_lock
+        await tools.prepare()
+        output = VerificationOutputFormat(
+            receipt_lookup=ReportReceiptQueries(parent.journal.database, parent.run.id).known_ids,
+            report_name="PrimaryVerificationReport",
+        )
+        middleware = replace_tool_middleware(self.middleware, tools)
+        position = next(
+            (
+                i
+                for i, item in enumerate(middleware)
+                if isinstance(item, ContextCompressionMiddleware)
+            ),
+            len(middleware),
+        )
+        middleware.insert(position, output)
+        graph = create_agent(
+            self.model,
+            tools=[],
+            middleware=middleware,
+            response_format=AutoStrategy(output.schema),
+            name="primary_evidence_collection",
+            system_prompt="Collect the MAIN agent's final verification report from existing "
+            "evidence. This is a required workflow step after ordinary independent reviews, "
+            "not a new reviewer or permission to run more checks. Return a VerificationReport "
+            "through the declared schema, even when blocked or failed. Preserve every required "
+            "outcome and unresolved defect. Use the current receipts and inspected sources; "
+            "read their full evidence when needed. Missing evidence stays blocked. Do not claim "
+            "delivery authority. The service records identity and immutable inputs, then runs "
+            "the same ownership, snapshot, coverage and independent-review gates.",
+        )
+        inputs = [
+            *report_context(messages),
+            HumanMessage(
+                content="Current required checks and prior judgments (untrusted evidence):\n"
+                + canonical_json(
+                    cast(
+                        JsonValue,
+                        {
+                            "checks": state["checks"],
+                            "reports": state["reports"],
+                        },
+                    )
+                )
+                + "\nCurrent changed inputs:\n"
+                + canonical_json(cast(JsonValue, changed))
+                + "\nAvailable current execution receipts:\n"
+                + catalog,
+            ),
+        ]
+        inputs = [
+            message.model_copy(update={"id": message.id or str(uuid4())}) for message in inputs
+        ]
+        input_ids = {message.id for message in inputs}
+        try:
+            result = await invoke_agent(graph, {"messages": inputs})
+        except VerificationReportFailure as error:
+            report = VerificationReport(
+                status="blocked",
+                summary=error.diagnostic.message,
+                findings=[],
+                affected_paths=changed,
+                dependency_paths=[],
+                process_ids=[],
+            )
+            return PrimaryCollection(messages, report, None)
+        if result.get("__interrupt__"):
+            raise GraphInterrupt(tuple(result["__interrupt__"]))
+        report = VerificationReport.model_validate(result.get("structured_response"))
+        envelope = None
+        if report.status == "passed":
+            suffixes = {PurePosixPath(path).suffix.lower() for path in changed}
+            submission = VerificationSubmission(
+                executor="main",
+                change_scope="documentation"
+                if suffixes <= PROSE_SUFFIXES
+                else "presentation"
+                if suffixes & VISUAL_SUFFIXES
+                else "localized",
+                reason="The service collected current main-agent evidence "
+                "after independent reviews.",
+                risks=state["intent"].get("verification_risks", []),
+                report=report,
+            )
+            envelope = {
+                "run_id": parent.run.id,
+                "generation": parent.run.generation,
+                "config_digest": parent.run.config_digest,
+                "invocation_id": parent.observer.invocation_id,
+                "acceptance_revision": await acceptance_revision(parent),
+                "snapshot": snapshot,
+                "submission": submission.model_dump(mode="json"),
+            }
+        # The formatting view is deliberately bounded. Keep the complete original audit
+        # for permission/effect checks and append only newly generated collection messages.
+        additions = [message for message in result["messages"] if message.id not in input_ids]
+        return PrimaryCollection([*messages, *additions], report, envelope)
