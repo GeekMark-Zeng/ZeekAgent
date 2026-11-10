@@ -1,0 +1,29 @@
+{
+  "root": "C:\\Repos\\ZeekTest\\stock-outcome-20261111\\x17q\\project",
+  "files": {
+    "app.js": {
+      "bytes": 33368,
+      "sha256": "61f92f6f253112f9ceb236a51fe0b7de9afe302a6f6126c2ebcc9110e9e1ee88"
+    },
+    "index.html": {
+      "bytes": 3448,
+      "sha256": "15a9e1fa8a660e9d7d4c0b6df3e2ab2e254a40d809bb15f0040d512356b4d09c"
+    },
+    "README.md": {
+      "bytes": 1743,
+      "sha256": "ff297f221ea3b6b65f5a4837868f84e3414afa34ff44feed2391b83f6331e3d9"
+    },
+    "store.js": {
+      "bytes": 8958,
+      "sha256": "0417dc929afcb25ea69ba7f9c7eda0aa9a9b32965bdca764ae23fc800fae0a25"
+    },
+    "styles.css": {
+      "bytes": 14919,
+      "sha256": "829dbb47854c7f6c26e20f3efbfbdb61eb64b30f05dc36b1628ad9e9332bdf6a"
+    },
+    "tests/store.test.cjs": {
+      "bytes": 3605,
+      "sha256": "363d08763e3c82caf76e83aa911b4b91393a297b439b4c744fc8a0c4f4fed7b0"
+    }
+  }
+}

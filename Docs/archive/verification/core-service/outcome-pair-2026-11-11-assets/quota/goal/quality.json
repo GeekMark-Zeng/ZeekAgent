@@ -1,0 +1,28 @@
+{
+  "mode": "quota/goal",
+  "audit_completed": true,
+  "checks": [
+    {
+      "name": "storage-failure-and-retry",
+      "passed": true,
+      "details": {
+        "injected_write_attempts": 1,
+        "bytes_preserved": true,
+        "visible_error": true,
+        "draft_retained": true,
+        "original_sku": "MOBILE-001",
+        "reloaded_sku": "MOBILE-001",
+        "reloaded_stock": 23
+      }
+    }
+  ],
+  "page_errors": [],
+  "denied_requests": [],
+  "downloads": [],
+  "electron": "45.0.0",
+  "chromium": "156.0.8078.48",
+  "isolated_profile": "C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\profiles\\quota\\goal-3b99d782-7bd6-441f-8fa0-7c15fec2d5be",
+  "origin": "http://127.0.0.1:3264",
+  "entry_kind": "file",
+  "observed_entry_url": "file:///C:/Repos/ZeekTest/stock-outcome-20261111/x17q/project/index.html"
+}

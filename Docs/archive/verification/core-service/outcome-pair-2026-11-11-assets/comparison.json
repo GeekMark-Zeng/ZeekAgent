@@ -1,0 +1,340 @@
+{
+  "code_commit": "8556f492d62891378626da9f0d7c6447a4fe5b60",
+  "source_hash": "cd40f1ac84a2efbf4bc7957e2a2803ed88ea09af362602d0a7efd87694e0a42a",
+  "prompt_sha256": "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8",
+  "lanes": {
+    "standard": {
+      "workspace": "workspace_6f46bf5aeaeb4b06b4550e58a3350088",
+      "run_id": "run_8390954336c5431daa0f6f06430d47f5",
+      "one_user_message": true,
+      "unprompted_steers": 0,
+      "run_status": "succeeded",
+      "development_status": "paused",
+      "frozen_outcomes_before_viewport_expansion": 14,
+      "frozen_outcomes_after_viewport_expansion": 25,
+      "formal_reviews": [
+        {
+          "task_id": "agent_task_070fa15c12ab4bea8ab55456319dc942",
+          "task_status": "succeeded",
+          "submitted_verdict": "blocked",
+          "submitted_items": {
+            "passed": 33,
+            "blocked": 25
+          },
+          "declared_receipts": 13,
+          "also_declared_by_earlier_reviews": 0
+        },
+        {
+          "task_id": "agent_task_38dc093d63a540458dc883b92d779fe4",
+          "task_status": "succeeded",
+          "submitted_verdict": "failed",
+          "submitted_items": {
+            "failed": 3,
+            "passed": 30,
+            "blocked": 25
+          },
+          "declared_receipts": 13,
+          "also_declared_by_earlier_reviews": 8
+        }
+      ],
+      "admitted": [
+        {
+          "at": "2026-11-10T21:59:49.257485+00:00",
+          "iteration": 0,
+          "checks": {
+            "acceptance": {
+              "verdict": "failed",
+              "items": {
+                "failed": 3,
+                "blocked": 48,
+                "passed": 7
+              }
+            }
+          }
+        }
+      ],
+      "active_ms": 2809907,
+      "estimated_net_ms": 1288692,
+      "net_time_coverage_complete": false,
+      "unmeasured_first_output_attempts": 1,
+      "approvals": [],
+      "model_attempts": {
+        "succeeded": 109
+      },
+      "tool_attempts": {
+        "succeeded": 130,
+        "failed": 18
+      },
+      "successful_tool_attempts": 130,
+      "all_tool_attempts": 148,
+      "success_pct": 87.84,
+      "argument_rejections": {
+        "observed": true,
+        "count": 0,
+        "by_tool": {}
+      },
+      "provider_tokens_including_title": {
+        "input_tokens": {
+          "known": 10914866,
+          "unknown_attempts": 0
+        },
+        "output_tokens": {
+          "known": 205912,
+          "unknown_attempts": 0
+        },
+        "total_tokens": {
+          "known": 11120778,
+          "unknown_attempts": 0
+        }
+      },
+      "title_usage": [
+        {
+          "input_tokens": 310,
+          "output_tokens": 61,
+          "total_tokens": 371,
+          "cost_amount": null,
+          "currency": null,
+          "estimated": false,
+          "source": "provider"
+        }
+      ],
+      "audit_completed": true,
+      "audit_interruption": null,
+      "browser_checks": {
+        "pass": 24,
+        "fail": 1
+      },
+      "failed_browser_checks": [
+        "storage-failure-and-retry"
+      ],
+      "browser_page_errors": [],
+      "denied_external_requests": [],
+      "documented_tests": {
+        "command": [
+          "node",
+          "--test",
+          "tests/core.test.cjs"
+        ],
+        "exit_code": 0,
+        "summary": [
+          "ℹ tests 6",
+          "ℹ suites 0",
+          "ℹ pass 6",
+          "ℹ fail 0",
+          "ℹ skipped 0",
+          "ℹ duration_ms 67.5151"
+        ],
+        "stderr": ""
+      },
+      "documented_start": null,
+      "files_unchanged": true,
+      "storage_retest": {
+        "path": "quota/standard/quality.json",
+        "passed": true,
+        "why": "Use a permitted stock-only edit on an already sold product; the original ordinary run also tried changing its immutable SKU and did not exercise the intended storage fault."
+      },
+      "verified_common_checks": {
+        "pass": 25
+      },
+      "additional_business_probes": [
+        {
+          "name": "independent-order-filter-on-desktop-and-phone",
+          "passed": true,
+          "details": [
+            {
+              "width": 1280,
+              "worked": true
+            },
+            {
+              "width": 390,
+              "worked": true
+            }
+          ]
+        },
+        {
+          "name": "refund-amount-remains-bound-to-the-original-sale",
+          "passed": true,
+          "details": {
+            "public_invariant": "A normal catalog price change after a sale must not reprice historical revenue or the next refund.",
+            "original_unit_cents": 1002,
+            "new_catalog_unit_cents": 1234,
+            "previous_net_cents": 2024,
+            "expected_net_cents": 1022,
+            "actual_net_cents": 1022,
+            "expected_stock": 21,
+            "actual_stock": 21
+          }
+        }
+      ]
+    },
+    "goal": {
+      "workspace": "workspace_4466d6bf3e854cd18f93289dc0d91ef8",
+      "run_id": "run_2cebd822625d4640aba74fbbe365a05c",
+      "one_user_message": true,
+      "unprompted_steers": 0,
+      "run_status": "succeeded",
+      "development_status": "paused",
+      "frozen_outcomes_before_viewport_expansion": 16,
+      "frozen_outcomes_after_viewport_expansion": 30,
+      "formal_reviews": [
+        {
+          "task_id": "agent_task_6078357ef2fd4b84ab55ab5e2c19c85d",
+          "task_status": "failed",
+          "submitted_verdict": null,
+          "submitted_items": {},
+          "declared_receipts": 0,
+          "also_declared_by_earlier_reviews": 0
+        }
+      ],
+      "admitted": [
+        {
+          "at": "2026-11-10T21:19:40.325794+00:00",
+          "iteration": 0,
+          "checks": {
+            "acceptance": {
+              "verdict": "blocked",
+              "items": {
+                "blocked": 36
+              }
+            }
+          }
+        }
+      ],
+      "active_ms": 1696656,
+      "estimated_net_ms": 821305,
+      "net_time_coverage_complete": false,
+      "unmeasured_first_output_attempts": 1,
+      "approvals": [],
+      "model_attempts": {
+        "succeeded": 46
+      },
+      "tool_attempts": {
+        "succeeded": 64,
+        "failed": 15
+      },
+      "successful_tool_attempts": 64,
+      "all_tool_attempts": 79,
+      "success_pct": 81.01,
+      "argument_rejections": {
+        "observed": true,
+        "count": 0,
+        "by_tool": {}
+      },
+      "provider_tokens_including_title": {
+        "input_tokens": {
+          "known": 5086675,
+          "unknown_attempts": 0
+        },
+        "output_tokens": {
+          "known": 153286,
+          "unknown_attempts": 0
+        },
+        "total_tokens": {
+          "known": 5239961,
+          "unknown_attempts": 0
+        }
+      },
+      "title_usage": [
+        {
+          "input_tokens": 310,
+          "output_tokens": 63,
+          "total_tokens": 373,
+          "cost_amount": null,
+          "currency": null,
+          "estimated": false,
+          "source": "provider"
+        }
+      ],
+      "audit_completed": true,
+      "audit_interruption": null,
+      "browser_checks": {
+        "pass": 25
+      },
+      "failed_browser_checks": [],
+      "browser_page_errors": [],
+      "denied_external_requests": [],
+      "documented_tests": {
+        "command": [
+          "node",
+          "--test",
+          "tests/store.test.cjs"
+        ],
+        "exit_code": 0,
+        "summary": [
+          "ℹ tests 4",
+          "ℹ suites 0",
+          "ℹ pass 4",
+          "ℹ fail 0",
+          "ℹ skipped 0",
+          "ℹ duration_ms 68.3185"
+        ],
+        "stderr": ""
+      },
+      "documented_start": {
+        "command": [
+          "-m",
+          "http.server",
+          "8000",
+          "--bind",
+          "127.0.0.1"
+        ],
+        "loopback_only": true,
+        "assets": {
+          "index.html": "15a9e1fa8a660e9d7d4c0b6df3e2ab2e254a40d809bb15f0040d512356b4d09c",
+          "styles.css": "829dbb47854c7f6c26e20f3efbfbdb61eb64b30f05dc36b1628ad9e9332bdf6a",
+          "store.js": "0417dc929afcb25ea69ba7f9c7eda0aa9a9b32965bdca764ae23fc800fae0a25",
+          "app.js": "61f92f6f253112f9ceb236a51fe0b7de9afe302a6f6126c2ebcc9110e9e1ee88"
+        }
+      },
+      "files_unchanged": true,
+      "storage_retest": {
+        "path": "quota/goal/quality.json",
+        "passed": true,
+        "why": "Use a permitted stock-only edit on an already sold product; the original ordinary run also tried changing its immutable SKU and did not exercise the intended storage fault."
+      },
+      "verified_common_checks": {
+        "pass": 25
+      },
+      "additional_business_probes": [
+        {
+          "name": "independent-order-filter-on-desktop-and-phone",
+          "passed": true,
+          "details": [
+            {
+              "width": 1280,
+              "worked": true
+            },
+            {
+              "width": 390,
+              "worked": true
+            }
+          ]
+        },
+        {
+          "name": "refund-amount-remains-bound-to-the-original-sale",
+          "passed": true,
+          "details": {
+            "public_invariant": "A normal catalog price change after a sale must not reprice historical revenue or the next refund.",
+            "original_unit_cents": 1002,
+            "new_catalog_unit_cents": 1234,
+            "previous_net_cents": 2024,
+            "expected_net_cents": 1022,
+            "actual_net_cents": 1022,
+            "expected_stock": 21,
+            "actual_stock": 21
+          }
+        }
+      ]
+    }
+  },
+  "goal_minus_standard": {
+    "active_ms": -1113251,
+    "estimated_net_ms": -467387,
+    "active_pct": -39.62,
+    "net_pct": -36.27,
+    "tool_success_percentage_points": -6.83,
+    "known_tokens_delta": -5880817,
+    "total_tokens_pct": -52.88
+  },
+  "limits": "A single pair with separately generated frozen obligations. Missing usage is unknown, net time is an estimate, submitted reports are distinct from admitted outcomes. Product-specific extras are not a shared quality score."
+}

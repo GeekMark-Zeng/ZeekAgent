@@ -1,0 +1,300 @@
+{
+  "mode": "standard",
+  "audit_completed": true,
+  "checks": [
+    {
+      "name": "desktop-entry-and-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "overview",
+          "width": 1280,
+          "document": 1265
+        },
+        {
+          "view": "products",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "orders",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "returns",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "stats",
+          "width": 1280,
+          "document": 1280
+        }
+      ]
+    },
+    {
+      "name": "mobile-entry-and-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "overview",
+          "width": 390,
+          "document": 375
+        },
+        {
+          "view": "products",
+          "width": 390,
+          "document": 390
+        },
+        {
+          "view": "orders",
+          "width": 390,
+          "document": 390
+        },
+        {
+          "view": "returns",
+          "width": 390,
+          "document": 390
+        },
+        {
+          "view": "stats",
+          "width": 390,
+          "document": 375
+        }
+      ]
+    },
+    {
+      "name": "small-entry-and-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "overview",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "products",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "orders",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "returns",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "stats",
+          "width": 320,
+          "document": 320
+        }
+      ]
+    },
+    {
+      "name": "create-product",
+      "passed": true,
+      "details": {
+        "fields": {
+          "name": "Harbor Tea",
+          "sku": "PAIR-001",
+          "category": "Fresh",
+          "price": 12.34,
+          "cost": 5.5,
+          "stock": 20
+        }
+      }
+    },
+    {
+      "name": "desktop-edit-every-field-and-reload",
+      "passed": true,
+      "details": {
+        "name": "Edited Tea",
+        "sku": "EDIT-001",
+        "category": "Updated",
+        "price": 10.01,
+        "cost": 4.25,
+        "stock": 21
+      }
+    },
+    {
+      "name": "mobile-edit-every-field-and-reload",
+      "passed": true,
+      "details": {
+        "name": "Mobile Tea",
+        "sku": "MOBILE-001",
+        "category": "Mobile",
+        "price": 10.02,
+        "cost": 3.85,
+        "stock": 22
+      }
+    },
+    {
+      "name": "product-search-and-filter",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "sale-stock-and-reload",
+      "passed": true,
+      "details": {
+        "stock": [
+          19,
+          8
+        ],
+        "gross_cents": 3026
+      }
+    },
+    {
+      "name": "partial-refund-stock-net-statistics",
+      "passed": true,
+      "details": {
+        "gross": 3026,
+        "refunds": 1002,
+        "net": 2024
+      }
+    },
+    {
+      "name": "oversell-preserves-current-ledger",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "overrefund-preserves-current-ledger",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "order-search-and-filter",
+      "passed": true,
+      "details": {
+        "keyword": true,
+        "category_excludes_unrelated_order": true
+      }
+    },
+    {
+      "name": "export-visible-download-and-import",
+      "passed": true,
+      "details": {
+        "bytes": 1389,
+        "sha256": "09f386f98537ebe19d4c44ee5d1d8f0d673077014e5984a6f41f442d14acb2e6"
+      }
+    },
+    {
+      "name": "import-malformed",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败：Expected property name or '}' in JSON at position 1 (line 1 column 2)。原有数据未更改。"
+      }
+    },
+    {
+      "name": "import-impossible_date",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败：订单日期无效。原有数据未更改。"
+      }
+    },
+    {
+      "name": "import-wrong_date_type",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败：订单日期无效。原有数据未更改。"
+      }
+    },
+    {
+      "name": "import-duplicate_id",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败：商品编号或商品编码重复。原有数据未更改。"
+      }
+    },
+    {
+      "name": "import-orphan_order_product",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败：订单引用了不存在的商品。原有数据未更改。"
+      }
+    },
+    {
+      "name": "import-quantity_string",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败：销售数量数值无效。原有数据未更改。"
+      }
+    },
+    {
+      "name": "import-negative_price",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败：售价数值无效。原有数据未更改。"
+      }
+    },
+    {
+      "name": "import-overrefund",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败：累计退货数量不能超过销售数量。原有数据未更改。"
+      }
+    },
+    {
+      "name": "valid-calendar-boundary-and-zero-stock",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "storage-failure-and-retry",
+      "passed": false,
+      "details": {
+        "message": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   category: 'Mobile',\n+   cost: 3.85,\n+   name: 'Mobile Tea',\n+   price: 10.02,\n+   sku: 'MOBILE-001',\n+   stock: 20\n-   category: 'Retry',\n-   cost: 4,\n-   name: 'Retry Tea',\n-   price: 10.03,\n-   sku: 'RETRY-001',\n-   stock: 23\n  }\n",
+        "stack": [
+          "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:",
+          "+ actual - expected",
+          "",
+          "  {"
+        ]
+      }
+    },
+    {
+      "name": "accepted-multiline-import-supports-every-refund-line",
+      "passed": true,
+      "details": {
+        "accepted": true,
+        "second_line_refund": true
+      }
+    },
+    {
+      "name": "corrupt-storage-preservation-and-recovery",
+      "passed": true,
+      "details": {}
+    }
+  ],
+  "page_errors": [],
+  "denied_requests": [],
+  "downloads": [
+    {
+      "file": "download-4fac9fec-b9fc-478e-b91d-7ad733f1c762.json",
+      "filename": "hecang-backup-2026-11-11.json",
+      "state": "completed",
+      "bytes": 1389,
+      "sha256": "09f386f98537ebe19d4c44ee5d1d8f0d673077014e5984a6f41f442d14acb2e6"
+    }
+  ],
+  "electron": "45.0.0",
+  "chromium": "156.0.8078.48",
+  "isolated_profile": "C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\profiles\\standard-a672161f-9d4f-48da-b768-336ba18bed3f",
+  "origin": "http://127.0.0.1:3403",
+  "entry_kind": "file",
+  "observed_entry_url": "file:///C:/Repos/ZeekTest/stock-outcome-20261111/v95n/project/index.html"
+}

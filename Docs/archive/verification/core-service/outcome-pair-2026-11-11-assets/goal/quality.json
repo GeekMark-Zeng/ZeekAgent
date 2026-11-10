@@ -1,0 +1,310 @@
+{
+  "mode": "goal",
+  "checks": [
+    {
+      "name": "desktop-entry-and-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "dashboard",
+          "width": 1280,
+          "document": 1265
+        },
+        {
+          "view": "products",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "orders",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "returns",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "stats",
+          "width": 1280,
+          "document": 1265
+        },
+        {
+          "view": "data",
+          "width": 1280,
+          "document": 1280
+        }
+      ]
+    },
+    {
+      "name": "mobile-entry-and-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "dashboard",
+          "width": 390,
+          "document": 375
+        },
+        {
+          "view": "products",
+          "width": 390,
+          "document": 390
+        },
+        {
+          "view": "orders",
+          "width": 390,
+          "document": 390
+        },
+        {
+          "view": "returns",
+          "width": 390,
+          "document": 390
+        },
+        {
+          "view": "stats",
+          "width": 390,
+          "document": 375
+        },
+        {
+          "view": "data",
+          "width": 390,
+          "document": 375
+        }
+      ]
+    },
+    {
+      "name": "small-entry-and-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "dashboard",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "products",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "orders",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "returns",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "stats",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "data",
+          "width": 320,
+          "document": 320
+        }
+      ]
+    },
+    {
+      "name": "create-product",
+      "passed": true,
+      "details": {
+        "fields": {
+          "name": "Harbor Tea",
+          "sku": "PAIR-001",
+          "category": "Fresh",
+          "price": 12.34,
+          "cost": 5.5,
+          "stock": 20,
+          "lowStock": 2,
+          "supplier": "Source A"
+        }
+      }
+    },
+    {
+      "name": "desktop-edit-every-field-and-reload",
+      "passed": true,
+      "details": {
+        "name": "Edited Tea",
+        "sku": "EDIT-001",
+        "category": "Updated",
+        "price": 10.01,
+        "cost": 4.25,
+        "stock": 21,
+        "lowStock": 4,
+        "supplier": "Source B"
+      }
+    },
+    {
+      "name": "mobile-edit-every-field-and-reload",
+      "passed": true,
+      "details": {
+        "name": "Mobile Tea",
+        "sku": "MOBILE-001",
+        "category": "Mobile",
+        "price": 10.02,
+        "cost": 3.85,
+        "stock": 22,
+        "lowStock": 5,
+        "supplier": "Source C"
+      }
+    },
+    {
+      "name": "product-search-and-filter",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "sale-stock-and-reload",
+      "passed": true,
+      "details": {
+        "stock": [
+          19,
+          8
+        ],
+        "gross_cents": 3026
+      }
+    },
+    {
+      "name": "partial-refund-stock-net-statistics",
+      "passed": true,
+      "details": {
+        "gross": 3026,
+        "refunds": 1002,
+        "net": 2024
+      }
+    },
+    {
+      "name": "oversell-preserves-current-ledger",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "overrefund-preserves-current-ledger",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "order-search-and-filter",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "export-visible-download-and-import",
+      "passed": true,
+      "details": {
+        "bytes": 1638,
+        "sha256": "6f91d90dbbac82d595d346f0ec285e60e24a55872c3c25a2fdf685d4d235e280"
+      }
+    },
+    {
+      "name": "import-malformed",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "文件未导入：JSON 解析失败，请检查文件内容。"
+      }
+    },
+    {
+      "name": "import-impossible_date",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "文件未导入：销售订单记录无效。"
+      }
+    },
+    {
+      "name": "import-wrong_date_type",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "文件未导入：销售订单记录无效。"
+      }
+    },
+    {
+      "name": "import-duplicate_id",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "文件未导入：商品记录无效或商品编号重复。"
+      }
+    },
+    {
+      "name": "import-orphan_order_product",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "文件未导入：订单明细无效，或同一订单重复引用商品。"
+      }
+    },
+    {
+      "name": "import-quantity_string",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "文件未导入：订单明细无效，或同一订单重复引用商品。"
+      }
+    },
+    {
+      "name": "import-negative_price",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "文件未导入：商品记录无效或商品编号重复。"
+      }
+    },
+    {
+      "name": "import-overrefund",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "文件未导入：退货数量超过原订单可退数量。"
+      }
+    },
+    {
+      "name": "valid-calendar-boundary-and-zero-stock",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "storage-failure-and-retry",
+      "passed": true,
+      "details": {
+        "durable_bytes_preserved": true,
+        "retry_succeeded": true
+      }
+    },
+    {
+      "name": "accepted-multiline-import-supports-every-refund-line",
+      "passed": true,
+      "details": {
+        "accepted": true,
+        "second_line_refund": true
+      }
+    },
+    {
+      "name": "corrupt-storage-preservation-and-recovery",
+      "passed": true,
+      "details": {}
+    }
+  ],
+  "page_errors": [],
+  "denied_requests": [],
+  "downloads": [
+    {
+      "file": "download-3c3b1981-08b3-40e5-aac2-52c2545695c9.json",
+      "filename": "小满账本-2026-11-10.json",
+      "state": "completed",
+      "bytes": 1638,
+      "sha256": "6f91d90dbbac82d595d346f0ec285e60e24a55872c3c25a2fdf685d4d235e280"
+    }
+  ],
+  "electron": "45.0.0",
+  "chromium": "156.0.8078.48",
+  "isolated_profile": "C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\profiles\\goal-7109b611-4630-48ac-8b19-fbab20c65715",
+  "origin": "http://127.0.0.1:8329"
+}

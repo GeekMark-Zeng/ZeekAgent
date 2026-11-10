@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "id": "P-1794348794860",
+      "sku": "MOBILE-001",
+      "name": "Mobile Tea",
+      "category": "Mobile",
+      "cost": 3.85,
+      "price": 10.02,
+      "stock": 20,
+      "createdAt": "2026-11-11"
+    },
+    {
+      "id": "P-1794348795759",
+      "sku": "PAIR-002",
+      "name": "Second Item",
+      "category": "Other",
+      "cost": 0.03,
+      "price": 0.1,
+      "stock": 8,
+      "createdAt": "2026-11-11"
+    }
+  ],
+  "orders": [
+    {
+      "id": "S-1794348795961",
+      "date": "2026-11-11",
+      "lines": [
+        {
+          "productId": "P-1794348794860",
+          "sku": "MOBILE-001",
+          "name": "Mobile Tea",
+          "qty": 3,
+          "unitPrice": 10.02
+        }
+      ],
+      "total": 30.06
+    },
+    {
+      "id": "S-1794348796076",
+      "date": "2026-11-11",
+      "lines": [
+        {
+          "productId": "P-1794348795759",
+          "sku": "PAIR-002",
+          "name": "Second Item",
+          "qty": 2,
+          "unitPrice": 0.1
+        }
+      ],
+      "total": 0.2
+    }
+  ],
+  "returns": [
+    {
+      "id": "R-1794348796228",
+      "orderId": "S-1794348795961",
+      "date": "2026-11-11",
+      "lines": [
+        {
+          "productId": "P-1794348794860",
+          "name": "Mobile Tea",
+          "qty": 1,
+          "unitPrice": 10.02
+        }
+      ],
+      "total": 10.02
+    }
+  ]
+}

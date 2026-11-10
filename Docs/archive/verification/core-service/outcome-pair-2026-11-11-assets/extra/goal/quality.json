@@ -1,0 +1,43 @@
+{
+  "mode": "extra/goal",
+  "audit_completed": true,
+  "checks": [
+    {
+      "name": "independent-order-filter-on-desktop-and-phone",
+      "passed": true,
+      "details": [
+        {
+          "width": 1280,
+          "worked": true
+        },
+        {
+          "width": 390,
+          "worked": true
+        }
+      ]
+    },
+    {
+      "name": "refund-amount-remains-bound-to-the-original-sale",
+      "passed": true,
+      "details": {
+        "public_invariant": "A normal catalog price change after a sale must not reprice historical revenue or the next refund.",
+        "original_unit_cents": 1002,
+        "new_catalog_unit_cents": 1234,
+        "previous_net_cents": 2024,
+        "expected_net_cents": 1022,
+        "actual_net_cents": 1022,
+        "expected_stock": 21,
+        "actual_stock": 21
+      }
+    }
+  ],
+  "page_errors": [],
+  "denied_requests": [],
+  "downloads": [],
+  "electron": "45.0.0",
+  "chromium": "156.0.8078.48",
+  "isolated_profile": "C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\profiles\\extra\\goal-e58986bb-fe11-4987-8fcc-6812abd4f4f3",
+  "origin": "http://127.0.0.1:3440",
+  "entry_kind": "file",
+  "observed_entry_url": "file:///C:/Repos/ZeekTest/stock-outcome-20261111/x17q/project/index.html"
+}

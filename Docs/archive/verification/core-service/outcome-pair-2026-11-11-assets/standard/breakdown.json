@@ -1,0 +1,138 @@
+{
+  "scope": "Phase at model-attempt start; real usage, no titles in this breakdown. Tool names are deduplicated by execution attempt. Submitted reports are separated from the service's admitted checks.",
+  "by_tool": {
+    "edit_file": {
+      "failed": 2,
+      "succeeded": 14
+    },
+    "get_module_pipeline": {
+      "succeeded": 1
+    },
+    "list_directory": {
+      "succeeded": 3
+    },
+    "read_artifact": {
+      "succeeded": 46
+    },
+    "read_file": {
+      "succeeded": 19
+    },
+    "run_browser": {
+      "failed": 15,
+      "succeeded": 24
+    },
+    "run_validation": {
+      "failed": 1,
+      "succeeded": 8
+    },
+    "search_content": {
+      "succeeded": 4
+    },
+    "use_skill": {
+      "succeeded": 5
+    },
+    "write_file": {
+      "succeeded": 6
+    }
+  },
+  "by_phase": {
+    "intent:0": {
+      "attempts": 1,
+      "input_tokens": 2407,
+      "output_tokens": 1504,
+      "total_tokens": 3911
+    },
+    "execute:0": {
+      "attempts": 48,
+      "input_tokens": 4298523,
+      "output_tokens": 66000,
+      "total_tokens": 4364523
+    },
+    "verify:0": {
+      "attempts": 38,
+      "input_tokens": 3694575,
+      "output_tokens": 84540,
+      "total_tokens": 3779115
+    },
+    "fix:1": {
+      "attempts": 21,
+      "input_tokens": 2901910,
+      "output_tokens": 53329,
+      "total_tokens": 2955239
+    },
+    "response:0": {
+      "attempts": 1,
+      "input_tokens": 17141,
+      "output_tokens": 478,
+      "total_tokens": 17619
+    }
+  },
+  "by_invocation_kind": {
+    "main_agent": {
+      "attempts": 80,
+      "input_tokens": 8196412,
+      "output_tokens": 143793,
+      "total_tokens": 8340205
+    },
+    "subagent": {
+      "attempts": 29,
+      "input_tokens": 2718144,
+      "output_tokens": 62058,
+      "total_tokens": 2780202
+    }
+  },
+  "formal_submissions": [
+    {
+      "task_id": "agent_task_070fa15c12ab4bea8ab55456319dc942",
+      "task_status": "succeeded",
+      "submitted_verdict": "blocked",
+      "submitted_items": {
+        "passed": 33,
+        "blocked": 25
+      },
+      "declared_receipts": 13,
+      "also_declared_by_earlier_reviews": 0
+    },
+    {
+      "task_id": "agent_task_38dc093d63a540458dc883b92d779fe4",
+      "task_status": "succeeded",
+      "submitted_verdict": "failed",
+      "submitted_items": {
+        "failed": 3,
+        "passed": 30,
+        "blocked": 25
+      },
+      "declared_receipts": 13,
+      "also_declared_by_earlier_reviews": 8
+    }
+  ],
+  "admitted_checks": [
+    {
+      "at": "2026-11-10T21:49:59.504038+00:00",
+      "iteration": 0,
+      "checks": {
+        "acceptance": {
+          "verdict": "blocked",
+          "items": {
+            "passed": 7,
+            "blocked": 51
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-11-10T21:59:49.257485+00:00",
+      "iteration": 0,
+      "checks": {
+        "acceptance": {
+          "verdict": "failed",
+          "items": {
+            "failed": 3,
+            "blocked": 48,
+            "passed": 7
+          }
+        }
+      }
+    }
+  ]
+}

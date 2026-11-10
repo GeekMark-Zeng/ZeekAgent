@@ -1,0 +1,98 @@
+{
+  "scope": "Phase at model-attempt start; real usage, no titles in this breakdown. Tool names are deduplicated by execution attempt. Submitted reports are separated from the service's admitted checks.",
+  "by_tool": {
+    "edit_file": {
+      "succeeded": 5
+    },
+    "get_agent_tasks": {
+      "succeeded": 1
+    },
+    "list_directory": {
+      "succeeded": 3
+    },
+    "read_artifact": {
+      "succeeded": 26
+    },
+    "read_file": {
+      "succeeded": 3
+    },
+    "run_browser": {
+      "failed": 14,
+      "succeeded": 12
+    },
+    "run_validation": {
+      "succeeded": 5
+    },
+    "use_skill": {
+      "succeeded": 2
+    },
+    "write_file": {
+      "succeeded": 7,
+      "failed": 1
+    }
+  },
+  "by_phase": {
+    "intent:0": {
+      "attempts": 1,
+      "input_tokens": 2404,
+      "output_tokens": 2016,
+      "total_tokens": 4420
+    },
+    "execute:0": {
+      "attempts": 30,
+      "input_tokens": 3443279,
+      "output_tokens": 85376,
+      "total_tokens": 3528655
+    },
+    "verify:0": {
+      "attempts": 14,
+      "input_tokens": 1632314,
+      "output_tokens": 65517,
+      "total_tokens": 1697831
+    },
+    "response:0": {
+      "attempts": 1,
+      "input_tokens": 8368,
+      "output_tokens": 314,
+      "total_tokens": 8682
+    }
+  },
+  "by_invocation_kind": {
+    "main_agent": {
+      "attempts": 37,
+      "input_tokens": 4048687,
+      "output_tokens": 91917,
+      "total_tokens": 4140604
+    },
+    "subagent": {
+      "attempts": 9,
+      "input_tokens": 1037678,
+      "output_tokens": 61306,
+      "total_tokens": 1098984
+    }
+  },
+  "formal_submissions": [
+    {
+      "task_id": "agent_task_6078357ef2fd4b84ab55ab5e2c19c85d",
+      "task_status": "failed",
+      "submitted_verdict": null,
+      "submitted_items": {},
+      "declared_receipts": 0,
+      "also_declared_by_earlier_reviews": 0
+    }
+  ],
+  "admitted_checks": [
+    {
+      "at": "2026-11-10T21:19:40.325794+00:00",
+      "iteration": 0,
+      "checks": {
+        "acceptance": {
+          "verdict": "blocked",
+          "items": {
+            "blocked": 36
+          }
+        }
+      }
+    }
+  ]
+}

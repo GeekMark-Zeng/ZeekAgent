@@ -1,0 +1,25 @@
+{
+  "source_run": "run_2cebd822625d4640aba74fbbe365a05c",
+  "original_channel": "VerificationReport",
+  "submitted_items": 37,
+  "original_valid_nested_items": 6,
+  "flat_items_with_pinned_citations": 31,
+  "no_patch": {
+    "status": "blocked",
+    "item_status": {
+      "blocked": 31,
+      "passed": 6
+    }
+  },
+  "using_only_existing_descriptions_with_equal_item_text_and_exact_assertions": {
+    "descriptions": 30,
+    "overall": "blocked",
+    "item_status": {
+      "blocked": 3,
+      "passed": 36
+    },
+    "unbound_frozen": 2,
+    "same_input_evidence": true
+  },
+  "notice": "Formatting-only replay. No provider requests, execution authorizations, process admissions, or original verdicts changed. Individual claims are not product certificates."
+}

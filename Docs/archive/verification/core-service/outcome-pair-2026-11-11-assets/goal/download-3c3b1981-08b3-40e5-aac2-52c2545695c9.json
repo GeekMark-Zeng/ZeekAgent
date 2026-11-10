@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "products": [
+    {
+      "id": "p_mwb74b24_piteblj",
+      "name": "Mobile Tea",
+      "sku": "MOBILE-001",
+      "category": "Mobile",
+      "cost": 3.85,
+      "price": 10.02,
+      "stock": 20,
+      "lowStock": 5,
+      "supplier": "Source C",
+      "updatedAt": "2026-11-10T21:22:11.651Z"
+    },
+    {
+      "id": "p_mwb74bsx_szb0yr2",
+      "name": "Second Item",
+      "sku": "PAIR-002",
+      "category": "Other",
+      "cost": 0.03,
+      "price": 0.1,
+      "stock": 8,
+      "lowStock": 11,
+      "supplier": "Source D",
+      "updatedAt": "2026-11-10T21:22:12.033Z"
+    }
+  ],
+  "orders": [
+    {
+      "id": "o_mwb74byj_ghgmw50",
+      "createdAt": "2026-11-10T21:22:12.235Z",
+      "customer": "Audit A",
+      "lines": [
+        {
+          "productId": "p_mwb74b24_piteblj",
+          "name": "Mobile Tea",
+          "sku": "MOBILE-001",
+          "quantity": 3,
+          "unitPrice": 10.02
+        }
+      ]
+    },
+    {
+      "id": "o_mwb74c27_btftf3a",
+      "createdAt": "2026-11-10T21:22:12.367Z",
+      "customer": "Audit B",
+      "lines": [
+        {
+          "productId": "p_mwb74bsx_szb0yr2",
+          "name": "Second Item",
+          "sku": "PAIR-002",
+          "quantity": 2,
+          "unitPrice": 0.1
+        }
+      ]
+    }
+  ],
+  "returns": [
+    {
+      "id": "r_mwb74c6w_5bgqyjo",
+      "orderId": "o_mwb74byj_ghgmw50",
+      "createdAt": "2026-11-10T21:22:12.536Z",
+      "note": "",
+      "lines": [
+        {
+          "productId": "p_mwb74b24_piteblj",
+          "name": "Mobile Tea",
+          "sku": "MOBILE-001",
+          "quantity": 1
+        }
+      ]
+    }
+  ]
+}

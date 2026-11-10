@@ -1,0 +1,2787 @@
+{
+  "run": {
+    "id": "run_8390954336c5431daa0f6f06430d47f5",
+    "session_id": "session_eb05bb010fab4c2b84c0390d9f0df66c",
+    "status": "succeeded",
+    "reason": null,
+    "created_at": "2026-11-10T21:24:53.947677Z",
+    "updated_at": "2026-11-10T22:11:45.098174Z",
+    "elapsed_ms": 2809907,
+    "generation": 1
+  },
+  "session": {
+    "permission_level": "workspace_full",
+    "execution_mode": "trusted_local",
+    "workspace_id": "workspace_6f46bf5aeaeb4b06b4550e58a3350088"
+  },
+  "model_ref": "provider_d55b08ae270b6a50afc81172a63c1f63/gpt-6-luna",
+  "profile": {
+    "name": "gpt-6-luna",
+    "context_window_tokens": 1050000,
+    "max_output_tokens": 128000,
+    "reasoning_effort": "medium",
+    "structured_output": false,
+    "vision": true,
+    "tool_calling": true
+  },
+  "development": {
+    "id": "development_4496d7e4e1654856a1c6a91531c6e39c",
+    "status": "paused",
+    "verification_policy": {
+      "format": "zeek.verification-policy/1",
+      "strategy": "standard",
+      "revision": 1
+    }
+  },
+  "formal_tasks": [
+    {
+      "id": "agent_task_070fa15c12ab4bea8ab55456319dc942",
+      "status": "succeeded",
+      "created_at": null,
+      "updated_at": null,
+      "managed_by": "verification",
+      "title": "acceptance",
+      "report": {
+        "status": "blocked",
+        "summary": "本轮针对 README.md、app-core.js、app.js、index.html、styles.css、tests/core.test.cjs 完成独立验收，未发现可确认的产品缺陷。复用的 Node 测试收据 process_31bf5fde7cae4530969bd2b94c4794c3 显示 5 项全部通过；process_11bd0d7366ab4cc18dede7a99b711bea 的语法检查通过。浏览器收据覆盖 file:// 下本地读写刷新、桌面与 390px 窄屏的导航/编辑/销售/退货/搜索、JSON 导入导出、零价边界交易和刷新、损坏数据保护及备份恢复。初次关系探针中有两次错误的预期值，恢复流程探针中有一次不唯一选择器；均已按观察到的状态/实际 DOM 修正并重新执行，只有修正后的成功收据作为通过证据；这些是探针方法问题，不是产品缺陷。桌面商品管理图 artifact_0f7c42d9d72b4e608996098051fcffc4、桌面统计图 artifact_4032f6747ffe46349c0d9f94612d3542、窄屏统计图 artifact_629b0203f96c4441a8d1061c1f7dfcd8 的实际渲染均呈现清楚层级和正常窄屏排布，未见明显遮挡或横向溢出。类型/日历边界拒绝与接受通过实际共用 StockCore 校验器执行；正向边界 JSON 则另通过真实页面下载、导入、后续销售及刷新验证。\nRequirement binding remains unresolved after bounded formatting retries: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.] | JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。 | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.] | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.] | 启动说明内容完整且可据此启动离线网页。 | 提供可复跑测试，覆盖请求的主要业务行为。",
+        "findings": [],
+        "affected_paths": [
+          "README.md",
+          "app-core.js",
+          "app.js",
+          "index.html",
+          "styles.css",
+          "tests/core.test.cjs"
+        ],
+        "dependency_paths": [
+          "README.md",
+          "app-core.js",
+          "app.js",
+          "index.html",
+          "styles.css",
+          "tests/core.test.cjs"
+        ],
+        "process_ids": [
+          "process_31bf5fde7cae4530969bd2b94c4794c3",
+          "process_11bd0d7366ab4cc18dede7a99b711bea",
+          "process_0fd9c7cb284d46b589417d3d0f65ee35",
+          "process_36e58bc76b144e739b970309aaf8a141",
+          "process_699aaef8bf7c4b70b6b8771710559aaa",
+          "process_7815339cc19e4159848d70a799d8db66",
+          "process_6d816615a38643319f96ea611c36e664",
+          "process_139a933374ba4d30a0957b1749447107",
+          "process_216d4f0356f84781be04048667e87fef",
+          "process_275cadc4ff074eaaa1a4d2f392cf0a27",
+          "process_e48d932987d5467bb529087fc727a78a",
+          "process_a6e82c4efa6c4d2f8b7a951917dccf4f",
+          "process_6bbdd4b8c2e0436bacb1192ffb0fe7e0"
+        ],
+        "acceptance_items": [
+          {
+            "criterion_id": null,
+            "coverage_id": null,
+            "requirement": "criterion-1：离线小店进销存的整体功能、数据可靠性和所需交付内容",
+            "status": "passed",
+            "evidence": "实际 file:// 页面运行且本地存储刷新后仍可读；桌面和窄屏真实交互覆盖编辑、销售、退货、搜索/筛选、统计和 JSON 回导；写失败及损坏数据保护/恢复均有浏览器证据。README 提供双击启动说明和可复跑 node:test 命令；5 项核心测试通过。",
+            "dependency_paths": [
+              "README.md",
+              "app-core.js",
+              "app.js",
+              "index.html",
+              "styles.css",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_36e58bc76b144e739b970309aaf8a141",
+              "process_699aaef8bf7c4b70b6b8771710559aaa",
+              "process_7815339cc19e4159848d70a799d8db66",
+              "process_139a933374ba4d30a0957b1749447107",
+              "process_6bbdd4b8c2e0436bacb1192ffb0fe7e0"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_36e58bc76b144e739b970309aaf8a141",
+                "browser_step": 6,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 28,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 53,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_139a933374ba4d30a0957b1749447107",
+                "browser_step": 12,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_36e58bc76b144e739b970309aaf8a141",
+                "browser_step": 6,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:9e2715ca69f8c12f88654472842c39be64318dff07bc7ba3b968ad560cc00207",
+            "coverage_id": null,
+            "requirement": "桌面视口从入口到达商品管理视图",
+            "status": "passed",
+            "evidence": "桌面 1280px 场景从真实入口点击主导航到商品管理并验证标题可见；桌面商品管理截图另用于视觉检查。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_699aaef8bf7c4b70b6b8771710559aaa"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 1,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:87dface436bcae012fc0ae71e623247e6049019831ca0ed92113b8617af33fc1",
+            "coverage_id": null,
+            "requirement": "窄屏视口从入口到达商品管理视图",
+            "status": "passed",
+            "evidence": "390px 场景在入口前设定窄屏宽度，点击底部可见商品管理导航并确认视图可达。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_7815339cc19e4159848d70a799d8db66"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 5,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:52d85682a8bdd81f25ff4604bbade87d76ff452a70156537111b470a624bf46e",
+            "coverage_id": null,
+            "requirement": "桌面视口从入口到达销售订单视图",
+            "status": "passed",
+            "evidence": "桌面流程经主导航进入销售订单视图并验证可见。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_699aaef8bf7c4b70b6b8771710559aaa"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 16,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:3de7bf0418789b8ae1dfdde7715c5fb9388b58b98e7182d94cfbce7867e4f7ae",
+            "coverage_id": null,
+            "requirement": "窄屏视口从入口到达销售订单视图",
+            "status": "passed",
+            "evidence": "390px 场景使用窄屏主导航进入销售订单视图。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_7815339cc19e4159848d70a799d8db66"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 16,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:274d9407a738da034a3096b340560acf504c6fa96926f95f4ebf77a2fa397bed",
+            "coverage_id": null,
+            "requirement": "桌面视口从入口到达退货视图",
+            "status": "passed",
+            "evidence": "桌面在销售后点击退货管理导航，视图标题断言成功。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_699aaef8bf7c4b70b6b8771710559aaa"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 24,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:58c02ddfa80baef7301942de83ba052d200a0ee4c3c6f3b7f9131d2f1099845a",
+            "coverage_id": null,
+            "requirement": "窄屏视口从入口到达退货视图",
+            "status": "passed",
+            "evidence": "390px 的销售场景点击底部退货导航并进入退货管理。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_7815339cc19e4159848d70a799d8db66"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 27,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:3c6b04866c05fa60749cfd1cf87883b5c42595a5d03f231797684ce51ed6fa95",
+            "coverage_id": null,
+            "requirement": "桌面视口从入口到达统计视图",
+            "status": "passed",
+            "evidence": "桌面交易流程使用主导航进入经营统计并验证标题可见；该统计视图有实际截图。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_699aaef8bf7c4b70b6b8771710559aaa"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 40,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:f1b04f226fc037f0b3603e89f1dd2f8f07431b8e86d737cec5e1a7d1e53f2258",
+            "coverage_id": null,
+            "requirement": "窄屏视口从入口到达统计视图",
+            "status": "passed",
+            "evidence": "390px 场景从底部导航到统计视图，且保存了实际窄屏统计截图 artifact_629b0203f96c4441a8d1061c1f7dfcd8。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_7815339cc19e4159848d70a799d8db66"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 43,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:a5da19eac3662b082008cfb61aa2f0d83c91a53a6f0f287eef979d5a2fedb574",
+            "coverage_id": null,
+            "requirement": "桌面编辑现有商品所有可见可编辑字段、保存并重开后显示更新值",
+            "status": "passed",
+            "evidence": "真实编辑流程先调用 browser_begin_form_edit，更新名称、编码、分类、进货价、售价、库存六个字段，保存、刷新、重开后 browser_verify_form_values 确认六项。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_699aaef8bf7c4b70b6b8771710559aaa"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 14,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:e06ec56a9dcf26efeb0ba1be963332330193b9356abba25d2c5d1cfef84321e5",
+            "coverage_id": null,
+            "requirement": "窄屏编辑现有商品所有可见可编辑字段、保存并重开后显示更新值",
+            "status": "passed",
+            "evidence": "390px 视口先调用 begin_form_edit，修改全部六个字段，保存刷新并重开，原生表单值断言通过。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_7815339cc19e4159848d70a799d8db66"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 14,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:a7f1e45a7aa4aba1019ae79a24a4cd026eacf6747ccfed2ba8ea595fad1811dc",
+            "coverage_id": null,
+            "requirement": "桌面提交销售后订单与库存联动正确并在重载后保留",
+            "status": "passed",
+            "evidence": "真实桌面表单提交数量 3、单价 17.5 的销售，断言库存 9、订单数量 1、总额 52.5；刷新后库存和订单仍一致。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_699aaef8bf7c4b70b6b8771710559aaa"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 20,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 22,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:51cb5fbed2e2c67e48ab64772a36d007f2a34514162fbd75a5e7e909981943cc",
+            "coverage_id": null,
+            "requirement": "窄屏提交销售后订单与库存联动正确并在重载后保留",
+            "status": "passed",
+            "evidence": "390px 表单增加第二商品行并提交多商品订单；库存分别减到 7 和 5，总额 60.5，刷新后订单及库存保持。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_7815339cc19e4159848d70a799d8db66"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 23,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 25,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:cfb3d942f3dbeb9ce6a475c0c08d189e0d45c925635cd6a068a314375b0e56d9",
+            "coverage_id": null,
+            "requirement": "桌面提交退货后退货记录与库存联动正确并在重载后保留",
+            "status": "passed",
+            "evidence": "桌面按原销售单退回 1 件，库存回补到 10，退款金额 17.5；刷新后记录和库存仍保留。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_699aaef8bf7c4b70b6b8771710559aaa"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 28,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 30,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:215dc1cf217ef0fa075abbf5ca0e2b84b5284d2d5ce46a86e421d5ba15852490",
+            "coverage_id": null,
+            "requirement": "窄屏提交退货后退货记录与库存联动正确并在重载后保留",
+            "status": "passed",
+            "evidence": "390px 多商品销售后经退货 UI 对原订单退回一件，库存 [8,5]、退款 26，重载仍保留退货及库存。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_7815339cc19e4159848d70a799d8db66"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 31,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 33,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:b588867f806a3f9a20aeeab5f114eda2aaf50a8d9f1d8a95094b332958b30930",
+            "coverage_id": null,
+            "requirement": "桌面商品和销售订单列表支持搜索/筛选并显示匹配结果",
+            "status": "passed",
+            "evidence": "桌面输入商品名后匹配商品，选择分类后商品仍匹配；订单搜索商品名后匹配订单号。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_699aaef8bf7c4b70b6b8771710559aaa"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 33,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 35,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 38,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:4a9b66e7e0ad6aa867d3076fc472d17dbaec81cf2df661a28608bcf7dfef2270",
+            "coverage_id": null,
+            "requirement": "窄屏商品和销售订单列表支持搜索/筛选并显示匹配结果",
+            "status": "passed",
+            "evidence": "390px 列表中通过原生输入及分类选择搜索商品/订单，断言均命中目标结果。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_7815339cc19e4159848d70a799d8db66"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 36,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 38,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 41,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:573b91c8846e031091eb9f65d402bc3a8e92c12b3e64ec1a90d7f58cd412dd02",
+            "coverage_id": null,
+            "requirement": "桌面 JSON 可导入、导出，回导保留业务内容",
+            "status": "passed",
+            "evidence": "1280px 真实页面通过下载导出 JSON、添加临时商品后从真实文件输入回导；断言商品名称/编码/库存恢复且临时状态被替换，刷新后仍存在。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_a6e82c4efa6c4d2f8b7a951917dccf4f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_a6e82c4efa6c4d2f8b7a951917dccf4f",
+                "browser_step": 9,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_a6e82c4efa6c4d2f8b7a951917dccf4f",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:f761cf8250c7dae9951fc704fcd7abab139024a7f6a734963eeb9c6a6adf8bcc",
+            "coverage_id": null,
+            "requirement": "窄屏 JSON 可导入、导出，回导保留业务内容",
+            "status": "passed",
+            "evidence": "390px 场景实际下载 JSON、添加临时商品、通过导入文件控件回导，再断言商品/订单/退货/库存/明细及总额均恢复；刷新后业务内容保持。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_7815339cc19e4159848d70a799d8db66"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 53,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 55,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:b9aeb590c0ecfa325fb417435f2910930541d302ae754746b4124279e67602e3",
+            "coverage_id": null,
+            "requirement": "桌面本地保存的数据在重新加载后仍可读取",
+            "status": "passed",
+            "evidence": "实际 file:// 入口创建商品后刷新，通过再次读取 localStorage 中的名称与库存断言仍相同。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_36e58bc76b144e739b970309aaf8a141"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_36e58bc76b144e739b970309aaf8a141",
+                "browser_step": 6,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:7326291dd261ca96a92eafe5aed9a4bd09e12c42da33118a376ec389c038a39e",
+            "coverage_id": null,
+            "requirement": "窄屏本地保存的数据在重新加载后仍可读取",
+            "status": "passed",
+            "evidence": "390px 场景提交商品编辑、销售和退货后分别刷新，核实本地业务记录和库存仍一致。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_7815339cc19e4159848d70a799d8db66"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 25,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 33,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:c8c295f9557e1bbf47a4f1209fc30af6bdbf16315d163215bc3fc4c01d8ed6d9",
+            "coverage_id": null,
+            "requirement": "JSON 导入校验拒绝类型正确但业务无效的数据（含不可能的日期），并接受有效边界值",
+            "status": "passed",
+            "evidence": "在真实页面加载的共用 StockCore.validateState 上执行 JSON 形状：类型为字符串的数字被拒绝、2025-02-29 被拒绝，2024-02-29 和数值零价/零库存被接受并保留数值类型。另有真实 UI 导出/回导的零价样品，其后销售至库存 0、总额 0 并刷新后保持。",
+            "dependency_paths": [
+              "app-core.js",
+              "app.js",
+              "index.html",
+              "styles.css",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_e48d932987d5467bb529087fc727a78a",
+              "process_275cadc4ff074eaaa1a4d2f392cf0a27",
+              "process_216d4f0356f84781be04048667e87fef",
+              "process_31bf5fde7cae4530969bd2b94c4794c3"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_e48d932987d5467bb529087fc727a78a",
+                "browser_step": 0,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 16,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 18,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:68f86d1d402f5cdf16ef3ce916f3f435d34776b8af6f9beab99e7929ab45f111",
+            "coverage_id": null,
+            "requirement": "桌面布局清晰精致且正常使用",
+            "status": "passed",
+            "evidence": "实际桌面商品管理与统计截图均显示清晰层级、留白和主要操作/面板；未见明显遮挡或低对比度问题。截图 artifact_0f7c42d9d72b4e608996098051fcffc4 与 artifact_4032f6747ffe46349c0d9f94612d3542。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_699aaef8bf7c4b70b6b8771710559aaa"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 1,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_699aaef8bf7c4b70b6b8771710559aaa",
+                "browser_step": 40,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:281aab7fa7d8567b53fa9ecb7d33d7d21c7a38009495bf008efcaa0563c51d25",
+            "coverage_id": null,
+            "requirement": "窄屏布局清晰且正常使用",
+            "status": "passed",
+            "evidence": "390px 统计截图 artifact_629b0203f96c4441a8d1061c1f7dfcd8 显示双列指标、纵向统计面板及底部导航清晰，无横向溢出；窄屏流程完成编辑、交易、搜索和导入。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_7815339cc19e4159848d70a799d8db66"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_7815339cc19e4159848d70a799d8db66",
+                "browser_step": 43,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:ed649589ea157e2b42ad33b7018f0cfb749af39aeb62d80ff2652c09933ff03a",
+            "coverage_id": null,
+            "requirement": "启动说明完整且可据此启动离线网页",
+            "status": "passed",
+            "evidence": "README.md 指示将 index.html、styles.css、app.js、app-core.js 放置在一起并双击 index.html；说明无需 Node/npm 或联网，记录 localStorage 局限与 JSON 备份。实际 file:// Chromium 运行及刷新保存也成功。",
+            "dependency_paths": [
+              "README.md",
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_36e58bc76b144e739b970309aaf8a141"
+            ],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:a5771d0419d4287261f1da8e28a85181e72b1e2e296a15a2383f93052d28c2bb",
+            "coverage_id": null,
+            "requirement": "提供可复跑测试并覆盖主要业务行为",
+            "status": "passed",
+            "evidence": "README.md 给出 node --test tests/core.test.cjs；收据显示 5/5 通过，测试包括销售/退货库存和汇总、失败状态不变、商品编码唯一性、导入类型/日期/关系校验及有效边界。另有 app.js 语法检查通过。",
+            "dependency_paths": [
+              "README.md",
+              "app-core.js",
+              "tests/core.test.cjs",
+              "app.js"
+            ],
+            "process_ids": [
+              "process_31bf5fde7cae4530969bd2b94c4794c3",
+              "process_11bd0d7366ab4cc18dede7a99b711bea"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_31bf5fde7cae4530969bd2b94c4794c3",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "销售扣减库存、订单持久化形状与退货回补库存"
+              },
+              {
+                "process_id": "process_31bf5fde7cae4530969bd2b94c4794c3",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "失败销售或超额重复退货不改变传入状态"
+              },
+              {
+                "process_id": "process_31bf5fde7cae4530969bd2b94c4794c3",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "商品增加和编辑保持唯一编码并保留原记录日期"
+              },
+              {
+                "process_id": "process_31bf5fde7cae4530969bd2b94c4794c3",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "导入校验拒绝错误类型、日历日期、孤儿引用及重复明细"
+              },
+              {
+                "process_id": "process_31bf5fde7cae4530969bd2b94c4794c3",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "有效边界：零价、零库存和闰日可用，平年非闰日无效"
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": "input_types",
+            "requirement": "外部输入保留数值及其他 primitive 类型；验证错误类型和边界值，并在后续操作中确认接受值类型正确",
+            "status": "passed",
+            "evidence": "在实际页面加载的 StockCore 校验函数中执行 number 字段被字符串替代的错误输入并确认拒绝；实际导出/回导数值零价商品后提交销售，断言 qty、unitPrice、stock 为 number，库存/总额为 0，重载后值仍为 number。",
+            "dependency_paths": [
+              "app-core.js",
+              "app.js",
+              "index.html",
+              "styles.css",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_275cadc4ff074eaaa1a4d2f392cf0a27",
+              "process_216d4f0356f84781be04048667e87fef"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_275cadc4ff074eaaa1a4d2f392cf0a27",
+                "browser_step": 0,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 16,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 18,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": "entity_identity",
+            "requirement": "实体身份在创建、导入/更新时无歧义；顶层重复/别名身份独立于父记录内部重复引用",
+            "status": "passed",
+            "evidence": "实际运行 StockCore.validateState，分别确认重复商品 ID、大小写别名商品编码和重复销售订单 ID 被拒绝；订单/退货内部重复引用另分别检查。",
+            "dependency_paths": [
+              "app-core.js",
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_275cadc4ff074eaaa1a4d2f392cf0a27"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_275cadc4ff074eaaa1a4d2f392cf0a27",
+                "browser_step": 0,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": "relationship_integrity",
+            "requirement": "相关记录保留身份、引用基数及汇总；验证重复、共享、悬空引用和后续依赖操作",
+            "status": "passed",
+            "evidence": "实际校验器拒绝同一订单重复商品明细、同一退货重复商品明细及悬空订单引用；允许不同退货记录共享同一原订单但累计不超售出量，后续第三次有效退货成功并得到预期退货总额和库存。",
+            "dependency_paths": [
+              "app-core.js",
+              "app.js",
+              "index.html",
+              "styles.css",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_275cadc4ff074eaaa1a4d2f392cf0a27"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_275cadc4ff074eaaa1a4d2f392cf0a27",
+                "browser_step": 0,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": "accepted_transition",
+            "requirement": "通过真实输入入口接受有效边界表示，执行依赖操作并检查状态/汇总和持久化",
+            "status": "passed",
+            "evidence": "真实 UI 新建零价、库存 1 商品并导出 JSON；新增临时状态后经原生文件输入回导，随即创建销售、检查类型/总额/库存，再刷新确认记录。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_216d4f0356f84781be04048667e87fef"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 16,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 18,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": "failure_recovery",
+            "requirement": "失败的状态变更不部分提交或虚假成功；执行后续有效变更及持久化恢复",
+            "status": "passed",
+            "evidence": "真实应用中注入一次 localStorage 写失败，核对原先已提交数据的原始字节不变、错误反馈且表单保持；同一状态不清空地执行下一次真实新增提交，再刷新验证旧商品/订单/退货和新商品一致。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_139a933374ba4d30a0957b1749447107"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_139a933374ba4d30a0957b1749447107",
+                "browser_step": 7,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_139a933374ba4d30a0957b1749447107",
+                "browser_step": 10,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_139a933374ba4d30a0957b1749447107",
+                "browser_step": 12,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": null,
+            "requirement": "已有不可读本地数据保持原字节并被保护，不作为空库覆盖或导出",
+            "status": "passed",
+            "evidence": "损坏 JSON 实际经页面入口读取后，断言保护警告、原始字节不变并显示恢复入口；尝试导出后仍不覆盖原文且给出阻止反馈；再次刷新保护仍在。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_6d816615a38643319f96ea611c36e664"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_6d816615a38643319f96ea611c36e664",
+                "browser_step": 2,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_6d816615a38643319f96ea611c36e664",
+                "browser_step": 4,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_6d816615a38643319f96ea611c36e664",
+                "browser_step": 6,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": null,
+            "requirement": "不可读数据可用有效备份恢复，恢复后消除锁定并持久读取",
+            "status": "passed",
+            "evidence": "在真实页面保存有效备份后注入损坏存储；重载触发保护状态，通过专用恢复控件上传有效备份。恢复后商品业务值正确、警告消失，刷新后仍无警告且业务数据可读。",
+            "dependency_paths": [
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_6bbdd4b8c2e0436bacb1192ffb0fe7e0"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_6bbdd4b8c2e0436bacb1192ffb0fe7e0",
+                "browser_step": 9,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_6bbdd4b8c2e0436bacb1192ffb0fe7e0",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:9e2715ca69f8c12f88654472842c39be64318dff07bc7ba3b968ad560cc00207",
+            "coverage_id": null,
+            "requirement": "从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:87dface436bcae012fc0ae71e623247e6049019831ca0ed92113b8617af33fc1",
+            "coverage_id": null,
+            "requirement": "从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:52d85682a8bdd81f25ff4604bbade87d76ff452a70156537111b470a624bf46e",
+            "coverage_id": null,
+            "requirement": "从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:3de7bf0418789b8ae1dfdde7715c5fb9388b58b98e7182d94cfbce7867e4f7ae",
+            "coverage_id": null,
+            "requirement": "从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:274d9407a738da034a3096b340560acf504c6fa96926f95f4ebf77a2fa397bed",
+            "coverage_id": null,
+            "requirement": "从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:58c02ddfa80baef7301942de83ba052d200a0ee4c3c6f3b7f9131d2f1099845a",
+            "coverage_id": null,
+            "requirement": "从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:3c6b04866c05fa60749cfd1cf87883b5c42595a5d03f231797684ce51ed6fa95",
+            "coverage_id": null,
+            "requirement": "从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:f1b04f226fc037f0b3603e89f1dd2f8f07431b8e86d737cec5e1a7d1e53f2258",
+            "coverage_id": null,
+            "requirement": "从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:a5da19eac3662b082008cfb61aa2f0d83c91a53a6f0f287eef979d5a2fedb574",
+            "coverage_id": null,
+            "requirement": "可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:e06ec56a9dcf26efeb0ba1be963332330193b9356abba25d2c5d1cfef84321e5",
+            "coverage_id": null,
+            "requirement": "可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:a7f1e45a7aa4aba1019ae79a24a4cd026eacf6747ccfed2ba8ea595fad1811dc",
+            "coverage_id": null,
+            "requirement": "提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:51cb5fbed2e2c67e48ab64772a36d007f2a34514162fbd75a5e7e909981943cc",
+            "coverage_id": null,
+            "requirement": "提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:cfb3d942f3dbeb9ce6a475c0c08d189e0d45c925635cd6a068a314375b0e56d9",
+            "coverage_id": null,
+            "requirement": "提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:215dc1cf217ef0fa075abbf5ca0e2b84b5284d2d5ce46a86e421d5ba15852490",
+            "coverage_id": null,
+            "requirement": "提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:b588867f806a3f9a20aeeab5f114eda2aaf50a8d9f1d8a95094b332958b30930",
+            "coverage_id": null,
+            "requirement": "商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:4a9b66e7e0ad6aa867d3076fc472d17dbaec81cf2df661a28608bcf7dfef2270",
+            "coverage_id": null,
+            "requirement": "商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:573b91c8846e031091eb9f65d402bc3a8e92c12b3e64ec1a90d7f58cd412dd02",
+            "coverage_id": null,
+            "requirement": "JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:f761cf8250c7dae9951fc704fcd7abab139024a7f6a734963eeb9c6a6adf8bcc",
+            "coverage_id": null,
+            "requirement": "JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:b9aeb590c0ecfa325fb417435f2910930541d302ae754746b4124279e67602e3",
+            "coverage_id": null,
+            "requirement": "本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:7326291dd261ca96a92eafe5aed9a4bd09e12c42da33118a376ec389c038a39e",
+            "coverage_id": null,
+            "requirement": "本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:c8c295f9557e1bbf47a4f1209fc30af6bdbf16315d163215bc3fc4c01d8ed6d9",
+            "coverage_id": null,
+            "requirement": "JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:68f86d1d402f5cdf16ef3ce916f3f435d34776b8af6f9beab99e7929ab45f111",
+            "coverage_id": null,
+            "requirement": "界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:281aab7fa7d8567b53fa9ecb7d33d7d21c7a38009495bf008efcaa0563c51d25",
+            "coverage_id": null,
+            "requirement": "界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:ed649589ea157e2b42ad33b7018f0cfb749af39aeb62d80ff2652c09933ff03a",
+            "coverage_id": null,
+            "requirement": "启动说明内容完整且可据此启动离线网页。",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:a5771d0419d4287261f1da8e28a85181e72b1e2e296a15a2383f93052d28c2bb",
+            "coverage_id": null,
+            "requirement": "提供可复跑测试，覆盖请求的主要业务行为。",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "agent_task_38dc093d63a540458dc883b92d779fe4",
+      "status": "succeeded",
+      "created_at": null,
+      "updated_at": null,
+      "managed_by": "verification",
+      "title": "acceptance",
+      "report": {
+        "status": "failed",
+        "summary": "独立复核了全部六个变更文件及其依赖，并核对了服务提供的浏览器/Node 收据；未改动源码。桌面与 390px 窄屏入口导航、商品全字段编辑回读、销售/退货及刷新持久化、搜索、商品类别筛选、JSON 往返、离线 file:// 本地存储、类型/日期校验和恢复故障路径均有当前快照的执行证据。5 项 `node:test` 通过。实际截图 `artifact_bb392143d5bb46a897f4d7286e838764`（桌面）与 `artifact_205b3b524408478ea5b85df104db1277`（窄屏）显示层级清晰、响应式堆叠可读且未见明显遮挡或水平裁切。\n\n未满足项：两个视口的销售订单工具栏只有文本搜索，没有独立筛选控件。实际浏览器检查 `process_4c70ffacce35481fa0223ddb94c41eb0` 与 `process_da753433bed447adaa0fdea597f87ac3` 分别观察到 `searchField=true`、`distinctFilterControls=0`；`app.js` 的 `ordersView()` 也只生成搜索框和订单数。故搜索/筛选标准及包含它的总体目标判为失败，其他已有证据的验收项保留通过。完整依赖为 README、入口、样式、应用和核心逻辑、核心测试文件。\nRequirement binding remains unresolved after bounded formatting retries: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.] | JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。 | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.] | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.] | 启动说明内容完整且可据此启动离线网页。 | 提供可复跑测试，覆盖请求的主要业务行为。",
+        "findings": [
+          "商品和销售订单列表要求支持搜索与筛选，但在桌面和窄屏销售订单视图中，用户只能按文本搜索，没有独立筛选条件或控件；例如按时间或其他条件缩小订单列表不可用。实际 DOM 检查结果在 `process_4c70ffacce35481fa0223ddb94c41eb0`（desktop，step 1）与 `process_da753433bed447adaa0fdea597f87ac3`（narrow，step 3）均为 `distinctFilterControls=0`。`app.js` 的 `ordersView()` 工具栏只渲染 `searchBox(...)` 和订单总数。影响 `criterion:b588867f806a3f9a20aeeab5f114eda2aaf50a8d9f1d8a95094b332958b30930`、`criterion:4a9b66e7e0ad6aa867d3076fc472d17dbaec81cf2df661a28608bcf7dfef2270` 及总体目标。"
+        ],
+        "affected_paths": [
+          "app.js"
+        ],
+        "dependency_paths": [
+          "README.md",
+          "app-core.js",
+          "app.js",
+          "index.html",
+          "styles.css",
+          "tests/core.test.cjs"
+        ],
+        "process_ids": [
+          "process_371aa24776314a9c8a5b2ae6cec6292f",
+          "process_350c9f86b23b416f9d278cf54316735f",
+          "process_ee1d8c062c5c457fad1ca240ffc51d5e",
+          "process_31bf5fde7cae4530969bd2b94c4794c3",
+          "process_216d4f0356f84781be04048667e87fef",
+          "process_275cadc4ff074eaaa1a4d2f392cf0a27",
+          "process_e48d932987d5467bb529087fc727a78a",
+          "process_139a933374ba4d30a0957b1749447107",
+          "process_6d816615a38643319f96ea611c36e664",
+          "process_6bbdd4b8c2e0436bacb1192ffb0fe7e0",
+          "process_36e58bc76b144e739b970309aaf8a141",
+          "process_4c70ffacce35481fa0223ddb94c41eb0",
+          "process_da753433bed447adaa0fdea597f87ac3"
+        ],
+        "acceptance_items": [
+          {
+            "criterion_id": null,
+            "coverage_id": null,
+            "requirement": "criterion-1：离线小店进销存总体功能、可靠性、桌面/手机可用性、启动说明和可复跑测试",
+            "status": "failed",
+            "evidence": "核心业务、导入导出、存储恢复、离线 file:// 启动与测试均有证据；但订单列表缺少独立筛选控件，未满足总目标中搜索/筛选的完整要求。",
+            "dependency_paths": [
+              "README.md",
+              "app-core.js",
+              "app.js",
+              "index.html",
+              "styles.css",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_371aa24776314a9c8a5b2ae6cec6292f",
+              "process_350c9f86b23b416f9d278cf54316735f",
+              "process_ee1d8c062c5c457fad1ca240ffc51d5e",
+              "process_31bf5fde7cae4530969bd2b94c4794c3",
+              "process_36e58bc76b144e739b970309aaf8a141",
+              "process_4c70ffacce35481fa0223ddb94c41eb0",
+              "process_da753433bed447adaa0fdea597f87ac3"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_4c70ffacce35481fa0223ddb94c41eb0",
+                "browser_step": 1,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_da753433bed447adaa0fdea597f87ac3",
+                "browser_step": 3,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:9e2715ca69f8c12f88654472842c39be64318dff07bc7ba3b968ad560cc00207",
+            "coverage_id": null,
+            "requirement": "从入口到达商品管理视图。[desktop ≥768 CSS px]",
+            "status": "passed",
+            "evidence": "1280px 桌面从入口点击可见商品管理导航，商品管理标题可见。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_371aa24776314a9c8a5b2ae6cec6292f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 3,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:87dface436bcae012fc0ae71e623247e6049019831ca0ed92113b8617af33fc1",
+            "coverage_id": null,
+            "requirement": "从入口到达商品管理视图。[narrow ≤480 CSS px]",
+            "status": "passed",
+            "evidence": "390px 窄屏从入口经可见导航到商品管理，随后执行了表单旅程。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_350c9f86b23b416f9d278cf54316735f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 5,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:52d85682a8bdd81f25ff4604bbade87d76ff452a70156537111b470a624bf46e",
+            "coverage_id": null,
+            "requirement": "从入口到达销售订单视图。[desktop ≥768 CSS px]",
+            "status": "passed",
+            "evidence": "1280px 桌面可见主导航到达销售订单页。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_371aa24776314a9c8a5b2ae6cec6292f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 14,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:3de7bf0418789b8ae1dfdde7715c5fb9388b58b98e7182d94cfbce7867e4f7ae",
+            "coverage_id": null,
+            "requirement": "从入口到达销售订单视图。[narrow ≤480 CSS px]",
+            "status": "passed",
+            "evidence": "390px 窄屏通过入口底部导航到达销售订单页。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_350c9f86b23b416f9d278cf54316735f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 16,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:274d9407a738da034a3096b340560acf504c6fa96926f95f4ebf77a2fa397bed",
+            "coverage_id": null,
+            "requirement": "从入口到达退货视图。[desktop ≥768 CSS px]",
+            "status": "passed",
+            "evidence": "1280px 桌面导航到达退货管理视图。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_371aa24776314a9c8a5b2ae6cec6292f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 22,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:58c02ddfa80baef7301942de83ba052d200a0ee4c3c6f3b7f9131d2f1099845a",
+            "coverage_id": null,
+            "requirement": "从入口到达退货视图。[narrow ≤480 CSS px]",
+            "status": "passed",
+            "evidence": "390px 窄屏通过可见底栏导航进入退货视图。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_350c9f86b23b416f9d278cf54316735f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 24,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:3c6b04866c05fa60749cfd1cf87883b5c42595a5d03f231797684ce51ed6fa95",
+            "coverage_id": null,
+            "requirement": "从入口到达统计视图。[desktop ≥768 CSS px]",
+            "status": "passed",
+            "evidence": "桌面交易旅程后通过主导航到达经营统计。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_371aa24776314a9c8a5b2ae6cec6292f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 38,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:f1b04f226fc037f0b3603e89f1dd2f8f07431b8e86d737cec5e1a7d1e53f2258",
+            "coverage_id": null,
+            "requirement": "从入口到达统计视图。[narrow ≤480 CSS px]",
+            "status": "passed",
+            "evidence": "390px 窄屏从入口底部导航到经营统计。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_350c9f86b23b416f9d278cf54316735f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 41,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:a5da19eac3662b082008cfb61aa2f0d83c91a53a6f0f287eef979d5a2fedb574",
+            "coverage_id": null,
+            "requirement": "可编辑现有商品的可见字段并重新打开看到更新。[desktop]",
+            "status": "passed",
+            "evidence": "在桌面开始编辑已有商品，修改六个可见启用字段，保存、重载、重开表单并用 form-values 断言核对全部字段。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_371aa24776314a9c8a5b2ae6cec6292f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:e06ec56a9dcf26efeb0ba1be963332330193b9356abba25d2c5d1cfef84321e5",
+            "coverage_id": null,
+            "requirement": "可编辑现有商品的可见字段并重新打开看到更新。[narrow]",
+            "status": "passed",
+            "evidence": "390px 窄屏在已有商品上修改全部六个启用字段，保存并刷新后重开表单核验。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_350c9f86b23b416f9d278cf54316735f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 13,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:a7f1e45a7aa4aba1019ae79a24a4cd026eacf6747ccfed2ba8ea595fad1811dc",
+            "coverage_id": null,
+            "requirement": "提交销售后订单与库存正确联动且重载保留。[desktop]",
+            "status": "passed",
+            "evidence": "桌面真实销售表单提交数量 2、单价 14.5，断言库存、订单数量、行数量、总额并刷新回读。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_371aa24776314a9c8a5b2ae6cec6292f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 18,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 20,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:51cb5fbed2e2c67e48ab64772a36d007f2a34514162fbd75a5e7e909981943cc",
+            "coverage_id": null,
+            "requirement": "提交销售后订单与库存正确联动且重载保留。[narrow]",
+            "status": "passed",
+            "evidence": "390px 窄屏销售表单售出 2 件，检查库存、订单金额，再刷新读回。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_350c9f86b23b416f9d278cf54316735f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 20,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 22,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:cfb3d942f3dbeb9ce6a475c0c08d189e0d45c925635cd6a068a314375b0e56d9",
+            "coverage_id": null,
+            "requirement": "提交退货后退货记录与库存正确联动且重载保留。[desktop]",
+            "status": "passed",
+            "evidence": "桌面销售 2 件后办理退货 1 件，检查库存回补及退货总额并刷新。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_371aa24776314a9c8a5b2ae6cec6292f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 26,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 28,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:215dc1cf217ef0fa075abbf5ca0e2b84b5284d2d5ce46a86e421d5ba15852490",
+            "coverage_id": null,
+            "requirement": "提交退货后退货记录与库存正确联动且重载保留。[narrow]",
+            "status": "passed",
+            "evidence": "窄屏真实退货表单退回 1 件，库存从销售后 7 回补至 8，退款金额 25，刷新后状态仍在。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_350c9f86b23b416f9d278cf54316735f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 28,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 31,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:b588867f806a3f9a20aeeab5f114eda2aaf50a8d9f1d8a95094b332958b30930",
+            "coverage_id": null,
+            "requirement": "商品和销售订单列表支持搜索与筛选，并显示匹配结果。[desktop]",
+            "status": "failed",
+            "evidence": "桌面商品搜索及类别选择显示匹配项目，订单搜索也返回匹配订单；但通过真实订单页 DOM 断言工具栏只有搜索字段、独立筛选控件数为 0。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_371aa24776314a9c8a5b2ae6cec6292f",
+              "process_4c70ffacce35481fa0223ddb94c41eb0"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 31,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 33,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 36,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_4c70ffacce35481fa0223ddb94c41eb0",
+                "browser_step": 1,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:4a9b66e7e0ad6aa867d3076fc472d17dbaec81cf2df661a28608bcf7dfef2270",
+            "coverage_id": null,
+            "requirement": "商品和销售订单列表支持搜索与筛选，并显示匹配结果。[narrow]",
+            "status": "failed",
+            "evidence": "390px 商品搜索/类别筛选及订单搜索有浏览器结果；窄屏订单工具栏真实 DOM 仍没有独立筛选控件。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_350c9f86b23b416f9d278cf54316735f",
+              "process_da753433bed447adaa0fdea597f87ac3"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 33,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 35,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 38,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_da753433bed447adaa0fdea597f87ac3",
+                "browser_step": 3,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:573b91c8846e031091eb9f65d402bc3a8e92c12b3e64ec1a90d7f58cd412dd02",
+            "coverage_id": null,
+            "requirement": "JSON 可导入和导出，回导保留业务内容。[desktop]",
+            "status": "passed",
+            "evidence": "桌面经页面导出、建立临时状态，再用原生文件输入回导下载文件；商品、订单、退货、库存和金额一致，刷新后保持。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_ee1d8c062c5c457fad1ca240ffc51d5e"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_ee1d8c062c5c457fad1ca240ffc51d5e",
+                "browser_step": 20,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_ee1d8c062c5c457fad1ca240ffc51d5e",
+                "browser_step": 22,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:f761cf8250c7dae9951fc704fcd7abab139024a7f6a734963eeb9c6a6adf8bcc",
+            "coverage_id": null,
+            "requirement": "JSON 可导入和导出，回导保留业务内容。[narrow]",
+            "status": "passed",
+            "evidence": "窄屏实际导出包含商品/订单/退货的 JSON，再加临时状态、经文件输入回导并重载。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_350c9f86b23b416f9d278cf54316735f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 50,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 52,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:b9aeb590c0ecfa325fb417435f2910930541d302ae754746b4124279e67602e3",
+            "coverage_id": null,
+            "requirement": "本地保存数据重新加载后仍可读取。[desktop]",
+            "status": "passed",
+            "evidence": "实际 file:// 入口通过 UI 写入商品，刷新后名称和库存一致。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html"
+            ],
+            "process_ids": [
+              "process_36e58bc76b144e739b970309aaf8a141"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_36e58bc76b144e739b970309aaf8a141",
+                "browser_step": 6,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:7326291dd261ca96a92eafe5aed9a4bd09e12c42da33118a376ec389c038a39e",
+            "coverage_id": null,
+            "requirement": "本地保存数据重新加载后仍可读取。[narrow]",
+            "status": "passed",
+            "evidence": "390px 视口下编辑商品、提交销售与退货，重载后商品及交易库存仍一致。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_350c9f86b23b416f9d278cf54316735f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 22,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 31,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:c8c295f9557e1bbf47a4f1209fc30af6bdbf16315d163215bc3fc4c01d8ed6d9",
+            "coverage_id": null,
+            "requirement": "JSON 导入拒绝类型正确但业务无效数据（包括不可能日期），并接受有效边界值。",
+            "status": "passed",
+            "evidence": "实际 StockCore 校验拒绝 2025-02-29 并保留接受 2024-02-29；核心测试覆盖错误 primitive、业务非法值和日历日期。实际 UI 导入有效 JSON 后，零价/库存数值边界用于后续销售并重载验证。",
+            "dependency_paths": [
+              "app-core.js",
+              "app.js",
+              "index.html",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_e48d932987d5467bb529087fc727a78a",
+              "process_31bf5fde7cae4530969bd2b94c4794c3",
+              "process_216d4f0356f84781be04048667e87fef"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_e48d932987d5467bb529087fc727a78a",
+                "browser_step": 0,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_31bf5fde7cae4530969bd2b94c4794c3",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "导入校验拒绝错误类型、日历日期、孤儿引用及重复明细"
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 16,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 18,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:68f86d1d402f5cdf16ef3ce916f3f435d34776b8af6f9beab99e7929ab45f111",
+            "coverage_id": null,
+            "requirement": "界面布局清晰、精致且适配桌面。[desktop]",
+            "status": "passed",
+            "evidence": "检查实际桌面统计页截图 `artifact_bb392143d5bb46a897f4d7286e838764`：页面留白与对齐均衡，标题/指标/内容层级明确，文字可读，无明显重叠或裁切；桌面导航、交易操作可用。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_371aa24776314a9c8a5b2ae6cec6292f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_371aa24776314a9c8a5b2ae6cec6292f",
+                "browser_step": 38,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:281aab7fa7d8567b53fa9ecb7d33d7d21c7a38009495bf008efcaa0563c51d25",
+            "coverage_id": null,
+            "requirement": "界面布局清晰、精致且适配窄屏。[narrow]",
+            "status": "passed",
+            "evidence": "检查 390px 实际截图 `artifact_205b3b524408478ea5b85df104db1277`：统计卡片双列、面板纵向排列、底部导航可读；未见明显遮挡或水平裁切。窄屏表单、导航及交易操作均有浏览器证据。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_350c9f86b23b416f9d278cf54316735f"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_350c9f86b23b416f9d278cf54316735f",
+                "browser_step": 41,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:ed649589ea157e2b42ad33b7018f0cfb749af39aeb62d80ff2652c09933ff03a",
+            "coverage_id": null,
+            "requirement": "启动说明完整且可据此启动离线网页。",
+            "status": "passed",
+            "evidence": "README 说明将四个静态文件放在一起、双击 index.html、无需联网/Node，并说明本地数据来源与限制。file:// Chromium 实际入口完成新增、存储和刷新回读；页面资源为静态本地文件。",
+            "dependency_paths": [
+              "README.md",
+              "index.html",
+              "styles.css",
+              "app.js",
+              "app-core.js"
+            ],
+            "process_ids": [
+              "process_36e58bc76b144e739b970309aaf8a141"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_36e58bc76b144e739b970309aaf8a141",
+                "browser_step": 6,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:a5771d0419d4287261f1da8e28a85181e72b1e2e296a15a2383f93052d28c2bb",
+            "coverage_id": null,
+            "requirement": "提供可复跑测试并覆盖主要业务行为。",
+            "status": "passed",
+            "evidence": "README 声明 `node --test tests/core.test.cjs`。当前文件执行回执报告 5/5 通过：销售/退货联动、失败不变更、商品唯一编码与编辑、导入类型/日期/关联/重复行校验、零值及闰日边界。",
+            "dependency_paths": [
+              "README.md",
+              "app-core.js",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_31bf5fde7cae4530969bd2b94c4794c3"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_31bf5fde7cae4530969bd2b94c4794c3",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "销售扣减库存、订单持久化形状与退货回补库存"
+              },
+              {
+                "process_id": "process_31bf5fde7cae4530969bd2b94c4794c3",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "失败销售或超额重复退货不改变传入状态"
+              },
+              {
+                "process_id": "process_31bf5fde7cae4530969bd2b94c4794c3",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "商品增加和编辑保持唯一编码并保留原记录日期"
+              },
+              {
+                "process_id": "process_31bf5fde7cae4530969bd2b94c4794c3",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "导入校验拒绝错误类型、日历日期、孤儿引用及重复明细"
+              },
+              {
+                "process_id": "process_31bf5fde7cae4530969bd2b94c4794c3",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "有效边界：零价、零库存和闰日可用，平年非闰日无效"
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": "input_types",
+            "requirement": "External input preserves numeric and other primitive types; reject wrong types and prove accepted boundary types in following operations.",
+            "status": "passed",
+            "evidence": "实际 StockCore 对字符串替代数值字段拒绝；真实页面导入零价/库存 1 的 JSON，后续销售与刷新后 qty、unitPrice、stock 均为 number，库存及总额为 0。",
+            "dependency_paths": [
+              "app-core.js",
+              "app.js",
+              "index.html",
+              "styles.css",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_275cadc4ff074eaaa1a4d2f392cf0a27",
+              "process_216d4f0356f84781be04048667e87fef"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_275cadc4ff074eaaa1a4d2f392cf0a27",
+                "browser_step": 0,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 16,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 18,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": "entity_identity",
+            "requirement": "Entity identities remain unambiguous across create/import/update; duplicate or aliased IDs are distinct from nested repeat-reference checks.",
+            "status": "passed",
+            "evidence": "实际校验器拒绝重复商品 ID、大小写别名 SKU、重复订单 ID；同一旅程另核对订单/退货内部重复行；核心测试覆盖增加商品和编辑后的编码唯一性。",
+            "dependency_paths": [
+              "app-core.js",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_275cadc4ff074eaaa1a4d2f392cf0a27",
+              "process_31bf5fde7cae4530969bd2b94c4794c3"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_275cadc4ff074eaaa1a4d2f392cf0a27",
+                "browser_step": 0,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_31bf5fde7cae4530969bd2b94c4794c3",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "商品增加和编辑保持唯一编码并保留原记录日期"
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": "relationship_integrity",
+            "requirement": "Related records preserve identity, multiplicity and totals, including repeated/shared/dangling references and a valid dependent operation.",
+            "status": "passed",
+            "evidence": "在真实页面加载的 StockCore 上，重复订单行、重复退货行、悬空订单引用均拒绝；两条独立部分退货共享同一订单被接受，随后第三次退货成功，累计金额 12、库存 2。",
+            "dependency_paths": [
+              "app-core.js",
+              "index.html",
+              "app.js"
+            ],
+            "process_ids": [
+              "process_275cadc4ff074eaaa1a4d2f392cf0a27"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_275cadc4ff074eaaa1a4d2f392cf0a27",
+                "browser_step": 0,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": "accepted_transition",
+            "requirement": "Accept a valid boundary input through the actual UI input entry, perform the dependent operation and verify persisted totals/state.",
+            "status": "passed",
+            "evidence": "真实 UI 创建并导出零价、库存 1 的商品 JSON，增加临时商品后通过原生文件输入回导；随后创建销售并重载。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_216d4f0356f84781be04048667e87fef"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 16,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_216d4f0356f84781be04048667e87fef",
+                "browser_step": 18,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": "failure_recovery",
+            "requirement": "A failed state-changing operation preserves committed data and truthful feedback; next valid mutation and reload remain consistent.",
+            "status": "passed",
+            "evidence": "真实页面一次性注入 localStorage 写失败；断言原始持久字节不变、错误反馈及表单仍开；同一状态执行下一次新增并刷新验证旧商品、订单、退货和新商品。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_139a933374ba4d30a0957b1749447107"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_139a933374ba4d30a0957b1749447107",
+                "browser_step": 7,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_139a933374ba4d30a0957b1749447107",
+                "browser_step": 10,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_139a933374ba4d30a0957b1749447107",
+                "browser_step": 12,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": null,
+            "requirement": "已有不可读本地数据保持保护，不因加载/导出覆盖原始字节。",
+            "status": "passed",
+            "evidence": "实际页面读取损坏 JSON，原始字节不变并显示写保护和恢复入口；尝试导出仍不改原始字节并给出阻止反馈，刷新后保护仍在。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_6d816615a38643319f96ea611c36e664"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_6d816615a38643319f96ea611c36e664",
+                "browser_step": 2,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_6d816615a38643319f96ea611c36e664",
+                "browser_step": 4,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_6d816615a38643319f96ea611c36e664",
+                "browser_step": 6,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": null,
+            "requirement": "无效/不可读本地数据可由有效备份恢复并在刷新后持续可读。",
+            "status": "passed",
+            "evidence": "实际页面先导出业务备份、再置入损坏存储并重载，通过恢复控件上传有效备份；恢复后警告消失且业务值跨刷新保留。",
+            "dependency_paths": [
+              "app.js",
+              "app-core.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_6bbdd4b8c2e0436bacb1192ffb0fe7e0"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_6bbdd4b8c2e0436bacb1192ffb0fe7e0",
+                "browser_step": 9,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_6bbdd4b8c2e0436bacb1192ffb0fe7e0",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:9e2715ca69f8c12f88654472842c39be64318dff07bc7ba3b968ad560cc00207",
+            "coverage_id": null,
+            "requirement": "从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:87dface436bcae012fc0ae71e623247e6049019831ca0ed92113b8617af33fc1",
+            "coverage_id": null,
+            "requirement": "从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:52d85682a8bdd81f25ff4604bbade87d76ff452a70156537111b470a624bf46e",
+            "coverage_id": null,
+            "requirement": "从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:3de7bf0418789b8ae1dfdde7715c5fb9388b58b98e7182d94cfbce7867e4f7ae",
+            "coverage_id": null,
+            "requirement": "从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:274d9407a738da034a3096b340560acf504c6fa96926f95f4ebf77a2fa397bed",
+            "coverage_id": null,
+            "requirement": "从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:58c02ddfa80baef7301942de83ba052d200a0ee4c3c6f3b7f9131d2f1099845a",
+            "coverage_id": null,
+            "requirement": "从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:3c6b04866c05fa60749cfd1cf87883b5c42595a5d03f231797684ce51ed6fa95",
+            "coverage_id": null,
+            "requirement": "从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:f1b04f226fc037f0b3603e89f1dd2f8f07431b8e86d737cec5e1a7d1e53f2258",
+            "coverage_id": null,
+            "requirement": "从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:a5da19eac3662b082008cfb61aa2f0d83c91a53a6f0f287eef979d5a2fedb574",
+            "coverage_id": null,
+            "requirement": "可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:e06ec56a9dcf26efeb0ba1be963332330193b9356abba25d2c5d1cfef84321e5",
+            "coverage_id": null,
+            "requirement": "可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:a7f1e45a7aa4aba1019ae79a24a4cd026eacf6747ccfed2ba8ea595fad1811dc",
+            "coverage_id": null,
+            "requirement": "提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:51cb5fbed2e2c67e48ab64772a36d007f2a34514162fbd75a5e7e909981943cc",
+            "coverage_id": null,
+            "requirement": "提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:cfb3d942f3dbeb9ce6a475c0c08d189e0d45c925635cd6a068a314375b0e56d9",
+            "coverage_id": null,
+            "requirement": "提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:215dc1cf217ef0fa075abbf5ca0e2b84b5284d2d5ce46a86e421d5ba15852490",
+            "coverage_id": null,
+            "requirement": "提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:b588867f806a3f9a20aeeab5f114eda2aaf50a8d9f1d8a95094b332958b30930",
+            "coverage_id": null,
+            "requirement": "商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:4a9b66e7e0ad6aa867d3076fc472d17dbaec81cf2df661a28608bcf7dfef2270",
+            "coverage_id": null,
+            "requirement": "商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:573b91c8846e031091eb9f65d402bc3a8e92c12b3e64ec1a90d7f58cd412dd02",
+            "coverage_id": null,
+            "requirement": "JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:f761cf8250c7dae9951fc704fcd7abab139024a7f6a734963eeb9c6a6adf8bcc",
+            "coverage_id": null,
+            "requirement": "JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:b9aeb590c0ecfa325fb417435f2910930541d302ae754746b4124279e67602e3",
+            "coverage_id": null,
+            "requirement": "本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:7326291dd261ca96a92eafe5aed9a4bd09e12c42da33118a376ec389c038a39e",
+            "coverage_id": null,
+            "requirement": "本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:c8c295f9557e1bbf47a4f1209fc30af6bdbf16315d163215bc3fc4c01d8ed6d9",
+            "coverage_id": null,
+            "requirement": "JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:68f86d1d402f5cdf16ef3ce916f3f435d34776b8af6f9beab99e7929ab45f111",
+            "coverage_id": null,
+            "requirement": "界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:281aab7fa7d8567b53fa9ecb7d33d7d21c7a38009495bf008efcaa0563c51d25",
+            "coverage_id": null,
+            "requirement": "界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:ed649589ea157e2b42ad33b7018f0cfb749af39aeb62d80ff2652c09933ff03a",
+            "coverage_id": null,
+            "requirement": "启动说明内容完整且可据此启动离线网页。",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:a5771d0419d4287261f1da8e28a85181e72b1e2e296a15a2383f93052d28c2bb",
+            "coverage_id": null,
+            "requirement": "提供可复跑测试，覆盖请求的主要业务行为。",
+            "status": "blocked",
+            "evidence": "No existing observation was bound to this required outcome.",
+            "dependency_paths": [],
+            "process_ids": [],
+            "assertions": []
+          }
+        ]
+      }
+    }
+  ],
+  "verification_events": [
+    {
+      "type": "run.status",
+      "at": "2026-11-10T21:24:55.184690+00:00",
+      "payload": {
+        "phase": null,
+        "status": "running",
+        "iteration": null,
+        "reason": null,
+        "required_checks": null,
+        "completion_reason": null,
+        "reports": {}
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T21:43:28.439406+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "started",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {}
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T21:49:59.504038+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "failed",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "本轮针对 README.md、app-core.js、app.js、index.html、styles.css、tests/core.test.cjs 完成独立验收，未发现可确认的产品缺陷。复用的 Node 测试收据 process_31bf5fde7cae4530969bd2b94c4794c3 显示 5 项全部通过；process_11bd0d7366ab4cc18dede7a99b711bea 的语法检查通过。浏览器收据覆盖 file:// 下本地读写刷新、桌面与 390px 窄屏的导航/编辑/销售/退货/搜索、JSON 导入导出、零价边界交易和刷新、损坏数据保护及备份恢复。初次关系探针中有两次错误的预期值，恢复流程探针中有一次不唯一选择器；均已按观察到的状态/实际 DOM 修正并重新执行，只有修正后的成功收据作为通过证据；这些是探针方法问题，不是产品缺陷。桌面商品管理图 artifact_0f7c42d9d72b4e608996098051fcffc4、桌面统计图 artifact_4032f6747ffe46349c0d9f94612d3542、窄屏统计图 artifact_629b0203f96c4441a8d1061c1f7dfcd8 的实际渲染均呈现清楚层级和正常窄屏排布，未见明显遮挡或横向溢出。类型/日历边界拒绝与接受通过实际共用 StockCore 校验器执行；正向边界 JSON 则另通过真实页面下载、导入、后续销售及刷新验证。\nRequirement binding remains unresolved after bounded formatting retries: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.] | JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。 | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.] | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.] | 启动说明内容完整且可据此启动离线网页。 | 提供可复跑测试，覆盖请求的主要业务行为。\nUnverified user outcomes: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 启动说明内容完整且可据此启动离线网页。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 启动说明内容完整且可据此启动离线网页。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提供可复跑测试，覆盖请求的主要业务行为。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提供可复跑测试，覆盖请求的主要业务行为。: The frozen user requirement cannot be renamed or split into ambiguous outcomes.\nMissing behavior coverage: 相关记录保留身份、引用基数及汇总；验证重复、共享、悬空引用和后续依赖操作: This assertion already covers a different obligation; cite the distinct check."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T21:49:59.590589+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "started",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "本轮针对 README.md、app-core.js、app.js、index.html、styles.css、tests/core.test.cjs 完成独立验收，未发现可确认的产品缺陷。复用的 Node 测试收据 process_31bf5fde7cae4530969bd2b94c4794c3 显示 5 项全部通过；process_11bd0d7366ab4cc18dede7a99b711bea 的语法检查通过。浏览器收据覆盖 file:// 下本地读写刷新、桌面与 390px 窄屏的导航/编辑/销售/退货/搜索、JSON 导入导出、零价边界交易和刷新、损坏数据保护及备份恢复。初次关系探针中有两次错误的预期值，恢复流程探针中有一次不唯一选择器；均已按观察到的状态/实际 DOM 修正并重新执行，只有修正后的成功收据作为通过证据；这些是探针方法问题，不是产品缺陷。桌面商品管理图 artifact_0f7c42d9d72b4e608996098051fcffc4、桌面统计图 artifact_4032f6747ffe46349c0d9f94612d3542、窄屏统计图 artifact_629b0203f96c4441a8d1061c1f7dfcd8 的实际渲染均呈现清楚层级和正常窄屏排布，未见明显遮挡或横向溢出。类型/日历边界拒绝与接受通过实际共用 StockCore 校验器执行；正向边界 JSON 则另通过真实页面下载、导入、后续销售及刷新验证。\nRequirement binding remains unresolved after bounded formatting retries: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.] | JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。 | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.] | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.] | 启动说明内容完整且可据此启动离线网页。 | 提供可复跑测试，覆盖请求的主要业务行为。\nUnverified user outcomes: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 启动说明内容完整且可据此启动离线网页。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 启动说明内容完整且可据此启动离线网页。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提供可复跑测试，覆盖请求的主要业务行为。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提供可复跑测试，覆盖请求的主要业务行为。: The frozen user requirement cannot be renamed or split into ambiguous outcomes.\nMissing behavior coverage: 相关记录保留身份、引用基数及汇总；验证重复、共享、悬空引用和后续依赖操作: This assertion already covers a different obligation; cite the distinct check."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T21:54:31.372342+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "started",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "本轮针对 README.md、app-core.js、app.js、index.html、styles.css、tests/core.test.cjs 完成独立验收，未发现可确认的产品缺陷。复用的 Node 测试收据 process_31bf5fde7cae4530969bd2b94c4794c3 显示 5 项全部通过；process_11bd0d7366ab4cc18dede7a99b711bea 的语法检查通过。浏览器收据覆盖 file:// 下本地读写刷新、桌面与 390px 窄屏的导航/编辑/销售/退货/搜索、JSON 导入导出、零价边界交易和刷新、损坏数据保护及备份恢复。初次关系探针中有两次错误的预期值，恢复流程探针中有一次不唯一选择器；均已按观察到的状态/实际 DOM 修正并重新执行，只有修正后的成功收据作为通过证据；这些是探针方法问题，不是产品缺陷。桌面商品管理图 artifact_0f7c42d9d72b4e608996098051fcffc4、桌面统计图 artifact_4032f6747ffe46349c0d9f94612d3542、窄屏统计图 artifact_629b0203f96c4441a8d1061c1f7dfcd8 的实际渲染均呈现清楚层级和正常窄屏排布，未见明显遮挡或横向溢出。类型/日历边界拒绝与接受通过实际共用 StockCore 校验器执行；正向边界 JSON 则另通过真实页面下载、导入、后续销售及刷新验证。\nRequirement binding remains unresolved after bounded formatting retries: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.] | JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。 | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.] | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.] | 启动说明内容完整且可据此启动离线网页。 | 提供可复跑测试，覆盖请求的主要业务行为。\nUnverified user outcomes: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 启动说明内容完整且可据此启动离线网页。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 启动说明内容完整且可据此启动离线网页。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提供可复跑测试，覆盖请求的主要业务行为。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提供可复跑测试，覆盖请求的主要业务行为。: The frozen user requirement cannot be renamed or split into ambiguous outcomes.\nMissing behavior coverage: 相关记录保留身份、引用基数及汇总；验证重复、共享、悬空引用和后续依赖操作: This assertion already covers a different obligation; cite the distinct check."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T21:59:49.257485+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "failed",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "failed",
+            "summary": "独立复核了全部六个变更文件及其依赖，并核对了服务提供的浏览器/Node 收据；未改动源码。桌面与 390px 窄屏入口导航、商品全字段编辑回读、销售/退货及刷新持久化、搜索、商品类别筛选、JSON 往返、离线 file:// 本地存储、类型/日期校验和恢复故障路径均有当前快照的执行证据。5 项 `node:test` 通过。实际截图 `artifact_bb392143d5bb46a897f4d7286e838764`（桌面）与 `artifact_205b3b524408478ea5b85df104db1277`（窄屏）显示层级清晰、响应式堆叠可读且未见明显遮挡或水平裁切。\n\n未满足项：两个视口的销售订单工具栏只有文本搜索，没有独立筛选控件。实际浏览器检查 `process_4c70ffacce35481fa0223ddb94c41eb0` 与 `process_da753433bed447adaa0fdea597f87ac3` 分别观察到 `searchField=true`、`distinctFilterControls=0`；`app.js` 的 `ordersView()` 也只生成搜索框和订单数。故搜索/筛选标准及包含它的总体目标判为失败，其他已有证据的验收项保留通过。完整依赖为 README、入口、样式、应用和核心逻辑、核心测试文件。\nRequirement binding remains unresolved after bounded formatting retries: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.] | JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。 | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.] | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.] | 启动说明内容完整且可据此启动离线网页。 | 提供可复跑测试，覆盖请求的主要业务行为。\nUnverified user outcomes: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 启动说明内容完整且可据此启动离线网页。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 启动说明内容完整且可据此启动离线网页。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提供可复跑测试，覆盖请求的主要业务行为。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提供可复跑测试，覆盖请求的主要业务行为。: The frozen user requirement cannot be renamed or split into ambiguous outcomes."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:11:33.879999+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "failed",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "failed",
+            "summary": "独立复核了全部六个变更文件及其依赖，并核对了服务提供的浏览器/Node 收据；未改动源码。桌面与 390px 窄屏入口导航、商品全字段编辑回读、销售/退货及刷新持久化、搜索、商品类别筛选、JSON 往返、离线 file:// 本地存储、类型/日期校验和恢复故障路径均有当前快照的执行证据。5 项 `node:test` 通过。实际截图 `artifact_bb392143d5bb46a897f4d7286e838764`（桌面）与 `artifact_205b3b524408478ea5b85df104db1277`（窄屏）显示层级清晰、响应式堆叠可读且未见明显遮挡或水平裁切。\n\n未满足项：两个视口的销售订单工具栏只有文本搜索，没有独立筛选控件。实际浏览器检查 `process_4c70ffacce35481fa0223ddb94c41eb0` 与 `process_da753433bed447adaa0fdea597f87ac3` 分别观察到 `searchField=true`、`distinctFilterControls=0`；`app.js` 的 `ordersView()` 也只生成搜索框和订单数。故搜索/筛选标准及包含它的总体目标判为失败，其他已有证据的验收项保留通过。完整依赖为 README、入口、样式、应用和核心逻辑、核心测试文件。\nRequirement binding remains unresolved after bounded formatting retries: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.] | JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。 | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.] | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.] | 启动说明内容完整且可据此启动离线网页。 | 提供可复跑测试，覆盖请求的主要业务行为。\nUnverified user outcomes: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 启动说明内容完整且可据此启动离线网页。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 启动说明内容完整且可据此启动离线网页。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提供可复跑测试，覆盖请求的主要业务行为。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提供可复跑测试，覆盖请求的主要业务行为。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. Main verification could not close all requirements: main_report_incomplete. Progress and evidence are preserved."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:11:33.993452+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "failed",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": "Verification could not obtain a stable file snapshot. acceptance: 商品和销售订单列表要求支持搜索与筛选，但在桌面和窄屏销售订单视图中，用户只能按文本搜索，没有独立筛选条件或控件；例如按时间或其他条件缩小订单列表不可用。实际 DOM 检查结果在 `process_4c70ffacce35481fa0223ddb94c41eb0`（desktop，step 1）与 `process_da753433bed447adaa0fdea597f87ac3`（narrow，step 3）均为 `distinctFilterControls=0`。`app.js` 的 `ordersView()` 工具栏只渲染 `searchBox(...)` 和订单总数。影响 `criterion:b588867f806a3f9a20aeeab5f114eda2aaf50a8d9f1d8a95094b332958b30930`、`criterion:4a9b66e7e0ad6aa867d3076fc472d17dbaec81cf2df661a28608bcf7dfef2270` 及总体目标。",
+        "reports": {
+          "acceptance": {
+            "status": "failed",
+            "summary": "独立复核了全部六个变更文件及其依赖，并核对了服务提供的浏览器/Node 收据；未改动源码。桌面与 390px 窄屏入口导航、商品全字段编辑回读、销售/退货及刷新持久化、搜索、商品类别筛选、JSON 往返、离线 file:// 本地存储、类型/日期校验和恢复故障路径均有当前快照的执行证据。5 项 `node:test` 通过。实际截图 `artifact_bb392143d5bb46a897f4d7286e838764`（桌面）与 `artifact_205b3b524408478ea5b85df104db1277`（窄屏）显示层级清晰、响应式堆叠可读且未见明显遮挡或水平裁切。\n\n未满足项：两个视口的销售订单工具栏只有文本搜索，没有独立筛选控件。实际浏览器检查 `process_4c70ffacce35481fa0223ddb94c41eb0` 与 `process_da753433bed447adaa0fdea597f87ac3` 分别观察到 `searchField=true`、`distinctFilterControls=0`；`app.js` 的 `ordersView()` 也只生成搜索框和订单数。故搜索/筛选标准及包含它的总体目标判为失败，其他已有证据的验收项保留通过。完整依赖为 README、入口、样式、应用和核心逻辑、核心测试文件。\nRequirement binding remains unresolved after bounded formatting retries: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.] | 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.] | 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.] | 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.] | 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.] | 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.] | JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.] | 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.] | JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。 | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.] | 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.] | 启动说明内容完整且可据此启动离线网页。 | 提供可复跑测试，覆盖请求的主要业务行为。\nUnverified user outcomes: 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达商品管理视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达销售订单视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达退货视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 从入口到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可编辑现有商品的可见字段，并在重新打开记录时看到更新。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交销售订单后，订单记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提交退货后，退货记录与库存数量正确联动并在重新加载后保留。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 商品和销售订单列表支持搜索与筛选，并正确显示匹配结果。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 数据可导入和导出，导出的数据可重新导入并保留其业务内容。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 本地保存的数据在重新加载页面后仍可读取。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. JSON 导入拒绝类型正确但业务无效的数据，包括不可能的日历日期；接受有效边界值。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 界面呈现精致、清晰的布局，并在电脑和手机屏幕上正常使用。 [Viewport: narrow, at most 480 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 启动说明内容完整且可据此启动离线网页。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 启动说明内容完整且可据此启动离线网页。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提供可复跑测试，覆盖请求的主要业务行为。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 提供可复跑测试，覆盖请求的主要业务行为。: The frozen user requirement cannot be renamed or split into ambiguous outcomes. Main verification could not close all requirements: main_report_incomplete. Progress and evidence are preserved."
+          }
+        }
+      }
+    },
+    {
+      "type": "run.finished",
+      "at": "2026-11-10T22:11:45.103684+00:00",
+      "payload": {
+        "phase": null,
+        "status": "succeeded",
+        "iteration": null,
+        "reason": null,
+        "required_checks": null,
+        "completion_reason": null,
+        "reports": {}
+      }
+    }
+  ],
+  "title_jobs": [
+    {
+      "id": "job_006fbd5d33144e418cad60593c3c1d6d",
+      "status": "succeeded",
+      "result": {
+        "kind": "session_title",
+        "session_id": "session_eb05bb010fab4c2b84c0390d9f0df66c",
+        "title": "离线小店进销存管理网页",
+        "applied": true,
+        "usage": {
+          "input_tokens": 310,
+          "output_tokens": 61,
+          "total_tokens": 371,
+          "cost_amount": null,
+          "currency": null,
+          "estimated": false,
+          "source": "provider"
+        }
+      }
+    }
+  ],
+  "approvals": []
+}
