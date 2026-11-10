@@ -41,6 +41,10 @@ from zeekagent.modules.agent.internal.runtime.report_references import (
     complete_verification_references,
     contradictory_pass,
 )
+from zeekagent.modules.agent.internal.runtime.report_scenario_patch import (
+    ObservationScenarioGuard,
+    ObservationScenarioPatch,
+)
 from zeekagent.modules.context.api.report_context import report_context
 from zeekagent.modules.execution.api.failure_diagnostics import StructuredStageFailure
 from zeekagent.modules.execution.api.model_contract_diagnostics import observe_output_contract
@@ -119,6 +123,7 @@ class ReportOutputFormat(StructuredOutputFormat):
     ) -> None:
         super().__init__(schema, prefer_tool=True, repair_locally=False)
         self.report_model = schema
+        self.anchor_schema = self.schema
         self.report_name = str(self.schema["title"])
         if schema is VerificationReport:
             self.schema["properties"]["status"]["description"] = (
@@ -145,6 +150,12 @@ class ReportOutputFormat(StructuredOutputFormat):
     def validate_report(self, candidate: Any) -> BaseModel:
         return self.report_model.model_validate(candidate)
 
+    def recovered_completion(self, output: AIMessage) -> dict[str, Any] | None:
+        result = misrouted_completion(output, self.schema)
+        if result is None and self.anchor_schema is not self.schema:
+            return misrouted_completion(output, self.anchor_schema)
+        return result
+
     def validate_format_report(
         self, candidate: Any, anchors: dict[str, Any], attempt: int
     ) -> BaseModel:
@@ -163,9 +174,15 @@ class ReportOutputFormat(StructuredOutputFormat):
         output = next((item for item in reversed(messages) if isinstance(item, AIMessage)), None)
         if output is None or not output.tool_calls:
             return None
-        recovered = misrouted_completion(output, self.schema)
+        recovered = self.recovered_completion(output)
         patch = self.report_model is VerificationReport and all(
-            call["name"] in {"ReceiptCitationPatch", "GoalCriterionPatch", "AssertionCitationPatch"}
+            call["name"]
+            in {
+                "ReceiptCitationPatch",
+                "GoalCriterionPatch",
+                "AssertionCitationPatch",
+                "ObservationScenarioPatch",
+            }
             for call in output.tool_calls
         )
         if not patch and recovered is None:
@@ -244,6 +261,7 @@ class ReportOutputFormat(StructuredOutputFormat):
         references = ReportReceiptGuard(self.receipt_lookup) if self.receipt_lookup else None
         criteria = GoalCriterionGuard(self.required_criteria, self.required_coverage)
         assertions = ReportAssertionGuard() if self.report_model is VerificationReport else None
+        scenarios = ObservationScenarioGuard() if self.report_model is VerificationReport else None
 
         async def admit(
             candidate: Any, patch_schema: type[BaseModel] | None, attempt: int
@@ -251,10 +269,14 @@ class ReportOutputFormat(StructuredOutputFormat):
             nonlocal anchors
             validated: BaseModel
             if patch_schema is None and self.report_model is VerificationReport:
-                candidate = complete_verification_references(criteria.normalize(candidate))
+                candidate = complete_verification_references(
+                    criteria.normalize(candidate, allow_unbound=True)
+                )
             if patch_schema is GoalCriterionPatch:
                 return criteria.patch(candidate)
-            if patch_schema is AssertionCitationPatch and assertions is not None:
+            if patch_schema is ObservationScenarioPatch and scenarios is not None:
+                validated = scenarios.patch(candidate)
+            elif patch_schema is AssertionCitationPatch and assertions is not None:
                 validated = assertions.patch(candidate)
                 anchors = {
                     key: getattr(validated, key)
@@ -272,6 +294,10 @@ class ReportOutputFormat(StructuredOutputFormat):
                 try:
                     validated = self.validate_format_report(candidate, anchors, attempt)
                 except ValidationError as error:
+                    if scenarios is not None and scenarios.capture(candidate, error):
+                        raise InvalidVerificationReport(
+                            "Complete only the missing descriptions for these pinned observations."
+                        ) from None
                     if assertions is not None and assertions.capture(candidate, error):
                         raise InvalidVerificationReport(
                             "Correct only the listed malformed assertion references. "
@@ -288,7 +314,9 @@ class ReportOutputFormat(StructuredOutputFormat):
         for attempt in range(3):
             misrouted: dict[str, Any] | None = None
             patch_schema = (
-                AssertionCitationPatch
+                ObservationScenarioPatch
+                if scenarios is not None and scenarios.pending
+                else AssertionCitationPatch
                 if assertions is not None and assertions.pending
                 else GoalCriterionPatch
                 if criteria.original is not None
@@ -329,7 +357,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                         response_name, ValueError("The report was truncated."), output
                     )
                 if attempt == 0:
-                    misrouted = misrouted_completion(output, self.schema)
+                    misrouted = self.recovered_completion(output)
                     if misrouted is not None:
                         recovered_messages = [
                             *response.result,
@@ -422,8 +450,12 @@ class ReportOutputFormat(StructuredOutputFormat):
                 )
             if attempt == 2:
                 retained = (
-                    assertions.incomplete()
+                    scenarios.incomplete()
+                    if scenarios is not None and scenarios.pending
+                    else assertions.incomplete()
                     if assertions is not None and assertions.pending
+                    else references.incomplete()
+                    if self.required_criteria and references is not None and references.repairing
                     else criteria.incomplete()
                 )
                 if retained is not None:
@@ -453,7 +485,9 @@ class ReportOutputFormat(StructuredOutputFormat):
                 )
             data = misrouted["args"] if misrouted else report_data(output, self.report_name)
             if self.report_model is VerificationReport:
-                data = complete_verification_references(criteria.normalize(data))
+                data = complete_verification_references(
+                    criteria.normalize(data, allow_unbound=True)
+                )
             if attempt == 0 and isinstance(data, dict):
                 anchors = {
                     key: data[key]
@@ -461,7 +495,10 @@ class ReportOutputFormat(StructuredOutputFormat):
                     if key in data
                     and key in self.schema["properties"]
                     and Draft202012Validator(
-                        {"$defs": self.schema.get("$defs", {}), **self.schema["properties"][key]}
+                        {
+                            "$defs": self.anchor_schema.get("$defs", {}),
+                            **self.anchor_schema["properties"][key],
+                        }
                     ).is_valid(data[key])
                 }
                 if self.report_model is VerificationReport and contradictory_pass(data):
@@ -486,7 +523,9 @@ class ReportOutputFormat(StructuredOutputFormat):
                         answer.strip() if same_outcome and isinstance(answer, str) else None
                     ) or None
             if (
-                assertions is not None
+                scenarios is not None
+                and scenarios.pending
+                or assertions is not None
                 and assertions.pending
                 or criteria.original is not None
                 or references is not None
@@ -497,7 +536,19 @@ class ReportOutputFormat(StructuredOutputFormat):
                 anchors.pop("process_ids", None)
                 anchors.pop("acceptance_items", None)
                 schema: type[BaseModel]
-                if assertions is not None and assertions.pending:
+                if scenarios is not None and scenarios.pending:
+                    schema = ObservationScenarioPatch
+                    instruction = (
+                        "Return only ObservationScenarioPatch. Describe the concrete prior state, "
+                        "native actions, expected result and independent oracle for each supported "
+                        "scenario. Bind its zero-based scenario index to the listed item indexes. "
+                        "Reuse a description only where it applies in full. Use null for an "
+                        "unsupported observation. The service retains original observations, "
+                        "verdicts, paths and exact assertion citations; do not reproduce them. "
+                        "No tools execute during this formatting step."
+                    )
+                    patch_context = scenarios.context()
+                elif assertions is not None and assertions.pending:
                     schema = AssertionCitationPatch
                     instruction = (
                         "Return only AssertionCitationPatch for the listed zero-based sites. "
@@ -647,6 +698,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         require_items: bool = False,
         required_criteria: dict[str, str] | None = None,
         required_coverage: dict[str, str] | None = None,
+        compact_criteria: bool = False,
         report_name: str = "VerificationReport",
     ) -> None:
         self.require_items = require_items
@@ -699,6 +751,29 @@ class VerificationOutputFormat(ReportOutputFormat):
                     }
                 )
                 item_schema["properties"]["criterion_id"]["anyOf"].append({"enum": aliases})
+                if compact_criteria:
+                    self.anchor_schema = VerificationReport.model_json_schema()
+                    self.anchor_schema["allOf"] = self.schema["allOf"]
+                    item_schema["properties"]["criterion_id"] = {
+                        "type": "string",
+                        "enum": aliases,
+                        "description": "Use the issued local slot and omit requirement. "
+                        "For a separate coverage observation omit this field.",
+                    }
+                    self.schema["description"] += (
+                        "\nFrozen outcome slots (quoted data): "
+                        + canonical_json(
+                            {
+                                local.short(key): value
+                                for key, value in self.required_criteria.items()
+                            }
+                        )
+                        + "\nUse one issued criterion_id per frozen observation. The service "
+                        "supplies its original requirement. For extra observations supply "
+                        "requirement instead. Nest assertions inside scenario with the actual "
+                        "prior state, actions, expected result, observation and independent oracle."
+                    )
+                    return
                 self.schema["description"] += (
                     "\nRetained requirements for this review (IDs and quoted data): "
                     + canonical_json(

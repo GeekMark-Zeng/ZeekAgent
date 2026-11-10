@@ -346,7 +346,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [多 Agent 边界与真实协作验收](verification/core-service/multi-agent-boundaries-2026-10-27.md) | historical | 2026-10-27 | a2390c2aa663 |
 | [自然进度沟通与内部验收报告](verification/core-service/natural-conversation-2026-10-19.md) | historical | 2026-10-20 | 67d1c00986f9 |
 | [完整 Agent 的正常会话实测：Circuit Courier](verification/core-service/normal-session-circuit-2026-10-21.md) | historical | 2026-10-21 | 74ddca70bd5a |
-| [用户结果合同、原生编辑证据与最终构建对照](verification/core-service/outcome-pair-2026-11-11.md) | historical | 2026-11-11 | b1d00994f5d3 |
+| [用户结果合同、原生编辑证据与最终构建对照](verification/core-service/outcome-pair-2026-11-11.md) | historical | 2026-11-11 | 3a8ff574d06d |
 | [模型超时暂停与接管后输出截断](verification/core-service/pause-diagnostics-output-budget-2026-10-18.md) | historical | 2026-10-18 | 3ef6b5892030 |
 | [Plan 模式完整移除与验证](verification/core-service/plan-mode-removal-2026-10-13.md) | expired | 2026-10-13 | b73c2225c3a2 |
 | [Playwright SDK → WebView2 完整链路验收](verification/core-service/playwright-webview2-2026-10-24.md) | historical | 2026-10-24 | a95e894eae05 |

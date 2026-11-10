@@ -85,6 +85,37 @@ class ReportReceiptGuard:
             ],
         }
 
+    def incomplete(self) -> VerificationReport | None:
+        original = self._original
+        if original is None or not self._unavailable:
+            return None
+        # Prune only IDs already rejected by the scoped receipt lookup. No substitute or
+        # assertion is invented; even a formerly passing affected item stays unverified.
+        result = apply_citation_patch(
+            original,
+            self._unavailable,
+            {
+                "replacements": [
+                    {"unavailable_id": key, "process_ids": []} for key in sorted(self._unavailable)
+                ]
+            },
+        )
+        value = result.model_dump(mode="json")
+        value.update(
+            status="failed" if original.status == "failed" else "blocked",
+            user_answer=None,
+            summary=(
+                original.summary + "\nUnresolved receipts were excluded; the affected "
+                "observations were not accepted as passing evidence."
+            )[:32768],
+        )
+        for before, item in zip(
+            original.acceptance_items, value.get("acceptance_items", []), strict=True
+        ):
+            if self._unavailable.intersection(before.process_ids) and item["status"] != "failed":
+                item["status"] = "blocked"
+        return VerificationReport.model_validate(value)
+
     async def check(self, report: VerificationReport) -> str | None:
         identifiers = frozenset(report.process_ids)
         if self._facts is not None:

@@ -400,7 +400,10 @@ class VerificationStage:
             instructions += (
                 "\nFrozen user outcomes selected before implementation (all remain required):\n"
                 + canonical_json(
-                    [item.model_dump(mode="json") for item in check.outcome_requirements]
+                    [
+                        item.model_dump(mode="json", exclude={"id"})
+                        for item in check.outcome_requirements
+                    ]
                 )
                 + "\nReport each outcome separately using its supplied short criterion reference. "
                 "Navigation must start from the entry at the requested viewport, using visible "
@@ -409,6 +412,8 @@ class VerificationStage:
                 "Start with browser_begin_form_edit before editing an existing record. "
                 "Reopen the edit form and cite browser_verify_form_values for all its visible "
                 "editable fields; it requires their actual native changes in this viewport. "
+                "For a persistent transaction, cite the same business-result assertion "
+                "(tool and arguments) before and after a reload following a native commit. "
                 "A success toast alone is insufficient. Inspect advertised but ignored controls. "
                 "Data semantic outcomes need separate assertions for invalid values of the correct "
                 "type and valid boundaries. Derive expected results from the public promise, not "

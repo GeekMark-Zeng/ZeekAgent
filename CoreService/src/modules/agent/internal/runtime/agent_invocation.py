@@ -400,6 +400,7 @@ class ObservedAgentInvocation:
                             ),
                             required_criteria=criteria.requirements,
                             required_coverage=criteria.coverage,
+                            compact_criteria=bool(criteria.requirements),
                         )
                         if (self.response_schema is VerificationReport)
                         else ReportOutputFormat(

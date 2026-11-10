@@ -24,6 +24,14 @@ class RetainedCriteria:
     coverage: dict[str, str] = field(default_factory=dict)
 
 
+def presented_criterion(index: int, criterion: str, formal: bool) -> str:
+    identifier, separator, wording = criterion.partition("\n")
+    if formal and separator and re.fullmatch(r"criterion:[a-f0-9]{64}", identifier):
+        # The current report schema publishes the one authoritative local reference table.
+        return "Required: " + wording
+    return f"criterion-{index}: {criterion}"
+
+
 async def retained_requirements(
     task: AgentTask | None, artifacts: ArtifactService
 ) -> RetainedCriteria:
@@ -108,7 +116,7 @@ class GoalCriterionGuard:
         self.original: VerificationReport | None = None
         self.missing: dict[str, str] = {}
 
-    def normalize(self, candidate: Any) -> Any:
+    def normalize(self, candidate: Any, *, allow_unbound: bool = False) -> Any:
         if (
             not self.required
             or not isinstance(candidate, dict)
@@ -121,6 +129,11 @@ class GoalCriterionGuard:
         for item in candidate["acceptance_items"]:
             if isinstance(item, dict) and isinstance(ref := item.get("criterion_id"), str):
                 text = item.get("requirement")
+                if isinstance(text, str):
+                    for suffix in VIEWPORT_SUFFIX.values():
+                        if text.endswith(suffix.lstrip()):
+                            text = text.removesuffix(suffix.lstrip()).rstrip() + suffix
+                            break
                 key = self.references.references.get(ref, ref)
                 if key in self.required:
                     canonical = self.required[key]
@@ -137,11 +150,13 @@ class GoalCriterionGuard:
                     re.fullmatch(r"criterion:[a-f0-9]{16,128}", ref)
                     and len(ref) != len("criterion:") + 64
                     and isinstance(text, str)
-                    and text in unique
                 ):
-                    # Identify by the full, unique frozen wording. Never repair a hash by
-                    # edit distance, replace a conflicting well-formed ID, or infer evidence.
-                    item = {**item, "criterion_id": unique[text]}
+                    if text in unique:
+                        item = {**item, "criterion_id": unique[text], "requirement": text}
+                    elif allow_unbound:
+                        # This observation has no admissible identity. Keep its original
+                        # text and verdict for an explicit binding or a blocked obligation.
+                        item = {k: v for k, v in item.items() if k != "criterion_id"}
             items.append(item)
         return {**candidate, "acceptance_items": items}
 

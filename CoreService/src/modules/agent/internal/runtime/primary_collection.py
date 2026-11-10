@@ -119,6 +119,7 @@ class PrimaryEvidenceCollector:
             report_name="PrimaryVerificationReport",
             require_items=True,
             required_criteria={**requirements, **frozen_outcomes},
+            compact_criteria=bool(frozen_outcomes),
         )
         middleware = replace_tool_middleware(self.middleware, tools)
         position = next(

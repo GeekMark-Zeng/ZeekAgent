@@ -1155,13 +1155,17 @@ class AgentTaskTools:
         )
         policy = AgentPolicy(self.parent.journal.database, self.parent.settings, configuration)
         await policy.current_limit()
+        from zeekagent.modules.agent.internal.runtime.goal_criterion_references import (
+            presented_criterion,
+        )
+
         assignment = AgentAssignment(
             task=task.contract.task,
             images=task.contract.images,
             context=task.contract.context
             + "\nAcceptance criteria:\n"
             + "\n".join(
-                f"criterion-{index}: {criterion}"
+                presented_criterion(index, criterion, task.managed_by == "verification")
                 for index, criterion in enumerate(task.contract.acceptance_criteria, 1)
             )
             + "\nNon-goals:\n"

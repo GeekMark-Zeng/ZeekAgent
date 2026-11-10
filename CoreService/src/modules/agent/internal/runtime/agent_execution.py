@@ -518,8 +518,12 @@ def prepare_agent_execution(
                         "viewport. For persistent editing, use browser_begin_form_edit on an "
                         "existing record before exercising its visible editable fields, "
                         "commit and assert values before and after reload; reopen the form and "
-                        "use browser_verify_form_values for every visible editable field.\n"
-                        + canonical_json([item.model_dump(mode="json") for item in outcomes]),
+                        "use browser_verify_form_values for every visible editable field. For a "
+                        "persistent transaction, commit through the UI and cite the same business "
+                        "result assertion (tool and arguments) before and after a reload.\n"
+                        + canonical_json(
+                            [item.model_dump(mode="json", exclude={"id"}) for item in outcomes]
+                        ),
                         additional_kwargs={"zeek_runtime_context": "acceptance_contract"},
                     ),
                 ]
