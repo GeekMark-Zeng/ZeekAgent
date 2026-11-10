@@ -1,0 +1,16 @@
+{
+  "run_id": "run_6c2f95bfd56843808d6f489c9f136274",
+  "source": "Original PrimaryVerificationReport and its original assertion patch",
+  "prior_status": "blocked",
+  "repaired_status": "passed",
+  "prior_unverified": [
+    "entity_identity",
+    "accepted_transition",
+    "failure_recovery"
+  ],
+  "repaired_unverified": [],
+  "report_unchanged": true,
+  "current_history_modified": false,
+  "execution_repeated": false,
+  "scope": "Coverage gate only; not a new complete formal acceptance or product verification."
+}

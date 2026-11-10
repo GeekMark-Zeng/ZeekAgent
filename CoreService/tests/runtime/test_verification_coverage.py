@@ -338,8 +338,7 @@ async def test_citation_typo_repair_preserves_scenario_and_assertion_position():
         assert item.scenario.assertions[0].process_id == "correct-browser"
 
 
-@pytest.mark.parametrize("replacement", [[], ["first", "second"]])
-def test_scenario_citation_repair_rejects_ambiguous_or_removed_assertion_receipt(replacement):
+def test_scenario_citation_repair_rejects_one_assertion_becoming_two_receipts():
     from zeekagent.modules.agent.internal.runtime.report_citation_patch import apply_citation_patch
 
     report, _ = covered_report(contract())
@@ -348,9 +347,35 @@ def test_scenario_citation_repair_rejects_ambiguous_or_removed_assertion_receipt
             report,
             frozenset({"browser"}),
             {
-                "replacements": [{"unavailable_id": "browser", "process_ids": replacement}],
+                "replacements": [{"unavailable_id": "browser", "process_ids": ["first", "second"]}],
             },
         )
+
+
+def test_removed_sole_assertions_keep_all_coverage_requirements_unverified():
+    from zeekagent.modules.agent.internal.runtime.report_citation_patch import apply_citation_patch
+
+    check = contract()
+    report, actions = covered_report(check)
+    original = report.model_dump()
+    corrected = apply_citation_patch(
+        report,
+        frozenset({"browser"}),
+        {"replacements": [{"unavailable_id": "browser", "process_ids": []}]},
+    )
+    checked = enforce_behavior_coverage(corrected, check, actions)
+    assert checked.status == "blocked"
+    assert checked.process_ids == []
+    assert len(checked.acceptance_items) == len(report.acceptance_items)
+    for retained, prior in zip(checked.acceptance_items, report.acceptance_items, strict=True):
+        assert retained.status == "blocked"
+        assert retained.requirement == prior.requirement
+        assert retained.coverage_id == prior.coverage_id
+        assert retained.dependency_paths == prior.dependency_paths
+        assert retained.evidence == prior.evidence
+        assert retained.scenario is None
+        assert retained.process_ids == []
+    assert report.model_dump() == original
 
 
 @pytest.mark.parametrize("strategy", ["standard", "goal"])

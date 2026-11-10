@@ -34,3 +34,13 @@ reviewed: 2026-11-10
 普通任务下载的 JSON 备份 `artifact_ab97f0d7855d47ec9ee2a849a73f9b13` 为 597 字节，入库类型却是 `application/octet-stream`，随后 `read_artifact` 返回不可读文本。原因是通用证据上传的类型识别仅接受 `text/*` 或泛型 MIME，对明确声明的 `application/json` 反而走二进制回退；不是文件选择器、用户权限或 JSON 备份内容错误。
 
 修复在原 UTF-8 与控制字符验证分支中纳入 JSON 声明。两种 JSON MIME 拼写先复现失败；修复后 `test_json_artifact_readback.py` 与 `test_artifacts.py` 共 25 项通过，覆盖原字节和分页读取、跨会话拒绝、导入专用拒绝、伪装二进制、图片与上传接口。Ruff 通过。旧证据保留原类型，不篡改历史；两个正式对照任务继续使用冻结构建，结束后才重建并实测这项增补修复，避免中途更换一方的环境。
+
+## 普通模式结束后发现的覆盖误拦
+
+r61j 在 30 分 53.250 秒后自然结束，Run succeeded、Development paused。最终答复已恢复正常中文交付说明，未再泄漏报告补丁 JSON：[客户端原图](closure-pair-2026-11-10-assets/standard/client-final.png)。两次独立审查没有被扩大；第一次审查把报告发给了 `report_agent_blocked`，实际请求元数据证明 `VerificationReport` 已发送给模型且 strict=false，因此并非应用漏传完成工具。第二次虽提交了报告，却存在跨义务引用重叠与重复覆盖项，主 Agent 收尾及一次收尾恢复后仍被门禁拒绝。
+
+逐项核对最终原报告发现，除了引用失误，去重实现本身也扩大了限制：某项已具有自己的有效断言，只因同时附带了其他义务引用过的佐证，就被整体判为缺证。新实现先验证所有原引用，再做一对一分配，要求每个执行义务仍至少获得一个不同的有效断言；共享附加引用不再抢占全部资源。缺少足够独立断言、引用不属于当前快照、引用普通观察、缺少真实页面动作或真实失败，均不能通过。原有多份相同 coverage_id 的歧义报告仍拒绝。
+
+新增测试先复现普通/Goal 共享佐证误拦及贪心分配失败，修复后覆盖模块共 34 个不同用例通过。期间发现一个此前空引用删除功能遗留的旧测试仍期望异常；按已批准的保守降级合同更新为更具体的断言：移除唯一无效回执后，全部原要求、依赖与观察必须保留，全部状态必须 blocked，原报告不变；一对多引用仍必须抛出异常。没有删除验收要求或用宽松匹配替代原断言。两个源码模块的严格 Mypy 和受影响文件的 Ruff 通过。
+
+[真实报告只读回放](closure-pair-2026-11-10-assets/standard/coverage-replay.json)使用原 `PrimaryVerificationReport`、原 `AssertionCitationPatch` 和原已结束进程动作，修复前 entity_identity、accepted_transition、failure_recovery 被 blocked，修复后这三项不再误拦。原报告全文不变，没有新执行，没有修改生产历史。这仅验证覆盖门禁，不等于原任务已重新完成全部正式验收，也不消除外部审查发现的产品缺陷。

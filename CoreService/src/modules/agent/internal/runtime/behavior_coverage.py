@@ -67,8 +67,9 @@ COVERAGE_INSTRUCTIONS = (
     "command descriptions are not test files. Keep such observations in evidence text; cite an "
     "existing matching browser_step or snapshot test assertion, never invent a path. If no "
     "admissible assertion supports the outcome, keep that item blocked. One process can cover "
-    "many obligations "
-    "with different assertions. Reuse sufficient current evidence; run only missing or invalidated "
+    "many obligations with different assertions: each executed obligation needs at least one "
+    "distinct valid assertion; additional shared supporting citations may remain. "
+    "Reuse sufficient current evidence; run only missing or invalidated "
     "cases. Never substitute top-level uniqueness for nested multiplicity, or rejection tests for "
     "accepted transitions. Inspection is allowed only where the listed obligation explicitly "
     "permits an inapplicability explanation with concrete source dependencies. Missing evidence "
@@ -158,6 +159,24 @@ def _assertion_error(
     return None
 
 
+def _unassigned_outcomes(candidates: dict[int, list[tuple[Any, ...]]]) -> set[int]:
+    """Assign one different validated assertion to each outcome without rewriting evidence."""
+    assigned: dict[tuple[Any, ...], int] = {}
+
+    def assign(index: int, visited: set[tuple[Any, ...]]) -> bool:
+        for reference in candidates[index]:
+            if reference in visited:
+                continue
+            visited.add(reference)
+            previous = assigned.get(reference)
+            if previous is None or assign(previous, visited):
+                assigned[reference] = index
+                return True
+        return False
+
+    return {index for index in candidates if not assign(index, set())}
+
+
 def enforce_behavior_coverage(
     report: VerificationReport, check: VerificationCheck, actions: dict[str, dict[str, Any]]
 ) -> VerificationReport:
@@ -178,7 +197,7 @@ def enforce_behavior_coverage(
             for pid in item.process_ids
         ):
             errors[index] = "Browser observations alone do not prove this outcome."
-    references: dict[tuple[Any, ...], str] = {}
+    candidates: dict[int, list[tuple[Any, ...]]] = {}
     for obligation in check.coverage_requirements:
         matches = [index for index, item in enumerate(items) if item.coverage_id == obligation.id]
         if not matches:
@@ -217,6 +236,7 @@ def enforce_behavior_coverage(
                 "Supply the concrete scenario, oracle, observed values and assertion references."
             )
             continue
+        references: list[tuple[Any, ...]] = []
         for ref in item.scenario.assertions:
             if ref.process_id not in actions:
                 errors[index] = "The assertion is not backed by an admitted current receipt."
@@ -228,12 +248,13 @@ def enforce_behavior_coverage(
                 errors[index] = error
                 break
             identity = (ref.process_id, ref.browser_step, ref.test_path, ref.test_name)
-            if identity in references and references[identity] != obligation.id:
-                errors[index] = (
-                    "This assertion already covers a different obligation; cite the distinct check."
-                )
-                break
-            references[identity] = obligation.id
+            references.append(identity)
+        if index not in errors:
+            candidates[index] = list(dict.fromkeys(references))
+    for index in _unassigned_outcomes(candidates):
+        errors[index] = (
+            "This assertion already covers a different obligation; cite the distinct check."
+        )
     if not errors:
         return report
     for index, reason in errors.items():
