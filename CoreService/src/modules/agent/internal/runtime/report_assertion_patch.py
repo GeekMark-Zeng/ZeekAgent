@@ -8,6 +8,7 @@ from pydantic import Field, ValidationError
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.domain.verification_coverage import AssertionReference
+from zeekagent.modules.agent.internal.runtime.report_local_references import LocalReferences
 from zeekagent.modules.agent.internal.runtime.report_references import (
     complete_verification_references,
 )
@@ -18,7 +19,9 @@ class AssertionCitationReplacement(StrictModel):
     assertion_index: Annotated[int, Field(strict=True, ge=0)]
     reference: AssertionReference | None = Field(
         description="A corrected reference to an actual assertion, using one of this item's "
-        "already declared process IDs. Null removes only this malformed reference; it never "
+        "already declared process IDs. Prefer an allowed short receipt reference (receipt:1) "
+        "in process_id; the service resolves it within this report only. "
+        "Null removes only this malformed reference; it never "
         "establishes coverage. With no remaining assertion the item becomes blocked."
     )
 
@@ -32,6 +35,7 @@ class ReportAssertionGuard:
         self.original: dict[str, Any] | None = None
         self.sites: frozenset[tuple[int, int]] = frozenset()
         self.pending = False
+        self.references = LocalReferences("receipt", ())
 
     def capture(self, candidate: Any, error: ValidationError) -> bool:
         if self.original is not None or not isinstance(candidate, dict):
@@ -86,6 +90,14 @@ class ReportAssertionGuard:
         if not sites or len(sites) > 128:
             return False
         self.original = deepcopy(candidate)
+        self.references = LocalReferences(
+            "receipt",
+            (
+                identifier
+                for item in candidate["acceptance_items"]
+                for identifier in item.get("process_ids", [])
+            ),
+        )
         self.sites = frozenset(sites)
         self.pending = True
         return True
@@ -95,13 +107,17 @@ class ReportAssertionGuard:
         items = self.original["acceptance_items"]
         return {
             "status": self.original["status"],
+            "references": self.references.references,
             "sites": [
                 {
                     "item_index": i,
                     "assertion_index": j,
                     "requirement": items[i]["requirement"],
                     "evidence": items[i]["evidence"],
-                    "allowed_process_ids": items[i].get("process_ids", []),
+                    "allowed_process_references": [
+                        self.references.short(identifier)
+                        for identifier in items[i].get("process_ids", [])
+                    ],
                     "malformed_reference": items[i]["scenario"]["assertions"][j],
                     "retained_assertions": [
                         ref
@@ -127,6 +143,9 @@ class ReportAssertionGuard:
         for (i, j), reference in sorted(mapping.items(), reverse=True):
             item = result["acceptance_items"][i]
             if reference is not None:
+                reference = reference.model_copy(
+                    update={"process_id": self.references.resolve(reference.process_id)}
+                )
                 if reference.process_id not in item.get("process_ids", []):
                     raise ValueError(
                         "An assertion correction cannot borrow another item's process."

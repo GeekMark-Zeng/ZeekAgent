@@ -460,7 +460,10 @@ class ReportOutputFormat(StructuredOutputFormat):
                     instruction = (
                         "Return only AssertionCitationPatch for the listed zero-based sites. "
                         "Correct references using already observed assertions and the item's "
-                        "declared process IDs. Inline command descriptions are not test files; "
+                        "allowed_process_references: copy its short receipt:N into process_id "
+                        "instead of retyping a long ID. These aliases are local to this report "
+                        "and cannot borrow another item's receipt. "
+                        "Inline command descriptions are not test files; "
                         "never invent a source path. Use null only for an unsupported extra "
                         "reference. If no assertion remains the item becomes blocked. Other "
                         "facts, requirements and valid assertions cannot change. This does not "
