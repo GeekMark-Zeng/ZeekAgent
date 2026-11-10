@@ -1,6 +1,7 @@
 """Repair verifier report formatting without re-entering its tool execution loop."""
 
 from collections.abc import Awaitable, Callable
+from copy import deepcopy
 from typing import Any
 
 from jsonschema import Draft202012Validator
@@ -752,8 +753,7 @@ class VerificationOutputFormat(ReportOutputFormat):
                 )
                 item_schema["properties"]["criterion_id"]["anyOf"].append({"enum": aliases})
                 if compact_criteria:
-                    self.anchor_schema = VerificationReport.model_json_schema()
-                    self.anchor_schema["allOf"] = self.schema["allOf"]
+                    self.anchor_schema = deepcopy(self.schema)
                     item_schema["properties"]["criterion_id"] = {
                         "type": "string",
                         "enum": aliases,

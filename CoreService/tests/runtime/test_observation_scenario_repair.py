@@ -73,6 +73,22 @@ async def test_canonical_legacy_report_still_crosses_the_compact_coordination_re
     assert result.result[-1].tool_call_id == "legacy-channel"
 
 
+def test_compact_channel_recovery_still_requires_a_complete_native_answer():
+    original, criteria = observed()
+    for item, (key, wording) in zip(original["acceptance_items"], criteria.items(), strict=True):
+        item.pop("assertions", None)
+        item.update(criterion_id=key, requirement=wording)
+    original.pop("user_answer")
+    message = AIMessage(
+        content="",
+        tool_calls=[{"name": "report_agent_blocked", "id": "incomplete", "args": original}],
+    )
+    fmt = VerificationOutputFormat(
+        require_items=True, required_criteria=criteria, compact_criteria=True
+    )
+    assert fmt.recovered_completion(message) is None
+
+
 def observed():
     report, _ = follow_up()
     items = report["acceptance_items"]
