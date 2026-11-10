@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-09
+reviewed: 2026-11-10
 ---
 
 # 固定快照浏览器验证：Electron Chromium 与 Playwright SDK
@@ -36,6 +36,8 @@ Chromium 的 `browser_download {target:'#export'}` 通过一次原生点击捕�
 可见性优先使用 `browser_verify_element_visible`／`browser_verify_element_hidden`，参数为实际观察到的 `target`。后者通过真实渲染器确认元素不可见或已移除，而不是只检查 `hidden` 属性，或猜测 computed style 的 `display`／`visibility` 文本。`display:none` 的元素仍可能有 `visibility:visible`，这不表示它被绘制。CSS 将 `[hidden]` 元素重新显示时，隐藏断言必须失败；普通样式值观察也不会被记为通过断言。
 
 `browser_drag` 的 `startTarget`／`endTarget` 是实际观察到的选择器，SDK 使用终点元素的一个可见位置，并不表示“追加到该列末尾”或“放在该卡片之前”。验证精确插入顺序时，应先核对落位区域及几何信息，再用 `browser_mouse_drag_xy` 或分步指针动作选择明确落点。预期顺序必须对应真实落点；没有顺序变化要求的点击／取消回归也不能凭猜测加入整列排序预期。工具执行、权限及断言规则不因这项说明改变。
+
+浏览器下载声明为 `application/json` 时，证据入库在验证 UTF-8 与文本控制字符后保留 JSON 类型，`read_artifact` 可以按原分页规则读取原字节。即使宿主安全临时文件名以 `.bin` 结尾，也不依据扩展名错误降级为二进制；JSON MIME 本身不证明业务结构有效。无效 UTF-8、二进制控制字节、跨会话或仅供导入的附件仍按原规则拒绝。此修复不改写旧证据、不重放下载，也不改变下载来源、大小、摘要和任务授权边界。
 
 ## 控制链路
 

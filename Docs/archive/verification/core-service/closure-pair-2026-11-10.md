@@ -27,4 +27,10 @@ reviewed: 2026-11-10
 
 新缺陷的回归已完成：先运行新增复现用例，确认内部 HumanMessage 泄漏导致失败；修复后 `test_primary_collection_audit.py`、`test_primary_collection.py`、`test_final_response_context.py` 共 36 项通过。两个修改模块的严格 Mypy 与三个源文件的 Ruff 均通过。没有重复运行全仓测试，因为改动限定在报告收集与最终答复上下文，定向回归覆盖了真实交界及原有权限、审查次数和恢复分支。
 
-正在重新构建服务。新的两项任务尚未提交，因此当前没有本轮质量、耗时或 Token 结论；计划中的构建标识将在提交前冻结为这次修复后的构建。
+服务已重建，随包服务 6 项检查通过。新配对构建冻结为 `78327b2`，源码摘要 `6f2b66b964fb1ead76181a5b3d2de363d1d48c3a53903370555b0df0f76d77b0`。普通模式 r61j 已经通过 Computer Use 提交，服务端核对只有一条用户消息、配置与提示词摘要一致；正在独立审查阶段。Goal 尚未提交，当前没有完整配对结论。
+
+## 运行中发现的 JSON 证据读取问题
+
+普通任务下载的 JSON 备份 `artifact_ab97f0d7855d47ec9ee2a849a73f9b13` 为 597 字节，入库类型却是 `application/octet-stream`，随后 `read_artifact` 返回不可读文本。原因是通用证据上传的类型识别仅接受 `text/*` 或泛型 MIME，对明确声明的 `application/json` 反而走二进制回退；不是文件选择器、用户权限或 JSON 备份内容错误。
+
+修复在原 UTF-8 与控制字符验证分支中纳入 JSON 声明。两种 JSON MIME 拼写先复现失败；修复后 `test_json_artifact_readback.py` 与 `test_artifacts.py` 共 25 项通过，覆盖原字节和分页读取、跨会话拒绝、导入专用拒绝、伪装二进制、图片与上传接口。Ruff 通过。旧证据保留原类型，不篡改历史；两个正式对照任务继续使用冻结构建，结束后才重建并实测这项增补修复，避免中途更换一方的环境。

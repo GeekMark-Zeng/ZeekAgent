@@ -1,6 +1,6 @@
 {
-  "build_commit": "cf8734d",
-  "source_hash": "c954b1f62ffebf35be33d74b6efc3fd1c218ad6a5635ff0115525e5b89bbcf48",
+  "build_commit": "78327b2",
+  "source_hash": "6f2b66b964fb1ead76181a5b3d2de363d1d48c3a53903370555b0df0f76d77b0",
   "order": [
     "standard",
     "goal"
@@ -36,5 +36,5 @@
   ],
   "isolation": "Independent review after natural completion in a separate Electron profile; no product edits.",
   "incomplete_results": "Preserve failed samples and costs; do not claim formal acceptance from run status.",
-  "code_commit": "44aec76"
+  "code_commit": "78327b2"
 }

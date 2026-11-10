@@ -51,7 +51,7 @@ def sniff_media(data: bytes, declared: str, purpose: str) -> str:
     generic = declared in {"", "application/octet-stream"}
     if image and (generic or declared == image):
         return image
-    if not image and (generic or declared.startswith("text/")):
+    if not image and (generic or declared.startswith("text/") or declared == "application/json"):
         try:
             text = data.decode("utf-8")
             if any(ord(char) < 32 and char not in "\t\r\n" for char in text):

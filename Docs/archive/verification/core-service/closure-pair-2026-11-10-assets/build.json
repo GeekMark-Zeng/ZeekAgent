@@ -1,0 +1,12 @@
+{
+  "commit": "78327b2",
+  "source_hash": "6f2b66b964fb1ead76181a5b3d2de363d1d48c3a53903370555b0df0f76d77b0",
+  "regressions_passed": 36,
+  "red_reproduced": true,
+  "mypy_modules": 2,
+  "ruff_passed": true,
+  "sidecar_tests_passed": 6,
+  "restarted_client": true,
+  "full_suite_run": false,
+  "full_suite_reason": "Scoped report collection and final-response projection; targeted authority and recovery regressions passed."
+}
