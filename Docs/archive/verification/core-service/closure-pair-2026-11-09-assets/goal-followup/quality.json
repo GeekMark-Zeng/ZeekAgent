@@ -1,0 +1,25 @@
+{
+  "mode": "goal-followup",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "ffa20a03bef52ac32dd9a3681f58e618df1bad9f4934c0441d52479f4070b2dd",
+    "index.html": "c6ad0d63b6357b78648c4010c59220d4c47d5d9858110a64b8f6a854c9cbbd3d",
+    "README.md": "2bdf8d7c23c7cd2e5b8dd4bc9a3e56ded61b9765bdc218f39c89df11b73317cd",
+    "store.js": "81774f1ef1b4c9f5ba40c482b0486bc63737ce0232ab7ba2617945225f5526c6",
+    "styles.css": "71ea4069f9b97f131448af48d9f7218e228506cee9d7046e4803b164c8859755",
+    "tests/store.test.cjs": "a98ffec6b1ccbe0edb0a74a0d64d421834c3aa8b521d4e726ba82823cb682937"
+  },
+  "sources_unchanged": true,
+  "metadata": {},
+  "results": [
+    {
+      "name": "local_midnight_nonzero_sales_return_and_today_filter",
+      "passed": true
+    },
+    {
+      "name": "keyboard_import_indicator_is_actually_visible",
+      "passed": false,
+      "error": "{\"before\":{\"background\":\"rgba(0, 0, 0, 0)\",\"border\":\"rgb(239, 241, 239) rgb(32, 42, 38) rgb(32, 42, 38)\",\"outline\":\"none\",\"width\":\"3px\",\"shadow\":\"none\"},\"after\":{\"background\":\"rgba(0, 0, 0, 0)\",\"border\":\"rgb(239, 241, 239) rgb(32, 42, 38) rgb(32, 42, 38)\",\"outline\":\"none\",\"width\":\"3px\",\"shadow\":\"none\"},\"focused\":{\"opacity\":\"0\",\"width\":432,\"height\":55,\"outline\":\"auto\",\"outlineWidth\":\"1px\",\"shadow\":\"none\"}}"
+    }
+  ]
+}

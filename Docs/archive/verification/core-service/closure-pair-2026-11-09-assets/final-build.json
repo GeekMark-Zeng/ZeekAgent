@@ -1,0 +1,18 @@
+{
+  "commit": "069394b",
+  "source_hash": "70ed245fcfc5aaa7fd897c70b63b612e72967707615884cd8bb96d926a5ffeca",
+  "health": {
+    "status": "ok",
+    "service_version": "0.1.0rc2",
+    "storage": "ready",
+    "diagnostics": []
+  },
+  "endpoint": "http://127.0.0.1:4179",
+  "targeted_regressions_passed": 74,
+  "sidecar_tests_passed": 6,
+  "strict_mypy_modules": 3,
+  "full_repository_suite_run": false,
+  "historical_benchmark_changed": false,
+  "saved_run_readable": true,
+  "benchmark_source_hashes_unchanged": true
+}

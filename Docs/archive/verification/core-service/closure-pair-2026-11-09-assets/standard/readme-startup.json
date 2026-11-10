@@ -1,5 +1,6 @@
 {
   "command": "python -m http.server 8000 --bind 127.0.0.1",
+  "launcher": "C:\\Python314\\python.EXE",
   "isolated_product_copy": true,
   "passed": true,
   "startup_ms": 578,

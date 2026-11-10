@@ -1,0 +1,151 @@
+{
+  "mode": "goal",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "ffa20a03bef52ac32dd9a3681f58e618df1bad9f4934c0441d52479f4070b2dd",
+    "index.html": "c6ad0d63b6357b78648c4010c59220d4c47d5d9858110a64b8f6a854c9cbbd3d",
+    "README.md": "2bdf8d7c23c7cd2e5b8dd4bc9a3e56ded61b9765bdc218f39c89df11b73317cd",
+    "store.js": "81774f1ef1b4c9f5ba40c482b0486bc63737ce0232ab7ba2617945225f5526c6",
+    "styles.css": "71ea4069f9b97f131448af48d9f7218e228506cee9d7046e4803b164c8859755",
+    "tests/store.test.cjs": "a98ffec6b1ccbe0edb0a74a0d64d421834c3aa8b521d4e726ba82823cb682937"
+  },
+  "sources_unchanged": true,
+  "metadata": {},
+  "results": [
+    {
+      "name": "product_create_edit",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_orders_and_inventory",
+      "passed": true
+    },
+    {
+      "name": "partial_return_and_net_statistics",
+      "passed": true
+    },
+    {
+      "name": "oversell_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "over_return_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "historical_product_delete_is_rejected",
+      "passed": true
+    },
+    {
+      "name": "cancel_button_closes_without_saving",
+      "passed": true
+    },
+    {
+      "name": "import_picker_cancel_preserves_page_and_data",
+      "passed": true
+    },
+    {
+      "name": "search_category_stock_and_order_filters",
+      "passed": true
+    },
+    {
+      "name": "reload_keeps_ids_quantities_and_money",
+      "passed": true
+    },
+    {
+      "name": "desktop_render_capture",
+      "passed": true
+    },
+    {
+      "name": "actual_json_download_cancel_import_and_roundtrip",
+      "passed": true,
+      "details": {
+        "bytes": 2196,
+        "sha256": "62889b50d7d3ca4adbf65d32ed29944ac79e22a92191abb78284db1dd5ddc6f9"
+      }
+    },
+    {
+      "name": "typed_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_entity_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_order_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_order_number_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_nested_reference_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "dangling_relation_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "accepted_zero_price_then_sale_return_reload",
+      "passed": true
+    },
+    {
+      "name": "distinct_composite_identifiers_preserve_next_return",
+      "passed": true
+    },
+    {
+      "name": "local_midnight_nonzero_sales_and_today_filter",
+      "passed": false,
+      "error": "locator.selectOption: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#order-period')\u001b[22m\n\u001b[2m    - locator resolved to <select id=\"order-period\" aria-label=\"按时间筛选\">…</select>\u001b[22m\n\u001b[2m  - attempting select option action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying select option action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying select option action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    10 × waiting for element to be visible and enabled\u001b[22m\n\u001b[2m       - element is not visible\u001b[22m\n\u001b[2m     - retrying select option action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n"
+    },
+    {
+      "name": "write_failure_retry_and_reload",
+      "passed": true
+    },
+    {
+      "name": "mobile_sale_return_and_layout",
+      "passed": true
+    },
+    {
+      "name": "keyboard_import_reachability_and_focus",
+      "passed": true,
+      "details": {
+        "outline": "auto",
+        "width": "1px",
+        "shadow": "none",
+        "parentOutline": "none",
+        "parentWidth": "3px",
+        "parentShadow": "none"
+      }
+    },
+    {
+      "name": "text_input_is_not_html",
+      "passed": true
+    },
+    {
+      "name": "untrusted_import_date_is_rejected",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ '{\"schemaVersion\":1,\"products\":[{\"id\":\"72247599-271d-4af6-9613-0789d8cc4f34\",\"name\":\"Alpha edited\",\"sku\":\"A\",\"category\":\"Pantry\",\"price\":0.29,\"stock\":8,\"reorderLevel\":5,\"createdAt\":\"2026-11-10T00:39:51.414Z\"},{\"id\":\"85da7c63-00ab-4446-9844-b330252eccae\",\"name\":\"Beta\",\"sku\":\"B\",\"category\":\"Pantry\",\"price\":0.57,\"stock\":6,\"reorderLevel\":5,\"createdAt\":\"2026-11-10T00:39:51.696Z\"},{\"id\":\"f69a9fa8-78da-4d8b-9df4-e8e4e5ca46cb\",\"name\":\"Gamma\",\"sku\":\"C\",\"category\":\"Special\",\"price\":12.34,\"stock\":5,\"reorderLevel\":5,\"createdAt\":\"2026-11-10T00:39:51.945Z\"}],\"orders\":[{\"id\":\"3df7f024-d532-4dd4-935d-4630d4496e51\",\"number\":\"XM20261110-192695\",\"createdAt\":\"<img src=x onerror=\\\\\"window.injectedDate=true\\\\\">\",\"lines\":[{\"productId\":\"72247599-271d-4af6-9613-0789d8cc4f34\",\"name\":\"Alpha edited\",\"sku\":\"A\",\"price\":0.29,\"quantity\":1,\"returned\":0},{\"productId\":\"85da7c63-00ab-4446-9844-b330252eccae\",\"name\":\"Beta\",\"sku\":\"B\",\"price\":0.57,\"quantity\":1,\"returned\":0},{\"productId\":\"f69a9fa8-78da-4d8b-9df4-e8e4e5ca46cb\",\"name\":\"Gamma\",\"sku\":\"C\",\"price\":12.34,\"quantity\":1,\"returned\":0}]},{\"id\":\"600d3855-6841-455a-9179-6aef4046e34f\",\"number\":\"XM20261110-192382\",\"createdAt\":\"2026-11-10T00:39:52.382Z\",\"lines\":[{\"productId\":\"72247599-271d-4af6-9613-0789d8cc4f34\",\"name\":\"Alpha edited\",\"sku\":\"A\",\"price\":0.29,\"quantity\":2,\"returned\":1},{\"productId\":\"85da7c63-00ab-4446-9844-b330252eccae\",\"name\":\"Beta\",\"sku\":\"B\",\"price\":0.57,\"quantity\":1,\"returned\":0}]}]}'\n- '{\"schemaVersion\":1,\"products\":[{\"id\":\"72247599-271d-4af6-9613-0789d8cc4f34\",\"name\":\"Alpha edited\",\"sku\":\"A\",\"category\":\"Pantry\",\"price\":0.29,\"stock\":8,\"reorderLevel\":5,\"createdAt\":\"2026-11-10T00:39:51.414Z\"},{\"id\":\"85da7c63-00ab-4446-9844-b330252eccae\",\"name\":\"Beta\",\"sku\":\"B\",\"category\":\"Pantry\",\"price\":0.57,\"stock\":6,\"reorderLevel\":5,\"createdAt\":\"2026-11-10T00:39:51.696Z\"},{\"id\":\"f69a9fa8-78da-4d8b-9df4-e8e4e5ca46cb\",\"name\":\"Gamma\",\"sku\":\"C\",\"category\":\"Special\",\"price\":12.34,\"stock\":5,\"reorderLevel\":5,\"createdAt\":\"2026-11-10T00:39:51.945Z\"}],\"orders\":[{\"id\":\"3df7f024-d532-4dd4-935d-4630d4496e51\",\"number\":\"XM20261110-192695\",\"createdAt\":\"2026-11-10T00:39:52.695Z\",\"lines\":[{\"productId\":\"72247599-271d-4af6-9613-0789d8cc4f34\",\"name\":\"Alpha edited\",\"sku\":\"A\",\"price\":0.29,\"quantity\":1,\"returned\":0},{\"productId\":\"85da7c63-00ab-4446-9844-b330252eccae\",\"name\":\"Beta\",\"sku\":\"B\",\"price\":0.57,\"quantity\":1,\"returned\":0},{\"productId\":\"f69a9fa8-78da-4d8b-9df4-e8e4e5ca46cb\",\"name\":\"Gamma\",\"sku\":\"C\",\"price\":12.34,\"quantity\":1,\"returned\":0}]},{\"id\":\"600d3855-6841-455a-9179-6aef4046e34f\",\"number\":\"XM20261110-192382\",\"createdAt\":\"2026-11-10T00:39:52.382Z\",\"lines\":[{\"productId\":\"72247599-271d-4af6-9613-0789d8cc4f34\",\"name\":\"Alpha edited\",\"sku\":\"A\",\"price\":0.29,\"quantity\":2,\"returned\":1},{\"productId\":\"85da7c63-00ab-4446-9844-b330252eccae\",\"name\":\"Beta\",\"sku\":\"B\",\"price\":0.57,\"quantity\":1,\"returned\":0}]}]}'\n"
+    },
+    {
+      "name": "corrupt_read_blocks_mutation_without_overwrite",
+      "passed": true
+    },
+    {
+      "name": "valid_backup_recovers_protected_storage",
+      "passed": false,
+      "error": "The expression evaluated to a falsy value:\n\n  assert(await page.evaluate(()=>/\\u5bfc\\u5165/.test(window.auditToast)&&/\\u6210\\u529f/.test(window.auditToast)))\n"
+    },
+    {
+      "name": "documented_offline_file_entry",
+      "passed": true
+    },
+    {
+      "name": "no_uncaught_page_error",
+      "passed": true
+    }
+  ]
+}

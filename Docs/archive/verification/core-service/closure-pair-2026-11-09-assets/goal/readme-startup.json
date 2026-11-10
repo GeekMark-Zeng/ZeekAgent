@@ -1,0 +1,8 @@
+{
+  "command": "py -m http.server 8000 --bind 127.0.0.1",
+  "launcher": "C:\\WINDOWS\\py.EXE",
+  "isolated_product_copy": true,
+  "passed": true,
+  "startup_ms": 547,
+  "owned_server_stopped": true
+}

@@ -1,0 +1,15 @@
+{
+  "scope": "Report-format replay only; historical run and final evidence gate are not changed.",
+  "calls_replayed": 2,
+  "original_status": "passed",
+  "result_status": "blocked",
+  "requirements_retained": 7,
+  "blocked_item_indices": [
+    6
+  ],
+  "known_assertions_retained": true,
+  "raw_model_records_saved": false,
+  "original_assertions": 34,
+  "retained_assertions": 32,
+  "removed_unavailable_assertions": 2
+}

@@ -1,0 +1,5 @@
+{
+  "command": "node --test tests/store.test.cjs",
+  "passed": 8,
+  "failed": 0
+}

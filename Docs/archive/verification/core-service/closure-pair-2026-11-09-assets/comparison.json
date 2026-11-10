@@ -1,0 +1,78 @@
+{
+  "comparison_build": "e70a3ab",
+  "subsequent_fixes": [
+    "618ff90",
+    "069394b"
+  ],
+  "subsequent_fixes_applied_to_historical_runs": false,
+  "single_prompt_per_run": true,
+  "notes": [
+    "One pair is not a statistical performance ranking.",
+    "Final gates remained unverified in both runs.",
+    "Net time excludes observed pre-first-output waits and lifecycle pauses; one model timing is missing per run."
+  ],
+  "modes": {
+    "standard": {
+      "run_id": "run_6f409208c04d4ae28d0ed614d41c8837",
+      "development_status": "paused",
+      "active_elapsed_ms": 2221265,
+      "net_elapsed_ms": 851336,
+      "model_attempts": {
+        "succeeded": 127
+      },
+      "tool_attempts": {
+        "succeeded": 123,
+        "failed": 23
+      },
+      "tool_success_rate": 0.8424657534246576,
+      "processes": {
+        "count": 38,
+        "passed": 23,
+        "not_passed": 15
+      },
+      "task_tokens": 12275044,
+      "title_tokens": 375,
+      "total_tokens": 12275419
+    },
+    "goal": {
+      "run_id": "run_64560f707e8048fe8a5ae204ea7b8ebf",
+      "development_status": "paused",
+      "active_elapsed_ms": 1160703,
+      "net_elapsed_ms": 492741,
+      "model_attempts": {
+        "succeeded": 81
+      },
+      "tool_attempts": {
+        "succeeded": 75,
+        "failed": 12,
+        "cancelled": 2
+      },
+      "tool_success_rate": 0.8426966292134831,
+      "processes": {
+        "count": 26,
+        "passed": 18,
+        "not_passed": 8
+      },
+      "task_tokens": 4697410,
+      "title_tokens": 371,
+      "total_tokens": 4697781
+    }
+  },
+  "configuration_equal": true,
+  "pair_total_tokens": 16973200,
+  "prior_diagnostic_tokens": 37358788,
+  "all_recorded_tokens": 54331988,
+  "observed_quality_findings": {
+    "standard": [
+      "Backup controls blank the active page.",
+      "Import accepts a refund price inconsistent with its sale.",
+      "Import accepts invalid dates.",
+      "Mobile products view overflows the page."
+    ],
+    "goal": [
+      "Import accepts invalid dates.",
+      "Protected corrupt storage cannot recover through the provided import UI.",
+      "Keyboard import focus exists on a transparent input without a visible indicator."
+    ]
+  }
+}
