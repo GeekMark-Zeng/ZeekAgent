@@ -158,6 +158,7 @@ class PrimaryEvidenceCollector:
                 + canonical_json(cast(JsonValue, changed))
                 + "\nAvailable current execution receipts:\n"
                 + catalog,
+                additional_kwargs={"zeek_runtime_context": "verification_collection"},
             ),
         ]
         inputs = [
@@ -205,5 +206,16 @@ class PrimaryEvidenceCollector:
             }
         # The formatting view is deliberately bounded. Keep the complete original audit
         # for permission/effect checks and append only newly generated collection messages.
-        additions = [message for message in result["messages"] if message.id not in input_ids]
+        additions = [
+            message.model_copy(
+                update={
+                    "additional_kwargs": {
+                        **message.additional_kwargs,
+                        "zeek_runtime_context": "verification_collection",
+                    }
+                }
+            )
+            for message in result["messages"]
+            if message.id not in input_ids
+        ]
         return PrimaryCollection([*messages, *additions], report, envelope)

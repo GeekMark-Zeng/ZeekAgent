@@ -1,12 +1,15 @@
 """Report presentation must not erase original tool provenance or broaden authority."""
 
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain.agents.middleware import ModelRequest, ModelResponse
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_primary_collection import outcome
 from tests.runtime.test_retained_review_handoff import reviewed_task
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.agent.internal.runtime.primary_collection import PrimaryEvidenceCollector
+from zeekagent.modules.context.api.final_response_context import FinalResponseContext
 
 
 async def test_collection_preserves_original_tool_audit(execution, tmp_path, monkeypatch):
@@ -51,5 +54,73 @@ async def test_collection_preserves_original_tool_audit(execution, tmp_path, mon
         original,
     )
     assert result.messages[:2] == original
-    assert result.messages[-1] == final
+    assert result.messages[-1].model_dump(exclude={"additional_kwargs"}) == final.model_dump(
+        exclude={"additional_kwargs"}
+    )
+    assert result.messages[-1].additional_kwargs == {
+        "zeek_runtime_context": "verification_collection"
+    }
+    assert final.additional_kwargs == {}
     assert result.envelope is None
+
+
+async def test_collection_format_repair_cannot_replace_the_user_delivery_request(
+    execution, tmp_path, monkeypatch
+):
+    import zeekagent.modules.agent.internal.runtime.primary_collection as module
+
+    parent, snapshot, _, _, _, _ = await reviewed_task(execution, tmp_path, monkeypatch)
+    user = HumanMessage(
+        content="Build the guide and explain any unverified requirements.", id="user"
+    )
+    original = [user, AIMessage(content="The guide is saved.", id="handoff")]
+    retry = HumanMessage(content="Return only AssertionCitationPatch: INTERNAL_PATCH_INSTRUCTION.")
+    correction = AIMessage(content='{"patches": ["INTERNAL_PATCH_PAYLOAD"]}', id="correction")
+    audit = ToolMessage(content="Original receipt content.", tool_call_id="receipt", id="audit")
+    report = VerificationReport.model_validate(outcome("blocked"))
+
+    async def invoke(graph, state):
+        # Context replacement may return its own format-repair prompt with the report.
+        return {
+            "messages": [*state["messages"], audit, retry, correction],
+            "structured_response": report,
+        }
+
+    monkeypatch.setattr(module, "create_agent", lambda *args, **kwargs: object())
+    monkeypatch.setattr(module, "invoke_agent", invoke)
+    collected = await PrimaryEvidenceCollector(parent, object(), [])(
+        {"baseline": snapshot, "checks": [], "reports": {}, "intent": {}}, original
+    )
+    assert collected.messages[:2] == original
+    assert [message.content for message in collected.messages[2:]] == [
+        audit.content,
+        retry.content,
+        correction.content,
+    ]
+    assert collected.messages[-1].id == correction.id
+    assert retry.additional_kwargs == correction.additional_kwargs == {}
+    assert collected.report == report
+    assert collected.envelope is None
+    verdict = {"reports": {"acceptance": {"report": report.model_dump(mode="json")}}}
+    kickoff = HumanMessage(
+        content="Explain the saved result and remaining evidence gap.",
+        additional_kwargs={"zeek_runtime_context": "final_response"},
+    )
+
+    async def deliver(request):
+        assert request.messages == [user]
+        assert "INTERNAL_PATCH" not in request.system_message.text
+        assert "blocked" in request.system_message.text
+        assert report.summary in request.system_message.text
+        assert not request.tools
+        return ModelResponse(result=[AIMessage(content="Saved; verification remains incomplete.")])
+
+    delivered = await FinalResponseContext().awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[]),
+            messages=[*collected.messages, kickoff],
+            state={"verification_evidence": verdict},
+        ),
+        deliver,
+    )
+    assert delivered.result[-1].text == "Saved; verification remains incomplete."

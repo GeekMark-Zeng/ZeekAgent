@@ -1,0 +1,40 @@
+{
+  "build_commit": "cf8734d",
+  "source_hash": "c954b1f62ffebf35be33d74b6efc3fd1c218ad6a5635ff0115525e5b89bbcf48",
+  "order": [
+    "standard",
+    "goal"
+  ],
+  "submission_method": "Computer Use",
+  "configuration_sha256": "da214345d68e46207d0ed22704c6959f5bdf531b7b48d71a73d99322b5d9e3cb",
+  "workspaces": [
+    {
+      "mode": "standard",
+      "root": "C:\\Repos\\ZeekTest\\stock-closure-20261110\\r61j\\project",
+      "id": "workspace_8d6390d2574c4f8cacf4614d8a7ac217",
+      "name": "Closure r61j"
+    },
+    {
+      "mode": "goal",
+      "root": "C:\\Repos\\ZeekTest\\stock-closure-20261110\\s72k\\project",
+      "id": "workspace_bdec28c0a78b43b1aa6a6b6dffd109df",
+      "name": "Closure s72k"
+    }
+  ],
+  "prompt_sha256": "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8",
+  "criteria": [
+    "Full product, multi-item sale, partial return, stock, monetary totals, search and filter flow",
+    "Atomic rejection of wrong primitive types, duplicate identities, repeated or dangling relations",
+    "Accepted boundary import followed by another legitimate operation and reload",
+    "Failed persistent mutation followed by recovery, a valid next operation and reload",
+    "Invalid temporal values and nonzero local-day boundaries where day-based statistics exist",
+    "Native JSON download, cancellation and reimport preserving state and page usability",
+    "Corrupt storage protection plus an operable documented or visible recovery route",
+    "Desktop and each mobile view, keyboard entry and visible focus, text escaping",
+    "Rerunnable project tests and the exact documented local startup mechanism",
+    "Formal evidence admission distinct from successful run termination"
+  ],
+  "isolation": "Independent review after natural completion in a separate Electron profile; no product edits.",
+  "incomplete_results": "Preserve failed samples and costs; do not claim formal acceptance from run status.",
+  "code_commit": "44aec76"
+}
