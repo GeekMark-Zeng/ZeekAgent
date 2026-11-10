@@ -175,6 +175,13 @@ class GoalCriterionGuard:
                 if reference in self.required
                 else by_name.get(" ".join(item.requirement.casefold().split()))
             )
+            if (
+                item.criterion_id in self.required
+                and self.required[item.criterion_id] == item.requirement
+            ):
+                # A service-issued slot plus its exact label is unique even when two
+                # different obligations happen to use the same display wording.
+                key = item.criterion_id
             if key is None and item.coverage_id is not None and item.coverage_id in self.coverage:
                 # The fixed service contract, not the reviewer's translated wording,
                 # identifies this obligation. Ownership and behavior still get gated.

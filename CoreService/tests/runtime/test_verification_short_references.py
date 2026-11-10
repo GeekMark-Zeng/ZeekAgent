@@ -102,6 +102,23 @@ async def test_first_report_can_use_short_requirement_references_without_copying
     assert calls == 1
 
 
+def test_explicit_local_slots_disambiguate_equal_display_labels_without_guessing():
+    report, criteria = follow_up()
+    first, second = criteria
+    criteria[second] = criteria[first]
+    for item, key in zip(report["acceptance_items"], criteria, strict=True):
+        item["criterion_id"] = f"criterion:{sorted(criteria).index(key) + 1}"
+        item.pop("requirement")
+    formatter = VerificationOutputFormat(require_items=True, required_criteria=criteria)
+    bound = GoalCriterionGuard(criteria).check(formatter.validate_report(report))
+    assert [(v.criterion_id, v.requirement) for v in bound.acceptance_items] == list(
+        criteria.items()
+    )
+    assert [v.evidence for v in bound.acceptance_items] == [
+        v["evidence"] for v in report["acceptance_items"]
+    ]
+
+
 def test_goal_patch_uses_stable_short_references_and_retains_original_requirements():
     report, criteria = follow_up()
     guard = GoalCriterionGuard(criteria)
