@@ -85,7 +85,12 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
             message
             for message in request.messages
             if message.additional_kwargs.get("zeek_runtime_context")
-            not in {"verification_repair", "verification_collection", "progress_reply"}
+            not in {
+                "verification_repair",
+                "verification_collection",
+                "acceptance_contract",
+                "progress_reply",
+            }
             and (
                 isinstance(message, (HumanMessage, SystemMessage))
                 or runtime_context(message)

@@ -27,6 +27,12 @@ PipelineSettings:
 IntentDecision:
   additionalProperties: false
   properties:
+    acceptance_outcomes:
+      type: array
+      maxItems: 16
+      items:
+        $ref: ../openapi.yaml#/components/schemas/UserOutcome
+      description: User-visible acceptance outcomes selected before implementation. Older saved decisions may omit this field.
     intent:
       enum:
       - code_change
@@ -115,6 +121,11 @@ VerificationSettings:
 VerificationCheck:
   additionalProperties: false
   properties:
+    outcome_requirements:
+      type: array
+      maxItems: 40
+      items:
+        $ref: ../openapi.yaml#/components/schemas/OutcomeRequirement
     coverage_requirements:
       items:
         $ref: ../openapi.yaml#/components/schemas/CoverageRequirement

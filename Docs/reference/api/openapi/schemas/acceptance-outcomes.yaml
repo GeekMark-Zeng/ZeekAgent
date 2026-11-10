@@ -1,0 +1,86 @@
+UserOutcome:
+  additionalProperties: false
+  properties:
+    requirement:
+      description: One independently verifiable result promised to the user, derived from the request
+        before inspecting implementation tests. Separate required screens and operations.
+      maxLength: 1024
+      minLength: 1
+      title: Requirement
+      type: string
+    kind:
+      description: 'navigation: reach a required view from the actual entry; editing: change existing
+        visible editable values and commit them; data_semantics: reject invalid values of the correct
+        primitive type and accept valid boundaries; appearance: rendered layout; documentation: inspected
+        prose only; behavior: other executed functionality.'
+      enum:
+      - behavior
+      - navigation
+      - editing
+      - data_semantics
+      - appearance
+      - documentation
+      title: Kind
+      type: string
+    viewports:
+      description: Use desktop and narrow for UI outcomes requested on computers and phones. Each becomes
+        a separate obligation. Leave empty for outcomes independent of layout.
+      items:
+        enum:
+        - desktop
+        - narrow
+        type: string
+      maxItems: 2
+      title: Viewports
+      type: array
+    persistent:
+      description: For editing outcomes whose accepted changes must survive reopening/reload.
+      title: Persistent
+      type: boolean
+  required:
+  - requirement
+  - kind
+  - viewports
+  - persistent
+  title: UserOutcome
+  type: object
+OutcomeRequirement:
+  additionalProperties: false
+  properties:
+    id:
+      pattern: ^criterion:[a-f0-9]{64}$
+      title: Id
+      type: string
+    requirement:
+      maxLength: 2048
+      minLength: 1
+      title: Requirement
+      type: string
+    kind:
+      enum:
+      - behavior
+      - navigation
+      - editing
+      - data_semantics
+      - appearance
+      - documentation
+      title: Kind
+      type: string
+    viewport:
+      default: any
+      enum:
+      - any
+      - desktop
+      - narrow
+      title: Viewport
+      type: string
+    persistent:
+      default: false
+      title: Persistent
+      type: boolean
+  required:
+  - id
+  - requirement
+  - kind
+  title: OutcomeRequirement
+  type: object

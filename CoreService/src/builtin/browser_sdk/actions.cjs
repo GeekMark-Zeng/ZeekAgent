@@ -2,6 +2,11 @@
 const assert = require("node:assert/strict");
 const { join } = require("node:path");
 const { writeFileSync } = require("node:fs");
+const {
+  nativeEdit,
+  beginFormEdit,
+  verifyFormValues,
+} = require("./form-evidence.cjs");
 
 exports.validateScripts = async function validateScripts(page, calls) {
   const scripts = calls.flatMap((call, index) => {
@@ -117,18 +122,23 @@ exports.perform = async function perform(
     case "browser_fill_form":
       for (const field of args.fields) {
         const input = locator(field.target);
-        if (field.type === "checkbox" || field.type === "radio")
-          await input.setChecked(
-            field.value === true || field.value === "true",
-          );
-        else if (field.type === "combobox")
-          await input.selectOption(String(field.value));
-        else await input.fill(String(field.value));
+        await nativeEdit(input, observations, async () => {
+          if (field.type === "checkbox" || field.type === "radio")
+            await input.setChecked(
+              field.value === true || field.value === "true",
+            );
+          else if (field.type === "combobox")
+            await input.selectOption(String(field.value));
+          else await input.fill(String(field.value));
+        });
       }
       break;
     case "browser_type":
-      if (args.slowly) await locator(args.target).pressSequentially(args.text);
-      else await locator(args.target).fill(args.text);
+      await nativeEdit(locator(args.target), observations, async () => {
+        if (args.slowly)
+          await locator(args.target).pressSequentially(args.text);
+        else await locator(args.target).fill(args.text);
+      });
       if (args.submit) await locator(args.target).press("Enter");
       break;
     case "browser_press_key":
@@ -152,7 +162,9 @@ exports.perform = async function perform(
       break;
     }
     case "browser_select_option":
-      await locator(args.target).selectOption(args.values);
+      await nativeEdit(locator(args.target), observations, () =>
+        locator(args.target).selectOption(args.values),
+      );
       break;
     case "browser_mouse_click_xy":
       await page.mouse.click(args.x, args.y, { button });
@@ -285,6 +297,12 @@ exports.perform = async function perform(
       break;
     case "browser_verify_value":
       assert.equal(await locator(args.target).inputValue(), args.value);
+      break;
+    case "browser_verify_form_values":
+      value = await verifyFormValues(page, args, observations);
+      break;
+    case "browser_begin_form_edit":
+      value = await beginFormEdit(page, args, observations);
       break;
     default:
       throw new Error("Unsupported browser action: " + tool);

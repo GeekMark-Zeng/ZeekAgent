@@ -167,11 +167,12 @@ async def test_final_response_keeps_compressed_memory_and_does_not_invent_a_deli
     )
 
 
-async def test_final_delivery_drops_consumed_repair_but_preserves_user_and_verdict():
+@pytest.mark.parametrize("origin", ["verification_repair", "acceptance_contract"])
+async def test_final_delivery_drops_consumed_repair_but_preserves_user_and_verdict(origin):
     user = HumanMessage(content="Finish the requested game and reply in Spanish.")
     repair = HumanMessage(
         content="Repair instructions, obsolete findings and a large check implementation.",
-        additional_kwargs={"zeek_runtime_context": "verification_repair"},
+        additional_kwargs={"zeek_runtime_context": origin},
     )
     progress = HumanMessage(
         content="Internal progress request: only describe the next check.",

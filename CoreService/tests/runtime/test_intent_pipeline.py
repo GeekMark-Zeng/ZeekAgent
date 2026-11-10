@@ -20,6 +20,16 @@ def decision(intent="code_change", complexity="simple"):
         "complexity": complexity,
         "estimated_files": 1,
         "needs_verification": intent == "code_change",
+        "acceptance_outcomes": [
+            {
+                "requirement": "Deliver the requested workspace change.",
+                "kind": "behavior",
+                "viewports": [],
+                "persistent": False,
+            }
+        ]
+        if intent == "code_change"
+        else [],
         "reason": "The explicit goal determines this route.",
         "task_constraint": {
             "action": "keep",

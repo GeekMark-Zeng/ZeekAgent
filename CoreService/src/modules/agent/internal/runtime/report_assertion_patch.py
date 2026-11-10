@@ -168,3 +168,42 @@ class ReportAssertionGuard:
         report = VerificationReport.model_validate(complete_verification_references(result))
         self.pending = False
         return report
+
+    def incomplete(self) -> VerificationReport | None:
+        """Keep the captured facts usable after bounded formatter failure, never grant a pass."""
+        if self.original is None:
+            return None
+        affected = {index for index, _ in self.sites}
+        report = self.patch(
+            {
+                "replacements": [
+                    {"item_index": i, "assertion_index": j, "reference": None}
+                    for i, j in sorted(self.sites)
+                ]
+            }
+        )
+        items = [
+            item.model_copy(
+                update={
+                    "status": "failed" if item.status == "failed" else "blocked",
+                    "evidence": (item.evidence + " Assertion citation repair remains unresolved.")[
+                        :4096
+                    ],
+                }
+            )
+            if index in affected
+            else item
+            for index, item in enumerate(report.acceptance_items)
+        ]
+        return report.model_copy(
+            update={
+                "status": "failed" if report.status == "failed" else "blocked",
+                "acceptance_items": items,
+                "user_answer": None,
+                "summary": (
+                    report.summary + "\nUnresolved assertion references were removed after "
+                    "bounded formatting retries. Their outcomes remain unverified; "
+                    "unchanged observations and original findings are retained."
+                )[:32768],
+            }
+        )

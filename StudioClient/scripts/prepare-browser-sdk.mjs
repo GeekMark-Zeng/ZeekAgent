@@ -43,6 +43,7 @@ export async function prepareBrowserSdk(source, destination, cache) {
     "dialogs.cjs",
     "file-selection.cjs",
     "actions.cjs",
+    "form-evidence.cjs",
     "observations.cjs",
     "preview.cjs",
     "schemas.json",

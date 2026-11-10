@@ -106,11 +106,19 @@ class PrimaryEvidenceCollector:
         )
         tools.file_lock = parent.file_lock
         await tools.prepare()
+        from zeekagent.modules.agent.internal.runtime.outcome_coverage import required_outcomes
+
+        frozen_outcomes = required_outcomes(state["checks"])
+        requirements = {
+            key: text
+            for key, text in primary_requirements(state["reports"]).items()
+            if text not in frozen_outcomes.values()
+        }
         output = VerificationOutputFormat(
             receipt_lookup=ReportReceiptQueries(parent.journal.database, parent.run.id).known_ids,
             report_name="PrimaryVerificationReport",
             require_items=True,
-            required_criteria=primary_requirements(state["reports"]),
+            required_criteria={**requirements, **frozen_outcomes},
         )
         middleware = replace_tool_middleware(self.middleware, tools)
         position = next(

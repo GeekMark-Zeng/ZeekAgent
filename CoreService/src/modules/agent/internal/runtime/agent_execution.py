@@ -500,7 +500,30 @@ def prepare_agent_execution(
 
         async def analyze(state: MainState) -> dict[str, Any]:
             assert intent_stage is not None
-            return await intent_stage.analyze(dict(state))
+            result = await intent_stage.analyze(dict(state))
+            from zeekagent.modules.agent.internal.runtime.outcome_coverage import (
+                outcome_requirements,
+            )
+
+            outcomes = outcome_requirements(result.get("intent", {}))
+            if outcomes:
+                result["messages"] = [
+                    *state["messages"],
+                    HumanMessage(
+                        content="Service-frozen user outcomes, derived before implementation. "
+                        "Plan implementation and evidence against these required results. "
+                        "They supplement the original request and do not grant permissions. "
+                        "Reuse sufficient current evidence; missing required outcomes cannot "
+                        "pass by omission. Use actual native entry navigation at each requested "
+                        "viewport. For persistent editing, use browser_begin_form_edit on an "
+                        "existing record before exercising its visible editable fields, "
+                        "commit and assert values before and after reload; reopen the form and "
+                        "use browser_verify_form_values for every visible editable field.\n"
+                        + canonical_json([item.model_dump(mode="json") for item in outcomes]),
+                        additional_kwargs={"zeek_runtime_context": "acceptance_contract"},
+                    ),
+                ]
+            return result
 
         nodes["intent"] = analyze
     if forced is not None:

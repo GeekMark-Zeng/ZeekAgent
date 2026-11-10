@@ -403,6 +403,30 @@ class ReportOutputFormat(StructuredOutputFormat):
                     else str(error)[:512]
                 )
             if attempt == 2:
+                retained = (
+                    assertions.incomplete()
+                    if assertions is not None and assertions.pending
+                    else criteria.incomplete()
+                )
+                if retained is not None:
+                    # The observer already recorded every original model response.
+                    # Do not route a rejected patch or an attempted tool call for execution.
+                    retained_output = output.model_copy(
+                        update={
+                            "content": "Reference repair remains incomplete. Original outcomes "
+                            "and valid observations were retained for the normal evidence gate.",
+                            "tool_calls": [],
+                            "invalid_tool_calls": [],
+                            "additional_kwargs": {
+                                **output.additional_kwargs,
+                                "zeek_runtime_context": "verification_collection",
+                            },
+                        }
+                    )
+                    return ModelResponse(
+                        result=[retained_output],
+                        structured_response=retained.model_dump(mode="json"),
+                    )
                 raise VerificationReportFailure(
                     self.report_name,
                     invalid_references=references is not None and references.repairing,
@@ -592,7 +616,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         report = VerificationReport.model_validate(complete_verification_references(candidate))
         if self.require_items and report.status != "blocked" and not report.acceptance_items:
             raise InvalidVerificationReport(
-                "Goal outcomes require acceptance_items for the observable assignment criteria. "
+                "Required outcomes need acceptance_items for the observable assignment criteria. "
                 "Use existing observed evidence; missing evidence remains blocked."
             )
         return report
@@ -633,7 +657,7 @@ class VerificationOutputFormat(ReportOutputFormat):
                 }
             )
             self.schema["description"] += (
-                "\nGoal verification requires itemized evidence for each necessary criterion. "
+                "\nVerification requires itemized evidence for each necessary criterion. "
                 "Retain service-issued criterion IDs and unresolved requirements across repairs."
             )
             if self.required_criteria:

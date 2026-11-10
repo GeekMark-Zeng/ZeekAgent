@@ -29,7 +29,10 @@ from zeekagent.modules.execution.api.model_observer import (
 )
 from zeekagent.modules.execution.api.model_scope import ModelCallScope
 from zeekagent.modules.execution.api.policy import ModelDispatchGate
-from zeekagent.modules.execution.api.structured_output import StructuredOutputFormat
+from zeekagent.modules.execution.api.structured_output import (
+    StructuredOutputFormat,
+    StructuredResultSchema,
+)
 from zeekagent.modules.storage.api.conversation_tables import messages as message_table
 from zeekagent.modules.storage.api.history_queries import message_view
 from zeekagent.modules.storage.api.usage import aggregate_usage
@@ -58,7 +61,29 @@ INTENT_PROMPT = (
     "persistent-data integrity, recovery or destructive behavior changes. Task complexity "
     "alone does not require a separate verifier. These fields can strengthen verification "
     "requirements and never grant execution authority."
+    " For implementation or debugging requiring acceptance, return nonempty acceptance_outcomes "
+    "derived from the user request before implementation. Account for every requested result. "
+    "For an interactive application include separate navigation outcomes for its required views "
+    "and editing outcomes for changes to existing records, not just creation. Apply requested "
+    "desktop/narrow contexts to each relevant UI outcome. Persistent edits must survive reload. "
+    "Data import must reject semantically invalid values (including impossible calendar dates "
+    "where dates exist), not just wrong primitive types. Do not invent implementation selectors, "
+    "test files, optional features or arbitrary counts. The service freezes these outcomes and "
+    "will not accept a report that omits them."
 )
+
+
+class AcceptanceIntentSchema(StructuredResultSchema):
+    def validate(self, value: Any) -> dict[str, Any]:
+        result = super().validate(value)
+        if result.get("intent") in {"code_change", "debug"} and result.get("needs_verification"):
+            if not result.get("acceptance_outcomes"):
+                raise ServiceError(
+                    ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                    "Implementation acceptance needs nonempty user outcomes before execution.",
+                    422,
+                )
+        return result
 
 
 class IntentFormat(StructuredOutputFormat):
@@ -75,6 +100,23 @@ class IntentFormat(StructuredOutputFormat):
 
             schema = grounded_scope_schema(pending_inputs)
         super().__init__(schema)
+        self.result_schema = AcceptanceIntentSchema(schema)
+        self.schema = self.result_schema.schema
+        self.schema.setdefault("allOf", []).append(
+            {
+                "if": {
+                    "properties": {
+                        "intent": {"enum": ["code_change", "debug"]},
+                        "needs_verification": {"const": True},
+                    },
+                    "required": ["intent", "needs_verification"],
+                },
+                "then": {
+                    "required": ["acceptance_outcomes"],
+                    "properties": {"acceptance_outcomes": {"minItems": 1}},
+                },
+            }
+        )
 
 
 class IntentStage:

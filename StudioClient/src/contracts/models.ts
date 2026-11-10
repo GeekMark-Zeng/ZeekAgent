@@ -98,6 +98,8 @@ export interface Schemas {
   PhaseSummary: import("./models/PhaseSummary").PhaseSummary;
   PipelineSettings: import("./models/PipelineSettings").PipelineSettings;
   IntentDecision: import("./models/IntentDecision").IntentDecision;
+  UserOutcome: import("./models/UserOutcome").UserOutcome;
+  OutcomeRequirement: import("./models/OutcomeRequirement").OutcomeRequirement;
   Operation: import("./models/Operation").Operation;
   OperationResolution: import("./models/OperationResolution").OperationResolution;
   Approval: import("./models/Approval").Approval;

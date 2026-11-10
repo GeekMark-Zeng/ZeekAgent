@@ -526,6 +526,10 @@ components:
       $ref: ./schemas/pipeline.yaml#/PipelineSettings
     IntentDecision:
       $ref: ./schemas/pipeline.yaml#/IntentDecision
+    UserOutcome:
+      $ref: ./schemas/acceptance-outcomes.yaml#/UserOutcome
+    OutcomeRequirement:
+      $ref: ./schemas/acceptance-outcomes.yaml#/OutcomeRequirement
     Operation:
       $ref: ./schemas/execution.yaml#/Operation
     OperationResolution:

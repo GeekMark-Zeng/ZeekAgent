@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StrictBool
 
+from zeekagent.domain.acceptance_outcomes import UserOutcome
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.verification import VerificationSettings
 from zeekagent.domain.verification_routes import VerificationRisk
@@ -34,5 +35,14 @@ class IntentDecision(StrictModel):
     )
     verification_risks: Annotated[list[VerificationRisk], Field(max_length=6)] = Field(
         default_factory=list, exclude_if=lambda value: not value
+    )
+    acceptance_outcomes: Annotated[list[UserOutcome], Field(max_length=16)] = Field(
+        default_factory=list,
+        exclude_if=lambda value: not value,
+        description="For work requiring acceptance, enumerate its user-visible results before "
+        "implementation. Cover every requested capability without adding optional features. "
+        "Include navigation to each required view, editing of existing records (all visible "
+        "editable fields), data semantic validity and requested viewport contexts. An empty "
+        "list is appropriate for discussion or legacy decisions only.",
     )
     reason: Annotated[str, Field(min_length=1, max_length=2048)]

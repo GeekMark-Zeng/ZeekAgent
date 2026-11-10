@@ -95,6 +95,8 @@ def coverage_input_paths(changed: list[str], available: list[str]) -> list[str]:
 def coverage_checks(
     definitions: list[dict[str, Any]], intent: dict[str, Any], paths: list[str], *, goal: bool
 ) -> list[dict[str, Any]]:
+    from zeekagent.modules.agent.internal.runtime.outcome_coverage import outcome_requirements
+
     risks = set(intent.get("verification_risks", []))
     selected = list(DATA_REQUIREMENTS) if "data_integrity" in risks else []
     if not selected and "recovery" in risks:
@@ -108,6 +110,8 @@ def coverage_checks(
     for value in definitions:
         check = VerificationCheck.model_validate(value)
         if check.executor == "worker" and check.required and check.stage == "review":
+            outcomes = {item.id: item for item in check.outcome_requirements}
+            outcomes.update({item.id: item for item in outcome_requirements(intent)})
             obligations = {item.id: item for item in check.coverage_requirements}
             for item in selected:
                 old = obligations.get(item.id)
@@ -115,7 +119,12 @@ def coverage_checks(
                 obligations[item.id] = item.model_copy(
                     update={"browser_required": browser or bool(old and old.browser_required)}
                 )
-            check = check.model_copy(update={"coverage_requirements": list(obligations.values())})
+            check = check.model_copy(
+                update={
+                    "coverage_requirements": list(obligations.values()),
+                    "outcome_requirements": list(outcomes.values()),
+                }
+            )
         result.append(check.model_dump(mode="json"))
     return result
 
@@ -193,6 +202,9 @@ def _unassigned_outcomes(candidates: dict[int, list[tuple[Any, ...]]]) -> set[in
 def enforce_behavior_coverage(
     report: VerificationReport, check: VerificationCheck, actions: dict[str, dict[str, Any]]
 ) -> VerificationReport:
+    from zeekagent.modules.agent.internal.runtime.outcome_coverage import enforce_outcomes
+
+    report = enforce_outcomes(report, check, actions)
     if report.status == "skipped":
         return report
     items = list(report.acceptance_items)

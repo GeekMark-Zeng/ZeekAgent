@@ -15,6 +15,7 @@ SDK_VERSION = "1.64.1"
 
 SHARED_ASSETS = (
     "actions.cjs",
+    "form-evidence.cjs",
     "observations.cjs",
     "schemas.json",
     "preview.cjs",
@@ -73,6 +74,7 @@ def runtime_fingerprint(engine: str = "chromium") -> str:
             root / "package-lock.json",
             root / "launch.cjs",
             root / "actions.cjs",
+            root / "form-evidence.cjs",
             root / "observations.cjs",
             root / "schemas.json",
             root / "preview.cjs",

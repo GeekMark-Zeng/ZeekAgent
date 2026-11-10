@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-11-09
+reviewed: 2026-11-11
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-11 用户结果合同与原生表单核验
+
+客户端生成合同同步新增 UserOutcome、OutcomeRequirement 及检查定义字段，保持历史读取兼容。Electron 浏览器资产指纹和 SDK 随包清单新增 form-evidence.cjs，与服务端共用编辑基线、原生输入和保存后全字段校验。模型任务仍从真实客户端提交，结果对照使用冻结的最终构建；构建与实测数据记录在本批验收文档。没有新增渲染器网络访问或放宽沙箱、权限及恢复边界。
 
 ## 2026-11-09 行为覆盖配对验收与客户端重启
 

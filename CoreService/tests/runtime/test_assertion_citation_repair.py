@@ -10,7 +10,6 @@ from langchain_core.messages import AIMessage
 from tests.runtime.test_report_receipt_correction import available, corrected_report, request
 from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
-    VerificationReportFailure,
 )
 
 
@@ -113,9 +112,23 @@ async def test_assertion_patch_cannot_rewrite_valid_evidence_or_borrow_receipts(
             result=[AIMessage(content=json.dumps(value))], structured_response=value
         )
 
-    with pytest.raises(VerificationReportFailure):
-        await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(request(), handle)
+    result = await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(
+        request(), handle
+    )
     assert calls == 3
+    retained = result.structured_response
+    original = original_report()
+    item = retained["acceptance_items"][0]
+    assert retained["status"] == item["status"] == "blocked"
+    assert item["requirement"] == original["acceptance_items"][0]["requirement"]
+    assert item["dependency_paths"] == original["acceptance_items"][0]["dependency_paths"]
+    assert item["process_ids"] == original["acceptance_items"][0]["process_ids"]
+    assert item["scenario"]["assertions"] == [
+        original["acceptance_items"][0]["scenario"]["assertions"][0]
+    ]
+    assert retained["findings"] == original["findings"]
+    assert retained.get("user_answer") is None
+    assert not result.result[-1].tool_calls
 
 
 @pytest.mark.parametrize("status", ["passed", "failed"])

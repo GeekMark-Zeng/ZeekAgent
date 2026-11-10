@@ -1,6 +1,7 @@
 """Bind an independent follow-up's observations to its existing Goal requirements."""
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Annotated, Any
 
@@ -8,7 +9,7 @@ from pydantic import Field
 
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.models import StrictModel
-from zeekagent.domain.verification import VerificationReport
+from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
 from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_identities
 from zeekagent.modules.agent.internal.runtime.report_local_references import LocalReferences
 from zeekagent.modules.agent.internal.runtime.verification_delta import parse_review_context
@@ -24,35 +25,46 @@ class RetainedCriteria:
 async def retained_requirements(
     task: AgentTask | None, artifacts: ArtifactService
 ) -> RetainedCriteria:
-    if not task or task.managed_by != "verification" or task.verification_strategy != "goal":
+    if not task or task.managed_by != "verification":
         return RetainedCriteria()
+    declared = {}
+    for value in task.contract.acceptance_criteria:
+        identifier, separator, requirement = value.partition("\n")
+        if separator and re.fullmatch(r"criterion:[a-f0-9]{64}", identifier):
+            declared[identifier] = requirement
+    initial = RetainedCriteria(declared)
+    if task.verification_strategy != "goal":
+        return initial
     context = parse_review_context(task.contract.context)
     review = context.get("review", context)
     if not isinstance(review, dict) or review.get("review_mode") != "follow_up":
-        return RetainedCriteria()
+        return initial
     previous = review.get("previous_report")
     if previous is None and review.get("previous_report_available"):
-        identifier = review.get("details_artifact_id")
-        if not isinstance(identifier, str) or identifier not in task.contract.input_artifact_ids:
-            return RetainedCriteria()
-        metadata = await artifacts.get(identifier)
+        artifact_id = review.get("details_artifact_id")
+        if not isinstance(artifact_id, str) or artifact_id not in task.contract.input_artifact_ids:
+            return initial
+        metadata = await artifacts.get(artifact_id)
         if (
             metadata.digest != review.get("details_digest")
             or metadata.origin.get("kind") != "context"
             or metadata.origin.get("run_id") != task.run_id
             or metadata.origin.get("purpose") != "tool_input"
         ):
-            return RetainedCriteria()
-        _, data = await artifacts.content(identifier)
+            return initial
+        _, data = await artifacts.content(artifact_id)
         previous = json.loads(data).get("previous_report")
     if previous is None:
-        return RetainedCriteria()
+        return initial
     reusable = {item.get("criterion_id") for item in review.get("unchanged_acceptance_items", [])}
     items = VerificationReport.model_validate(previous).acceptance_items
     required = {
-        item.criterion_id: item.requirement
-        for item in items
-        if item.criterion_id and item.criterion_id not in reusable
+        **{
+            item.criterion_id: item.requirement
+            for item in items
+            if item.criterion_id and item.criterion_id not in reusable
+        },
+        **declared,
     }
     coverage = coverage_identities(item.model_dump(mode="json") for item in items)
     return RetainedCriteria(
@@ -152,6 +164,35 @@ class GoalCriterionGuard:
                 if item.obligation_id is None
             ],
         }
+
+    def incomplete(self) -> VerificationReport | None:
+        if self.original is None:
+            return None
+        items = list(self.original.acceptance_items)
+        for identifier, requirement in self.missing.items():
+            if len(items) == 64:
+                break
+            items.append(
+                AcceptanceEvidence(
+                    criterion_id=identifier,
+                    requirement=requirement,
+                    status="blocked",
+                    evidence="No existing observation was bound to this required outcome.",
+                    dependency_paths=[],
+                    process_ids=[],
+                )
+            )
+        return self.original.model_copy(
+            update={
+                "status": "failed" if self.original.status == "failed" else "blocked",
+                "acceptance_items": items,
+                "user_answer": None,
+                "summary": (
+                    self.original.summary + "\nRequirement binding remains unresolved after "
+                    "bounded formatting retries: " + " | ".join(self.missing.values())
+                )[:32768],
+            }
+        )
 
     def patch(self, value: Any) -> VerificationReport:
         assert self.original is not None

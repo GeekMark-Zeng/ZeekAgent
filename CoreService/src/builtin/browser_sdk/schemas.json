@@ -485,6 +485,51 @@
     "required": ["target", "value"],
     "additionalProperties": false
   },
+  "browser_begin_form_edit": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Observed existing-record edit form. Records its visible editable fields before native changes and resets prior form edit evidence."
+      }
+    },
+    "required": ["target"],
+    "additionalProperties": false
+  },
+  "browser_verify_form_values": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Unique observed form or editable panel selector."
+      },
+      "fields": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 128,
+        "description": "Every visible enabled editable field in the container. Each must have a changed native input in this scenario and viewport. Verify after commit and reload/reopening; do not copy a wrong observed value into the expectation.",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "target": { "type": "string", "minLength": 1 },
+            "value": {
+              "anyOf": [
+                { "type": ["string", "boolean"] },
+                { "type": "array", "items": { "type": "string" } }
+              ],
+              "description": "Expected committed value matching the native edit. Number inputs allow equivalent numeric formatting. Radio groups use the chosen option string; multi-select controls use an array."
+            }
+          },
+          "required": ["target", "value"]
+        }
+      }
+    },
+    "required": ["target", "fields"],
+    "additionalProperties": false
+  },
   "browser_verify_expression": {
     "type": "object",
     "properties": {

@@ -396,6 +396,24 @@ class VerificationStage:
             else "\nThis check is configured as optional; explain any skipped result explicitly."
         )
         instructions += verification_handoff(state.get("messages", []))
+        if check.outcome_requirements:
+            instructions += (
+                "\nFrozen user outcomes selected before implementation (all remain required):\n"
+                + canonical_json(
+                    [item.model_dump(mode="json") for item in check.outcome_requirements]
+                )
+                + "\nReport each outcome separately using its supplied short criterion reference. "
+                "Navigation must start from the entry at the requested viewport, using visible "
+                "native controls to reach that view. Editing must exercise every visible enabled "
+                "editable field, save, assert the accepted values and reload if persistent. "
+                "Start with browser_begin_form_edit before editing an existing record. "
+                "Reopen the edit form and cite browser_verify_form_values for all its visible "
+                "editable fields; it requires their actual native changes in this viewport. "
+                "A success toast alone is insufficient. Inspect advertised but ignored controls. "
+                "Data semantic outcomes need separate assertions for invalid values of the correct "
+                "type and valid boundaries. Derive expected results from the public promise, not "
+                "the implementation's validator or tests. Missing evidence stays blocked."
+            )
         if check.coverage_requirements:
             from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
                 COVERAGE_INSTRUCTIONS,
@@ -535,6 +553,10 @@ class VerificationStage:
             instructions += outcome_context
             if not criteria:
                 criteria = [check.instructions if len(check.instructions) <= 4096 else check.name]
+            criteria = [
+                *criteria,
+                *(item.id + "\n" + item.requirement for item in check.outcome_requirements),
+            ]
         try:
             result = await self.delegation.execute_report(
                 call,

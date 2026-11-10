@@ -1,0 +1,243 @@
+"""Admit user outcomes against exact receipts and the actual native interaction sequence."""
+
+from typing import Any
+
+from zeekagent.domain.acceptance_outcomes import OutcomeRequirement, UserOutcome
+from zeekagent.domain.browser_tools import ASSERTION_TOOLS
+from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
+
+NATIVE_INPUT = {"browser_type", "browser_fill_form", "browser_select_option"}
+NATIVE_COMMIT = {
+    "browser_click",
+    "browser_press_key",
+    "browser_press_keys",
+    "browser_mouse_click_xy",
+}
+ENTRY = {"browser_reload", "browser_navigate"}
+
+
+def outcome_requirements(intent: dict[str, Any]) -> list[OutcomeRequirement]:
+    requirements: dict[str, OutcomeRequirement] = {}
+    outcomes = [
+        UserOutcome.model_validate(value) for value in intent.get("acceptance_outcomes", [])
+    ]
+    if (
+        outcomes
+        and "data_integrity" in intent.get("verification_risks", [])
+        and not any(item.kind == "data_semantics" for item in outcomes)
+    ):
+        outcomes.append(
+            UserOutcome(
+                requirement="Reject semantically invalid values of correct primitive types and "
+                "accept "
+                "valid boundaries through the real input path. Cover applicable calendar validity, "
+                "numeric ranges and exact aggregates; parsing alone is not semantic validity.",
+                kind="data_semantics",
+                viewports=[],
+                persistent=False,
+            )
+        )
+    for outcome in outcomes:
+        viewports: list[str] = sorted(set(outcome.viewports))
+        for viewport in viewports or ["any"]:
+            identity = {**outcome.model_dump(mode="json"), "viewports": [], "viewport": viewport}
+            identifier = "criterion:" + content_digest(identity)[7:]
+            suffix = (
+                " [Viewport: narrow, at most 480 CSS px.]"
+                if viewport == "narrow"
+                else " [Viewport: desktop, at least 768 CSS px.]"
+                if viewport == "desktop"
+                else ""
+            )
+            requirements[identifier] = OutcomeRequirement.model_validate(
+                {
+                    "id": identifier,
+                    "requirement": outcome.requirement + suffix,
+                    "kind": outcome.kind,
+                    "viewport": viewport,
+                    "persistent": outcome.persistent,
+                }
+            )
+    return list(requirements.values())
+
+
+def required_outcomes(checks: list[dict[str, Any]]) -> dict[str, str]:
+    return {
+        item.id: item.requirement
+        for value in checks
+        if value.get("required", True)
+        for item in VerificationCheck.model_validate(value).outcome_requirements
+    }
+
+
+def _browser_witness(
+    requirement: OutcomeRequirement, calls: list[dict[str, Any]], steps: set[int]
+) -> bool:
+    for step in sorted(steps):
+        prefix = calls[:step]
+        resized = [i for i, call in enumerate(prefix) if call.get("tool") == "browser_resize"]
+        boundary = resized[-1] if resized else -1
+        width = prefix[boundary].get("arguments", {}).get("width") if resized else None
+        if requirement.viewport != "any" and (
+            not isinstance(width, (int, float))
+            or isinstance(width, bool)
+            or requirement.viewport == "narrow"
+            and not 0 < width <= 480
+            or requirement.viewport == "desktop"
+            and width < 768
+        ):
+            continue
+        segment = prefix[boundary + 1 :]
+        if requirement.kind == "navigation":
+            entries = [i for i, call in enumerate(segment) if call.get("tool") in ENTRY]
+            if entries:
+                segment = segment[entries[-1] + 1 :]
+            elif resized and any(
+                call.get("tool") in NATIVE_COMMIT | NATIVE_INPUT for call in prefix[:boundary]
+            ):
+                continue
+            if any(call.get("tool") == "browser_evaluate" for call in segment):
+                continue
+            if any(call.get("tool") in NATIVE_COMMIT for call in segment):
+                return True
+        elif requirement.kind == "editing":
+            if calls[step].get("tool") != "browser_verify_form_values":
+                continue
+            starts = [
+                i
+                for i, call in enumerate(prefix)
+                if i > boundary and call.get("tool") == "browser_begin_form_edit"
+            ]
+            if not starts:
+                continue
+            baseline = starts[-1]
+            inputs = [
+                i
+                for i, call in enumerate(prefix)
+                if i > boundary and i > baseline and call.get("tool") in NATIVE_INPUT
+            ]
+            for edited in inputs:
+                commits = [
+                    i for i in range(edited + 1, step) if prefix[i].get("tool") in NATIVE_COMMIT
+                ]
+                for committed in commits:
+                    if any(call.get("tool") == "browser_evaluate" for call in prefix[edited + 1 :]):
+                        continue
+                    if not requirement.persistent:
+                        return True
+                    reloads = [
+                        i for i in range(committed + 1, step) if prefix[i].get("tool") in ENTRY
+                    ]
+                    if any(
+                        any(committed < observed < reloaded for observed in steps)
+                        for reloaded in reloads
+                    ):
+                        return True
+        elif requirement.kind == "appearance":
+            screenshot_width = width
+            for call in calls[boundary + 1 :]:
+                if call.get("tool") == "browser_resize":
+                    screenshot_width = call.get("arguments", {}).get("width")
+                elif call.get("tool") == "browser_take_screenshot" and screenshot_width == width:
+                    return True
+        else:
+            return True
+    return False
+
+
+def _evidence_error(
+    requirement: OutcomeRequirement, item: AcceptanceEvidence, actions: dict[str, dict[str, Any]]
+) -> str | None:
+    from zeekagent.modules.agent.internal.runtime.behavior_coverage import _assertion_error
+
+    if requirement.kind == "documentation":
+        return None if item.dependency_paths else "Cite the inspected documentation dependencies."
+    if item.evidence_kind != "execution" or item.scenario is None:
+        return "This user outcome needs an executed scenario and concrete assertion references."
+    browser_required = requirement.viewport != "any" or requirement.kind in {
+        "navigation",
+        "editing",
+        "appearance",
+    }
+    browser_steps: dict[str, set[int]] = {}
+    distinct = set()
+    for reference in item.scenario.assertions:
+        action = actions.get(reference.process_id)
+        if action is None:
+            return "This outcome cites unavailable or unsuccessful execution."
+        error = _assertion_error(reference, item, action, False)
+        if error:
+            return error
+        distinct.add(
+            (reference.process_id, reference.browser_step, reference.test_path, reference.test_name)
+        )
+        if reference.browser_step is not None:
+            browser_steps.setdefault(reference.process_id, set()).add(reference.browser_step)
+    if requirement.kind == "data_semantics" and len(distinct) < 2:
+        return "Cite separate assertions for invalid semantic values and a valid accepted boundary."
+    if browser_required:
+        for identifier, steps in browser_steps.items():
+            calls = actions[identifier].get("browser_scenario", {}).get("calls", [])
+            if all(0 <= i < len(calls) and calls[i].get("tool") in ASSERTION_TOOLS for i in steps):
+                if _browser_witness(requirement, calls, steps):
+                    return None
+        return (
+            "No complete native interaction witness in the requested viewport. Navigation must "
+            "start at the entry in that viewport; persisted editing needs input, commit, a saved "
+            "state assertion, reload and another assertion. Scripted view changes do not qualify."
+        )
+    return None
+
+
+def enforce_outcomes(
+    report: VerificationReport, check: VerificationCheck, actions: dict[str, dict[str, Any]]
+) -> VerificationReport:
+    if not check.outcome_requirements:
+        return report
+    items = list(report.acceptance_items)
+    errors: list[str] = []
+    for required in check.outcome_requirements:
+        matches = [
+            i
+            for i, item in enumerate(items)
+            if item.criterion_id == required.id
+            or item.criterion_id is None
+            and item.requirement == required.requirement
+        ]
+        if not matches:
+            item = AcceptanceEvidence(
+                criterion_id=required.id,
+                requirement=required.requirement,
+                status="blocked",
+                evidence="Required user outcome has no submitted evidence.",
+                dependency_paths=[],
+            )
+            if len(items) < 64:
+                items.append(item)
+            errors.append(required.requirement + ": " + item.evidence)
+            continue
+        for index in matches:
+            item = items[index]
+            error = (
+                "The frozen user requirement cannot be renamed or split into ambiguous outcomes."
+                if len(matches) != 1 or item.requirement != required.requirement
+                else _evidence_error(required, item, actions)
+                if item.status == "passed"
+                else None
+            )
+            if error:
+                errors.append(required.requirement + ": " + error)
+                if item.status != "failed":
+                    items[index] = item.model_copy(update={"status": "blocked", "evidence": error})
+    if not errors:
+        return report
+    failed = report.status == "failed" or any(item.status == "failed" for item in items)
+    return report.model_copy(
+        update={
+            "status": "failed" if failed else "blocked",
+            "acceptance_items": items,
+            "user_answer": None,
+            "summary": (report.summary + "\nUnverified user outcomes: " + " ".join(errors))[:32768],
+        }
+    )

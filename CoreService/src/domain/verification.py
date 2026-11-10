@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, StrictBool, field_validator, model_validator
 
+from zeekagent.domain.acceptance_outcomes import OutcomeRequirement
 from zeekagent.domain.agent_reports import AgentReport
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.models import StrictModel
@@ -25,6 +26,9 @@ class VerificationCheck(StrictModel):
     required: StrictBool = True
     enabled: StrictBool = True
     coverage_requirements: Annotated[list[CoverageRequirement], Field(max_length=12)] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
+    outcome_requirements: Annotated[list[OutcomeRequirement], Field(max_length=40)] = Field(
         default_factory=list, exclude_if=lambda value: not value
     )
 

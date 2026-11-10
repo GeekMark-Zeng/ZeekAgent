@@ -19,6 +19,7 @@ ASSERTION_TOOLS = frozenset(
         "browser_verify_list_visible",
         "browser_verify_text_visible",
         "browser_verify_value",
+        "browser_verify_form_values",
         "browser_verify_expression",
     }
 )
@@ -29,6 +30,7 @@ ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
         "browser_hover",
         "browser_drag",
         "browser_fill_form",
+        "browser_begin_form_edit",
         "browser_type",
         "browser_press_key",
         "browser_press_keys",

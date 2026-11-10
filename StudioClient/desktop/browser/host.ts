@@ -12,6 +12,7 @@ import { ControlledDownloads } from "./downloads";
 
 const assets = [
   "actions.cjs",
+  "form-evidence.cjs",
   "observations.cjs",
   "schemas.json",
   "preview.cjs",
