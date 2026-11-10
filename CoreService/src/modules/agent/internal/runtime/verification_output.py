@@ -254,13 +254,16 @@ class ReportOutputFormat(StructuredOutputFormat):
                     for key in (*self.immutable_fields, "user_answer")
                     if key not in {"process_ids", "acceptance_items"}
                 }
+            elif patch_schema is ReceiptCitationPatch and references is not None:
+                validated = references.patch(candidate)
+                anchors = {
+                    key: getattr(validated, key)
+                    for key in (*self.immutable_fields, "user_answer")
+                    if key not in {"process_ids", "acceptance_items"}
+                }
             else:
                 try:
-                    validated = (
-                        references.patch(candidate)
-                        if patch_schema is ReceiptCitationPatch and references is not None
-                        else self.validate_format_report(candidate, anchors, attempt)
-                    )
+                    validated = self.validate_format_report(candidate, anchors, attempt)
                 except ValidationError as error:
                     if assertions is not None and assertions.capture(candidate, error):
                         raise InvalidVerificationReport(
@@ -487,8 +490,9 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "Use already observed receipt IDs; preserve each available reference "
                         "and its requirement attribution. An empty replacement list removes an "
                         "unsupported citation without establishing any new coverage. Do not "
-                        "return a full report or execution calls. The service preserves all "
-                        "verdicts, findings, requirements and user-facing text. "
+                        "return a full report or execution calls. The service preserves "
+                        "findings, requirements and supported observations. Removing an assertion "
+                        "downgrades its passing requirement; a failed verdict remains failed. "
                         "No tools execute or repeat verification. "
                         "Final evidence admission remains mandatory."
                     )

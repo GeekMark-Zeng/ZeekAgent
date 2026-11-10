@@ -40,6 +40,7 @@ class ReportReceiptGuard:
         self._known: frozenset[str] = frozenset()
         self._item_references: tuple[frozenset[str], ...] = ()
         self._original: VerificationReport | None = None
+        self._patched: VerificationReport | None = None
         self._unavailable: frozenset[str] = frozenset()
         self._references = LocalReferences("receipt", ())
 
@@ -56,7 +57,11 @@ class ReportReceiptGuard:
             replacement["process_ids"] = [
                 self._references.resolve(value) for value in replacement["process_ids"]
             ]
-        return apply_citation_patch(self._original, self._unavailable, patch)
+        report = apply_citation_patch(self._original, self._unavailable, patch)
+        # Only the service-owned patch may downgrade a claim after removing evidence.
+        # Keep the original report available and freeze the exact conservative result.
+        self._patched = report.model_copy(deep=True)
+        return report
 
     def patch_context(self) -> dict[str, Any]:
         assert self._original is not None
@@ -83,7 +88,8 @@ class ReportReceiptGuard:
     async def check(self, report: VerificationReport) -> str | None:
         identifiers = frozenset(report.process_ids)
         if self._facts is not None:
-            if report_facts(report) != self._facts:
+            expected = report_facts(self._patched) if self._patched is not None else self._facts
+            if report_facts(report) != expected:
                 return (
                     "Citation correction must preserve every recorded fact, including the verdict, "
                     "summary, findings, paths, user_answer and each acceptance requirement. "
@@ -94,14 +100,15 @@ class ReportReceiptGuard:
                 for known, item in zip(self._item_references, report.acceptance_items, strict=True)
             ):
                 return "Citation correction cannot remove or move an available evidence reference."
-            original = self._original
-            if original is not None and any(
+            reference_report = self._patched or self._original
+            if reference_report is not None and any(
                 before in self._known and before != after
                 for before, after in zip(
-                    assertion_receipts(original), assertion_receipts(report), strict=True
+                    assertion_receipts(reference_report), assertion_receipts(report), strict=True
                 )
             ):
                 return "Citation correction cannot reassign an available assertion reference."
+            original = self._original
             if (
                 original is not None
                 and report.status == "passed"

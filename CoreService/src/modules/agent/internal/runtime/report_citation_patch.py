@@ -12,7 +12,8 @@ class ReceiptCitationReplacement(StrictModel):
     unavailable_id: str = Field(min_length=1)
     process_ids: list[str] = Field(
         description="Existing observed receipt IDs replacing this unavailable ID. Use an empty "
-        "list to remove an unsupported citation, never to assert new coverage."
+        "list to remove an unsupported citation, never to assert new coverage. Removing a "
+        "cited assertion makes its passing requirement unverified even if other assertions remain."
     )
 
 
@@ -43,13 +44,31 @@ def apply_citation_patch(
 
     value = original.model_dump(mode="json")
     value["process_ids"] = replace(value["process_ids"])
+    removed_assertion = False
     for item in value.get("acceptance_items", []):
         item["process_ids"] = replace(item["process_ids"])
+        retained = []
+        removed = False
         for assertion in item.get("scenario", {}).get("assertions", []):
             replacements = mapping.get(assertion["process_id"], [assertion["process_id"]])
+            if not replacements:
+                removed = True
+                continue
             if len(replacements) != 1:
                 raise ValueError(
                     "Scenario assertion receipts require an unambiguous one-to-one correction."
                 )
             assertion["process_id"] = replacements[0]
+            retained.append(assertion)
+        if removed:
+            removed_assertion = True
+            if retained:
+                item["scenario"]["assertions"] = retained
+            else:
+                item.pop("scenario")
+            if item["status"] == "passed":
+                item["status"] = "blocked"
+    if removed_assertion and value["status"] == "passed":
+        value["status"] = "blocked"
+        value.pop("user_answer", None)
     return VerificationReport.model_validate(value)
