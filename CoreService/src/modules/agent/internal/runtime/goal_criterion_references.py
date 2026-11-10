@@ -161,14 +161,35 @@ class GoalCriterionGuard:
             )
             for binding in GoalCriterionPatch.model_validate(value).bindings
         ]
-        if len(bindings) != len(self.missing) or {b.criterion_id for b in bindings} != set(
-            self.missing
+        identities = {binding.criterion_id for binding in bindings}
+        if (
+            len(identities) != len(bindings)
+            or not self.missing.keys() <= identities <= self.required.keys()
         ):
             raise ValueError("Account for each missing service-issued criterion exactly once.")
         items = list(self.original.acceptance_items)
         unsupported = []
         for binding in bindings:
             index = binding.item_index
+            if binding.criterion_id not in self.missing:
+                # Some formatters also repeat bindings that are already resolved.
+                # Accept only an exact acknowledgment; it cannot reassign evidence,
+                # waive an obligation or change the existing observation's verdict.
+                if index is None or index >= len(self.original.acceptance_items):
+                    raise ValueError("An existing criterion must retain its observed item.")
+                existing = self.original.acceptance_items[index]
+                if (
+                    existing.criterion_id != binding.criterion_id
+                    or existing.requirement != self.required[binding.criterion_id]
+                    or binding.evidence_ref not in {None, f"observation:{index + 1}"}
+                    or binding.evidence_quote is not None
+                    and (
+                        not binding.evidence_quote.strip()
+                        or binding.evidence_quote.strip() not in existing.evidence
+                    )
+                ):
+                    raise ValueError("An existing criterion binding cannot change its evidence.")
+                continue
             if index is None:
                 if binding.evidence_ref is not None:
                     raise ValueError("An observation reference requires its observed item index.")

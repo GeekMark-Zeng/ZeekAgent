@@ -86,6 +86,15 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
                 if criterion_key(name, item.requirement) != criterion_key(
                     name, original["requirement"]
                 ):
+                    if (
+                        original["status"] == "passed"
+                        and item.status == "passed"
+                        and callable(getattr(backend, "evidence_current", None))
+                    ):
+                        # Do not accept the rewritten claim or its weaker evidence.
+                        # Revalidate the original outcome below, just as if this
+                        # redundant replacement had been omitted from the follow-up.
+                        continue
                     value = {
                         **original,
                         "status": "failed" if original["status"] == "failed" else "blocked",
