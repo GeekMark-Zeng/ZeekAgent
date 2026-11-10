@@ -12,12 +12,13 @@ from tests.runtime.test_agent_task_coordinator import verification_contract
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import decision, json_stream
-from tests.runtime.test_verification_graph import report
+from tests.runtime.test_intent_pipeline import decision, document_decision, json_stream
+from tests.runtime.test_verification_graph import document_report, report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.verification import VerificationReport
+from zeekagent.modules.agent.internal.runtime.outcome_coverage import outcome_requirements
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
@@ -35,7 +36,7 @@ async def test_unfinished_static_entry_is_returned_to_its_owner_before_review(ex
             return json_stream(decision())
         if schema_name(payload) == "VerificationReport":
             reviews.append((tmp_path / "project" / "styles.css").is_file())
-            return json_stream(report("passed", dependencies=["index.html"]))
+            return json_stream(report("blocked", dependencies=["index.html"]))
         main_calls += 1
         if main_calls == 1:
             return tool_stream(
@@ -76,14 +77,16 @@ async def test_formal_reviewer_receives_real_repair_delta_and_static_evidence_ob
     async def respond(payload):
         nonlocal reviews, repaired, main_calls, followup_read
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(document_decision())
         if schema_name(payload) == "VerificationReport":
             if large_history and repaired and not followup_read:
                 followup_read = True
                 return tool_stream([("read_file", {"path": "guide.md"})])
             # The service supplied exact source patches; no duplicate read is necessary.
             reviews += 1
-            value = report("failed" if reviews == 1 else "passed", dependencies=["guide.md"])
+            value = document_report(
+                "failed" if reviews == 1 else "passed", dependencies=["guide.md"]
+            )
             value["findings"] = ["The guard permits invalid state."] if reviews == 1 else []
             if large_history and reviews == 1:
                 value["summary"] = historical_summary
@@ -116,7 +119,10 @@ async def test_formal_reviewer_receives_real_repair_delta_and_static_evidence_ob
         tasks, key=lambda task: task.result["structured_result"]["status"] != "failed"
     )
     context = json.loads(second.contract.context)
-    assert first.contract.acceptance_criteria == ["Complete the change."]
+    assert first.contract.acceptance_criteria == [
+        "Complete the change.",
+        *(item.id + "\n" + item.requirement for item in outcome_requirements(document_decision())),
+    ]
     assert second.contract.acceptance_criteria == first.contract.acceptance_criteria
     if large_history:
         assert len(second.contract.task) <= 32768

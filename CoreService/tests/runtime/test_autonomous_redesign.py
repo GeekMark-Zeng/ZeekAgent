@@ -38,10 +38,23 @@ async def test_main_redesigns_and_new_source_is_verified_before_one_final_delive
     phases = []
     reads = []
     stages = {"implementation": 0, "repair": 0, "delivery": 0}
+    requirement = "Inspect the assigned design document or source declaration."
 
     async def respond(payload):
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(
+                {
+                    **decision(),
+                    "acceptance_outcomes": [
+                        {
+                            "requirement": requirement,
+                            "kind": "documentation",
+                            "viewports": [],
+                            "persistent": False,
+                        }
+                    ],
+                }
+            )
         if schema_name(payload) == "VerificationReport":
             source = "Inspect the newly introduced source." in json.dumps(payload["messages"])
             path = "engine.js" if source else "guide.md"
@@ -65,7 +78,15 @@ async def test_main_redesigns_and_new_source_is_verified_before_one_final_delive
                     "evidence": "Read the current source after the architecture decision.",
                     "dependency_paths": [path],
                     "process_ids": [],
-                }
+                },
+                {
+                    "requirement": requirement,
+                    "status": value["status"],
+                    "evidence_kind": "inspection",
+                    "evidence": "Inspected the assigned artifact's design and declarations.",
+                    "dependency_paths": [path],
+                    "process_ids": [],
+                },
             ]
             return json_stream(value)
         view = workflow_view(payload)

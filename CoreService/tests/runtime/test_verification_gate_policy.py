@@ -9,8 +9,8 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import decision, json_stream
-from tests.runtime.test_verification_graph import report
+from tests.runtime.test_intent_pipeline import decision, document_decision, json_stream
+from tests.runtime.test_verification_graph import document_report, report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.domain.runs import PhaseSummary
 from zeekagent.modules.storage.internal.persistence.development_repository import get_development
@@ -35,11 +35,11 @@ async def test_requested_review_without_changes_still_requires_direct_evidence(
         nonlocal calls
         calls += 1
         if calls == 1:
-            return json_stream(decision())
+            return json_stream(document_decision())
         if schema_name(payload) == "VerificationReport":
             if observed and not any(item["role"] == "tool" for item in payload["messages"]):
                 return tool_stream([("read_file", {"path": "file.txt"})])
-            return json_stream(report(dependencies=["file.txt"]))
+            return json_stream(document_report(dependencies=["file.txt"]))
         if calls == 2:
             return tool_stream([("read_file", {"path": "file.txt"})])
         return chat_stream()

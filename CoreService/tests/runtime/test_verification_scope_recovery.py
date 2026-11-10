@@ -64,11 +64,24 @@ async def test_external_project_changes_do_not_become_the_current_tasks_verifica
     external = tmp_path / "project" / "external-project" / "app.js"
     checks = 0
     wrote = False
+    requirement = "Deliver the owned guide."
 
     async def respond(payload):
         nonlocal checks, wrote
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(
+                {
+                    **decision(),
+                    "acceptance_outcomes": [
+                        {
+                            "requirement": requirement,
+                            "kind": "documentation",
+                            "viewports": [],
+                            "persistent": False,
+                        }
+                    ],
+                }
+            )
         if not wrote:
             wrote = True
             return tool_stream(
@@ -79,7 +92,21 @@ async def test_external_project_changes_do_not_become_the_current_tasks_verifica
             assert "export const unrelated" not in str(payload["messages"])
             if checks == 1:
                 return tool_stream([("read_file", {"path": "guide.md"})])
-            return json_stream(report(dependencies=["guide.md"]))
+            return json_stream(
+                {
+                    **report(dependencies=["guide.md"]),
+                    "acceptance_items": [
+                        {
+                            "requirement": requirement,
+                            "status": "passed",
+                            "evidence_kind": "inspection",
+                            "evidence": "Read the owned guide and confirmed its procedure.",
+                            "dependency_paths": ["guide.md"],
+                            "process_ids": [],
+                        }
+                    ],
+                }
+            )
         if not external.exists():
             external.parent.mkdir()
             external.write_text("export const unrelated = true;\n", encoding="utf-8")
@@ -142,11 +169,24 @@ async def test_directory_observations_recheck_only_changes_within_the_observed_t
     (root / "owned").mkdir()
     checks = 0
     wrote = False
+    requirement = "The directory contains the requested guide."
 
     async def respond(payload):
         nonlocal checks, wrote
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(
+                {
+                    **decision(),
+                    "acceptance_outcomes": [
+                        {
+                            "requirement": requirement,
+                            "kind": "documentation",
+                            "viewports": [],
+                            "persistent": False,
+                        }
+                    ],
+                }
+            )
         if not wrote:
             wrote = True
             return tool_stream(
@@ -168,7 +208,8 @@ async def test_directory_observations_recheck_only_changes_within_the_observed_t
                     **report(dependencies=["owned/guide.md"]),
                     "acceptance_items": [
                         {
-                            "requirement": "The directory contains the requested guide.",
+                            "requirement": requirement,
+                            "evidence_kind": "inspection",
                             "status": "passed",
                             "evidence": "Observed the directory and the current source patch.",
                             "dependency_paths": ["owned/guide.md"],

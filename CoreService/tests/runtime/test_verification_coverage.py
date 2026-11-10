@@ -390,6 +390,7 @@ async def test_real_pipeline_does_not_complete_data_task_from_source_only_review
     from tests.runtime.test_intent_pipeline import decision, json_stream
     from tests.runtime.test_verification_graph import report as basic_report
     from tests.runtime.test_verification_pipeline import configure, schema_name, start
+    from zeekagent.modules.agent.internal.runtime.outcome_coverage import outcome_requirements
     from zeekagent.modules.storage.api.development_repository import get_development
 
     session = await configure(
@@ -431,9 +432,14 @@ async def test_real_pipeline_does_not_complete_data_task_from_source_only_review
     phase = next(phase for phase in run.phases if phase.phase == "verify")
     checked = phase.details["reports"]["acceptance"]["report"]
     assert checked["status"] == "blocked"
-    assert {item["coverage_id"] for item in checked["acceptance_items"]} == {
-        item.id for item in contract(goal=strategy == "goal").coverage_requirements
-    }
+    assert {
+        item["coverage_id"] for item in checked["acceptance_items"] if item.get("coverage_id")
+    } == {item.id for item in contract(goal=strategy == "goal").coverage_requirements}
+    frozen = outcome_requirements({**decision(), "verification_risks": ["data_integrity"]})
+    submitted = {item.get("criterion_id"): item for item in checked["acceptance_items"]}
+    for outcome in frozen:
+        assert submitted[outcome.id]["requirement"] == outcome.requirement
+        assert submitted[outcome.id]["status"] == "blocked"
     async with execution[0].database.engine.connect() as connection:
         development = await get_development(connection, run.development_id)
     assert development.status == "paused"

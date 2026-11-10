@@ -42,11 +42,35 @@ async def test_formal_reviewer_can_complete_supported_report_at_synthesis_bounda
     calls = 0
     boundaries = []
     implemented = False
+    requirement = "Deliver a reviewed guide."
+    supported_report = report(dependencies=["guide.md"])
+    supported_report["acceptance_items"] = [
+        {
+            "requirement": requirement,
+            "status": "passed",
+            "evidence_kind": "inspection",
+            "evidence": "The guide was read and contains the requested reviewed instructions.",
+            "dependency_paths": ["guide.md"],
+            "process_ids": [],
+        }
+    ]
 
     async def respond(payload):
         nonlocal calls, implemented
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(
+                {
+                    **decision(),
+                    "acceptance_outcomes": [
+                        {
+                            "requirement": requirement,
+                            "kind": "documentation",
+                            "viewports": [],
+                            "persistent": False,
+                        }
+                    ],
+                }
+            )
         if schema_name(payload) == "VerificationReport":
             calls += 1
             if "Review synthesis boundary" in system_text(payload):
@@ -54,9 +78,9 @@ async def test_formal_reviewer_can_complete_supported_report_at_synthesis_bounda
                 assert {tool["function"]["name"] for tool in payload.get("tools", [])} <= {
                     "VerificationReport"
                 }
-                return tool_stream([("VerificationReport", report(dependencies=["guide.md"]))])
+                return tool_stream([("VerificationReport", supported_report)])
             if calls > 16:
-                return tool_stream([("VerificationReport", report(dependencies=["guide.md"]))])
+                return tool_stream([("VerificationReport", supported_report)])
             return tool_stream([("read_file", {"path": "guide.md", "max_lines": 20 + calls})])
         if not implemented:
             implemented = True

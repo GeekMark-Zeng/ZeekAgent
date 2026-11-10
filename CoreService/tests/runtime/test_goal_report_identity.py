@@ -18,7 +18,6 @@ from zeekagent.modules.agent.internal.runtime.goal_criterion_references import r
 from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key
 from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
-    VerificationReportFailure,
 )
 
 
@@ -37,6 +36,25 @@ def follow_up():
     ]
     criteria = {criterion_key("acceptance", item): item for item in original}
     return report, criteria
+
+
+def assert_unbound_requirement_stays_unverified(result, original, criteria):
+    first, second = list(criteria)
+    assert result["status"] == "blocked"
+    assert result.get("user_answer") is None
+    assert result["findings"] == original["findings"]
+    assert result["process_ids"] == original["process_ids"]
+    observed = result["acceptance_items"][: len(original["acceptance_items"])]
+    expected = [dict(item) for item in original["acceptance_items"]]
+    expected[0]["criterion_id"] = first
+    assert observed == expected
+    missing = result["acceptance_items"][-1]
+    assert missing["criterion_id"] == second
+    assert missing["requirement"] == criteria[second]
+    assert missing["status"] == "blocked"
+    assert missing["process_ids"] == []
+    assert missing["dependency_paths"] == []
+    assert len(result["acceptance_items"]) == len(expected) + 1
 
 
 async def test_mixed_verdict_can_address_existing_requirements_by_id_on_first_submission():
@@ -98,8 +116,9 @@ async def test_shared_observation_requires_explicit_current_evidence_for_each_or
         receipt_lookup=available, require_items=True, required_criteria=criteria
     ).awrap_model_call(request(), handle)
     if not quote_is_real:
-        with pytest.raises(VerificationReportFailure):
-            await operation
+        assert_unbound_requirement_stays_unverified(
+            (await operation).structured_response, report, criteria
+        )
         assert len(calls) == 3
         return
     result = (await operation).structured_response
@@ -138,8 +157,9 @@ async def test_shared_observation_can_select_its_exact_service_reference(referen
         receipt_lookup=available, require_items=True, required_criteria=criteria
     ).awrap_model_call(request(), handle)
     if reference != "observation:1":
-        with pytest.raises(VerificationReportFailure):
-            await operation
+        assert_unbound_requirement_stays_unverified(
+            (await operation).structured_response, report, criteria
+        )
         assert len(calls) == 3
         return
     result = (await operation).structured_response
@@ -274,11 +294,10 @@ async def test_follow_up_cannot_relabel_an_already_accounted_item_or_invent_evid
             result=[AIMessage(content=json.dumps(value))], structured_response=value
         )
 
-    with pytest.raises(VerificationReportFailure) as error:
-        await VerificationOutputFormat(
-            receipt_lookup=available, require_items=True, required_criteria=criteria
-        ).awrap_model_call(request(), handle)
-    assert error.value.diagnostic.details["reason"] == "unresolved_criterion_references"
+    result = await VerificationOutputFormat(
+        receipt_lookup=available, require_items=True, required_criteria=criteria
+    ).awrap_model_call(request(), handle)
+    assert_unbound_requirement_stays_unverified(result.structured_response, report, criteria)
     assert calls == 3
 
 
@@ -359,7 +378,9 @@ async def test_retained_references_come_only_from_the_admitted_formal_review(sou
     )
     result = await retained_requirements(task, artifacts)
     expected = list(criteria.items())[1:]
-    assert result.requirements == (dict(expected) if source in {"inline", "module", "spill"} else {})
+    assert result.requirements == (
+        dict(expected) if source in {"inline", "module", "spill"} else {}
+    )
     assert result.coverage == (
         {"failure_recovery": expected[0][0]} if source in {"inline", "module", "spill"} else {}
     )

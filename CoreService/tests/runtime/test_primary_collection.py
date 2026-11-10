@@ -112,7 +112,11 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
     run = await start(execution, session)
     assert run.status == "succeeded", run.reason
     assert collections == (
-        3 if collected_status == "invalid_format" else 2 if collected_status == "blocked" else 1
+        3
+        if collected_status == "invalid_format"
+        else 2
+        if collected_status in {"blocked", "business_risk"}
+        else 1
     )
     assert review_calls == 4
     verify = next(phase for phase in reversed(run.phases) if phase.phase == "verify")
@@ -120,6 +124,8 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
     assert verify.details["verification_route"]["submission_source"] == "service_collection"
     reasons = verify.details["verification_route"]["reasons"]
     if collected_status == "business_risk":
+        from zeekagent.modules.agent.internal.runtime.behavior_coverage import DATA_REQUIREMENTS
+
         assert "sensitive_behavior" not in reasons
         assert reasons == ["main_report_incomplete"]
         assert verify.details["verification_route"]["proposed_status"] == "blocked"
@@ -127,6 +133,10 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
         assert any(
             item.get("required", True) and item["status"] == "blocked" for item in unresolved
         )
+        assert {item.requirement for item in DATA_REQUIREMENTS} <= {
+            item["requirement"] for item in unresolved if item["status"] == "blocked"
+        }
+        assert verify.details["verification_route"]["gate_recovery_rounds"] == 1
     if collected_status == "security_risk":
         assert "sensitive_behavior" in reasons
     if collected_status == "blocked":
@@ -145,7 +155,7 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
         "passed"
         if collected_status == "passed"
         else "blocked"
-        if collected_status == "blocked"
+        if collected_status in {"blocked", "business_risk"}
         else "failed"
     )
     if collected_status == "passed":

@@ -3,7 +3,7 @@
 from typing import Any
 
 from zeekagent.domain.serialization import content_digest
-from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
+from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
 from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_identities
 
 
@@ -65,6 +65,12 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
             item.criterion_id or criterion_key(name, item.requirement): item.model_dump(mode="json")
             for item in previous_items
         }
+        declared = {
+            item.id: item.requirement
+            for value in state.get("checks", [])
+            if value.get("name") == name
+            for item in VerificationCheck.model_validate(value).outcome_requirements
+        }
         items: dict[str, dict[str, Any]] = {}
         service_coverage = coverage_identities(
             {**value, "criterion_id": identity} for identity, value in known.items()
@@ -73,7 +79,15 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
             value = item.model_dump(mode="json")
             identity = criterion_key(name, item.requirement)
             # A model-supplied identifier cannot delete or rename an existing obligation.
-            if (
+            if item.criterion_id in declared:
+                identity = str(item.criterion_id)
+                if item.requirement != declared[identity]:
+                    value.update(
+                        requirement=declared[identity],
+                        status="failed" if item.status == "failed" else "blocked",
+                        evidence="The returned criterion changed its frozen user requirement.",
+                    )
+            elif (
                 item.criterion_id is None
                 and item.coverage_id is not None
                 and item.coverage_id in service_coverage

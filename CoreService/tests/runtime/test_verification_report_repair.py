@@ -114,12 +114,12 @@ async def test_receipt_typo_is_repaired_in_the_same_verifier_without_repeating_i
     assert sum(item["kind"] == "tool" for item in attempts.items) == 2
 
 
-def transport(execution, respond):
+def transport(execution, respond, *, intent=None):
     async def with_scope(payload):
         if any(tool["function"]["name"] == "IntentDecision" for tool in payload.get("tools", [])):
-            return tool_stream([("IntentDecision", decision())])
+            return tool_stream([("IntentDecision", intent or decision())])
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(intent or decision())
         return await respond(payload)
 
     model_transport(execution, with_scope)
@@ -164,6 +164,15 @@ async def test_prose_report_is_formatted_without_repeating_tools_or_creating_a_s
             assert "Reviewed guide." in json.dumps(payload["messages"])
             assert "guide review passed" in json.dumps(payload["messages"])
             value = report(dependencies=["guide.md"])
+            value["acceptance_items"] = [
+                {
+                    "requirement": "Deliver the requested workspace change.",
+                    "status": "passed",
+                    "evidence": "The guide was read; the formatter claims its prose is complete.",
+                    "dependency_paths": ["guide.md"],
+                    "process_ids": [],
+                }
+            ]
             return (
                 tool_stream([("VerificationReport", value)])
                 if payload.get("tools")
@@ -237,6 +246,15 @@ async def test_formatting_cannot_turn_a_recorded_failure_into_a_pass(execution, 
     execution[4].write_text(json.dumps(document))
     report_calls = 0
     original = report("failed", dependencies=["guide.md"])
+    original["acceptance_items"] = [
+        {
+            "requirement": "Deliver the requested workspace change.",
+            "status": "failed",
+            "evidence": original["findings"][0],
+            "dependency_paths": ["guide.md"],
+            "process_ids": [],
+        }
+    ]
 
     async def respond(payload):
         nonlocal report_calls
@@ -351,6 +369,7 @@ async def test_reformatted_pass_still_requires_real_command_evidence(execution, 
 async def test_malformed_business_tool_keeps_normal_native_tool_recovery(execution, tmp_path):
     session = await setup_review(execution, tmp_path, native=False)
     report_calls = 0
+    requirement = "Inspect the saved guide."
 
     async def respond(payload):
         nonlocal report_calls
@@ -364,10 +383,43 @@ async def test_malformed_business_tool_keeps_normal_native_tool_recovery(executi
             if report_calls == 2:
                 assert "read_file" in {item["function"]["name"] for item in payload["tools"]}
                 assert any(message["role"] == "tool" for message in payload["messages"])
-            return tool_stream([("VerificationReport", report(dependencies=["guide.md"]))])
+            return tool_stream(
+                [
+                    (
+                        "VerificationReport",
+                        {
+                            **report(dependencies=["guide.md"]),
+                            "acceptance_items": [
+                                {
+                                    "requirement": requirement,
+                                    "status": "passed",
+                                    "evidence_kind": "inspection",
+                                    "evidence": "Read the saved guide after the native tool retry.",
+                                    "dependency_paths": ["guide.md"],
+                                    "process_ids": [],
+                                }
+                            ],
+                        },
+                    )
+                ]
+            )
         return chat_stream()
 
-    transport(execution, respond)
+    transport(
+        execution,
+        respond,
+        intent={
+            **decision(),
+            "acceptance_outcomes": [
+                {
+                    "requirement": requirement,
+                    "kind": "documentation",
+                    "viewports": [],
+                    "persistent": False,
+                }
+            ],
+        },
+    )
     run = await start(execution, session)
     assert run.status == "succeeded"
     assert report_calls == 2

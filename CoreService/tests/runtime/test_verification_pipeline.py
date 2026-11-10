@@ -8,9 +8,9 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_intent_pipeline import decision, document_decision, json_stream
 from tests.runtime.test_skills import system_text
-from tests.runtime.test_verification_graph import report
+from tests.runtime.test_verification_graph import document_report, report
 from zeekagent.domain.runs import TurnCreate
 
 
@@ -136,7 +136,9 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
         nonlocal calls
         if schema_name(payload) == "IntentDecision":
             return (
-                json_stream(decision()) if native else tool_stream([("IntentDecision", decision())])
+                json_stream(document_decision())
+                if native
+                else tool_stream([("IntentDecision", document_decision())])
             )
         calls += 1
         if calls == 1:
@@ -144,7 +146,7 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
         if schema_name(payload) == "VerificationReport":
             if not any(message["role"] == "tool" for message in payload["messages"]):
                 return tool_stream([("read_file", {"path": "guide.md"})])
-            value = report(dependencies=["guide.md"])
+            value = document_report(dependencies=["guide.md"])
             return json_stream(value)
         return chat_stream()
 

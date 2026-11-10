@@ -309,19 +309,49 @@ async def test_changed_acceptance_near_delivery_requires_fresh_review_without_re
     reviews = []
     guided = False
     revised = understanding(change="replacement", objective="Review keyboard-only accessibility.")
+    requirement = "Review the guide's usage instructions."
 
     async def respond(payload):
         nonlocal main_calls, guided
         if schema_name(payload) == "IntentDecision":
-            return json_stream({**decision(), **({"steering": revised} if guided else {})})
+            return json_stream(
+                {
+                    **decision(),
+                    **({"steering": revised} if guided else {}),
+                    "acceptance_outcomes": [
+                        {
+                            "requirement": requirement,
+                            "kind": "documentation",
+                            "viewports": [],
+                            "persistent": False,
+                        }
+                    ],
+                }
+            )
         if schema_name(payload) == "VerificationReport":
             if not any(message["role"] == "tool" for message in payload["messages"]):
                 reviews.append(json.dumps(payload["messages"]))
-                return tool_stream([("read_file", {"path": "app.py"})])
-            return json_stream(report(dependencies=["app.py"]))
+                return tool_stream([("read_file", {"path": "guide.md"})])
+            return json_stream(
+                {
+                    **report(dependencies=["guide.md"]),
+                    "acceptance_items": [
+                        {
+                            "requirement": requirement,
+                            "status": "passed",
+                            "evidence_kind": "inspection",
+                            "evidence": "Read the usage guide against the current instructions.",
+                            "dependency_paths": ["guide.md"],
+                            "process_ids": [],
+                        }
+                    ],
+                }
+            )
         main_calls += 1
         if main_calls == 1:
-            return tool_stream([("write_file", {"path": "app.py", "content": "answer = 42\n"})])
+            return tool_stream(
+                [("write_file", {"path": "guide.md", "content": "Use Tab to navigate controls."})]
+            )
         if main_calls == 3:
             guided = True
             current = await runs.get(accepted.id)

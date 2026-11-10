@@ -4,8 +4,6 @@ import json
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import select
-
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
@@ -15,8 +13,7 @@ from zeekagent.modules.agent.internal.runtime.primary_review_history import (
 )
 from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
-from zeekagent.modules.storage.api.operation_tables import operations
-from zeekagent.modules.storage.api.process_tables import processes
+from zeekagent.modules.storage.api.verification_history import settled_probe_history
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
@@ -94,20 +91,9 @@ async def resolve_primary_probes(
         return {}
     history = await primary_review_history(parent, snapshot)
     async with parent.journal.database.engine.connect() as connection:
-        rows = (
-            await connection.execute(
-                select(processes.c.snapshot_json, operations.c.snapshot_json)
-                .join(operations, operations.c.id == processes.c.operation_id)
-                .where(
-                    processes.c.run_id == parent.run.id,
-                    processes.c.snapshot_json["generation"].as_integer() == parent.run.generation,
-                    processes.c.snapshot_json["invocation_id"].as_string()
-                    == parent.observer.invocation_id,
-                    processes.c.status == "exited",
-                    operations.c.status == "succeeded",
-                )
-            )
-        ).all()
+        rows = await settled_probe_history(
+            connection, parent.run.id, parent.run.generation, parent.observer.invocation_id
+        )
     records = {}
     for process_value, operation_value in rows:
         process, operation = (

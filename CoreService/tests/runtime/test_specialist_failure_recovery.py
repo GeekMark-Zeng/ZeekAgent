@@ -12,10 +12,9 @@ from tests.runtime.test_delegation import invocation_records, transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_run_continuation import continuation
 from tests.runtime.test_skills import system_text
-from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.modules.agent.api.run_continuations import RunContinuationService
@@ -190,30 +189,62 @@ async def test_failed_child_with_unknown_effect_requires_reconciliation(executio
 
 @pytest.mark.parametrize("recovered", [False, True])
 async def test_report_retry_exhaustion_reaches_parent_even_without_code_repair_budget(
-    execution, tmp_path, recovered
+    execution, tmp_path, monkeypatch, recovered
 ):
+    import zeekagent.modules.agent.internal.runtime.validation_tools as validation
+    from tests.runtime.test_intent_pipeline import document_decision
+    from tests.runtime.test_verification_graph import document_report
+    from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
+        ProcessResult,
+    )
+
+    class Executor:
+        def __init__(self, root, data_dir, **kwargs):
+            pass
+
+        async def prepare_shell(self, argv, cwd, **kwargs):
+            return argv
+
+        async def run(self, argv, cwd, sink, **kwargs):
+            content = (cwd / "guide.md").read_bytes()
+            await sink("stdout", content)
+            return ProcessResult(0, "completed", content, b"")
+
+    monkeypatch.setattr(validation, "WorkspaceExecutor", Executor)
+    monkeypatch.setattr(
+        validation, "shell_command", lambda request: ["test-runner", request.command]
+    )
     session = await configure(execution, tmp_path, max_repairs=0)
     report_calls = 0
     implementation_calls = 0
     recoveries = []
+    recovery_probe = False
 
     async def respond(payload):
-        nonlocal report_calls, implementation_calls
+        nonlocal report_calls, implementation_calls, recovery_probe
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(document_decision())
         if schema_name(payload) == "VerificationReport":
             report_calls += 1
             if recovered and report_calls > 3:
                 if report_calls == 4:
                     return tool_stream([("read_file", {"path": "guide.md"})])
-                return tool_stream([("VerificationReport", report(dependencies=["guide.md"]))])
+                return tool_stream(
+                    [("VerificationReport", document_report(dependencies=["guide.md"]))]
+                )
             return chat_stream().replace("Hello", "private malformed report")
         prompt = json.dumps(payload["messages"])
         if (
             "Recover a failed verification specialist" in prompt
             and "Continue the existing implementation as the main agent" in system_text(payload)
         ):
-            recoveries.append(payload)
+            if not recoveries:
+                recoveries.append(payload)
+            if recovered and not recovery_probe:
+                recovery_probe = True
+                return tool_stream(
+                    [("run_validation", {"command": "check", "input_paths": ["guide.md"]})]
+                )
             return chat_stream().replace("Hello", "Inspect retained evidence and narrow the check.")
         implementation_calls += 1
         if implementation_calls == 1:
@@ -225,13 +256,13 @@ async def test_report_retry_exhaustion_reaches_parent_even_without_code_repair_b
     assert len(recoveries) == 1, (run.status, run.phases, report_calls)
     assert "verification_report_invalid" in json.dumps(recoveries[0])
     assert "invocation_id" in json.dumps(recoveries[0])
-    assert report_calls == (5 if recovered else 6)
+    assert report_calls == (5 if recovered else 3)
     assert run.status == "succeeded"
     assert (tmp_path / "project" / "guide.md").read_text() == "Saved work."
     attempts = await ExecutionReads(execution[0].database).page(
         run.id, "attempts", limit=100, cursor=None, snapshot_cursor=None
     )
-    assert sum(item["kind"] == "tool" for item in attempts.items) == (2 if recovered else 1)
+    assert sum(item["kind"] == "tool" for item in attempts.items) == (3 if recovered else 1)
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     assert verify.details["reports"]["review"]["report"]["status"] == (
         "passed" if recovered else "blocked"

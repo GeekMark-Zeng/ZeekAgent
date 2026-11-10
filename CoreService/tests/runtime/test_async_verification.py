@@ -8,8 +8,9 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import decision, json_stream
-from tests.runtime.test_verification_graph import report
+from tests.runtime.test_intent_pipeline import document_decision as decision
+from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_verification_graph import document_report as report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.modules.storage.internal.persistence.blobs import content_digest
@@ -103,7 +104,7 @@ async def test_zeekagent_verifier_has_a_durable_identity_without_weakening_repor
     run = await start(execution, session)
     assert run.status == "succeeded"
     tasks = await AgentTaskRepository(execution[0].database, run.development_id).list()
-    assert len(tasks) == (2 if malformed else 1)
+    assert len(tasks) == 1
     assert all(task.managed_by == "verification" for task in tasks)
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     observed = verify.details["reports"]["review"]
@@ -111,7 +112,12 @@ async def test_zeekagent_verifier_has_a_durable_identity_without_weakening_repor
     assert observed["invocation_id"] in {task.invocation_id for task in tasks}
     assert len(
         [payload for payload in execution[3] if schema_name(payload) == "VerificationReport"]
-    ) == (6 if malformed else 2)
+    ) == (3 if malformed else 2)
+    if malformed:
+        assert tasks[0].status == "failed"
+        assert verify.details["verification_selection"]["checks"] == {
+            "review": "unchanged_recovery_evidence"
+        }
 
 
 @pytest.mark.parametrize("consultation", [False, True])

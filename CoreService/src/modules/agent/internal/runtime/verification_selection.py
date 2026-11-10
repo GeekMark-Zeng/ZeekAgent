@@ -20,6 +20,15 @@ def expanded_checks(
                 update={
                     "required": previous.required or candidate.required,
                     "requires_process": previous.requires_process or candidate.requires_process,
+                    "outcome_requirements": list(
+                        {
+                            item.id: item
+                            for item in [
+                                *candidate.outcome_requirements,
+                                *previous.outcome_requirements,
+                            ]
+                        }.values()
+                    ),
                     "coverage_requirements": list(
                         {
                             item.id: item

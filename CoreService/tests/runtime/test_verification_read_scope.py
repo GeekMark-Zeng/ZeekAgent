@@ -8,8 +8,9 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import decision, json_stream
-from tests.runtime.test_verification_graph import report
+from tests.runtime.test_intent_pipeline import document_decision as decision
+from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_verification_graph import document_report as report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.modules.contracts.api.blob_identity import content_digest
 from zeekagent.modules.storage.api.agent_task_repository import AgentTaskRepository

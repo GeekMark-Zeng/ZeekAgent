@@ -1,6 +1,7 @@
 """User outcomes survive handoffs and require evidence for the actual interaction path."""
 
 from copy import deepcopy
+from types import SimpleNamespace
 
 import pytest
 
@@ -9,6 +10,7 @@ from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
     coverage_checks,
     enforce_behavior_coverage,
 )
+from zeekagent.modules.agent.internal.runtime.verification_selection import expanded_checks
 
 
 def contract(kind="navigation", viewports=None, *, persistent=False):
@@ -100,6 +102,16 @@ def test_each_requested_viewport_has_a_stable_separate_outcome():
     assert len(first.outcome_requirements) == 2
     assert {r.id for r in first.outcome_requirements} == {r.id for r in second.outcome_requirements}
     assert len({r.id for r in first.outcome_requirements}) == 2
+
+
+def test_reselecting_project_checks_preserves_frozen_user_outcomes():
+    check = contract(viewports=["desktop", "narrow"])
+    backend = SimpleNamespace(
+        checks_for=lambda paths: [check.model_copy(update={"outcome_requirements": []})]
+    )
+    assert expanded_checks(backend, [check.model_dump(mode="json")], ["index.html"]) == [
+        check.model_dump(mode="json")
+    ]
 
 
 @pytest.mark.parametrize(

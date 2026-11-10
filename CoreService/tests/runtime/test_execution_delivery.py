@@ -6,8 +6,8 @@ import pytest
 
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import decision, json_stream
-from tests.runtime.test_verification_graph import report
+from tests.runtime.test_intent_pipeline import decision, document_decision, json_stream
+from tests.runtime.test_verification_graph import document_report, report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from tests.runtime.test_workflow_delivery import reply, text_history, transport
 from zeekagent.modules.agent.internal.application.delivery_line_stats import enrich_run
@@ -29,12 +29,12 @@ async def test_delivery_receipt_identifies_the_saved_answer_and_net_file_changes
     async def respond(payload):
         nonlocal calls
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(document_decision())
         calls += 1
         if schema_name(payload) == "VerificationReport":
             if not any(message["role"] == "tool" for message in payload["messages"]):
                 return tool_stream([("read_file", {"path": "guide.md"})])
-            return json_stream(report(dependencies=["guide.md"]))
+            return json_stream(document_report(dependencies=["guide.md"]))
         if calls == 1:
             return tool_stream([("write_file", {"path": "guide.md", "content": "First draft."})])
         if calls == 2:

@@ -10,9 +10,9 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_intent_pipeline import decision, document_decision, json_stream
 from tests.runtime.test_verification_delta import trees
-from tests.runtime.test_verification_graph import report
+from tests.runtime.test_verification_graph import document_report, report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.modules.agent.internal.runtime.verification_delta import review_context
 from zeekagent.modules.storage.internal.application.history import HistoryService
@@ -104,7 +104,7 @@ async def test_followup_indexes_only_complete_observed_byte_matched_sources(exec
     async def respond(payload):
         nonlocal implemented, repaired, review_calls
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(document_decision())
         if schema_name(payload) == "VerificationReport":
             review_calls += 1
             if review_calls == 1:
@@ -117,7 +117,9 @@ async def test_followup_indexes_only_complete_observed_byte_matched_sources(exec
                         ("read_file", {"path": "partial.md", "max_lines": 1}),
                     ]
                 )
-            value = report("failed" if review_calls == 2 else "passed")
+            value = document_report(
+                "failed" if review_calls == 2 else "passed", dependencies=["guide.md"]
+            )
             value["findings"] = ["The guard needs repair."] if review_calls == 2 else []
             return json_stream(value)
         if not implemented:
@@ -180,7 +182,7 @@ async def test_followup_combines_observed_pages_but_rejects_gaps(execution, tmp_
     async def respond(payload):
         nonlocal calls, implemented, repaired
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(document_decision())
         if schema_name(payload) == "VerificationReport":
             calls += 1
             if calls <= 2:
@@ -208,7 +210,9 @@ async def test_followup_combines_observed_pages_but_rejects_gaps(execution, tmp_
                     .replace("call_0", f"paged_{calls}")
                     .replace("call_1", f"gap_{calls}")
                 )
-            result = report("failed" if calls == 3 else "passed")
+            result = document_report(
+                "failed" if calls == 3 else "passed", dependencies=["guard.md"]
+            )
             result["findings"] = ["The guard needs repair."] if calls == 3 else []
             return json_stream(result)
         if not implemented:

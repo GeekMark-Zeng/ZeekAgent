@@ -11,7 +11,6 @@ from tests.runtime.test_assertion_citation_repair import original_report
 from tests.runtime.test_report_receipt_correction import available, request
 from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
-    VerificationReportFailure,
 )
 
 
@@ -66,11 +65,31 @@ async def test_index_completion_cannot_expand_a_declared_item_scope(defect):
     item.pop("process_ids")
     if defect == "explicit_empty":
         item["process_ids"] = []
+    original = copy.deepcopy(value)
+    calls = 0
 
     async def handle(actual):
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            assert [tool["function"]["name"] for tool in actual.tools] == ["AssertionCitationPatch"]
         return ModelResponse(
             result=[AIMessage(content=json.dumps(value))], structured_response=value
         )
 
-    with pytest.raises(VerificationReportFailure):
-        await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(request(), handle)
+    result = await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(
+        request(), handle
+    )
+    report = result.structured_response
+    assert report["status"] == "blocked"
+    assert report["process_ids"] == value["process_ids"]
+    assert report["findings"] == value["findings"]
+    assert report.get("user_answer") is None
+    retained = report["acceptance_items"][0]
+    assert retained["status"] == "blocked"
+    assert retained["requirement"] == item["requirement"]
+    assert retained["dependency_paths"] == item["dependency_paths"]
+    assert retained["process_ids"] == []
+    assert "scenario" not in retained
+    assert value == original
+    assert calls == 3

@@ -10,10 +10,10 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_intent_pipeline import decision, document_decision, json_stream
 from tests.runtime.test_replays import create_replay, replay_service
 from tests.runtime.test_run_continuation import continuation
-from tests.runtime.test_verification_graph import report
+from tests.runtime.test_verification_graph import document_report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
 from zeekagent.modules.storage.internal.application.contexts import ContextService
@@ -65,7 +65,7 @@ async def test_implementation_cannot_publish_delivery_before_independent_verific
     async def respond(payload):
         nonlocal calls
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(document_decision())
         calls += 1
         if calls == 1:
             return tool_stream([("write_file", {"path": "guide.md", "content": "New guide."})])
@@ -75,7 +75,7 @@ async def test_implementation_cannot_publish_delivery_before_independent_verific
             visible_during_verification.extend(await text_history(execution, session))
             if not any(message["role"] == "tool" for message in payload["messages"]):
                 return tool_stream([("read_file", {"path": "guide.md"})])
-            return json_stream(report(dependencies=["guide.md"]))
+            return json_stream(document_report(dependencies=["guide.md"]))
         return reply("The delivery is verified; the guide is ready.")
 
     transport(execution, respond)
@@ -130,12 +130,12 @@ async def test_main_and_final_calls_receive_their_actual_workflow_stage(executio
     async def respond(payload):
         nonlocal calls
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(document_decision())
         calls += 1
         if schema_name(payload) == "VerificationReport":
             if not any(message["role"] == "tool" for message in payload["messages"]):
                 return tool_stream([("read_file", {"path": "guide.md"})])
-            return json_stream(report(dependencies=["guide.md"]))
+            return json_stream(document_report(dependencies=["guide.md"]))
         stage = workflow_view(payload)
         if calls == 1:
             assert stage["stage"] == "implementation"
@@ -271,7 +271,7 @@ async def test_explicit_replay_at_delivery_rechecks_without_repeating_the_source
     async def respond(payload):
         nonlocal calls, writes
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(document_decision())
         calls += 1
         if calls == 1:
             writes += 1
@@ -285,7 +285,7 @@ async def test_explicit_replay_at_delivery_rechecks_without_repeating_the_source
                         ("read_file", {"path": "neighbor.txt"}),
                     ]
                 )
-            return json_stream(report(dependencies=["guide.md"]))
+            return json_stream(document_report(dependencies=["guide.md"]))
         return reply("The current guide and its recorded evidence are ready.")
 
     transport(execution, respond)

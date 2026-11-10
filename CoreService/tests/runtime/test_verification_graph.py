@@ -19,6 +19,21 @@ def report(status="passed", dependencies=None):
     ).model_dump(mode="json")
 
 
+def document_report(status="passed", dependencies=None):
+    value = report(status, dependencies)
+    value["acceptance_items"] = [
+        {
+            "requirement": "Review the requested document.",
+            "status": status,
+            "evidence_kind": "inspection",
+            "evidence": "The requested document was inspected against its stated instructions.",
+            "dependency_paths": value["dependency_paths"],
+            "process_ids": [],
+        }
+    ]
+    return value
+
+
 class Backend:
     max_repairs = 3
 

@@ -85,6 +85,7 @@ async def test_rejected_success_evidence_returns_receipts_for_bounded_parent_rec
         ),
         observer=SimpleNamespace(parent_attempt_id="parent-attempt"),
         journal=driver.journal,
+        mutations=None,
     )
     claimed = VerificationReport.model_validate({**report(), "process_ids": ["failed-harness"]})
     receipts = [{"process_id": "failed-harness", "exit_code": 1, "status": "exited"}]

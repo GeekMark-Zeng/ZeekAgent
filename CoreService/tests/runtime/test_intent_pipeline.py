@@ -41,6 +41,14 @@ def decision(intent="code_change", complexity="simple"):
     }
 
 
+def document_decision():
+    value = decision()
+    value["acceptance_outcomes"][0].update(
+        requirement="Review the requested document.", kind="documentation"
+    )
+    return value
+
+
 def json_stream(value):
     base = {
         "id": "intent-response",
