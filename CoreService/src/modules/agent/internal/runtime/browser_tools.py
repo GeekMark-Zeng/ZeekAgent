@@ -17,6 +17,9 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.modules.agent.internal.runtime.browser_assertion_references import (
+    browser_assertion_references,
+)
 from zeekagent.modules.agent.internal.runtime.validation_tools import (
     ValidationInput,
     ValidationTools,
@@ -38,6 +41,10 @@ if TYPE_CHECKING:
 
 BROWSER_DESCRIPTION = (
     "Inspect or verify a local page with Playwright SDK in a fresh read-only snapshot. "
+    "Receipts include assertion_references for actually observed checks. Copy a matching "
+    "reference object into scenario.assertions; browser_step indexes the submitted calls, "
+    "not the output steps list, which also contains automatic navigation. Requirement and "
+    "status describe the check and are not fields of the reference object. "
     "Paired Electron Chromium is the default renderer; engine='webkit' selects WebKit explicitly. "
     "External network, live workspace and host access are denied; no host fallback "
     "or installation. Use workspace-relative entry_path='game/index.html'. Prefer exact "
@@ -261,6 +268,7 @@ class BrowserValidation(ValidationTools):
             "digest": content_digest(scenario.model_dump(mode="json")),
         }
         result["scenario_call_count"] = len(scenario.calls)
+        result["assertion_references"] = []
         artifact_id = result.get("stdout_artifact_id")
         if isinstance(artifact_id, str):
             _, data = await self.service.artifacts.content(artifact_id)
@@ -271,6 +279,9 @@ class BrowserValidation(ValidationTools):
                     "error": "The browser SDK output is incomplete; inspect the process receipt."
                 }
             result["browser"] = project_browser_report(report)
+            result["assertion_references"] = browser_assertion_references(
+                str(result["process_id"]), scenario.model_dump(mode="json"), report
+            )
             steps = report.get("steps", [])
             if (
                 isinstance(steps, list)
@@ -372,6 +383,7 @@ async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]
                         "stderr_artifact_id",
                         "scenario_reference",
                         "scenario_call_count",
+                        "assertion_references",
                         "failed_call_index",
                     )
                 },

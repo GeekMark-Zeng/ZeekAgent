@@ -10,6 +10,8 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from zeekagent.modules.agent.internal.runtime import browser_tools
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 from zeekagent.modules.capabilities.processes.api.native_process import ProcessResult
 
 
@@ -17,8 +19,11 @@ async def test_browser_revision_runs_all_steps_once_and_keeps_the_failed_receipt
     execution, tmp_path, monkeypatch
 ):
     runs, driver, *_ = execution
+    driver.settings.working_copies.include = ["file.txt"]
     session = await workspace_session(execution, tmp_path / "project")
     executed = []
+    receipts = []
+    owners = []
     calls = 0
     reference = None
 
@@ -57,6 +62,7 @@ async def test_browser_revision_runs_all_steps_once_and_keeps_the_failed_receipt
     original = browser_tools.BrowserValidation.execute
 
     async def replay(self, *args, **kwargs):
+        owners.append(self.tools)
         result = await original(self, *args, **kwargs)
         assert await original(self, *args, **kwargs) == result
         return result
@@ -101,6 +107,7 @@ async def test_browser_revision_runs_all_steps_once_and_keeps_the_failed_receipt
             assert result["exit_code"] == 1
             assert result["failed_call_index"] == 1
             assert result["scenario_call_count"] == 2
+            receipts.append(result)
             reference = result["scenario_reference"]
             return tool_stream(
                 [
@@ -126,12 +133,29 @@ async def test_browser_revision_runs_all_steps_once_and_keeps_the_failed_receipt
                     )
                 ]
             )
+        result = json.loads(
+            next(
+                item["content"]
+                for item in reversed(payload["messages"])
+                if item["role"] == "tool"
+            )
+        )
+        receipts.append(result)
         return chat_stream()
 
     transport(execution, respond)
     run = await accept(runs, session)
     await driver.execute(await runs.claim("browser-revision"))
     assert (await runs.get(run.id)).status == "succeeded"
+    assert len(receipts) == 2
+    for receipt, status in zip(receipts, ["error", "success"], strict=True):
+        assert receipt["assertion_references"] == [
+            {
+                "reference": {"process_id": receipt["process_id"], "browser_step": 1},
+                "requirement": "The requested title is visible",
+                "status": status,
+            }
+        ]
     assert len(executed) == 2
     assert len(executed[0]["calls"]) == len(executed[1]["calls"]) == 2
     assert executed[0]["calls"][0] == executed[1]["calls"][0]
@@ -141,3 +165,11 @@ async def test_browser_revision_runs_all_steps_once_and_keeps_the_failed_receipt
     revised = next(item for item in operations if item["result"]["exit_code"] == 0)
     assert revised["normalized_action"]["browser_revision"]["process_id"] == reference["process_id"]
     assert revised["normalized_action"]["browser_revision"]["digest"] == reference["digest"]
+    parent = owners[-1]
+    snapshot = await PipelineSnapshots(parent).capture()
+    offered = await reusable_processes(parent, snapshot)
+    assert set(offered) == {receipts[-1]["process_id"]}
+    assert offered[receipts[-1]["process_id"]]["assertion_references"] == (
+        receipts[-1]["assertion_references"]
+    )
+    assert len(executed) == 2
