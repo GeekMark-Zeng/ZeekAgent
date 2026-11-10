@@ -1,0 +1,92 @@
+{
+  "run_id": "run_277fb2b501eb482d9a3f6cfc6b537df5",
+  "run_status": "succeeded",
+  "development_id": "development_5354eeee0faa432d9aba67cdbf4a4301",
+  "development_status": "paused",
+  "reports": {
+    "acceptance": {
+      "status": "blocked",
+      "summary": "Work is saved, but the VerificationReport format remained invalid after two formatting retries. Its outcome is unverified.\nMissing behavior coverage: External input preserves numeric and other primitive types. Exercise wrong types and boundary values: Required behavior coverage was not supplied. Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identif: Required behavior coverage was not supplied. Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling re: Required behavior coverage was not supplied. Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Required behavior coverage was not supplied. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Required behavior coverage was not supplied. Independently derive a high-risk combination from the public requirements and data contract before r: Required behavior coverage was not supplied.",
+      "items": [
+        {
+          "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+          "criterion_id": "criterion:dcb24bcc9395e3e90dc6eed03084de3a132c9e9e2d8d7dceff5e477d68532b9c",
+          "coverage_id": "input_types",
+          "status": "blocked",
+          "process_ids": []
+        },
+        {
+          "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record. If the scope has no entity identities, cite the inspected source proving inapplicability.",
+          "criterion_id": "criterion:5e88334ee8f1ec3c5bf15536e8f54a5634c1b7f31c5422e4ca88b62afbc65c77",
+          "coverage_id": "entity_identity",
+          "status": "blocked",
+          "process_ids": []
+        },
+        {
+          "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action. If there are no related records, cite inspected source proving it.",
+          "criterion_id": "criterion:68fa115b74da4b149eb08c15c335003957ad4d8c9223e326388202bc7bd875db",
+          "coverage_id": "relationship_integrity",
+          "status": "blocked",
+          "process_ids": []
+        },
+        {
+          "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable. Rejecting invalid or excessive input does not establish that valid remaining operations work.",
+          "criterion_id": "criterion:91a27b43fe0fd7fdd1c97f44ca2db3637d0ec6a99895f5267d091992f3ad07b5",
+          "coverage_id": "accepted_transition",
+          "status": "blocked",
+          "process_ids": []
+        },
+        {
+          "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+          "criterion_id": "criterion:ad230a7e0989ecf0ee35fae8e275eb5074dab48dc973eda267861b0f826bca0c",
+          "coverage_id": "failure_recovery",
+          "status": "blocked",
+          "process_ids": []
+        },
+        {
+          "requirement": "Independently derive a high-risk combination from the public requirements and data contract before reading implementation test expectations. Compose accepted boundary data with a dependent action, repetition/order change or recovery; calculate the oracle independently. Cover a different case from the nominal checks. Reuse current execution if it actually covers this combination; do not merely relabel the same assertion.",
+          "criterion_id": "criterion:6f06ecf9b993a9533c7d34407f313221cb42437537f736dc0e796977aac93088",
+          "coverage_id": "independent_composition",
+          "status": "blocked",
+          "process_ids": []
+        },
+        {
+          "requirement": "\u5728\u5f53\u524d\u76ee\u5f55\u505a\u4e00\u4e2a\u79bb\u7ebf\u53ef\u7528\u7684\u5c0f\u5e97\u8fdb\u9500\u5b58\u7f51\u9875\uff0c\u652f\u6301\u5546\u54c1\u7ba1\u7406\u3001\u9500\u552e\u8ba2\u5355\u4e0e\u9000\u8d27\u3001\u5e93\u5b58\u8054\u52a8\u3001\u641c\u7d22\u7b5b\u9009\u3001\u7edf\u8ba1\u3001JSON \u5bfc\u5165\u5bfc\u51fa\u548c\u672c\u5730\u4fdd\u5b58\u3002\u7535\u8111\u548c\u624b\u673a\u90fd\u8981\u597d\u7528\uff0c\u754c\u9762\u7cbe\u81f4\uff0c\u6570\u636e\u53ef\u9760\uff0c\u5e76\u9644\u4e0a\u542f\u52a8\u8bf4\u660e\u548c\u53ef\u590d\u8dd1\u6d4b\u8bd5\u3002",
+          "criterion_id": "criterion:7935a4b8649b41335653de76f04d8cbf61d7669954ed677c936987e08f4c66c9",
+          "coverage_id": null,
+          "status": "passed",
+          "process_ids": [
+            "process_dda726e5397f445fb637d66c883f9ef8",
+            "process_bfd941c868084742bd91f8f429ecb6a4",
+            "process_3440aa78b9334d67b446c508b70b9a53",
+            "process_a02866087f474e28b83ed6f665591491",
+            "process_5b821e51f1fb4434b3432abd1c440bfc",
+            "process_b9cbeb57e5ba4de6add40893e0752d74"
+          ]
+        }
+      ]
+    }
+  },
+  "route": {
+    "executor": "configured",
+    "reasons": [
+      "project_checks"
+    ],
+    "snapshot_digest": "sha256:2d8213f64f06b5560e73087ae148aa83be59eb45466e54e6c8253ad6ef8ab56d"
+  },
+  "reviews": [
+    {
+      "id": "agent_task_5d5f728d0a5e4c5cb934e38d44e0f6a3",
+      "status": "succeeded",
+      "summary": "\u72ec\u7acb\u590d\u6838\u901a\u8fc7\u3002\u590d\u7528\u4e86\u5df2\u63d0\u4f9b\u7684\u6709\u6548\u56de\u5f52\u6d4b\u8bd5\u4e0e\u6d4f\u89c8\u5668\u6536\u636e\uff0c\u5e76\u8865\u9f50\u4e86\u771f\u5b9e\u6587\u4ef6\u5bfc\u5165\u7684\u9519\u8bef primitive\u3001\u91cd\u590d\u5b9e\u4f53 ID\u3001\u5d4c\u5957\u91cd\u590d\u5f15\u7528\u3001\u63a5\u53d7\u7684\u8fb9\u754c\u8f93\u5165\u7ecf\u9000\u8d27/\u9500\u552e\u540e\u7684\u51c0\u989d\u5e93\u5b58\u53ca\u91cd\u8f7d\uff0c\u4ee5\u53ca\u5b9e\u9645 file:// \u5b58\u50a8\u68c0\u67e5\u3002\u6d4b\u8bd5\u6536\u636e process_dda726e5397f445fb637d66c883f9ef8 \u8fd0\u884c tests/app.test.cjs\uff1a7 \u9879\u901a\u8fc7\uff1bprocess_bfd941c868084742bd91f8f429ecb6a4 \u7684 node --check \u901a\u8fc7\u3002\u6d4f\u89c8\u5668\u8986\u76d6\u4e86\u6838\u5fc3\u9500\u552e/\u9000\u8d27\u3001\u641c\u7d22\u4e0e\u7edf\u8ba1\u3001\u5907\u4efd\u5bfc\u5165\u5bfc\u51fa\u3001\u635f\u574f\u6570\u636e\u4fdd\u62a4\u3001\u5199\u5165\u5931\u8d25\u4e0e\u540e\u7eed\u53d8\u66f4\u91cd\u8f7d\u3001SKU \u521b\u5efa/\u66f4\u65b0\u51b2\u7a81\u3001\u8fb9\u754c\u7ec4\u5408\u3001file:// \u6301\u4e45\u5316\u3002\u624b\u673a\u5b9e\u673a\u622a\u56fe artifact_acf1dd7d0fec4f1b81d3eedc661895ad \u663e\u793a\u6574\u4f53\u5c42\u7ea7\u6e05\u695a\uff0c\u5546\u54c1\u8868\u683c\u5728\u7a84\u5c4f\u5185\u6eda\u52a8\u663e\u793a\u4f59\u4e0b\u5217\uff1b\u5bf9\u5e94\u89c6\u53e3\u6d4b\u91cf\u65e0\u9875\u9762\u7ea7\u6a2a\u5411\u6ea2\u51fa\u3002\u771f\u5b9e\u624b\u673a\u53ca\u5176\u4ed6\u6d4f\u89c8\u5668\u5dee\u5f02\u672a\u5728\u56fa\u5b9a\u5feb\u7167\u73af\u5883\u4e2d\u9a8c\u8bc1\u3002\u6700\u521d\u51e0\u6b21\u6d4f\u89c8\u5668\u63a2\u9488\u56e0\u6d4b\u8bd5\u524d\u7f6e\u6761\u4ef6\u9519\u8bef\u4e2d\u65ad\uff08\u8ba2\u5355\u89c6\u56fe\u5c1a\u672a\u6253\u5f00\u3001\u9884\u671f\u8b66\u544a\u6587\u6848\u9519\u8bef\u3001\u5173\u95ed\u6309\u94ae\u9009\u62e9\u5668\u4e0d\u552f\u4e00\uff09\uff1b\u5df2\u4fee\u6b63\u5e76\u91cd\u65b0\u6267\u884c\u6210\u529f\u573a\u666f\uff0c\u76f8\u5173\u5931\u8d25\u4e0d\u4f5c\u4e3a\u4ea7\u54c1\u7f3a\u9677\u6216\u901a\u8fc7\u8bc1\u636e\u3002",
+      "report_status": "passed"
+    },
+    {
+      "id": "agent_task_b2d5215607964e93823760adfa54730a",
+      "status": "failed",
+      "summary": "Work is saved, but the VerificationReport format remained invalid after two formatting retries. Its outcome is unverified.",
+      "report_status": null
+    }
+  ],
+  "user_message_count": 1
+}

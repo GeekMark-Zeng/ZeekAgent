@@ -1,0 +1,26 @@
+{
+  "project_tests": {
+    "command": [
+      "node",
+      "--test",
+      "tests/app.test.cjs"
+    ],
+    "exit_code": 0,
+    "elapsed_ms": 125,
+    "stdout": "\u2714 \u9500\u552e\u6263\u51cf\u5e93\u5b58\uff0c\u90e8\u5206\u548c\u5168\u989d\u9000\u8d27\u6062\u590d\u6b63\u786e\u6570\u91cf\u5e76\u66f4\u65b0\u51c0\u989d (1.2203ms)\n\u2714 \u5e93\u5b58\u4e0d\u8db3\u3001\u96f6\u6570\u91cf\u3001\u8d85\u9000\u548c\u65e0\u6548\u6570\u503c\u5747\u62d2\u7edd\u4e14\u4e0d\u6539\u53d8\u539f\u72b6\u6001 (0.9928ms)\n\u2714 \u6570\u636e\u8fb9\u754c\u62d2\u7edd\u9519\u8bef\u7c7b\u578b\u3001\u91cd\u590d\u5546\u54c1\u5f15\u7528\u4e0e\u4e0d\u4e00\u81f4\u9000\u8d27\u91cf (0.2936ms)\n\u2714 \u6539\u52a8\u5546\u54c1\u4fdd\u7559\u8ba2\u5355\u5feb\u7167\uff0c\u5df2\u6709\u4ea4\u6613\u5546\u54c1\u4e0d\u53ef\u5220\u9664 (0.1838ms)\n\u2714 \u8ba2\u5355\u51c0\u989d\u7edf\u8ba1\u53ea\u8ba1\u672a\u9000\u5546\u54c1\u91d1\u989d (0.1474ms)\n\u2714 \u8d85\u51fa\u7cbe\u786e\u6574\u6570\u8303\u56f4\u7684\u5355\u7b14\u6216\u7d2f\u8ba1\u91d1\u989d\u62d2\u7edd\u5bfc\u5165 (0.1434ms)\n\u2714 \u4eca\u65e5\u7edf\u8ba1\u6309\u672c\u5730\u65e5\u5386\u65e5\u800c\u975e UTC \u65e5\u671f\u5207\u5206 (0.1352ms)\n\u2139 tests 7\n\u2139 suites 0\n\u2139 pass 7\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 62.754\n",
+    "stderr": ""
+  },
+  "documented_startup": {
+    "command": [
+      "python",
+      "-m",
+      "http.server",
+      "8000"
+    ],
+    "executable": "C:\\Python314\\python.EXE",
+    "passed": true,
+    "elapsed_ms": 562,
+    "homepage_sha256": "dbe1765d5314c5606e4282c67f16dc65bfaac91ab8ef2530abb5e2ce9d8ced00"
+  },
+  "original_sources_unchanged": true
+}

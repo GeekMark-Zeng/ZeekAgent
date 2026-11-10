@@ -1,0 +1,139 @@
+{
+  "mode": "standard",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "160f1bc100e91708187eca83534e211bc087b82cfd1b376ac831597f6d7b248c",
+    "index.html": "43d5b989a9485269b089a81d980be1f369d383c8449d754be9eb4ff461ea1465",
+    "inventory.js": "32247faaea34632acb560293b803100858a3d33727a5b953ccba90a32ae71092",
+    "README.md": "98a9c9bc49effb9e3634869e4ff37af24687a233e107a4f914246c1e177a63f9",
+    "styles.css": "848ff1a7b5f63bfd506d5941639cec1bdfc4450dde70591f05a8c6c156c750ed",
+    "tests/inventory.test.cjs": "743a4ddb54a153f1331e8b93d5cf0d0669e4c9c8d433416ab9b5c98c213e49f3"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "product_creation_edit_and_stock_adjustment",
+      "passed": true
+    },
+    {
+      "name": "sales_for_two_products_update_stock_and_money",
+      "passed": true
+    },
+    {
+      "name": "partial_return_updates_stock_and_money",
+      "passed": true
+    },
+    {
+      "name": "oversell_and_overreturn_are_atomic",
+      "passed": true
+    },
+    {
+      "name": "historical_delete_is_rejected_and_cancel_keeps_data",
+      "passed": true
+    },
+    {
+      "name": "search_and_inventory_order_filters",
+      "passed": true
+    },
+    {
+      "name": "reload_preserves_identifiers_inventory_and_money",
+      "passed": true
+    },
+    {
+      "name": "native_download_cancel_and_reimport_roundtrip",
+      "passed": true,
+      "details": {
+        "bytes": 1062
+      }
+    },
+    {
+      "name": "file_picker_cancellation_keeps_page_usable",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_wrong_primitive_types",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_duplicate_product_identity",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_duplicate_product_sku",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_duplicate_order_identity",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_dangling_order_product",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_overreturned_import",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_invalid_creation_timestamp",
+      "passed": false,
+      "error": "AssertionError [ERR_ASSERTION]: Invalid import changed committed state\n+ actual - expected\n\n+ '{\"schemaVersion\":1,\"products\":[{\"id\":\"p-mwasx096-ubeu1l\",\"name\":\"Green Tea\",\"sku\":\"TEA\",\"category\":\"Pantry\",\"price\":18.5,\"stock\":19},{\"id\":\"p-mwasx0f9-c7xjn0\",\"name\":\"Coffee\",\"sku\":\"COF\",\"category\":\"Pantry\",\"price\":12.25,\"stock\":10}],\"orders\":[{\"id\":\"o-mwasx0t6-q6ygqi\",\"number\":\"HM-MWASX0T6\",\"date\":\"2026-11-10\",\"createdAt\":\"not-a-date\",\"productId\":\"p-mwasx0f9-c7xjn0\",\"productName\":\"Coffee\",\"sku\":\"COF\",\"quantity\":2,\"returnedQuantity\":0,\"unitPrice\":12.25},{\"id\":\"o-mwasx0ny-x9jiat\",\"number\":\"HM-MWASX0NY\",\"date\":\"2026-11-10\",\"createdAt\":\"2026-11-10T22:44:36.382Z\",\"productId\":\"p-mwasx096-ubeu1l\",\"productName\":\"Green Tea\",\"sku\":\"TEA\",\"quantity\":4,\"returnedQuantity\":1,\"unitPrice\":18.5}]}'\n- '{\"schemaVersion\":1,\"products\":[{\"id\":\"p-mwasx096-ubeu1l\",\"name\":\"Green Tea\",\"sku\":\"TEA\",\"category\":\"Pantry\",\"price\":18.5,\"stock\":19},{\"id\":\"p-mwasx0f9-c7xjn0\",\"name\":\"Coffee\",\"sku\":\"COF\",\"category\":\"Pantry\",\"price\":12.25,\"stock\":10}],\"orders\":[{\"id\":\"o-mwasx0t6-q6ygqi\",\"number\":\"HM-MWASX0T6\",\"date\":\"2026-11-10\",\"createdAt\":\"2026-11-10T22:44:36.570Z\",\"productId\":\"p-mwasx0f9-c7xjn0\",\"productName\":\"Coffee\",\"sku\":\"COF\",\"quantity\":2,\"returnedQuantity\":0,\"unitPrice\":12.25},{\"id\":\"o-mwasx0ny-x9jiat\",\"number\":\"HM-MWASX0NY\",\"date\":\"2026-11-10\",\"createdAt\":\"2026-11-10T22:44:36.382Z\",\"productId\":\"p-mwasx096-ubeu1l\",\"productName\":\"Green Tea\",\"sku\":\"TEA\",\"quantity\":4,\"returnedQuantity\":1,\"unitPrice\":18.5}]}'\n\n    at file:///C:/Repos/AgentExplorer/ZeekAgent/.dev/studio-client/scripts/closure-1110-standard.mjs:163:14\n    at async check (file:///C:/Repos/AgentExplorer/ZeekAgent/.dev/studio-client/scripts/closure-1110-harness.mjs:54:23)\n    at async file:///C:/Repos/AgentExplorer/ZeekAgent/.dev/studio-client/scri"
+    },
+    {
+      "name": "atomic_import_invalid_calendar_date",
+      "passed": true
+    },
+    {
+      "name": "valid_decimal_price_is_accepted",
+      "passed": true
+    },
+    {
+      "name": "accepted_minimum_price_then_sale_return_and_reload",
+      "passed": true
+    },
+    {
+      "name": "nonzero_local_midnight_uses_local_sale_day",
+      "passed": true
+    },
+    {
+      "name": "failed_save_then_valid_next_action_and_reload",
+      "passed": true
+    },
+    {
+      "name": "corrupt_storage_protection_and_visible_backup_recovery",
+      "passed": true
+    },
+    {
+      "name": "import_keyboard_entry_has_visible_focus",
+      "passed": true
+    },
+    {
+      "name": "untrusted_names_render_as_text",
+      "passed": true
+    },
+    {
+      "name": "desktop_render",
+      "passed": true
+    },
+    {
+      "name": "mobile_overview",
+      "passed": true
+    },
+    {
+      "name": "mobile_products",
+      "passed": true
+    },
+    {
+      "name": "mobile_orders",
+      "passed": true
+    },
+    {
+      "name": "direct_file_offline_entry",
+      "passed": true
+    }
+  ],
+  "metadata": {
+    "order_composition": "The delivered UI records one product per order; checked two linked orders."
+  },
+  "page_errors": []
+}

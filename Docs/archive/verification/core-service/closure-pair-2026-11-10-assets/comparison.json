@@ -1,0 +1,60 @@
+{
+  "frozen_build": "78327b2",
+  "rows": {
+    "standard": {
+      "run_id": "run_6c2f95bfd56843808d6f489c9f136274",
+      "session_id": "session_b9474f3074a54ba891514448b69b99cc",
+      "active_ms": 1853250,
+      "net_estimate_ms": 863249,
+      "input_tokens": 4126764,
+      "output_tokens": 113898,
+      "title_tokens": 369,
+      "total_tokens": 4241031,
+      "tools": {
+        "succeeded": 83,
+        "failed": 17,
+        "cancelled": 1
+      },
+      "quality": {
+        "passed": 28,
+        "total": 29,
+        "failed": [
+          "atomic_import_invalid_creation_timestamp"
+        ]
+      },
+      "source_hashes_unchanged": true,
+      "page_errors": [],
+      "steer_inputs": 0
+    },
+    "goal": {
+      "run_id": "run_277fb2b501eb482d9a3f6cfc6b537df5",
+      "session_id": "session_e5a6e47efce44bdc85c0fc3a51e557d5",
+      "active_ms": 1567891,
+      "net_estimate_ms": 715198,
+      "input_tokens": 5194600,
+      "output_tokens": 98953,
+      "title_tokens": 378,
+      "total_tokens": 5293931,
+      "tools": {
+        "succeeded": 85,
+        "failed": 17
+      },
+      "quality": {
+        "passed": 28,
+        "total": 30,
+        "failed": [
+          "atomic_import_invalid_calendar_date",
+          "mobile_products"
+        ]
+      },
+      "source_hashes_unchanged": true,
+      "page_errors": [],
+      "steer_inputs": 0
+    }
+  },
+  "supplemental_goal_findings": [
+    "Visible stock editing is ignored; see goal/quality-stock.json."
+  ],
+  "total_pair_tokens": 9534962,
+  "raw_api_bodies_saved": false
+}

@@ -1,0 +1,24 @@
+{
+  "mode": "goal",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "f3aa10c5cae1606fbdf202096d450ff56fb2f76b3af368dbb3605d7f1ec0b7e2",
+    "index.html": "dbe1765d5314c5606e4282c67f16dc65bfaac91ab8ef2530abb5e2ce9d8ced00",
+    "README.md": "875e1cd18e77e182c44566bd871ca67fc3ea90973c94f097be8c1cb4ab645443",
+    "styles.css": "a41ebb9eb73bec9dcd6b0f0b233c941fc37af81fe00996b22ea81ecf9b408f44",
+    "tests/app.test.cjs": "1016f97acfc5627df1c10d378153c29836c5e20299d2abe19abbdf1a1a07254b"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "visible_edit_stock_control_must_save_or_be_disabled",
+      "passed": false,
+      "error": "AssertionError [ERR_ASSERTION]: Visible editable stock was silently ignored\n\n5 !== 9\n\n    at file:///C:/Repos/AgentExplorer/ZeekAgent/.dev/studio-client/scripts/closure-1110-goal-stock.mjs:22:12\n    at async Object.check (file:///C:/Repos/AgentExplorer/ZeekAgent/.dev/studio-client/scripts/closure-1110-harness.mjs:54:23)\n    at async file:///C:/Repos/AgentExplorer/ZeekAgent/.dev/studio-client/scripts/closure-1110-goal-stock.mjs:6:3"
+    }
+  ],
+  "metadata": {
+    "visible_stock_input": 9,
+    "persisted_stock": 5
+  },
+  "page_errors": []
+}

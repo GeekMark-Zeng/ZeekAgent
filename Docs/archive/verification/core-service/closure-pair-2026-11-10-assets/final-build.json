@@ -1,0 +1,36 @@
+{
+  "runtime": {
+    "python": "3.12.14",
+    "target": "x86_64-pc-windows-msvc",
+    "sourceHash": "20b041c1d4a69caffff0805c31d92586940487cf4c97d553e47d7cfdd0b4d272",
+    "coreWheel": "zeekagent_core-0.1.0rc2-py3-none-any.whl"
+  },
+  "real_http_json_evidence": [
+    {
+      "declared_type": "application/json",
+      "retained_json": true,
+      "original_bytes_and_digest": true,
+      "range_read": true
+    },
+    {
+      "declared_type": "Application/JSON; charset=utf-8",
+      "retained_json": true,
+      "original_bytes_and_digest": true,
+      "range_read": true
+    }
+  ],
+  "binary_not_text": true,
+  "isolated_service_stopped": true,
+  "temporary_data_removed": true,
+  "production_database_accessed": false,
+  "code_commit": "c3eca5f",
+  "sidecar_tests_passed": 6,
+  "client_started": true,
+  "client_native_inspection": "client-final-build.png",
+  "file_change_navigation_passed": true,
+  "full_repository_suite_run": false,
+  "startup_window_ms": 285,
+  "startup_service_ms": 3446,
+  "shutdown_hide_ms": 3.18,
+  "shutdown_total_ms": 1455.42
+}
