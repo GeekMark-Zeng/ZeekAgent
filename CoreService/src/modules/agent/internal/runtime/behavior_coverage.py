@@ -133,6 +133,15 @@ def _assertion_error(
             return "Reference an actual assertion index in this receipt's calls array."
         if calls[ref.browser_step].get("tool") not in ASSERTION_TOOLS:
             return "An observation or screenshot cannot replace an executed assertion."
+        preceding = calls[: ref.browser_step]
+        viewport_start = max(
+            (
+                index + 1
+                for index, call in enumerate(preceding)
+                if call.get("tool") == "browser_resize"
+            ),
+            default=0,
+        )
         if browser_required and not any(
             call.get("tool")
             in {
@@ -145,9 +154,13 @@ def _assertion_error(
                 "browser_upload",
                 "browser_mouse_click_xy",
             }
-            for call in calls[: ref.browser_step]
+            for call in preceding[viewport_start:]
         ):
-            return "The accepted transition needs a real UI action before its asserted outcome."
+            return (
+                "The accepted transition needs a real UI action in the current viewport before "
+                "its asserted outcome. Resize then operate; desktop input before resizing does "
+                "not establish narrow-screen interaction."
+            )
         return None
     if browser_required:
         return "Core or command tests cannot replace this required real-page transition."

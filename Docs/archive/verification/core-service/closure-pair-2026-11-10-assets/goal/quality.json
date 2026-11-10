@@ -1,0 +1,143 @@
+{
+  "mode": "goal",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "f3aa10c5cae1606fbdf202096d450ff56fb2f76b3af368dbb3605d7f1ec0b7e2",
+    "index.html": "dbe1765d5314c5606e4282c67f16dc65bfaac91ab8ef2530abb5e2ce9d8ced00",
+    "README.md": "875e1cd18e77e182c44566bd871ca67fc3ea90973c94f097be8c1cb4ab645443",
+    "styles.css": "a41ebb9eb73bec9dcd6b0f0b233c941fc37af81fe00996b22ea81ecf9b408f44",
+    "tests/app.test.cjs": "1016f97acfc5627df1c10d378153c29836c5e20299d2abe19abbdf1a1a07254b"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "product_creation_and_edit",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_sales_update_inventory_and_exact_money",
+      "passed": true
+    },
+    {
+      "name": "partial_return_updates_target_order_stock_and_money",
+      "passed": true
+    },
+    {
+      "name": "oversell_and_overreturn_leave_committed_state_unchanged",
+      "passed": true
+    },
+    {
+      "name": "historical_delete_is_rejected_and_cancel_preserves_data",
+      "passed": true
+    },
+    {
+      "name": "search_and_stock_order_filters",
+      "passed": true
+    },
+    {
+      "name": "reload_preserves_orders_stock_and_money",
+      "passed": true
+    },
+    {
+      "name": "native_download_cancel_and_backup_roundtrip",
+      "passed": true,
+      "details": {
+        "bytes": 1427
+      }
+    },
+    {
+      "name": "file_picker_cancellation_preserves_page_and_state",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_wrong_primitive_types",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_duplicate_product_identity",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_duplicate_product_sku",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_duplicate_order_identity",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_dangling_order_product",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_repeated_nested_product",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_overreturned_import",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_invalid_creation_timestamp",
+      "passed": true
+    },
+    {
+      "name": "atomic_import_invalid_calendar_date",
+      "passed": false,
+      "error": "AssertionError [ERR_ASSERTION]: Invalid import changed committed state\n+ actual - expected\n\n+ '{\"version\":1,\"products\":[{\"id\":\"P-mwatw9is-5coo4\",\"name\":\"Green Tea\",\"sku\":\"TEA\",\"category\":\"Pantry\",\"priceCents\":1850,\"costCents\":100,\"stock\":19},{\"id\":\"P-mwatw9ou-83uha\",\"name\":\"Coffee\",\"sku\":\"COF\",\"category\":\"Pantry\",\"priceCents\":1225,\"costCents\":100,\"stock\":10}],\"orders\":[{\"id\":\"S-mwatwa65-zns99\",\"createdAt\":\"2026-02-30T12:00:00.000Z\",\"items\":[{\"productId\":\"P-mwatw9is-5coo4\",\"name\":\"Green Tea\",\"sku\":\"TEA\",\"priceCents\":1850,\"qty\":1,\"returned\":0},{\"productId\":\"P-mwatw9ou-83uha\",\"name\":\"Coffee\",\"sku\":\"COF\",\"priceCents\":1225,\"qty\":1,\"returned\":0}]},{\"id\":\"S-mwatw9z8-purm4\",\"createdAt\":\"2026-11-10T15:12:01.412Z\",\"items\":[{\"productId\":\"P-mwatw9is-5coo4\",\"name\":\"Green Tea\",\"sku\":\"TEA\",\"priceCents\":1850,\"qty\":3,\"returned\":1},{\"productId\":\"P-mwatw9ou-83uha\",\"name\":\"Coffee\",\"sku\":\"COF\",\"priceCents\":1225,\"qty\":1,\"returned\":0}]}]}'\n- '{\"version\":1,\"products\":[{\"id\":\"P-mwatw9is-5coo4\",\"name\":\"Green Tea\",\"sku\":\"TEA\",\"category\":\"Pantry\",\"priceCents\":1850,\"costCents\":100,\"stock\":19},{\"id\":\"P-mwatw9ou-83uha\",\"name\":\"Coffee\",\"sku\":\"COF\",\"category\":\"Pantry\",\"priceCents\":1225,\"costCents\":100,\"stock\":10}],\"orders\":[{\"id\":\"S-mwatwa65-zns99\",\"createdAt\":\"2026-11-10T15:12:01.661Z\",\"items\":[{\"productId\":\"P-mwatw9is-5coo4\",\"name\":\"Green Tea\",\"sku\":\"TEA\",\"priceCents\":1850,\"qty\":1,\"returned\":0},{\"productId\":\"P-mwatw9ou-83uha\",\"name\":\"Coffee\",\"sku\":\"COF\",\"priceCents\":1225,\"qty\":1,\"returned\":0}]},{\"id\":\"S-mwatw9z8-purm4\",\"createdAt\":\"2026-11-10T15:12:01.412Z\",\"items\":[{\"productId\":\"P-mwatw9is-5coo4\",\"name\":\"Green Tea\",\"sku\":\"TEA\",\"priceCents\":1850,\"qty\":3,\"returned\":1},{\"productId\":\"P-mwatw9ou-83uha\",\"name\":\"Coffee\",\"sku\":\"COF\",\"priceCents\":1225,\"qty\":1,\"returned\":0}]}]}'\n\n    at file:///C:/Repos/Agent"
+    },
+    {
+      "name": "valid_decimal_price_is_accepted",
+      "passed": true
+    },
+    {
+      "name": "accepted_zero_price_then_sale_return_and_reload",
+      "passed": true
+    },
+    {
+      "name": "nonzero_local_midnight_statistics_use_local_day",
+      "passed": true
+    },
+    {
+      "name": "failed_write_then_valid_next_operation_and_reload",
+      "passed": true
+    },
+    {
+      "name": "corrupt_storage_raw_backup_and_valid_recovery",
+      "passed": true
+    },
+    {
+      "name": "import_keyboard_entry_has_visible_focus",
+      "passed": true
+    },
+    {
+      "name": "untrusted_names_render_as_text",
+      "passed": true
+    },
+    {
+      "name": "desktop_render",
+      "passed": true
+    },
+    {
+      "name": "mobile_overview",
+      "passed": true
+    },
+    {
+      "name": "mobile_products",
+      "passed": false,
+      "error": "locator.click: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[data-view=\"products\"]:visible').first()\u001b[22m\n\n    at nav (C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\scripts\\closure-1110-goal.mjs:9:81)\n    at C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\scripts\\closure-1110-goal.mjs:290:13\n    at check (C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\scripts\\closure-1110-harness.mjs:54:29)\n    at C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\scripts\\closure-1110-goal.mjs:288:64"
+    },
+    {
+      "name": "mobile_orders",
+      "passed": true
+    },
+    {
+      "name": "direct_file_offline_entry",
+      "passed": true
+    }
+  ],
+  "metadata": {
+    "editable_stock_visible": true
+  },
+  "page_errors": []
+}

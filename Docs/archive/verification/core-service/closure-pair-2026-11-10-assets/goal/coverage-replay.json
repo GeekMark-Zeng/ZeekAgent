@@ -1,0 +1,16 @@
+{
+  "run_id": "run_277fb2b501eb482d9a3f6cfc6b537df5",
+  "source": "Original first independent VerificationReport",
+  "prior_status": "blocked",
+  "repaired_status": "passed",
+  "prior_unverified": [
+    "relationship_integrity",
+    "accepted_transition",
+    "independent_composition"
+  ],
+  "repaired_unverified": [],
+  "report_unchanged": true,
+  "current_history_modified": false,
+  "execution_repeated": false,
+  "scope": "Coverage gate only; not a new complete formal acceptance or product verification."
+}
