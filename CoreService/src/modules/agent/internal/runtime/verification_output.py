@@ -28,6 +28,10 @@ from zeekagent.modules.agent.internal.runtime.report_assertion_patch import (
     ReportAssertionGuard,
 )
 from zeekagent.modules.agent.internal.runtime.report_citation_patch import ReceiptCitationPatch
+from zeekagent.modules.agent.internal.runtime.report_completion_channel import (
+    completion_acknowledgment,
+    misrouted_completion,
+)
 from zeekagent.modules.agent.internal.runtime.report_json import read_report_json
 from zeekagent.modules.agent.internal.runtime.report_receipt_guard import (
     ReceiptLookup,
@@ -153,23 +157,23 @@ class ReportOutputFormat(StructuredOutputFormat):
         return self.validate_report(candidate)
 
     async def aafter_model(self, state: Any, runtime: Any) -> dict[str, Any] | None:
-        if self.report_model is not VerificationReport or state.get("structured_response") is None:
+        if state.get("structured_response") is None:
             return None
         messages = state.get("messages", [])
         output = next((item for item in reversed(messages) if isinstance(item, AIMessage)), None)
-        if (
-            output is None
-            or not output.tool_calls
-            or any(
-                call["name"]
-                not in {"ReceiptCitationPatch", "GoalCriterionPatch", "AssertionCitationPatch"}
-                for call in output.tool_calls
-            )
-        ):
+        if output is None or not output.tool_calls:
+            return None
+        recovered = misrouted_completion(output, self.schema)
+        patch = self.report_model is VerificationReport and all(
+            call["name"] in {"ReceiptCitationPatch", "GoalCriterionPatch", "AssertionCitationPatch"}
+            for call in output.tool_calls
+        )
+        if not patch and recovered is None:
             return None
         # Inner context replacement can omit the locally added result acknowledgment.
         # Restore it after every middleware command, before native graph tool routing.
         # The structured result was already reconstructed and validated by this owner.
+        # A recovered report must not reach the coordinator after context replacement.
         acknowledged = set()
         for message in reversed(messages):
             if isinstance(message, AIMessage):
@@ -181,7 +185,9 @@ class ReportOutputFormat(StructuredOutputFormat):
             return None
         return {
             "messages": [
-                ToolMessage(
+                completion_acknowledgment(dict(call), self.report_name)
+                if recovered is not None
+                else ToolMessage(
                     content="Report reference correction validated locally; no tool executed.",
                     name=call["name"],
                     tool_call_id=call["id"],
@@ -233,6 +239,7 @@ class ReportOutputFormat(StructuredOutputFormat):
         output = AIMessage(content="")
         anchors: dict[str, Any] = {}
         original_report: dict[str, Any] = {}
+        recovered_messages: list[Any] = []
         original = request
         references = ReportReceiptGuard(self.receipt_lookup) if self.receipt_lookup else None
         criteria = GoalCriterionGuard(self.required_criteria, self.required_coverage)
@@ -279,6 +286,7 @@ class ReportOutputFormat(StructuredOutputFormat):
             return validated
 
         for attempt in range(3):
+            misrouted: dict[str, Any] | None = None
             patch_schema = (
                 AssertionCitationPatch
                 if assertions is not None and assertions.pending
@@ -320,10 +328,17 @@ class ReportOutputFormat(StructuredOutputFormat):
                     raise StructuredOutputValidationError(
                         response_name, ValueError("The report was truncated."), output
                     )
+                if attempt == 0:
+                    misrouted = misrouted_completion(output, self.schema)
+                    if misrouted is not None:
+                        recovered_messages = [
+                            *response.result,
+                            completion_acknowledgment(misrouted, self.report_name),
+                        ]
                 ordinary_calls = [
                     call
                     for call in [*output.tool_calls, *output.invalid_tool_calls]
-                    if call.get("name") != response_name
+                    if call.get("name") != response_name and misrouted is None
                 ]
                 if attempt == 0 and ordinary_calls and response.structured_response is None:
                     return response
@@ -332,7 +347,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "Report formatting cannot call execution tools."
                     )
                 try:
-                    candidate = response.structured_response
+                    candidate = misrouted["args"] if misrouted else response.structured_response
                     if candidate is None:
                         # A complete schema-valid JSON report is already evidence of its
                         # claimed outcome. Normalize it locally without another generation.
@@ -349,7 +364,10 @@ class ReportOutputFormat(StructuredOutputFormat):
                         else "The report failed schema validation."
                     ) from error
                 return ModelResponse(
-                    result=response.result, structured_response=validated.model_dump(mode="json")
+                    result=recovered_messages
+                    if misrouted
+                    else [*recovered_messages, *response.result],
+                    structured_response=validated.model_dump(mode="json"),
                 )
             except StructuredOutputError as error:
                 output = error.ai_message
@@ -385,7 +403,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                             for call in output.tool_calls
                         ]
                         return ModelResponse(
-                            result=[output, *acknowledgments],
+                            result=[*recovered_messages, output, *acknowledgments],
                             structured_response=validated.model_dump(mode="json"),
                         )
                 try:
@@ -424,7 +442,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                         }
                     )
                     return ModelResponse(
-                        result=[retained_output],
+                        result=[*recovered_messages, retained_output],
                         structured_response=retained.model_dump(mode="json"),
                     )
                 raise VerificationReportFailure(
@@ -433,7 +451,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                     unresolved_criteria=criteria.original is not None,
                     feedback=feedback,
                 )
-            data = report_data(output, self.report_name)
+            data = misrouted["args"] if misrouted else report_data(output, self.report_name)
             if self.report_model is VerificationReport:
                 data = complete_verification_references(data)
             if attempt == 0 and isinstance(data, dict):

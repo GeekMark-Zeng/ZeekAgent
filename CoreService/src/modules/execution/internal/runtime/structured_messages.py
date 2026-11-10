@@ -17,7 +17,18 @@ async def record_structured_messages(
     observer: ModelObserver, run: Run, response: dict[str, Any], schema_name: str
 ) -> None:
     for message in response.get("messages", []):
-        if not isinstance(message, ToolMessage) or message.name != schema_name:
+        if not isinstance(message, ToolMessage):
+            continue
+        recovery = message.additional_kwargs.get("zeek_report_channel_recovery")
+        recovered = (
+            recovery
+            == {
+                "original_tool_name": "report_agent_blocked",
+                "report_name": schema_name,
+            }
+            and message.name == "report_agent_blocked"
+        )
+        if message.name != schema_name and not recovered:
             continue
         owner = next(
             (
@@ -25,7 +36,7 @@ async def record_structured_messages(
                 for call in reversed(list(observer.calls.values()))
                 if call.output is not None
                 and any(
-                    item["id"] == message.tool_call_id and item["name"] == schema_name
+                    item["id"] == message.tool_call_id and item["name"] == message.name
                     for item in call.output.tool_calls
                 )
             ),
@@ -51,9 +62,13 @@ async def record_structured_messages(
                     ContentBlock(
                         type="tool_result",
                         tool_call_id=message.tool_call_id,
-                        tool_name=schema_name,
+                        tool_name=message.name,
                         text=message.text,
-                        data={"status": message.status, "native_structured_output": True},
+                        data={
+                            "status": message.status,
+                            "native_structured_output": True,
+                            **({"report_channel_recovery": recovery} if recovered else {}),
+                        },
                     )
                 ],
                 turn_id=run.turn_id,

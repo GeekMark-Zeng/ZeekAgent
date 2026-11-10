@@ -1,0 +1,57 @@
+{
+  "root": "C:\\Repos\\ZeekTest\\stock-outcome-20261111\\u84m\\project",
+  "files": {
+    "app.js": {
+      "bytes": 29183,
+      "sha256": "fc03a8c593b1816d2023381c4d5b01a1e26a877b4d8fd20d4bb11dc23eb1b137"
+    },
+    "index.html": {
+      "bytes": 6452,
+      "sha256": "2fc2523426ad154b3f4e0e8ace958cd0190bb1396f570e8dac2d4ea68da91d54"
+    },
+    "package.json": {
+      "bytes": 139,
+      "sha256": "d8d5b3c558d74382e6adf1cd3fbcca2811328764c9376260ee2d2f8b8436af66"
+    },
+    "README.md": {
+      "bytes": 2270,
+      "sha256": "176902a9c400ca1fef13a6df5481cd0abf82464a34df9bcffd082d6d187090bb"
+    },
+    "store.js": {
+      "bytes": 6938,
+      "sha256": "bd7049855ff8c22cdf9816d9ed2ce6b6e72993adcbc7afb02ed0aafc09855e25"
+    },
+    "styles.css": {
+      "bytes": 21158,
+      "sha256": "0f16452738c90524e4afc82796695b1bb6169bc8897852ee219fe9678e41beb4"
+    },
+    "tests/fixtures/boundary.json": {
+      "bytes": 415,
+      "sha256": "93fdadc03824e80495d44791b21f1c2c4cb5e56f737e8e419a6f382fda70c22d"
+    },
+    "tests/fixtures/duplicate-id.json": {
+      "bytes": 615,
+      "sha256": "8e7701b6e7272646fae3a3da0c19684015c261359ce4c0fe016f0a1cbb22b353"
+    },
+    "tests/fixtures/import-fixtures.html": {
+      "bytes": 863,
+      "sha256": "deeee892f9cc78d90ff25d805bd6e770ab1bdd15a3c66973f3bb722355ad13e1"
+    },
+    "tests/fixtures/invalid-date.json": {
+      "bytes": 615,
+      "sha256": "86634531fb69cb8d12d1a91ddfb89e1bd53a6c785fd176e08979859d08b831bc"
+    },
+    "tests/fixtures/malformed.json": {
+      "bytes": 32,
+      "sha256": "3764b2ed6c33338a5d47482dd3f3b301c7d7792700da99b1df482ed8d23431da"
+    },
+    "tests/fixtures/wrong-type.json": {
+      "bytes": 617,
+      "sha256": "fd2bf6b3d5ad1c1707c495438838b7a06d16bee531f515e1b8a5fd502be6c636"
+    },
+    "tests/store.test.js": {
+      "bytes": 6191,
+      "sha256": "a6bbdb2e364fc8c9fc00e4a8022b84588ea737879a58506f47801b6c41a8e2c1"
+    }
+  }
+}

@@ -199,6 +199,76 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
         assert "VerificationReport" not in names
 
 
+async def test_misrouted_report_audit_history(execution, tmp_path):
+    from zeekagent.modules.storage.api.execution_reads import ExecutionReads
+    from zeekagent.modules.storage.api.history import HistoryService
+
+    session = await configure(execution, tmp_path, max_repairs=0)
+    value = {
+        **document_report(dependencies=["guide.md"]),
+        "user_answer": "The updated guide satisfies its requested document requirement.",
+    }
+    writes = reads = reports = 0
+
+    async def respond(payload):
+        nonlocal writes, reads, reports
+        name = schema_name(payload)
+        if name == "IntentDecision":
+            return json_stream(document_decision())
+        if name == "VerificationReport":
+            if reads == 0:
+                reads += 1
+                return tool_stream([("read_file", {"path": "guide.md"})])
+            reports += 1
+            assert reports == 1
+            return tool_stream([("report_agent_blocked", value)])
+        if writes == 0:
+            writes += 1
+            return tool_stream([("write_file", {"path": "guide.md", "content": "Updated guide."})])
+        return chat_stream()
+
+    transport(execution, respond)
+    run = await start(execution, session)
+    assert run.status == "succeeded"
+    verify = next(phase for phase in run.phases if phase.phase == "verify")
+    assert verify.status == "completed"
+    evidence = verify.details["reports"]["review"]
+    assert evidence["report"]["status"] == "passed"
+    assert (writes, reads, reports) == (1, 1, 1)
+    history = await HistoryService(execution[0].database).list_messages(
+        session,
+        invocation_id=evidence["invocation_id"],
+        limit=50,
+        cursor=None,
+        snapshot_cursor=None,
+    )
+    blocks = [block for message in history.items for block in message["content_blocks"]]
+    calls = [
+        block
+        for block in blocks
+        if block["type"] == "tool_call" and block.get("tool_name") == "report_agent_blocked"
+    ]
+    acknowledgments = [
+        block
+        for block in blocks
+        if block["type"] == "tool_result"
+        and (block.get("data") or {}).get("report_channel_recovery")
+    ]
+    assert len(calls) == len(acknowledgments) == 1
+    assert calls[0]["data"] == value
+    assert acknowledgments[0]["tool_call_id"] == calls[0]["tool_call_id"]
+    assert acknowledgments[0]["tool_name"] == "report_agent_blocked"
+    assert acknowledgments[0]["data"]["native_structured_output"] is True
+    attempts = await ExecutionReads(execution[0].database).page(
+        run.id,
+        "attempts",
+        limit=50,
+        cursor=None,
+        snapshot_cursor=None,
+    )
+    assert sum(item["kind"] == "tool" for item in attempts.items) == 2
+
+
 async def test_automatic_acceptance_does_not_require_duplicate_persistent_assertions(
     execution, tmp_path
 ):

@@ -1,0 +1,33 @@
+{
+  "code_commit": "5fe0f72e5598b556d5e008e3d9227cfea49d781c",
+  "source_hash": "4b6ea6d7c221e72cce8d60f95a302bf440a6528804440965d169eec43fe373aa",
+  "order": [
+    "goal",
+    "standard"
+  ],
+  "submission_method": "Computer Use",
+  "prompt": "\u5728\u5f53\u524d\u76ee\u5f55\u505a\u4e00\u4e2a\u79bb\u7ebf\u53ef\u7528\u7684\u5c0f\u5e97\u8fdb\u9500\u5b58\u7f51\u9875\uff0c\u652f\u6301\u5546\u54c1\u7ba1\u7406\u3001\u9500\u552e\u8ba2\u5355\u4e0e\u9000\u8d27\u3001\u5e93\u5b58\u8054\u52a8\u3001\u641c\u7d22\u7b5b\u9009\u3001\u7edf\u8ba1\u3001JSON \u5bfc\u5165\u5bfc\u51fa\u548c\u672c\u5730\u4fdd\u5b58\u3002\u7535\u8111\u548c\u624b\u673a\u90fd\u8981\u597d\u7528\uff0c\u754c\u9762\u7cbe\u81f4\uff0c\u6570\u636e\u53ef\u9760\uff0c\u5e76\u9644\u4e0a\u542f\u52a8\u8bf4\u660e\u548c\u53ef\u590d\u8dd1\u6d4b\u8bd5\u3002",
+  "prompt_sha256": "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8",
+  "workspaces": [
+    {
+      "mode": "goal",
+      "root": "C:/Repos/ZeekTest/stock-outcome-20261111/u84m/project",
+      "id": "workspace_14d11c72521846b8ace7ee3e01502319",
+      "name": "Outcome u84m"
+    },
+    {
+      "mode": "standard",
+      "root": "C:/Repos/ZeekTest/stock-outcome-20261111/v95n/project",
+      "id": "workspace_6f46bf5aeaeb4b06b4550e58a3350088",
+      "name": "Outcome v95n"
+    }
+  ],
+  "model_ref": "provider_d55b08ae270b6a50afc81172a63c1f63/gpt-6-luna",
+  "reasoning_effort": "medium",
+  "context_window_tokens": 1050000,
+  "max_output_tokens": 128000,
+  "memory_extraction": false,
+  "memory_retrieval": false,
+  "configuration_sha256": "da214345d68e46207d0ed22704c6959f5bdf531b7b48d71a73d99322b5d9e3cb",
+  "isolation": "Separate new workspaces, one user task per mode, no mid-task guidance, no edits to evaluated products. External audit only after natural completion."
+}

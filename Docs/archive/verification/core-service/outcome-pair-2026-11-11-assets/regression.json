@@ -1,0 +1,205 @@
+{
+  "collection_count": 6415,
+  "recorded_initial_outcomes": {
+    "passed": 4811,
+    "skipped": 1113,
+    "failed": 43
+  },
+  "initial_api_prefix_without_per_item_capture": 447,
+  "additional_selection_regression_passed": true,
+  "failed_cases_targeted_rechecks": [
+    {
+      "nodeid": "tests/runtime/test_verification_coverage.py::test_real_pipeline_does_not_complete_data_task_from_source_only_review[standard]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_coverage.py::test_real_pipeline_does_not_complete_data_task_from_source_only_review[goal]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_goal_report_identity.py::test_shared_observation_requires_explicit_current_evidence_for_each_original[False]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_goal_report_identity.py::test_shared_observation_can_select_its_exact_service_reference[observation:2]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_goal_report_identity.py::test_shared_observation_can_select_its_exact_service_reference[observation:999]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_goal_report_identity.py::test_follow_up_cannot_relabel_an_already_accounted_item_or_invent_evidence",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_review_progress.py::test_formal_reviewer_can_complete_supported_report_at_synthesis_boundary",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_context_limits.py::test_large_tool_result_keeps_full_history_and_uses_versioned_input_projection",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/modules/test_boundaries.py::test_repository_obeys_declared_module_boundaries",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_scope_recovery.py::test_external_project_changes_do_not_become_the_current_tasks_verification_scope",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_report_repair.py::test_prose_report_is_formatted_without_repeating_tools_or_creating_a_success_outcome[True]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_scope_recovery.py::test_directory_observations_recheck_only_changes_within_the_observed_tree[external]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_report_repair.py::test_prose_report_is_formatted_without_repeating_tools_or_creating_a_success_outcome[False]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_report_repair.py::test_repeated_invalid_reports_block_verification_after_two_formatting_attempts",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_report_repair.py::test_formatting_cannot_turn_a_recorded_failure_into_a_pass",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_report_repair.py::test_hallucinated_execution_tool_during_formatting_is_never_dispatched",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_report_repair.py::test_malformed_business_tool_keeps_normal_native_tool_recovery",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_steering_understanding.py::test_changed_acceptance_near_delivery_requires_fresh_review_without_rewriting",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_task_blocker_feedback.py::test_rejected_success_evidence_returns_receipts_for_bounded_parent_recovery",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_pipeline.py::test_document_change_runs_a_real_readonly_reviewer_and_publishes_snapshot_evidence[True]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_pipeline.py::test_document_change_runs_a_real_readonly_reviewer_and_publishes_snapshot_evidence[False]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_gate_policy.py::test_requested_review_without_changes_still_requires_direct_evidence[True]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_source_reuse.py::test_followup_indexes_only_complete_observed_byte_matched_sources",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_source_reuse.py::test_followup_combines_observed_pages_but_rejects_gaps",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_workflow_delivery.py::test_implementation_cannot_publish_delivery_before_independent_verification",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_workflow_delivery.py::test_main_and_final_calls_receive_their_actual_workflow_stage",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_workflow_delivery.py::test_explicit_replay_at_delivery_rechecks_without_repeating_the_source_write",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_report_item_indexes.py::test_index_completion_cannot_expand_a_declared_item_scope[explicit_empty]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_report_item_indexes.py::test_index_completion_cannot_expand_a_declared_item_scope[undeclared_receipt]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_async_verification.py::test_scoped_verifier_loads_a_skill_and_finishes_the_same_readonly_check",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_async_verification.py::test_zeekagent_verifier_has_a_durable_identity_without_weakening_report_validation[False]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_async_verification.py::test_zeekagent_verifier_has_a_durable_identity_without_weakening_report_validation[True]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_async_verification.py::test_repair_rejects_manual_check_restart_and_reverification_reads_fresh_files[False]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_async_verification.py::test_repair_rejects_manual_check_restart_and_reverification_reads_fresh_files[True]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_specialist_failure_recovery.py::test_report_retry_exhaustion_reaches_parent_even_without_code_repair_budget[False]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_primary_collection.py::test_main_finalization_collects_evidence_after_prose_without_a_third_review[business_risk]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_specialist_failure_recovery.py::test_report_retry_exhaustion_reaches_parent_even_without_code_repair_budget[True]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_review_scope.py::test_unfinished_static_entry_is_returned_to_its_owner_before_review",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_review_scope.py::test_formal_reviewer_receives_real_repair_delta_and_static_evidence_obligations[compact]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_review_scope.py::test_formal_reviewer_receives_real_repair_delta_and_static_evidence_obligations[large]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_execution_delivery.py::test_delivery_receipt_identifies_the_saved_answer_and_net_file_changes",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_verification_read_scope.py::test_formal_checks_cannot_enumerate_search_or_read_neighboring_projects[True]",
+      "final_outcome": "passed"
+    },
+    {
+      "nodeid": "tests/runtime/test_autonomous_redesign.py::test_main_redesigns_and_new_source_is_verified_before_one_final_delivery",
+      "final_outcome": "passed"
+    }
+  ],
+  "adjacent_external_api_recheck": {
+    "passed": 42,
+    "seconds": 206.1
+  },
+  "final_core_source_commit": "5fe0f72e5598b556d5e008e3d9227cfea49d781c",
+  "other_checks": {
+    "native_form_and_outcome_cases": 26,
+    "report_and_goal_reference_cases": 25,
+    "storage_boundary_and_history_cases": 29,
+    "chromium_host_and_preflight_cases": 2,
+    "contracts": 7,
+    "bundle_final": 6,
+    "ruff": "passed",
+    "strict_mypy": "passed",
+    "production_build": "passed"
+  },
+  "notes": [
+    "The full scope was completed in segments after a slow serial start.",
+    "An initial xdist selection propagation mistake caused some repeated cases; later explicit deselection retained completed results.",
+    "Environment skips were not counted as passes. No complete suite rerun followed repairs."
+  ]
+}

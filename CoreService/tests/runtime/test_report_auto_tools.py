@@ -4,9 +4,10 @@ from typing import Any
 
 import pytest
 from langchain.agents import create_agent
+from langchain.agents.middleware import ModelRequest, ModelResponse
 from langchain.agents.structured_output import AutoStrategy
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import Field
 
 from zeekagent.domain.verification import VerificationReport
@@ -31,6 +32,131 @@ def report():
         "dependency_paths": ["app.js"],
         "process_ids": [],
     }
+
+
+@pytest.mark.parametrize("forced", [False, True])
+async def test_complete_report_sent_to_blocker_is_consumed_without_coordination_or_regeneration(
+    forced,
+):
+    dispatched = []
+
+    def report_agent_blocked(message: str = "") -> str:
+        """Ask for a missing fact, never complete a report."""
+        dispatched.append(message)
+        return "The report endpoint is available."
+
+    original = AIMessage(
+        content="",
+        tool_calls=[{"name": "report_agent_blocked", "args": report(), "id": "misrouted"}],
+    )
+    model = AutomaticModel(
+        responses=[
+            original,
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "VerificationReport",
+                        "args": report(),
+                        "id": "regenerated",
+                    }
+                ],
+            ),
+        ],
+        profile={"tool_calling": True, "structured_output": False},
+        metadata={"zeek_capabilities": {"native_schema": False, "forced_tools": forced}},
+    )
+    result = await create_agent(
+        model,
+        tools=[report_agent_blocked],
+        response_format=AutoStrategy(VerificationReport),
+        middleware=[VerificationOutputFormat()],
+    ).ainvoke({"messages": [HumanMessage(content="Return the complete observed report.")]})
+
+    assert result["structured_response"] == report()
+    assert len(model.bindings) == 1
+    assert dispatched == []
+    assert original.tool_calls[0]["name"] == "report_agent_blocked"
+    acknowledgments = [item for item in result["messages"] if isinstance(item, ToolMessage)]
+    assert len(acknowledgments) == 1
+    assert acknowledgments[0].tool_call_id == "misrouted"
+    assert acknowledgments[0].additional_kwargs["zeek_report_channel_recovery"] == {
+        "original_tool_name": "report_agent_blocked",
+        "report_name": "VerificationReport",
+    }
+
+
+async def test_real_missing_fact_request_still_reaches_coordinator():
+    dispatched = []
+
+    def report_agent_blocked(message: str) -> str:
+        """Ask the coordinator for a missing fact."""
+        dispatched.append(message)
+        return "The required source is app.js."
+
+    model = AutomaticModel(
+        responses=[
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "report_agent_blocked",
+                        "args": {"message": "Which source is assigned?"},
+                        "id": "question",
+                    }
+                ],
+            ),
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "VerificationReport",
+                        "args": report(),
+                        "id": "report",
+                    }
+                ],
+            ),
+        ],
+        profile={"tool_calling": True, "structured_output": False},
+        metadata={"zeek_capabilities": {"native_schema": False, "forced_tools": False}},
+    )
+    result = await create_agent(
+        model,
+        tools=[report_agent_blocked],
+        response_format=AutoStrategy(VerificationReport),
+        middleware=[VerificationOutputFormat()],
+    ).ainvoke({"messages": [HumanMessage(content="Inspect the assigned source.")]})
+    assert dispatched == ["Which source is assigned?"]
+    assert len(model.bindings) == 2
+    assert result["structured_response"] == report()
+
+
+@pytest.mark.parametrize("case", ["mixed", "ordinary", "ambiguous", "incomplete"])
+async def test_report_channel_recovery_cannot_consume_execution_or_ambiguous_requests(case):
+    arguments = report()
+    name = "write_file" if case == "ordinary" else "report_agent_blocked"
+    if case == "ambiguous":
+        arguments["message"] = "The coordinator must resolve a missing fact."
+    if case == "incomplete":
+        del arguments["user_answer"]
+    calls = [{"name": name, "args": arguments, "id": "original"}]
+    if case == "mixed":
+        calls.append({"name": "inspect_source", "args": {}, "id": "read"})
+    original = AIMessage(content="", tool_calls=calls)
+    response = ModelResponse(result=[original])
+
+    async def handler(request):
+        return response
+
+    actual = await VerificationOutputFormat().awrap_model_call(
+        ModelRequest(
+            model=AutomaticModel(responses=[], profile={"tool_calling": True}),
+            messages=[HumanMessage(content="Check the assigned source.")],
+        ),
+        handler,
+    )
+    assert actual.structured_response is None
+    assert actual.result == [original]
 
 
 @pytest.mark.parametrize("read_first", [False, True])
@@ -126,7 +252,8 @@ async def test_auto_report_format_repair_cannot_invent_pass_or_repeat_execution_
     assert "original outcome" in result["structured_response"]["summary"]
 
 
-async def test_auto_report_citation_repair_preserves_the_actual_findings():
+@pytest.mark.parametrize("completion_name", ["VerificationReport", "report_agent_blocked"])
+async def test_auto_report_citation_repair_preserves_the_actual_findings(completion_name):
     from copy import deepcopy
 
     failed = {
@@ -153,7 +280,7 @@ async def test_auto_report_citation_repair_preserves_the_actual_findings():
             )
             for index, (name, value) in enumerate(
                 [
-                    ("VerificationReport", first),
+                    (completion_name, first),
                     ("ReceiptCitationPatch", patch),
                 ]
             )
