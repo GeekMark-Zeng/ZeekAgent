@@ -1,0 +1,14 @@
+{
+  "command": [
+    "python",
+    "-m",
+    "http.server",
+    "8000"
+  ],
+  "isolated_copy": true,
+  "passed": true,
+  "resolved_launcher": "C:\\Python314\\python.EXE",
+  "startup_ms": 676,
+  "homepage_sha256": "da4effd671b4151fc9348f8b1424f99f9975f7d47eb1aeb44cd473a01f460062",
+  "owned_process_stopped": true
+}

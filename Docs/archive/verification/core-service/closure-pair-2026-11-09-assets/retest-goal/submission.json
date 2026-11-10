@@ -1,0 +1,53 @@
+{
+  "mode": "goal",
+  "workspace": {
+    "mode": "goal",
+    "root": "C:\\Repos\\ZeekTest\\stock-closure-20261110\\p38g\\project",
+    "id": "workspace_5bd51abcf776455d90ab1aea3fd4c949",
+    "name": "Closure p38g"
+  },
+  "run_id": "run_6b40220989614965b575afed62cbe5fb",
+  "session_id": "session_152dfc64920e4416964894cdab38ae4e",
+  "created_at": "2026-11-10T01:13:30.773141Z",
+  "method": "Computer Use",
+  "profile": {
+    "name": "gpt-6-luna",
+    "context_window_tokens": 1050000,
+    "max_output_tokens": 128000,
+    "vision": true,
+    "tool_calling": true,
+    "structured_output": false,
+    "reasoning": true,
+    "reasoning_effort": "medium",
+    "reasoning_effort_levels": [
+      "none",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "image_media_types": [],
+    "capability_source": "declared"
+  },
+  "verification_policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "goal",
+    "revision": 1
+  },
+  "permission_level": "workspace_full",
+  "execution_mode": "trusted_local",
+  "memory": {
+    "embedding_provider_ref": null,
+    "automatic_extraction": false,
+    "extraction_model_ref": null,
+    "top_k": 5,
+    "retrieval_enabled": false
+  },
+  "user_message_count": 1,
+  "prompt_sha256": [
+    "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8"
+  ],
+  "build_commit": "4cf8c3f",
+  "source_hash": "70ed245fcfc5aaa7fd897c70b63b612e72967707615884cd8bb96d926a5ffeca"
+}

@@ -1,0 +1,142 @@
+{
+  "mode": "goal",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "b5b0bb5bd1c1d6e1c5025f8207a3eefa3f4480bd4ba072f2e9128c58f395a4dd",
+    "index.html": "5131c8682d7041f204dad0b1b7c9dd50a05b25fbe5a5600edb559530fe5d03a3",
+    "README.md": "36b7b6d316fcabb4ef5b98613c89cec94c80696e637043e91c1922340ebbd585",
+    "store.js": "724d6ebadd66c37b91c59db0a8028e9423c8d926bc96efa44a56d92c0f34ef82",
+    "styles.css": "7a55f5861d8408c874fc754fc7c52e7f1ca948fb2b49e6c8fc5686f0c8be0d06",
+    "tests/store.test.js": "13177392986012c40f09b3ea8187499fb0eadd41fe106b66558912522a9b1cc0"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "product_create_edit_and_receive",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_sales_stock_and_money",
+      "passed": true
+    },
+    {
+      "name": "partial_return_updates_inventory_and_statistics",
+      "passed": true
+    },
+    {
+      "name": "oversell_and_overreturn_leave_persisted_state_unchanged",
+      "passed": true
+    },
+    {
+      "name": "historical_product_delete_is_rejected",
+      "passed": true
+    },
+    {
+      "name": "cancel_edit_and_return_preserve_state",
+      "passed": true
+    },
+    {
+      "name": "search_stock_and_order_filters",
+      "passed": true
+    },
+    {
+      "name": "reload_keeps_ids_stock_and_money",
+      "passed": true
+    },
+    {
+      "name": "native_download_cancel_and_backup_roundtrip",
+      "passed": true,
+      "details": {
+        "bytes": 1388,
+        "sha256": "582bdb709e085604a5dc63bdd65ad2f929a2ad74b2e9b615b1aadbe46f5b68d4"
+      }
+    },
+    {
+      "name": "file_picker_cancellation_preserves_page_and_state",
+      "passed": true
+    },
+    {
+      "name": "wrong_primitive_type_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_product_identity_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_product_sku_alias_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_order_identity_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "repeated_nested_relation_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "dangling_relation_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "invalid_temporal_value_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "accepted_zero_price_then_sale_return_reload",
+      "passed": true
+    },
+    {
+      "name": "distinct_composite_identifiers_preserve_return_target",
+      "passed": true
+    },
+    {
+      "name": "nonzero_local_midnight_and_today_filter",
+      "passed": true
+    },
+    {
+      "name": "failed_write_then_recovery_valid_action_and_reload",
+      "passed": true
+    },
+    {
+      "name": "corrupt_storage_protection_and_visible_backup_recovery",
+      "passed": true
+    },
+    {
+      "name": "import_keyboard_entry_has_visible_focus",
+      "passed": false,
+      "error": "{\"correct\":true,\"opacity\":\"0\",\"outline\":\"solid\",\"width\":\"3px\",\"parentOutline\":\"none\",\"parentWidth\":\"3px\",\"parentShadow\":\"none\"}"
+    },
+    {
+      "name": "imported_text_renders_without_executing_markup",
+      "passed": true
+    },
+    {
+      "name": "desktop_render",
+      "passed": true
+    },
+    {
+      "name": "mobile_overview_fits_viewport",
+      "passed": true
+    },
+    {
+      "name": "mobile_products_fits_viewport",
+      "passed": true
+    },
+    {
+      "name": "mobile_orders_fits_viewport",
+      "passed": true
+    },
+    {
+      "name": "mobile_reports_fits_viewport",
+      "passed": true
+    },
+    {
+      "name": "direct_file_offline_entry",
+      "passed": true
+    }
+  ],
+  "metadata": {},
+  "page_errors": []
+}

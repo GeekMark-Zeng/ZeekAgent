@@ -1,0 +1,87 @@
+{
+  "build_commit": "4cf8c3f",
+  "source_hash": "70ed245fcfc5aaa7fd897c70b63b612e72967707615884cd8bb96d926a5ffeca",
+  "samples": {
+    "standard": {
+      "run_id": "run_b3b8059e8f0f41b7802c07759c330ea3",
+      "run_status": "succeeded",
+      "development_status": "paused",
+      "active_ms": 2047797,
+      "net_ms_upper_estimate": 921992,
+      "unmeasured_model_attempts": 1,
+      "model_calls": 108,
+      "tools": {
+        "succeeded": 112,
+        "failed": 26
+      },
+      "tool_success_rate": 0.8115942028985508,
+      "processes": {
+        "count": 34,
+        "passed": 22,
+        "not_passed": 12
+      },
+      "input_tokens": 8658899,
+      "output_tokens": 178691,
+      "task_tokens": 8837590,
+      "title_tokens": 360,
+      "total_tokens": 8837950,
+      "independent_reviews": 2,
+      "quality_passed": 26,
+      "quality_total": 29,
+      "failed_checks": [
+        "invalid_temporal_value_import_is_atomic",
+        "nonzero_local_midnight_sales_and_chart",
+        "corrupt_storage_protection_and_visible_backup_recovery"
+      ],
+      "sources_unchanged": true,
+      "user_messages": 1,
+      "prompt_sha256": [
+        "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8"
+      ]
+    },
+    "goal": {
+      "run_id": "run_6b40220989614965b575afed62cbe5fb",
+      "run_status": "succeeded",
+      "development_status": "paused",
+      "active_ms": 1657375,
+      "net_ms_upper_estimate": 660277,
+      "unmeasured_model_attempts": 1,
+      "model_calls": 75,
+      "tools": {
+        "succeeded": 114,
+        "failed": 11
+      },
+      "tool_success_rate": 0.912,
+      "processes": {
+        "count": 29,
+        "passed": 22,
+        "not_passed": 7
+      },
+      "input_tokens": 4925154,
+      "output_tokens": 158215,
+      "task_tokens": 5083369,
+      "title_tokens": 370,
+      "total_tokens": 5083739,
+      "independent_reviews": 4,
+      "quality_passed": 29,
+      "quality_total": 30,
+      "failed_checks": [
+        "import_keyboard_entry_has_visible_focus"
+      ],
+      "sources_unchanged": true,
+      "user_messages": 1,
+      "prompt_sha256": [
+        "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8"
+      ]
+    }
+  },
+  "paired_total_tokens": 13921689,
+  "previous_diagnostics_and_pair_tokens": 54331988,
+  "recorded_total_tokens": 68253677,
+  "not_formally_accepted": true,
+  "later_fixes": [
+    "aa82e0a",
+    "44aec76"
+  ],
+  "new_build_pair_excludes_later_fixes": true
+}

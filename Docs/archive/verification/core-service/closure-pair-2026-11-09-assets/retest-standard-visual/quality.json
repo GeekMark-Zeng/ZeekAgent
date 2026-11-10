@@ -1,0 +1,33 @@
+{
+  "mode": "standard-visual",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "81308ba1f1fc97c768cd7df331cdb29c63aeef9740711179c0b9cd236786876e",
+    "index.html": "da4effd671b4151fc9348f8b1424f99f9975f7d47eb1aeb44cd473a01f460062",
+    "inventory.js": "0acb6aaaf7eef952705d2f28a5cd66eac14645a47b2a8ea241440559a7f84282",
+    "README.md": "0840008db2b6b3ae117b0c5964357e3b652f7428b7cb541fb76186200d9475dc",
+    "styles.css": "ef54f74ab075ecff5994a5db52cb0f1f3dfe3c6f3d029af5b168922bd843b172",
+    "tests/inventory.test.cjs": "8df52a001188e7107c1625d6984b9c4cce874369828af68227cfe6e1467aeb52"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "desktop_after_animation",
+      "passed": true
+    },
+    {
+      "name": "mobile-overview_after_animation",
+      "passed": true
+    },
+    {
+      "name": "mobile-products_after_animation",
+      "passed": true
+    },
+    {
+      "name": "mobile-orders_after_animation",
+      "passed": true
+    }
+  ],
+  "metadata": {},
+  "page_errors": []
+}

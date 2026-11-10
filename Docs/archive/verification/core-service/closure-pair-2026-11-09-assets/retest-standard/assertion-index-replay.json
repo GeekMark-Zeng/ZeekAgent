@@ -1,0 +1,25 @@
+{
+  "process_id": "process_3212599b0e5b4bf0a62f7d33c209c8b0",
+  "source_run": "run_b3b8059e8f0f41b7802c07759c330ea3",
+  "scenario_calls": 25,
+  "output_steps": 26,
+  "automatic_navigation_offset": 1,
+  "assertion_indices": [
+    5,
+    9,
+    19,
+    21,
+    23
+  ],
+  "statuses": [
+    "success",
+    "success",
+    "success",
+    "success",
+    "success"
+  ],
+  "references_match_original_steps": true,
+  "raw_report_rewritten": false,
+  "new_model_requests": 0,
+  "new_execution_tools": 0
+}

@@ -1,0 +1,42 @@
+{
+  "code_commit": "44aec76",
+  "source_hash": "c954b1f62ffebf35be33d74b6efc3fd1c218ad6a5635ff0115525e5b89bbcf48",
+  "targeted_regressions_passed": 61,
+  "sidecar_tests_passed": 6,
+  "strict_mypy_modules": 5,
+  "ruff_passed": true,
+  "health": {
+    "status": "ok",
+    "service_version": "0.1.0rc2",
+    "storage": "ready",
+    "diagnostics": []
+  },
+  "endpoint": "http://127.0.0.1:3462",
+  "history": [
+    {
+      "mode": "goal",
+      "run_id": "run_6b40220989614965b575afed62cbe5fb",
+      "status": "succeeded",
+      "development_id": "development_6e49a3af03fe4d45b0af1f7f834a71d7",
+      "development_status": "paused",
+      "source_hashes_unchanged": true
+    },
+    {
+      "mode": "standard",
+      "run_id": "run_b3b8059e8f0f41b7802c07759c330ea3",
+      "status": "succeeded",
+      "development_id": "development_8372c420e6e54d03983515f7c3dc1f87",
+      "development_status": "paused",
+      "source_hashes_unchanged": true
+    }
+  ],
+  "client_started": true,
+  "ui_observation": "The actual client and loaded history list are visible behind a pending Windows Python firewall prompt. No permission control was operated.",
+  "client_final_navigation_verified": false,
+  "temporary_cleanup": {
+    "owned_profiles_removed": 4,
+    "temporary_scripts_removed": 9,
+    "raw_api_bodies_saved": false,
+    "original_images_retained": true
+  }
+}

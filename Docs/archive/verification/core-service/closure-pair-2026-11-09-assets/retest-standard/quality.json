@@ -1,0 +1,146 @@
+{
+  "mode": "standard",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "81308ba1f1fc97c768cd7df331cdb29c63aeef9740711179c0b9cd236786876e",
+    "index.html": "da4effd671b4151fc9348f8b1424f99f9975f7d47eb1aeb44cd473a01f460062",
+    "inventory.js": "0acb6aaaf7eef952705d2f28a5cd66eac14645a47b2a8ea241440559a7f84282",
+    "README.md": "0840008db2b6b3ae117b0c5964357e3b652f7428b7cb541fb76186200d9475dc",
+    "styles.css": "ef54f74ab075ecff5994a5db52cb0f1f3dfe3c6f3d029af5b168922bd843b172",
+    "tests/inventory.test.cjs": "8df52a001188e7107c1625d6984b9c4cce874369828af68227cfe6e1467aeb52"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "product_create_edit_and_receive",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_sales_stock_and_money",
+      "passed": true
+    },
+    {
+      "name": "partial_return_updates_inventory_and_statistics",
+      "passed": true
+    },
+    {
+      "name": "oversell_and_overreturn_leave_persisted_state_unchanged",
+      "passed": true
+    },
+    {
+      "name": "historical_product_delete_is_rejected",
+      "passed": true
+    },
+    {
+      "name": "cancel_edit_and_return_preserve_state",
+      "passed": true
+    },
+    {
+      "name": "search_stock_and_order_filters",
+      "passed": true
+    },
+    {
+      "name": "reload_keeps_ids_stock_and_money",
+      "passed": true
+    },
+    {
+      "name": "native_download_cancel_and_backup_roundtrip",
+      "passed": true,
+      "details": {
+        "bytes": 1350,
+        "sha256": "5862a6fd34ece13bc4778d1f6841d9e8bedd08cc18bd643b7dc429344c88e31a"
+      }
+    },
+    {
+      "name": "file_picker_cancellation_preserves_page_and_state",
+      "passed": true
+    },
+    {
+      "name": "wrong_primitive_type_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_product_identity_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_product_sku_alias_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "duplicate_order_identity_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "repeated_nested_relation_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "dangling_relation_import_is_atomic",
+      "passed": true
+    },
+    {
+      "name": "invalid_temporal_value_import_is_atomic",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ '{\"version\":1,\"products\":[{\"id\":\"p_mwa2c1ya_5hhhrv\",\"sku\":\"TEA\",\"name\":\"Green tea\",\"category\":\"Pantry\",\"price\":0.29,\"cost\":0.1,\"stock\":18,\"lowStock\":5,\"createdAt\":\"2026-11-10T02:20:28.258Z\"},{\"id\":\"p_mwa2c24e_1ckg0s\",\"sku\":\"COF\",\"name\":\"Coffee\",\"category\":\"Pantry\",\"price\":2.35,\"cost\":1,\"stock\":9,\"lowStock\":5,\"createdAt\":\"2026-11-10T02:20:28.478Z\"}],\"orders\":[{\"id\":\"o_mwa2c2x1_y2bwhn\",\"createdAt\":\"not-a-date\",\"lines\":[{\"productId\":\"p_mwa2c1ya_5hhhrv\",\"quantity\":2,\"returned\":0,\"unitPrice\":0.29},{\"productId\":\"p_mwa2c24e_1ckg0s\",\"quantity\":1,\"returned\":0,\"unitPrice\":2.35}]},{\"id\":\"o_mwa2c2q2_defa21\",\"createdAt\":\"2026-11-10T02:20:29.258Z\",\"lines\":[{\"productId\":\"p_mwa2c1ya_5hhhrv\",\"quantity\":3,\"returned\":1,\"unitPrice\":0.29},{\"productId\":\"p_mwa2c24e_1ckg0s\",\"quantity\":2,\"returned\":0,\"unitPrice\":2.35}]}]}'\n- '{\"version\":1,\"products\":[{\"id\":\"p_mwa2c1ya_5hhhrv\",\"sku\":\"TEA\",\"name\":\"Green tea\",\"category\":\"Pantry\",\"price\":0.29,\"cost\":0.1,\"stock\":18,\"lowStock\":5,\"createdAt\":\"2026-11-10T02:20:28.258Z\"},{\"id\":\"p_mwa2c24e_1ckg0s\",\"sku\":\"COF\",\"name\":\"Coffee\",\"category\":\"Pantry\",\"price\":2.35,\"cost\":1,\"stock\":9,\"lowStock\":5,\"createdAt\":\"2026-11-10T02:20:28.478Z\"}],\"orders\":[{\"id\":\"o_mwa2c2x1_y2bwhn\",\"createdAt\":\"2026-11-10T02:20:29.509Z\",\"lines\":[{\"productId\":\"p_mwa2c1ya_5hhhrv\",\"quantity\":2,\"returned\":0,\"unitPrice\":0.29},{\"productId\":\"p_mwa2c24e_1ckg0s\",\"quantity\":1,\"returned\":0,\"unitPrice\":2.35}]},{\"id\":\"o_mwa2c2q2_defa21\",\"createdAt\":\"2026-11-10T02:20:29.258Z\",\"lines\":[{\"productId\":\"p_mwa2c1ya_5hhhrv\",\"quantity\":3,\"returned\":1,\"unitPrice\":0.29},{\"productId\":\"p_mwa2c24e_1ckg0s\",\"quantity\":2,\"returned\":0,\"unitPrice\":2.35}]}]}'\n"
+    },
+    {
+      "name": "accepted_zero_price_then_sale_return_reload",
+      "passed": true
+    },
+    {
+      "name": "distinct_composite_identifiers_preserve_return_target",
+      "passed": true
+    },
+    {
+      "name": "nonzero_local_midnight_sales_and_chart",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n'¥8.21' !== '¥2.93'\n"
+    },
+    {
+      "name": "failed_write_then_valid_action_and_reload",
+      "passed": true
+    },
+    {
+      "name": "corrupt_storage_protection_and_visible_backup_recovery",
+      "passed": false,
+      "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   backupPreserved: false,\n-   backupPreserved: true,\n    recovered: true,\n    survivedReload: true\n  }\n"
+    },
+    {
+      "name": "import_keyboard_entry_has_visible_focus",
+      "passed": true
+    },
+    {
+      "name": "imported_text_renders_without_executing_markup",
+      "passed": true
+    },
+    {
+      "name": "desktop_render",
+      "passed": true
+    },
+    {
+      "name": "mobile_overview_fits_viewport",
+      "passed": true
+    },
+    {
+      "name": "mobile_products_fits_viewport",
+      "passed": true
+    },
+    {
+      "name": "mobile_orders_fits_viewport",
+      "passed": true
+    },
+    {
+      "name": "direct_file_offline_entry",
+      "passed": true
+    }
+  ],
+  "metadata": {
+    "corrupt_storage": {
+      "backupPreserved": false,
+      "recovered": true,
+      "survivedReload": true
+    }
+  },
+  "page_errors": []
+}

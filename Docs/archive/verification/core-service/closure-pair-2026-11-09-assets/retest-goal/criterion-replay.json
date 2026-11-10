@@ -1,0 +1,15 @@
+{
+  "source_run": "run_6b40220989614965b575afed62cbe5fb",
+  "source_task": "agent_task_3821657f4f9f4a71ba5b08b6885b271a",
+  "replayed_in_memory": true,
+  "new_model_requests": 0,
+  "new_execution_tools": 0,
+  "required_bindings": 3,
+  "missing_bindings": 1,
+  "submitted_bindings": 3,
+  "reconstructed_status_before_full_gate": "passed",
+  "acceptance_items": 11,
+  "facts_preserved": true,
+  "full_evidence_gate_replayed": false,
+  "historical_development_status": "paused"
+}

@@ -1,0 +1,30 @@
+{
+  "mode": "goal",
+  "browser_version": "156.0.8078.48",
+  "source_hashes": {
+    "app.js": "b5b0bb5bd1c1d6e1c5025f8207a3eefa3f4480bd4ba072f2e9128c58f395a4dd",
+    "index.html": "5131c8682d7041f204dad0b1b7c9dd50a05b25fbe5a5600edb559530fe5d03a3",
+    "README.md": "36b7b6d316fcabb4ef5b98613c89cec94c80696e637043e91c1922340ebbd585",
+    "store.js": "724d6ebadd66c37b91c59db0a8028e9423c8d926bc96efa44a56d92c0f34ef82",
+    "styles.css": "7a55f5861d8408c874fc754fc7c52e7f1ca948fb2b49e6c8fc5686f0c8be0d06",
+    "tests/store.test.js": "13177392986012c40f09b3ea8187499fb0eadd41fe106b66558912522a9b1cc0"
+  },
+  "sources_unchanged": true,
+  "results": [
+    {
+      "name": "product_create_edit_and_receive",
+      "passed": true
+    },
+    {
+      "name": "two_multiline_sales_stock_and_money",
+      "passed": true
+    },
+    {
+      "name": "partial_return_updates_inventory_and_statistics",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n2 !== 1\n"
+    }
+  ],
+  "metadata": {},
+  "page_errors": []
+}

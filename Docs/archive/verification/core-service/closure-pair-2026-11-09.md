@@ -243,3 +243,62 @@ Goal 本次 Token 和时间更低，主要伴随更少的实现模型调用（28
 追加修复后已重建随包服务，源摘要为 `70ed245fcfc5aaa7fd897c70b63b612e72967707615884cd8bb96d926a5ffeca`，六项服务启动、健康与退出检查通过。真实 Electron 客户端重新启动后健康接口返回 ok／storage ready；Computer Use 重新打开原 Goal 会话，历史消息、产物和未确认结论均正常显示。没有重置数据库或重标旧验收结果。[构建检查](closure-pair-2026-11-09-assets/final-build.json)与[重启原图](closure-pair-2026-11-09-assets/client-restarted.png)记录此项验证。测试集中在引用纠正、报告身份、事实保留及相关上下文，没有运行全仓库套件；一次性脚本和自有浏览器临时配置在验收后清理，原产物及归档原图保留。
 
 [两组汇总](closure-pair-2026-11-09-assets/comparison.json)、[普通提交](closure-pair-2026-11-09-assets/standard/submission.json)、[普通指标](closure-pair-2026-11-09-assets/standard/metrics.json)、[普通正式状态](closure-pair-2026-11-09-assets/standard/summary.json)、[普通页面检查](closure-pair-2026-11-09-assets/standard/quality.json)、[普通定向复核](closure-pair-2026-11-09-assets/standard-followup/quality.json)、[普通实际启动](closure-pair-2026-11-09-assets/standard/readme-startup.json)、[普通产品测试](closure-pair-2026-11-09-assets/standard/node-tests.json)、[Goal 提交](closure-pair-2026-11-09-assets/goal/submission.json)、[Goal 指标](closure-pair-2026-11-09-assets/goal/metrics.json)、[Goal 正式状态](closure-pair-2026-11-09-assets/goal/summary.json)、[Goal 页面检查](closure-pair-2026-11-09-assets/goal/quality.json)、[Goal 定向复核](closure-pair-2026-11-09-assets/goal-followup/quality.json)、[Goal 实际启动](closure-pair-2026-11-09-assets/goal/readme-startup.json)、[Goal 产品测试](closure-pair-2026-11-09-assets/goal/node-tests.json)。这些均是汇总、原图和产物引用，没有保存 API 请求响应全文。
+
+## 修复后实窗配对：4cf8c3f
+
+11 月 10 日追加同构建配对，先 Goal p38g、后普通 q49h，均通过 Computer Use 在真实 Electron 客户端提交一条冻结正文；没有中途引导。两工作区的配置文件字节相同，模型、推理强度、128,000 输出上限、权限、执行模式及记忆开关均与上一组一致。应用随包源摘要为 `70ed245fcfc5aaa7fd897c70b63b612e72967707615884cd8bb96d926a5ffeca`，包含 `618ff90`、`069394b`，运行期间不替换构建。[冻结计划](closure-pair-2026-11-09-assets/retest-plan.json)记录共同质量维度。独立检查在各任务自然结束后进行，使用隔离 Electron 配置，不修改产物；普通任务运行时执行了已结束 Goal 的短时外部检查，仍存在少量本机负载干扰，不能把单组时间差当作稳定性能结论。
+
+Goal p38g 的 Run 为 `run_6b40220989614965b575afed62cbe5fb`。活跃时间 **27 分 37.375 秒**，净时间上界估算 **11 分 0.277 秒**；首输出前等待扣除 16 分 37.098 秒，一次缺计时，无人工审批暂停。75 次模型调用，工具 114 成功 / 11 失败（**91.20%**），进程 22 / 29 通过。任务 Token 为输入 4,925,154 + 输出 158,215 = **5,083,369**，标题 370，合计 **5,083,739**。四轮独立审查后 Run succeeded、Development paused，正式验收未通过；最终回复如实说明证据归属尚未闭合，没有伪报通过。
+
+主流程自行修复了总览和统计／备份区域的手机横溢，还处理了读取 localStorage 属性直接抛错时的启动保护。前三轮报告均能提交，但完整门禁分别指出不同覆盖项复用同一断言，以及将观察步骤误引为执行断言。第三轮还重新阻塞了一个已通过的界面要求。第四轮原报告的一个 criterion_id 含明显错误，第一次格式修订修正后，服务要求补足一处原界面要求归属；最终局部补丁同时重复确认另外两条已解决的归属，被旧实现整份拒绝。工具失败还包括下载步骤索引、CSS 选择器、隐藏导入控件未经真实触发、读取非文本截图，以及检查脚本错误预期确认框。失败计入原始指标，不作为全部产品缺陷。
+
+实跑暴露的两处应用问题已追加修复并提交 `aa82e0a`，不计入本配对的冻结构建：
+
+- 已通过项被冗余报告换一种说法时，不接受这份改写，也不无条件作废原证据。保留原完整要求，重新检查原独立 Goal 回执、依赖和捕获策略；只有仍有效才复用。原失败、失效回执或来源不合格仍阻塞。
+- GoalCriterionPatch 可以包含已解决项的完全一致确认；它不会改变事实、状态、归属或增加条目。遗漏缺失项、重复键、空目标、错绑、错误 observation_ref 和虚构引文仍被拒绝。
+
+新增回归分别先复现原通过项被作废和无变化绑定导致整份失败。最终 52 项相关测试通过，两个生产模块严格 Mypy、四个变动代码文件 Ruff 通过；没有运行全仓库套件。测试过程中修正了夹具缺失的依赖总声明，以及 AsyncMock 持有后续变更引用的问题，保留全部结果断言和边界检查。旧临时目录权限错误通过独立仓库临时目录处理，没有修改系统权限。原真实第二份报告与第三份局部补丁仅在内存重放，可还原全部 11 项，事实、状态和回执不变；未执行模型或工具，也未重放完整证据门禁，不能追认历史通过。[引用回放汇总](closure-pair-2026-11-09-assets/retest-goal/criterion-replay.json)仅保存聚合结论。
+
+Goal 外部页面检查 **29/30** 通过。多商品销售与部分退货、金额和库存、身份与嵌套关系反例、有效零价后的继续操作、非零金额本地午夜统计、真实下载／取消／回导、写入失败后恢复、损坏存储的原字节导出及备份恢复均通过。四个手机主视图无页面级横溢，表格允许区域内横滚。唯一失败为导入控件键盘焦点不可见：实际焦点在 opacity=0 的 file input，外层没有可见焦点反馈；原图确认，不能只凭计算 outline 判定可见。页面小号辅助文字及移动表格操作需要更多阅读／横滚，作为体验限制保留。产品 7 项 Node 测试通过，README 原 Python 命令在只含审计文件的临时副本中于 647ms 返回相同首页，随后关闭自有进程树；该命令会触发 Windows Python 防火墙提示，没有授权开放网络，提示交由用户取消。
+
+外部夹具首次完成两项后误将总览隐藏表格中的重复退货按钮也纳入定位，第三项在点击前失败。将定位限定为订单区域后重新建立必要前置状态，完成所有检查；[首次夹具结果](closure-pair-2026-11-09-assets/retest-goal/quality-initial-fixture.json)保留，不计作产品缺陷。原始截图已查看，源码哈希前后一致。
+
+[Goal 提交](closure-pair-2026-11-09-assets/retest-goal/submission.json)、[指标](closure-pair-2026-11-09-assets/retest-goal/metrics.json)、[正式结果](closure-pair-2026-11-09-assets/retest-goal/summary.json)、[外部检查](closure-pair-2026-11-09-assets/retest-goal/quality.json)、[实际启动](closure-pair-2026-11-09-assets/retest-goal/readme-startup.json)、[产品测试](closure-pair-2026-11-09-assets/retest-goal/node-tests.json)、[客户端终态](closure-pair-2026-11-09-assets/retest-goal/client-final.png)。
+
+普通 q49h 的 Run 为 `run_b3b8059e8f0f41b7802c07759c330ea3`，34 分 7.797 秒后自然结束。第一轮准确指出重复 SKU 与重复商品／订单主键不是同一个风险；主 Agent 添加两个主键冲突断言，使产品 Node 测试由 7 项增为 8 项，并实际验证 file:// 入口。第二轮补查保存失败后的下一次真实变更与重载，逐项保留缺证结果。之后没有第三次独立 Agent，由主 Agent 自验、提交和收集；第一次完整收集报告触发了已修复的缺证补修分支，`gate_recovery_rounds=1`。主 Agent 还补上损坏存储经有效备份恢复及恢复失败保留原字节的回归，最终为 9 项测试。
+
+最终收集报告列出了五类行为覆盖和页面、离线入口的观察，但没有实际执行 README 推荐的 Python 服务命令，因此自身仍为 blocked。正式状态是 Run succeeded、Development paused。服务保留的是这份最新的 9 项测试／恢复说明，没有退回之前的格式失败，也没有增加独立审查次数。本轮证明主报告收集与一次缺证补修已经实际运行，不能把它等同于正式交付通过。
+
+实跑还揭示了浏览器编号的可用性问题：原始输出 steps 比提交 calls 多一条自动导航，模型多次把截图／观察步骤或偏移后的索引写入报告。`44aec76` 使工具回执和可复用证据目录直接提供 `assertion_references`；其中 reference 对象可直接用于 scenario.assertions，旁边注明要求与实际状态。索引严格比对冻结调用和实际执行前缀，不列导航、截图或未来未执行的断言，失败状态不会改为成功。错序或不能对应的格式不猜测，权限、归属、快照和行为门禁不变。新增真实分发断言先复现 KeyError；最终 9 项相关回归通过，三个模块严格 Mypy、五个代码文件 Ruff 通过。后续审查取得相同索引且浏览器执行次数不增加。原真实 25 调用／26 输出步骤回放得到断言索引 5、9、19、21、23，未执行新模型请求或浏览器。[索引回放](closure-pair-2026-11-09-assets/retest-standard/assertion-index-replay.json)只存聚合元数据。这个修复同样晚于本次冻结构建，不用于解释本配对的性能收益。
+
+| 最终指标 | 普通 q49h | Goal p38g |
+| --- | ---: | ---: |
+| 正式验收 | 未通过；Development paused | 未通过；Development paused |
+| 活跃耗时 | 34 分 7.797 秒 | 27 分 37.375 秒 |
+| 净耗时上界估算 | 15 分 21.992 秒 | 11 分 0.277 秒 |
+| 首输出等待扣除 | 18 分 45.805 秒 | 16 分 37.098 秒 |
+| 模型调用 | 108 | 75 |
+| 独立审查 | 2；随后主 Agent 收尾 | 4 |
+| 工具调用 | 112 成功 / 26 失败，81.16% | 114 成功 / 11 失败，91.20% |
+| 执行进程通过 / 总数 | 22 / 34 | 22 / 29 |
+| 输入 Token | 8,658,899 | 4,925,154 |
+| 输出 Token | 178,691 | 158,215 |
+| 任务 Token | 8,837,590 | 5,083,369 |
+| 标题 Token | 360 | 370 |
+| 合计 Token | **8,837,950** | **5,083,739** |
+| 外部检查 | 26 / 29 | 29 / 30 |
+| 产品测试 | 9 / 9 | 7 / 7 |
+
+两组都缺一次首输出计时，因此净耗时仍为上界估算；没有从人工暂停重复扣时，也没有隐藏检查失败与重试。外部检查项数因页面数量不同，不直接换算为统一产品质量分。当前配对共 **13,921,689 Token**；之前七个诊断及 e70a3ab 配对共 54,331,988，累计记录 **68,253,677 Token**，失败成本全部保留。
+
+普通产物三类不足均通过实际页面复现：无效 createdAt 字符串被 JSON 导入接受；按 UTC 截断日期导致本地午夜今日实收为 8.21 而非预期 2.93，图表也使用 UTC 切片；损坏存储提示用户导出原数据，但下载的是空商品／订单 JSON。损坏原字节没有被普通写入覆盖，显式有效备份恢复及刷新已经通过，不能把导出缺陷扩大为恢复失败。正常业务、身份与嵌套关系拒绝、有效零价后续操作、写失败后继续保存、文件下载取消回导、文字转义、键盘导入可见焦点均通过。三个手机页面无页面级横溢，商品和订单以卡片显示；连续快速操作时 toast 叠放会短暂遮挡下部内容。
+
+普通截图首批部分捕获到页面 rise 过渡的半透明状态，因此另开隔离浏览器、回导实际下载的备份、等待动画完成后仅复核桌面和三个手机版面，四项通过。所有首次原图保留，未编辑图片；稳定画面层级清楚，导入焦点有可见描边。原图复核还显示 UTC 日期处理导致当日有销售时图表为空，与源码的日期切片方式一致。README 的 PATH 实际 Python 命令在审计文件副本中 676ms 返回相同首页，随后关闭自有进程树；产品测试 9 项通过，产物哈希前后一致。
+
+本次 Goal 的 Token、活跃耗时和净耗时分别较低约 42.48%、19.07%、28.39%，同时已测数据语义问题更少；普通的手机卡片与键盘入口更完整。但这是一组非确定性样本，两种模式停止原因不同，而且均未正式闭环；不能据此宣称 Goal 一定更快或本次后续修复已提升了真实通过率。仍需改善的方向是减少报告引用返工，并让必要启动路径在计划中明确获得实际执行证据，而不是留到最终报告才发现缺口。两处 Goal 台账／绑定修复和确定性浏览器索引已落到代码及回归，尚未在新构建上再完成一组端到端配对；不降低验收门禁来将本组结果改标通过。
+
+[配对汇总](closure-pair-2026-11-09-assets/retest-comparison.json)、[普通提交](closure-pair-2026-11-09-assets/retest-standard/submission.json)、[指标](closure-pair-2026-11-09-assets/retest-standard/metrics.json)、[正式结果](closure-pair-2026-11-09-assets/retest-standard/summary.json)、[页面检查](closure-pair-2026-11-09-assets/retest-standard/quality.json)、[稳定画面复核](closure-pair-2026-11-09-assets/retest-standard-visual/quality.json)、[实际启动](closure-pair-2026-11-09-assets/retest-standard/readme-startup.json)、[产品测试](closure-pair-2026-11-09-assets/retest-standard/node-tests.json)。
+
+两组自然结束后，已将 `aa82e0a` 和 `44aec76` 打入最新随包服务，源摘要 `c954b1f62ffebf35be33d74b6efc3fd1c218ad6a5635ff0115525e5b89bbcf48`。新增两个修复批次累计 61 项相关回归、五个生产模块严格 Mypy、Ruff 均通过；新随包服务 6 项启动／健康／退出检查通过。真实 Electron 客户端已经重新启动，新端点健康为 ok、storage ready，两组历史 Run 及 Development paused 保持原状，产物哈希不变。窗口能够加载原会话列表，但 Python 防火墙提示仍遮挡界面，最终的会话切换实窗复查待用户取消该系统提示后继续；没有代点网络授权或安全提示。[最终构建记录](closure-pair-2026-11-09-assets/retest-final-build.json)和[带提示的重启原图](closure-pair-2026-11-09-assets/retest-client-restarted.png)明确保留这个边界。
+
+本次四个自有隔离 Electron 配置目录及九份一次性脚本均在核对进程退出、绝对路径和重解析点后清理。原始截图、汇总结论、正常应用历史和测试产物保留，没有新增长期 API 请求响应全文记录。未运行全仓库测试，测试范围集中于报告事实保留、Goal 台账、断言索引交付与复用，避免重复无关套件。
