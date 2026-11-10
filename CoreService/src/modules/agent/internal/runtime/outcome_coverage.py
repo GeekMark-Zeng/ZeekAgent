@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from zeekagent.domain.acceptance_outcomes import OutcomeRequirement, UserOutcome
+from zeekagent.domain.acceptance_outcomes import VIEWPORT_SUFFIX, OutcomeRequirement, UserOutcome
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
@@ -43,13 +43,7 @@ def outcome_requirements(intent: dict[str, Any]) -> list[OutcomeRequirement]:
         for viewport in viewports or ["any"]:
             identity = {**outcome.model_dump(mode="json"), "viewports": [], "viewport": viewport}
             identifier = "criterion:" + content_digest(identity)[7:]
-            suffix = (
-                " [Viewport: narrow, at most 480 CSS px.]"
-                if viewport == "narrow"
-                else " [Viewport: desktop, at least 768 CSS px.]"
-                if viewport == "desktop"
-                else ""
-            )
+            suffix = VIEWPORT_SUFFIX.get(viewport, "")
             requirements[identifier] = OutcomeRequirement.model_validate(
                 {
                     "id": identifier,
@@ -134,6 +128,24 @@ def _browser_witness(
                         for reloaded in reloads
                     ):
                         return True
+        elif requirement.kind == "transaction":
+            if any(call.get("tool") == "browser_evaluate" for call in segment):
+                continue
+            for observed in sorted(i for i in steps if boundary < i <= step):
+                if not any(
+                    call.get("tool") in NATIVE_COMMIT for call in prefix[boundary + 1 : observed]
+                ):
+                    continue
+                if not requirement.persistent:
+                    return True
+                # Reopening a refund form need not retain the last quantity. Check the
+                # very same asserted business result on both sides of a real reload.
+                if (
+                    calls[observed].get("tool") == calls[step].get("tool")
+                    and calls[observed].get("arguments") == calls[step].get("arguments")
+                    and any(call.get("tool") == "browser_reload" for call in prefix[observed + 1 :])
+                ):
+                    return True
         elif requirement.kind == "appearance":
             screenshot_width = width
             for call in calls[boundary + 1 :]:
@@ -158,6 +170,7 @@ def _evidence_error(
     browser_required = requirement.viewport != "any" or requirement.kind in {
         "navigation",
         "editing",
+        "transaction",
         "appearance",
     }
     browser_steps: dict[str, set[int]] = {}
@@ -185,7 +198,9 @@ def _evidence_error(
         return (
             "No complete native interaction witness in the requested viewport. Navigation must "
             "start at the entry in that viewport; persisted editing needs input, commit, a saved "
-            "state assertion, reload and another assertion. Scripted view changes do not qualify."
+            "state assertion, reload and another assertion. A persistent transaction needs a "
+            "native commit and the same business-result assertion before and after a reload. "
+            "Scripted view changes do not qualify."
         )
     return None
 

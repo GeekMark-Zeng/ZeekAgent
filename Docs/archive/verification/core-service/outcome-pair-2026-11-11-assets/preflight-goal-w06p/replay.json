@@ -1,0 +1,85 @@
+{
+  "scope": "Formatting only. No receipts promoted, no formal decision overwritten.",
+  "required": 23,
+  "submissions": [
+    {
+      "attempt": "attempt_70001df893ef4b9ea82dc23e98d48c62",
+      "original_status": "blocked",
+      "items": 29,
+      "prior_errors": [
+        [
+          "acceptance_items",
+          2
+        ],
+        [
+          "acceptance_items",
+          10
+        ],
+        [
+          "acceptance_items",
+          14,
+          "scenario",
+          "assertions",
+          0
+        ],
+        [
+          "acceptance_items",
+          26,
+          "criterion_id"
+        ]
+      ],
+      "now_errors": [
+        [
+          "acceptance_items",
+          2
+        ],
+        [
+          "acceptance_items",
+          10
+        ],
+        [
+          "acceptance_items",
+          14,
+          "scenario",
+          "assertions",
+          0
+        ],
+        [
+          "acceptance_items",
+          26,
+          "criterion_id"
+        ]
+      ]
+    },
+    {
+      "attempt": "attempt_0aa60e038c2d4ef7b5e3e53807ff20be",
+      "original_status": "blocked",
+      "items": 29,
+      "prior_errors": [
+        [
+          "acceptance_items",
+          19,
+          "criterion_id"
+        ]
+      ],
+      "now_status": "blocked",
+      "same_verdict_evidence": true,
+      "same_declared_item_receipts": true
+    },
+    {
+      "attempt": "attempt_7e52787276e54a50bf6c39f9f42a9268",
+      "original_status": "blocked",
+      "items": 29,
+      "prior_errors": [
+        [
+          "acceptance_items",
+          19,
+          "criterion_id"
+        ]
+      ],
+      "now_status": "blocked",
+      "same_verdict_evidence": true,
+      "same_declared_item_receipts": true
+    }
+  ]
+}

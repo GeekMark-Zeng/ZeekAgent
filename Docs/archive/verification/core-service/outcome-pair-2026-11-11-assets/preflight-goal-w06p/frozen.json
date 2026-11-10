@@ -1,0 +1,131 @@
+{
+  "run_id": "run_f5517c69b5234244b58cfae162b33e04",
+  "session_id": "session_be156759a5c64112b31fbe7b89a2f5c8",
+  "created_at": "2026-11-10T19:30:54.810418Z",
+  "generation": 1,
+  "verification_policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "goal",
+    "revision": 1
+  },
+  "model_ref": "provider_d55b08ae270b6a50afc81172a63c1f63/gpt-6-luna",
+  "profile": {
+    "name": "gpt-6-luna",
+    "context_window_tokens": 1050000,
+    "max_output_tokens": 128000,
+    "reasoning_effort": "medium",
+    "structured_output": false,
+    "vision": true,
+    "tool_calling": true
+  },
+  "route": {
+    "protocol": "openai_responses",
+    "base_url": "https://api.openai.com/v1"
+  },
+  "permission_level": "workspace_full",
+  "execution_mode": "trusted_local",
+  "intent_outcomes": [
+    {
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u53ef\u8bbf\u95ee\u5546\u54c1\u7ba1\u7406\u89c6\u56fe\u3002",
+      "kind": "navigation",
+      "viewports": [
+        "desktop",
+        "narrow"
+      ],
+      "persistent": false
+    },
+    {
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u53ef\u8bbf\u95ee\u9500\u552e\u8ba2\u5355\u53ca\u9000\u8d27\u529f\u80fd\u3002",
+      "kind": "navigation",
+      "viewports": [
+        "desktop",
+        "narrow"
+      ],
+      "persistent": false
+    },
+    {
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u53ef\u8bbf\u95ee\u5e93\u5b58\u89c6\u56fe\u3002",
+      "kind": "navigation",
+      "viewports": [
+        "desktop",
+        "narrow"
+      ],
+      "persistent": false
+    },
+    {
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u53ef\u8bbf\u95ee\u7edf\u8ba1\u89c6\u56fe\u3002",
+      "kind": "navigation",
+      "viewports": [
+        "desktop",
+        "narrow"
+      ],
+      "persistent": false
+    },
+    {
+      "requirement": "\u5546\u54c1\u7ba1\u7406\u652f\u6301\u521b\u5efa\u5546\u54c1\uff0c\u5e76\u4fee\u6539\u5df2\u6709\u5546\u54c1\u7684\u53ef\u7f16\u8f91\u4fe1\u606f\u3002",
+      "kind": "editing",
+      "viewports": [
+        "desktop",
+        "narrow"
+      ],
+      "persistent": true
+    },
+    {
+      "requirement": "\u53ef\u5bf9\u5df2\u6709\u9500\u552e\u8ba2\u5355\u5904\u7406\u9000\u8d27\uff0c\u5e76\u6b63\u786e\u66f4\u65b0\u8ba2\u5355\u4e0e\u5e93\u5b58\u6570\u636e\u3002",
+      "kind": "editing",
+      "viewports": [
+        "desktop",
+        "narrow"
+      ],
+      "persistent": true
+    },
+    {
+      "requirement": "\u5546\u54c1\u3001\u8ba2\u5355\u548c\u9000\u8d27\u64cd\u4f5c\u4f7f\u5e93\u5b58\u8054\u52a8\u6b63\u786e\uff0c\u4e14\u672c\u5730\u4fdd\u5b58\u7684\u6570\u636e\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002",
+      "kind": "behavior",
+      "viewports": [],
+      "persistent": true
+    },
+    {
+      "requirement": "\u5546\u54c1\u53ca\u9500\u552e\u8ba2\u5355\u652f\u6301\u641c\u7d22\u548c\u7b5b\u9009\uff0c\u7ed3\u679c\u4e0e\u6761\u4ef6\u76f8\u7b26\u3002",
+      "kind": "behavior",
+      "viewports": [
+        "desktop",
+        "narrow"
+      ],
+      "persistent": false
+    },
+    {
+      "requirement": "\u7edf\u8ba1\u89c6\u56fe\u5c55\u793a\u4e0e\u5546\u54c1\u3001\u9500\u552e\u3001\u9000\u8d27\u53ca\u5e93\u5b58\u6570\u636e\u76f8\u7b26\u7684\u7edf\u8ba1\u7ed3\u679c\u3002",
+      "kind": "behavior",
+      "viewports": [
+        "desktop",
+        "narrow"
+      ],
+      "persistent": false
+    },
+    {
+      "requirement": "\u652f\u6301 JSON \u6570\u636e\u5bfc\u51fa\u548c\u5bfc\u5165\uff1b\u5bfc\u5165\u9519\u8bef\u6216\u8bed\u4e49\u65e0\u6548\u7684\u6570\u636e\uff08\u5305\u62ec\u5b58\u5728\u65e5\u671f\u65f6\u4e0d\u53ef\u80fd\u7684\u65e5\u5386\u65e5\u671f\uff09\u5e94\u88ab\u62d2\u7edd\uff0c\u4e14\u4e0d\u7834\u574f\u5df2\u6709\u6570\u636e\u3002",
+      "kind": "data_semantics",
+      "viewports": [
+        "desktop",
+        "narrow"
+      ],
+      "persistent": true
+    },
+    {
+      "requirement": "\u754c\u9762\u7cbe\u81f4\uff0c\u7535\u8111\u548c\u624b\u673a\u7a84\u5c4f\u4e0b\u5e03\u5c40\u6e05\u6670\u4e14\u529f\u80fd\u53ef\u7528\u3002",
+      "kind": "appearance",
+      "viewports": [
+        "desktop",
+        "narrow"
+      ],
+      "persistent": false
+    },
+    {
+      "requirement": "\u63d0\u4f9b\u53ef\u6309\u8bf4\u660e\u542f\u52a8\u5e94\u7528\u7684\u6587\u6863\uff0c\u4ee5\u53ca\u53ef\u590d\u8dd1\u7684\u6d4b\u8bd5\u8bf4\u660e\u6216\u6d4b\u8bd5\u547d\u4ee4\u3002",
+      "kind": "documentation",
+      "viewports": [],
+      "persistent": false
+    }
+  ]
+}

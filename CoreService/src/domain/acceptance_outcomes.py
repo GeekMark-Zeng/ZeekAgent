@@ -7,9 +7,19 @@ from pydantic import Field, StrictBool
 from zeekagent.domain.models import StrictModel
 
 OutcomeKind = Literal[
-    "behavior", "navigation", "editing", "data_semantics", "appearance", "documentation"
+    "behavior",
+    "navigation",
+    "editing",
+    "transaction",
+    "data_semantics",
+    "appearance",
+    "documentation",
 ]
 Viewport = Literal["desktop", "narrow"]
+VIEWPORT_SUFFIX = {
+    "narrow": " [Viewport: narrow, at most 480 CSS px.]",
+    "desktop": " [Viewport: desktop, at least 768 CSS px.]",
+}
 
 
 class UserOutcome(StrictModel):
@@ -18,8 +28,10 @@ class UserOutcome(StrictModel):
         "request before inspecting implementation tests. Separate required screens and operations."
     )
     kind: OutcomeKind = Field(
-        description="navigation: reach a required view from the actual entry; editing: change "
-        "existing visible editable values and commit them; data_semantics: reject invalid values "
+        description="navigation: reach a required view from the actual entry; editing: update "
+        "existing record fields and reopen them; transaction: commit a business action such as "
+        "a sale or refund and check resulting balances or records, not transient input fields. "
+        "Separate record editing from transactions; data_semantics: reject invalid values "
         "of the correct primitive type and accept valid boundaries; appearance: rendered layout; "
         "documentation: inspected prose only; behavior: other executed functionality."
     )
@@ -28,7 +40,7 @@ class UserOutcome(StrictModel):
         "Each becomes a separate obligation. Leave empty for outcomes independent of layout."
     )
     persistent: StrictBool = Field(
-        description="For editing outcomes whose accepted changes must survive reopening/reload."
+        description="Whether edited fields or a committed transaction result must survive reload."
     )
 
 

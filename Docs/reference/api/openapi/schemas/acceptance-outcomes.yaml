@@ -9,14 +9,17 @@ UserOutcome:
       title: Requirement
       type: string
     kind:
-      description: 'navigation: reach a required view from the actual entry; editing: change existing
-        visible editable values and commit them; data_semantics: reject invalid values of the correct
-        primitive type and accept valid boundaries; appearance: rendered layout; documentation: inspected
-        prose only; behavior: other executed functionality.'
+      description: 'navigation: reach a required view from the actual entry; editing: update existing
+        record fields and reopen them; transaction: commit a business action such as a sale or refund
+        and check resulting balances or records, not transient input fields. Separate record editing from
+        transactions; data_semantics: reject invalid values of the correct primitive type and accept valid
+        boundaries; appearance: rendered layout; documentation: inspected prose only; behavior: other
+        executed functionality.'
       enum:
       - behavior
       - navigation
       - editing
+      - transaction
       - data_semantics
       - appearance
       - documentation
@@ -34,7 +37,7 @@ UserOutcome:
       title: Viewports
       type: array
     persistent:
-      description: For editing outcomes whose accepted changes must survive reopening/reload.
+      description: Whether edited fields or a committed transaction result must survive reload.
       title: Persistent
       type: boolean
   required:
@@ -61,6 +64,7 @@ OutcomeRequirement:
       - behavior
       - navigation
       - editing
+      - transaction
       - data_semantics
       - appearance
       - documentation

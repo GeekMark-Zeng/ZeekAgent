@@ -251,7 +251,7 @@ class ReportOutputFormat(StructuredOutputFormat):
             nonlocal anchors
             validated: BaseModel
             if patch_schema is None and self.report_model is VerificationReport:
-                candidate = complete_verification_references(candidate)
+                candidate = complete_verification_references(criteria.normalize(candidate))
             if patch_schema is GoalCriterionPatch:
                 return criteria.patch(candidate)
             if patch_schema is AssertionCitationPatch and assertions is not None:
@@ -453,7 +453,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                 )
             data = misrouted["args"] if misrouted else report_data(output, self.report_name)
             if self.report_model is VerificationReport:
-                data = complete_verification_references(data)
+                data = complete_verification_references(criteria.normalize(data))
             if attempt == 0 and isinstance(data, dict):
                 anchors = {
                     key: data[key]
@@ -631,7 +631,8 @@ class VerificationOutputFormat(ReportOutputFormat):
         return super().retained_outcome(validated, anchors, attempt)
 
     def validate_report(self, candidate: Any) -> VerificationReport:
-        report = VerificationReport.model_validate(complete_verification_references(candidate))
+        data = self.criterion_references.normalize(candidate)
+        report = VerificationReport.model_validate(complete_verification_references(data))
         if self.require_items and report.status != "blocked" and not report.acceptance_items:
             raise InvalidVerificationReport(
                 "Required outcomes need acceptance_items for the observable assignment criteria. "
@@ -662,6 +663,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         )
         self.report_name = report_name
         self.schema["title"] = report_name
+        self.criterion_references = GoalCriterionGuard(required_criteria or {})
         if require_items:
             self.required_criteria = required_criteria or {}
             self.required_coverage = required_coverage or {}
@@ -679,7 +681,24 @@ class VerificationOutputFormat(ReportOutputFormat):
                 "Retain service-issued criterion IDs and unresolved requirements across repairs."
             )
             if self.required_criteria:
-                local = GoalCriterionGuard(self.required_criteria).references
+                local = self.criterion_references.references
+                item_schema = self.schema["$defs"]["AcceptanceEvidence"]
+                item_schema["required"] = [
+                    name for name in item_schema["required"] if name != "requirement"
+                ]
+                aliases = list(local.references)
+                item_schema.setdefault("allOf", []).append(
+                    {
+                        "anyOf": [
+                            {"required": ["requirement"]},
+                            {
+                                "required": ["criterion_id"],
+                                "properties": {"criterion_id": {"enum": aliases}},
+                            },
+                        ]
+                    }
+                )
+                item_schema["properties"]["criterion_id"]["anyOf"].append({"enum": aliases})
                 self.schema["description"] += (
                     "\nRetained requirements for this review (IDs and quoted data): "
                     + canonical_json(
@@ -688,8 +707,9 @@ class VerificationOutputFormat(ReportOutputFormat):
                             for key, text in self.required_criteria.items()
                         }
                     )
-                    + "\nPrefer the short reference (e.g. criterion:1) as requirement and omit "
-                    "criterion_id; the service restores its exact original ID and wording. "
+                    + "\nFor a retained item, send only its short criterion_id (e.g. criterion:1) "
+                    "and omit requirement, or use that reference as requirement. The service "
+                    "restores its exact original ID and wording. "
                     "The full ID or original wording also remains valid. Put refinements in "
                     "evidence. If an observation demonstrates several originals in full, address "
                     "each separately. Keep new findings separate and unsupported outcomes blocked."

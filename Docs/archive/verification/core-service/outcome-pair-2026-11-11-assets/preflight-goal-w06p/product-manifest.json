@@ -1,0 +1,49 @@
+{
+  "root": "C:\\Repos\\ZeekTest\\stock-outcome-20261111\\w06p\\project",
+  "files": {
+    "app.js": {
+      "bytes": 23508,
+      "sha256": "5439777100e91ede5404a8ca3bfe8943f5b53c5d6394f5e96365100fb1af2f13"
+    },
+    "core.js": {
+      "bytes": 4879,
+      "sha256": "b188cd411631d9f550621d534df2830a4f9f237083ac7bfd47c291800ad14aae"
+    },
+    "index.html": {
+      "bytes": 10438,
+      "sha256": "f981ad9234cf1d552b56c2423706defc35c559d425a3055eb9edaedf4834431b"
+    },
+    "README.md": {
+      "bytes": 3257,
+      "sha256": "6c4d051a3c6d37fb69d056057ae1eed71a9e8111846fbb935cded59ba86bb97d"
+    },
+    "styles.css": {
+      "bytes": 15856,
+      "sha256": "032f2ef6a6fcf78f90a670508dbef6ec229dcdcccf7813375fb03d3f27a9e6d4"
+    },
+    "tests/core.test.cjs": {
+      "bytes": 6584,
+      "sha256": "00ff772fc6779a8b734605fc3d73e9117b471b4c9ea8db58b3a5d1ab9eb3add2"
+    },
+    "tests/fixtures/import-files.html": {
+      "bytes": 1354,
+      "sha256": "1ce896e7776510ae9dc2ce47ffae10a43d95efa1f7af4ffbe97c067a790edb8e"
+    },
+    "tests/fixtures/invalid-calendar.json": {
+      "bytes": 312,
+      "sha256": "d9de95898c06f86e735deb836b19330b20cc20781313e59f924169e73a65992e"
+    },
+    "tests/fixtures/invalid-reference.json": {
+      "bytes": 325,
+      "sha256": "481bbfe2dcafe24d5a4a90a6c37fd5974a060e47549abcf878cf14c971b583b0"
+    },
+    "tests/fixtures/invalid-types.json": {
+      "bytes": 314,
+      "sha256": "ee8fe8936dec09d33d2bc9a6a34e0550658ffa911b4015164279c3d7aad9a837"
+    },
+    "tests/fixtures/malformed.json": {
+      "bytes": 26,
+      "sha256": "17c140ffb24577133569bea41863dea94185af3686a5e15882b228bc958e718d"
+    }
+  }
+}

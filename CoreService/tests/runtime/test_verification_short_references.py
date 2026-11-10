@@ -14,6 +14,69 @@ from zeekagent.modules.agent.internal.runtime.report_receipt_guard import Report
 from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
 
 
+@pytest.mark.parametrize("identity", ["damaged_hash", "local_id", "viewport_label"])
+async def test_exact_service_identity_recovers_a_report_on_its_first_submission(identity):
+    report, criteria = follow_up()
+    first, second = criteria
+    criteria[first] += " [Viewport: narrow, at most 480 CSS px.]"
+    report["acceptance_items"][0].update(criterion_id=first, requirement=criteria[first])
+    report["acceptance_items"][1].update(criterion_id=second, requirement=criteria[second])
+    item = report["acceptance_items"][0]
+    if identity == "damaged_hash":
+        item["criterion_id"] = first[:-4]
+    elif identity == "local_id":
+        item["criterion_id"] = f"criterion:{sorted(criteria).index(first) + 1}"
+        del item["requirement"]
+    else:
+        item["requirement"] = criteria[first].split(" [Viewport:")[0] + " [narrow]"
+    calls = 0
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(report))], structured_response=report
+        )
+
+    result = await VerificationOutputFormat(
+        receipt_lookup=available, require_items=True, required_criteria=criteria
+    ).awrap_model_call(request(), handle)
+    original = report["acceptance_items"]
+    assert result.structured_response == {
+        **report,
+        "acceptance_items": [
+            {**original[0], "criterion_id": first, "requirement": criteria[first]},
+            original[1],
+        ],
+    }
+    assert calls == 1
+
+
+@pytest.mark.parametrize("case", ["ambiguous_text", "wrong_viewport", "changed_text", "conflict"])
+def test_exact_resolution_never_changes_an_ambiguous_or_conflicting_binding(case):
+    report, criteria = follow_up()
+    first, second = criteria
+    criteria[first] += " [Viewport: narrow, at most 480 CSS px.]"
+    item = report["acceptance_items"][0]
+    item.update(criterion_id=first[:-4], requirement=criteria[first])
+    if case == "ambiguous_text":
+        criteria[second] = criteria[first]
+    elif case == "wrong_viewport":
+        item.update(criterion_id=first, requirement=criteria[first].split(" [")[0] + " [desktop]")
+    elif case == "changed_text":
+        item["requirement"] = "Similar but weaker"
+    else:
+        item["criterion_id"] = second
+    formatter = VerificationOutputFormat(require_items=True, required_criteria=criteria)
+    if case in {"ambiguous_text", "changed_text"}:
+        with pytest.raises(ValueError):
+            formatter.validate_report(report)
+    else:
+        retained = formatter.validate_report(report)
+        with pytest.raises(ValueError):
+            GoalCriterionGuard(criteria).check(retained)
+
+
 async def test_first_report_can_use_short_requirement_references_without_copying_hashes():
     report, criteria = follow_up()
     original = list(criteria.items())

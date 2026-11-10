@@ -1185,9 +1185,9 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | requirement | yes | `string` | One independently verifiable result promised to the user, derived from the request before inspecting implementation tests. Separate required screens and operations.; minLength: 1; maxLength: 1024 |
-| kind | yes | `"behavior" \| "navigation" \| "editing" \| "data_semantics" \| "appearance" \| "documentation"` | navigation: reach a required view from the actual entry; editing: change existing visible editable values and commit them; data_semantics: reject invalid values of the correct primitive type and accept valid boundaries; appearance: rendered layout; documentation: inspected prose only; behavior: other executed functionality. |
+| kind | yes | `"behavior" \| "navigation" \| "editing" \| "transaction" \| "data_semantics" \| "appearance" \| "documentation"` | navigation: reach a required view from the actual entry; editing: update existing record fields and reopen them; transaction: commit a business action such as a sale or refund and check resulting balances or records, not transient input fields. Separate record editing from transactions; data_semantics: reject invalid values of the correct primitive type and accept valid boundaries; appearance: rendered layout; documentation: inspected prose only; behavior: other executed functionality. |
 | viewports | yes | `Array<"desktop" \| "narrow">` | Use desktop and narrow for UI outcomes requested on computers and phones. Each becomes a separate obligation. Leave empty for outcomes independent of layout.; maxItems: 2 |
-| persistent | yes | `boolean` | For editing outcomes whose accepted changes must survive reopening/reload. |
+| persistent | yes | `boolean` | Whether edited fields or a committed transaction result must survive reload. |
 
 ## OutcomeRequirement
 
@@ -1197,7 +1197,7 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | id | yes | `string` | pattern: "^criterion:[a-f0-9]{64}$" |
 | requirement | yes | `string` | minLength: 1; maxLength: 2048 |
-| kind | yes | `"behavior" \| "navigation" \| "editing" \| "data_semantics" \| "appearance" \| "documentation"` |  |
+| kind | yes | `"behavior" \| "navigation" \| "editing" \| "transaction" \| "data_semantics" \| "appearance" \| "documentation"` |  |
 | viewport | no | `"any" \| "desktop" \| "narrow"` | default: "any" |
 | persistent | no | `boolean` | default: false |
 

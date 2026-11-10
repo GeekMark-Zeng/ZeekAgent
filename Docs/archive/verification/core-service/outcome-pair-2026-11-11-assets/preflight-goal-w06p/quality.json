@@ -1,0 +1,295 @@
+{
+  "mode": "goal",
+  "checks": [
+    {
+      "name": "desktop-entry-points",
+      "passed": true,
+      "details": [
+        {
+          "view": "products",
+          "heading": "商品管理"
+        },
+        {
+          "view": "orders",
+          "heading": "销售与退货"
+        },
+        {
+          "view": "inventory",
+          "heading": "库存"
+        },
+        {
+          "view": "reports",
+          "heading": "经营统计"
+        },
+        {
+          "view": "overview",
+          "heading": "早上好，店主 ✳"
+        }
+      ]
+    },
+    {
+      "name": "create-product-all-fields",
+      "passed": true,
+      "details": {
+        "id": "p-mwb5irwp-uhgvmi",
+        "name": "Audit Tea",
+        "sku": "AUDIT-001",
+        "category": "Audit",
+        "price": 12.34,
+        "stock": 20,
+        "threshold": 3
+      }
+    },
+    {
+      "name": "desktop-edit-all-fields-and-reload",
+      "passed": true,
+      "details": {
+        "name": "Edited Tea",
+        "sku": "EDIT-001",
+        "category": "Updated",
+        "price": "10.01",
+        "stock": "21",
+        "threshold": "4"
+      }
+    },
+    {
+      "name": "mobile-edit-all-fields-and-reload",
+      "passed": true,
+      "details": {
+        "name": "Mobile Tea",
+        "sku": "MOBILE-001",
+        "category": "Mobile",
+        "price": "10.02",
+        "stock": "22",
+        "threshold": "5"
+      }
+    },
+    {
+      "name": "mobile-entry-points",
+      "passed": true,
+      "details": [
+        {
+          "view": "products",
+          "viewport": 390,
+          "document": 390
+        },
+        {
+          "view": "orders",
+          "viewport": 390,
+          "document": 390
+        },
+        {
+          "view": "inventory",
+          "viewport": 390,
+          "document": 390
+        },
+        {
+          "view": "reports",
+          "viewport": 390,
+          "document": 390
+        },
+        {
+          "view": "overview",
+          "viewport": 390,
+          "document": 390
+        }
+      ]
+    },
+    {
+      "name": "product-search-and-filter",
+      "passed": true
+    },
+    {
+      "name": "sales-stock-and-reload",
+      "passed": true,
+      "details": [
+        {
+          "id": "HC-261110-3UM",
+          "createdAt": "2026-11-10T20:37:28.338Z",
+          "customer": "Audit Customer",
+          "lines": [
+            {
+              "productId": "p-mwb5irwp-uhgvmi",
+              "name": "Mobile Tea",
+              "sku": "MOBILE-001",
+              "quantity": 3,
+              "returned": 0,
+              "unitPrice": 10.02
+            }
+          ]
+        },
+        {
+          "id": "HC-261110-47B",
+          "createdAt": "2026-11-10T20:37:28.456Z",
+          "customer": "Second Customer",
+          "lines": [
+            {
+              "productId": "p-mwb5isu1-20ol2w",
+              "name": "Second Item",
+              "sku": "SECOND-001",
+              "quantity": 2,
+              "returned": 0,
+              "unitPrice": 0.1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "partial-return-stock-and-exact-statistics",
+      "passed": true,
+      "details": [
+        "¥30.26",
+        "¥10.02",
+        "¥20.24",
+        "4 / ¥201.20"
+      ]
+    },
+    {
+      "name": "overstock-sale-does-not-mutate",
+      "passed": true
+    },
+    {
+      "name": "over-return-does-not-mutate",
+      "passed": true
+    },
+    {
+      "name": "order-search-and-filter",
+      "passed": true
+    },
+    {
+      "name": "small-phone-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "overview",
+          "viewport": 320,
+          "document": 305
+        },
+        {
+          "view": "products",
+          "viewport": 320,
+          "document": 320
+        },
+        {
+          "view": "orders",
+          "viewport": 320,
+          "document": 320
+        },
+        {
+          "view": "inventory",
+          "viewport": 320,
+          "document": 320
+        },
+        {
+          "view": "reports",
+          "viewport": 320,
+          "document": 305
+        }
+      ]
+    },
+    {
+      "name": "real-download-and-roundtrip",
+      "passed": true,
+      "details": {
+        "filename": "hecang-backup-2026-11-10.json",
+        "bytes": 1147,
+        "sha256": "177154f2d3c28494b23bd5532848d8043f37c00496d2c2ba4ade38c43f4d2eab"
+      }
+    },
+    {
+      "name": "import-malformed-json",
+      "passed": true
+    },
+    {
+      "name": "import-invalid-calendar-date",
+      "passed": true,
+      "details": {
+        "preserved": true,
+        "message": "导入失败，原有数据未更改：第 1 个订单信息无效；每笔订单须包含一项商品。"
+      }
+    },
+    {
+      "name": "import-invalid-date-type",
+      "passed": true,
+      "details": {
+        "preserved": true,
+        "message": "导入失败，原有数据未更改：第 1 个订单信息无效；每笔订单须包含一项商品。"
+      }
+    },
+    {
+      "name": "import-duplicate-product-id",
+      "passed": true,
+      "details": {
+        "preserved": true,
+        "message": "导入失败，原有数据未更改：商品 ID 或编码重复。"
+      }
+    },
+    {
+      "name": "import-orphan-order-product",
+      "passed": true,
+      "details": {
+        "preserved": true,
+        "message": "导入失败，原有数据未更改：订单商品或退货数量无效。"
+      }
+    },
+    {
+      "name": "import-quantity-string",
+      "passed": true,
+      "details": {
+        "preserved": true,
+        "message": "导入失败，原有数据未更改：订单商品或退货数量无效。"
+      }
+    },
+    {
+      "name": "import-negative-price",
+      "passed": true,
+      "details": {
+        "preserved": true,
+        "message": "导入失败，原有数据未更改：第 1 个商品信息无效。"
+      }
+    },
+    {
+      "name": "import-cumulative-return-excess",
+      "passed": true,
+      "details": {
+        "preserved": true,
+        "message": "导入失败，原有数据未更改：订单商品或退货数量无效。"
+      }
+    },
+    {
+      "name": "valid-leap-millisecond-date-and-zero-stock",
+      "passed": true
+    },
+    {
+      "name": "storage-write-failure-and-recovery",
+      "passed": true
+    },
+    {
+      "name": "corrupt-storage-preservation-and-native-recovery",
+      "passed": true
+    },
+    {
+      "name": "accepted-multiline-order-supports-every-refund-line",
+      "passed": true,
+      "details": {
+        "import": "rejected unsupported shape before mutation"
+      }
+    }
+  ],
+  "page_errors": [],
+  "denied_requests": [],
+  "downloads": [
+    {
+      "file": "download-ea2355e4-841c-4a09-a71b-cb5141781ae0.json",
+      "filename": "hecang-backup-2026-11-10.json",
+      "state": "completed",
+      "bytes": 1147,
+      "sha256": "177154f2d3c28494b23bd5532848d8043f37c00496d2c2ba4ade38c43f4d2eab"
+    }
+  ],
+  "electron": "45.0.0",
+  "chromium": "156.0.8078.48",
+  "isolated_profile": "C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\profiles\\goal-928a13e1-01eb-4819-b69f-b12574b38675",
+  "origin": "http://127.0.0.1:4391"
+}

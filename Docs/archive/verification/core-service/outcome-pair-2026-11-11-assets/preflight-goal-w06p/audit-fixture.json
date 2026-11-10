@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "id": "p-mwb5irwp-uhgvmi",
+      "name": "Mobile Tea",
+      "sku": "MOBILE-001",
+      "category": "Mobile",
+      "price": 10.02,
+      "stock": 20,
+      "threshold": 5
+    },
+    {
+      "id": "p-mwb5isu1-20ol2w",
+      "name": "Second Item",
+      "sku": "SECOND-001",
+      "category": "Other",
+      "price": 0.1,
+      "stock": 8,
+      "threshold": 0
+    }
+  ],
+  "orders": [
+    {
+      "id": "HC-261110-3UM",
+      "createdAt": "2026-11-10T20:37:28.338Z",
+      "customer": "Audit Customer",
+      "lines": [
+        {
+          "productId": "p-mwb5irwp-uhgvmi",
+          "name": "Mobile Tea",
+          "sku": "MOBILE-001",
+          "quantity": 3,
+          "returned": 1,
+          "unitPrice": 10.02
+        }
+      ]
+    },
+    {
+      "id": "HC-261110-47B",
+      "createdAt": "2026-11-10T20:37:28.456Z",
+      "customer": "Second Customer",
+      "lines": [
+        {
+          "productId": "p-mwb5isu1-20ol2w",
+          "name": "Second Item",
+          "sku": "SECOND-001",
+          "quantity": 2,
+          "returned": 0,
+          "unitPrice": 0.1
+        }
+      ]
+    }
+  ]
+}

@@ -4,11 +4,13 @@ import base64
 import binascii
 import hashlib
 import json
+import re
 from collections import Counter
 from collections.abc import Iterator
 from typing import Any
 
 from langchain_core.messages import AIMessage, AnyMessage, ToolCall, ToolMessage
+from pydantic import JsonValue
 
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.context.internal.runtime.browser_history import completed_browser_outcome
@@ -16,6 +18,32 @@ from zeekagent.modules.context.internal.runtime.browser_image_history import ind
 from zeekagent.modules.context.internal.runtime.context_groups import native_groups
 
 ImageIdentity = tuple[str, str, str | None]
+
+
+def _mentions(text: str, identifier: str) -> bool:
+    return bool(re.search(r"(?<![\w-])" + re.escape(identifier) + r"(?![\w-])", text, re.ASCII))
+
+
+def _cited_observations(reply: AIMessage, identifiers: list[str]) -> list[JsonValue]:
+    notes: list[JsonValue] = []
+    remaining = set(identifiers)
+    for paragraph in re.split(r"\n\s*\n", reply.text):
+        quote = paragraph.strip()
+        if not quote or len(quote) > 2048:
+            continue
+        cited = [key for key in identifiers if key in remaining and _mentions(quote, key)]
+        if cited:
+            notes.append(
+                {
+                    "artifact_ids": list(cited),
+                    "quote": quote,
+                    **({"message_id": reply.id} if reply.id else {}),
+                }
+            )
+            remaining.difference_update(cited)
+        if not remaining:
+            break
+    return notes
 
 
 def _identity(block: Any) -> ImageIdentity | None:
@@ -115,15 +143,31 @@ def project_tool_images(
                 if indexed is not message
                 else []
             )
-            reviewed = bool(references) and any(
-                later > index
-                and (
-                    not reply.tool_calls
-                    or all(reference["artifact_id"] in reply.text for reference in references)
-                )
-                for later, reply in findings
+            identifiers = list(dict.fromkeys(ref["artifact_id"] for ref in references))
+            reviewed = next(
+                (
+                    reply
+                    for later, reply in findings
+                    if later > index
+                    and identifiers
+                    and (
+                        not reply.tool_calls
+                        or all(_mentions(reply.text, key) for key in identifiers)
+                    )
+                ),
+                None,
             )
-            if reviewed:
+            if reviewed is not None:
+                if notes := _cited_observations(reviewed, identifiers):
+                    # An attributed quote travels with the reversible reference. It is a
+                    # historical model observation, never a new receipt or an automatic pass.
+                    indexed = indexed.model_copy(
+                        update={
+                            "content": canonical_json(
+                                {**json.loads(indexed.text), "cited_visual_observations": notes}
+                            )
+                        }
+                    )
                 projected[index] = indexed
                 continue
         if message.status == "success":

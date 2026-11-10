@@ -179,6 +179,34 @@ def test_persisted_native_edit_can_pass_with_the_actual_assertions():
     assert enforce_behavior_coverage(report, check, actions).model_dump() == report.model_dump()
 
 
+@pytest.mark.parametrize(
+    "missing", [None, "commit", "result", "reload", "restored", "script", "unrelated"]
+)
+def test_transaction_proves_committed_business_state_before_and_after_reload(missing):
+    check = contract(kind="transaction", persistent=True)
+    calls = [
+        call("resize", width=390, height=844),
+        call("fill_form", fields=[{"target": "#return-quantity", "value": "2"}]),
+        call("click", target="#confirm-return"),
+        call("verify_text_visible", text="Refunded 2; stock 11"),
+        call("reload"),
+        call("verify_text_visible", text="Refunded 2; stock 11"),
+    ]
+    steps = [3, 5]
+    if missing in {"commit", "reload"}:
+        calls[2 if missing == "commit" else 4] = call("snapshot")
+    elif missing in {"result", "restored"}:
+        steps = [5 if missing == "result" else 3]
+    elif missing == "script":
+        calls[1] = call("evaluate", function="() => rewriteStock()")
+    elif missing == "unrelated":
+        calls[5] = call("verify_text_visible", text="Page ready")
+    report, actions = report_for(check, calls, steps)
+    actual = enforce_behavior_coverage(report, check, actions)
+    assert actual.status == ("blocked" if missing else "passed")
+    assert actual.acceptance_items[0].status == actual.status
+
+
 def test_semantic_validation_cannot_relabel_one_assertion_as_invalid_and_valid_values():
     check = contract(kind="data_semantics", viewports=["desktop"])
     calls = [

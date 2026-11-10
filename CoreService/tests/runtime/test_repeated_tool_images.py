@@ -70,6 +70,7 @@ async def test_seen_pixels_leave_unrelated_requests_and_return_on_explicit_readb
     first[1].content[0]["text"] = json.dumps(payload)
     original = deepcopy(first)
     judgment = AIMessage(
+        id="observed-reply",
         content="Image `image`: the next button overlaps the board.",
         tool_calls=[{"name": "read_file", "args": {"path": "layout.css"}, "id": "inspect"}],
     )
@@ -78,6 +79,9 @@ async def test_seen_pixels_leave_unrelated_requests_and_return_on_explicit_readb
     projected = await project([*first, *unrelated], image_readback=True)
     assert PIXELS not in str(projected)
     assert evidence["digest"] in projected[1].text and "image" in projected[1].text
+    assert json.loads(projected[1].text)["cited_visual_observations"] == [
+        {"message_id": "observed-reply", "artifact_ids": ["image"], "quote": judgment.text}
+    ]
     assert projected[1].status == original[1].status and projected[2:] == unrelated
     recheck = exchange("recheck")
     recheck[1].content[0]["text"] = json.dumps(evidence)
@@ -171,6 +175,7 @@ async def test_consecutive_image_reads_keep_distinct_originals_together_for_comp
     compared = [*messages, AIMessage(content="Both boards fit, but the second hides the controls.")]
     compact = await project(compared, image_readback=True)
     assert all("archived_images" in compact[i].text for i in (1, 3))
+    assert all("cited_visual_observations" not in json.loads(compact[i].text) for i in (1, 3))
     assert compact[-1] == compared[-1]
 
 

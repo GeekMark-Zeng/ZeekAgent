@@ -2,11 +2,13 @@
 
 import json
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Annotated, Any
 
 from pydantic import Field
 
+from zeekagent.domain.acceptance_outcomes import VIEWPORT_SUFFIX
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
@@ -106,10 +108,49 @@ class GoalCriterionGuard:
         self.original: VerificationReport | None = None
         self.missing: dict[str, str] = {}
 
+    def normalize(self, candidate: Any) -> Any:
+        if (
+            not self.required
+            or not isinstance(candidate, dict)
+            or not isinstance(candidate.get("acceptance_items"), list)
+        ):
+            return candidate
+        counts = Counter(self.required.values())
+        unique = {text: key for key, text in self.required.items() if counts[text] == 1}
+        items = []
+        for item in candidate["acceptance_items"]:
+            if isinstance(item, dict) and isinstance(ref := item.get("criterion_id"), str):
+                text = item.get("requirement")
+                key = self.references.references.get(ref, ref)
+                if key in self.required:
+                    canonical = self.required[key]
+                    labels = {
+                        canonical.removesuffix(suffix) + f" [{viewport}]"
+                        for viewport, suffix in VIEWPORT_SUFFIX.items()
+                        if canonical.endswith(suffix)
+                    }
+                    if "requirement" not in item or (
+                        isinstance(text, str) and text in {ref, key, canonical, *labels}
+                    ):
+                        item = {**item, "criterion_id": key, "requirement": canonical}
+                elif (
+                    re.fullmatch(r"criterion:[a-f0-9]{16,128}", ref)
+                    and len(ref) != len("criterion:") + 64
+                    and isinstance(text, str)
+                    and text in unique
+                ):
+                    # Identify by the full, unique frozen wording. Never repair a hash by
+                    # edit distance, replace a conflicting well-formed ID, or infer evidence.
+                    item = {**item, "criterion_id": unique[text]}
+            items.append(item)
+        return {**candidate, "acceptance_items": items}
+
     def check(self, report: VerificationReport) -> VerificationReport:
         if not self.required:
             return report
-        by_name = {" ".join(text.casefold().split()): key for key, text in self.required.items()}
+        names = {key: " ".join(text.casefold().split()) for key, text in self.required.items()}
+        counts = Counter(names.values())
+        by_name = {value: key for key, value in names.items() if counts[value] == 1}
         items = []
         covered = set()
         for item in report.acceptance_items:
