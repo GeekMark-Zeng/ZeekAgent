@@ -1,0 +1,45 @@
+{
+  "mode": "standard",
+  "audit_completed": true,
+  "checks": [
+    {
+      "name": "documented-entry-renders-an-interactive-application",
+      "passed": false,
+      "details": {
+        "heading_rendered": false,
+        "products_interactive": false
+      }
+    }
+  ],
+  "observations": [],
+  "page_errors": [],
+  "console_errors": [
+    "Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of \"text/plain\". Strict MIME type checking is enforced for module scripts per HTML spec."
+  ],
+  "local_responses": [
+    {
+      "path": "/",
+      "status": 200,
+      "content_type": "text/html"
+    },
+    {
+      "path": "/styles.css",
+      "status": 200,
+      "content_type": "text/css"
+    },
+    {
+      "path": "/app.mjs",
+      "status": 200,
+      "content_type": "text/plain"
+    }
+  ],
+  "denied_requests": [],
+  "downloads": [],
+  "electron": "45.0.0",
+  "chromium": "156.0.8078.48",
+  "documented_server": "primary-check",
+  "isolated_profile": "standard-5d98b375-8e73-4010-8487-915998e47138",
+  "origin": "http://127.0.0.1:8000",
+  "entry_kind": "loopback_http",
+  "observed_entry_url": "http://127.0.0.1:8000/"
+}

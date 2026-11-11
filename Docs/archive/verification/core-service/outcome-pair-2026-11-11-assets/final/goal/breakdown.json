@@ -1,0 +1,359 @@
+{
+  "scope": "Phase at model-attempt start; real usage, no titles in this breakdown. Tool names are deduplicated by execution attempt. Submitted reports are separated from the service's admitted checks.",
+  "by_tool": {
+    "edit_file": {
+      "failed": 3,
+      "succeeded": 9
+    },
+    "get_agent_tasks": {
+      "succeeded": 4
+    },
+    "list_directory": {
+      "succeeded": 1
+    },
+    "read_artifact": {
+      "succeeded": 72,
+      "failed": 4
+    },
+    "read_file": {
+      "succeeded": 32
+    },
+    "reply_agent_task": {
+      "failed": 1
+    },
+    "report_agent_blocked": {
+      "cancelled": 2
+    },
+    "run_browser": {
+      "failed": 16,
+      "succeeded": 28
+    },
+    "run_validation": {
+      "succeeded": 11
+    },
+    "search_files": {
+      "succeeded": 3
+    },
+    "use_skill": {
+      "succeeded": 5
+    },
+    "wait_agent_tasks": {
+      "succeeded": 1
+    },
+    "write_file": {
+      "succeeded": 8
+    }
+  },
+  "by_phase": {
+    "intent:0": {
+      "attempts": 1,
+      "input_tokens": 2404,
+      "output_tokens": 1593,
+      "total_tokens": 3997
+    },
+    "execute:0": {
+      "attempts": 26,
+      "input_tokens": 1865918,
+      "output_tokens": 49871,
+      "total_tokens": 1915789
+    },
+    "verify:0": {
+      "attempts": 96,
+      "input_tokens": 8806405,
+      "output_tokens": 148784,
+      "total_tokens": 8955189
+    },
+    "response:0": {
+      "attempts": 1,
+      "input_tokens": 11329,
+      "output_tokens": 494,
+      "total_tokens": 11823
+    }
+  },
+  "by_invocation_kind": {
+    "main_agent": {
+      "attempts": 50,
+      "input_tokens": 3934036,
+      "output_tokens": 63872,
+      "total_tokens": 3997908
+    },
+    "subagent": {
+      "attempts": 74,
+      "input_tokens": 6752020,
+      "output_tokens": 136870,
+      "total_tokens": 6888890
+    }
+  },
+  "formal_submissions": [
+    {
+      "task_id": "agent_task_243eefa3834243e19e4ccad7efee1dda",
+      "task_status": "blocked",
+      "submitted_verdict": null,
+      "coordination_messages": [
+        "I have sufficient inputs and evidence; this is not a coordination blocker."
+      ],
+      "submitted_items": {},
+      "declared_receipts": 0,
+      "also_declared_by_earlier_reviews": 0
+    },
+    {
+      "task_id": "agent_task_1a56e6764e4d4f828681133a6f9d59ed",
+      "task_status": "blocked",
+      "submitted_verdict": null,
+      "coordination_messages": [
+        "No unanswered coordinator question remains; I have completed the available verification and will return its required formal report."
+      ],
+      "submitted_items": {},
+      "declared_receipts": 0,
+      "also_declared_by_earlier_reviews": 0
+    },
+    {
+      "task_id": "agent_task_a358ab7b2d25408b9a8db9eb6f276470",
+      "task_status": "succeeded",
+      "submitted_verdict": "blocked",
+      "coordination_messages": [],
+      "submitted_items": {
+        "passed": 28,
+        "blocked": 3
+      },
+      "declared_receipts": 8,
+      "also_declared_by_earlier_reviews": 0
+    },
+    {
+      "task_id": "agent_task_05b18d90cf9444a2a85772a8e10c43bc",
+      "task_status": "succeeded",
+      "submitted_verdict": "blocked",
+      "coordination_messages": [],
+      "submitted_items": {
+        "passed": 29,
+        "blocked": 3
+      },
+      "declared_receipts": 10,
+      "also_declared_by_earlier_reviews": 5
+    }
+  ],
+  "admitted_checks": [
+    {
+      "at": "2026-11-10T22:38:57.916032+00:00",
+      "iteration": 0,
+      "checks": {
+        "acceptance": {
+          "verdict": "blocked",
+          "items": {
+            "blocked": 28
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-11-10T22:56:08.229342+00:00",
+      "iteration": 0,
+      "checks": {
+        "acceptance": {
+          "verdict": "blocked",
+          "items": {
+            "blocked": 18,
+            "passed": 13
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-11-10T23:05:06.753783+00:00",
+      "iteration": 0,
+      "checks": {
+        "acceptance": {
+          "verdict": "blocked",
+          "items": {
+            "passed": 20,
+            "blocked": 11
+          }
+        }
+      }
+    }
+  ],
+  "report_channel_summary": [
+    {
+      "channel": "VerificationReport",
+      "attempt": "attempt_af41e3598627409fb9edbe01b2542ad4",
+      "declared_status": "blocked",
+      "item_count": 31,
+      "bindings": 0,
+      "references": {
+        "permanent_id": 28,
+        "requirement_or_coverage": 3
+      },
+      "total_tokens": 129907
+    },
+    {
+      "channel": "AssertionCitationPatch",
+      "attempt": "attempt_85bc1a5cb37c4a06ba7b6cb24a770dee",
+      "declared_status": null,
+      "item_count": 0,
+      "bindings": 0,
+      "references": {},
+      "total_tokens": 86624
+    },
+    {
+      "channel": "VerificationReport",
+      "attempt": "attempt_da03e72695304610800c3f5082ec53d8",
+      "declared_status": "blocked",
+      "item_count": 32,
+      "bindings": 0,
+      "references": {
+        "permanent_id": 32
+      },
+      "total_tokens": 136120
+    },
+    {
+      "channel": "AssertionCitationPatch",
+      "attempt": "attempt_7812db94a6e645329a23e50cb881e9f7",
+      "declared_status": null,
+      "item_count": 0,
+      "bindings": 0,
+      "references": {},
+      "total_tokens": 103284
+    },
+    {
+      "channel": "AssertionCitationPatch",
+      "attempt": "attempt_0012c35f93c340319a578103bbb592d3",
+      "declared_status": null,
+      "item_count": 0,
+      "bindings": 0,
+      "references": {},
+      "total_tokens": 103302
+    }
+  ],
+  "independent_review_work": {
+    "agent_task_a358ab7b2d25408b9a8db9eb6f276470": {
+      "scope": "Requested calls, not successful executions. Repeated artifact IDs may be different pages of the same stored evidence.",
+      "model_attempts_with_usage": 12,
+      "known_model_tokens": 959352,
+      "requested_tools": {
+        "use_skill": 1,
+        "read_artifact": 14,
+        "read_file": 7,
+        "run_browser": 4,
+        "VerificationReport": 1,
+        "AssertionCitationPatch": 1
+      },
+      "unique_read_artifacts": 12,
+      "unique_read_artifact_ranges": 14,
+      "unique_read_files": 7,
+      "requested_browser_steps": {
+        "browser_add_init_script": 1,
+        "browser_reload": 3,
+        "browser_click": 17,
+        "browser_fill_form": 7,
+        "browser_verify_expression": 14,
+        "browser_resize": 2,
+        "browser_select_option": 1,
+        "browser_download": 1,
+        "browser_upload": 1,
+        "browser_take_screenshot": 4
+      }
+    },
+    "agent_task_05b18d90cf9444a2a85772a8e10c43bc": {
+      "scope": "Requested calls, not successful executions. Repeated artifact IDs may be different pages of the same stored evidence.",
+      "model_attempts_with_usage": 17,
+      "known_model_tokens": 1451508,
+      "requested_tools": {
+        "use_skill": 1,
+        "read_artifact": 16,
+        "read_file": 6,
+        "run_browser": 3,
+        "run_validation": 1,
+        "VerificationReport": 1,
+        "AssertionCitationPatch": 2
+      },
+      "unique_read_artifacts": 12,
+      "unique_read_artifact_ranges": 16,
+      "unique_read_files": 6,
+      "requested_browser_steps": {
+        "browser_resize": 3,
+        "browser_click": 11,
+        "browser_fill_form": 4,
+        "browser_verify_expression": 11,
+        "browser_download": 2,
+        "browser_upload": 2,
+        "browser_reload": 2,
+        "browser_take_screenshot": 3
+      }
+    },
+    "agent_task_1a56e6764e4d4f828681133a6f9d59ed": {
+      "scope": "Requested calls, not successful executions. Repeated artifact IDs may be different pages of the same stored evidence.",
+      "model_attempts_with_usage": 23,
+      "known_model_tokens": 2543930,
+      "requested_tools": {
+        "use_skill": 1,
+        "read_artifact": 17,
+        "read_file": 7,
+        "run_browser": 14,
+        "report_agent_blocked": 1
+      },
+      "unique_read_artifacts": 12,
+      "unique_read_artifact_ranges": 14,
+      "unique_read_files": 7,
+      "requested_browser_steps": {
+        "browser_add_init_script": 3,
+        "browser_reload": 10,
+        "browser_verify_expression": 52,
+        "browser_click": 37,
+        "browser_fill_form": 14,
+        "browser_resize": 3,
+        "browser_download": 3,
+        "browser_upload": 3,
+        "browser_select_option": 11,
+        "browser_begin_form_edit": 3
+      }
+    },
+    "agent_task_243eefa3834243e19e4ccad7efee1dda": {
+      "scope": "Requested calls, not successful executions. Repeated artifact IDs may be different pages of the same stored evidence.",
+      "model_attempts_with_usage": 22,
+      "known_model_tokens": 1934100,
+      "requested_tools": {
+        "use_skill": 2,
+        "read_artifact": 18,
+        "read_file": 3,
+        "run_browser": 9,
+        "report_agent_blocked": 1
+      },
+      "unique_read_artifacts": 12,
+      "unique_read_artifact_ranges": 17,
+      "unique_read_files": 3,
+      "requested_browser_steps": {
+        "browser_click": 17,
+        "browser_verify_expression": 19,
+        "browser_fill_form": 5,
+        "browser_download": 1,
+        "browser_upload": 1,
+        "browser_reload": 4,
+        "browser_evaluate": 3,
+        "browser_take_screenshot": 5,
+        "browser_resize": 2,
+        "browser_add_init_script": 1,
+        "browser_select_option": 2
+      }
+    }
+  },
+  "coordination_call_contracts": [
+    {
+      "attempt": "attempt_3a102dde24b447eda74d454991984f88",
+      "bound_schema": "VerificationReport",
+      "bound_tools_count": 10,
+      "tool_choice": "any",
+      "strict": false,
+      "completed": "completed",
+      "total_tokens": 135074
+    },
+    {
+      "attempt": "attempt_c1396548b8d44e80bcb4dbd4f81c6aae",
+      "bound_schema": "VerificationReport",
+      "bound_tools_count": 10,
+      "tool_choice": "any",
+      "strict": false,
+      "completed": "completed",
+      "total_tokens": 162104
+    }
+  ]
+}

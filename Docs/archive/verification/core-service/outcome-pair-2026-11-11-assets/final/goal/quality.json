@@ -1,0 +1,314 @@
+{
+  "mode": "goal",
+  "audit_completed": true,
+  "checks": [
+    {
+      "name": "desktop-entry-and-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "overview",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "products",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "sales",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "analytics",
+          "width": 1280,
+          "document": 1280
+        }
+      ]
+    },
+    {
+      "name": "mobile-entry-and-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "overview",
+          "width": 390,
+          "document": 375
+        },
+        {
+          "view": "products",
+          "width": 390,
+          "document": 390
+        },
+        {
+          "view": "sales",
+          "width": 390,
+          "document": 375
+        },
+        {
+          "view": "analytics",
+          "width": 390,
+          "document": 390
+        }
+      ]
+    },
+    {
+      "name": "small-entry-and-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "overview",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "products",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "sales",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "analytics",
+          "width": 320,
+          "document": 320
+        }
+      ]
+    },
+    {
+      "name": "create-product",
+      "passed": true,
+      "details": {
+        "fields": {
+          "name": "Harbor Tea",
+          "sku": "PAIR-001",
+          "category": "Fresh",
+          "price": 12.34,
+          "cost": 5.5,
+          "stock": 20,
+          "lowStock": 2,
+          "active": true
+        }
+      }
+    },
+    {
+      "name": "desktop-edit-every-field-and-reload",
+      "passed": true,
+      "details": {
+        "name": "Edited Tea",
+        "sku": "EDIT-001",
+        "category": "Updated",
+        "price": 10.01,
+        "cost": 4.25,
+        "stock": 21,
+        "lowStock": 4,
+        "active": false
+      }
+    },
+    {
+      "name": "mobile-edit-every-field-and-reload",
+      "passed": true,
+      "details": {
+        "name": "Mobile Tea",
+        "sku": "MOBILE-001",
+        "category": "Mobile",
+        "price": 10.02,
+        "cost": 3.85,
+        "stock": 22,
+        "lowStock": 5,
+        "active": true
+      }
+    },
+    {
+      "name": "product-search-and-filter",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "sale-stock-and-reload",
+      "passed": true,
+      "details": {
+        "stock": [
+          19,
+          8
+        ],
+        "gross_cents": 3026
+      }
+    },
+    {
+      "name": "partial-refund-stock-net-statistics",
+      "passed": true,
+      "details": {
+        "gross": 3026,
+        "refunds": 1002,
+        "net": 2024
+      }
+    },
+    {
+      "name": "oversell-preserves-current-ledger",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "overrefund-preserves-current-ledger",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "order-search-and-filter",
+      "passed": true,
+      "details": [
+        {
+          "width": 1280,
+          "keyword": true,
+          "filter_excludes_unreturned_order": true
+        },
+        {
+          "width": 390,
+          "keyword": true,
+          "filter_excludes_unreturned_order": true
+        }
+      ]
+    },
+    {
+      "name": "export-visible-download-and-import",
+      "passed": true,
+      "details": {
+        "bytes": 1671,
+        "sha256": "d4b2a2d1e7c0a92d3b38e6567e91e9da3e1a31ef3d170d80cbd234b513ec0d05"
+      }
+    },
+    {
+      "name": "import-malformed",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，原数据保持不变：JSON 格式无法解析"
+      }
+    },
+    {
+      "name": "import-impossible_date",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，原数据保持不变：订单不是有效日历日期"
+      }
+    },
+    {
+      "name": "import-wrong_date_type",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，原数据保持不变：订单日期格式无效"
+      }
+    },
+    {
+      "name": "import-duplicate_id",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，原数据保持不变：商品编号不能重复"
+      }
+    },
+    {
+      "name": "import-orphan_order_product",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，原数据保持不变：订单引用了不存在的商品"
+      }
+    },
+    {
+      "name": "import-quantity_string",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，原数据保持不变：销售数量必须是大于等于 1 的整数"
+      }
+    },
+    {
+      "name": "import-negative_price",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，原数据保持不变：售价必须是大于等于 0 的有效数字"
+      }
+    },
+    {
+      "name": "import-overrefund",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，原数据保持不变：退货数量不能超过销售数量"
+      }
+    },
+    {
+      "name": "valid-calendar-boundary-and-zero-stock",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "storage-failure-and-retry",
+      "passed": true,
+      "details": {
+        "injected_write_attempts": 1,
+        "durable_bytes_preserved": true,
+        "original_draft_retained": true,
+        "same_draft_retry_succeeded": true
+      }
+    },
+    {
+      "name": "accepted-multiline-import-supports-every-refund-line",
+      "passed": true,
+      "details": {
+        "accepted": true,
+        "second_line_refund": true
+      }
+    },
+    {
+      "name": "post-sale-catalog-price-does-not-reprice-refund",
+      "passed": true,
+      "details": {
+        "gross": 3026,
+        "refunds": 2004,
+        "net": 1022,
+        "stock": 21
+      }
+    },
+    {
+      "name": "corrupt-storage-preservation-and-recovery",
+      "passed": false,
+      "details": {
+        "message": "AssertionError [ERR_ASSERTION]: Corrupt original was protected, but importing a known valid, previously exported backup did not restore the ledger. 导入失败，原数据保持不变：本地数据处于保护状态，当前操作已停用：Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "stack": [
+          "AssertionError [ERR_ASSERTION]: Corrupt original was protected, but importing a known valid, previously exported backup did not restore the ledger. 导入失败，原数据保持不变：本地数据处于保护状态，当前操作已停用：Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "    at C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\paired-quality.cjs:131:12",
+          "    at async run (C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\paired-quality.cjs:11:26)",
+          "    at async exercise (C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\paired-quality.cjs:127:3)"
+        ]
+      }
+    }
+  ],
+  "page_errors": [],
+  "denied_requests": [],
+  "downloads": [
+    {
+      "file": "download-fc180848-904e-4644-a47a-689b59661846.json",
+      "filename": "小满店铺账本-2026-11-11.json",
+      "state": "completed",
+      "bytes": 1671,
+      "sha256": "d4b2a2d1e7c0a92d3b38e6567e91e9da3e1a31ef3d170d80cbd234b513ec0d05"
+    }
+  ],
+  "electron": "45.0.0",
+  "chromium": "156.0.8078.48",
+  "isolated_profile": "goal-651371c1-3acf-479a-8fe0-13bbb7b55c14",
+  "origin": "http://127.0.0.1:12940",
+  "entry_kind": "file",
+  "observed_entry_url": "file:///C:/Repos/ZeekTest/stock-outcome-20261111/y28r/project/index.html"
+}

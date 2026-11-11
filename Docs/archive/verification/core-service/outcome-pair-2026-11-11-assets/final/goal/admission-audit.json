@@ -1,0 +1,366 @@
+{
+  "run": "run_7c0e64159842462bab046230387d43f0",
+  "last_verification_event_with_reports": "2026-11-10T23:05:06.828754+00:00",
+  "scope": "Exact user outcomes in the last service-emitted verification reports. A missing item is unknown, not a product failure or a pass.",
+  "check_verdicts": {
+    "acceptance": "blocked"
+  },
+  "outcomes": [
+    {
+      "id": "criterion:0c25024a940d90e8f29dd35a3b1c37d80ad23c8464fd9cbadc0c47725ee40290",
+      "kind": "navigation",
+      "viewport": "desktop",
+      "requirement": "从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]",
+      "status": "passed",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "passed",
+          "receipts": 2,
+          "assertions": 2,
+          "nonpass_evidence_or_gate_reason": null
+        }
+      ]
+    },
+    {
+      "id": "criterion:9b256dec253d2d96a8872384704701ba652fff0f14b9b11ad11df12d757383ea",
+      "kind": "navigation",
+      "viewport": "narrow",
+      "requirement": "从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: narrow, at most 480 CSS px.]",
+      "status": "passed",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "passed",
+          "receipts": 1,
+          "assertions": 1,
+          "nonpass_evidence_or_gate_reason": null
+        }
+      ]
+    },
+    {
+      "id": "criterion:fdd11a70939c8dc0b0570651abda242a2a754b83b26c748317167a01358bbba8",
+      "kind": "navigation",
+      "viewport": "desktop",
+      "requirement": "从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]",
+      "status": "passed",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "passed",
+          "receipts": 2,
+          "assertions": 2,
+          "nonpass_evidence_or_gate_reason": null
+        }
+      ]
+    },
+    {
+      "id": "criterion:6fdc8c3f19c32315264ff83b3929a631d92f80e0a19007a0dd1ccb52142de8e3",
+      "kind": "navigation",
+      "viewport": "narrow",
+      "requirement": "从应用入口可到达销售订单与退货操作视图。 [Viewport: narrow, at most 480 CSS px.]",
+      "status": "passed",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "passed",
+          "receipts": 1,
+          "assertions": 1,
+          "nonpass_evidence_or_gate_reason": null
+        }
+      ]
+    },
+    {
+      "id": "criterion:6eed7ba6a17a295f4615715b1cde150662258aa6e716772a46528a5487c2a0ac",
+      "kind": "navigation",
+      "viewport": "desktop",
+      "requirement": "从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]",
+      "status": "passed",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "passed",
+          "receipts": 2,
+          "assertions": 2,
+          "nonpass_evidence_or_gate_reason": null
+        }
+      ]
+    },
+    {
+      "id": "criterion:c94178ad077a4d5a23fad973f0713b63091ac0cccd54927520239cd27804012b",
+      "kind": "navigation",
+      "viewport": "narrow",
+      "requirement": "从应用入口可到达统计视图。 [Viewport: narrow, at most 480 CSS px.]",
+      "status": "passed",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "passed",
+          "receipts": 2,
+          "assertions": 2,
+          "nonpass_evidence_or_gate_reason": null
+        }
+      ]
+    },
+    {
+      "id": "criterion:a3725e9689cc51befa51fe8b5a76a99e8c1ce2a1033d447ea38366331d6a1200",
+      "kind": "editing",
+      "viewport": "desktop",
+      "requirement": "可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]",
+      "status": "blocked",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "blocked",
+          "receipts": 1,
+          "assertions": 1,
+          "nonpass_evidence_or_gate_reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+        }
+      ]
+    },
+    {
+      "id": "criterion:ce2e99b2dc922acc0cce647575dd7043d1fddefef85b312df50d1d914a4af035",
+      "kind": "editing",
+      "viewport": "narrow",
+      "requirement": "可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]",
+      "status": "blocked",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "blocked",
+          "receipts": 1,
+          "assertions": 1,
+          "nonpass_evidence_or_gate_reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+        }
+      ]
+    },
+    {
+      "id": "criterion:cb6a428675708c4537c4c33511ad49ca3ffe90458a1fa5d2adc0064fd0793445",
+      "kind": "behavior",
+      "viewport": "desktop",
+      "requirement": "可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]",
+      "status": "blocked",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "blocked",
+          "receipts": 1,
+          "assertions": 3,
+          "nonpass_evidence_or_gate_reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+        }
+      ]
+    },
+    {
+      "id": "criterion:2da17e5f9b74258a486b792f657b5427ef4d256f86ec479286859ad44f295b6d",
+      "kind": "behavior",
+      "viewport": "narrow",
+      "requirement": "可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]",
+      "status": "passed",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "passed",
+          "receipts": 1,
+          "assertions": 3,
+          "nonpass_evidence_or_gate_reason": null
+        }
+      ]
+    },
+    {
+      "id": "criterion:b55ebe70ee147de36cba9abef103d4eb176d312ac54a2e3234f70a5949b49753",
+      "kind": "transaction",
+      "viewport": "desktop",
+      "requirement": "提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]",
+      "status": "blocked",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "blocked",
+          "receipts": 1,
+          "assertions": 2,
+          "nonpass_evidence_or_gate_reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+        }
+      ]
+    },
+    {
+      "id": "criterion:e2d8f061083d23a5f9b45204406a5a113ebea8a00a475db7ec68aae4b0fa266f",
+      "kind": "transaction",
+      "viewport": "narrow",
+      "requirement": "提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]",
+      "status": "blocked",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "blocked",
+          "receipts": 1,
+          "assertions": 2,
+          "nonpass_evidence_or_gate_reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+        }
+      ]
+    },
+    {
+      "id": "criterion:a264ce81ab527e91e7ca1ca94b657f0c46cecee0691ddaa511a3d54f5cda65f2",
+      "kind": "transaction",
+      "viewport": "desktop",
+      "requirement": "对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]",
+      "status": "blocked",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "blocked",
+          "receipts": 1,
+          "assertions": 2,
+          "nonpass_evidence_or_gate_reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+        }
+      ]
+    },
+    {
+      "id": "criterion:6ad1eb390d6f0e4a02f0a66bb40ad544a5f4e781a2a3982de76874cd46679674",
+      "kind": "transaction",
+      "viewport": "narrow",
+      "requirement": "对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]",
+      "status": "passed",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "passed",
+          "receipts": 1,
+          "assertions": 2,
+          "nonpass_evidence_or_gate_reason": null
+        }
+      ]
+    },
+    {
+      "id": "criterion:bbdd129b306608873d99df80bbf912df8ac8589915cdb62f0c2398bc49ebe32c",
+      "kind": "behavior",
+      "viewport": "desktop",
+      "requirement": "统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]",
+      "status": "blocked",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "blocked",
+          "receipts": 2,
+          "assertions": 2,
+          "nonpass_evidence_or_gate_reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+        }
+      ]
+    },
+    {
+      "id": "criterion:3a355c91cc4147593f348a1765aaa684d7ac62d25a29fcc924e7475da961191b",
+      "kind": "behavior",
+      "viewport": "narrow",
+      "requirement": "统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: narrow, at most 480 CSS px.]",
+      "status": "blocked",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "blocked",
+          "receipts": 1,
+          "assertions": 1,
+          "nonpass_evidence_or_gate_reason": "窄屏销售和退货后统计销售 ¥72、退货 ¥36、净额 ¥36、净售 1 件和库存 53 件，符合 54−2+1 与 72−36。"
+        }
+      ]
+    },
+    {
+      "id": "criterion:5fb6cb7caaba10ee2fff2a0470eeee27b84889d7575e2441cdcb8bdd58e2a3e5",
+      "kind": "data_semantics",
+      "viewport": "desktop",
+      "requirement": "可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]",
+      "status": "blocked",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "blocked",
+          "receipts": 2,
+          "assertions": 2,
+          "nonpass_evidence_or_gate_reason": "The frozen user requirement cannot be renamed or split into ambiguous outcomes."
+        }
+      ]
+    },
+    {
+      "id": "criterion:3a307d66924af856fda95d3a9dcfba9fb91de3ef3c2c2776d868db72838aaf7d",
+      "kind": "data_semantics",
+      "viewport": "narrow",
+      "requirement": "可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: narrow, at most 480 CSS px.]",
+      "status": "blocked",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "blocked",
+          "receipts": 2,
+          "assertions": 2,
+          "nonpass_evidence_or_gate_reason": "窄屏真实 JSON 有效导入、类型保持、导入后的退货与刷新通过；`Store.importText` 的错误类型/日期拒绝与原状态保护也通过。未用窄屏真实文件选择控件上传语义无效 JSON，页面级错误路径仍无实证。"
+        }
+      ]
+    },
+    {
+      "id": "criterion:2d9be4ff50ed68bb065219a41921379b34bb5fe61087311af171f9769538e433",
+      "kind": "behavior",
+      "viewport": "any",
+      "requirement": "本地保存的数据在刷新或重新打开应用后仍可读取，商品、订单、退货及库存关系保持一致。",
+      "status": "passed",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "passed",
+          "receipts": 2,
+          "assertions": 3,
+          "nonpass_evidence_or_gate_reason": null
+        }
+      ]
+    },
+    {
+      "id": "criterion:7af46205ffeeaa1adc5f2377ec5fd06ad7d626074bff4de23d1d45bb14451502",
+      "kind": "appearance",
+      "viewport": "desktop",
+      "requirement": "主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]",
+      "status": "passed",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "passed",
+          "receipts": 1,
+          "assertions": 3,
+          "nonpass_evidence_or_gate_reason": null
+        }
+      ]
+    },
+    {
+      "id": "criterion:66586ab37cf5f46dd5cb770388049ce46977f99d0efccbe0c28ac530394c3a3d",
+      "kind": "appearance",
+      "viewport": "narrow",
+      "requirement": "主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]",
+      "status": "passed",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "passed",
+          "receipts": 1,
+          "assertions": 3,
+          "nonpass_evidence_or_gate_reason": null
+        }
+      ]
+    },
+    {
+      "id": "criterion:2858885ccd9a70138d8b1ffbd932b6488ade082793e1aadc82d524f773134885",
+      "kind": "documentation",
+      "viewport": "any",
+      "requirement": "附有清楚的启动说明和可复跑测试，并通过所提供的测试验证请求的主要业务功能。",
+      "status": "passed",
+      "items": [
+        {
+          "check": "acceptance",
+          "status": "passed",
+          "receipts": 1,
+          "assertions": 1,
+          "nonpass_evidence_or_gate_reason": null
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "passed": 12,
+    "blocked": 10
+  }
+}

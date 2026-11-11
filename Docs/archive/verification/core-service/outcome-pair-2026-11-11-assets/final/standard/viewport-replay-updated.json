@@ -1,0 +1,60 @@
+{
+  "run_id": "run_4a23b17dcb074ce2b84436510971b8a9",
+  "validator": "updated",
+  "scope": "Only the two exact viewport rows and their one coverage label, using the settled successful browser operations of this run and generation. Not a rerun of global admission, permission, snapshot selection or delivery. No stored result modified.",
+  "observations": [
+    {
+      "rows_sha256": "7757a25ec13b93f172f62aa061e4b4f1a31b3ca88e339087d2566eec136967f7",
+      "receipts": {
+        "process_1e5ec182540e46378f14a07ab2e5835c": {
+          "execution_scope": "readonly_snapshot"
+        },
+        "process_2c4450d228004374bb0e077126b79314": {
+          "execution_scope": "readonly_snapshot"
+        },
+        "process_39a0d54d26774f7fb39808d2e0fc2ec7": {
+          "execution_scope": "readonly_snapshot"
+        },
+        "process_582b58bcc93b4fa2ba4084bc87e5ebc0": {
+          "execution_scope": "readonly_snapshot"
+        },
+        "process_5a0e5daa2a864b2988d35d824b1e13ca": {
+          "execution_scope": "readonly_snapshot"
+        }
+      },
+      "verdict_for_two_rows": "passed",
+      "rows": [
+        {
+          "status": "passed",
+          "reason": null
+        },
+        {
+          "status": "passed",
+          "reason": null
+        }
+      ]
+    },
+    {
+      "rows_sha256": "15348c286f95e31d6c02c5e2978b11f807416be871bd037c371a18cb8d3fd7a7",
+      "receipts": {
+        "process_3951e3e78d5646c3b2a88cc6aff15f1c": {
+          "execution_scope": "readonly_snapshot"
+        },
+        "process_cc971a9d815b4d07871e2f8164388ee4": {
+          "execution_scope": "readonly_snapshot"
+        }
+      },
+      "verdict_for_two_rows": "passed",
+      "rows": [
+        {
+          "status": "passed",
+          "reason": null
+        },
+        {
+          "status": "passed",
+          "reason": null
+        }
+      ]
+    }
+  ]
+}

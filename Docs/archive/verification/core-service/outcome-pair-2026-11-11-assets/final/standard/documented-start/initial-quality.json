@@ -1,0 +1,15 @@
+{
+  "mode": "standard",
+  "audit_completed": false,
+  "interruption": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#view h1').first() to be visible\u001b[22m\n",
+  "checks": [],
+  "observations": [],
+  "page_errors": [],
+  "denied_requests": [],
+  "downloads": [],
+  "electron": "45.0.0",
+  "chromium": "156.0.8078.48",
+  "isolated_profile": "C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\profiles\\standard-ce861d2c-dc14-44b7-b640-23e9a22553cb",
+  "origin": "http://127.0.0.1:8000",
+  "observed_entry_url": "http://127.0.0.1:8000/"
+}

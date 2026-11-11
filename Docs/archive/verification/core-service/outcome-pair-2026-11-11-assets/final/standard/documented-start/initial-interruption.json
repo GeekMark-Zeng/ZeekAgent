@@ -1,0 +1,8 @@
+{
+  "message": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#view h1').first() to be visible\u001b[22m\n",
+  "stack": "locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#view h1').first() to be visible\u001b[22m\n\n    at Object.ready (C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\z39s-audit.cjs:11:38)\n    at exercise (C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\paired-quality.cjs:23:11)\n    at exports.run (C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\z39s-audit.cjs:165:9)\n    at C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\audit-runner.cjs:111:20",
+  "checks": [],
+  "errors": [],
+  "denied": [],
+  "profile": "C:\\Repos\\AgentExplorer\\ZeekAgent\\.dev\\studio-client\\tmp\\outcome\\profiles\\standard-ce861d2c-dc14-44b7-b640-23e9a22553cb"
+}

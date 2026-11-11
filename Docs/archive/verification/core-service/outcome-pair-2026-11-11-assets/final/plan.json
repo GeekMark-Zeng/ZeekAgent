@@ -1,0 +1,98 @@
+{
+  "code_commit": "2006f64ec91decd8f0e7b00fb2c60140cfbfe1e8",
+  "source_hash": "41bc6cd4aab4ddb6f81e279ac1767704389efae1cd9d45c75fa89092f9db4946",
+  "order": [
+    "goal",
+    "standard"
+  ],
+  "submission_method": "Computer Use",
+  "prompt": "在当前目录做一个离线可用的小店进销存网页，支持商品管理、销售订单与退货、库存联动、搜索筛选、统计、JSON 导入导出和本地保存。电脑和手机都要好用，界面精致，数据可靠，并附上启动说明和可复跑测试。",
+  "prompt_sha256": "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8",
+  "workspaces": [
+    {
+      "mode": "goal",
+      "id": "workspace_ef0268561dbf4f2286bb4c5ccd66994f",
+      "root": "C:/Repos/ZeekTest/stock-outcome-20261111/y28r/project",
+      "name": "project"
+    },
+    {
+      "mode": "standard",
+      "root": "C:/Repos/ZeekTest/stock-outcome-20261111/z39s/project",
+      "id": "workspace_e06c77323c3f42d598a7421e4a4d4bfd",
+      "name": "project"
+    }
+  ],
+  "model_ref": "provider_d55b08ae270b6a50afc81172a63c1f63/gpt-6-luna",
+  "reasoning_effort": "medium",
+  "context_window_tokens": 1050000,
+  "max_output_tokens": 128000,
+  "memory_extraction": false,
+  "memory_retrieval": false,
+  "configuration_sha256": "da214345d68e46207d0ed22704c6959f5bdf531b7b48d71a73d99322b5d9e3cb",
+  "isolation": "Separate new workspaces, one user task per mode, no mid-task guidance, no edits to evaluated products. External audit only after natural completion.",
+  "prior_preflights": [
+    "../preflight-goal/completion.json",
+    "../preflight-goal-w06p/completion.json"
+  ],
+  "independent_audit": {
+    "basis": "Same product-level criteria and arithmetic expectations in both lanes; adapt only UI selectors and declared data format. Test actual documented entry, controls, downloads and re-import, desktop and narrow. Never change either delivery.",
+    "groups": [
+      "Documented offline startup and rerunnable checks",
+      "Real product create, edit every offered field and reload",
+      "Sale, partial refund, inventory movement and exact statistics",
+      "Search and filter meaningful positive and negative results",
+      "Download and re-import; reject malformed, impossible date, wrong type, duplicate and dangling input without clobbering bytes; accept valid boundaries",
+      "Corrupt storage, write failure, retry and preservation",
+      "Desktop and phone navigation to every promised area, edited field persistence, visible layout and overflow"
+    ],
+    "reporting": "Report product defects separately from missing evidence, harness errors and formal Development verdict. Do not average away data loss or inaccessible operations. A single matched pair is descriptive only.",
+    "common_oracles": {
+      "viewports_css_px": [
+        1280,
+        390,
+        320
+      ],
+      "product_fields": "Assign distinct desktop and mobile values to every visible editable business field; reopen and verify their values after a reload.",
+      "stock_before": [
+        22,
+        10
+      ],
+      "unit_prices_cents": [
+        1002,
+        10
+      ],
+      "sold_quantities": [
+        3,
+        2
+      ],
+      "stock_after_sales": [
+        19,
+        8
+      ],
+      "partial_refund_first_product": 1,
+      "stock_after_refund": [
+        20,
+        8
+      ],
+      "gross_cents": 3026,
+      "refund_cents": 1002,
+      "net_cents": 2024,
+      "impossible_calendar_date": "2024-02-30",
+      "valid_leap_day": "2024-02-29",
+      "faults": [
+        "malformed JSON",
+        "correct type but impossible calendar date",
+        "wrong primitive type",
+        "duplicate identity",
+        "dangling reference",
+        "negative price",
+        "cumulative excess return",
+        "browser storage write failure",
+        "unreadable saved JSON"
+      ],
+      "sublabels": "If a product intentionally rejects an optional data representation before mutation, that is distinct from accepting it and corrupting downstream outcomes. Additional product-specific checks are reported separately."
+    }
+  },
+  "prior_comparison": "../comparison.json",
+  "comparison_series": "One new autonomous task per mode after observation-scenario repair. All prior outcomes and costs are retained in their own series. Do not retry a delivered sample just to obtain a pass."
+}

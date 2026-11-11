@@ -1,0 +1,29 @@
+{
+  "root": "C:\\Repos\\ZeekTest\\stock-outcome-20261111\\z39s\\project",
+  "files": {
+    "app.mjs": {
+      "bytes": 24654,
+      "sha256": "d2c57ac39b6ceca1bb788229d3f7fef7f59879a987109f5d3944ec1f101a25a3"
+    },
+    "index.html": {
+      "bytes": 2262,
+      "sha256": "5cf963885b87aaa89ebb7e0f7ecbd5846ecdf26f88873c7f0f824dcab3cfdee4"
+    },
+    "inventory-core.mjs": {
+      "bytes": 8744,
+      "sha256": "ab3a37d062662eb75c0385ed07dd4907adacbc3a3c3424a669bba9a54331ceaf"
+    },
+    "README.md": {
+      "bytes": 2305,
+      "sha256": "15414e1c6aeafee3ae846ef2eeed165573a01e54f275e8abb8bfae9d6c3141e9"
+    },
+    "styles.css": {
+      "bytes": 15084,
+      "sha256": "5902e2107f65c4521498f128486e2729ca7a764ffeab1620e1d8655bbbfa2de8"
+    },
+    "tests/inventory-core.test.mjs": {
+      "bytes": 6424,
+      "sha256": "6b08508a1f809351f3927b685b5e326c6a28f1ac9ca59a64c954a67a4267f73f"
+    }
+  }
+}

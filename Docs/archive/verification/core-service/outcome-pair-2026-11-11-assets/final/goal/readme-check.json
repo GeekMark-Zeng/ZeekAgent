@@ -1,0 +1,36 @@
+{
+  "startup": {
+    "command": [
+      "-m",
+      "http.server",
+      "8000",
+      "--bind",
+      "127.0.0.1"
+    ],
+    "loopback_only": true,
+    "assets": {
+      "index.html": "e4392818439119b6e9909546d066937cbf7ca7f80a45fa6725499add9ce0a0e8",
+      "styles.css": "cfc8e52ca5fbea050c73bcb51487093497b79ddf0a32514477f125419f0bedb1",
+      "store-core.js": "b15211ab99b43178be3f996319f0199ee7708254ea0a7d63276f655107aefa49",
+      "app.js": "64fe73744286a10cd1e9cc13a7b2690d69d0fbc3542533b69432f4501a4cef18"
+    }
+  },
+  "tests": {
+    "command": [
+      "node",
+      "--test",
+      "tests/core.test.cjs"
+    ],
+    "exit_code": 0,
+    "summary": [
+      "\u2139 tests 8",
+      "\u2139 suites 0",
+      "\u2139 pass 8",
+      "\u2139 fail 0",
+      "\u2139 skipped 0",
+      "\u2139 duration_ms 66.5941"
+    ],
+    "stderr": ""
+  },
+  "files_unchanged": true
+}

@@ -1,0 +1,2323 @@
+{
+  "run": {
+    "id": "run_7c0e64159842462bab046230387d43f0",
+    "session_id": "session_5dd79d50fea6427e90042d1999f15af4",
+    "status": "succeeded",
+    "reason": null,
+    "created_at": "2026-11-10T22:21:24.076742Z",
+    "updated_at": "2026-11-10T23:05:19.667854Z",
+    "elapsed_ms": 2634219,
+    "generation": 1
+  },
+  "session": {
+    "permission_level": "workspace_full",
+    "execution_mode": "trusted_local",
+    "workspace_id": "workspace_ef0268561dbf4f2286bb4c5ccd66994f"
+  },
+  "model_ref": "provider_d55b08ae270b6a50afc81172a63c1f63/gpt-6-luna",
+  "profile": {
+    "name": "gpt-6-luna",
+    "context_window_tokens": 1050000,
+    "max_output_tokens": 128000,
+    "reasoning_effort": "medium",
+    "structured_output": false,
+    "vision": true,
+    "tool_calling": true
+  },
+  "development": {
+    "id": "development_455344c85a224daca5dda444132d7142",
+    "status": "paused",
+    "verification_policy": {
+      "format": "zeek.verification-policy/1",
+      "strategy": "goal",
+      "revision": 1
+    }
+  },
+  "formal_tasks": [
+    {
+      "id": "agent_task_243eefa3834243e19e4ccad7efee1dda",
+      "status": "blocked",
+      "created_at": null,
+      "updated_at": null,
+      "managed_by": "verification",
+      "title": "acceptance",
+      "report": null
+    },
+    {
+      "id": "agent_task_1a56e6764e4d4f828681133a6f9d59ed",
+      "status": "blocked",
+      "created_at": null,
+      "updated_at": null,
+      "managed_by": "verification",
+      "title": "acceptance",
+      "report": null
+    },
+    {
+      "id": "agent_task_a358ab7b2d25408b9a8db9eb6f276470",
+      "status": "succeeded",
+      "created_at": null,
+      "updated_at": null,
+      "managed_by": "verification",
+      "title": "acceptance",
+      "report": {
+        "status": "blocked",
+        "summary": "复用了当前冻结输入上的 `node --test tests/core.test.cjs` 通过回执（6 项），并检查了测试断言、`Store` 的校验/提交实现、页面入口与启动说明。已复用桌面、窄屏真实 Chromium 页面流程，并补充实际存储拒写后的重试/刷新、零价销售与全额退货组合、窄屏分类筛选/统计库存断言，以及包含销售与退货的真实 JSON 下载—导入—刷新流程。有效流程、持久状态和视觉布局均有实证。仍需阻塞：核心测试对数值类型/非法日期的断言直接调用 `Core.validateState`，没有证明真实文件导入控件拒绝这类语义无效数据并保留状态；也没有对重复顶层商品/订单/退货 ID 的行为执行断言。未发现已执行行为与预期不符的产品缺陷。当前回执：`process_5f014f017a164c6080b096ca9deab291`、`process_fa570886b1fe4d20b962947fbef3c7fc`、`process_cdd02d9cb2fd4c7c9a347770768a17b1`、`process_2dabab4484eb44f3b64863256e947835`、`process_5dda637817ec4c99962630b8639f5898`、`process_ac77d064173e4c99b460eb26803ba384`、`process_60db0692450b43978ef1043fa0bdfb54`、`process_023536955a9a402f905c30e4588fbe7d`。",
+        "findings": [
+          "真实 JSON 导入的语义错误分支未被端到端验证：`tests/core.test.cjs` 的错误类型、重复明细和非法日期用例直接调用 `Core.validateState`；其无效 `importText` 原子性用例只注入库存不一致数据。实际文件控件 `#import-file` 的 `app.js` 路径只通过了有效 JSON 往返，故不能确认错误类型/不可能日期会在真实导入时被拒绝且原有数据保持不变。影响 `app.js`、`store-core.js`、`tests/core.test.cjs`、`tests/browser-smoke.md`。",
+          "实体 ID 的唯一性尚无实际行为断言：`store-core.js` 对商品/订单/退货 ID 有唯一性校验，但当前 `tests/core.test.cjs` 未提交含重复顶层 ID 的数据验证；现有浏览器流程也未通过导入入口触发重复实体 ID。因而导入、创建/更新后的实体身份无歧义仍未充分证明。影响 `store-core.js`、`tests/core.test.cjs`。"
+        ],
+        "affected_paths": [
+          "app.js",
+          "store-core.js",
+          "tests/core.test.cjs",
+          "tests/browser-smoke.md"
+        ],
+        "dependency_paths": [
+          "README.md",
+          "app.js",
+          "index.html",
+          "store-core.js",
+          "styles.css",
+          "tests/browser-smoke.md",
+          "tests/core.test.cjs"
+        ],
+        "process_ids": [
+          "process_5f014f017a164c6080b096ca9deab291",
+          "process_fa570886b1fe4d20b962947fbef3c7fc",
+          "process_cdd02d9cb2fd4c7c9a347770768a17b1",
+          "process_2dabab4484eb44f3b64863256e947835",
+          "process_5dda637817ec4c99962630b8639f5898",
+          "process_ac77d064173e4c99b460eb26803ba384",
+          "process_60db0692450b43978ef1043fa0bdfb54",
+          "process_023536955a9a402f905c30e4588fbe7d"
+        ],
+        "acceptance_items": [
+          {
+            "criterion_id": "criterion:0c25024a940d90e8f29dd35a3b1c37d80ad23c8464fd9cbadc0c47725ee40290",
+            "coverage_id": null,
+            "requirement": "从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "从 1280px 桌面入口使用导航进入商品管理，页面呈现 4 件商品及 SKU、分类、售价、成本、库存、状态。桌面截图 `artifact_76a9aff51daa4fc18524cdc84179e4d0` 已实际检查。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc",
+              "process_023536955a9a402f905c30e4588fbe7d"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 3,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:9b256dec253d2d96a8872384704701ba652fff0f14b9b11ad11df12d757383ea",
+            "coverage_id": null,
+            "requirement": "从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "390px 窄屏从入口通过底部导航到达商品管理；移动卡片显示名称、售价、成本、库存并可搜索。截图 `artifact_8debd68e1bf340a195bae4290db4c82d` 可见卡片与底部导航。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 4,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:fdd11a70939c8dc0b0570651abda242a2a754b83b26c748317167a01358bbba8",
+            "coverage_id": null,
+            "requirement": "从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面真实导航进入销售与退货视图，订单区域及销售输入控件显示；截图 `artifact_1c01f37f6f844e3ba4c8a0f35c86ad3d` 已检查。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc",
+              "process_023536955a9a402f905c30e4588fbe7d"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 18,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:6fdc8c3f19c32315264ff83b3929a631d92f80e0a19007a0dd1ccb52142de8e3",
+            "coverage_id": null,
+            "requirement": "从应用入口可到达销售订单与退货操作视图。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "390px 窄屏通过底部导航进入销售与退货，实际销售、办理退货和订单控件均有可见交互；截图 `artifact_3f8c040c29cf4cb5b6638e8c95b92257` 显示表单与订单区纵向排列。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 19,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:6eed7ba6a17a295f4615715b1cde150662258aa6e716772a46528a5487c2a0ac",
+            "coverage_id": null,
+            "requirement": "从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面真实导航到经营统计；成功交易后统计断言销售总额、退货额、净额及净售数量，另有零价交易/全退后库存统计断言。桌面统计截图 `artifact_5d5598d766294392a6241a405d7b3381` 已检查。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc",
+              "process_5dda637817ec4c99962630b8639f5898",
+              "process_023536955a9a402f905c30e4588fbe7d"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 37,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:c94178ad077a4d5a23fad973f0713b63091ac0cccd54927520239cd27804012b",
+            "coverage_id": null,
+            "requirement": "从应用入口可到达统计视图。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "390px 窄屏通过底部导航进入统计；统计页金额卡片、热销区、库存件数显示完整。截图 `artifact_e2a6af09ad054786957a40d2cf1bafa0` 已检查，另有销售/退货后核验 53 件库存的断言。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835",
+              "process_ac77d064173e4c99b460eb26803ba384"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_ac77d064173e4c99b460eb26803ba384",
+                "browser_step": 14,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:a3725e9689cc51befa51fe8b5a76a99e8c1ce2a1033d447ea38366331d6a1200",
+            "coverage_id": null,
+            "requirement": "可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面先打开已有商品并调用 `browser_begin_form_edit`，修改所有 8 个可编辑字段、提交、刷新、重开并由 `browser_verify_form_values` 验证。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 15,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:ce2e99b2dc922acc0cce647575dd7043d1fddefef85b312df50d1d914a4af035",
+            "coverage_id": null,
+            "requirement": "可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "390px 窄屏执行既有记录的 `browser_begin_form_edit`、改变全部 8 个可编辑字段、保存、刷新、重开并验证每项值。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 16,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:cb6a428675708c4537c4c33511ad49ca3ffe90458a1fa5d2adc0064fd0793445",
+            "coverage_id": null,
+            "requirement": "可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面按 SKU 搜索商品得到单项结果；订单搜索、退货状态筛选和无匹配词结果均通过。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 5,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 32,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:2da17e5f9b74258a486b792f657b5427ef4d256f86ec479286859ad44f295b6d",
+            "coverage_id": null,
+            "requirement": "可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "窄屏商品 SKU 搜索、分类筛选及两条件组合结果均通过；订单搜索及退货状态筛选也在 390px 视口执行并核验。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835",
+              "process_ac77d064173e4c99b460eb26803ba384"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_ac77d064173e4c99b460eb26803ba384",
+                "browser_step": 4,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_ac77d064173e4c99b460eb26803ba384",
+                "browser_step": 6,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:b55ebe70ee147de36cba9abef103d4eb176d312ac54a2e3234f70a5949b49753",
+            "coverage_id": null,
+            "requirement": "提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面真实销售 2 件后订单可见、库存从 18 减至 16；同一结果断言在刷新后再次成功。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 21,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 23,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:e2d8f061083d23a5f9b45204406a5a113ebea8a00a475db7ec68aae4b0fa266f",
+            "coverage_id": null,
+            "requirement": "提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "窄屏销售记录和数量扣减后同一检查在刷新后重复通过；另有窄屏部分退货与库存恢复记录。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 23,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 25,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:a264ce81ab527e91e7ca1ca94b657f0c46cecee0691ddaa511a3d54f5cda65f2",
+            "coverage_id": null,
+            "requirement": "对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面已售 2 件商品办理退货 1 件，记录显示已退 1 且库存从 16 恢复到 17；刷新后相同断言仍通过。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 26,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 28,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:6ad1eb390d6f0e4a02f0a66bb40ad544a5f4e781a2a3982de76874cd46679674",
+            "coverage_id": null,
+            "requirement": "对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "390px 窄屏退货 1 件后记录与库存 17 件相符；刷新后同一业务结果仍在。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 28,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 30,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:bbdd129b306608873d99df80bbf912df8ac8589915cdb62f0c2398bc49ebe32c",
+            "coverage_id": null,
+            "requirement": "统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面销售 2 件、退回 1 件后统计断言总销售 ¥76、退货 ¥38、净额 ¥38、净售 1 件；独立零价全退场景还核对零总额和库存回到 54。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc",
+              "process_5dda637817ec4c99962630b8639f5898"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 37,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 12,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:3a355c91cc4147593f348a1765aaa684d7ac62d25a29fcc924e7475da961191b",
+            "coverage_id": null,
+            "requirement": "统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "窄屏销售和部分退货后核对销售、退货、净额、净售商品及在售库存 53 件；视觉截图 `artifact_e2a6af09ad054786957a40d2cf1bafa0` 显示统计卡片与热销区无裁切。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_ac77d064173e4c99b460eb26803ba384",
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_ac77d064173e4c99b460eb26803ba384",
+                "browser_step": 14,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:5fb6cb7caaba10ee2fff2a0470eeee27b84889d7575e2441cdcb8bdd58e2a3e5",
+            "coverage_id": null,
+            "requirement": "可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "桌面真实页面完成有效导出/导入/刷新，但只覆盖含订单的销售状态（没有退货记录）；`tests/core.test.cjs` 对错误数值类型和不可能日期直接测试 `Core.validateState`，未通过文件控件提交这些无效数据。故无法证明桌面实际导入路径拒绝语义错误 JSON 并保护原数据。相关部分回执：桌面 `process_cdd02d9cb2fd4c7c9a347770768a17b1` step 8/10；validator 测试 `process_5f014f017a164c6080b096ca9deab291`。",
+            "dependency_paths": [
+              "README.md",
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "tests/core.test.cjs",
+              "tests/browser-smoke.md"
+            ],
+            "process_ids": [
+              "process_cdd02d9cb2fd4c7c9a347770768a17b1",
+              "process_5f014f017a164c6080b096ca9deab291"
+            ],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:3a307d66924af856fda95d3a9dcfba9fb91de3ef3c2c2776d868db72838aaf7d",
+            "coverage_id": null,
+            "requirement": "可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "窄屏真实控件已导出含销售、部分退货的数据，原样导入并刷新，业务关系保持正确；但未用文件控件导入类型正确但语义无效的值，窄屏下的拒绝及状态保护仍缺少行为证据。下载的实际 JSON artifact `artifact_ddaccee4d46e4380afa4598fcd752e60` 已读，含数量 2、退货 1、库存 23，往返断言来自 `process_60db0692450b43978ef1043fa0bdfb54` step 11/13。",
+            "dependency_paths": [
+              "README.md",
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "tests/core.test.cjs",
+              "tests/browser-smoke.md"
+            ],
+            "process_ids": [
+              "process_60db0692450b43978ef1043fa0bdfb54",
+              "process_5f014f017a164c6080b096ca9deab291"
+            ],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:2d9be4ff50ed68bb065219a41921379b34bb5fe61087311af171f9769538e433",
+            "coverage_id": null,
+            "requirement": "本地保存的数据在刷新或重新打开应用后仍可读取，商品、订单、退货及库存关系保持一致。",
+            "status": "passed",
+            "evidence": "Node 核心测试验证合法销售/退货/重载关系；浏览器桌面和窄屏交易刷新保持，且窄屏含退货的真实 JSON 往返后刷新仍保存订单、退货和库存。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_5f014f017a164c6080b096ca9deab291",
+              "process_fa570886b1fe4d20b962947fbef3c7fc",
+              "process_2dabab4484eb44f3b64863256e947835",
+              "process_60db0692450b43978ef1043fa0bdfb54"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_60db0692450b43978ef1043fa0bdfb54",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_60db0692450b43978ef1043fa0bdfb54",
+                "browser_step": 13,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:7af46205ffeeaa1adc5f2377ec5fd06ad7d626074bff4de23d1d45bb14451502",
+            "coverage_id": null,
+            "requirement": "主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "检查桌面 1280px 概览、商品表、销售表单/订单区和统计截图，分别为 `artifact_5f6cc94370e1477998097e3676b8d9b6`、`artifact_76a9aff51daa4fc18524cdc84179e4d0`、`artifact_1c01f37f6f844e3ba4c8a0f35c86ad3d`、`artifact_5d5598d766294392a6241a405d7b3381`。页面层次与间距协调、表格列可读、表单和筛选控件不互相遮挡，未发现明显裁切或重叠。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_023536955a9a402f905c30e4588fbe7d"
+            ],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:66586ab37cf5f46dd5cb770388049ce46977f99d0efccbe0c28ac530394c3a3d",
+            "coverage_id": null,
+            "requirement": "主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "检查 390px 概览、商品卡片、销售/退货、统计截图：`artifact_d0571af330e148a8a9e8b2c9ea0d58d5`、`artifact_8debd68e1bf340a195bae4290db4c82d`、`artifact_3f8c040c29cf4cb5b6638e8c95b92257`、`artifact_e2a6af09ad054786957a40d2cf1bafa0`。底部导航、竖向表单/订单、两列统计卡片和商品卡片均清楚，无明显重叠裁切。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:2858885ccd9a70138d8b1ffbd932b6488ade082793e1aadc82d524f773134885",
+            "coverage_id": null,
+            "requirement": "附有清楚的启动说明和可复跑测试，并通过所提供的测试验证请求的主要业务功能。",
+            "status": "passed",
+            "evidence": "`README.md` 说明直接打开 `index.html`、离线 `file://` 使用、本地 HTTP 替代启动方式及 `node --test tests/core.test.cjs`。该测试命令已执行，6 项通过，覆盖交易库存关系、语义校验、原子导入、损坏数据保护、写入失败恢复和 JSON 往返；独立真实浏览器流程补充验证页面交互。",
+            "dependency_paths": [
+              "README.md",
+              "tests/core.test.cjs",
+              "store-core.js",
+              "index.html",
+              "app.js",
+              "styles.css",
+              "tests/browser-smoke.md"
+            ],
+            "process_ids": [
+              "process_5f014f017a164c6080b096ca9deab291",
+              "process_fa570886b1fe4d20b962947fbef3c7fc",
+              "process_60db0692450b43978ef1043fa0bdfb54"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_5f014f017a164c6080b096ca9deab291",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "首次打开建立可用数据，合法销售、退货及重载保持库存和关联一致"
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": null,
+            "requirement": "现存数据不可读取时必须保护原始字节并停用写入。",
+            "status": "passed",
+            "evidence": "单测用损坏 JSON 初始化 Store，断言锁定、原始字符串字节不变、事务写入被拒绝且重开仍锁定。",
+            "dependency_paths": [
+              "store-core.js",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_5f014f017a164c6080b096ca9deab291"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_5f014f017a164c6080b096ca9deab291",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "读取损坏的现存数据时保护原始字节并停用后续写入"
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": null,
+            "requirement": "被拒绝的持久化写入须保留先前提交状态并给出真实失败反馈。",
+            "status": "passed",
+            "evidence": "真实页面销售提交触发一次性 `localStorage.setItem` 拒写；断言检查错误 toast、原始存储字节与失败前完全一致、订单数/库存未变且没有成功状态。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_5dda637817ec4c99962630b8639f5898"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 5,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": null,
+            "coverage_id": null,
+            "requirement": "失败后下一次真实变更可成功提交并在刷新后恢复，不静默覆盖受保护数据。",
+            "status": "passed",
+            "evidence": "拒写仅注入一次；同一销售输入随后真实重试成功，零价订单扣库存；其后办理退货并刷新，浏览器断言订单、退货、统计与库存保持。核心单测也覆盖拒写后同存储恢复写入并重开读取。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_5dda637817ec4c99962630b8639f5898",
+              "process_5f014f017a164c6080b096ca9deab291"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 15,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_5f014f017a164c6080b096ca9deab291",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "存储拒绝写入时保留上一提交状态，反馈失败后同一存储恢复写入可正确重载"
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:dcb24bcc9395e3e90dc6eed03084de3a132c9e9e2d8d7dceff5e477d68532b9c",
+            "coverage_id": "input_types",
+            "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+            "status": "passed",
+            "evidence": "测试拒绝订单数量字符串类型；真实页面以数量最小边界 1、售价边界 0 提交交易，执行后续退货且刷新后金额/库存保持；真实 JSON 导出 artifact 中数量、退货量和金额均为 JSON 数值。",
+            "dependency_paths": [
+              "store-core.js",
+              "tests/core.test.cjs",
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_5f014f017a164c6080b096ca9deab291",
+              "process_5dda637817ec4c99962630b8639f5898",
+              "process_60db0692450b43978ef1043fa0bdfb54"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_5f014f017a164c6080b096ca9deab291",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "拒绝不一致库存、数值类型错误、重复明细与无效日历日期"
+              },
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 7,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:5e88334ee8f1ec3c5bf15536e8f54a5634c1b7f31c5422e4ca88b62afbc65c77",
+            "coverage_id": "entity_identity",
+            "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record. If the scope has no entity identities, cite the inspected source proving inapplicability.",
+            "status": "blocked",
+            "evidence": "该应用存在商品、订单、退货实体 ID。已查看 `store-core.js` 中的唯一性校验实现，但现有测试与浏览器旅程均未实际提交重复顶层商品/订单/退货 ID；也未覆盖重复 ID 经 UI 导入被拒绝或状态保持。因此不能以实现代码代替所要求的行为断言。",
+            "dependency_paths": [
+              "store-core.js",
+              "tests/core.test.cjs",
+              "app.js",
+              "index.html"
+            ],
+            "process_ids": [
+              "process_5f014f017a164c6080b096ca9deab291",
+              "process_cdd02d9cb2fd4c7c9a347770768a17b1"
+            ],
+            "assertions": []
+          },
+          {
+            "criterion_id": "criterion:68fa115b74da4b149eb08c15c335003957ad4d8c9223e326388202bc7bd875db",
+            "coverage_id": "relationship_integrity",
+            "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action. If there are no related records, cite inspected source proving it.",
+            "status": "passed",
+            "evidence": "现有测试对同一订单内重复商品明细进行拒绝；另测无效导入原子性和原字节保持；真实窄屏销售、部分退货、导出/导回、刷新后再次核对订单退货数量及库存关系。该项只证明所述重复明细与交易关系，不替代重复顶层实体 ID 覆盖。",
+            "dependency_paths": [
+              "store-core.js",
+              "tests/core.test.cjs",
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_5f014f017a164c6080b096ca9deab291",
+              "process_60db0692450b43978ef1043fa0bdfb54"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_5f014f017a164c6080b096ca9deab291",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "拒绝不一致库存、数值类型错误、重复明细与无效日历日期"
+              },
+              {
+                "process_id": "process_60db0692450b43978ef1043fa0bdfb54",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_60db0692450b43978ef1043fa0bdfb54",
+                "browser_step": 13,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:91a27b43fe0fd7fdd1c97f44ca2db3637d0ec6a99895f5267d091992f3ad07b5",
+            "coverage_id": "accepted_transition",
+            "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable. Rejecting invalid or excessive input does not establish that valid remaining operations work.",
+            "status": "passed",
+            "evidence": "真实页面用原生控件接受最小数量 1、零售价 0 的有效销售，再执行退货，刷新后订单、退货、净额和库存断言均一致。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_5dda637817ec4c99962630b8639f5898"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 7,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 10,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 15,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:ad230a7e0989ecf0ee35fae8e275eb5074dab48dc973eda267861b0f826bca0c",
+            "coverage_id": "failure_recovery",
+            "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+            "status": "passed",
+            "evidence": "通过浏览器真实销售入口注入一次 `localStorage` 拒写，核对原始字节、库存/订单和错误状态；同一操作随后成功，退货并刷新仍一致。单测也覆盖损坏现存数据保护和同存储失败恢复。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_5dda637817ec4c99962630b8639f5898",
+              "process_5f014f017a164c6080b096ca9deab291"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 5,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 15,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_5f014f017a164c6080b096ca9deab291",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "读取损坏的现存数据时保护原始字节并停用后续写入"
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:6f06ecf9b993a9533c7d34407f313221cb42437537f736dc0e796977aac93088",
+            "coverage_id": "independent_composition",
+            "requirement": "Independently derive a high-risk combination from the public requirements and data contract before reading implementation test expectations. Compose accepted boundary data with a dependent action, repetition/order change or recovery; calculate the oracle independently. Cover a different case from the nominal checks. Reuse current execution if it actually covers this combination; do not merely relabel the same assertion.",
+            "status": "passed",
+            "evidence": "独立按最低数量 1、单价边界 0 推导：销售后库存应为 23；全额退货后恢复 24；gross、returns、net 均为 0，退货数 1，全部在售库存回到 54。真实流程先发生持久写失败，随后重试该零价边界销售、退货、刷新。",
+            "dependency_paths": [
+              "index.html",
+              "app.js",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_5dda637817ec4c99962630b8639f5898"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 12,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "agent_task_05b18d90cf9444a2a85772a8e10c43bc",
+      "status": "succeeded",
+      "created_at": null,
+      "updated_at": null,
+      "managed_by": "verification",
+      "title": "acceptance",
+      "report": {
+        "status": "blocked",
+        "summary": "在当前冻结输入上复用了核心测试回执 `process_68e348a43ad94935845007c7a1402313`（8/8 通过），并核对新增测试断言：`Store.importText` 对字符串数量/不可能日期、商品/订单/退货重复实体编号拒绝且不改变已提交状态。另执行实际 Store 探针 `process_cafed4bf8add46529c647ee769e5a063`，覆盖订单和退货父记录内重复商品引用、拒绝时原字节/状态保持以及其后的变更与重载。桌面与窄屏真实 file:// 浏览器流程 `process_0f449bf7bbdb4323ab255973c077ea0a`、`process_f2a1c17a282544ffa121293505b73962` 通过原生导出/上传控件往返数量 1、零单价的 JSON 边界，随后全额退货并刷新，数量/类型/库存及业务结果均正确；`process_5dda637817ec4c99962630b8639f5898` 证明存储拒写后的原状态保护、真实重试、退货和刷新恢复。既有桌面 `process_fa570886b1fe4d20b962947fbef3c7fc`、窄屏 `process_2dabab4484eb44f3b64863256e947835` / `process_ac77d064173e4c99b460eb26803ba384` 交互回执覆盖导航、编辑、搜索、交易与统计；新增桌面视图截图/断言来自 `process_8cd4713d0de14da48ab98ca03f0d3748`。桌面与窄屏原图显示层级清晰、控件可读，未见实质裁切或拥挤问题。回归对比显示 `tests/core.test.cjs` 的既有用例未被删除或禁用，本次仅增加导入拒绝测试；README 的启动方式和可复跑 Node 测试说明仍在，核心命令实际通过。\n\n未解决的必要证据：桌面和窄屏的真实 `#import-file` 文件上传路径均未实际提交类型正确但语义无效的 JSON（例如不可能日期或错误数量类型），所以无法确认页面级错误反馈及原始持久数据未变。核心 `Store.importText` 测试和页面有效 JSON 往返不能替代此 UI 负向行为；这两项数据语义验收保持 blocked。没有执行结果显示已确认的产品行为缺陷。\nUnresolved receipts were excluded; the affected observations were not accepted as passing evidence.",
+        "findings": [
+          "通过真实文件选择控件 `#import-file` 导入类型正确但语义无效的 JSON 时，桌面和窄屏均未有执行证据证明页面拒绝导入并保留原提交数据；现有 `tests/core.test.cjs` 直接验证 `Store.importText`，浏览器只上传过有效 JSON，因此页面级数据可靠性仍未证实。受影响路径：`app.js`、`index.html`、`store-core.js`、`tests/core.test.cjs`、`tests/browser-smoke.md`。"
+        ],
+        "affected_paths": [
+          "README.md",
+          "app.js",
+          "index.html",
+          "store-core.js",
+          "styles.css",
+          "tests/browser-smoke.md",
+          "tests/core.test.cjs"
+        ],
+        "dependency_paths": [
+          "README.md",
+          "app.js",
+          "index.html",
+          "store-core.js",
+          "styles.css",
+          "tests/browser-smoke.md",
+          "tests/core.test.cjs"
+        ],
+        "process_ids": [
+          "process_68e348a43ad94935845007c7a1402313",
+          "process_0f449bf7bbdb4323ab255973c077ea0a",
+          "process_f2a1c17a282544ffa121293505b73962",
+          "process_cafed4bf8add46529c647ee769e5a063",
+          "process_8cd4713d0de14da48ab98ca03f0d3748",
+          "process_fa570886b1fe4d20b962947fbef3c7fc",
+          "process_2dabab4484eb44f3b64863256e947835",
+          "process_ac77d064173e4c99b460eb26803ba384",
+          "process_60db0692450b43978ef1043fa0bdfb54",
+          "process_5dda637817ec4c99962630b8639f5898"
+        ],
+        "acceptance_items": [
+          {
+            "criterion_id": "criterion:0c25024a940d90e8f29dd35a3b1c37d80ad23c8464fd9cbadc0c47725ee40290",
+            "coverage_id": null,
+            "requirement": "从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面入口经可见导航到商品管理，页面展示 4 行商品及 SKU、售价、成本、库存；1280×900 渲染图 `artifact_5b0c688cad57480fbd666b0039451f46` 已检查，列清楚且未见裁切。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc",
+              "process_8cd4713d0de14da48ab98ca03f0d3748"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 3,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_8cd4713d0de14da48ab98ca03f0d3748",
+                "browser_step": 2,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:9b256dec253d2d96a8872384704701ba652fff0f14b9b11ad11df12d757383ea",
+            "coverage_id": null,
+            "requirement": "从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "390px 入口可导航至商品管理，移动商品卡片展示售价、成本、库存且可搜索；原图 `artifact_8debd68e1bf340a195bae4290db4c82d` 检查未见裁切或横向挤压。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 4,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:fdd11a70939c8dc0b0570651abda242a2a754b83b26c748317167a01358bbba8",
+            "coverage_id": null,
+            "requirement": "从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面原生导航进入销售视图；真实销售、订单搜索/筛选与退货操作随后成功。另有 1280×900 销售页渲染图 `artifact_32d8ef7f2b59403b85e1bf62e4ade3a7`，表单/订单并列布局清楚。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc",
+              "process_8cd4713d0de14da48ab98ca03f0d3748"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 18,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_8cd4713d0de14da48ab98ca03f0d3748",
+                "browser_step": 5,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:6fdc8c3f19c32315264ff83b3929a631d92f80e0a19007a0dd1ccb52142de8e3",
+            "coverage_id": null,
+            "requirement": "从应用入口可到达销售订单与退货操作视图。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "390px 窄屏从入口进入销售与退货，原生表单、订单和退货控件可操作；截图 `artifact_3f8c040c29cf4cb5b6638e8c95b92257` 观察到表单与订单纵向排列且输入/按钮可读。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 19,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:6eed7ba6a17a295f4615715b1cde150662258aa6e716772a46528a5487c2a0ac",
+            "coverage_id": null,
+            "requirement": "从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面入口可导航至统计，交易后指标断言覆盖销售、退货、净额及库存；桌面统计页截图 `artifact_52143e13ce5142cb8f1242ab11d29823` 显示卡片和热销面板层级明确。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc",
+              "process_8cd4713d0de14da48ab98ca03f0d3748"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 37,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_8cd4713d0de14da48ab98ca03f0d3748",
+                "browser_step": 8,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:c94178ad077a4d5a23fad973f0713b63091ac0cccd54927520239cd27804012b",
+            "coverage_id": null,
+            "requirement": "从应用入口可到达统计视图。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "窄屏入口可导航至统计；销售和退货后统计金额、净售数量及库存相符，移动截图 `artifact_e2a6af09ad054786957a40d2cf1bafa0` 无明显裁切/重叠。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_ac77d064173e4c99b460eb26803ba384",
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_ac77d064173e4c99b460eb26803ba384",
+                "browser_step": 14,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 37,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:a3725e9689cc51befa51fe8b5a76a99e8c1ce2a1033d447ea38366331d6a1200",
+            "coverage_id": null,
+            "requirement": "可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面原生编辑对商品名称、SKU、分类、售价、成本、库存、低库存阈值和在售状态逐一修改、保存、刷新、重开；`browser_verify_form_values` 检查所有 8 个可编辑值。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 15,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:ce2e99b2dc922acc0cce647575dd7043d1fddefef85b312df50d1d914a4af035",
+            "coverage_id": null,
+            "requirement": "可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "窄屏卡片编辑流程原生改动 8 个字段、保存、刷新并重开；`browser_verify_form_values` 检查更新值。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 16,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:cb6a428675708c4537c4c33511ad49ca3ffe90458a1fa5d2adc0064fd0793445",
+            "coverage_id": null,
+            "requirement": "可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面 SKU 搜索结果为匹配的一行；订单按商品名搜索、退货状态过滤及无匹配词空状态断言通过。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 5,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 32,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 34,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:2da17e5f9b74258a486b792f657b5427ef4d256f86ec479286859ad44f295b6d",
+            "coverage_id": null,
+            "requirement": "可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "窄屏商品 SKU 搜索结果为一张卡片；订单名称搜索和退货状态筛选均执行并检查结果数量。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 7,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 32,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 34,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:b55ebe70ee147de36cba9abef103d4eb176d312ac54a2e3234f70a5949b49753",
+            "coverage_id": null,
+            "requirement": "提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面原生销售提交数量 2，订单出现且库存由 18 降为 16；刷新后同一订单/库存断言仍通过。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 21,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 23,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:e2d8f061083d23a5f9b45204406a5a113ebea8a00a475db7ec68aae4b0fa266f",
+            "coverage_id": null,
+            "requirement": "提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "390px 窄屏销售 2 件后订单可见且库存为 16；刷新后相同业务断言成功。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 23,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 25,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:a264ce81ab527e91e7ca1ca94b657f0c46cecee0691ddaa511a3d54f5cda65f2",
+            "coverage_id": null,
+            "requirement": "对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面对已售订单原生办理退货 1 件，记录显示已退 1、库存由 16 增至 17；刷新后值保持。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 26,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 28,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:6ad1eb390d6f0e4a02f0a66bb40ad544a5f4e781a2a3982de76874cd46679674",
+            "coverage_id": null,
+            "requirement": "对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "窄屏退货数量 1 后记录和库存 17 件正确；刷新后均保持。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 28,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 30,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:bbdd129b306608873d99df80bbf912df8ac8589915cdb62f0c2398bc49ebe32c",
+            "coverage_id": null,
+            "requirement": "统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面销售 ¥76、退货 ¥38、净销售 ¥38、净售数量及库存统计均按订单结果更新；另有桌面零单价全额退货组合核验。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_fa570886b1fe4d20b962947fbef3c7fc",
+              "process_5dda637817ec4c99962630b8639f5898"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_fa570886b1fe4d20b962947fbef3c7fc",
+                "browser_step": 37,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 12,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:3a355c91cc4147593f348a1765aaa684d7ac62d25a29fcc924e7475da961191b",
+            "coverage_id": null,
+            "requirement": "统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "窄屏销售和退货后统计销售 ¥72、退货 ¥36、净额 ¥36、净售 1 件和库存 53 件，符合 54−2+1 与 72−36。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 37,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:5fb6cb7caaba10ee2fff2a0470eeee27b84889d7575e2441cdcb8bdd58e2a3e5",
+            "coverage_id": null,
+            "requirement": "可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "blocked",
+            "evidence": "核心 `Store.importText` 新测试执行字符串数量和 2025-02-30 日期拒绝，并检查已提交内存状态和原存储字节不变；桌面真实文件控件往返有效 JSON、后继退货及刷新通过。但没有从桌面文件控件提交语义无效 JSON，因此页面级拒绝与错误反馈/原数据保护未证实。",
+            "dependency_paths": [
+              "README.md",
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "tests/browser-smoke.md",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_68e348a43ad94935845007c7a1402313",
+              "process_0f449bf7bbdb4323ab255973c077ea0a"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_68e348a43ad94935845007c7a1402313",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "导入入口拒绝类型正确但语义无效的 JSON，并保留原提交数据"
+              },
+              {
+                "process_id": "process_0f449bf7bbdb4323ab255973c077ea0a",
+                "browser_step": 8,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:3a307d66924af856fda95d3a9dcfba9fb91de3ef3c2c2776d868db72838aaf7d",
+            "coverage_id": null,
+            "requirement": "可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "blocked",
+            "evidence": "窄屏真实 JSON 有效导入、类型保持、导入后的退货与刷新通过；`Store.importText` 的错误类型/日期拒绝与原状态保护也通过。未用窄屏真实文件选择控件上传语义无效 JSON，页面级错误路径仍无实证。",
+            "dependency_paths": [
+              "README.md",
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "tests/browser-smoke.md",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_68e348a43ad94935845007c7a1402313",
+              "process_f2a1c17a282544ffa121293505b73962"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_68e348a43ad94935845007c7a1402313",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "导入入口拒绝类型正确但语义无效的 JSON，并保留原提交数据"
+              },
+              {
+                "process_id": "process_f2a1c17a282544ffa121293505b73962",
+                "browser_step": 8,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:2d9be4ff50ed68bb065219a41921379b34bb5fe61087311af171f9769538e433",
+            "coverage_id": null,
+            "requirement": "本地保存的数据在刷新或重新打开应用后仍可读取，商品、订单、退货及库存关系保持一致。",
+            "status": "passed",
+            "evidence": "核心事务和有效导出导回测试通过；真实窄屏页面导出/导入销售 2、退货 1 的 JSON 后检查数量、退货、库存 23 并刷新；桌面/窄屏零价边界导入后继续退货并重载也保持一致。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_60db0692450b43978ef1043fa0bdfb54",
+              "process_0f449bf7bbdb4323ab255973c077ea0a"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_60db0692450b43978ef1043fa0bdfb54",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_60db0692450b43978ef1043fa0bdfb54",
+                "browser_step": 13,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_0f449bf7bbdb4323ab255973c077ea0a",
+                "browser_step": 13,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:7af46205ffeeaa1adc5f2377ec5fd06ad7d626074bff4de23d1d45bb14451502",
+            "coverage_id": null,
+            "requirement": "主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]",
+            "status": "passed",
+            "evidence": "桌面首页原图 `artifact_ac5804ac6b144275ad5e73906daf6698`、商品 `artifact_5b0c688cad57480fbd666b0039451f46`、销售 `artifact_32d8ef7f2b59403b85e1bf62e4ade3a7`、统计 `artifact_52143e13ce5142cb8f1242ab11d29823` 均实际检查：侧栏/标题层级、表格列、并列表单/订单、统计卡片分区清楚，未见重叠或裁切。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_8cd4713d0de14da48ab98ca03f0d3748"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_8cd4713d0de14da48ab98ca03f0d3748",
+                "browser_step": 2,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_8cd4713d0de14da48ab98ca03f0d3748",
+                "browser_step": 5,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_8cd4713d0de14da48ab98ca03f0d3748",
+                "browser_step": 8,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:66586ab37cf5f46dd5cb770388049ce46977f99d0efccbe0c28ac530394c3a3d",
+            "coverage_id": null,
+            "requirement": "主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]",
+            "status": "passed",
+            "evidence": "390px 商品图 `artifact_8debd68e1bf340a195bae4290db4c82d`、销售图 `artifact_3f8c040c29cf4cb5b6638e8c95b92257`、统计图 `artifact_e2a6af09ad054786957a40d2cf1bafa0` 已检查；卡片/表单纵向排列、底部导航可读，未见裁切或重叠。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_2dabab4484eb44f3b64863256e947835"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 4,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 19,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_2dabab4484eb44f3b64863256e947835",
+                "browser_step": 37,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:2858885ccd9a70138d8b1ffbd932b6488ade082793e1aadc82d524f773134885",
+            "coverage_id": null,
+            "requirement": "附有清楚的启动说明和可复跑测试，并通过所提供的测试验证请求的主要业务功能。",
+            "status": "passed",
+            "evidence": "README 说明直接以现代浏览器打开 index.html、离线 file:// 和本机 HTTP 备选，并给出 `node --test tests/core.test.cjs`；已执行的冻结输入回执通过 8 项，覆盖交易、导入校验/原子性、损坏数据保护、写入恢复和 JSON 往返。",
+            "dependency_paths": [
+              "README.md",
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "tests/browser-smoke.md",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_68e348a43ad94935845007c7a1402313"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_68e348a43ad94935845007c7a1402313",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "首次打开建立可用数据，合法销售、退货及重载保持库存和关联一致"
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:dc8c8c29674e5e245be07c2d689c09eb2b9e316ee226a1a835be94d4a828d83d",
+            "coverage_id": null,
+            "requirement": "现存数据不可读取时必须保护原始字节并停用写入。",
+            "status": "passed",
+            "evidence": "核心测试以损坏 JSON 初始化 Store，断言锁定、原始字节不变、事务拒绝并保持重开锁定。",
+            "dependency_paths": [
+              "store-core.js",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_68e348a43ad94935845007c7a1402313"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_68e348a43ad94935845007c7a1402313",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "读取损坏的现存数据时保护原始字节并停用后续写入"
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:7e564adb8c38d3cc263b551d25de255f03b722db829b73f079191e5c2aff3521",
+            "coverage_id": null,
+            "requirement": "被拒绝的持久化写入须保留先前提交状态并给出真实失败反馈。",
+            "status": "passed",
+            "evidence": "真实页面一次性注入 localStorage 拒写，断言 toast 显示保存失败、存储原始字节等于之前提交值，订单/库存未变且没有成功状态。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_5dda637817ec4c99962630b8639f5898"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 5,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:9397eb29d483949385307c5d59a1e66fcf5b499422661c690e2ad9cac8b1c0d0",
+            "coverage_id": null,
+            "requirement": "失败后下一次真实变更可成功提交并在刷新后恢复，不静默覆盖受保护数据。",
+            "status": "passed",
+            "evidence": "一次拒写后同一销售控件重试成功，随后办理退货、刷新并验证订单/退货/统计/库存一致；核心测试另确认无效导入失败后的后续 mutation 和 reload。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_5dda637817ec4c99962630b8639f5898",
+              "process_68e348a43ad94935845007c7a1402313"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 15,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_68e348a43ad94935845007c7a1402313",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "无效导入为原子失败，之前存储字节与可用状态不变，之后仍可正常写入"
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:dcb24bcc9395e3e90dc6eed03084de3a132c9e9e2d8d7dceff5e477d68532b9c",
+            "coverage_id": "input_types",
+            "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+            "status": "passed",
+            "evidence": "核心测试从导入入口拒绝字符串 quantity 并拒绝不可能日期，原字节/已提交状态不变；桌面和窄屏真实 JSON 上传确认 quantity=1 为数值、unitPrice 保持 number，随后全额退货并刷新，库存和金额运算正确。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_68e348a43ad94935845007c7a1402313",
+              "process_0f449bf7bbdb4323ab255973c077ea0a",
+              "process_f2a1c17a282544ffa121293505b73962"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_68e348a43ad94935845007c7a1402313",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "导入入口拒绝类型正确但语义无效的 JSON，并保留原提交数据"
+              },
+              {
+                "process_id": "process_0f449bf7bbdb4323ab255973c077ea0a",
+                "browser_step": 8,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_0f449bf7bbdb4323ab255973c077ea0a",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_f2a1c17a282544ffa121293505b73962",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:5e88334ee8f1ec3c5bf15536e8f54a5634c1b7f31c5422e4ca88b62afbc65c77",
+            "coverage_id": "entity_identity",
+            "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record. If the scope has no entity identities, cite the inspected source proving inapplicability.",
+            "status": "passed",
+            "evidence": "执行测试分别从 Store.importText 输入重复商品 ID、重复订单 ID 和重复退货 ID；三类均拒绝，失败时存储字节与原提交状态不变。嵌套商品引用另由独立探针分开覆盖，未用实体 ID 检查替代关系检查。",
+            "dependency_paths": [
+              "store-core.js",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_68e348a43ad94935845007c7a1402313"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_68e348a43ad94935845007c7a1402313",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "商品、订单和退货导入分别拒绝重复实体编号且不提交部分数据"
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:68fa115b74da4b149eb08c15c335003957ad4d8c9223e326388202bc7bd875db",
+            "coverage_id": "relationship_integrity",
+            "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action. If there are no related records, cite inspected source proving it.",
+            "status": "passed",
+            "evidence": "另行执行的 named Node 探针经 Store.importText 构造同一订单内重复 productId 和同一退货内重复 productId；分别拒绝并精确保持已提交字节/状态，随后成功修改并重载。浏览器有效上传的 boundary order 继续退货并重载，关系和 totals 仍正确。",
+            "dependency_paths": [
+              "store-core.js",
+              "tests/core.test.cjs",
+              "app.js",
+              "index.html",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_cafed4bf8add46529c647ee769e5a063",
+              "process_68e348a43ad94935845007c7a1402313",
+              "process_0f449bf7bbdb4323ab255973c077ea0a"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_68e348a43ad94935845007c7a1402313",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "拒绝不一致库存、数值类型错误、重复明细与无效日历日期"
+              },
+              {
+                "process_id": "process_0f449bf7bbdb4323ab255973c077ea0a",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:91a27b43fe0fd7fdd1c97f44ca2db3637d0ec6a99895f5267d091992f3ad07b5",
+            "coverage_id": "accepted_transition",
+            "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable. Rejecting invalid or excessive input does not establish that valid remaining operations work.",
+            "status": "passed",
+            "evidence": "桌面/窄屏均经真实导出按钮下载并用原生文件上传控件导入 quantity=1、unitPrice=0 的 valid JSON，导入后再对该单退货 1 件并刷新。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_0f449bf7bbdb4323ab255973c077ea0a",
+              "process_f2a1c17a282544ffa121293505b73962"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_0f449bf7bbdb4323ab255973c077ea0a",
+                "browser_step": 8,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_0f449bf7bbdb4323ab255973c077ea0a",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_0f449bf7bbdb4323ab255973c077ea0a",
+                "browser_step": 13,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_f2a1c17a282544ffa121293505b73962",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:ad230a7e0989ecf0ee35fae8e275eb5074dab48dc973eda267861b0f826bca0c",
+            "coverage_id": "failure_recovery",
+            "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+            "status": "passed",
+            "evidence": "原始存储写失败的页面流程显示错误且字节/订单/库存不变；随后真实重试成功、办理退货并刷新。当前核心测试还以 invalid import 验证原字节、状态不变及后续 mutation/reload。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_5dda637817ec4c99962630b8639f5898",
+              "process_68e348a43ad94935845007c7a1402313"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 5,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_5dda637817ec4c99962630b8639f5898",
+                "browser_step": 15,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_68e348a43ad94935845007c7a1402313",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "无效导入为原子失败，之前存储字节与可用状态不变，之后仍可正常写入"
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:6f06ecf9b993a9533c7d34407f313221cb42437537f736dc0e796977aac93088",
+            "coverage_id": "independent_composition",
+            "requirement": "Independently derive a high-risk combination from the public requirements and data contract before reading implementation test expectations. Compose accepted boundary data with a dependent action, repetition/order change or recovery; calculate the oracle independently. Cover a different case from the nominal checks. Reuse current execution if it actually covers this combination; do not merely relabel the same assertion.",
+            "status": "passed",
+            "evidence": "独立按公开边界数量 1、单价 0 推导：初始咖啡库存 24，销售后 23；导出/导入后全额退货库存回 24；gross、returns、net 都为 0，退货记录 1。真实页面流程覆盖了导入与依赖退货，而非只检验 nominal 校验器。",
+            "dependency_paths": [
+              "app.js",
+              "index.html",
+              "store-core.js",
+              "styles.css"
+            ],
+            "process_ids": [
+              "process_0f449bf7bbdb4323ab255973c077ea0a",
+              "process_f2a1c17a282544ffa121293505b73962"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_0f449bf7bbdb4323ab255973c077ea0a",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_0f449bf7bbdb4323ab255973c077ea0a",
+                "browser_step": 13,
+                "test_path": null,
+                "test_name": null
+              },
+              {
+                "process_id": "process_f2a1c17a282544ffa121293505b73962",
+                "browser_step": 11,
+                "test_path": null,
+                "test_name": null
+              }
+            ]
+          },
+          {
+            "criterion_id": "criterion:5fb6cb7caaba10ee2fff2a0470eeee27b84889d7575e2441cdcb8bdd58e2a3e5",
+            "coverage_id": null,
+            "requirement": "`tests/core.test.cjs` was modified; preserve its prior regression cases and verify new import-semantic/identity assertions.",
+            "status": "passed",
+            "evidence": "Inline before/after patch shows only additions: two new import rejection tests (wrong scalar/impossible date with exact old bytes/state preservation; duplicate product/order/return entity IDs with exact old bytes/state preservation). Existing validation, invalid import recovery, corrupt stored data, storage write recovery, transaction and JSON roundtrip tests remain present and ran in the 8-test suite. No prior test was removed or disabled.",
+            "dependency_paths": [
+              "store-core.js",
+              "tests/core.test.cjs"
+            ],
+            "process_ids": [
+              "process_68e348a43ad94935845007c7a1402313"
+            ],
+            "assertions": [
+              {
+                "process_id": "process_68e348a43ad94935845007c7a1402313",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "导入入口拒绝类型正确但语义无效的 JSON，并保留原提交数据"
+              },
+              {
+                "process_id": "process_68e348a43ad94935845007c7a1402313",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "商品、订单和退货导入分别拒绝重复实体编号且不提交部分数据"
+              },
+              {
+                "process_id": "process_68e348a43ad94935845007c7a1402313",
+                "browser_step": null,
+                "test_path": "tests/core.test.cjs",
+                "test_name": "首次打开建立可用数据，合法销售、退货及重载保持库存和关联一致"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "verification_events": [
+    {
+      "type": "run.status",
+      "at": "2026-11-10T22:21:25.448388+00:00",
+      "payload": {
+        "phase": null,
+        "status": "running",
+        "iteration": null,
+        "reason": null,
+        "required_checks": null,
+        "completion_reason": null,
+        "reports": {}
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:32:21.107642+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "started",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {}
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:38:57.916032+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "failed",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "Verification requested coordinator guidance: I have sufficient inputs and evidence; this is not a coordination blocker.\nUnverified user outcomes: 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 本地保存的数据在刷新或重新打开应用后仍可读取，商品、订单、退货及库存关系保持一致。: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 附有清楚的启动说明和可复跑测试，并通过所提供的测试验证请求的主要业务功能。: Required user outcome has no submitted evidence.\nMissing behavior coverage: External input preserves numeric and other primitive types. Exercise wrong types and boundary values: Required behavior coverage was not supplied. Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identif: Required behavior coverage was not supplied. Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling re: Required behavior coverage was not supplied. Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Required behavior coverage was not supplied. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Required behavior coverage was not supplied. Independently derive a high-risk combination from the public requirements and data contract before r: Required behavior coverage was not supplied."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:38:57.979512+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "started",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "Verification requested coordinator guidance: I have sufficient inputs and evidence; this is not a coordination blocker.\nUnverified user outcomes: 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 本地保存的数据在刷新或重新打开应用后仍可读取，商品、订单、退货及库存关系保持一致。: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 附有清楚的启动说明和可复跑测试，并通过所提供的测试验证请求的主要业务功能。: Required user outcome has no submitted evidence.\nMissing behavior coverage: External input preserves numeric and other primitive types. Exercise wrong types and boundary values: Required behavior coverage was not supplied. Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identif: Required behavior coverage was not supplied. Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling re: Required behavior coverage was not supplied. Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Required behavior coverage was not supplied. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Required behavior coverage was not supplied. Independently derive a high-risk combination from the public requirements and data contract before r: Required behavior coverage was not supplied."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:39:46.037157+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "failed",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "Verification requested coordinator guidance: I have sufficient inputs and evidence; this is not a coordination blocker.\nUnverified user outcomes: 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 本地保存的数据在刷新或重新打开应用后仍可读取，商品、订单、退货及库存关系保持一致。: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 附有清楚的启动说明和可复跑测试，并通过所提供的测试验证请求的主要业务功能。: Required user outcome has no submitted evidence.\nMissing behavior coverage: External input preserves numeric and other primitive types. Exercise wrong types and boundary values: Required behavior coverage was not supplied. Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identif: Required behavior coverage was not supplied. Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling re: Required behavior coverage was not supplied. Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Required behavior coverage was not supplied. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Required behavior coverage was not supplied. Independently derive a high-risk combination from the public requirements and data contract before r: Required behavior coverage was not supplied."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:39:47.400191+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "started",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "Verification requested coordinator guidance: I have sufficient inputs and evidence; this is not a coordination blocker.\nUnverified user outcomes: 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 本地保存的数据在刷新或重新打开应用后仍可读取，商品、订单、退货及库存关系保持一致。: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 附有清楚的启动说明和可复跑测试，并通过所提供的测试验证请求的主要业务功能。: Required user outcome has no submitted evidence.\nMissing behavior coverage: External input preserves numeric and other primitive types. Exercise wrong types and boundary values: Required behavior coverage was not supplied. Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identif: Required behavior coverage was not supplied. Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling re: Required behavior coverage was not supplied. Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Required behavior coverage was not supplied. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Required behavior coverage was not supplied. Independently derive a high-risk combination from the public requirements and data contract before r: Required behavior coverage was not supplied."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:49:05.772949+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "failed",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "Verification requested coordinator guidance: No unanswered coordinator question remains; I have completed the available verification and will return its required formal report.\nUnverified user outcomes: 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 本地保存的数据在刷新或重新打开应用后仍可读取，商品、订单、退货及库存关系保持一致。: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 附有清楚的启动说明和可复跑测试，并通过所提供的测试验证请求的主要业务功能。: Required user outcome has no submitted evidence.\nMissing behavior coverage: External input preserves numeric and other primitive types. Exercise wrong types and boundary values: Required behavior coverage was not supplied. Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identif: Required behavior coverage was not supplied. Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling re: Required behavior coverage was not supplied. Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Required behavior coverage was not supplied. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Required behavior coverage was not supplied. Independently derive a high-risk combination from the public requirements and data contract before r: Required behavior coverage was not supplied."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:49:05.844651+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "started",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "Verification requested coordinator guidance: No unanswered coordinator question remains; I have completed the available verification and will return its required formal report.\nUnverified user outcomes: 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 本地保存的数据在刷新或重新打开应用后仍可读取，商品、订单、退货及库存关系保持一致。: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 附有清楚的启动说明和可复跑测试，并通过所提供的测试验证请求的主要业务功能。: Required user outcome has no submitted evidence.\nMissing behavior coverage: External input preserves numeric and other primitive types. Exercise wrong types and boundary values: Required behavior coverage was not supplied. Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identif: Required behavior coverage was not supplied. Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling re: Required behavior coverage was not supplied. Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Required behavior coverage was not supplied. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Required behavior coverage was not supplied. Independently derive a high-risk combination from the public requirements and data contract before r: Required behavior coverage was not supplied."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:49:57.382760+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "failed",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "Verification requested coordinator guidance: No unanswered coordinator question remains; I have completed the available verification and will return its required formal report.\nUnverified user outcomes: 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 本地保存的数据在刷新或重新打开应用后仍可读取，商品、订单、退货及库存关系保持一致。: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 附有清楚的启动说明和可复跑测试，并通过所提供的测试验证请求的主要业务功能。: Required user outcome has no submitted evidence.\nMissing behavior coverage: External input preserves numeric and other primitive types. Exercise wrong types and boundary values: Required behavior coverage was not supplied. Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identif: Required behavior coverage was not supplied. Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling re: Required behavior coverage was not supplied. Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Required behavior coverage was not supplied. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Required behavior coverage was not supplied. Independently derive a high-risk combination from the public requirements and data contract before r: Required behavior coverage was not supplied."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:49:58.428079+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "started",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "Verification requested coordinator guidance: No unanswered coordinator question remains; I have completed the available verification and will return its required formal report.\nUnverified user outcomes: 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达销售订单与退货操作视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 从应用入口可到达统计视图。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 本地保存的数据在刷新或重新打开应用后仍可读取，商品、订单、退货及库存关系保持一致。: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. 附有清楚的启动说明和可复跑测试，并通过所提供的测试验证请求的主要业务功能。: Required user outcome has no submitted evidence.\nMissing behavior coverage: External input preserves numeric and other primitive types. Exercise wrong types and boundary values: Required behavior coverage was not supplied. Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identif: Required behavior coverage was not supplied. Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling re: Required behavior coverage was not supplied. Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Required behavior coverage was not supplied. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Required behavior coverage was not supplied. Independently derive a high-risk combination from the public requirements and data contract before r: Required behavior coverage was not supplied."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:56:08.229342+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "failed",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "复用了当前冻结输入上的 `node --test tests/core.test.cjs` 通过回执（6 项），并检查了测试断言、`Store` 的校验/提交实现、页面入口与启动说明。已复用桌面、窄屏真实 Chromium 页面流程，并补充实际存储拒写后的重试/刷新、零价销售与全额退货组合、窄屏分类筛选/统计库存断言，以及包含销售与退货的真实 JSON 下载—导入—刷新流程。有效流程、持久状态和视觉布局均有实证。仍需阻塞：核心测试对数值类型/非法日期的断言直接调用 `Core.validateState`，没有证明真实文件导入控件拒绝这类语义无效数据并保留状态；也没有对重复顶层商品/订单/退货 ID 的行为执行断言。未发现已执行行为与预期不符的产品缺陷。当前回执：`process_5f014f017a164c6080b096ca9deab291`、`process_fa570886b1fe4d20b962947fbef3c7fc`、`process_cdd02d9cb2fd4c7c9a347770768a17b1`、`process_2dabab4484eb44f3b64863256e947835`、`process_5dda637817ec4c99962630b8639f5898`、`process_ac77d064173e4c99b460eb26803ba384`、`process_60db0692450b43978ef1043fa0bdfb54`、`process_023536955a9a402f905c30e4588fbe7d`。\nUnverified user outcomes: 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]: An observation or screenshot cannot replace an executed assertion. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]: This user outcome needs an executed scenario and concrete assertion references. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]: This user outcome needs an executed scenario and concrete assertion references.\nMissing behavior coverage: Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Reference an actual assertion index in this receipt's calls array. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Reference an actual assertion index in this receipt's calls array."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:56:08.325164+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "started",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "复用了当前冻结输入上的 `node --test tests/core.test.cjs` 通过回执（6 项），并检查了测试断言、`Store` 的校验/提交实现、页面入口与启动说明。已复用桌面、窄屏真实 Chromium 页面流程，并补充实际存储拒写后的重试/刷新、零价销售与全额退货组合、窄屏分类筛选/统计库存断言，以及包含销售与退货的真实 JSON 下载—导入—刷新流程。有效流程、持久状态和视觉布局均有实证。仍需阻塞：核心测试对数值类型/非法日期的断言直接调用 `Core.validateState`，没有证明真实文件导入控件拒绝这类语义无效数据并保留状态；也没有对重复顶层商品/订单/退货 ID 的行为执行断言。未发现已执行行为与预期不符的产品缺陷。当前回执：`process_5f014f017a164c6080b096ca9deab291`、`process_fa570886b1fe4d20b962947fbef3c7fc`、`process_cdd02d9cb2fd4c7c9a347770768a17b1`、`process_2dabab4484eb44f3b64863256e947835`、`process_5dda637817ec4c99962630b8639f5898`、`process_ac77d064173e4c99b460eb26803ba384`、`process_60db0692450b43978ef1043fa0bdfb54`、`process_023536955a9a402f905c30e4588fbe7d`。\nUnverified user outcomes: 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]: An observation or screenshot cannot replace an executed assertion. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]: This user outcome needs an executed scenario and concrete assertion references. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]: This user outcome needs an executed scenario and concrete assertion references.\nMissing behavior coverage: Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Reference an actual assertion index in this receipt's calls array. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Reference an actual assertion index in this receipt's calls array."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:58:53.718725+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "failed",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "复用了当前冻结输入上的 `node --test tests/core.test.cjs` 通过回执（6 项），并检查了测试断言、`Store` 的校验/提交实现、页面入口与启动说明。已复用桌面、窄屏真实 Chromium 页面流程，并补充实际存储拒写后的重试/刷新、零价销售与全额退货组合、窄屏分类筛选/统计库存断言，以及包含销售与退货的真实 JSON 下载—导入—刷新流程。有效流程、持久状态和视觉布局均有实证。仍需阻塞：核心测试对数值类型/非法日期的断言直接调用 `Core.validateState`，没有证明真实文件导入控件拒绝这类语义无效数据并保留状态；也没有对重复顶层商品/订单/退货 ID 的行为执行断言。未发现已执行行为与预期不符的产品缺陷。当前回执：`process_5f014f017a164c6080b096ca9deab291`、`process_fa570886b1fe4d20b962947fbef3c7fc`、`process_cdd02d9cb2fd4c7c9a347770768a17b1`、`process_2dabab4484eb44f3b64863256e947835`、`process_5dda637817ec4c99962630b8639f5898`、`process_ac77d064173e4c99b460eb26803ba384`、`process_60db0692450b43978ef1043fa0bdfb54`、`process_023536955a9a402f905c30e4588fbe7d`。\nUnverified user outcomes: 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]: An observation or screenshot cannot replace an executed assertion. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]: This user outcome needs an executed scenario and concrete assertion references. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]: This user outcome needs an executed scenario and concrete assertion references.\nMissing behavior coverage: Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Reference an actual assertion index in this receipt's calls array. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Reference an actual assertion index in this receipt's calls array."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T22:58:54.737831+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "started",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "复用了当前冻结输入上的 `node --test tests/core.test.cjs` 通过回执（6 项），并检查了测试断言、`Store` 的校验/提交实现、页面入口与启动说明。已复用桌面、窄屏真实 Chromium 页面流程，并补充实际存储拒写后的重试/刷新、零价销售与全额退货组合、窄屏分类筛选/统计库存断言，以及包含销售与退货的真实 JSON 下载—导入—刷新流程。有效流程、持久状态和视觉布局均有实证。仍需阻塞：核心测试对数值类型/非法日期的断言直接调用 `Core.validateState`，没有证明真实文件导入控件拒绝这类语义无效数据并保留状态；也没有对重复顶层商品/订单/退货 ID 的行为执行断言。未发现已执行行为与预期不符的产品缺陷。当前回执：`process_5f014f017a164c6080b096ca9deab291`、`process_fa570886b1fe4d20b962947fbef3c7fc`、`process_cdd02d9cb2fd4c7c9a347770768a17b1`、`process_2dabab4484eb44f3b64863256e947835`、`process_5dda637817ec4c99962630b8639f5898`、`process_ac77d064173e4c99b460eb26803ba384`、`process_60db0692450b43978ef1043fa0bdfb54`、`process_023536955a9a402f905c30e4588fbe7d`。\nUnverified user outcomes: 从应用入口可到达商品管理视图，并能查看商品及库存信息。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 从应用入口可到达销售订单与退货操作视图。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 从应用入口可到达统计视图。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: narrow, at most 480 CSS px.]: An observation or screenshot cannot replace an executed assertion. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: desktop, at least 768 CSS px.]: This user outcome needs an executed scenario and concrete assertion references. 主要界面在电脑和手机窄屏上均布局清晰、内容可读且操作可用。 [Viewport: narrow, at most 480 CSS px.]: This user outcome needs an executed scenario and concrete assertion references.\nMissing behavior coverage: Accept a valid boundary representation through the actual input entry, perform the next legitimate d: Reference an actual assertion index in this receipt's calls array. A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Reference an actual assertion index in this receipt's calls array."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T23:05:06.753783+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "failed",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": null,
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "在当前冻结输入上复用了核心测试回执 `process_68e348a43ad94935845007c7a1402313`（8/8 通过），并核对新增测试断言：`Store.importText` 对字符串数量/不可能日期、商品/订单/退货重复实体编号拒绝且不改变已提交状态。另执行实际 Store 探针 `process_cafed4bf8add46529c647ee769e5a063`，覆盖订单和退货父记录内重复商品引用、拒绝时原字节/状态保持以及其后的变更与重载。桌面与窄屏真实 file:// 浏览器流程 `process_0f449bf7bbdb4323ab255973c077ea0a`、`process_f2a1c17a282544ffa121293505b73962` 通过原生导出/上传控件往返数量 1、零单价的 JSON 边界，随后全额退货并刷新，数量/类型/库存及业务结果均正确；`process_5dda637817ec4c99962630b8639f5898` 证明存储拒写后的原状态保护、真实重试、退货和刷新恢复。既有桌面 `process_fa570886b1fe4d20b962947fbef3c7fc`、窄屏 `process_2dabab4484eb44f3b64863256e947835` / `process_ac77d064173e4c99b460eb26803ba384` 交互回执覆盖导航、编辑、搜索、交易与统计；新增桌面视图截图/断言来自 `process_8cd4713d0de14da48ab98ca03f0d3748`。桌面与窄屏原图显示层级清晰、控件可读，未见实质裁切或拥挤问题。回归对比显示 `tests/core.test.cjs` 的既有用例未被删除或禁用，本次仅增加导入拒绝测试；README 的启动方式和可复跑 Node 测试说明仍在，核心命令实际通过。\n\n未解决的必要证据：桌面和窄屏的真实 `#import-file` 文件上传路径均未实际提交类型正确但语义无效的 JSON（例如不可能日期或错误数量类型），所以无法确认页面级错误反馈及原始持久数据未变。核心 `Store.importText` 测试和页面有效 JSON 往返不能替代此 UI 负向行为；这两项数据语义验收保持 blocked。没有执行结果显示已确认的产品行为缺陷。\nUnresolved receipts were excluded; the affected observations were not accepted as passing evidence.\nUnverified user outcomes: 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes.\nMissing behavior coverage: A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Reference an actual assertion index in this receipt's calls array."
+          }
+        }
+      }
+    },
+    {
+      "type": "phase.change",
+      "at": "2026-11-10T23:05:06.828754+00:00",
+      "payload": {
+        "phase": "verify",
+        "status": "failed",
+        "iteration": 0,
+        "reason": null,
+        "required_checks": [
+          "acceptance"
+        ],
+        "completion_reason": "Verification is blocked by missing or invalid evidence. acceptance: 通过真实文件选择控件 `#import-file` 导入类型正确但语义无效的 JSON 时，桌面和窄屏均未有执行证据证明页面拒绝导入并保留原提交数据；现有 `tests/core.test.cjs` 直接验证 `Store.importText`，浏览器只上传过有效 JSON，因此页面级数据可靠性仍未证实。受影响路径：`app.js`、`index.html`、`store-core.js`、`tests/core.test.cjs`、`tests/browser-smoke.md`。",
+        "reports": {
+          "acceptance": {
+            "status": "blocked",
+            "summary": "在当前冻结输入上复用了核心测试回执 `process_68e348a43ad94935845007c7a1402313`（8/8 通过），并核对新增测试断言：`Store.importText` 对字符串数量/不可能日期、商品/订单/退货重复实体编号拒绝且不改变已提交状态。另执行实际 Store 探针 `process_cafed4bf8add46529c647ee769e5a063`，覆盖订单和退货父记录内重复商品引用、拒绝时原字节/状态保持以及其后的变更与重载。桌面与窄屏真实 file:// 浏览器流程 `process_0f449bf7bbdb4323ab255973c077ea0a`、`process_f2a1c17a282544ffa121293505b73962` 通过原生导出/上传控件往返数量 1、零单价的 JSON 边界，随后全额退货并刷新，数量/类型/库存及业务结果均正确；`process_5dda637817ec4c99962630b8639f5898` 证明存储拒写后的原状态保护、真实重试、退货和刷新恢复。既有桌面 `process_fa570886b1fe4d20b962947fbef3c7fc`、窄屏 `process_2dabab4484eb44f3b64863256e947835` / `process_ac77d064173e4c99b460eb26803ba384` 交互回执覆盖导航、编辑、搜索、交易与统计；新增桌面视图截图/断言来自 `process_8cd4713d0de14da48ab98ca03f0d3748`。桌面与窄屏原图显示层级清晰、控件可读，未见实质裁切或拥挤问题。回归对比显示 `tests/core.test.cjs` 的既有用例未被删除或禁用，本次仅增加导入拒绝测试；README 的启动方式和可复跑 Node 测试说明仍在，核心命令实际通过。\n\n未解决的必要证据：桌面和窄屏的真实 `#import-file` 文件上传路径均未实际提交类型正确但语义无效的 JSON（例如不可能日期或错误数量类型），所以无法确认页面级错误反馈及原始持久数据未变。核心 `Store.importText` 测试和页面有效 JSON 往返不能替代此 UI 负向行为；这两项数据语义验收保持 blocked。没有执行结果显示已确认的产品行为缺陷。\nUnresolved receipts were excluded; the affected observations were not accepted as passing evidence.\nUnverified user outcomes: 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可修改已有商品记录的可编辑字段，重新打开记录后修改仍在，且刷新或重新打开应用后仍保留。 [Viewport: narrow, at most 480 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可搜索并筛选商品和销售订单，结果与所选查询条件相符。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 提交销售订单后可查看订单记录，相关商品库存按销售数量正确扣减；刷新或重新打开应用后订单与库存结果仍保留。 [Viewport: narrow, at most 480 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 对已售商品办理退货后可查看退货记录，相关商品库存按退货数量正确恢复；刷新或重新打开应用后退货与库存结果仍保留。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 统计结果与商品、销售订单、退货及库存数据相符，并在相应业务数据变更后更新。 [Viewport: desktop, at least 768 CSS px.]: No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes. 可将数据导出为 JSON，再导入并核对业务数据；有效数据保留正确，JSON 类型正确但语义无效的数据（包括适用时不可能的日历日期）会被拒绝。 [Viewport: desktop, at least 768 CSS px.]: The frozen user requirement cannot be renamed or split into ambiguous outcomes.\nMissing behavior coverage: A failed state-changing operation does not partially commit or falsely succeed. Exercise the next va: Reference an actual assertion index in this receipt's calls array."
+          }
+        }
+      }
+    },
+    {
+      "type": "run.finished",
+      "at": "2026-11-10T23:05:19.673854+00:00",
+      "payload": {
+        "phase": null,
+        "status": "succeeded",
+        "iteration": null,
+        "reason": null,
+        "required_checks": null,
+        "completion_reason": null,
+        "reports": {}
+      }
+    }
+  ],
+  "title_jobs": [
+    {
+      "id": "job_329e0933d0874474a65d76e80ffe8eb3",
+      "status": "succeeded",
+      "result": {
+        "kind": "session_title",
+        "session_id": "session_5dd79d50fea6427e90042d1999f15af4",
+        "title": "离线小店进销存网页开发",
+        "applied": true,
+        "usage": {
+          "input_tokens": 310,
+          "output_tokens": 66,
+          "total_tokens": 376,
+          "cost_amount": null,
+          "currency": null,
+          "estimated": false,
+          "source": "provider"
+        }
+      }
+    }
+  ],
+  "approvals": []
+}

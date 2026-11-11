@@ -1,0 +1,449 @@
+{
+  "mode": "standard",
+  "audit_completed": true,
+  "checks": [
+    {
+      "name": "desktop-entry-and-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "dashboard",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "products",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "orders",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "returns",
+          "width": 1280,
+          "document": 1280
+        },
+        {
+          "view": "analytics",
+          "width": 1280,
+          "document": 1280
+        }
+      ]
+    },
+    {
+      "name": "mobile-entry-and-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "dashboard",
+          "width": 390,
+          "document": 375
+        },
+        {
+          "view": "products",
+          "width": 390,
+          "document": 390
+        },
+        {
+          "view": "orders",
+          "width": 390,
+          "document": 390
+        },
+        {
+          "view": "returns",
+          "width": 390,
+          "document": 390
+        },
+        {
+          "view": "analytics",
+          "width": 390,
+          "document": 375
+        }
+      ]
+    },
+    {
+      "name": "small-entry-and-layout",
+      "passed": true,
+      "details": [
+        {
+          "view": "dashboard",
+          "width": 320,
+          "document": 305
+        },
+        {
+          "view": "products",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "orders",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "returns",
+          "width": 320,
+          "document": 320
+        },
+        {
+          "view": "analytics",
+          "width": 320,
+          "document": 305
+        }
+      ]
+    },
+    {
+      "name": "create-product",
+      "passed": true,
+      "details": {
+        "fields": {
+          "name": "Harbor Tea",
+          "sku": "PAIR-001",
+          "category": "Fresh",
+          "price": 12.34,
+          "cost": 5.5,
+          "stock": 20,
+          "lowStock": 2,
+          "active": true
+        }
+      }
+    },
+    {
+      "name": "desktop-edit-every-field-and-reload",
+      "passed": true,
+      "details": {
+        "name": "Edited Tea",
+        "sku": "EDIT-001",
+        "category": "Updated",
+        "price": 10.01,
+        "cost": 4.25,
+        "stock": 21,
+        "lowStock": 4,
+        "active": false
+      }
+    },
+    {
+      "name": "mobile-edit-every-field-and-reload",
+      "passed": true,
+      "details": {
+        "name": "Mobile Tea",
+        "sku": "MOBILE-001",
+        "category": "Mobile",
+        "price": 10.02,
+        "cost": 3.85,
+        "stock": 22,
+        "lowStock": 5,
+        "active": true
+      }
+    },
+    {
+      "name": "product-search-and-filter",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "sale-stock-and-reload",
+      "passed": true,
+      "details": {
+        "stock": [
+          19,
+          8
+        ],
+        "gross_cents": 3026
+      }
+    },
+    {
+      "name": "partial-refund-stock-net-statistics",
+      "passed": true,
+      "details": {
+        "net": 2024,
+        "gross": 3026,
+        "refunds": 1002
+      }
+    },
+    {
+      "name": "oversell-preserves-current-ledger",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "overrefund-preserves-current-ledger",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "order-search-and-filter",
+      "passed": true,
+      "details": [
+        {
+          "width": 1280,
+          "keyword": true,
+          "date_filter_excludes_older_order": true
+        },
+        {
+          "width": 390,
+          "keyword": true,
+          "date_filter_excludes_older_order": true
+        }
+      ]
+    },
+    {
+      "name": "export-visible-download-and-import",
+      "passed": true,
+      "details": {
+        "bytes": 1708,
+        "sha256": "962de52ddb13f02f1cce9961c3196a334a480e8729c31cc1b2f5ce31964e1956"
+      }
+    },
+    {
+      "name": "import-malformed",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，数据未更改：Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+      }
+    },
+    {
+      "name": "import-impossible_date",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，数据未更改：订单不是有效日历日期"
+      }
+    },
+    {
+      "name": "import-wrong_date_type",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，数据未更改：订单日期格式应为 YYYY-MM-DD"
+      }
+    },
+    {
+      "name": "import-duplicate_id",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，数据未更改：商品 ID重复：e8e0d7c8-4ce4-47d1-b768-9fed3635db85"
+      }
+    },
+    {
+      "name": "import-orphan_order_product",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，数据未更改：订单明细包含不存在的商品"
+      }
+    },
+    {
+      "name": "import-quantity_string",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，数据未更改：订单明细数量必须是大于等于 1 的有效数字"
+      }
+    },
+    {
+      "name": "import-negative_price",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，数据未更改：售价必须是大于等于 0 的有效数字"
+      }
+    },
+    {
+      "name": "import-overrefund",
+      "passed": true,
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "导入失败，数据未更改：退货数量超过原订单可退数量"
+      }
+    },
+    {
+      "name": "valid-calendar-boundary-and-zero-stock",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "storage-failure-and-retry",
+      "passed": true,
+      "details": {
+        "injected_write_attempts": 1,
+        "durable_bytes_preserved": true,
+        "original_draft_retained": true,
+        "same_draft_retry_succeeded": true
+      }
+    },
+    {
+      "name": "accepted-multiline-import-supports-every-refund-line",
+      "passed": true,
+      "details": {
+        "accepted": true,
+        "second_line_refund": true
+      }
+    },
+    {
+      "name": "post-sale-catalog-price-does-not-reprice-refund",
+      "passed": true,
+      "details": {
+        "net": 1022,
+        "gross": 3026,
+        "refunds": 2004,
+        "stock": 21
+      }
+    },
+    {
+      "name": "corrupt-storage-preservation-and-recovery",
+      "passed": true,
+      "details": {
+        "original_preserved_before_recovery": true,
+        "valid_backup_restored_after_reload": true
+      }
+    }
+  ],
+  "observations": [],
+  "page_errors": [],
+  "console_errors": [],
+  "local_responses": [
+    {
+      "path": "/",
+      "status": 200,
+      "content_type": "text/html"
+    },
+    {
+      "path": "/styles.css",
+      "status": 200,
+      "content_type": "text/css"
+    },
+    {
+      "path": "/app.mjs",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "path": "/inventory-core.mjs",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "content_type": "text/html"
+    },
+    {
+      "path": "/styles.css",
+      "status": 200,
+      "content_type": "text/css"
+    },
+    {
+      "path": "/app.mjs",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "path": "/inventory-core.mjs",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "content_type": "text/html"
+    },
+    {
+      "path": "/styles.css",
+      "status": 200,
+      "content_type": "text/css"
+    },
+    {
+      "path": "/app.mjs",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "path": "/inventory-core.mjs",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "content_type": "text/html"
+    },
+    {
+      "path": "/styles.css",
+      "status": 200,
+      "content_type": "text/css"
+    },
+    {
+      "path": "/app.mjs",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "path": "/inventory-core.mjs",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "content_type": "text/html"
+    },
+    {
+      "path": "/styles.css",
+      "status": 200,
+      "content_type": "text/css"
+    },
+    {
+      "path": "/app.mjs",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "path": "/inventory-core.mjs",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "content_type": "text/html"
+    },
+    {
+      "path": "/styles.css",
+      "status": 200,
+      "content_type": "text/css"
+    },
+    {
+      "path": "/app.mjs",
+      "status": 200,
+      "content_type": "text/javascript"
+    },
+    {
+      "path": "/inventory-core.mjs",
+      "status": 200,
+      "content_type": "text/javascript"
+    }
+  ],
+  "denied_requests": [],
+  "downloads": [
+    {
+      "file": "download-1d18d94c-bae1-4bac-8eea-93ec3401e32a.json",
+      "filename": "禾木小店备份-2026-11-11.json",
+      "state": "completed",
+      "bytes": 1708,
+      "sha256": "962de52ddb13f02f1cce9961c3196a334a480e8729c31cc1b2f5ce31964e1956"
+    }
+  ],
+  "electron": "45.0.0",
+  "chromium": "156.0.8078.48",
+  "documented_server": null,
+  "isolated_profile": "standard-4ad86204-d555-4a3c-8a70-e0a7a38b5ef2",
+  "origin": "http://127.0.0.1:8911",
+  "entry_kind": "loopback_http",
+  "observed_entry_url": "http://127.0.0.1:8911/"
+}

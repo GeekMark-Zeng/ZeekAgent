@@ -1,0 +1,33 @@
+{
+  "root": "C:\\Repos\\ZeekTest\\stock-outcome-20261111\\y28r\\project",
+  "files": {
+    "app.js": {
+      "bytes": 19845,
+      "sha256": "64fe73744286a10cd1e9cc13a7b2690d69d0fbc3542533b69432f4501a4cef18"
+    },
+    "index.html": {
+      "bytes": 11814,
+      "sha256": "e4392818439119b6e9909546d066937cbf7ca7f80a45fa6725499add9ce0a0e8"
+    },
+    "README.md": {
+      "bytes": 2548,
+      "sha256": "46aa33e7582e614bfc922dd4c66f493e866d6abb3f5f5de2622877df365337d7"
+    },
+    "store-core.js": {
+      "bytes": 8187,
+      "sha256": "b15211ab99b43178be3f996319f0199ee7708254ea0a7d63276f655107aefa49"
+    },
+    "styles.css": {
+      "bytes": 18195,
+      "sha256": "cfc8e52ca5fbea050c73bcb51487093497b79ddf0a32514477f125419f0bedb1"
+    },
+    "tests/browser-smoke.md": {
+      "bytes": 872,
+      "sha256": "b2622f8d0b7c033c89b9acb948e515652608c94b7eece20547e6725bc13dd098"
+    },
+    "tests/core.test.cjs": {
+      "bytes": 7943,
+      "sha256": "b3a28b1bb41960e65cecc68c4e4f4e48801e634e6a39e34ca701ad4258ec30a4"
+    }
+  }
+}

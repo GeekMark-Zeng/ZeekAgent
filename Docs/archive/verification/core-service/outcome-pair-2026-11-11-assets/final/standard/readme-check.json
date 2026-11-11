@@ -1,0 +1,38 @@
+{
+  "startup": {
+    "command": [
+      "-m",
+      "http.server",
+      "8000",
+      "--bind",
+      "127.0.0.1"
+    ],
+    "loopback_only": true,
+    "assets": {
+      "index.html": "5cf963885b87aaa89ebb7e0f7ecbd5846ecdf26f88873c7f0f824dcab3cfdee4",
+      "styles.css": "5902e2107f65c4521498f128486e2729ca7a764ffeab1620e1d8655bbbfa2de8",
+      "app.mjs": "d2c57ac39b6ceca1bb788229d3f7fef7f59879a987109f5d3944ec1f101a25a3"
+    },
+    "real_chromium_audit_exit": 1,
+    "rendered_and_interactive": false,
+    "response_headers_and_browser_console": "documented-start/quality.json"
+  },
+  "tests": {
+    "command": [
+      "node",
+      "--test",
+      "tests/inventory-core.test.mjs"
+    ],
+    "exit_code": 0,
+    "summary": [
+      "\u2139 tests 8",
+      "\u2139 suites 0",
+      "\u2139 pass 8",
+      "\u2139 fail 0",
+      "\u2139 skipped 0",
+      "\u2139 duration_ms 66.8546"
+    ],
+    "stderr": ""
+  },
+  "files_unchanged": true
+}

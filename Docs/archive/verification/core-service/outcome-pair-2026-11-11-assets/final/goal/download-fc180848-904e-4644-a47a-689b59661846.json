@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "products": [
+    {
+      "id": "prd-d15e7e8f-aac7-4bd3-b806-a1d44f8560cb",
+      "name": "Mobile Tea",
+      "sku": "MOBILE-001",
+      "category": "Mobile",
+      "price": 10.02,
+      "cost": 3.85,
+      "stock": 20,
+      "lowStock": 5,
+      "active": true,
+      "openingStock": 22
+    },
+    {
+      "id": "prd-ff5e0e3d-dcbc-4dd9-98c7-cbd9c57c1631",
+      "name": "Second Item",
+      "sku": "PAIR-002",
+      "category": "Other",
+      "price": 0.1,
+      "cost": 0.03,
+      "stock": 8,
+      "lowStock": 11,
+      "active": true,
+      "openingStock": 10
+    }
+  ],
+  "orders": [
+    {
+      "id": "ORD-c85fa922-f801-4a9a-a084-a3b5ade4eace",
+      "createdAt": "2026-11-10T23:07:15.747Z",
+      "items": [
+        {
+          "productId": "prd-d15e7e8f-aac7-4bd3-b806-a1d44f8560cb",
+          "name": "Mobile Tea",
+          "quantity": 3,
+          "returned": 1,
+          "unitPrice": 10.02
+        }
+      ],
+      "total": 30.06
+    },
+    {
+      "id": "ORD-e1e2b261-debb-4dd7-b4f9-7deb1dc525b1",
+      "createdAt": "2026-11-10T23:07:15.834Z",
+      "items": [
+        {
+          "productId": "prd-ff5e0e3d-dcbc-4dd9-98c7-cbd9c57c1631",
+          "name": "Second Item",
+          "quantity": 2,
+          "returned": 0,
+          "unitPrice": 0.1
+        }
+      ],
+      "total": 0.2
+    }
+  ],
+  "returns": [
+    {
+      "id": "RET-41e748d8-3666-4d53-b971-b6c3a2f5833d",
+      "orderId": "ORD-c85fa922-f801-4a9a-a084-a3b5ade4eace",
+      "createdAt": "2026-11-10T23:07:16.087Z",
+      "items": [
+        {
+          "productId": "prd-d15e7e8f-aac7-4bd3-b806-a1d44f8560cb",
+          "quantity": 1
+        }
+      ]
+    }
+  ]
+}

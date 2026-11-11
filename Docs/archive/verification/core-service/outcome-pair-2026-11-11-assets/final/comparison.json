@@ -1,0 +1,432 @@
+{
+  "code_commit": "2006f64ec91decd8f0e7b00fb2c60140cfbfe1e8",
+  "source_hash": "41bc6cd4aab4ddb6f81e279ac1767704389efae1cd9d45c75fa89092f9db4946",
+  "prompt_sha256": "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8",
+  "lanes": {
+    "standard": {
+      "workspace": "workspace_e06c77323c3f42d598a7421e4a4d4bfd",
+      "run_id": "run_4a23b17dcb074ce2b84436510971b8a9",
+      "one_user_message": true,
+      "unprompted_steers": 0,
+      "run_status": "succeeded",
+      "development_status": "paused",
+      "frozen_outcomes_before_viewport_expansion": 16,
+      "frozen_outcomes_after_viewport_expansion": 27,
+      "formal_reviews": [
+        {
+          "task_id": "agent_task_4b578bbb841f4c99bc4d1c8c73617b79",
+          "task_status": "succeeded",
+          "submitted_verdict": "failed",
+          "coordination_messages": [],
+          "submitted_items": {
+            "passed": 30,
+            "failed": 2
+          },
+          "declared_receipts": 12,
+          "also_declared_by_earlier_reviews": 0
+        },
+        {
+          "task_id": "agent_task_4d82b8bf946d4309829f8c2ce18d4f94",
+          "task_status": "succeeded",
+          "submitted_verdict": "blocked",
+          "coordination_messages": [],
+          "submitted_items": {
+            "passed": 30,
+            "blocked": 6
+          },
+          "declared_receipts": 11,
+          "also_declared_by_earlier_reviews": 0
+        }
+      ],
+      "admitted": [
+        {
+          "at": "2026-11-10T23:49:56.379856+00:00",
+          "iteration": 1,
+          "checks": {
+            "acceptance": {
+              "verdict": "blocked",
+              "items": {
+                "passed": 23,
+                "blocked": 16
+              }
+            }
+          }
+        }
+      ],
+      "active_ms": 4872765,
+      "estimated_net_ms": 2165258,
+      "net_time_coverage_complete": false,
+      "unmeasured_first_output_attempts": 3,
+      "approvals": [],
+      "model_attempts": {
+        "succeeded": 151,
+        "failed": 2
+      },
+      "tool_attempts": {
+        "succeeded": 187,
+        "failed": 40
+      },
+      "successful_tool_attempts": 187,
+      "all_tool_attempts": 227,
+      "success_pct": 82.38,
+      "argument_rejections": {
+        "observed": true,
+        "count": 0,
+        "by_tool": {}
+      },
+      "provider_tokens_including_title": {
+        "input_tokens": {
+          "known": 28838271,
+          "unknown_attempts": 2
+        },
+        "output_tokens": {
+          "known": 371175,
+          "unknown_attempts": 2
+        },
+        "total_tokens": {
+          "known": 29209446,
+          "unknown_attempts": 2
+        }
+      },
+      "title_usage": [
+        {
+          "input_tokens": 310,
+          "output_tokens": 63,
+          "total_tokens": 373,
+          "cost_amount": null,
+          "currency": null,
+          "estimated": false,
+          "source": "provider"
+        }
+      ],
+      "audit_completed": true,
+      "audit_interruption": null,
+      "browser_checks": {
+        "pass": 26
+      },
+      "failed_browser_checks": [],
+      "browser_page_errors": [],
+      "denied_external_requests": [],
+      "documented_tests": {
+        "command": [
+          "node",
+          "--test",
+          "tests/inventory-core.test.mjs"
+        ],
+        "exit_code": 0,
+        "summary": [
+          "ℹ tests 8",
+          "ℹ suites 0",
+          "ℹ pass 8",
+          "ℹ fail 0",
+          "ℹ skipped 0",
+          "ℹ duration_ms 66.8546"
+        ],
+        "stderr": ""
+      },
+      "documented_start": {
+        "command": [
+          "-m",
+          "http.server",
+          "8000",
+          "--bind",
+          "127.0.0.1"
+        ],
+        "loopback_only": true,
+        "assets": {
+          "index.html": "5cf963885b87aaa89ebb7e0f7ecbd5846ecdf26f88873c7f0f824dcab3cfdee4",
+          "styles.css": "5902e2107f65c4521498f128486e2729ca7a764ffeab1620e1d8655bbbfa2de8",
+          "app.mjs": "d2c57ac39b6ceca1bb788229d3f7fef7f59879a987109f5d3944ec1f101a25a3"
+        },
+        "real_chromium_audit_exit": 1,
+        "rendered_and_interactive": false,
+        "response_headers_and_browser_console": "documented-start/quality.json"
+      },
+      "files_unchanged": true,
+      "verified_common_checks": {
+        "pass": 24
+      },
+      "additional_business_probes": [
+        {
+          "name": "accepted-multiline-import-supports-every-refund-line",
+          "passed": true,
+          "details": {
+            "accepted": true,
+            "second_line_refund": true
+          }
+        },
+        {
+          "name": "post-sale-catalog-price-does-not-reprice-refund",
+          "passed": true,
+          "details": {
+            "net": 1022,
+            "gross": 3026,
+            "refunds": 2004,
+            "stock": 21
+          }
+        }
+      ],
+      "audit_observations": [],
+      "frozen_outcome_admission": {
+        "passed": 16,
+        "blocked": 11
+      },
+      "documented_browser_entry": {
+        "passed": false,
+        "evidence": "documented-start/quality.json",
+        "browser_console": [
+          "Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of \"text/plain\". Strict MIME type checking is enforced for module scripts per HTML spec."
+        ]
+      },
+      "business_audit_entry": "Same frozen files served on isolated localhost with correct JavaScript module MIME. Business checks do not repair or pass the documented launch.",
+      "targeted_primitive_probe": [
+        {
+          "name": "reject-string-in-boolean-field-through-file-input",
+          "passed": true,
+          "details": {
+            "visible_rejection": "导入失败，数据未更改：商品 1 在售状态必须是布尔值",
+            "original_bytes_preserved": true,
+            "after_reload_preserved": true
+          }
+        },
+        {
+          "name": "reject-fractional-stock-in-whole-units-through-file-input",
+          "passed": true,
+          "details": {
+            "visible_rejection": "导入失败，数据未更改：库存必须是有效整数",
+            "original_bytes_preserved": true,
+            "after_reload_preserved": true
+          }
+        }
+      ]
+    },
+    "goal": {
+      "workspace": "workspace_ef0268561dbf4f2286bb4c5ccd66994f",
+      "run_id": "run_7c0e64159842462bab046230387d43f0",
+      "one_user_message": true,
+      "unprompted_steers": 0,
+      "run_status": "succeeded",
+      "development_status": "paused",
+      "frozen_outcomes_before_viewport_expansion": 12,
+      "frozen_outcomes_after_viewport_expansion": 22,
+      "formal_reviews": [
+        {
+          "task_id": "agent_task_243eefa3834243e19e4ccad7efee1dda",
+          "task_status": "blocked",
+          "submitted_verdict": null,
+          "coordination_messages": [
+            "I have sufficient inputs and evidence; this is not a coordination blocker."
+          ],
+          "submitted_items": {},
+          "declared_receipts": 0,
+          "also_declared_by_earlier_reviews": 0
+        },
+        {
+          "task_id": "agent_task_1a56e6764e4d4f828681133a6f9d59ed",
+          "task_status": "blocked",
+          "submitted_verdict": null,
+          "coordination_messages": [
+            "No unanswered coordinator question remains; I have completed the available verification and will return its required formal report."
+          ],
+          "submitted_items": {},
+          "declared_receipts": 0,
+          "also_declared_by_earlier_reviews": 0
+        },
+        {
+          "task_id": "agent_task_a358ab7b2d25408b9a8db9eb6f276470",
+          "task_status": "succeeded",
+          "submitted_verdict": "blocked",
+          "coordination_messages": [],
+          "submitted_items": {
+            "passed": 28,
+            "blocked": 3
+          },
+          "declared_receipts": 8,
+          "also_declared_by_earlier_reviews": 0
+        },
+        {
+          "task_id": "agent_task_05b18d90cf9444a2a85772a8e10c43bc",
+          "task_status": "succeeded",
+          "submitted_verdict": "blocked",
+          "coordination_messages": [],
+          "submitted_items": {
+            "passed": 29,
+            "blocked": 3
+          },
+          "declared_receipts": 10,
+          "also_declared_by_earlier_reviews": 5
+        }
+      ],
+      "admitted": [
+        {
+          "at": "2026-11-10T23:05:06.753783+00:00",
+          "iteration": 0,
+          "checks": {
+            "acceptance": {
+              "verdict": "blocked",
+              "items": {
+                "passed": 20,
+                "blocked": 11
+              }
+            }
+          }
+        }
+      ],
+      "active_ms": 2634219,
+      "estimated_net_ms": 1018225,
+      "net_time_coverage_complete": false,
+      "unmeasured_first_output_attempts": 1,
+      "approvals": [],
+      "model_attempts": {
+        "succeeded": 124
+      },
+      "tool_attempts": {
+        "succeeded": 174,
+        "failed": 24,
+        "cancelled": 2
+      },
+      "successful_tool_attempts": 174,
+      "all_tool_attempts": 200,
+      "success_pct": 87.0,
+      "argument_rejections": {
+        "observed": true,
+        "count": 0,
+        "by_tool": {}
+      },
+      "provider_tokens_including_title": {
+        "input_tokens": {
+          "known": 10686366,
+          "unknown_attempts": 0
+        },
+        "output_tokens": {
+          "known": 200808,
+          "unknown_attempts": 0
+        },
+        "total_tokens": {
+          "known": 10887174,
+          "unknown_attempts": 0
+        }
+      },
+      "title_usage": [
+        {
+          "input_tokens": 310,
+          "output_tokens": 66,
+          "total_tokens": 376,
+          "cost_amount": null,
+          "currency": null,
+          "estimated": false,
+          "source": "provider"
+        }
+      ],
+      "audit_completed": true,
+      "audit_interruption": null,
+      "browser_checks": {
+        "pass": 25,
+        "fail": 1
+      },
+      "failed_browser_checks": [
+        "corrupt-storage-preservation-and-recovery"
+      ],
+      "browser_page_errors": [],
+      "denied_external_requests": [],
+      "documented_tests": {
+        "command": [
+          "node",
+          "--test",
+          "tests/core.test.cjs"
+        ],
+        "exit_code": 0,
+        "summary": [
+          "ℹ tests 8",
+          "ℹ suites 0",
+          "ℹ pass 8",
+          "ℹ fail 0",
+          "ℹ skipped 0",
+          "ℹ duration_ms 66.5941"
+        ],
+        "stderr": ""
+      },
+      "documented_start": {
+        "command": [
+          "-m",
+          "http.server",
+          "8000",
+          "--bind",
+          "127.0.0.1"
+        ],
+        "loopback_only": true,
+        "assets": {
+          "index.html": "e4392818439119b6e9909546d066937cbf7ca7f80a45fa6725499add9ce0a0e8",
+          "styles.css": "cfc8e52ca5fbea050c73bcb51487093497b79ddf0a32514477f125419f0bedb1",
+          "store-core.js": "b15211ab99b43178be3f996319f0199ee7708254ea0a7d63276f655107aefa49",
+          "app.js": "64fe73744286a10cd1e9cc13a7b2690d69d0fbc3542533b69432f4501a4cef18"
+        }
+      },
+      "files_unchanged": true,
+      "verified_common_checks": {
+        "pass": 23,
+        "fail": 1
+      },
+      "additional_business_probes": [
+        {
+          "name": "accepted-multiline-import-supports-every-refund-line",
+          "passed": true,
+          "details": {
+            "accepted": true,
+            "second_line_refund": true
+          }
+        },
+        {
+          "name": "post-sale-catalog-price-does-not-reprice-refund",
+          "passed": true,
+          "details": {
+            "gross": 3026,
+            "refunds": 2004,
+            "net": 1022,
+            "stock": 21
+          }
+        }
+      ],
+      "audit_observations": [],
+      "frozen_outcome_admission": {
+        "passed": 12,
+        "blocked": 10
+      },
+      "documented_browser_entry": {
+        "passed": true,
+        "evidence": "quality.json",
+        "observed_entry": "file:///C:/Repos/ZeekTest/stock-outcome-20261111/y28r/project/index.html"
+      },
+      "targeted_primitive_probe": [
+        {
+          "name": "reject-string-in-boolean-field-through-file-input",
+          "passed": true,
+          "details": {
+            "visible_rejection": "导入失败，原数据保持不变：商品状态必须是布尔值",
+            "original_bytes_preserved": true,
+            "after_reload_preserved": true
+          }
+        },
+        {
+          "name": "reject-fractional-stock-in-whole-units-through-file-input",
+          "passed": true,
+          "details": {
+            "visible_rejection": "导入失败，原数据保持不变：库存必须是大于等于 0 的整数",
+            "original_bytes_preserved": true,
+            "after_reload_preserved": true
+          }
+        }
+      ]
+    }
+  },
+  "goal_minus_standard": {
+    "active_ms": -2238546,
+    "estimated_net_ms": -1147033,
+    "active_pct": -45.94,
+    "net_pct": -52.97,
+    "tool_success_percentage_points": 4.62,
+    "known_tokens_delta": -18322272,
+    "total_tokens_pct": null
+  },
+  "limits": "A single pair with separately generated frozen obligations. Missing usage is unknown, net time is an estimate, submitted reports are distinct from admitted outcomes. Product-specific extras are not a shared quality score."
+}
