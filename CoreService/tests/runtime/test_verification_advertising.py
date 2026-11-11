@@ -11,7 +11,10 @@ from langchain_core.tools import StructuredTool
 
 from tests.runtime.test_intent_pipeline import decision
 from zeekagent.domain.errors import ServiceError
-from zeekagent.modules.agent.internal.runtime.verification_context import primary_finalization_scope
+from zeekagent.modules.agent.internal.runtime.verification_context import (
+    primary_finalization_scope,
+    verification_repair_scope,
+)
 from zeekagent.modules.agent.internal.runtime.verification_tools import (
     advertise_verification_tools,
     register_verification_tools,
@@ -65,7 +68,42 @@ def test_unproven_or_unrelated_observations_do_not_force_independent_review(case
 
 async def test_collection_owns_stale_direct_submissions_only_during_its_repair():
     request, owner = prepared_request(decision("question"), "write_file", "guide.md", {})
+    submit = registered_submission()
+    with primary_finalization_scope():
+        assert "submit_verification" in [
+            tool.name for tool in advertise_verification_tools(request, owner).tools
+        ]
+        with primary_finalization_scope(collect_report=True):
+            with pytest.raises(
+                ServiceError, match="read-only collection stage owns the main report"
+            ):
+                await submit(None, {})
+        assert "submit_verification" in [
+            tool.name for tool in advertise_verification_tools(request, owner).tools
+        ]
 
+
+@pytest.mark.parametrize("checks", [[], [{"instructions": "Review the repaired interface."}]])
+def test_pending_independent_review_owns_the_report_with_no_root_intent(checks):
+    request, owner = prepared_request(None, "edit_file", "styles.css", {})
+
+    with verification_repair_scope(checks):
+        advertised = advertise_verification_tools(request, owner)
+        assert [tool.name for tool in advertised.tools] == ["read_file"]
+        assert "Independent verification" in advertised.system_message.text
+        with primary_finalization_scope():
+            assert advertise_verification_tools(request, owner).tools == request.tools
+    assert advertise_verification_tools(request, owner).tools == request.tools
+
+
+async def test_stale_submission_cannot_preempt_a_scheduled_independent_report():
+    submit = registered_submission()
+    with verification_repair_scope([{"instructions": "Check the new snapshot."}]):
+        with pytest.raises(ServiceError, match="scheduled independent review"):
+            await submit(None, {})
+
+
+def registered_submission():
     async def unused_executor(**kwargs):
         raise AssertionError("Registration must not execute a tool.")
 
@@ -77,18 +115,7 @@ async def test_collection_owns_stale_direct_submissions_only_during_its_repair()
         executor=lambda _: unused_executor,
     )
     register_verification_tools(tools)
-    with primary_finalization_scope():
-        assert "submit_verification" in [
-            tool.name for tool in advertise_verification_tools(request, owner).tools
-        ]
-        with primary_finalization_scope(collect_report=True):
-            with pytest.raises(
-                ServiceError, match="read-only collection stage owns the main report"
-            ):
-                await tools.external["submit_verification"](None, {})
-        assert "submit_verification" in [
-            tool.name for tool in advertise_verification_tools(request, owner).tools
-        ]
+    return tools.external["submit_verification"]
 
 
 def prepared_request(intent, name, path, receipt):

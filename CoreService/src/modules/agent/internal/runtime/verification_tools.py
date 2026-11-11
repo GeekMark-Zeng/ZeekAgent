@@ -17,7 +17,7 @@ from zeekagent.modules.agent.internal.runtime.primary_verification import preche
 from zeekagent.modules.agent.internal.runtime.regression_coverage import is_test_source
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
-from zeekagent.modules.agent.internal.runtime.verification_context import primary_finalization
+from zeekagent.modules.agent.internal.runtime.verification_context import primary_report_owner
 from zeekagent.modules.agent.internal.runtime.verification_routes import (
     PROSE_SUFFIXES,
     sensitive_path,
@@ -73,9 +73,10 @@ def advertise_verification_tools(
     ):
         return request
     messages = list(request.messages)
-    report_owner = primary_finalization.get()
-    independent = report_owner is None and known_independent_review(
-        request.state.get("intent"), messages, owner
+    report_owner = primary_report_owner()
+    independent = report_owner == "independent" or (
+        report_owner is None
+        and known_independent_review(request.state.get("intent"), messages, owner)
     )
     if report_owner != "collection" and not independent and verification_ready(messages, owner):
         return request
@@ -152,7 +153,15 @@ def register_verification_tools(tools: "FileToolMiddleware") -> None:
         return
 
     async def submit(call: "FileMutationCall", arguments: dict[str, Any]) -> ToolMessage:
-        if primary_finalization.get() == "collection":
+        report_owner = primary_report_owner()
+        if report_owner == "independent":
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "The scheduled independent review owns the report for this repair. Return the "
+                "current receipts, observations and any unresolved defects for that review.",
+                422,
+            )
+        if report_owner == "collection":
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST,
                 "The read-only collection stage owns the main report. Return the current "

@@ -14,13 +14,21 @@ _reserved_checks: ContextVar[frozenset[str]] = ContextVar(
 primary_finalization: ContextVar[Literal["repair", "collection"] | None] = ContextVar(
     "primary_verification_finalization", default=None
 )
-_repair_checks: ContextVar[tuple[Mapping[str, Any], ...]] = ContextVar(
-    "verification_repair_definitions", default=()
+_repair_checks: ContextVar[tuple[Mapping[str, Any], ...] | None] = ContextVar(
+    "verification_repair_definitions", default=None
 )
 
 
 def active_repair_checks() -> tuple[Mapping[str, Any], ...]:
-    return _repair_checks.get()
+    return _repair_checks.get() or ()
+
+
+def primary_report_owner() -> Literal["repair", "collection", "independent"] | None:
+    finalization = primary_finalization.get()
+    if finalization is not None:
+        return finalization
+    # Restored repairs may have no inline check definitions. The scheduler still owns follow-up.
+    return "independent" if _repair_checks.get() is not None else None
 
 
 @contextmanager
