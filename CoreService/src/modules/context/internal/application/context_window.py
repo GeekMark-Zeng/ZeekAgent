@@ -175,6 +175,7 @@ class SessionContextWindowService:
                     policy,
                     profile.input_token_limit,
                     system + tools,
+                    receipt_readback="read_artifact" in overhead.get("tool_names", []),
                     image_readback=profile.vision
                     and "read_artifact" in overhead.get("tool_names", []),
                     readable_image_types=frozenset(profile.image_media_types) or None,
@@ -289,6 +290,7 @@ class SessionContextWindowService:
         limit: int,
         overhead: int,
         *,
+        receipt_readback: bool = False,
         image_readback: bool = False,
         readable_image_types: frozenset[str] | None = None,
     ) -> list[AnyMessage]:
@@ -299,6 +301,7 @@ class SessionContextWindowService:
             max_chars=policy.tool_preview_chars,
             publish=count_reference,
             publish_input=count_reference,
+            receipt_readback=receipt_readback,
             image_readback=image_readback,
             readable_image_types=readable_image_types,
             file_page_fits=lambda candidate: (

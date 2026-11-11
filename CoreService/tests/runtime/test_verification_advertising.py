@@ -10,7 +10,12 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import StructuredTool
 
 from tests.runtime.test_intent_pipeline import decision
-from zeekagent.modules.agent.internal.runtime.verification_tools import advertise_verification_tools
+from zeekagent.domain.errors import ServiceError
+from zeekagent.modules.agent.internal.runtime.verification_context import primary_finalization_scope
+from zeekagent.modules.agent.internal.runtime.verification_tools import (
+    advertise_verification_tools,
+    register_verification_tools,
+)
 
 
 @pytest.mark.parametrize("reason", ["explicit", "risk", "sensitive", "regression", "deleted"])
@@ -56,6 +61,34 @@ def test_unproven_or_unrelated_observations_do_not_force_independent_review(case
 
     assert "submit_verification" in [tool.name for tool in advertised.tools]
     assert advertised.system_message is None
+
+
+async def test_collection_owns_stale_direct_submissions_only_during_its_repair():
+    request, owner = prepared_request(decision("question"), "write_file", "guide.md", {})
+
+    async def unused_executor(**kwargs):
+        raise AssertionError("Registration must not execute a tool.")
+
+    tools = SimpleNamespace(
+        configuration=SimpleNamespace(pipeline={}, task_binding=None),
+        frozen=SimpleNamespace(limits=lambda _: []),
+        tools=[],
+        external={},
+        executor=lambda _: unused_executor,
+    )
+    register_verification_tools(tools)
+    with primary_finalization_scope():
+        assert "submit_verification" in [
+            tool.name for tool in advertise_verification_tools(request, owner).tools
+        ]
+        with primary_finalization_scope(collect_report=True):
+            with pytest.raises(
+                ServiceError, match="read-only collection stage owns the main report"
+            ):
+                await tools.external["submit_verification"](None, {})
+        assert "submit_verification" in [
+            tool.name for tool in advertise_verification_tools(request, owner).tools
+        ]
 
 
 def prepared_request(intent, name, path, receipt):

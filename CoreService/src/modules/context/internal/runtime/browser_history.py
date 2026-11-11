@@ -12,6 +12,19 @@ from zeekagent.modules.context.internal.runtime.context_groups import native_gro
 from zeekagent.modules.execution.api.browser_evidence import project_browser_report
 from zeekagent.modules.execution.api.write_history import replace_calls
 
+TREE_FIELDS = frozenset(
+    {
+        "artifact_id",
+        "complete",
+        "text",
+        "text_in_artifact",
+        "unified_diff",
+        "base_step",
+        "base_snapshot",
+    }
+)
+ARTIFACT_FIELDS = frozenset({"artifact_id", "filename", "media_type", "digest"})
+
 
 def completed_browser_outcome(message: ToolMessage, value: dict[str, Any]) -> bool:
     """Only known process exits are eligible; interruptions retain their complete history."""
@@ -106,7 +119,76 @@ async def project_browser_inputs(
     return projected
 
 
-def project_browser_history(messages: list[AnyMessage]) -> list[AnyMessage]:
+def index_browser_trees(message: ToolMessage, value: dict[str, Any]) -> dict[str, Any]:
+    """Keep observations inline and index duplicate tree metadata against native stdout."""
+    browser: dict[str, Any] = value["browser"]
+    native = message.artifact
+    if not isinstance(native, dict) or native.get("native_tool_result") is not True:
+        return browser
+    try:
+        receipt = json.loads(native["preview"])
+    except (KeyError, TypeError, ValueError, RecursionError):
+        return browser
+    if not isinstance(receipt, dict) or not all(
+        isinstance(value.get(key), str) and receipt.get(key) == value[key]
+        for key in ("process_id", "stdout_artifact_id")
+    ):
+        return browser
+    original_steps = browser.get("steps")
+    if not isinstance(original_steps, list):
+        return browser
+    steps = []
+    changed = False
+    for step in original_steps:
+        if not isinstance(step, dict):
+            return browser
+        trees, artifacts = step.get("snapshots"), step.get("artifacts", [])
+        if (
+            not isinstance(trees, list)
+            or not trees
+            or not all(
+                isinstance(tree, dict)
+                and tree.get("complete") is True
+                and isinstance(tree.get("artifact_id"), str)
+                and bool(tree["artifact_id"])
+                and tree.keys() <= TREE_FIELDS
+                for tree in trees
+            )
+            or not isinstance(artifacts, list)
+            or not all(
+                isinstance(item, dict) and isinstance(item.get("artifact_id"), str)
+                for item in artifacts
+            )
+        ):
+            steps.append(step)
+            continue
+        ids = [tree["artifact_id"] for tree in trees]
+        indexed = {key: item for key, item in step.items() if key != "snapshots"}
+        indexed["snapshot_artifact_ids"] = ids
+        if "artifacts" in step:
+            tree_ids = set(ids)
+            indexed["artifacts"] = [
+                item
+                for item in artifacts
+                if item.get("media_type") != "text/plain"
+                or item.get("artifact_id") not in tree_ids
+                or not item.keys() <= ARTIFACT_FIELDS
+            ]
+        steps.append(indexed)
+        changed = True
+    if not changed:
+        return browser
+    return {
+        **browser,
+        "steps": steps,
+        "snapshot_representation": "Read a snapshot_artifact_id for the exact page tree, or "
+        "stdout_artifact_id for the full original browser report and step metadata.",
+    }
+
+
+def project_browser_history(
+    messages: list[AnyMessage], *, receipt_readback: bool = False, settled: bool = False
+) -> list[AnyMessage]:
     counts = Counter(
         call.get("id")
         for item in messages
@@ -164,10 +246,15 @@ def project_browser_history(messages: list[AnyMessage]) -> list[AnyMessage]:
     projected = []
     for message in messages:
         value = eligible.get(message.tool_call_id) if isinstance(message, ToolMessage) else None
-        if value is None or not isinstance(message, ToolMessage) or message.tool_call_id == latest:
+        if value is None or not isinstance(message, ToolMessage):
             projected.append(message)
             continue
-        browser = project_browser_report(value["browser"], review=True)
+        if message.tool_call_id == latest and not settled:
+            projected.append(message)
+            continue
+        browser = index_browser_trees(message, value) if receipt_readback else value["browser"]
+        if browser is value["browser"] and message.tool_call_id != latest:
+            browser = project_browser_report(browser, review=True)
         if browser == value["browser"]:
             projected.append(message)
             continue
@@ -177,7 +264,6 @@ def project_browser_history(messages: list[AnyMessage]) -> list[AnyMessage]:
             if isinstance(message.content, str)
             else [{"type": "text", "text": text}, *message.content[1:]]
         )
-        # Authorized image eligibility is handled by the settled-history projection.
-        # This projection only replaces tree bodies with their complete artifact references.
+        # Pixel visibility is independent of the text projection.
         projected.append(message.model_copy(update={"content": content}))
     return projected

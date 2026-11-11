@@ -10,13 +10,10 @@ from tests.runtime.test_intent_pipeline import decision
 from tests.runtime.test_primary_collection import outcome
 from tests.runtime.test_primary_probe_resolution import failed_probe
 from tests.runtime.test_retained_review_handoff import reviewed_task
+from tests.runtime.test_verification_advertising import prepared_request
 from tests.runtime.test_verification_coverage import contract
 from zeekagent.domain.errors import ServiceError
-from zeekagent.domain.verification import (
-    VerificationCheck,
-    VerificationReport,
-    VerificationSettings,
-)
+from zeekagent.domain.verification import VerificationReport, VerificationSettings
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.primary_collection import PrimaryCollection
@@ -29,6 +26,7 @@ from zeekagent.modules.agent.internal.runtime.primary_verification import (
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.verification_context import verification_repair_scope
 from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
+from zeekagent.modules.agent.internal.runtime.verification_tools import advertise_verification_tools
 
 
 @pytest.mark.parametrize("corrected", [True, False])
@@ -49,6 +47,10 @@ async def test_current_rejection_reaches_main_repair_once_and_replaces_stale_fee
 
     async def repair(state):
         repair_states.append(state)
+        request, source = prepared_request(decision("question"), "write_file", "guide.md", {})
+        assert [tool.name for tool in advertise_verification_tools(request, source).tools] == [
+            "read_file"
+        ]
         if len(repair_states) == 2:
             feedback = state["reports"]["acceptance"]["report"]
             assert feedback["summary"] == rejected.summary
@@ -92,11 +94,7 @@ async def test_current_rejection_reaches_main_repair_once_and_replaces_stale_fee
             "status": "blocked",
             "stabilization": 0,
             "intent": decision("question"),
-            "checks": [
-                VerificationCheck(
-                    name="acceptance", stage="review", instructions="Check the required result."
-                ).model_dump(mode="json")
-            ],
+            "checks": [contract().model_dump(mode="json")],
             "reports": {
                 "acceptance": {"report": stale.model_dump(mode="json"), "snapshot": snapshot}
             },

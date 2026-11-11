@@ -32,6 +32,7 @@ async def project_tool_messages(
     publish: Callable[[ToolMessage], Awaitable[str]],
     file_page_fits: Callable[[list[AnyMessage]], bool],
     publish_input: Callable[[dict[str, Any]], Awaitable[str]] | None = None,
+    receipt_readback: bool = False,
     image_readback: bool = False,
     readable_image_types: frozenset[str] | None = None,
 ) -> tuple[list[AnyMessage], list[ToolPreview]]:
@@ -185,7 +186,7 @@ async def project_tool_messages(
             }
         )
         previews.append(detail)
-    projected = project_browser_history(projected)
+    projected = project_browser_history(projected, receipt_readback=receipt_readback)
     if publish_input is not None:
         projected = await project_browser_inputs(projected, publish_input)
     return project_tool_images(

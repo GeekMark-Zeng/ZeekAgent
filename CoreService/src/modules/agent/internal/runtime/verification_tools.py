@@ -17,6 +17,7 @@ from zeekagent.modules.agent.internal.runtime.primary_verification import preche
 from zeekagent.modules.agent.internal.runtime.regression_coverage import is_test_source
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
+from zeekagent.modules.agent.internal.runtime.verification_context import primary_finalization
 from zeekagent.modules.agent.internal.runtime.verification_routes import (
     PROSE_SUFFIXES,
     sensitive_path,
@@ -72,20 +73,11 @@ def advertise_verification_tools(
     ):
         return request
     messages = list(request.messages)
-    from zeekagent.modules.agent.internal.runtime.verification_context import primary_finalization
-
-    if primary_finalization.get():
-        if verification_ready(messages, owner):
-            return request
-        return request.override(
-            tools=[
-                tool
-                for tool in request.tools
-                if not isinstance(tool, BaseTool) or tool.name != "submit_verification"
-            ]
-        )
-    independent = known_independent_review(request.state.get("intent"), messages, owner)
-    if not independent and verification_ready(messages, owner):
+    report_owner = primary_finalization.get()
+    independent = report_owner is None and known_independent_review(
+        request.state.get("intent"), messages, owner
+    )
+    if report_owner != "collection" and not independent and verification_ready(messages, owner):
         return request
     updated = request.override(
         tools=[
@@ -160,6 +152,13 @@ def register_verification_tools(tools: "FileToolMiddleware") -> None:
         return
 
     async def submit(call: "FileMutationCall", arguments: dict[str, Any]) -> ToolMessage:
+        if primary_finalization.get() == "collection":
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "The read-only collection stage owns the main report. Return the current "
+                "receipt IDs, observations and any unresolved defects after targeted repairs.",
+                422,
+            )
         request = VerificationSubmission.model_validate(arguments)
         snapshot = await PipelineSnapshots(tools).capture()
         if snapshot is None:

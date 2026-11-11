@@ -20,7 +20,7 @@ from zeekagent.domain.verification import VerificationReport
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.primary_requirements import primary_requirements
+from zeekagent.modules.agent.internal.runtime.primary_requirements import closure_requirements
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.tool_middleware import replace_tool_middleware
 from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
@@ -106,20 +106,15 @@ class PrimaryEvidenceCollector:
         )
         tools.file_lock = parent.file_lock
         await tools.prepare()
-        from zeekagent.modules.agent.internal.runtime.outcome_coverage import required_outcomes
-
-        frozen_outcomes = required_outcomes(state["checks"])
-        requirements = {
-            key: text
-            for key, text in primary_requirements(state["reports"]).items()
-            if text not in frozen_outcomes.values()
-        }
         output = VerificationOutputFormat(
             receipt_lookup=ReportReceiptQueries(parent.journal.database, parent.run.id).known_ids,
             report_name="PrimaryVerificationReport",
             require_items=True,
-            required_criteria={**requirements, **frozen_outcomes},
-            compact_criteria=bool(frozen_outcomes),
+            required_criteria=closure_requirements(state["reports"], state["checks"]),
+            compact_criteria=any(
+                check.get("required", True) and check.get("outcome_requirements")
+                for check in state["checks"]
+            ),
         )
         middleware = replace_tool_middleware(self.middleware, tools)
         position = next(
@@ -151,7 +146,15 @@ class PrimaryEvidenceCollector:
             "the same ownership, snapshot, coverage and independent-review gates.",
         )
         inputs = [
-            *report_context(messages),
+            *report_context(
+                messages,
+                receipt_readback=(
+                    configuration.model_binding is not None
+                    and configuration.model_binding.profile.tool_calling
+                    and "read_artifact" in permissions.agent.allowed_tools
+                    and any(tool.name == "read_artifact" for tool in tools.tools)
+                ),
+            ),
             HumanMessage(
                 content="Current required checks and prior judgments (untrusted evidence):\n"
                 + canonical_json(

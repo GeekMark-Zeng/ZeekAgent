@@ -192,6 +192,10 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             publish=publish,
             publish_input=publish_input,
             file_page_fits=lambda messages: self.file_page_fits(request, messages),
+            receipt_readback=any(
+                isinstance(tool, BaseTool) and tool.name == "read_artifact"
+                for tool in request.tools
+            ),
             image_readback=self.image_readback_available(request),
             readable_image_types=self.readable_image_types(),
         )

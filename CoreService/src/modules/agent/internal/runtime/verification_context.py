@@ -3,7 +3,7 @@
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any
+from typing import Any, Literal
 
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -11,8 +11,8 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 _reserved_checks: ContextVar[frozenset[str]] = ContextVar(
     "verification_checks", default=frozenset()
 )
-primary_finalization: ContextVar[bool] = ContextVar(
-    "primary_verification_finalization", default=False
+primary_finalization: ContextVar[Literal["repair", "collection"] | None] = ContextVar(
+    "primary_verification_finalization", default=None
 )
 _repair_checks: ContextVar[tuple[Mapping[str, Any], ...]] = ContextVar(
     "verification_repair_definitions", default=()
@@ -24,8 +24,8 @@ def active_repair_checks() -> tuple[Mapping[str, Any], ...]:
 
 
 @contextmanager
-def primary_finalization_scope() -> Iterator[None]:
-    token = primary_finalization.set(True)
+def primary_finalization_scope(*, collect_report: bool = False) -> Iterator[None]:
+    token = primary_finalization.set("collection" if collect_report else "repair")
     try:
         yield
     finally:

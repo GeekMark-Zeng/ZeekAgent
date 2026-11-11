@@ -9,6 +9,8 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from tests.runtime.test_browser_evidence_projection import report
 from tests.runtime.test_review_read_context import read_exchange
+from zeekagent.domain.serialization import content_digest
+from zeekagent.modules.context.api.report_context import report_context
 from zeekagent.modules.context.internal.runtime.browser_history import project_browser_inputs
 from zeekagent.modules.context.internal.runtime.tool_context_projection import project_tool_messages
 from zeekagent.modules.execution.internal.runtime.browser_evidence import project_browser_report
@@ -35,6 +37,107 @@ def exchange(identifier, *, failed=False):
             status="error" if failed else "success",
         ),
     ]
+
+
+@pytest.mark.parametrize("failed", [False, True])
+async def test_snapshot_index_preserves_assertions_failure_and_originals_in_both_handoffs(failed):
+    messages = [*exchange("old", failed=failed), *exchange("latest")]
+    old = messages[1]
+    value = json.loads(old.content[0]["text"])
+    if failed:
+        value["browser"]["error"] = "The persisted balance was empty."
+        value["browser"]["steps"][-1].update(status="error", text=value["browser"]["error"])
+    screenshot = {"artifact_id": "image", "digest": "image-digest", "media_type": "image/png"}
+    download = {
+        "artifact_id": "backup",
+        "digest": "backup-digest",
+        "media_type": "application/json",
+    }
+    for step in value["browser"]["steps"]:
+        tree = step["snapshots"][0]["artifact_id"]
+        step["artifacts"] = [
+            {
+                "artifact_id": tree,
+                "filename": "tree.txt",
+                "digest": "a" * 64,
+                "media_type": "text/plain",
+            },
+            screenshot,
+            download,
+        ]
+    value["assertion_references"] = [
+        {"reference": {"process_id": "process_old", "browser_step": 1}}
+    ]
+    old.content[0]["text"] = json.dumps(value)
+    old.artifact = {
+        "native_tool_result": True,
+        "artifact_id": "native-original",
+        "preview": json.dumps({"process_id": "process_old", "stdout_artifact_id": "report_old"}),
+    }
+    original = deepcopy(messages)
+    projected, _ = await project_tool_messages(
+        messages,
+        artifacts=None,
+        session_id="session",
+        max_chars=2000,
+        publish=AsyncMock(),
+        file_page_fits=lambda _: True,
+        receipt_readback=True,
+    )
+    formatted = json.loads(
+        report_context(messages[:2], receipt_readback=True)[-1].text.split("\n", 1)[1]
+    )
+    indexed = json.loads(projected[1].content[0]["text"])
+    assert json.loads(formatted["tool_evidence"][0]["result"]) == indexed
+    assert formatted["tool_evidence"][0]["result_digest"] == content_digest(old.text)
+    assert formatted["tool_evidence"][0]["result_indexed"] is True
+    assert indexed["stdout_artifact_id"] == "report_old"
+    assert indexed["assertion_references"] == value["assertion_references"]
+    assert indexed["browser"].get("error") == value["browser"].get("error")
+    for index, step in enumerate(indexed["browser"]["steps"]):
+        assert step["snapshot_artifact_ids"] == [f"tree-{index}"]
+        assert step["artifacts"] == [screenshot, download]
+        assert step["text"] == value["browser"]["steps"][index]["text"]
+        assert step.get("status") == value["browser"]["steps"][index].get("status")
+    assert projected[1].status == old.status
+    assert projected[1].content[1:] == old.content[1:]
+    assert projected[2:] == original[2:]
+    assert messages == original
+    assert "snapshot_artifact_ids" not in report_context(messages[:2])[-1].text
+
+
+@pytest.mark.parametrize(
+    "case", ["unreadable", "different_stdout", "unfinished", "partial_tree", "additional_finding"]
+)
+def test_collection_keeps_unindexed_browser_facts_without_a_readable_terminal_receipt(case):
+    messages = exchange("receipt")
+    message = messages[-1]
+    value = json.loads(message.content[0]["text"])
+    if case == "unfinished":
+        value["status"] = "running"
+    elif case == "partial_tree":
+        for step in value["browser"]["steps"]:
+            step["snapshots"][0]["complete"] = False
+    elif case == "additional_finding":
+        for step in value["browser"]["steps"]:
+            step["snapshots"][0]["diagnostic"] = "The subtree was unavailable."
+    if case in {"unfinished", "partial_tree", "additional_finding"}:
+        message.content[0]["text"] = json.dumps(value)
+    message.artifact = {
+        "native_tool_result": True,
+        "artifact_id": "original",
+        "preview": json.dumps(
+            {
+                "process_id": value["process_id"],
+                "stdout_artifact_id": "different"
+                if case == "different_stdout"
+                else value["stdout_artifact_id"],
+            }
+        ),
+    }
+    context = report_context(messages, receipt_readback=case != "unreadable")
+    entry = json.loads(context[-1].text.split("\n", 1)[1])["tool_evidence"][0]
+    assert json.loads(entry["result"]) == value
 
 
 async def test_older_browser_trees_use_existing_artifacts_while_images_and_latest_stay_complete():

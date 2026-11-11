@@ -25,9 +25,12 @@ from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddlewa
 from zeekagent.modules.agent.internal.runtime.implementation_progress import (
     ImplementationProgressMiddleware,
 )
-from zeekagent.modules.agent.internal.runtime.primary_requirements import primary_requirements
+from zeekagent.modules.agent.internal.runtime.primary_requirements import closure_requirements
 from zeekagent.modules.agent.internal.runtime.task_verification_policy import task_policy
-from zeekagent.modules.agent.internal.runtime.verification_context import verification_repair_scope
+from zeekagent.modules.agent.internal.runtime.verification_context import (
+    primary_finalization,
+    verification_repair_scope,
+)
 from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
 from zeekagent.modules.agent.internal.runtime.verification_handoff import repair_check_sources
 from zeekagent.modules.agent.internal.runtime.verification_recovery import (
@@ -64,6 +67,13 @@ class RepairRunner:
 
     async def __call__(self, state: VerificationState) -> list[Any]:
         """Keep repairs on the root's controlled tools and original task ownership."""
+        report_handoff = (
+            "Self-verify the affected behavior. Return the current receipt IDs, observed outcomes "
+            "and remaining gaps. The main agent's read-only collection stage uses this evidence "
+            "to assemble the formal report. "
+            if primary_finalization.get() == "collection"
+            else "Submit the supported main report through submit_verification. "
+        )
         messages = [
             *state["messages"],
             HumanMessage(
@@ -72,7 +82,6 @@ class RepairRunner:
                     "reviews. No further verification child is admitted. Repair the remaining "
                     "demonstrated defects and self-verify using current scoped commands and "
                     "browser assertions. Reuse unaffected receipts; do not reimplement a checker. "
-                    "Call submit_verification with a passing main report only when supported. "
                     "Keep all retained requirements. Repeated service coverage IDs identify one "
                     "complete contract, not separate paraphrased requirements. "
                     "Fresh independent evidence for sensitive changes cannot be waived; report "
@@ -124,8 +133,7 @@ class RepairRunner:
                 "pipeline's same fixed-input check. Return the result, relevant evidence and "
                 "remaining blockers when ready. "
                 + (
-                    "This is main-agent finalization: submit the affected evidence yourself; "
-                    "do not schedule another independent verification worker. "
+                    report_handoff
                     if state.get("main_finalization")
                     else "The service schedules affected follow-up checks. "
                 )
@@ -133,7 +141,9 @@ class RepairRunner:
                 + canonical_json(dict(state["reports"]))
                 + (
                     "\nRetained closure requirements (one per stable contract):\n"
-                    + canonical_json(cast(JsonValue, primary_requirements(state["reports"])))
+                    + canonical_json(
+                        cast(JsonValue, closure_requirements(state["reports"], state["checks"]))
+                    )
                     if state.get("main_finalization")
                     else ""
                 )
@@ -188,8 +198,7 @@ class RepairRunner:
             "Use evidence to choose a repair or redesign within the existing objective. "
             "Use controlled tools and preserve original task file ownership. "
             + (
-                "Complete affected verification with submit_verification; independent worker "
-                "admissions are exhausted. "
+                report_handoff
                 if state.get("main_finalization")
                 else "The pipeline reassesses affected verification after your handoff. "
             )

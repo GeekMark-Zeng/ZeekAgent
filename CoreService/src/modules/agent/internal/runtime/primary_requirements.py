@@ -8,6 +8,7 @@ from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
     DATA_REQUIREMENTS,
     GOAL_COMPOSITION,
 )
+from zeekagent.modules.agent.internal.runtime.outcome_coverage import required_outcomes
 
 CONTRACTS: dict[str, str] = {
     item.id: item.requirement for item in (*DATA_REQUIREMENTS, GOAL_COMPOSITION)
@@ -31,6 +32,15 @@ def primary_requirements(reports: dict[str, Any]) -> dict[str, str]:
         if item.get("required", True)
     )
     return {"criterion:" + content_digest(text)[7:]: text for text in texts}
+
+
+def closure_requirements(reports: dict[str, Any], checks: list[dict[str, Any]]) -> dict[str, str]:
+    frozen = required_outcomes(checks)
+    frozen_texts = set(frozen.values())
+    historical = {
+        key: text for key, text in primary_requirements(reports).items() if text not in frozen_texts
+    }
+    return {**historical, **frozen}
 
 
 def missing_primary_requirements(report: VerificationReport, reports: dict[str, Any]) -> list[str]:

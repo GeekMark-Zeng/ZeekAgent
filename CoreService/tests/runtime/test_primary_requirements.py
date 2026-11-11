@@ -67,3 +67,37 @@ def test_distinct_requirements_sharing_an_untrusted_criterion_id_are_not_overwri
         "The import entry is usable.",
         "Failed storage writes preserve data.",
     }
+
+
+def test_final_repair_and_collection_use_the_frozen_outcome_identity():
+    from zeekagent.domain.verification import VerificationCheck
+    from zeekagent.modules.agent.internal.runtime.outcome_coverage import outcome_requirements
+    from zeekagent.modules.agent.internal.runtime.primary_requirements import closure_requirements
+
+    frozen = outcome_requirements(
+        {
+            "acceptance_outcomes": [
+                {
+                    "requirement": "Filter saved orders.",
+                    "kind": "behavior",
+                    "viewports": ["desktop", "narrow"],
+                    "persistent": False,
+                }
+            ]
+        }
+    )
+    check = VerificationCheck(
+        name="acceptance",
+        stage="review",
+        instructions="Verify filters.",
+        outcome_requirements=frozen,
+    )
+    extra = {"requirement": "Reject an invalid restore."}
+    history = {
+        "review": {"report": {"acceptance_items": [{"requirement": frozen[0].requirement}, extra]}}
+    }
+    requirements = closure_requirements(history, [check.model_dump(mode="json")])
+    assert {key: text for key, text in requirements.items() if text != extra["requirement"]} == {
+        item.id: item.requirement for item in frozen
+    }
+    assert list(requirements.values()).count(extra["requirement"]) == 1

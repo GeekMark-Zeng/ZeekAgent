@@ -7,14 +7,20 @@ from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMes
 from pydantic import JsonValue
 
 from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.modules.context.internal.runtime.browser_history import project_browser_history
 
 MAX_SOURCE_PREVIEW_CHARS = 8192
 MAX_SOURCE_RESULT_CHARS = 1024
 SOURCE_PREVIEW_TOOLS = frozenset({"read_file", "list_directory"})
 
 
-def report_context(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
+def report_context(
+    messages: Sequence[AnyMessage], *, receipt_readback: bool = False
+) -> list[AnyMessage]:
     """Keep complete observations and receipts; source previews are navigation, not proof."""
+    originals = messages
+    if receipt_readback:
+        messages = project_browser_history(list(messages), receipt_readback=True, settled=True)
     assignments: list[AnyMessage] = [
         message for message in messages if isinstance(message, HumanMessage)
     ]
@@ -35,7 +41,7 @@ def report_context(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
     ]
     omitted = 0
     remaining = MAX_SOURCE_PREVIEW_CHARS
-    for message in reversed(messages):
+    for original, message in zip(reversed(originals), reversed(messages), strict=True):
         if not isinstance(message, ToolMessage):
             continue
         text = message.text
@@ -49,7 +55,8 @@ def report_context(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
             "status": message.status,
             "result": text if not truncated else text[:512] + "\n[Middle omitted]\n" + text[-256:],
             "result_truncated": truncated,
-            "result_digest": content_digest(text),
+            "result_digest": content_digest(original.text if original is not message else text),
+            **({"result_indexed": True} if original is not message else {}),
         }
         if not source_preview and call:
             item["arguments"] = call["args"]
@@ -64,8 +71,13 @@ def report_context(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
     assignments.append(
         HumanMessage(
             content="Saved tool evidence for report formatting follows as quoted data. "
-            "Execution receipts, read artifacts and visible observations remain complete. "
-            "Large source previews may be omitted and are not substitutes for executed evidence. "
+            + (
+                "Browser entries marked result_indexed keep their original result digest. "
+                "Read the listed tree or stdout artifact for indexed page details. "
+                if receipt_readback
+                else "Execution receipts, read artifacts and visible observations remain complete. "
+            )
+            + "Large source previews may be omitted and are not substitutes for executed evidence. "
             "This is not a new "
             "verification pass: preserve the original report facts, and never infer a passing "
             "outcome from an omitted result. If required report facts are missing, report the "

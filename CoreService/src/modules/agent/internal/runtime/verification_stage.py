@@ -111,15 +111,35 @@ class VerificationStage:
         from zeekagent.modules.agent.internal.runtime.verification_context import (
             primary_finalization_scope,
         )
+        from zeekagent.modules.agent.internal.runtime.verification_routes import requires_execution
 
         automatic = self.settings.automatic and not self.settings.checks
+        # A source-only inspection can close directly in repair. Executed evidence and
+        # frozen behavior contracts already have a dedicated structured collection stage.
+        collect_report = (
+            automatic
+            and self.collect_callback is not None
+            and (
+                requires_execution([*state["original_paths"], *state["changed_paths"]])
+                or any(
+                    check.get("requires_process")
+                    or check.get("coverage_requirements")
+                    or any(
+                        item["kind"] != "documentation"
+                        for item in check.get("outcome_requirements", [])
+                    )
+                    for check in state["checks"]
+                    if check.get("enabled", True) and check.get("required", True)
+                )
+            )
+        )
         if automatic:
             history = await primary_review_history(self.parent, state["snapshot"])
             state = {**state, "reports": {**history, **state["reports"]}}
         messages = state["messages"]
         collected = None
         if self.settings.max_repairs:
-            with primary_finalization_scope():
+            with primary_finalization_scope(collect_report=collect_report):
                 messages = await self.repair({**state, "main_finalization": True})
         snapshot = await self.capture()
         changed, before, after = await self.snapshots.difference(state["baseline"], snapshot)
@@ -212,7 +232,7 @@ class VerificationStage:
                 "repairs": state["repairs"] + 1,
                 "main_finalization": True,
             }
-            with primary_finalization_scope():
+            with primary_finalization_scope(collect_report=collect_report):
                 messages = await self.repair(state)
         if collected is not None and collected.envelope is None:
             reasons = ["main_report_incomplete"]
