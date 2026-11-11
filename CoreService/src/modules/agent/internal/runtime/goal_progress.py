@@ -53,6 +53,16 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
         if entry.get("required") is False:
             continue
         previous = ledger.get(name, {})
+        entry = dict(entry)
+        origin = entry.pop("followup_omissions", {})
+        recheck = (
+            set(origin["ids"])
+            if origin
+            and previous.get("invocation_id") == origin["invocation_id"]
+            and entry["snapshot"]["digest"] == state["snapshot"]["digest"]
+            and callable(getattr(backend, "evidence_current", None))
+            else set()
+        )
         report = _product_outcomes(name, VerificationReport.model_validate(entry["report"]))
         previous_items = (
             _product_outcomes(
@@ -76,6 +86,15 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
             {**value, "criterion_id": identity} for identity, value in known.items()
         )
         for item in report.acceptance_items:
+            if (
+                item.criterion_id in recheck
+                and item.criterion_id in known
+                and item.status == "blocked"
+                and not item.process_ids
+                and item.scenario is None
+            ):
+                # The gate created this placeholder. Revalidate the original observation below.
+                continue
             value = item.model_dump(mode="json")
             identity = criterion_key(name, item.requirement)
             # A model-supplied identifier cannot delete or rename an existing obligation.
@@ -201,14 +220,16 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
             ),
             "acceptance_items": values,
         }
-        if status != report.status:
+        restored = any(items[key]["status"] != "blocked" for key in recheck & missing)
+        if status != report.status or restored:
             # The raw worker report remains recorded, but its prose cannot speak for a
             # different authoritative verdict in the coordinator's delivery context.
             remaining = [item for item in values if item["status"] in {"failed", "blocked"}]
             updated["summary"] = (
-                f"{len(remaining)} retained Goal requirements still lack a passing result. "
+                f"The independent Goal verdict is {status}. "
+                f"{len(remaining)} retained requirements still lack a passing result. "
                 + " ".join(f"{item['requirement']} ({item['status']})." for item in remaining[:2])
-            )
+            ).rstrip()
             updated["user_answer"] = None
         reports[name] = {
             **entry,

@@ -47,7 +47,10 @@ from zeekagent.modules.agent.internal.runtime.verification_handoff import (
     retained_verification_reports,
     verification_handoff,
 )
-from zeekagent.modules.agent.internal.runtime.verification_items import collect_dependencies
+from zeekagent.modules.agent.internal.runtime.verification_items import (
+    collect_dependencies,
+    omitted_goal_outcomes,
+)
 from zeekagent.modules.agent.internal.runtime.verification_output import VerificationReportFailure
 from zeekagent.modules.agent.internal.runtime.verification_read_scope import verification_read_paths
 from zeekagent.modules.agent.internal.runtime.verification_recovery import recovery_keys
@@ -564,6 +567,7 @@ class VerificationStage:
                 prefix + "Read retained_verification_reports in the fixed context." + suffix
             )
         failure: dict[str, Any] | None = None
+        omissions: list[str] = []
         if saved is not None:
             instructions = saved.contract.task
             criteria = saved.contract.acceptance_criteria
@@ -600,6 +604,15 @@ class VerificationStage:
                 },
             )
             report = VerificationReport.model_validate(result["structured_result"])
+            if policy.get("strategy") == "goal":
+                omissions = omitted_goal_outcomes(
+                    report,
+                    check,
+                    previous,
+                    state["snapshot"],
+                    configuration_digest=run.config_digest,
+                    acceptance_revision=current_acceptance,
+                )
             claimed_status = report.status
             if reusable and set(report.process_ids).intersection(reusable):
                 current = await self.capture()
@@ -678,6 +691,7 @@ class VerificationStage:
                     ).model_dump(mode="json"),
                 }
         except (ServiceError, VerificationReportFailure, TaskModelFailure) as error:
+            omissions = []
             if (
                 isinstance(error, ServiceError)
                 and error.status_code not in {403, 404, 422}
@@ -725,9 +739,20 @@ class VerificationStage:
                 state["snapshot"], report.dependency_paths
             ),
             "configuration_digest": run.config_digest,
+            **({"acceptance_revision": current_acceptance} if current_acceptance else {}),
             "invocation_id": result["invocation_id"],
             "receipts": receipts,
             "execution_requests": requests,
+            **(
+                {
+                    "followup_omissions": {
+                        "invocation_id": previous["invocation_id"],
+                        "ids": omissions,
+                    }
+                }
+                if previous and omissions
+                else {}
+            ),
             **({"failure": failure} if failure else {}),
         }
 

@@ -5,7 +5,8 @@ from typing import Any
 from pydantic import ValidationError
 
 from zeekagent.domain.file_snapshots import FileManifest
-from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
+from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
 from zeekagent.modules.agent.internal.runtime.snapshot_scopes import closed_manifest
 
 
@@ -74,3 +75,47 @@ def unchanged_acceptance_items(
         if old is not None and new is not None and old.canonical_bytes() == new.canonical_bytes():
             result.append(item.model_dump(mode="json"))
     return result
+
+
+def omitted_goal_outcomes(
+    report: VerificationReport,
+    check: VerificationCheck,
+    previous: dict[str, Any] | None,
+    snapshot: dict[str, Any],
+    *,
+    configuration_digest: str,
+    acceptance_revision: int,
+) -> list[str]:
+    """Find omitted worker outcomes before the gate inserts blocked placeholders."""
+    if (
+        not previous
+        or not check.outcome_requirements
+        or check.executor != "worker"
+        or previous.get("policy_strategy") != "goal"
+        or previous.get("verification_executor") == "main"
+        or not previous.get("invocation_id")
+        or previous.get("configuration_digest") != configuration_digest
+        or previous.get("acceptance_revision", 0) != acceptance_revision
+        or previous.get("check_digest") != content_digest(check.model_dump(mode="json"))
+        or any(
+            not snapshot.get(key) or previous["snapshot"].get(key) != snapshot[key]
+            for key in ("digest", "capture_config_digest")
+        )
+    ):
+        return []
+    frozen = {item.id: item for item in check.outcome_requirements}
+    submitted_ids = {item.criterion_id for item in report.acceptance_items}
+    submitted_texts = {item.requirement for item in report.acceptance_items}
+    prior = collected_report(previous["report"])
+    return [
+        item.criterion_id
+        for item in prior.acceptance_items
+        if item.criterion_id is not None
+        and item.criterion_id in frozen
+        and item.criterion_id not in submitted_ids
+        and item.requirement not in submitted_texts
+        and item.requirement == frozen[item.criterion_id].requirement
+        and item.status in {"passed", "failed"}
+        and item.dependency_paths
+        and (item.process_ids or frozen[item.criterion_id].kind == "documentation")
+    ]
