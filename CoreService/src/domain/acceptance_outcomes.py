@@ -12,6 +12,7 @@ OutcomeKind = Literal[
     "editing",
     "transaction",
     "data_semantics",
+    "backup_restore",
     "appearance",
     "documentation",
 ]
@@ -32,7 +33,9 @@ class UserOutcome(StrictModel):
         "existing record fields and reopen them; transaction: commit a business action such as "
         "a sale or refund and check resulting balances or records, not transient input fields. "
         "Separate record editing from transactions; data_semantics: reject invalid values "
-        "of the correct primitive type and accept valid boundaries; appearance: rendered layout; "
+        "of the correct primitive type and accept valid boundaries; backup_restore: restore "
+        "persisted records from the promised browser JSON backup after local corruption; "
+        "appearance: rendered layout; "
         "documentation: inspected prose only; behavior: other executed functionality."
     )
     viewports: Annotated[list[Viewport], Field(max_length=2)] = Field(

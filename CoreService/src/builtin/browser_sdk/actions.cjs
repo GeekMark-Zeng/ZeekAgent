@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const { join } = require("node:path");
 const { writeFileSync } = require("node:fs");
+const { savedJson } = require("./stored-backup.cjs");
 const {
   nativeEdit,
   beginFormEdit,
@@ -71,6 +72,12 @@ exports.perform = async function perform(
   const files = [];
   let value;
   switch (tool) {
+    case "browser_corrupt_saved_json":
+      value = await savedJson(page, observations, args.key, "corrupt");
+      break;
+    case "browser_verify_saved_json":
+      value = await savedJson(page, observations, args.key, args.state);
+      break;
     case "browser_upload":
       if (!upload)
         throw new Error(
@@ -79,6 +86,7 @@ exports.perform = async function perform(
       value = await upload(
         (file) => fileSelection.select(locator(args.target), file),
         args.download_step,
+        args.fixture,
       );
       break;
     case "browser_download": {

@@ -13,6 +13,7 @@ import { ControlledDownloads } from "./downloads";
 const assets = [
   "actions.cjs",
   "form-evidence.cjs",
+  "stored-backup.cjs",
   "observations.cjs",
   "schemas.json",
   "preview.cjs",
@@ -449,7 +450,8 @@ export class BrowserHost {
             buffer: Buffer;
           }) => Promise<unknown>,
           step: number,
-        ) => downloads.upload(setFiles, step),
+          fixture?: unknown,
+        ) => downloads.upload(setFiles, step, fixture),
         checkpoint: async (kind: string, payload: any) => {
           if (kind === "step") {
             execution.viewport =

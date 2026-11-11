@@ -41,6 +41,12 @@ Chromium 的 `browser_download {target:'#export'}` 通过一次原生点击捕�
 
 ## 控制链路
 
+### 受控的坏文件与已损坏存档
+
+`browser_upload` 不带 `fixture` 时仍从本场景已完成的 `browser_download` 选择原始字节。需要真实检查拒绝行为时，可在同一次上传指定 `fixture: {kind: 'replace', path: ['orders', 0, 'date'], value: '2024-02-30'}`，只替换已有路径上的一个标量；也可指定 `fixture: {kind: 'invalid_json'}` 选择不可解析的 JSON。派生输入必须来自本场景有权使用且摘要仍匹配的 UTF-8 JSON 下载。派生操作限 512 KiB、路径最多 12 层，只在内存中生成；不接收宿主路径，不修改原件，也不把派生文件算成原样回导。回执分别记录原摘要、新摘要、源下载步骤和派生类型。直接回导的原有文件边界保持不变。
+
+`browser_corrupt_saved_json {key: 'observed-ledger-key', download_step: 0}` 在当前隔离页面读取一个实际存在的 JSON `localStorage` 项，记录损坏前规范化数据的 SHA-256，并安装不可解析标记。只在当前场景持有有限数量的摘要，不在回执保存原账本正文。重新打开页面后，`browser_verify_saved_json {key: 'observed-ledger-key', state: 'protected'}` 检查坏字节是否被启动逻辑覆盖。再经用户可用的文件入口选入无 `fixture` 的原备份，`state: 'restored'` 检查完整数据与原摘要一致。最后重载并再次执行相同检查。验证要求的是等价 JSON 数据，空白和对象键顺序不影响结果，数组顺序、类型和数值仍需一致。这组动作不操作用户自己的浏览器数据或历史任务。
+
 ### 已有记录的全字段编辑证据
 
 `browser_begin_form_edit {target:"#edit-form"}` 在编辑已有记录前读取可见、启用且可编辑的原生字段，记录当前视口和原值。其后的 `browser_fill_form`、`browser_type`、`browser_select_option` 将真正发生变化的值记在页面之外的 SDK 状态中；页面脚本不能直接制造这份记录。没有开始此证据流程时，原生输入保持原行为。输入导致控件消失时，观察失败不覆盖输入操作本身的结果。

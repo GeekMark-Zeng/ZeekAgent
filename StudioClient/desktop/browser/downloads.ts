@@ -8,6 +8,7 @@ import type {
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { deriveJsonFixture } from "./json-fixture";
 
 const maximumBytes = 16 * 1024 * 1024;
 interface DownloadResult {
@@ -149,6 +150,7 @@ export class ControlledDownloads {
       buffer: Buffer;
     }) => Promise<unknown>,
     step: number,
+    fixture?: unknown,
   ) {
     const source = this.retained.get(step);
     if (this.closed || !source)
@@ -160,6 +162,30 @@ export class ControlledDownloads {
       createHash("sha256").update(bytes).digest("hex") !== source.value.sha256
     ) {
       throw new Error("Downloaded bytes or their owner changed before upload.");
+    }
+    if (fixture !== undefined) {
+      const derived = deriveJsonFixture(
+        bytes,
+        source.value.media_type,
+        source.value.suggested_filename,
+        fixture,
+      );
+      const file = {
+        name: "verification-fixture.json",
+        mimeType: "application/json",
+        buffer: derived.buffer,
+      };
+      await setFiles(file);
+      return {
+        suggested_filename: file.name,
+        media_type: file.mimeType,
+        bytes: file.buffer.length,
+        sha256: createHash("sha256").update(file.buffer).digest("hex"),
+        source_download_step: step,
+        source_sha256: source.value.sha256,
+        fixture_kind: derived.kind,
+        changed_path: derived.path,
+      };
     }
     await setFiles({
       name: basename(source.value.suggested_filename),

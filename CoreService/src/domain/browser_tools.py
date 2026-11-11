@@ -20,6 +20,7 @@ ASSERTION_TOOLS = frozenset(
         "browser_verify_text_visible",
         "browser_verify_value",
         "browser_verify_form_values",
+        "browser_verify_saved_json",
         "browser_verify_expression",
     }
 )
@@ -49,6 +50,7 @@ ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
         "browser_expect_dialog",
         "browser_download",
         "browser_upload",
+        "browser_corrupt_saved_json",
         "browser_add_init_script",
         "browser_console_messages",
         "browser_network_requests",
@@ -243,11 +245,18 @@ class BrowserScenario(_BrowserScenario):
         if self.engine != "chromium" and self.entry_mode != "preview":
             raise ValueError("File and HTTP snapshot entries require paired Chromium.")
         if self.engine != "chromium" and any(
-            call.tool in {"browser_download", "browser_upload"} for call in self.calls
+            call.tool
+            in {
+                "browser_download",
+                "browser_upload",
+                "browser_corrupt_saved_json",
+                "browser_verify_saved_json",
+            }
+            for call in self.calls
         ):
             raise ValueError("Download capture requires paired Chromium.")
         for index, call in enumerate(self.calls):
-            if call.tool != "browser_upload":
+            if call.tool not in {"browser_upload", "browser_corrupt_saved_json"}:
                 continue
             source = call.arguments.get("download_step")
             if (
@@ -256,6 +265,23 @@ class BrowserScenario(_BrowserScenario):
                 or self.calls[source].tool != "browser_download"
             ):
                 raise ValueError("download_step must name an earlier browser_download calls index.")
+        keys: set[str] = set()
+        for call in self.calls:
+            if call.tool not in {"browser_corrupt_saved_json", "browser_verify_saved_json"}:
+                continue
+            key = call.arguments.get("key")
+            if not isinstance(key, str) or not 0 < len(key) <= 160:
+                raise ValueError("Select one observed saved JSON key in the isolated page.")
+            if call.tool == "browser_corrupt_saved_json":
+                if key in keys or len(keys) >= 8:
+                    raise ValueError(
+                        "A scenario may capture up to eight distinct saved JSON originals once."
+                    )
+                keys.add(key)
+            elif key not in keys:
+                raise ValueError(
+                    "A saved JSON assertion needs an earlier fault for that exact key."
+                )
         return self
 
 

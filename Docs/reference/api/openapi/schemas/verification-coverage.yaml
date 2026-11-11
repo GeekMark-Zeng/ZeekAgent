@@ -8,6 +8,7 @@ CoverageRequirement:
       - relationship_integrity
       - accepted_transition
       - failure_recovery
+      - saved_backup_recovery
       - independent_composition
       title: Id
       type: string

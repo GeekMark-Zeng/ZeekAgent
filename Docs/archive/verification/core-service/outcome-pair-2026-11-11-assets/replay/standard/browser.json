@@ -1,0 +1,436 @@
+{
+  "mode": "standard",
+  "paid_model_calls": 0,
+  "runtime_source_hash": "8e7788645184b0e5eac17f45572c5759fda70ae5d9be9fc30816de39ba116683",
+  "implementation": "Real production BrowserHost and packaged snapshot browser SDK via local desktop executor. Fresh native sessions; no original run or project changed.",
+  "cleanup": {
+    "remaining": 0
+  },
+  "source_sha256": {
+    "app.mjs": "d2c57ac39b6ceca1bb788229d3f7fef7f59879a987109f5d3944ec1f101a25a3",
+    "index.html": "5cf963885b87aaa89ebb7e0f7ecbd5846ecdf26f88873c7f0f824dcab3cfdee4",
+    "inventory-core.mjs": "ab3a37d062662eb75c0385ed07dd4907adacbc3a3c3424a669bba9a54331ceaf",
+    "styles.css": "5902e2107f65c4521498f128486e2729ca7a764ffeab1620e1d8655bbbfa2de8"
+  },
+  "results": [
+    {
+      "case": "invalid_file",
+      "width": 1280,
+      "entry_mode": "http",
+      "exit_code": 0,
+      "assertions": 6,
+      "failure": [],
+      "executed_steps": [
+        {
+          "action": "browser_navigate",
+          "status": "success"
+        },
+        {
+          "action": "browser_resize",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_fill_form",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_fill_form",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_evaluate",
+          "status": "success"
+        },
+        {
+          "action": "browser_download",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_upload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_upload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_take_screenshot",
+          "status": "success"
+        },
+        {
+          "action": "browser_reload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        }
+      ],
+      "original_download_sha256": "b6f84c440d91f9bdeb3c4883626f0056208445e78a7ab358e4d44d1af2b57af3",
+      "selected_files": [
+        {
+          "source_download_step": 12,
+          "source_sha256": "b6f84c440d91f9bdeb3c4883626f0056208445e78a7ab358e4d44d1af2b57af3",
+          "sha256": "f9d3220dd4b4e29e9f3521c0dbfd00772cdd37385576c2eade441e65a2df17db",
+          "fixture_kind": "replace",
+          "changed_path": [
+            "orders",
+            0,
+            "date"
+          ],
+          "bytes": 462
+        },
+        {
+          "source_download_step": 12,
+          "source_sha256": "b6f84c440d91f9bdeb3c4883626f0056208445e78a7ab358e4d44d1af2b57af3",
+          "sha256": "021fb596db81e6d02bf3d2586ee3981fe519f275c0ac9ca76bbcf2ebb4097d96",
+          "fixture_kind": "invalid_json",
+          "changed_path": [],
+          "bytes": 1
+        }
+      ],
+      "screenshot": "invalid_file-1280.png",
+      "product_check_passed": true
+    },
+    {
+      "case": "invalid_file",
+      "width": 390,
+      "entry_mode": "http",
+      "exit_code": 0,
+      "assertions": 6,
+      "failure": [],
+      "executed_steps": [
+        {
+          "action": "browser_navigate",
+          "status": "success"
+        },
+        {
+          "action": "browser_resize",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_fill_form",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_fill_form",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_evaluate",
+          "status": "success"
+        },
+        {
+          "action": "browser_download",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_upload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_upload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_take_screenshot",
+          "status": "success"
+        },
+        {
+          "action": "browser_reload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        }
+      ],
+      "original_download_sha256": "2dee0fa83f731aaa5947b79127b921d685bc691ef1eddd8e653c12fd8711bcda",
+      "selected_files": [
+        {
+          "source_download_step": 15,
+          "source_sha256": "2dee0fa83f731aaa5947b79127b921d685bc691ef1eddd8e653c12fd8711bcda",
+          "sha256": "1e6fe05f03154972a69b150f99b12e1a895a2d5df8c4e154cf0abd4547419f0a",
+          "fixture_kind": "replace",
+          "changed_path": [
+            "orders",
+            0,
+            "date"
+          ],
+          "bytes": 462
+        },
+        {
+          "source_download_step": 15,
+          "source_sha256": "2dee0fa83f731aaa5947b79127b921d685bc691ef1eddd8e653c12fd8711bcda",
+          "sha256": "021fb596db81e6d02bf3d2586ee3981fe519f275c0ac9ca76bbcf2ebb4097d96",
+          "fixture_kind": "invalid_json",
+          "changed_path": [],
+          "bytes": 1
+        }
+      ],
+      "screenshot": "invalid_file-390.png",
+      "product_check_passed": true
+    },
+    {
+      "case": "backup_recovery",
+      "width": 390,
+      "entry_mode": "http",
+      "exit_code": 0,
+      "assertions": 6,
+      "failure": [],
+      "executed_steps": [
+        {
+          "action": "browser_navigate",
+          "status": "success"
+        },
+        {
+          "action": "browser_resize",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_fill_form",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_fill_form",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_download",
+          "status": "success"
+        },
+        {
+          "action": "browser_corrupt_saved_json",
+          "status": "success"
+        },
+        {
+          "action": "browser_reload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_saved_json",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_element_visible",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_upload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_take_screenshot",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_saved_json",
+          "status": "success"
+        },
+        {
+          "action": "browser_reload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_saved_json",
+          "status": "success"
+        }
+      ],
+      "original_download_sha256": "63360f2c777627a8607bc404ccd04f5b4468db4b029775bc62209edde17faf92",
+      "selected_files": [
+        {
+          "source_download_step": 14,
+          "sha256": "63360f2c777627a8607bc404ccd04f5b4468db4b029775bc62209edde17faf92",
+          "bytes": 698
+        }
+      ],
+      "screenshot": "backup_recovery-390.png",
+      "gate_for_claimed_pass": "passed",
+      "product_check_passed": true
+    }
+  ]
+}

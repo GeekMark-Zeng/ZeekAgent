@@ -60,6 +60,33 @@ def test_download_captures_only_a_target_and_rejects_a_host_destination():
         browser_arguments(scenario.model_dump_json())
 
 
+def test_scoped_download_can_supply_one_derived_scalar_to_a_real_file_input():
+    from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import browser_arguments
+
+    scenario = BrowserScenario.model_validate(
+        {
+            "entry_path": "index.html",
+            "input_paths": ["index.html"],
+            "calls": [
+                {"tool": "browser_download", "arguments": {"target": "#export"}},
+                {
+                    "tool": "browser_upload",
+                    "arguments": {
+                        "target": "#import",
+                        "download_step": 0,
+                        "fixture": {
+                            "kind": "replace",
+                            "path": ["orders", 0, "date"],
+                            "value": "2024-02-30",
+                        },
+                    },
+                },
+            ],
+        }
+    )
+    assert browser_arguments(scenario.model_dump_json())[-1] == scenario.model_dump_json()
+
+
 def test_non_chromium_download_is_rejected_before_execution():
     with pytest.raises(ValidationError, match="Chromium"):
         BrowserScenario.model_validate(
@@ -68,6 +95,27 @@ def test_non_chromium_download_is_rejected_before_execution():
                 "entry_path": "index.html",
                 "input_paths": ["index.html"],
                 "calls": [{"tool": "browser_download", "arguments": {"target": "#export"}}],
+            }
+        )
+
+
+def test_saved_json_assertion_cannot_read_an_unowned_key():
+    with pytest.raises(ValidationError, match="earlier fault for that exact key"):
+        BrowserScenario.model_validate(
+            {
+                "entry_path": "index.html",
+                "input_paths": ["index.html"],
+                "calls": [
+                    {"tool": "browser_download", "arguments": {"target": "#export"}},
+                    {
+                        "tool": "browser_corrupt_saved_json",
+                        "arguments": {"key": "ledger", "download_step": 0},
+                    },
+                    {
+                        "tool": "browser_verify_saved_json",
+                        "arguments": {"key": "unrelated", "state": "restored"},
+                    },
+                ],
             }
         )
 

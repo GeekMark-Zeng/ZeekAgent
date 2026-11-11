@@ -13,6 +13,7 @@ CoverageId = Literal[
     "relationship_integrity",
     "accepted_transition",
     "failure_recovery",
+    "saved_backup_recovery",
     "independent_composition",
 ]
 ScenarioText = Annotated[str, Field(min_length=1, max_length=2048)]

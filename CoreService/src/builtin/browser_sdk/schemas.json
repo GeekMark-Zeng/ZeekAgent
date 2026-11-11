@@ -1,17 +1,54 @@
 {
+  "browser_corrupt_saved_json": {
+    "type": "object", "additionalProperties": false, "required": ["key", "download_step"],
+    "properties": {
+      "key": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Observed existing JSON localStorage key in the isolated page. Saves its digest in this scenario and installs an unreadable marker before reload. Export the valid backup first." },
+      "download_step": { "type": "integer", "minimum": 0, "maximum": 127, "description": "Earlier original backup download in this scenario." }
+    }
+  },
+  "browser_verify_saved_json": {
+    "type": "object", "additionalProperties": false, "required": ["key", "state"],
+    "properties": {
+      "key": { "type": "string", "minLength": 1, "maxLength": 160 },
+      "state": { "type": "string", "enum": ["protected", "restored"], "description": "Check the exact unreadable marker or the complete canonical original JSON digest for this scenario/key." }
+    }
+  },
   "browser_upload": {
     "type": "object",
     "properties": {
       "target": {
         "type": "string",
         "minLength": 1,
-        "description": "Observed file input locator, including a hidden input. Selects unchanged bytes from a completed browser_download in this same scenario through the browser's real file-input mechanism, without opening an OS dialog or replacing application handlers."
+        "description": "Observed file input. Selects this scenario's actual download, unchanged unless an explicit bounded JSON test fixture is requested."
       },
       "download_step": {
         "type": "integer",
         "minimum": 0,
         "maximum": 127,
-        "description": "Zero-based calls index of an earlier browser_download. Copy its returned download_step. Never accepts an arbitrary host path or another scenario's output."
+        "description": "Zero-based index of this scenario's earlier completed download. Never accepts a host path or another scenario's output."
+      },
+      "fixture": {
+        "description": "Optional negative test input derived from the original UTF-8 JSON download (at most 512 KiB). Omitting this selects the exact original bytes. A derived input cannot prove an unchanged backup round trip.",
+        "oneOf": [
+          {
+            "type": "object", "additionalProperties": false, "required": ["kind"],
+            "properties": { "kind": { "const": "invalid_json" } }
+          },
+          {
+            "type": "object", "additionalProperties": false, "required": ["kind", "path", "value"],
+            "properties": {
+              "kind": { "const": "replace" },
+              "path": {
+                "type": "array", "minItems": 1, "maxItems": 12,
+                "items": { "anyOf": [
+                  { "type": "string", "minLength": 1, "maxLength": 96, "not": { "enum": ["__proto__", "constructor", "prototype"] } },
+                  { "type": "integer", "minimum": 0, "maximum": 65535 }
+                ] }
+              },
+              "value": { "anyOf": [{ "type": "null" }, { "type": "boolean" }, { "type": "number" }, { "type": "string", "maxLength": 1024 }] }
+            }
+          }
+        ]
       }
     },
     "required": ["target", "download_step"],

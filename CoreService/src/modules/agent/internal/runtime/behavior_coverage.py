@@ -7,6 +7,12 @@ from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
 from zeekagent.domain.verification_coverage import AssertionReference, CoverageRequirement
 from zeekagent.modules.agent.internal.runtime.regression_coverage import is_test_source
+from zeekagent.modules.agent.internal.runtime.saved_backup_coverage import (
+    RECOVERY,
+    backup_obligation,
+    backup_witness,
+    observed_saved_json_backup,
+)
 
 DATA_REQUIREMENTS = (
     CoverageRequirement(
@@ -106,6 +112,9 @@ def coverage_checks(
     rendered = any(
         path.lower().endswith((".html", ".htm", ".jsx", ".tsx", ".vue")) for path in paths
     )
+    backup = backup_obligation(intent, rendered)
+    if backup is not None:
+        selected.append(backup)
     result = []
     for value in definitions:
         check = VerificationCheck.model_validate(value)
@@ -117,7 +126,13 @@ def coverage_checks(
                 old = obligations.get(item.id)
                 browser = rendered and item.id in {"accepted_transition", "independent_composition"}
                 obligations[item.id] = item.model_copy(
-                    update={"browser_required": browser or bool(old and old.browser_required)}
+                    update={
+                        "browser_required": item.browser_required
+                        or browser
+                        or bool(old and old.browser_required),
+                        "inspection_allowed": item.inspection_allowed
+                        and (old is None or old.inspection_allowed),
+                    }
                 )
             check = check.model_copy(
                 update={
@@ -202,7 +217,10 @@ def _unassigned_outcomes(candidates: dict[int, list[tuple[Any, ...]]]) -> set[in
 def enforce_behavior_coverage(
     report: VerificationReport, check: VerificationCheck, actions: dict[str, dict[str, Any]]
 ) -> VerificationReport:
-    from zeekagent.modules.agent.internal.runtime.outcome_coverage import enforce_outcomes
+    from zeekagent.modules.agent.internal.runtime.outcome_coverage import (
+        enforce_outcomes,
+        paired_viewport_outcomes,
+    )
 
     report = enforce_outcomes(report, check, actions)
     if report.status == "skipped":
@@ -223,6 +241,7 @@ def enforce_behavior_coverage(
         ):
             errors[index] = "Browser observations alone do not prove this outcome."
     candidates: dict[int, list[tuple[Any, ...]]] = {}
+    assigned: list[tuple[CoverageRequirement, int]] = []
     for obligation in check.coverage_requirements:
         matches = [index for index, item in enumerate(items) if item.coverage_id == obligation.id]
         if not matches:
@@ -242,16 +261,27 @@ def enforce_behavior_coverage(
             )
             errors[len(items) - 1] = "Required behavior coverage was not supplied."
             continue
-        if len(matches) != 1:
+        if len(matches) != 1 and not paired_viewport_outcomes(check, [items[i] for i in matches]):
             for index in matches:
-                errors[index] = "Provide one unambiguous outcome for this coverage obligation."
+                errors[index] = (
+                    f"Provide one unambiguous outcome for coverage_id={obligation.id}; "
+                    "multiple observations need distinct original desktop/narrow criterion IDs "
+                    "for exactly the same frozen requirement. Correct the labels without "
+                    "repeating execution."
+                )
             continue
-        index = matches[0]
+        assigned.extend((obligation, index) for index in matches)
+    for obligation, index in assigned:
         item = items[index]
         if item.status != "passed":
             continue
         if item.evidence_kind == "inspection":
-            if not obligation.inspection_allowed or not item.dependency_paths:
+            if (
+                not obligation.inspection_allowed
+                or not item.dependency_paths
+                or obligation.id == RECOVERY
+                and observed_saved_json_backup(actions)
+            ):
                 errors[index] = (
                     "This obligation requires executed behavior, not an inspection waiver."
                 )
@@ -267,13 +297,22 @@ def enforce_behavior_coverage(
                 errors[index] = "The assertion is not backed by an admitted current receipt."
                 break
             error = _assertion_error(
-                ref, item, actions[ref.process_id], obligation.browser_required
+                ref,
+                item,
+                actions[ref.process_id],
+                obligation.browser_required and obligation.id != RECOVERY,
             )
             if error:
                 errors[index] = error
                 break
             identity = (ref.process_id, ref.browser_step, ref.test_path, ref.test_name)
             references.append(identity)
+        if index not in errors and obligation.id == RECOVERY and not backup_witness(item, actions):
+            errors[index] = (
+                "Cite one current browser journey: original download, corrupt_saved_json, reload, "
+                "verify_saved_json(protected), native upload of that unchanged download, "
+                "verify_saved_json(restored), reload and verify_saved_json(restored) again."
+            )
         if index not in errors:
             candidates[index] = list(dict.fromkeys(references))
     for index in _unassigned_outcomes(candidates):

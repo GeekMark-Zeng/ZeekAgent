@@ -1185,7 +1185,7 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | requirement | yes | `string` | One independently verifiable result promised to the user, derived from the request before inspecting implementation tests. Separate required screens and operations.; minLength: 1; maxLength: 1024 |
-| kind | yes | `"behavior" \| "navigation" \| "editing" \| "transaction" \| "data_semantics" \| "appearance" \| "documentation"` | navigation: reach a required view from the actual entry; editing: update existing record fields and reopen them; transaction: commit a business action such as a sale or refund and check resulting balances or records, not transient input fields. Separate record editing from transactions; data_semantics: reject invalid values of the correct primitive type and accept valid boundaries; appearance: rendered layout; documentation: inspected prose only; behavior: other executed functionality. |
+| kind | yes | `"behavior" \| "navigation" \| "editing" \| "transaction" \| "data_semantics" \| "backup_restore" \| "appearance" \| "documentation"` | navigation: reach a required view from the actual entry; editing: update existing record fields and reopen them; transaction: commit a business action such as a sale or refund and check resulting balances or records, not transient input fields. Separate record editing from transactions; data_semantics: reject invalid values of the correct primitive type and accept valid boundaries; backup_restore: restore persisted records from the promised browser JSON backup after local corruption; appearance: rendered layout; documentation: inspected prose only; behavior: other executed functionality. |
 | viewports | yes | `Array<"desktop" \| "narrow">` | Use desktop and narrow for UI outcomes requested on computers and phones. Each becomes a separate obligation. Leave empty for outcomes independent of layout.; maxItems: 2 |
 | persistent | yes | `boolean` | Whether edited fields or a committed transaction result must survive reload. |
 
@@ -1197,7 +1197,7 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | id | yes | `string` | pattern: "^criterion:[a-f0-9]{64}$" |
 | requirement | yes | `string` | minLength: 1; maxLength: 2048 |
-| kind | yes | `"behavior" \| "navigation" \| "editing" \| "transaction" \| "data_semantics" \| "appearance" \| "documentation"` |  |
+| kind | yes | `"behavior" \| "navigation" \| "editing" \| "transaction" \| "data_semantics" \| "backup_restore" \| "appearance" \| "documentation"` |  |
 | viewport | no | `"any" \| "desktop" \| "narrow"` | default: "any" |
 | persistent | no | `boolean` | default: false |
 
@@ -3924,7 +3924,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| id | yes | `"input_types" \| "entity_identity" \| "relationship_integrity" \| "accepted_transition" \| "failure_recovery" \| "independent_composition"` |  |
+| id | yes | `"input_types" \| "entity_identity" \| "relationship_integrity" \| "accepted_transition" \| "failure_recovery" \| "saved_backup_recovery" \| "independent_composition"` |  |
 | requirement | yes | `string` | minLength: 1; maxLength: 2048 |
 | browser_required | no | `boolean` | default: false |
 | inspection_allowed | no | `boolean` | default: false |
@@ -3959,7 +3959,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| coverage_id | no | `("input_types" \| "entity_identity" \| "relationship_integrity" \| "accepted_transition" \| "failure_recovery" \| "independent_composition" \| null)` | default: null |
+| coverage_id | no | `("input_types" \| "entity_identity" \| "relationship_integrity" \| "accepted_transition" \| "failure_recovery" \| "saved_backup_recovery" \| "independent_composition" \| null)` | default: null |
 | scenario | no | `(Schemas["BehaviorScenario"] \| null)` | default: null |
 | evidence_kind | no | `"execution" \| "inspection"` | Use inspection only for source/documentation observations. Required behavioral outcomes need execution. An explicitly permitted inapplicable coverage dimension needs concrete inspected source paths and an explanation, never a nominal passing test.; default: "execution" |
 | criterion_id | no | `(string \| null)` | Copy the service-issued Goal criterion identity and preserve its original requirement.; default: null |

@@ -1,0 +1,342 @@
+{
+  "mode": "goal",
+  "paid_model_calls": 0,
+  "runtime_source_hash": "8e7788645184b0e5eac17f45572c5759fda70ae5d9be9fc30816de39ba116683",
+  "implementation": "Real production BrowserHost and packaged snapshot browser SDK via local desktop executor. Fresh native sessions; no original run or project changed.",
+  "cleanup": {
+    "remaining": 0
+  },
+  "source_sha256": {
+    "app.js": "64fe73744286a10cd1e9cc13a7b2690d69d0fbc3542533b69432f4501a4cef18",
+    "index.html": "e4392818439119b6e9909546d066937cbf7ca7f80a45fa6725499add9ce0a0e8",
+    "store-core.js": "b15211ab99b43178be3f996319f0199ee7708254ea0a7d63276f655107aefa49",
+    "styles.css": "cfc8e52ca5fbea050c73bcb51487093497b79ddf0a32514477f125419f0bedb1"
+  },
+  "results": [
+    {
+      "case": "invalid_file",
+      "width": 1280,
+      "entry_mode": "file",
+      "exit_code": 0,
+      "assertions": 6,
+      "failure": [],
+      "executed_steps": [
+        {
+          "action": "browser_navigate",
+          "status": "success"
+        },
+        {
+          "action": "browser_resize",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_select_option",
+          "status": "success"
+        },
+        {
+          "action": "browser_fill_form",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_evaluate",
+          "status": "success"
+        },
+        {
+          "action": "browser_download",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_upload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_upload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_take_screenshot",
+          "status": "success"
+        },
+        {
+          "action": "browser_reload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        }
+      ],
+      "original_download_sha256": "70349c3ff47ccc7fbade16a68a58002b174f30aeadeea69828b3027a49310e47",
+      "selected_files": [
+        {
+          "source_download_step": 7,
+          "source_sha256": "70349c3ff47ccc7fbade16a68a58002b174f30aeadeea69828b3027a49310e47",
+          "sha256": "d8529b3cd273c0d5a258fca7e8cdaa92b2d8e6ddd82426629edb009fbff147a8",
+          "fixture_kind": "replace",
+          "changed_path": [
+            "orders",
+            0,
+            "createdAt"
+          ],
+          "bytes": 876
+        },
+        {
+          "source_download_step": 7,
+          "source_sha256": "70349c3ff47ccc7fbade16a68a58002b174f30aeadeea69828b3027a49310e47",
+          "sha256": "021fb596db81e6d02bf3d2586ee3981fe519f275c0ac9ca76bbcf2ebb4097d96",
+          "fixture_kind": "invalid_json",
+          "changed_path": [],
+          "bytes": 1
+        }
+      ],
+      "screenshot": "invalid_file-1280.png",
+      "product_check_passed": true
+    },
+    {
+      "case": "invalid_file",
+      "width": 390,
+      "entry_mode": "file",
+      "exit_code": 0,
+      "assertions": 6,
+      "failure": [],
+      "executed_steps": [
+        {
+          "action": "browser_navigate",
+          "status": "success"
+        },
+        {
+          "action": "browser_resize",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_select_option",
+          "status": "success"
+        },
+        {
+          "action": "browser_fill_form",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_evaluate",
+          "status": "success"
+        },
+        {
+          "action": "browser_download",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_upload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_upload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_take_screenshot",
+          "status": "success"
+        },
+        {
+          "action": "browser_reload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        }
+      ],
+      "original_download_sha256": "babee07efeaafc40bf471c0279a2738321bdad08cf4fe9a80f981efb01eee50b",
+      "selected_files": [
+        {
+          "source_download_step": 7,
+          "source_sha256": "babee07efeaafc40bf471c0279a2738321bdad08cf4fe9a80f981efb01eee50b",
+          "sha256": "c4b7c02bcb19218fd63d2cc5768251e8b2476de41f26537591ef3bc705ef5a1c",
+          "fixture_kind": "replace",
+          "changed_path": [
+            "orders",
+            0,
+            "createdAt"
+          ],
+          "bytes": 876
+        },
+        {
+          "source_download_step": 7,
+          "source_sha256": "babee07efeaafc40bf471c0279a2738321bdad08cf4fe9a80f981efb01eee50b",
+          "sha256": "021fb596db81e6d02bf3d2586ee3981fe519f275c0ac9ca76bbcf2ebb4097d96",
+          "fixture_kind": "invalid_json",
+          "changed_path": [],
+          "bytes": 1
+        }
+      ],
+      "screenshot": "invalid_file-390.png",
+      "product_check_passed": true
+    },
+    {
+      "case": "backup_recovery",
+      "width": 390,
+      "entry_mode": "file",
+      "exit_code": 1,
+      "assertions": 4,
+      "failure": [
+        [
+          "browser_verify_saved_json",
+          "Prove every original data field is restored.",
+          "page.evaluate: SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)\n    at JSON.parse (<anonymous>)\n    at eval (eval at evaluate (:370:30), <anonymous>:32:39)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymo"
+        ]
+      ],
+      "executed_steps": [
+        {
+          "action": "browser_navigate",
+          "status": "success"
+        },
+        {
+          "action": "browser_resize",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_select_option",
+          "status": "success"
+        },
+        {
+          "action": "browser_fill_form",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_download",
+          "status": "success"
+        },
+        {
+          "action": "browser_corrupt_saved_json",
+          "status": "success"
+        },
+        {
+          "action": "browser_reload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_saved_json",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_element_visible",
+          "status": "success"
+        },
+        {
+          "action": "browser_click",
+          "status": "success"
+        },
+        {
+          "action": "browser_upload",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_expression",
+          "status": "success"
+        },
+        {
+          "action": "browser_take_screenshot",
+          "status": "success"
+        },
+        {
+          "action": "browser_verify_saved_json",
+          "status": "error"
+        }
+      ],
+      "original_download_sha256": "03d74f2111f98f3875ae1328694972e884eaea0170f7af78e0715e850f96cbf9",
+      "selected_files": [
+        {
+          "source_download_step": 6,
+          "sha256": "03d74f2111f98f3875ae1328694972e884eaea0170f7af78e0715e850f96cbf9",
+          "bytes": 1386
+        }
+      ],
+      "screenshot": "backup_recovery-390.png",
+      "gate_for_claimed_pass": "blocked",
+      "product_check_passed": false
+    }
+  ]
+}

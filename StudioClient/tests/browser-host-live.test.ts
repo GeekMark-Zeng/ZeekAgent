@@ -45,10 +45,15 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         `<button id="start">Start</button><canvas></canvas>
 <button id="corner" style="position:fixed;right:0;bottom:0" onclick="this.textContent='Corner clicked'">Corner</button>
 <button id="export" onclick="exportData()">Export</button>
-<input id="restore" type="file" onchange="this.files[0].text().then(t=>window.restored=JSON.parse(t))">
+<input id="restore" type="file" onchange="importLedger(this)">
 <script>window.keys=[];window.frames=0;start.onclick=()=>{localStorage.saved="yes";start.textContent="Playing"};
+const sampleLedger={items:[{id:'tea',stock:7}],total:0.3};
+if(localStorage.getItem('ledger')===null)localStorage.setItem('ledger',JSON.stringify(sampleLedger));
+function importLedger(input){window.importDone=input.files[0].text().then(text=>{
+const next=JSON.parse(text);if(typeof next.items[0].stock!=='number'){window.rejected=true;return}
+window.restored=next;localStorage.setItem('ledger',JSON.stringify(next))})}
 function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(
-new Blob([JSON.stringify({items:[{id:'tea',stock:7}],total:0.3})],{type:'application/json'}));
+new Blob([localStorage.getItem('ledger')],{type:'application/json'}));
 a.download='stock.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 onkeydown=e=>keys.push([e.type,e.isTrusted]);onkeyup=e=>keys.push([e.type,e.isTrusted]);
 function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
@@ -199,6 +204,46 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
               check(
                 "() => window.restored.items[0].stock === 7 && window.restored.total === 0.3",
               ),
+              {
+                tool: "browser_upload",
+                arguments: {
+                  target: "#restore",
+                  download_step: 0,
+                  fixture: {
+                    kind: "replace",
+                    path: ["items", 0, "stock"],
+                    value: "bad",
+                  },
+                },
+              },
+              check(
+                "async () => { await window.importDone; return window.rejected && JSON.parse(localStorage.ledger).items[0].stock === 7; }",
+              ),
+              {
+                tool: "browser_corrupt_saved_json",
+                arguments: { key: "ledger", download_step: 0 },
+              },
+              { tool: "browser_reload", arguments: {} },
+              {
+                tool: "browser_verify_saved_json",
+                arguments: { key: "ledger", state: "protected" },
+              },
+              {
+                tool: "browser_upload",
+                arguments: { target: "#restore", download_step: 0 },
+              },
+              check(
+                "async () => { await window.importDone; return window.restored.items[0].id === 'tea'; }",
+              ),
+              {
+                tool: "browser_verify_saved_json",
+                arguments: { key: "ledger", state: "restored" },
+              },
+              { tool: "browser_reload", arguments: {} },
+              {
+                tool: "browser_verify_saved_json",
+                arguments: { key: "ledger", state: "restored" },
+              },
             ],
           })),
         ]),

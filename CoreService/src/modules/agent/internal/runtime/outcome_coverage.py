@@ -65,6 +65,31 @@ def required_outcomes(checks: list[dict[str, Any]]) -> dict[str, str]:
     }
 
 
+def paired_viewport_outcomes(check: VerificationCheck, items: list[AcceptanceEvidence]) -> bool:
+    """Recognize only the two service-issued expansions of one exact frozen requirement."""
+    if len(items) != 2:
+        return False
+    frozen = {item.id: item for item in check.outcome_requirements}
+    viewports: set[str] = set()
+    originals: set[tuple[str, str, bool]] = set()
+    for item in items:
+        requirement = frozen.get(item.criterion_id or "")
+        if requirement is None or item.requirement != requirement.requirement:
+            return False
+        suffix = VIEWPORT_SUFFIX.get(requirement.viewport)
+        if (
+            not suffix
+            or not requirement.requirement.endswith(suffix)
+            or item.evidence_kind != "execution"
+        ):
+            return False
+        viewports.add(requirement.viewport)
+        originals.add(
+            (requirement.requirement.removesuffix(suffix), requirement.kind, requirement.persistent)
+        )
+    return viewports == {"desktop", "narrow"} and len(originals) == 1
+
+
 def _browser_witness(
     requirement: OutcomeRequirement, calls: list[dict[str, Any]], steps: set[int]
 ) -> bool:

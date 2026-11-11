@@ -160,3 +160,68 @@ it("rejects changed downloaded bytes before touching a file input", async () => 
   );
   expect(select).not.toHaveBeenCalled();
 });
+
+async function captureLedger() {
+  const download = item();
+  const original = Buffer.from('{"orders":[{"date":"2024-02-29"}]}');
+  const captured = await controller.capture(async () => {
+    session.emit(
+      "will-download",
+      { preventDefault: vi.fn() },
+      download,
+      contents,
+      contents.mainFrame,
+    );
+    await writeFile(download.setSavePath.mock.calls[0][0], original);
+    download.emit("done", {}, "completed");
+  }, 1);
+  return { original, captured };
+}
+
+it("selects a derived invalid calendar fixture without replacing the owned export or its receipt", async () => {
+  const { original, captured } = await captureLedger();
+  const files: Buffer[] = [];
+  const select = async (file: { buffer: Buffer }) => {
+    files.push(file.buffer);
+  };
+  const receipt = await controller.upload(select, 0, {
+    kind: "replace",
+    path: ["orders", 0, "date"],
+    value: "2024-02-30",
+  });
+  await controller.upload(select, 0);
+  expect(JSON.parse(files[0].toString())).toEqual({
+    orders: [{ date: "2024-02-30" }],
+  });
+  expect(files[1]).toEqual(original);
+  expect(receipt).toMatchObject({
+    source_sha256: captured.value.sha256,
+    fixture_kind: "replace",
+  });
+  expect(receipt.sha256).not.toBe(captured.value.sha256);
+});
+
+it("can submit deliberately malformed JSON while preserving the original backup", async () => {
+  const { original } = await captureLedger();
+  const files: Buffer[] = [];
+  const select = async (file: { buffer: Buffer }) => {
+    files.push(file.buffer);
+  };
+  await controller.upload(select, 0, { kind: "invalid_json" });
+  await controller.upload(select, 0);
+  expect(() => JSON.parse(files[0].toString())).toThrow();
+  expect(files[1]).toEqual(original);
+});
+
+it("rejects a fixture naming a missing field before selecting any file", async () => {
+  await captureLedger();
+  const select = vi.fn(async () => {});
+  await expect(
+    controller.upload(select, 0, {
+      kind: "replace",
+      path: ["orders", 1, "date"],
+      value: "2024-02-30",
+    }),
+  ).rejects.toThrow(/existing/i);
+  expect(select).not.toHaveBeenCalled();
+});
