@@ -1,0 +1,1197 @@
+{
+  "run": "run_247c2565fbc94428b1d6e518286bcd59",
+  "status": "succeeded",
+  "development_status": "paused",
+  "formal_reviews": 2,
+  "tasks": [
+    {
+      "id": "agent_task_a77ec4c6cf8f4b4fa3538f6e06bbe6ae",
+      "managed_by": "verification",
+      "purpose": "verification",
+      "status": "succeeded",
+      "report_status": "failed",
+      "items": {
+        "passed": 32,
+        "failed": 1
+      },
+      "findings": [
+        "\u5728\u624b\u673a\u7a84\u5c4f\uff08390 CSS px\uff09\u5546\u54c1\u7ba1\u7406\u9875\uff0c\u8868\u683c\u6807\u9898\u4ec5 8px\u3001\u5355\u5143\u683c 9px\uff0c\u5546\u54c1\u7f16\u7801 8px\uff1b\u5b9e\u62cd `artifact_6c8afdce62434a99a1c8c51f7b581e89` \u53ef\u89c1\u8868\u683c\u6587\u5b57\u975e\u5e38\u7ec6\u5c0f\uff0c\u9700\u6a2a\u5411\u6eda\u52a8\u67e5\u770b\u5269\u4f59\u5217\uff0c\u96be\u4ee5\u6e05\u6670\u8fa8\u8bfb\u3002\u89e6\u53d1\u4e8e `styles.css` \u7684 `@media(max-width:700px)` \u89c4\u5219\uff1b\u5f71\u54cd\u624b\u673a\u7aef\u5546\u54c1\u6d4f\u89c8\u4e0e\u7b5b\u9009\u7ed3\u679c\u53ef\u8bfb\u6027\u3002"
+      ]
+    },
+    {
+      "id": "agent_task_de0dda9eb82c4b7f92ad1b39180ad0e1",
+      "managed_by": "verification",
+      "purpose": "verification",
+      "status": "succeeded",
+      "report_status": "passed",
+      "items": {
+        "passed": 34
+      },
+      "findings": []
+    }
+  ],
+  "admitted": [
+    {
+      "at": "2026-11-11T02:39:56.543271+00:00",
+      "phase_status": "failed",
+      "route": {
+        "executor": "independent",
+        "reasons": [
+          "no_main_submission"
+        ],
+        "snapshot_digest": "sha256:e0955d8e3b8d1830960651573fbd717f20f6c5976520452db585919343d268d0"
+      },
+      "completion_reason": null,
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "failed",
+          "items": {
+            "blocked": 14,
+            "passed": 19,
+            "failed": 1
+          },
+          "source": null,
+          "findings": [
+            "\u5728\u624b\u673a\u7a84\u5c4f\uff08390 CSS px\uff09\u5546\u54c1\u7ba1\u7406\u9875\uff0c\u8868\u683c\u6807\u9898\u4ec5 8px\u3001\u5355\u5143\u683c 9px\uff0c\u5546\u54c1\u7f16\u7801 8px\uff1b\u5b9e\u62cd `artifact_6c8afdce62434a99a1c8c51f7b581e89` \u53ef\u89c1\u8868\u683c\u6587\u5b57\u975e\u5e38\u7ec6\u5c0f\uff0c\u9700\u6a2a\u5411\u6eda\u52a8\u67e5\u770b\u5269\u4f59\u5217\uff0c\u96be\u4ee5\u6e05\u6670\u8fa8\u8bfb\u3002\u89e6\u53d1\u4e8e `styles.css` \u7684 `@media(max-width:700px)` \u89c4\u5219\uff1b\u5f71\u54cd\u624b\u673a\u7aef\u5546\u54c1\u6d4f\u89c8\u4e0e\u7b5b\u9009\u7ed3\u679c\u53ef\u8bfb\u6027\u3002"
+          ],
+          "rows": [
+            {
+              "id": "criterion:031c55e656abdad47eac903ab79f7b29c4d538a50e43fc73d4918e5598b61737",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5546\u54c1\u7ba1\u7406\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:54d80887b684fa384bc430936716a76b99e20fefef12ba7b2e8fbaf0768435df",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5546\u54c1\u7ba1\u7406\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:f4f11823aa80b0d61a4c60650082858955e03ab200bbeafe24a844a5798f17ba",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9500\u552e\u8ba2\u5355\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:f3a3b7e2bc39f5f007ff03f1103e82b168c559311f215d85de2fe5c7a445ba03",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9500\u552e\u8ba2\u5355\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:3626630c5483af4bba54e8617ea625279a25661e51efc5899fcce7f09a92d6b1",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9000\u8d27\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:db307da3bf2b4cfd67a104556d9266d4f5874a8b34855f2d8d8676e4d8864628",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9000\u8d27\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2acb9f96886d02c661be08ac31c24e72103e9ed23999cee8d27bdc6f114ce1a9",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5e93\u5b58\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:268df40917b423ed21ef1dc280c669a200095e624eded732ed0c7fea1d1c392c",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5e93\u5b58\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:1742fb3b1a2a5a3cb4bfd68287848964563d5a3b57b68f95f2639a06d1d34d91",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u7edf\u8ba1\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:3db6f20204bf19537b57d1dcac7366c11ea19169e93d8fbe2d665a9a498b16e2",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u7edf\u8ba1\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:eff06fc998cb5b863fe77a3027ea2caf951bfebd166443822ef334359404a29e",
+              "requirement": "\u80fd\u591f\u7f16\u8f91\u5df2\u6709\u5546\u54c1\u8bb0\u5f55\u7684\u5b57\u6bb5\uff0c\u5e76\u91cd\u65b0\u6253\u5f00\u8bb0\u5f55\u786e\u8ba4\u4fee\u6539\u5df2\u4fdd\u5b58\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:8faf7389e7d3932fe1ab6f980c494d13a95bc3453f46a8033054f6f563075123",
+              "requirement": "\u80fd\u591f\u7f16\u8f91\u5df2\u6709\u5546\u54c1\u8bb0\u5f55\u7684\u5b57\u6bb5\uff0c\u5e76\u91cd\u65b0\u6253\u5f00\u8bb0\u5f55\u786e\u8ba4\u4fee\u6539\u5df2\u4fdd\u5b58\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:ca4aad3e2f6751aaa28d0ed25ae8c3109e8f14b4bc6653be809bb875c765a833",
+              "requirement": "\u80fd\u591f\u641c\u7d22\u548c\u7b5b\u9009\u5546\u54c1\u53ca\u9500\u552e\u8ba2\u5355\uff0c\u5e76\u770b\u5230\u4e0e\u6761\u4ef6\u76f8\u7b26\u7684\u7ed3\u679c\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:94b3a8f13eff2d830883a5e86d9897a9f258127822ef9aadc598161505dcbf6f",
+              "requirement": "\u80fd\u591f\u641c\u7d22\u548c\u7b5b\u9009\u5546\u54c1\u53ca\u9500\u552e\u8ba2\u5355\uff0c\u5e76\u770b\u5230\u4e0e\u6761\u4ef6\u76f8\u7b26\u7684\u7ed3\u679c\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:614dc1f8cb8dda2d675b3104b64c444bad8f70b0446359bd959d8a887239e46f",
+              "requirement": "\u63d0\u4ea4\u9500\u552e\u8ba2\u5355\u540e\uff0c\u8ba2\u5355\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:5656da7cd2cea7096e14b36c459420888cf4df54e1dfd2eb7ed2920e25c16109",
+              "requirement": "\u63d0\u4ea4\u9500\u552e\u8ba2\u5355\u540e\uff0c\u8ba2\u5355\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:acd8e172a01697c6e940438520042e397a6b6ab2dec4e18ffdaa26b487457311",
+              "requirement": "\u63d0\u4ea4\u9000\u8d27\u540e\uff0c\u9000\u8d27\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:e31a893cf76325a0d7b88a234329e8a60fc0f2a7a2e9652619f96f54af986c67",
+              "requirement": "\u63d0\u4ea4\u9000\u8d27\u540e\uff0c\u9000\u8d27\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:aa24949d05cede352717812f42208f253d090cf79fdc408e4b866d7fa3a57615",
+              "requirement": "\u7edf\u8ba1\u89c6\u56fe\u5448\u73b0\u4e0e\u5f53\u524d\u5546\u54c1\u3001\u9500\u552e\u3001\u9000\u8d27\u53ca\u5e93\u5b58\u6570\u636e\u4e00\u81f4\u7684\u7edf\u8ba1\u7ed3\u679c\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:7c6c8c26c6a95f773c354003179e50cc48948a004540af308886c9dc072789e1",
+              "requirement": "\u7edf\u8ba1\u89c6\u56fe\u5448\u73b0\u4e0e\u5f53\u524d\u5546\u54c1\u3001\u9500\u552e\u3001\u9000\u8d27\u53ca\u5e93\u5b58\u6570\u636e\u4e00\u81f4\u7684\u7edf\u8ba1\u7ed3\u679c\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ee2565d85975dcc54f2973228f5c47e60733884854d89bd4aa170fae5879cae6",
+              "requirement": "\u80fd\u591f\u5bfc\u51fa JSON\uff0c\u5e76\u5c06\u6709\u6548 JSON \u6570\u636e\u5bfc\u5165\u4e3a\u53ef\u7528\u8bb0\u5f55\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0867769017b60585de60f796ae420f020b1cf57c4c7426fd95fb81f642619eef",
+              "requirement": "JSON \u5bfc\u5165\u62d2\u7edd\u8bed\u4e49\u65e0\u6548\u7684\u6570\u636e\uff08\u5305\u62ec\u5b57\u6bb5\u7c7b\u578b\u6b63\u786e\u4f46\u4e0d\u53ef\u80fd\u7684\u65e5\u5386\u65e5\u671f\uff09\uff0c\u5e76\u63a5\u53d7\u6709\u6548\u8fb9\u754c\u503c\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:706ea4a133a2e5ead3fc9d0d0635d54e6070c0dca24c66a9f7edda46c181b91b",
+              "requirement": "\u80fd\u591f\u4ece\u5bfc\u51fa\u7684\u6d4f\u89c8\u5668 JSON \u5907\u4efd\u6062\u590d\u5df2\u6301\u4e45\u5316\u8bb0\u5f55\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:7875655382f059e62e90550cea3eb63a5ffbdd6190f7455206b90456d319e1f2",
+              "requirement": "\u672c\u5730\u4fdd\u5b58\u7684\u6570\u636e\u5728\u91cd\u65b0\u52a0\u8f7d\u9875\u9762\u540e\u4ecd\u53ef\u7528\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:1aedf99afe906fd23ed4d259957119b964ffbd428a3d4f39cedbc6e5aa2abcc6",
+              "requirement": "\u754c\u9762\u5728\u7535\u8111\u548c\u624b\u673a\u4e0a\u5e03\u5c40\u7cbe\u81f4\u3001\u6e05\u6670\u4e14\u53ef\u7528\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": null,
+              "requirement": "\u754c\u9762\u5728\u624b\u673a\u4e0a\u5e03\u5c40\u6e05\u6670\u4e14\u53ef\u7528",
+              "coverage": null,
+              "status": "failed",
+              "reason": "\u5931\u8d25\u6e90\u4e8e\u5b9e\u9645\u5448\u73b0\u4e0e `styles.css` \u7684\u7a84\u5c4f\u5b57\u53f7\uff0c\u4e0d\u662f\u622a\u56fe/\u65ad\u8a00\u63a2\u9488\u6545\u969c\uff1b\u5efa\u8bae\u63d0\u9ad8\u8868\u683c\u6b63\u6587\u53ca\u5546\u54c1\u7f16\u7801\u7684\u7a84\u5c4f\u5b57\u53f7\u6216\u91c7\u7528\u66f4\u9002\u4e8e\u624b\u673a\u7684\u5185\u5bb9\u5e03\u5c40\u3002"
+            },
+            {
+              "id": "criterion:2f398cf2570bfeaab395272775a33047036b24de977812575200da752e34261a",
+              "requirement": "\u63d0\u4f9b\u542f\u52a8\u8bf4\u660e\u53ca\u53ef\u590d\u8dd1\u6d4b\u8bd5\uff1b\u6d4b\u8bd5\u53ef\u6309\u8bf4\u660e\u8fd0\u884c\u5e76\u6267\u884c\u68c0\u67e5\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": null,
+              "requirement": "\u5916\u90e8\u8f93\u5165\u4fdd\u7559\u6570\u5b57\u53ca\u5176\u4ed6\u57fa\u672c\u7c7b\u578b\uff1b\u9a8c\u8bc1\u9519\u8bef\u7c7b\u578b\u548c\u8fb9\u754c\u503c\uff0c\u63a5\u53d7\u503c\u5728\u540e\u7eed\u64cd\u4f5c\u4e2d\u4fdd\u6301\u6b63\u786e\u7c7b\u578b\u3002",
+              "coverage": "input_types",
+              "status": "passed"
+            },
+            {
+              "id": null,
+              "requirement": "\u5b9e\u4f53\u8eab\u4efd\u5728\u521b\u5efa/\u5bfc\u5165/\u66f4\u65b0\u65f6\u4fdd\u6301\u65e0\u6b67\u4e49\uff1b\u91cd\u590d/\u522b\u540d\u9876\u5c42\u6807\u8bc6\u4e0e\u7236\u8bb0\u5f55\u5185\u91cd\u590d\u5f15\u7528\u5206\u522b\u68c0\u67e5\u3002",
+              "coverage": "entity_identity",
+              "status": "passed"
+            },
+            {
+              "id": null,
+              "requirement": "\u5173\u8054\u8bb0\u5f55\u4fdd\u6301\u8eab\u4efd\u3001\u591a\u91cd\u6027\u548c\u603b\u989d\uff1b\u68c0\u67e5\u7236\u8bb0\u5f55\u5185\u91cd\u590d/\u5171\u4eab/\u60ac\u7a7a\u5f15\u7528\uff0c\u62d2\u7edd\u65f6\u4fdd\u7559\u72b6\u6001\uff0c\u63a5\u53d7\u65f6\u53ef\u6267\u884c\u540e\u7eed\u64cd\u4f5c\u3002",
+              "coverage": "relationship_integrity",
+              "status": "passed"
+            },
+            {
+              "id": null,
+              "requirement": "\u7ecf\u5b9e\u9645\u8f93\u5165\u5165\u53e3\u63a5\u53d7\u5408\u6cd5\u8fb9\u754c\u8868\u793a\uff0c\u6267\u884c\u4e0b\u4e00\u9879\u5408\u6cd5\u4f9d\u8d56\u64cd\u4f5c\u5e76\u6838\u5bf9\u7ed3\u679c/\u603b\u989d\uff0c\u9002\u7528\u65f6\u91cd\u8f7d\u9a8c\u8bc1\u6301\u4e45\u5316\u3002",
+              "coverage": "accepted_transition",
+              "status": "passed"
+            },
+            {
+              "id": null,
+              "requirement": "\u5931\u8d25\u7684\u72b6\u6001\u53d8\u66f4\u4e0d\u5f97\u90e8\u5206\u63d0\u4ea4\u6216\u8bef\u62a5\u6210\u529f\uff1b\u4e4b\u540e\u53ef\u6267\u884c\u4e0b\u4e00\u6b21\u6709\u6548\u64cd\u4f5c\u5e76\u6838\u9a8c\u91cd\u8f7d\u72b6\u6001\u3002",
+              "coverage": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "id": null,
+              "requirement": "\u635f\u574f JSON \u672c\u5730\u8d26\u672c\u540e\u9a8c\u8bc1\u539f\u4e0d\u53ef\u8bfb\u5b57\u8282\u53d7\u4fdd\u62a4\uff0c\u7ecf\u6587\u4ef6\u5907\u4efd\u5bfc\u5165\u6062\u590d\u539f\u8bb0\u5f55\u5e76\u5728\u91cd\u5f00\u540e\u6838\u9a8c\uff1b\u53e6\u884c\u68c0\u67e5\u91cd\u8bd5\u5199\u5165\u3002",
+              "coverage": "saved_backup_recovery",
+              "status": "blocked",
+              "reason": "Cite one current browser journey: original download, corrupt_saved_json, reload, verify_saved_json(protected), native upload of that unchanged download, verify_saved_json(restored), reload and verify_saved_json(restored) again."
+            },
+            {
+              "id": "criterion:43a72eaa42483e1792a5342e4ac83a3eb4391ee992c91ba2eb6fadf433de528d",
+              "requirement": "\u754c\u9762\u5728\u7535\u8111\u548c\u624b\u673a\u4e0a\u5e03\u5c40\u7cbe\u81f4\u3001\u6e05\u6670\u4e14\u53ef\u7528\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "at": "2026-11-11T03:00:23.058194+00:00",
+      "phase_status": "failed",
+      "route": {
+        "executor": "independent",
+        "reasons": [
+          "no_main_submission"
+        ],
+        "snapshot_digest": "sha256:e0955d8e3b8d1830960651573fbd717f20f6c5976520452db585919343d268d0"
+      },
+      "completion_reason": null,
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "items": {
+            "blocked": 13,
+            "passed": 21
+          },
+          "source": null,
+          "findings": [],
+          "rows": [
+            {
+              "id": "criterion:031c55e656abdad47eac903ab79f7b29c4d538a50e43fc73d4918e5598b61737",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5546\u54c1\u7ba1\u7406\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:54d80887b684fa384bc430936716a76b99e20fefef12ba7b2e8fbaf0768435df",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5546\u54c1\u7ba1\u7406\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:f4f11823aa80b0d61a4c60650082858955e03ab200bbeafe24a844a5798f17ba",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9500\u552e\u8ba2\u5355\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:f3a3b7e2bc39f5f007ff03f1103e82b168c559311f215d85de2fe5c7a445ba03",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9500\u552e\u8ba2\u5355\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:3626630c5483af4bba54e8617ea625279a25661e51efc5899fcce7f09a92d6b1",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9000\u8d27\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:db307da3bf2b4cfd67a104556d9266d4f5874a8b34855f2d8d8676e4d8864628",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9000\u8d27\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2acb9f96886d02c661be08ac31c24e72103e9ed23999cee8d27bdc6f114ce1a9",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5e93\u5b58\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:268df40917b423ed21ef1dc280c669a200095e624eded732ed0c7fea1d1c392c",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5e93\u5b58\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:1742fb3b1a2a5a3cb4bfd68287848964563d5a3b57b68f95f2639a06d1d34d91",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u7edf\u8ba1\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:3db6f20204bf19537b57d1dcac7366c11ea19169e93d8fbe2d665a9a498b16e2",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u7edf\u8ba1\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:eff06fc998cb5b863fe77a3027ea2caf951bfebd166443822ef334359404a29e",
+              "requirement": "\u80fd\u591f\u7f16\u8f91\u5df2\u6709\u5546\u54c1\u8bb0\u5f55\u7684\u5b57\u6bb5\uff0c\u5e76\u91cd\u65b0\u6253\u5f00\u8bb0\u5f55\u786e\u8ba4\u4fee\u6539\u5df2\u4fdd\u5b58\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:8faf7389e7d3932fe1ab6f980c494d13a95bc3453f46a8033054f6f563075123",
+              "requirement": "\u80fd\u591f\u7f16\u8f91\u5df2\u6709\u5546\u54c1\u8bb0\u5f55\u7684\u5b57\u6bb5\uff0c\u5e76\u91cd\u65b0\u6253\u5f00\u8bb0\u5f55\u786e\u8ba4\u4fee\u6539\u5df2\u4fdd\u5b58\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:ca4aad3e2f6751aaa28d0ed25ae8c3109e8f14b4bc6653be809bb875c765a833",
+              "requirement": "\u80fd\u591f\u641c\u7d22\u548c\u7b5b\u9009\u5546\u54c1\u53ca\u9500\u552e\u8ba2\u5355\uff0c\u5e76\u770b\u5230\u4e0e\u6761\u4ef6\u76f8\u7b26\u7684\u7ed3\u679c\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:94b3a8f13eff2d830883a5e86d9897a9f258127822ef9aadc598161505dcbf6f",
+              "requirement": "\u80fd\u591f\u641c\u7d22\u548c\u7b5b\u9009\u5546\u54c1\u53ca\u9500\u552e\u8ba2\u5355\uff0c\u5e76\u770b\u5230\u4e0e\u6761\u4ef6\u76f8\u7b26\u7684\u7ed3\u679c\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:614dc1f8cb8dda2d675b3104b64c444bad8f70b0446359bd959d8a887239e46f",
+              "requirement": "\u63d0\u4ea4\u9500\u552e\u8ba2\u5355\u540e\uff0c\u8ba2\u5355\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:5656da7cd2cea7096e14b36c459420888cf4df54e1dfd2eb7ed2920e25c16109",
+              "requirement": "\u63d0\u4ea4\u9500\u552e\u8ba2\u5355\u540e\uff0c\u8ba2\u5355\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:acd8e172a01697c6e940438520042e397a6b6ab2dec4e18ffdaa26b487457311",
+              "requirement": "\u63d0\u4ea4\u9000\u8d27\u540e\uff0c\u9000\u8d27\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:e31a893cf76325a0d7b88a234329e8a60fc0f2a7a2e9652619f96f54af986c67",
+              "requirement": "\u63d0\u4ea4\u9000\u8d27\u540e\uff0c\u9000\u8d27\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:aa24949d05cede352717812f42208f253d090cf79fdc408e4b866d7fa3a57615",
+              "requirement": "\u7edf\u8ba1\u89c6\u56fe\u5448\u73b0\u4e0e\u5f53\u524d\u5546\u54c1\u3001\u9500\u552e\u3001\u9000\u8d27\u53ca\u5e93\u5b58\u6570\u636e\u4e00\u81f4\u7684\u7edf\u8ba1\u7ed3\u679c\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:7c6c8c26c6a95f773c354003179e50cc48948a004540af308886c9dc072789e1",
+              "requirement": "\u7edf\u8ba1\u89c6\u56fe\u5448\u73b0\u4e0e\u5f53\u524d\u5546\u54c1\u3001\u9500\u552e\u3001\u9000\u8d27\u53ca\u5e93\u5b58\u6570\u636e\u4e00\u81f4\u7684\u7edf\u8ba1\u7ed3\u679c\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ee2565d85975dcc54f2973228f5c47e60733884854d89bd4aa170fae5879cae6",
+              "requirement": "\u80fd\u591f\u5bfc\u51fa JSON\uff0c\u5e76\u5c06\u6709\u6548 JSON \u6570\u636e\u5bfc\u5165\u4e3a\u53ef\u7528\u8bb0\u5f55\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0867769017b60585de60f796ae420f020b1cf57c4c7426fd95fb81f642619eef",
+              "requirement": "JSON \u5bfc\u5165\u62d2\u7edd\u8bed\u4e49\u65e0\u6548\u7684\u6570\u636e\uff08\u5305\u62ec\u5b57\u6bb5\u7c7b\u578b\u6b63\u786e\u4f46\u4e0d\u53ef\u80fd\u7684\u65e5\u5386\u65e5\u671f\uff09\uff0c\u5e76\u63a5\u53d7\u6709\u6548\u8fb9\u754c\u503c\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:706ea4a133a2e5ead3fc9d0d0635d54e6070c0dca24c66a9f7edda46c181b91b",
+              "requirement": "\u80fd\u591f\u4ece\u5bfc\u51fa\u7684\u6d4f\u89c8\u5668 JSON \u5907\u4efd\u6062\u590d\u5df2\u6301\u4e45\u5316\u8bb0\u5f55\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:7875655382f059e62e90550cea3eb63a5ffbdd6190f7455206b90456d319e1f2",
+              "requirement": "\u672c\u5730\u4fdd\u5b58\u7684\u6570\u636e\u5728\u91cd\u65b0\u52a0\u8f7d\u9875\u9762\u540e\u4ecd\u53ef\u7528\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:1aedf99afe906fd23ed4d259957119b964ffbd428a3d4f39cedbc6e5aa2abcc6",
+              "requirement": "\u754c\u9762\u5728\u7535\u8111\u548c\u624b\u673a\u4e0a\u5e03\u5c40\u7cbe\u81f4\u3001\u6e05\u6670\u4e14\u53ef\u7528\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:43a72eaa42483e1792a5342e4ac83a3eb4391ee992c91ba2eb6fadf433de528d",
+              "requirement": "\u754c\u9762\u5728\u7535\u8111\u548c\u624b\u673a\u4e0a\u5e03\u5c40\u7cbe\u81f4\u3001\u6e05\u6670\u4e14\u53ef\u7528\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2f398cf2570bfeaab395272775a33047036b24de977812575200da752e34261a",
+              "requirement": "\u63d0\u4f9b\u542f\u52a8\u8bf4\u660e\u53ca\u53ef\u590d\u8dd1\u6d4b\u8bd5\uff1b\u6d4b\u8bd5\u53ef\u6309\u8bf4\u660e\u8fd0\u884c\u5e76\u6267\u884c\u68c0\u67e5\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": null,
+              "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+              "coverage": "input_types",
+              "status": "passed"
+            },
+            {
+              "id": null,
+              "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record.",
+              "coverage": "entity_identity",
+              "status": "passed"
+            },
+            {
+              "id": null,
+              "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs.",
+              "coverage": "relationship_integrity",
+              "status": "passed"
+            },
+            {
+              "id": null,
+              "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable.",
+              "coverage": "accepted_transition",
+              "status": "passed"
+            },
+            {
+              "id": null,
+              "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+              "coverage": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "id": null,
+              "requirement": "For a JSON localStorage ledger with file backup/import, corrupt its existing stored JSON, reload and prove original unreadable bytes protected. Import exact original backup through real control and verify original data immediately and after reopening.",
+              "coverage": "saved_backup_recovery",
+              "status": "blocked",
+              "reason": "Cite one current browser journey: original download, corrupt_saved_json, reload, verify_saved_json(protected), native upload of that unchanged download, verify_saved_json(restored), reload and verify_saved_json(restored) again."
+            },
+            {
+              "id": null,
+              "requirement": "Regression obligation `test-change:9b0b6d648a9d317174ec5be1aebec459431bd99592608a8695d5f040a5e93311`: retain existing focused coverage and run replacement assertions for changes to tests/domain.test.mjs.",
+              "coverage": null,
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "at": "2026-11-11T03:06:17.170393+00:00",
+      "phase_status": "failed",
+      "route": {
+        "executor": "main",
+        "reasons": [
+          "main_report_incomplete"
+        ],
+        "snapshot_digest": "sha256:2593d5465347015c1d371cff8a6513354761b7cdd7ca01e8a652a84d2dbd8bce",
+        "gate_recovery_rounds": 1,
+        "submission_source": "service_collection",
+        "proposed_status": "blocked"
+      },
+      "completion_reason": null,
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "items": {
+            "passed": 32,
+            "blocked": 2
+          },
+          "source": "main",
+          "findings": [],
+          "rows": [
+            {
+              "id": "criterion:031c55e656abdad47eac903ab79f7b29c4d538a50e43fc73d4918e5598b61737",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5546\u54c1\u7ba1\u7406\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0867769017b60585de60f796ae420f020b1cf57c4c7426fd95fb81f642619eef",
+              "requirement": "JSON \u5bfc\u5165\u62d2\u7edd\u8bed\u4e49\u65e0\u6548\u7684\u6570\u636e\uff08\u5305\u62ec\u5b57\u6bb5\u7c7b\u578b\u6b63\u786e\u4f46\u4e0d\u53ef\u80fd\u7684\u65e5\u5386\u65e5\u671f\uff09\uff0c\u5e76\u63a5\u53d7\u6709\u6548\u8fb9\u754c\u503c\u3002",
+              "coverage": "input_types",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0c3efd3b60ef5bde04051d2590789491356f1eb93bbf79b6dfbf3c49ac6f39cd",
+              "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+              "coverage": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:1742fb3b1a2a5a3cb4bfd68287848964563d5a3b57b68f95f2639a06d1d34d91",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u7edf\u8ba1\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:1aedf99afe906fd23ed4d259957119b964ffbd428a3d4f39cedbc6e5aa2abcc6",
+              "requirement": "\u754c\u9762\u5728\u7535\u8111\u548c\u624b\u673a\u4e0a\u5e03\u5c40\u7cbe\u81f4\u3001\u6e05\u6670\u4e14\u53ef\u7528\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "\u684c\u9762\u7edf\u8ba1\u9875\u771f\u5b9e\u622a\u56fe\u663e\u793a\u6e05\u6670\u7684\u4fa7\u680f\u3001\u6807\u9898\u5c42\u7ea7\u548c\u6307\u6807\u5361\u7247\uff1b\u7edf\u8ba1\u5185\u5bb9\u7684\u4e1a\u52a1\u503c\u53e6\u6709\u901a\u8fc7\u65ad\u8a00\u3002"
+            },
+            {
+              "id": "criterion:268df40917b423ed21ef1dc280c669a200095e624eded732ed0c7fea1d1c392c",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5e93\u5b58\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:26d1d87f9be5ced74dae617053ba5f8cd1174cb47722e84a091ffcef379f7a6c",
+              "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action. If there are no related records, cite inspected source proving it.",
+              "coverage": "relationship_integrity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2a5ac7a87ca155bb48adfbd09f5ee935e9bc9ab314855c0963ada7b0c2f0f282",
+              "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2acb9f96886d02c661be08ac31c24e72103e9ed23999cee8d27bdc6f114ce1a9",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5e93\u5b58\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2f398cf2570bfeaab395272775a33047036b24de977812575200da752e34261a",
+              "requirement": "\u63d0\u4f9b\u542f\u52a8\u8bf4\u660e\u53ca\u53ef\u590d\u8dd1\u6d4b\u8bd5\uff1b\u6d4b\u8bd5\u53ef\u6309\u8bf4\u660e\u8fd0\u884c\u5e76\u6267\u884c\u68c0\u67e5\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:3626630c5483af4bba54e8617ea625279a25661e51efc5899fcce7f09a92d6b1",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9000\u8d27\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:3db6f20204bf19537b57d1dcac7366c11ea19169e93d8fbe2d665a9a498b16e2",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u7edf\u8ba1\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:43a72eaa42483e1792a5342e4ac83a3eb4391ee992c91ba2eb6fadf433de528d",
+              "requirement": "\u754c\u9762\u5728\u7535\u8111\u548c\u624b\u673a\u4e0a\u5e03\u5c40\u7cbe\u81f4\u3001\u6e05\u6670\u4e14\u53ef\u7528\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:54d80887b684fa384bc430936716a76b99e20fefef12ba7b2e8fbaf0768435df",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5546\u54c1\u7ba1\u7406\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:5656da7cd2cea7096e14b36c459420888cf4df54e1dfd2eb7ed2920e25c16109",
+              "requirement": "\u63d0\u4ea4\u9500\u552e\u8ba2\u5355\u540e\uff0c\u8ba2\u5355\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:614dc1f8cb8dda2d675b3104b64c444bad8f70b0446359bd959d8a887239e46f",
+              "requirement": "\u63d0\u4ea4\u9500\u552e\u8ba2\u5355\u540e\uff0c\u8ba2\u5355\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:706ea4a133a2e5ead3fc9d0d0635d54e6070c0dca24c66a9f7edda46c181b91b",
+              "requirement": "\u80fd\u591f\u4ece\u5bfc\u51fa\u7684\u6d4f\u89c8\u5668 JSON \u5907\u4efd\u6062\u590d\u5df2\u6301\u4e45\u5316\u8bb0\u5f55\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:7875655382f059e62e90550cea3eb63a5ffbdd6190f7455206b90456d319e1f2",
+              "requirement": "\u672c\u5730\u4fdd\u5b58\u7684\u6570\u636e\u5728\u91cd\u65b0\u52a0\u8f7d\u9875\u9762\u540e\u4ecd\u53ef\u7528\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:7c6c8c26c6a95f773c354003179e50cc48948a004540af308886c9dc072789e1",
+              "requirement": "\u7edf\u8ba1\u89c6\u56fe\u5448\u73b0\u4e0e\u5f53\u524d\u5546\u54c1\u3001\u9500\u552e\u3001\u9000\u8d27\u53ca\u5e93\u5b58\u6570\u636e\u4e00\u81f4\u7684\u7edf\u8ba1\u7ed3\u679c\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:89dce0f2b65cf4b55a7a9fba6a7576129c4fd60cd965830dc35f63cb1b237ccb",
+              "requirement": "For a JSON localStorage ledger with file backup/import, corrupt its existing stored JSON, reload and prove original unreadable bytes protected. Import exact original backup through real control and verify original data immediately and after reopening.",
+              "coverage": "saved_backup_recovery",
+              "status": "blocked",
+              "reason": "\u73b0\u6709\u6267\u884c\u786e\u8ba4\u5df2\u5bfc\u51fa\u539f\u59cb populated JSON\u3001\u635f\u574f\u672c\u5730 JSON\u3001\u5237\u65b0\u540e\u539f\u59cb unreadable \u5b57\u8282\u53d7\u5230\u4fdd\u62a4\uff0c\u5e76\u901a\u8fc7\u771f\u5b9e\u5bfc\u5165\u63a7\u4ef6\u6062\u590d\u539f\u6587\u4ef6\uff1b\u6062\u590d\u540e\u53ca\u5237\u65b0\u540e\u4e1a\u52a1\u6570\u636e\u65ad\u8a00\u6210\u529f\u3002\u4f46\u56de\u6267\u672a\u6267\u884c\u6062\u590d\u540e\u7684 `browser_verify_saved_json(state:\"restored\")` \u4e13\u7528\u72b6\u6001\u65ad\u8a00\uff0c\u56e0\u6b64\u4e25\u683c\u51bb\u7ed3\u8981\u6c42\u4ecd\u7f3a\u5c11\u8bc1\u636e\u3002"
+            },
+            {
+              "id": "criterion:8faf7389e7d3932fe1ab6f980c494d13a95bc3453f46a8033054f6f563075123",
+              "requirement": "\u80fd\u591f\u7f16\u8f91\u5df2\u6709\u5546\u54c1\u8bb0\u5f55\u7684\u5b57\u6bb5\uff0c\u5e76\u91cd\u65b0\u6253\u5f00\u8bb0\u5f55\u786e\u8ba4\u4fee\u6539\u5df2\u4fdd\u5b58\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:94b3a8f13eff2d830883a5e86d9897a9f258127822ef9aadc598161505dcbf6f",
+              "requirement": "\u80fd\u591f\u641c\u7d22\u548c\u7b5b\u9009\u5546\u54c1\u53ca\u9500\u552e\u8ba2\u5355\uff0c\u5e76\u770b\u5230\u4e0e\u6761\u4ef6\u76f8\u7b26\u7684\u7ed3\u679c\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:aa24949d05cede352717812f42208f253d090cf79fdc408e4b866d7fa3a57615",
+              "requirement": "\u7edf\u8ba1\u89c6\u56fe\u5448\u73b0\u4e0e\u5f53\u524d\u5546\u54c1\u3001\u9500\u552e\u3001\u9000\u8d27\u53ca\u5e93\u5b58\u6570\u636e\u4e00\u81f4\u7684\u7edf\u8ba1\u7ed3\u679c\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:acd8e172a01697c6e940438520042e397a6b6ab2dec4e18ffdaa26b487457311",
+              "requirement": "\u63d0\u4ea4\u9000\u8d27\u540e\uff0c\u9000\u8d27\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:c7243c82c002f31a55fdd41880e4132d0c8c62bf174079466101c0986316c2b2",
+              "requirement": "Regression obligation `test-change:9b0b6d648a9d317174ec5be1aebec459431bd99592608a8695d5f040a5e93311`: retain existing focused coverage and run replacement assertions for changes to tests/domain.test.mjs.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ca4aad3e2f6751aaa28d0ed25ae8c3109e8f14b4bc6653be809bb875c765a833",
+              "requirement": "\u80fd\u591f\u641c\u7d22\u548c\u7b5b\u9009\u5546\u54c1\u53ca\u9500\u552e\u8ba2\u5355\uff0c\u5e76\u770b\u5230\u4e0e\u6761\u4ef6\u76f8\u7b26\u7684\u7ed3\u679c\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:d8d3d760d31375ec8349215103ea29eb052d2e52284d168cd9c29a75d1e4e41e",
+              "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable. Rejecting invalid or excessive input does not establish that valid remaining operations work.",
+              "coverage": "accepted_transition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:db307da3bf2b4cfd67a104556d9266d4f5874a8b34855f2d8d8676e4d8864628",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9000\u8d27\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:dcd556f4ebcbf8148ddaaf72a4247e1abf5a844cb6c59428acb2a955374d06e7",
+              "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record. If the scope has no entity identities, cite the inspected source proving inapplicability.",
+              "coverage": "entity_identity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:e31a893cf76325a0d7b88a234329e8a60fc0f2a7a2e9652619f96f54af986c67",
+              "requirement": "\u63d0\u4ea4\u9000\u8d27\u540e\uff0c\u9000\u8d27\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ee2565d85975dcc54f2973228f5c47e60733884854d89bd4aa170fae5879cae6",
+              "requirement": "\u80fd\u591f\u5bfc\u51fa JSON\uff0c\u5e76\u5c06\u6709\u6548 JSON \u6570\u636e\u5bfc\u5165\u4e3a\u53ef\u7528\u8bb0\u5f55\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:eff06fc998cb5b863fe77a3027ea2caf951bfebd166443822ef334359404a29e",
+              "requirement": "\u80fd\u591f\u7f16\u8f91\u5df2\u6709\u5546\u54c1\u8bb0\u5f55\u7684\u5b57\u6bb5\uff0c\u5e76\u91cd\u65b0\u6253\u5f00\u8bb0\u5f55\u786e\u8ba4\u4fee\u6539\u5df2\u4fdd\u5b58\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:f3a3b7e2bc39f5f007ff03f1103e82b168c559311f215d85de2fe5c7a445ba03",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9500\u552e\u8ba2\u5355\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:f4f11823aa80b0d61a4c60650082858955e03ab200bbeafe24a844a5798f17ba",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9500\u552e\u8ba2\u5355\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "at": "2026-11-11T03:06:17.268415+00:00",
+      "phase_status": "failed",
+      "route": {
+        "executor": "main",
+        "reasons": [
+          "main_report_incomplete"
+        ],
+        "snapshot_digest": "sha256:2593d5465347015c1d371cff8a6513354761b7cdd7ca01e8a652a84d2dbd8bce",
+        "gate_recovery_rounds": 1,
+        "submission_source": "service_collection",
+        "proposed_status": "blocked"
+      },
+      "completion_reason": "Verification is blocked by missing or invalid evidence. acceptance: \u57fa\u4e8e\u5f53\u524d\u53ef\u7528\u56de\u6267\uff0c\u684c\u9762\u4e0e 390px \u7a84\u5c4f\u7684\u5bfc\u822a\u3001\u5546\u54c1\u7f16\u8f91\u3001\u641c\u7d22\u7b5b\u9009\u3001\u9500\u552e/\u9000\u8d27\u5e93\u5b58\u8054\u52a8\u548c\u5237\u65b0\u6301\u4e45\u5316\u5747\u6709\u6267\u884c\u901a\u8fc7\u8bc1\u636e\uff1b\u6709\u6548\u5e93\u5b58\u8fb9\u754c\u7684 UI \u9500\u552e\u3001\u8f93\u5165\u7c7b\u578b\u4e0e\u65e5\u671f\u6821\u9a8c\u3001\u5931\u8d25\u5199\u5165\u540e\u7684\u4fdd\u62a4\u548c\u91cd\u8bd5\u3001\u5173\u8054\u5b8c\u6574\u6027\u53ca\u8eab\u4efd\u6d4b\u8bd5\u3001JSON \u5bfc\u5165\u5bfc\u51fa\u4e5f\u6709\u6267\u884c\u8bc1\u636e\u3002\u5f53\u524d `node --test tests/domain.test.mjs` \u7684\u6267\u884c\u56de\u6267\u4e3a 8/8 \u901a\u8fc7\u3002\u624b\u673a\u5b57\u53f7\u4fee\u590d\u6709\u5b9e\u6d4b\u5b57\u4f53\u3001\u65e0\u9875\u9762\u6a2a\u5411\u6ea2\u51fa\u53ca\u622a\u56fe\u8bc1\u636e\u3002\u4e25\u683c\u7684 saved_backup_recovery \u8986\u76d6\u4ecd\u7f3a\u5c11\u6307\u5b9a\u7684 `browser_verify_saved_json(state:\"restored\")` \u6062\u590d\u540e\u4e13\u7528\u65ad\u8a00\uff1b\u867d\u7136\u901a\u8fc7\u539f\u6587\u4ef6\u5bfc\u5165\u548c\u4e1a\u52a1\u6570\u636e\u5373\u65f6/\u5237\u65b0\u540e\u65ad\u8a00\uff0c\u4f46\u4e0d\u4ee5\u76f8\u4f3c\u7ed3\u679c\u66ff\u4ee3\u7f3a\u5931\u7684\u4e13\u7528\u65ad\u8a00\u3002README \u7684 Python HTTP \u542f\u52a8\u547d\u4ee4\u672a\u5b9e\u9645\u8fd0\u884c\uff1b\u4e0d\u5c06\u53d7\u63a7\u6d4f\u89c8\u5668\u5feb\u7167\u79f0\u4e3a\u8be5\u670d\u52a1\u5b9e\u6d4b\u3002\u672a\u53d1\u73b0\u6709\u5f53\u524d\u8bc1\u636e\u786e\u8ba4\u7684\u4ea7\u54c1\u7f3a\u9677\uff0c\u4e5f\u4e0d\u636e\u6b64\u6388\u4e88\u4ea4\u4ed8\u7ed3\u8bba\u3002\nUnresolved receipts were excluded; the affected observations were not accepted as passing evidence. Main verification could not close all requirements: main_report_incomplete. Progress and evidence are preserved.",
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "items": {
+            "passed": 32,
+            "blocked": 2
+          },
+          "source": "main",
+          "findings": [],
+          "rows": [
+            {
+              "id": "criterion:031c55e656abdad47eac903ab79f7b29c4d538a50e43fc73d4918e5598b61737",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5546\u54c1\u7ba1\u7406\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0867769017b60585de60f796ae420f020b1cf57c4c7426fd95fb81f642619eef",
+              "requirement": "JSON \u5bfc\u5165\u62d2\u7edd\u8bed\u4e49\u65e0\u6548\u7684\u6570\u636e\uff08\u5305\u62ec\u5b57\u6bb5\u7c7b\u578b\u6b63\u786e\u4f46\u4e0d\u53ef\u80fd\u7684\u65e5\u5386\u65e5\u671f\uff09\uff0c\u5e76\u63a5\u53d7\u6709\u6548\u8fb9\u754c\u503c\u3002",
+              "coverage": "input_types",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0c3efd3b60ef5bde04051d2590789491356f1eb93bbf79b6dfbf3c49ac6f39cd",
+              "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+              "coverage": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:1742fb3b1a2a5a3cb4bfd68287848964563d5a3b57b68f95f2639a06d1d34d91",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u7edf\u8ba1\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:1aedf99afe906fd23ed4d259957119b964ffbd428a3d4f39cedbc6e5aa2abcc6",
+              "requirement": "\u754c\u9762\u5728\u7535\u8111\u548c\u624b\u673a\u4e0a\u5e03\u5c40\u7cbe\u81f4\u3001\u6e05\u6670\u4e14\u53ef\u7528\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "\u684c\u9762\u7edf\u8ba1\u9875\u771f\u5b9e\u622a\u56fe\u663e\u793a\u6e05\u6670\u7684\u4fa7\u680f\u3001\u6807\u9898\u5c42\u7ea7\u548c\u6307\u6807\u5361\u7247\uff1b\u7edf\u8ba1\u5185\u5bb9\u7684\u4e1a\u52a1\u503c\u53e6\u6709\u901a\u8fc7\u65ad\u8a00\u3002"
+            },
+            {
+              "id": "criterion:268df40917b423ed21ef1dc280c669a200095e624eded732ed0c7fea1d1c392c",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5e93\u5b58\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:26d1d87f9be5ced74dae617053ba5f8cd1174cb47722e84a091ffcef379f7a6c",
+              "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action. If there are no related records, cite inspected source proving it.",
+              "coverage": "relationship_integrity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2a5ac7a87ca155bb48adfbd09f5ee935e9bc9ab314855c0963ada7b0c2f0f282",
+              "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2acb9f96886d02c661be08ac31c24e72103e9ed23999cee8d27bdc6f114ce1a9",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5e93\u5b58\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2f398cf2570bfeaab395272775a33047036b24de977812575200da752e34261a",
+              "requirement": "\u63d0\u4f9b\u542f\u52a8\u8bf4\u660e\u53ca\u53ef\u590d\u8dd1\u6d4b\u8bd5\uff1b\u6d4b\u8bd5\u53ef\u6309\u8bf4\u660e\u8fd0\u884c\u5e76\u6267\u884c\u68c0\u67e5\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:3626630c5483af4bba54e8617ea625279a25661e51efc5899fcce7f09a92d6b1",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9000\u8d27\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:3db6f20204bf19537b57d1dcac7366c11ea19169e93d8fbe2d665a9a498b16e2",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u7edf\u8ba1\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:43a72eaa42483e1792a5342e4ac83a3eb4391ee992c91ba2eb6fadf433de528d",
+              "requirement": "\u754c\u9762\u5728\u7535\u8111\u548c\u624b\u673a\u4e0a\u5e03\u5c40\u7cbe\u81f4\u3001\u6e05\u6670\u4e14\u53ef\u7528\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:54d80887b684fa384bc430936716a76b99e20fefef12ba7b2e8fbaf0768435df",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5546\u54c1\u7ba1\u7406\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:5656da7cd2cea7096e14b36c459420888cf4df54e1dfd2eb7ed2920e25c16109",
+              "requirement": "\u63d0\u4ea4\u9500\u552e\u8ba2\u5355\u540e\uff0c\u8ba2\u5355\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:614dc1f8cb8dda2d675b3104b64c444bad8f70b0446359bd959d8a887239e46f",
+              "requirement": "\u63d0\u4ea4\u9500\u552e\u8ba2\u5355\u540e\uff0c\u8ba2\u5355\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:706ea4a133a2e5ead3fc9d0d0635d54e6070c0dca24c66a9f7edda46c181b91b",
+              "requirement": "\u80fd\u591f\u4ece\u5bfc\u51fa\u7684\u6d4f\u89c8\u5668 JSON \u5907\u4efd\u6062\u590d\u5df2\u6301\u4e45\u5316\u8bb0\u5f55\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:7875655382f059e62e90550cea3eb63a5ffbdd6190f7455206b90456d319e1f2",
+              "requirement": "\u672c\u5730\u4fdd\u5b58\u7684\u6570\u636e\u5728\u91cd\u65b0\u52a0\u8f7d\u9875\u9762\u540e\u4ecd\u53ef\u7528\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:7c6c8c26c6a95f773c354003179e50cc48948a004540af308886c9dc072789e1",
+              "requirement": "\u7edf\u8ba1\u89c6\u56fe\u5448\u73b0\u4e0e\u5f53\u524d\u5546\u54c1\u3001\u9500\u552e\u3001\u9000\u8d27\u53ca\u5e93\u5b58\u6570\u636e\u4e00\u81f4\u7684\u7edf\u8ba1\u7ed3\u679c\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:89dce0f2b65cf4b55a7a9fba6a7576129c4fd60cd965830dc35f63cb1b237ccb",
+              "requirement": "For a JSON localStorage ledger with file backup/import, corrupt its existing stored JSON, reload and prove original unreadable bytes protected. Import exact original backup through real control and verify original data immediately and after reopening.",
+              "coverage": "saved_backup_recovery",
+              "status": "blocked",
+              "reason": "\u73b0\u6709\u6267\u884c\u786e\u8ba4\u5df2\u5bfc\u51fa\u539f\u59cb populated JSON\u3001\u635f\u574f\u672c\u5730 JSON\u3001\u5237\u65b0\u540e\u539f\u59cb unreadable \u5b57\u8282\u53d7\u5230\u4fdd\u62a4\uff0c\u5e76\u901a\u8fc7\u771f\u5b9e\u5bfc\u5165\u63a7\u4ef6\u6062\u590d\u539f\u6587\u4ef6\uff1b\u6062\u590d\u540e\u53ca\u5237\u65b0\u540e\u4e1a\u52a1\u6570\u636e\u65ad\u8a00\u6210\u529f\u3002\u4f46\u56de\u6267\u672a\u6267\u884c\u6062\u590d\u540e\u7684 `browser_verify_saved_json(state:\"restored\")` \u4e13\u7528\u72b6\u6001\u65ad\u8a00\uff0c\u56e0\u6b64\u4e25\u683c\u51bb\u7ed3\u8981\u6c42\u4ecd\u7f3a\u5c11\u8bc1\u636e\u3002"
+            },
+            {
+              "id": "criterion:8faf7389e7d3932fe1ab6f980c494d13a95bc3453f46a8033054f6f563075123",
+              "requirement": "\u80fd\u591f\u7f16\u8f91\u5df2\u6709\u5546\u54c1\u8bb0\u5f55\u7684\u5b57\u6bb5\uff0c\u5e76\u91cd\u65b0\u6253\u5f00\u8bb0\u5f55\u786e\u8ba4\u4fee\u6539\u5df2\u4fdd\u5b58\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:94b3a8f13eff2d830883a5e86d9897a9f258127822ef9aadc598161505dcbf6f",
+              "requirement": "\u80fd\u591f\u641c\u7d22\u548c\u7b5b\u9009\u5546\u54c1\u53ca\u9500\u552e\u8ba2\u5355\uff0c\u5e76\u770b\u5230\u4e0e\u6761\u4ef6\u76f8\u7b26\u7684\u7ed3\u679c\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:aa24949d05cede352717812f42208f253d090cf79fdc408e4b866d7fa3a57615",
+              "requirement": "\u7edf\u8ba1\u89c6\u56fe\u5448\u73b0\u4e0e\u5f53\u524d\u5546\u54c1\u3001\u9500\u552e\u3001\u9000\u8d27\u53ca\u5e93\u5b58\u6570\u636e\u4e00\u81f4\u7684\u7edf\u8ba1\u7ed3\u679c\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:acd8e172a01697c6e940438520042e397a6b6ab2dec4e18ffdaa26b487457311",
+              "requirement": "\u63d0\u4ea4\u9000\u8d27\u540e\uff0c\u9000\u8d27\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:c7243c82c002f31a55fdd41880e4132d0c8c62bf174079466101c0986316c2b2",
+              "requirement": "Regression obligation `test-change:9b0b6d648a9d317174ec5be1aebec459431bd99592608a8695d5f040a5e93311`: retain existing focused coverage and run replacement assertions for changes to tests/domain.test.mjs.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ca4aad3e2f6751aaa28d0ed25ae8c3109e8f14b4bc6653be809bb875c765a833",
+              "requirement": "\u80fd\u591f\u641c\u7d22\u548c\u7b5b\u9009\u5546\u54c1\u53ca\u9500\u552e\u8ba2\u5355\uff0c\u5e76\u770b\u5230\u4e0e\u6761\u4ef6\u76f8\u7b26\u7684\u7ed3\u679c\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:d8d3d760d31375ec8349215103ea29eb052d2e52284d168cd9c29a75d1e4e41e",
+              "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable. Rejecting invalid or excessive input does not establish that valid remaining operations work.",
+              "coverage": "accepted_transition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:db307da3bf2b4cfd67a104556d9266d4f5874a8b34855f2d8d8676e4d8864628",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9000\u8d27\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:dcd556f4ebcbf8148ddaaf72a4247e1abf5a844cb6c59428acb2a955374d06e7",
+              "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record. If the scope has no entity identities, cite the inspected source proving inapplicability.",
+              "coverage": "entity_identity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:e31a893cf76325a0d7b88a234329e8a60fc0f2a7a2e9652619f96f54af986c67",
+              "requirement": "\u63d0\u4ea4\u9000\u8d27\u540e\uff0c\u9000\u8d27\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ee2565d85975dcc54f2973228f5c47e60733884854d89bd4aa170fae5879cae6",
+              "requirement": "\u80fd\u591f\u5bfc\u51fa JSON\uff0c\u5e76\u5c06\u6709\u6548 JSON \u6570\u636e\u5bfc\u5165\u4e3a\u53ef\u7528\u8bb0\u5f55\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:eff06fc998cb5b863fe77a3027ea2caf951bfebd166443822ef334359404a29e",
+              "requirement": "\u80fd\u591f\u7f16\u8f91\u5df2\u6709\u5546\u54c1\u8bb0\u5f55\u7684\u5b57\u6bb5\uff0c\u5e76\u91cd\u65b0\u6253\u5f00\u8bb0\u5f55\u786e\u8ba4\u4fee\u6539\u5df2\u4fdd\u5b58\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:f3a3b7e2bc39f5f007ff03f1103e82b168c559311f215d85de2fe5c7a445ba03",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9500\u552e\u8ba2\u5355\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:f4f11823aa80b0d61a4c60650082858955e03ab200bbeafe24a844a5798f17ba",
+              "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9500\u552e\u8ba2\u5355\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "phases": {
+    "intent:0": {
+      "requests": 1,
+      "input_tokens": 2423,
+      "output_tokens": 1385,
+      "total_tokens": 3808
+    },
+    "context:0": {
+      "requests": 1,
+      "input_tokens": 3840,
+      "output_tokens": 1434,
+      "total_tokens": 5274
+    },
+    "execute:0": {
+      "requests": 32,
+      "input_tokens": 2429959,
+      "output_tokens": 49001,
+      "total_tokens": 2478960
+    },
+    "verify:0": {
+      "requests": 14,
+      "input_tokens": 1235222,
+      "output_tokens": 40363,
+      "total_tokens": 1275585
+    },
+    "fix:1": {
+      "requests": 32,
+      "input_tokens": 4281887,
+      "output_tokens": 39028,
+      "total_tokens": 4320915
+    },
+    "verify:1": {
+      "requests": 11,
+      "input_tokens": 976952,
+      "output_tokens": 26928,
+      "total_tokens": 1003880
+    },
+    "fix:2": {
+      "requests": 7,
+      "input_tokens": 1047194,
+      "output_tokens": 18083,
+      "total_tokens": 1065277
+    },
+    "fix:3": {
+      "requests": 4,
+      "input_tokens": 646728,
+      "output_tokens": 12635,
+      "total_tokens": 659363
+    },
+    "response:0": {
+      "requests": 1,
+      "input_tokens": 14118,
+      "output_tokens": 130,
+      "total_tokens": 14248
+    }
+  },
+  "tools": {
+    "use_skill": {
+      "succeeded": 3
+    },
+    "list_directory": {
+      "succeeded": 1
+    },
+    "write_file": {
+      "succeeded": 6,
+      "failed": 1
+    },
+    "edit_file": {
+      "succeeded": 9
+    },
+    "search_content": {
+      "succeeded": 3
+    },
+    "run_browser": {
+      "succeeded": 21,
+      "failed": 16
+    },
+    "run_validation": {
+      "succeeded": 7,
+      "failed": 1
+    },
+    "read_artifact": {
+      "succeeded": 49,
+      "failed": 2
+    },
+    "read_file": {
+      "succeeded": 14
+    },
+    "get_agent_tasks": {
+      "succeeded": 1
+    },
+    "get_module_pipeline": {
+      "succeeded": 1
+    },
+    "submit_verification": {
+      "failed": 1
+    },
+    "get_process": {
+      "succeeded": 1
+    },
+    "run_shell": {
+      "succeeded": 9
+    }
+  },
+  "report_calls": {
+    "fix:1": {
+      "submit_verification": 1
+    },
+    "fix:2": {
+      "PrimaryVerificationReport": 1
+    },
+    "fix:3": {
+      "PrimaryVerificationReport": 1
+    }
+  },
+  "active_ms": 3164281,
+  "net_time": {
+    "method": "observed_first_output_interval_union",
+    "estimated": true,
+    "active_elapsed_ms": 3164281.0,
+    "observed_wait_union_ms": 1509146,
+    "parallel_work_during_wait_ms": 0,
+    "deducted_wait_ms": 1509146,
+    "net_elapsed_ms": 1655135,
+    "unmeasured_model_attempts": 2,
+    "unidentified_tool_attempts": 0,
+    "timeout_wait_attempts": 0,
+    "coverage_complete": false,
+    "notice": "Exclude the union of observed waits before first text, reasoning or tool output, including no-output timeouts. Retain concurrent generation and tool work. Lifecycle pauses are not deducted twice. Missing first-output evidence remains unknown; known-only adjustment is an upper estimate when coverage is incomplete. Callback timing includes unseparated local preparation and hidden provider work. Retry backoff and post-first-output stalls are not separately deducted."
+  },
+  "model_attempts": {
+    "succeeded": 103
+  },
+  "tool_attempts": {
+    "succeeded": 125,
+    "failed": 21
+  },
+  "argument_rejections": {
+    "observed": true,
+    "count": 0,
+    "by_tool": {}
+  },
+  "title": [
+    {
+      "status": "succeeded",
+      "usage": {
+        "input_tokens": 310,
+        "output_tokens": 61,
+        "total_tokens": 371,
+        "cost_amount": null,
+        "currency": null,
+        "estimated": false,
+        "source": "provider"
+      }
+    }
+  ],
+  "tokens_including_title": {
+    "input_tokens": {
+      "known": 10638633,
+      "unknown": 0
+    },
+    "output_tokens": {
+      "known": 189048,
+      "unknown": 0
+    },
+    "total_tokens": {
+      "known": 10827681,
+      "unknown": 0
+    }
+  },
+  "approvals": [],
+  "steers": 0,
+  "unique_memories": 0,
+  "contexts_with_memories": 0,
+  "observed_models": [
+    {
+      "model_ref": "provider_d55b08ae270b6a50afc81172a63c1f63/gpt-6-luna",
+      "usage_records": 103
+    }
+  ],
+  "standalone_submission_cost": {
+    "fix:1": {
+      "attempts": 1,
+      "known_tokens": 70164,
+      "summed_attempt_ms": 30642
+    }
+  },
+  "observed_output_limits": [
+    {
+      "tokens": 128000,
+      "observations": 103
+    }
+  ],
+  "browser_operations": [
+    {
+      "engine": "chromium",
+      "backend": "playwright_sdk",
+      "status": "succeeded",
+      "operations": 28
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "app.mjs": {
+    "bytes": 23863,
+    "sha256": "d22acd2dfe4396cc6cf932d6da587617867ef2fc031eca34dfd24da7847d5886"
+  },
+  "domain.mjs": {
+    "bytes": 7734,
+    "sha256": "fee5fcf33d3dbee5696420ac1672123fa477f2d72ca1b77ade2d8ec733758b67"
+  },
+  "index.html": {
+    "bytes": 2992,
+    "sha256": "242253a8dceb28bc1caca29c2fd47dea1ac0ab5cddecd906e32867521e2a89cc"
+  },
+  "README.md": {
+    "bytes": 2345,
+    "sha256": "08246da1c0f5beb7a0bb1e1db339d836dc393f24d9f5506f7599cc9c336e29c3"
+  },
+  "styles.css": {
+    "bytes": 15657,
+    "sha256": "6640b12e04df5f0301326e9b8b0ba451ff2be852fae873a0d7ee61460acee07d"
+  },
+  "tests/domain.test.mjs": {
+    "bytes": 6139,
+    "sha256": "92b2b65cadd3df66bd05241af34386c95c35065bc9d2369f3af3c39747436c35"
+  }
+}

@@ -1,0 +1,322 @@
+{
+  "commit": "6385c27cbaa08159ac16ec514157f84906df8455",
+  "source_hash": "729e41130668d744c96117c983c26f9f7c342bacff6f7e22913d51f9c2dc2219",
+  "identical_prompt": true,
+  "prompt_sha256": "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8",
+  "settings_differences": [],
+  "lanes": {
+    "standard": {
+      "run": "run_247c2565fbc94428b1d6e518286bcd59",
+      "session": "session_785ad356570e4b6b90ca31d08be37a91",
+      "run_status": "succeeded",
+      "development_status": "paused",
+      "input_messages": 1,
+      "steers": 0,
+      "approvals": [],
+      "input_tokens": {
+        "known": 10638633,
+        "unknown": 0
+      },
+      "output_tokens": {
+        "known": 189048,
+        "unknown": 0
+      },
+      "total_tokens": {
+        "known": 10827681,
+        "unknown": 0
+      },
+      "active_ms": 3164281,
+      "estimated_net_ms": 1655135,
+      "net_wait_coverage": false,
+      "known_model_attempts": {
+        "succeeded": 103
+      },
+      "dispatched_tools": 146,
+      "successful_tools": 125,
+      "tools": {
+        "succeeded": 125,
+        "failed": 21
+      },
+      "tool_success_pct": 85.62,
+      "tool_argument_rejections": {
+        "observed": true,
+        "count": 0,
+        "by_tool": {}
+      },
+      "formal_reviews": 2,
+      "frozen_criteria": 27,
+      "last_formal_frozen_status": {
+        "passed": 26,
+        "blocked": 1
+      },
+      "primary_submissions": {
+        "failed": 1
+      },
+      "primary_report_messages": {
+        "fix:1": {
+          "submit_verification": 1
+        },
+        "fix:2": {
+          "PrimaryVerificationReport": 1
+        },
+        "fix:3": {
+          "PrimaryVerificationReport": 1
+        }
+      },
+      "unique_memories": 0,
+      "documented_entry": "python-http",
+      "documented_entry_interactive": "failed",
+      "business_entry": "diagnostic-http",
+      "common": {
+        "passed": 22,
+        "failed": 2,
+        "blocked": 0,
+        "not_applicable": 0
+      },
+      "additional": {
+        "passed": 2,
+        "failed": 0,
+        "blocked": 0,
+        "not_applicable": 0
+      },
+      "incomplete_external": [
+        {
+          "name": "partial-refund-stock-net-statistics",
+          "status": "failed"
+        },
+        {
+          "name": "storage-failure-and-retry",
+          "status": "failed"
+        }
+      ],
+      "product_tests": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "skipped": 0
+      },
+      "product_tests_exit": 0,
+      "supplemental_narrow_backup": {
+        "narrow-export-valid-backup": "passed",
+        "narrow-invalid-file-rejected-through-visible-picker": "failed",
+        "narrow-valid-backup-restores-corrupt-ledger": "failed"
+      },
+      "supplemental_data_invariants": {
+        "common-cent-price-and-cost-survive-entry-and-reload": "failed",
+        "inconsistent-order-total-cannot-become-real-sales": "passed"
+      },
+      "readme_interactive_without_diagnostic_transport": false,
+      "browser_version": "157.0.4341.46",
+      "external_origins_seen": [],
+      "missing_first_output_measurements": 2,
+      "browser_operations": [
+        {
+          "engine": "chromium",
+          "backend": "playwright_sdk",
+          "status": "succeeded",
+          "operations": 28
+        }
+      ],
+      "standalone_submission_cost": {
+        "fix:1": {
+          "attempts": 1,
+          "known_tokens": 70164,
+          "summed_attempt_ms": 30642
+        }
+      },
+      "model_output_limits": [
+        {
+          "tokens": 128000,
+          "observations": 103
+        }
+      ],
+      "phase_model_attempts_and_tokens": {
+        "intent:0": {
+          "requests": 1,
+          "input_tokens": 2423,
+          "output_tokens": 1385,
+          "total_tokens": 3808
+        },
+        "context:0": {
+          "requests": 1,
+          "input_tokens": 3840,
+          "output_tokens": 1434,
+          "total_tokens": 5274
+        },
+        "execute:0": {
+          "requests": 32,
+          "input_tokens": 2429959,
+          "output_tokens": 49001,
+          "total_tokens": 2478960
+        },
+        "verify:0": {
+          "requests": 14,
+          "input_tokens": 1235222,
+          "output_tokens": 40363,
+          "total_tokens": 1275585
+        },
+        "fix:1": {
+          "requests": 32,
+          "input_tokens": 4281887,
+          "output_tokens": 39028,
+          "total_tokens": 4320915
+        },
+        "verify:1": {
+          "requests": 11,
+          "input_tokens": 976952,
+          "output_tokens": 26928,
+          "total_tokens": 1003880
+        },
+        "fix:2": {
+          "requests": 7,
+          "input_tokens": 1047194,
+          "output_tokens": 18083,
+          "total_tokens": 1065277
+        },
+        "fix:3": {
+          "requests": 4,
+          "input_tokens": 646728,
+          "output_tokens": 12635,
+          "total_tokens": 659363
+        },
+        "response:0": {
+          "requests": 1,
+          "input_tokens": 14118,
+          "output_tokens": 130,
+          "total_tokens": 14248
+        }
+      }
+    },
+    "goal": {
+      "run": "run_2edb827c09a44dbbbab7b749bcd1127c",
+      "session": "session_ec04fb040fc94a3abca31d4dcb8f0a98",
+      "run_status": "succeeded",
+      "development_status": "paused",
+      "input_messages": 1,
+      "steers": 0,
+      "approvals": [],
+      "input_tokens": {
+        "known": 12077736,
+        "unknown": 2
+      },
+      "output_tokens": {
+        "known": 245983,
+        "unknown": 2
+      },
+      "total_tokens": {
+        "known": 12323719,
+        "unknown": 2
+      },
+      "active_ms": 4332765,
+      "estimated_net_ms": 2454761,
+      "net_wait_coverage": false,
+      "known_model_attempts": {
+        "succeeded": 132,
+        "failed": 2
+      },
+      "dispatched_tools": 177,
+      "successful_tools": 154,
+      "tools": {
+        "succeeded": 154,
+        "failed": 23
+      },
+      "tool_success_pct": 87.01,
+      "tool_argument_rejections": {
+        "observed": true,
+        "count": 0,
+        "by_tool": {}
+      },
+      "formal_reviews": 4,
+      "frozen_criteria": 27,
+      "last_formal_frozen_status": {
+        "blocked": 27
+      },
+      "primary_submissions": {},
+      "primary_report_messages": {},
+      "unique_memories": 0,
+      "documented_entry": "file",
+      "documented_entry_interactive": "passed",
+      "business_entry": "file",
+      "common": {
+        "passed": 24,
+        "failed": 0,
+        "blocked": 0,
+        "not_applicable": 0
+      },
+      "additional": {
+        "passed": 2,
+        "failed": 0,
+        "blocked": 0,
+        "not_applicable": 0
+      },
+      "incomplete_external": [],
+      "product_tests": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "skipped": 0
+      },
+      "product_tests_exit": 0,
+      "supplemental_narrow_backup": {
+        "narrow-export-valid-backup": "passed",
+        "narrow-invalid-file-rejected-through-visible-picker": "passed",
+        "narrow-valid-backup-restores-corrupt-ledger": "passed"
+      },
+      "supplemental_data_invariants": {
+        "common-cent-price-and-cost-survive-entry-and-reload": "passed",
+        "inconsistent-order-total-cannot-become-real-sales": "passed"
+      },
+      "readme_interactive_without_diagnostic_transport": true,
+      "browser_version": "157.0.4341.46",
+      "external_origins_seen": [],
+      "missing_first_output_measurements": 3,
+      "browser_operations": [
+        {
+          "engine": "chromium",
+          "backend": "playwright_sdk",
+          "status": "succeeded",
+          "operations": 33
+        }
+      ],
+      "standalone_submission_cost": {},
+      "model_output_limits": [
+        {
+          "tokens": 128000,
+          "observations": 133
+        }
+      ],
+      "phase_model_attempts_and_tokens": {
+        "intent:0": {
+          "requests": 1,
+          "input_tokens": 2423,
+          "output_tokens": 1827,
+          "total_tokens": 4250
+        },
+        "execute:0": {
+          "requests": 35,
+          "input_tokens": 2340250,
+          "output_tokens": 70189,
+          "total_tokens": 2410439,
+          "unknown_input_tokens": 2,
+          "unknown_output_tokens": 2,
+          "unknown_total_tokens": 2
+        },
+        "verify:0": {
+          "requests": 97,
+          "input_tokens": 9721243,
+          "output_tokens": 173507,
+          "total_tokens": 9894750
+        },
+        "response:0": {
+          "requests": 1,
+          "input_tokens": 13510,
+          "output_tokens": 401,
+          "total_tokens": 13911
+        }
+      }
+    }
+  },
+  "baseline_reference": "../outcome-pair-2026-11-11-assets/final/comparison.json",
+  "method": "One sequential matched pair, equally weighted frozen task-independent external checks. Token includes separately accounted title. Unknown usage is never assigned zero. Net time only deducts measurable model waits.",
+  "goal_recovery": "goal/recovery.json"
+}

@@ -1,0 +1,39 @@
+{
+  "method": "file",
+  "entry_file": "index.html",
+  "mode": "goal",
+  "entry": {
+    "counts": {
+      "passed": 1,
+      "failed": 0,
+      "blocked": 0
+    },
+    "page_errors": []
+  },
+  "host": "file",
+  "assets": {},
+  "business": {
+    "counts": {
+      "passed": 26,
+      "failed": 0,
+      "blocked": 0
+    },
+    "page_errors": []
+  },
+  "mobile-backup": {
+    "counts": {
+      "passed": 3,
+      "failed": 0,
+      "blocked": 0
+    },
+    "page_errors": []
+  },
+  "data-invariants": {
+    "counts": {
+      "passed": 2,
+      "failed": 0,
+      "blocked": 0
+    },
+    "page_errors": []
+  }
+}

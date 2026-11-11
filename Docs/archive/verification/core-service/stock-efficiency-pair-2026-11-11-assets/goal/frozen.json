@@ -1,0 +1,236 @@
+{
+  "source_hash": "729e41130668d744c96117c983c26f9f7c342bacff6f7e22913d51f9c2dc2219",
+  "code_commit": "6385c27cbaa08159ac16ec514157f84906df8455",
+  "workspace": "workspace_659482922b844ed69660936a32706efd",
+  "root": "C:\\Repos\\ZeekTest\\stock-efficiency-20261111\\c83m\\project",
+  "start": "2026-11-11T03:10:10.091493+00:00",
+  "run": "run_2edb827c09a44dbbbab7b749bcd1127c",
+  "session": "session_ec04fb040fc94a3abca31d4dcb8f0a98",
+  "development": "development_0695b87fe4de41a6b942f5f0003ab5fb",
+  "policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "goal",
+    "revision": 1
+  },
+  "prompt_sha256": "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8",
+  "user_messages": 1,
+  "settings": {
+    "model_ref": "provider_d55b08ae270b6a50afc81172a63c1f63/gpt-6-luna",
+    "profile": {
+      "context_window_tokens": 1050000,
+      "max_output_tokens": 128000,
+      "reasoning_effort": "medium",
+      "structured_output": false,
+      "vision": true,
+      "tool_calling": true
+    },
+    "protocol": "openai_responses",
+    "endpoint": "https://api.openai.com/v1",
+    "fallbacks": [],
+    "memory": {
+      "retrieval_enabled": true,
+      "automatic_extraction": false
+    },
+    "permission_level": "workspace_full",
+    "execution_mode": "trusted_local",
+    "tool_permissions_digest": "45288da0d7f4214f51b3f7c22b21242799a1faee0a08a1dad7be1aee7f5897b4",
+    "pipeline_digest": "ca42e84d7a4e48d9853b7f285b14fecb7688061c07c1c479d2319398d2ee57c3",
+    "limits_digest": "aed2922010f3f006f2ee64c4b5a42404bf4865a7a74b3962045eab23550301d7"
+  },
+  "intent_risks": [
+    "data_integrity",
+    "recovery"
+  ],
+  "frozen_before_expansion": 15,
+  "frozen_contracts": [
+    {
+      "id": "criterion:315dee13618829f0defe01898f735373978ceefc659d70591ab5227d2361cc70",
+      "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "navigation",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:6257fb671332ba5f2b83443b9890df846f2b02cff367fa3546675808c5687404",
+      "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "navigation",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:ebebb9163c04343cf90782eef80a2509f7388acaf70d4b82771965146da875e7",
+      "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "navigation",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:474d8d4002ede3c4d64a3928165fb4bb392c2cc0fabe8401aa6ad8a9a3cc513c",
+      "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "navigation",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:5e17c7331b5f43ff8efb373405925066fe45f7ddafcfb3a6e586cc067141b595",
+      "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "navigation",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:d5cc1863770e20cbbb6d768d006e9051910ca596fa860419d8eaead5a0ff2f83",
+      "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "navigation",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:de273cd7091058bce0bba657ce404ca3410ebbac142f76c735e1c66ae7c7ff9f",
+      "requirement": "From the app entry, reach statistics and inspect them. [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "navigation",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:bb5ad0f30e1ad144e36d5f64e509c68b592883a73bc65344bcc222c8e8469862",
+      "requirement": "From the app entry, reach statistics and inspect them. [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "navigation",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:8e976984fc14dfe702b2d13ed2263c9676f9ec92e728cafa9c453600362d3618",
+      "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "editing",
+      "viewport": "desktop",
+      "persistent": true
+    },
+    {
+      "id": "criterion:1b9ae442647b0b262595611f377224413ea9cf6a7202dd91ea4cc5c698e9ae7e",
+      "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "editing",
+      "viewport": "narrow",
+      "persistent": true
+    },
+    {
+      "id": "criterion:5bb2a92e97ff2f2c19b99f5875bb5653100b4b5ab910563a19ba47177ae6ba95",
+      "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "transaction",
+      "viewport": "desktop",
+      "persistent": true
+    },
+    {
+      "id": "criterion:9e8365c05837a14ac46063bedb15f2a234e308be52b1aceab33e29ccce5fe855",
+      "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "transaction",
+      "viewport": "narrow",
+      "persistent": true
+    },
+    {
+      "id": "criterion:629fdbc49d1de3a4efad4d9adc6eb97c0b42d1c0c93a522768fb4462d200e776",
+      "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "transaction",
+      "viewport": "desktop",
+      "persistent": true
+    },
+    {
+      "id": "criterion:0fbef7fea5730ab69374e5cca5bab7bbd9f113dabf9a0838a20cb0fd5322c529",
+      "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "transaction",
+      "viewport": "narrow",
+      "persistent": true
+    },
+    {
+      "id": "criterion:fc5de6f11c88a16f0bb27683e9906d2ea19dc118eea2e0ac89a78e9ab0f49545",
+      "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "behavior",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:4f049b3966c8a8e0b990d3593ea77d4b94ac8d6a96ed65f2bc18c154dae32223",
+      "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "behavior",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:6cb3a668fcc6036f0f4f3bba884f2092ce79c2f22e0562be804328ff40a035e6",
+      "requirement": "Export data as JSON and import JSON data through the app. [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "behavior",
+      "viewport": "desktop",
+      "persistent": true
+    },
+    {
+      "id": "criterion:178f91cb02c081a00a2f729bdc744dd1e5d8c8c0fcd9881f718f57435d5b825b",
+      "requirement": "Export data as JSON and import JSON data through the app. [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "behavior",
+      "viewport": "narrow",
+      "persistent": true
+    },
+    {
+      "id": "criterion:3d6a7ff505ebbc028b0e4d99a2d81790f4d6a2da51337b20fbb39f80ac255eaf",
+      "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "backup_restore",
+      "viewport": "desktop",
+      "persistent": true
+    },
+    {
+      "id": "criterion:a02327a705280bf338803632385a7643218ead7f59597d19d18497ab92ad651c",
+      "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "backup_restore",
+      "viewport": "narrow",
+      "persistent": true
+    },
+    {
+      "id": "criterion:05a0e799e0cf310c4e6d9406e619257a52f5c5337d51a884077456d409839e2c",
+      "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "data_semantics",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:e985f5779ca9047b00f4c52ca8e40b11ab63641763143e400bc907cfce7ecd3f",
+      "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "data_semantics",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:ea16c744c9eff9f1be52448aca7cf916154b63903064dcb168d3102b1e27083e",
+      "requirement": "Keep locally saved data available after reloading the app.",
+      "kind": "behavior",
+      "viewport": "any",
+      "persistent": true
+    },
+    {
+      "id": "criterion:8bc8ee2101e67d4e34d000a9b208aaf68d3b493aca437b83c33dd0e3f6ce3cba",
+      "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "appearance",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:5af0269946e99c8132f6199dced10828c06c79f98a06d63ffd7ca265464d0941",
+      "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "appearance",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:0dfe71e637bc13d9fa9913dd53a4dfcdf52c67a06efdbef353ee6076372650d1",
+      "requirement": "Provide inspected startup instructions.",
+      "kind": "documentation",
+      "viewport": "any",
+      "persistent": false
+    },
+    {
+      "id": "criterion:d9c8a9bdbba20f6d73637257027b29b4073dd5faa8c41663bd345507f6d56a52",
+      "requirement": "Provide rerunnable tests and execute the requested checks against existing code.",
+      "kind": "behavior",
+      "viewport": "any",
+      "persistent": false
+    }
+  ]
+}

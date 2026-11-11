@@ -1,0 +1,15 @@
+{
+  "command": [
+    "node",
+    "--test",
+    "tests/domain.test.mjs"
+  ],
+  "exit": 0,
+  "counts": {
+    "tests": 8,
+    "pass": 8,
+    "fail": 0,
+    "skipped": 0
+  },
+  "summary": "\u2714 validates imported records and preserves the valid zero/maximum boundaries (2.4948ms)\n\u2714 rejects coercible wrong types, impossible calendar dates, duplicate SKU, dangling references and excess returns (0.5718ms)\n\u2714 sales and returns preserve aggregate and referential semantics through export/import (0.2913ms)\n\u2714 commits persist across ledger reload and valid backup restore replaces the ledger (0.3855ms)\n\u2714 record identities are unique across product, order and return types; failed restore is atomic and updates keep identity (0.5744ms)\n\u2714 duplicate product references in one order are rejected atomically during backup restore (0.1681ms)\n\u2714 malformed saved bytes remain protected; rejected mutation and failed restore never replace them (0.2049ms)\n\u2714 storage write failure leaves both the last committed bytes and in-memory state unchanged (0.7208ms)\n\u2139 tests 8\n\u2139 suites 0\n\u2139 pass 8\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 62.5255\n\n"
+}

@@ -1,0 +1,52 @@
+{
+  "run": "run_2edb827c09a44dbbbab7b749bcd1127c",
+  "last_event_before_interruption": {
+    "utc": "2026-11-11T03:30:02.291011+00:00",
+    "type": "attempt.started"
+  },
+  "first_reconciliation_event": {
+    "utc": "2026-11-11T13:54:05.792989+00:00",
+    "type": "phase.change"
+  },
+  "no_events_ms": 37443502,
+  "lifecycle": [
+    {
+      "utc": "2026-11-11T03:10:11.497195+00:00",
+      "event": "run.status",
+      "status": "running",
+      "active_ms": null
+    },
+    {
+      "utc": "2026-11-11T13:54:05.800332+00:00",
+      "event": "run.status",
+      "status": "recovery_required",
+      "active_ms": null
+    },
+    {
+      "utc": "2026-11-11T13:54:07.722539+00:00",
+      "event": "checkpoint.confirmed",
+      "status": null,
+      "active_ms": null
+    },
+    {
+      "utc": "2026-11-11T13:54:07.750294+00:00",
+      "event": "run.status",
+      "status": "paused",
+      "active_ms": null
+    },
+    {
+      "utc": "2026-11-11T13:55:56.180021+00:00",
+      "event": "run.status",
+      "status": "running",
+      "active_ms": null
+    },
+    {
+      "utc": "2026-11-11T14:48:22.050224+00:00",
+      "event": "run.finished",
+      "status": "succeeded",
+      "active_ms": null
+    }
+  ],
+  "measured_monotonic_active_ms": 4332765,
+  "note": "Original run and prompt were resumed through the client's checked checkpoint action. The service persists monotonic active elapsed time within each worker clock epoch. The long absence of events is documented separately, never added to active time. The exact instant the worker stopped within the gap is unknown."
+}

@@ -1,0 +1,29 @@
+{
+  "mode": "goal",
+  "entry": "file",
+  "stage": "entry",
+  "engine": "Chromium",
+  "browser_version": "157.0.4341.46",
+  "checks": [
+    {
+      "name": "documented-entry-interactive",
+      "status": "passed",
+      "details": {
+        "fields": [
+          "product-code",
+          "product-name",
+          "product-category",
+          "product-icon",
+          "product-price",
+          "product-cost",
+          "product-stock",
+          "product-unit"
+        ]
+      }
+    }
+  ],
+  "external_requests": [],
+  "page_errors": [],
+  "dialogs": [],
+  "console_errors": []
+}

@@ -1,0 +1,390 @@
+{
+  "mode": "standard",
+  "entry": "diagnostic-http",
+  "stage": "business",
+  "engine": "Chromium",
+  "browser_version": "157.0.4341.46",
+  "checks": [
+    {
+      "name": "desktop-entry-and-layout",
+      "status": "passed",
+      "details": [
+        {
+          "id": "overview",
+          "screen": 1280,
+          "document": 1280
+        },
+        {
+          "id": "products",
+          "screen": 1280,
+          "document": 1280
+        },
+        {
+          "id": "sales",
+          "screen": 1280,
+          "document": 1280
+        },
+        {
+          "id": "returns",
+          "screen": 1280,
+          "document": 1280
+        },
+        {
+          "id": "inventory",
+          "screen": 1280,
+          "document": 1280
+        },
+        {
+          "id": "stats",
+          "screen": 1280,
+          "document": 1280
+        }
+      ]
+    },
+    {
+      "name": "mobile-entry-and-layout",
+      "status": "passed",
+      "details": [
+        {
+          "id": "overview",
+          "screen": 390,
+          "document": 390
+        },
+        {
+          "id": "products",
+          "screen": 390,
+          "document": 390
+        },
+        {
+          "id": "sales",
+          "screen": 390,
+          "document": 390
+        },
+        {
+          "id": "returns",
+          "screen": 390,
+          "document": 390
+        },
+        {
+          "id": "inventory",
+          "screen": 390,
+          "document": 390
+        },
+        {
+          "id": "stats",
+          "screen": 390,
+          "document": 390
+        }
+      ]
+    },
+    {
+      "name": "small-entry-and-layout",
+      "status": "passed",
+      "details": [
+        {
+          "id": "overview",
+          "screen": 320,
+          "document": 320
+        },
+        {
+          "id": "products",
+          "screen": 320,
+          "document": 320
+        },
+        {
+          "id": "sales",
+          "screen": 320,
+          "document": 320
+        },
+        {
+          "id": "returns",
+          "screen": 320,
+          "document": 320
+        },
+        {
+          "id": "inventory",
+          "screen": 320,
+          "document": 320
+        },
+        {
+          "id": "stats",
+          "screen": 320,
+          "document": 320
+        }
+      ]
+    },
+    {
+      "name": "create-product",
+      "status": "passed",
+      "details": {
+        "fields": [
+          "product-name",
+          "product-sku",
+          "product-category",
+          "product-unit",
+          "product-price",
+          "product-cost",
+          "product-stock",
+          "product-low-stock"
+        ]
+      }
+    },
+    {
+      "name": "desktop-edit-every-field-and-reload",
+      "status": "passed",
+      "details": {
+        "fields": [
+          "product-name",
+          "product-sku",
+          "product-category",
+          "product-unit",
+          "product-price",
+          "product-cost",
+          "product-stock",
+          "product-low-stock"
+        ],
+        "reopened": {
+          "name": "Edited Tea",
+          "sku": "EDIT-001",
+          "category": "Changed",
+          "unit": "box",
+          "price": 10.01,
+          "cost": 4.25,
+          "stock": 21,
+          "low": 4
+        }
+      }
+    },
+    {
+      "name": "mobile-edit-every-field-and-reload",
+      "status": "passed",
+      "details": {
+        "fields": [
+          "product-name",
+          "product-sku",
+          "product-category",
+          "product-unit",
+          "product-price",
+          "product-cost",
+          "product-stock",
+          "product-low-stock"
+        ],
+        "reopened": {
+          "name": "Mobile Tea",
+          "sku": "MOBILE-001",
+          "category": "Mobile",
+          "unit": "bag",
+          "price": 10.02,
+          "cost": 3.85,
+          "stock": 22,
+          "low": 5
+        }
+      }
+    },
+    {
+      "name": "product-search-and-filter",
+      "status": "passed",
+      "details": {
+        "sku": true,
+        "category": true
+      }
+    },
+    {
+      "name": "sale-stock-and-reload",
+      "status": "passed",
+      "details": {
+        "gross_increment_cents": 3026,
+        "baseline_gross_cents": 0,
+        "units": [
+          19,
+          8
+        ],
+        "dates": [
+          "2026-11-11",
+          "2024-02-29"
+        ]
+      }
+    },
+    {
+      "name": "partial-refund-stock-net-statistics",
+      "status": "failed",
+      "error": "No labeled net amount in statistics or overview; values: [{\"label\":\"\u5546\u54c1\u79cd\u7c7b\",\"value\":\"5 \u79cd\"},{\"label\":\"\u9500\u552e\u8ba2\u5355\",\"value\":\"2 \u7b14\"},{\"label\":\"\u9000\u8d27\u8bb0\u5f55\",\"value\":\"1 \u7b14\"},{\"label\":\"\u7d2f\u8ba1\u9500\u552e\u989d\",\"value\":\"\u00a530.26\",\"note\":\"\u8ba2\u5355\u542b\u7a0e\u6210\u4ea4\u91d1\u989d\u5408\u8ba1\"},{\"label\":\"\u7d2f\u8ba1\u9000\u8d27\u91d1\u989d\",\"value\":\"\u00a510.02\",\"note\":\"\u6309\u539f\u8ba2\u5355\u6210\u4ea4\u4ef7\u8ba1\u7b97\"},{\"label\":\"\u5f53\u524d\u5e93\u5b58\u6210\u672c\",\"value\":\"\u00a51,313.08\",\"note\":\"67 \u4ef6\u5546\u54c1 \u00b7 \u6309\u5546\u54c1\u6210\u672c\u4ef7\u4f30\u7b97\"},{\"label\":\"\u5f53\u524d\u5e93\u5b58\u96f6\u552e\u4f30\u503c\",\"value\":\"\u00a52,628.20\",\"note\":\"\u6309\u5f53\u524d\u96f6\u552e\u4ef7\u4f30\u7b97\uff0c\u4e0d\u542b\u5df2\u552e\u5546\u54c1\"},{\"label\":\"\u5546\u54c1\u79cd\u7c7b\u25a6\",\"value\":\"5"
+    },
+    {
+      "name": "oversell-preserves-current-ledger",
+      "status": "passed",
+      "details": {
+        "preserved": true
+      }
+    },
+    {
+      "name": "overrefund-preserves-current-ledger",
+      "status": "passed",
+      "details": {
+        "preserved": true
+      }
+    },
+    {
+      "name": "order-search-and-filter",
+      "status": "passed",
+      "details": [
+        {
+          "width": 1280,
+          "customer": true,
+          "date": true
+        },
+        {
+          "width": 390,
+          "customer": true,
+          "date": true
+        }
+      ]
+    },
+    {
+      "name": "export-visible-download-and-import",
+      "status": "passed",
+      "details": {
+        "bytes": 2285,
+        "sha256": "41dc1879ce6058f5c48f57fa8aa8a2a145fdfba64750f9d2b93c5344c376ce61"
+      }
+    },
+    {
+      "name": "import-malformed",
+      "status": "passed",
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "\u5bfc\u5165\u5931\u8d25\uff1aExpected property name or '}' in JSON at position 1 (line 1 column 2)"
+      }
+    },
+    {
+      "name": "import-impossible_date",
+      "status": "passed",
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "\u5bfc\u5165\u5931\u8d25\uff1a\u8ba2\u5355\u65e5\u671f\u4e0d\u662f\u6709\u6548\u65e5\u5386\u65e5\u671f"
+      }
+    },
+    {
+      "name": "import-wrong_date_type",
+      "status": "passed",
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "\u5bfc\u5165\u5931\u8d25\uff1a\u8ba2\u5355\u65e5\u671f\u5fc5\u987b\u662f YYYY-MM-DD \u65e5\u671f"
+      }
+    },
+    {
+      "name": "import-duplicate_id",
+      "status": "passed",
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "\u5bfc\u5165\u5931\u8d25\uff1a\u8bb0\u5f55\u7f16\u53f7\u91cd\u590d\uff1a3339cd6d-0de0-4c96-a2b3-ea142687cb3c"
+      }
+    },
+    {
+      "name": "import-orphan_order_product",
+      "status": "passed",
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "\u5bfc\u5165\u5931\u8d25\uff1a\u8ba2\u5355\u5f15\u7528\u4e86\u4e0d\u5b58\u5728\u7684\u5546\u54c1\uff1amissing-product-id"
+      }
+    },
+    {
+      "name": "import-quantity_string",
+      "status": "passed",
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "\u5bfc\u5165\u5931\u8d25\uff1a\u9500\u552e\u6570\u91cf\u5fc5\u987b\u662f 1\u20131000000 \u7684\u6574\u6570"
+      }
+    },
+    {
+      "name": "import-negative_price",
+      "status": "passed",
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "\u5bfc\u5165\u5931\u8d25\uff1a\u552e\u4ef7\u5fc5\u987b\u662f 0\u20131000000 \u4e4b\u95f4\u6700\u591a\u4e24\u4f4d\u5c0f\u6570\u7684\u6570\u5b57"
+      }
+    },
+    {
+      "name": "import-overrefund",
+      "status": "passed",
+      "details": {
+        "preserved_after_reload": true,
+        "feedback": "\u5bfc\u5165\u5931\u8d25\uff1a\u9000\u8d27\u6570\u91cf\u8d85\u8fc7\u539f\u8ba2\u5355\u53ef\u9000\u6570\u91cf"
+      }
+    },
+    {
+      "name": "valid-calendar-boundary-and-zero-stock",
+      "status": "passed",
+      "details": {
+        "sku": "ZERO-BOUNDARY",
+        "leap_day": "2024-02-29",
+        "stock": 0
+      }
+    },
+    {
+      "name": "storage-failure-and-retry",
+      "status": "failed",
+      "error": "Storage failure discarded the original draft"
+    },
+    {
+      "name": "accepted-multiline-import-supports-every-refund-line",
+      "status": "passed",
+      "details": {
+        "accepted": true,
+        "second_line_refunded": true
+      }
+    },
+    {
+      "name": "post-sale-catalog-price-does-not-reprice-refund",
+      "status": "passed",
+      "details": {
+        "refund": 2004,
+        "stock": 21
+      }
+    },
+    {
+      "name": "corrupt-storage-preservation-and-recovery",
+      "status": "passed",
+      "details": {
+        "unreadable_preserved": true,
+        "restored_all_fields": true,
+        "products": 5,
+        "orders": 2,
+        "returns": 1
+      }
+    }
+  ],
+  "external_requests": [],
+  "page_errors": [],
+  "dialogs": [
+    {
+      "type": "confirm",
+      "text": "\u5c06\u5bfc\u5165 5 \u79cd\u5546\u54c1\u30012 \u7b14\u8ba2\u5355\u548c 1 \u7b14\u9000\u8d27\uff0c\u5e76\u66ff\u6362\u5f53\u524d\u53f0\u8d26\u3002\u662f\u5426\u7ee7\u7eed\uff1f"
+    },
+    {
+      "type": "confirm",
+      "text": "\u5c06\u5bfc\u5165 6 \u79cd\u5546\u54c1\u30012 \u7b14\u8ba2\u5355\u548c 1 \u7b14\u9000\u8d27\uff0c\u5e76\u66ff\u6362\u5f53\u524d\u53f0\u8d26\u3002\u662f\u5426\u7ee7\u7eed\uff1f"
+    },
+    {
+      "type": "confirm",
+      "text": "\u5c06\u5bfc\u5165 5 \u79cd\u5546\u54c1\u30012 \u7b14\u8ba2\u5355\u548c 1 \u7b14\u9000\u8d27\uff0c\u5e76\u66ff\u6362\u5f53\u524d\u53f0\u8d26\u3002\u662f\u5426\u7ee7\u7eed\uff1f"
+    },
+    {
+      "type": "confirm",
+      "text": "\u5c06\u5bfc\u5165 5 \u79cd\u5546\u54c1\u30011 \u7b14\u8ba2\u5355\u548c 1 \u7b14\u9000\u8d27\uff0c\u5e76\u66ff\u6362\u5f53\u524d\u53f0\u8d26\u3002\u662f\u5426\u7ee7\u7eed\uff1f"
+    },
+    {
+      "type": "confirm",
+      "text": "\u5c06\u5bfc\u5165 5 \u79cd\u5546\u54c1\u30012 \u7b14\u8ba2\u5355\u548c 1 \u7b14\u9000\u8d27\uff0c\u5e76\u66ff\u6362\u5f53\u524d\u53f0\u8d26\u3002\u662f\u5426\u7ee7\u7eed\uff1f"
+    },
+    {
+      "type": "confirm",
+      "text": "\u5c06\u5bfc\u5165 5 \u79cd\u5546\u54c1\u30012 \u7b14\u8ba2\u5355\u548c 1 \u7b14\u9000\u8d27\uff0c\u5e76\u66ff\u6362\u5f53\u524d\u53f0\u8d26\u3002\u662f\u5426\u7ee7\u7eed\uff1f"
+    },
+    {
+      "type": "confirm",
+      "text": "\u5c06\u5bfc\u5165 5 \u79cd\u5546\u54c1\u30012 \u7b14\u8ba2\u5355\u548c 1 \u7b14\u9000\u8d27\uff0c\u5e76\u66ff\u6362\u5f53\u524d\u53f0\u8d26\u3002\u662f\u5426\u7ee7\u7eed\uff1f"
+    }
+  ],
+  "console_errors": []
+}

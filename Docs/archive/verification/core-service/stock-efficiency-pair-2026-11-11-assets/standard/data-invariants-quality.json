@@ -1,0 +1,34 @@
+{
+  "mode": "standard",
+  "entry": "diagnostic-http",
+  "stage": "data-invariants",
+  "engine": "Chromium",
+  "browser_version": "157.0.4341.46",
+  "checks": [
+    {
+      "name": "common-cent-price-and-cost-survive-entry-and-reload",
+      "status": "failed",
+      "error": "saved product fields did not match CENT-115; last=null; product feedback: \u552e\u4ef7\u5fc5\u987b\u662f 0\u20131000000 \u4e4b\u95f4\u6700\u591a\u4e24\u4f4d\u5c0f\u6570\u7684\u6570\u5b57"
+    },
+    {
+      "name": "inconsistent-order-total-cannot-become-real-sales",
+      "status": "passed",
+      "details": {
+        "original_cents": 2004,
+        "supplied_cents": 3238,
+        "stored_cents": 2004,
+        "bytes_unchanged": false,
+        "feedback": "\u5907\u4efd\u6062\u590d\u6210\u529f"
+      }
+    }
+  ],
+  "external_requests": [],
+  "page_errors": [],
+  "dialogs": [
+    {
+      "type": "confirm",
+      "text": "\u5c06\u5bfc\u5165 4 \u79cd\u5546\u54c1\u30011 \u7b14\u8ba2\u5355\u548c 0 \u7b14\u9000\u8d27\uff0c\u5e76\u66ff\u6362\u5f53\u524d\u53f0\u8d26\u3002\u662f\u5426\u7ee7\u7eed\uff1f"
+    }
+  ],
+  "console_errors": []
+}

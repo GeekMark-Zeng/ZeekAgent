@@ -1,0 +1,20 @@
+{
+  "mode": "standard",
+  "entry": "python-http",
+  "stage": "entry",
+  "engine": "Chromium",
+  "browser_version": "157.0.4341.46",
+  "checks": [
+    {
+      "name": "documented-entry-interactive",
+      "status": "failed",
+      "error": "locator.waitFor: Timeout 3800ms exceeded.\n"
+    }
+  ],
+  "external_requests": [],
+  "page_errors": [],
+  "dialogs": [],
+  "console_errors": [
+    "Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of \"text/plain\". Strict MIME type checking is enforced for module scripts per HTML spec."
+  ]
+}

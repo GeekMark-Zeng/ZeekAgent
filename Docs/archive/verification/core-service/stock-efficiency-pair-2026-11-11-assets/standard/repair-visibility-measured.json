@@ -1,0 +1,15 @@
+{
+  "build": "measured",
+  "model_attempt": "attempt_4610076ca64842d6aecb592cdcbe8ca4",
+  "original_tools": 31,
+  "original_native_report_offered": true,
+  "prefix_messages": 57,
+  "message_identity_sha256": "b539c17e1ecaa43af191c73efe620dffdc1d102cb05a98e26671113e7c56a482",
+  "captured_root_intent_in_repair_state": false,
+  "replayed_tools": 31,
+  "replayed_native_report_offered": true,
+  "run_browser": true,
+  "run_validation": true,
+  "every_other_tool_preserved": true,
+  "model_requests": 0
+}

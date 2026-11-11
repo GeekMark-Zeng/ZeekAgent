@@ -1,0 +1,82 @@
+{
+  "commit": "6385c27cbaa08159ac16ec514157f84906df8455",
+  "source_hash": "729e41130668d744c96117c983c26f9f7c342bacff6f7e22913d51f9c2dc2219",
+  "recorded_at": "2026-11-11T02:17:45.136745+00:00",
+  "baseline": "../outcome-pair-2026-11-11-assets/final/plan.json",
+  "prompt_sha256": "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8",
+  "order": [
+    "standard",
+    "goal"
+  ],
+  "order_reason": "Counterbalance the preceding Goal-first pair. Run sequentially.",
+  "workspaces": {
+    "standard": "C:/Repos/ZeekTest/stock-efficiency-20261111/n51v/project",
+    "goal": "C:/Repos/ZeekTest/stock-efficiency-20261111/c83m/project"
+  },
+  "submission": "One identical task sent through ZeekAgent Studio by Windows Computer Use per workspace. No mid-task steering and no edits to delivered files.",
+  "comparison": "Use provider counts for root, child and title, flag missing usage; report tool success and argument rejection separately. Net time excludes only measured waiting using the existing evaluation exporter.",
+  "quality": {
+    "basis": "Same product-level criteria and arithmetic expectations in both lanes; adapt only UI selectors and declared data format. Test actual documented entry, controls, downloads and re-import, desktop and narrow. Never change either delivery.",
+    "groups": [
+      "Documented offline startup and rerunnable checks",
+      "Real product create, edit every offered field and reload",
+      "Sale, partial refund, inventory movement and exact statistics",
+      "Search and filter meaningful positive and negative results",
+      "Download and re-import; reject malformed, impossible date, wrong type, duplicate and dangling input without clobbering bytes; accept valid boundaries",
+      "Corrupt storage, write failure, retry and preservation",
+      "Desktop and phone navigation to every promised area, edited field persistence, visible layout and overflow"
+    ],
+    "reporting": "Report product defects separately from missing evidence, harness errors and formal Development verdict. Do not average away data loss or inaccessible operations. A single matched pair is descriptive only.",
+    "common_oracles": {
+      "viewports_css_px": [
+        1280,
+        390,
+        320
+      ],
+      "product_fields": "Assign distinct desktop and mobile values to every visible editable business field; reopen and verify their values after a reload.",
+      "stock_before": [
+        22,
+        10
+      ],
+      "unit_prices_cents": [
+        1002,
+        10
+      ],
+      "sold_quantities": [
+        3,
+        2
+      ],
+      "stock_after_sales": [
+        19,
+        8
+      ],
+      "partial_refund_first_product": 1,
+      "stock_after_refund": [
+        20,
+        8
+      ],
+      "gross_cents": 3026,
+      "refund_cents": 1002,
+      "net_cents": 2024,
+      "impossible_calendar_date": "2024-02-30",
+      "valid_leap_day": "2024-02-29",
+      "faults": [
+        "malformed JSON",
+        "correct type but impossible calendar date",
+        "wrong primitive type",
+        "duplicate identity",
+        "dangling reference",
+        "negative price",
+        "cumulative excess return",
+        "browser storage write failure",
+        "unreadable saved JSON"
+      ],
+      "sublabels": "If a product intentionally rejects an optional data representation before mutation, that is distinct from accepting it and corrupting downstream outcomes. Additional product-specific checks are reported separately."
+    }
+  },
+  "known_setting_difference": "This installation enables memory retrieval. Both lanes inherit the current default. Count actual selected memory entries and compare the two frozen settings.",
+  "supplemental_audit": {
+    "narrow_backup": "At 390 CSS pixels require a real visible import entry, reject malformed bytes from the original download, then import that original backup after corrupt localStorage and reopen. Report separately from the 24 common checks.",
+    "exploratory_data_integrity": "Following source inspection, use the same two additional behavior probes on both deliveries: enter a valid 1.15 price and 0.29 cost, and try importing an order whose stored total exceeds two units at 10.02. Rejecting inconsistent totals or safely recomputing them satisfies the second probe. Neither expands the prespecified common score."
+  }
+}

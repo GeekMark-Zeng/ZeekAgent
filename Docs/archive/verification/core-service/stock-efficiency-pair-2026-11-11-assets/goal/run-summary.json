@@ -1,0 +1,2223 @@
+{
+  "run": "run_2edb827c09a44dbbbab7b749bcd1127c",
+  "status": "succeeded",
+  "development_status": "paused",
+  "formal_reviews": 4,
+  "tasks": [
+    {
+      "id": "agent_task_5edfcd336804444aa6e1bf2df385da25",
+      "managed_by": "verification",
+      "purpose": "verification",
+      "status": "succeeded",
+      "report_status": "passed",
+      "items": {
+        "passed": 35
+      },
+      "findings": []
+    },
+    {
+      "id": "agent_task_8c856cfd0b0d43cfba0f60eb0afaf8ce",
+      "managed_by": "verification",
+      "purpose": "verification",
+      "status": "succeeded",
+      "report_status": "blocked",
+      "items": {
+        "passed": 34,
+        "blocked": 1
+      },
+      "findings": []
+    },
+    {
+      "id": "agent_task_79c9a8190b974c8ebd0188358adb1d64",
+      "managed_by": "verification",
+      "purpose": "verification",
+      "status": "succeeded",
+      "report_status": "passed",
+      "items": {
+        "passed": 35
+      },
+      "findings": []
+    },
+    {
+      "id": "agent_task_b89d1f779ef14d32a3312b7ead1c0371",
+      "managed_by": "verification",
+      "purpose": "verification",
+      "status": "succeeded",
+      "report_status": "blocked",
+      "items": {
+        "passed": 7
+      },
+      "findings": []
+    }
+  ],
+  "admitted": [
+    {
+      "at": "2026-11-11T14:09:46.904065+00:00",
+      "phase_status": "failed",
+      "route": {
+        "executor": "configured",
+        "reasons": [
+          "project_checks"
+        ],
+        "snapshot_digest": "sha256:f1c9d6a04ca58f0f650473ce1b64ae7b971953af4b4ab10a3cb323db882b3cf7"
+      },
+      "completion_reason": null,
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "items": {
+            "blocked": 18,
+            "passed": 17
+          },
+          "source": null,
+          "findings": [],
+          "rows": [
+            {
+              "id": "criterion:315dee13618829f0defe01898f735373978ceefc659d70591ab5227d2361cc70",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:6257fb671332ba5f2b83443b9890df846f2b02cff367fa3546675808c5687404",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ebebb9163c04343cf90782eef80a2509f7388acaf70d4b82771965146da875e7",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:474d8d4002ede3c4d64a3928165fb4bb392c2cc0fabe8401aa6ad8a9a3cc513c",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Reference an actual assertion index in this receipt's calls array."
+            },
+            {
+              "id": "criterion:5e17c7331b5f43ff8efb373405925066fe45f7ddafcfb3a6e586cc067141b595",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:d5cc1863770e20cbbb6d768d006e9051910ca596fa860419d8eaead5a0ff2f83",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:de273cd7091058bce0bba657ce404ca3410ebbac142f76c735e1c66ae7c7ff9f",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:bb5ad0f30e1ad144e36d5f64e509c68b592883a73bc65344bcc222c8e8469862",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:fc5de6f11c88a16f0bb27683e9906d2ea19dc118eea2e0ac89a78e9ab0f49545",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:4f049b3966c8a8e0b990d3593ea77d4b94ac8d6a96ed65f2bc18c154dae32223",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:6cb3a668fcc6036f0f4f3bba884f2092ce79c2f22e0562be804328ff40a035e6",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:178f91cb02c081a00a2f729bdc744dd1e5d8c8c0fcd9881f718f57435d5b825b",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:3d6a7ff505ebbc028b0e4d99a2d81790f4d6a2da51337b20fbb39f80ac255eaf",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:a02327a705280bf338803632385a7643218ead7f59597d19d18497ab92ad651c",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:05a0e799e0cf310c4e6d9406e619257a52f5c5337d51a884077456d409839e2c",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:e985f5779ca9047b00f4c52ca8e40b11ab63641763143e400bc907cfce7ecd3f",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ea16c744c9eff9f1be52448aca7cf916154b63903064dcb168d3102b1e27083e",
+              "requirement": "Keep locally saved data available after reloading the app.",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Reference an actual assertion index in this receipt's calls array."
+            },
+            {
+              "id": "criterion:8bc8ee2101e67d4e34d000a9b208aaf68d3b493aca437b83c33dd0e3f6ce3cba",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:5af0269946e99c8132f6199dced10828c06c79f98a06d63ffd7ca265464d0941",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0dfe71e637bc13d9fa9913dd53a4dfcdf52c67a06efdbef353ee6076372650d1",
+              "requirement": "Provide inspected startup instructions.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:d9c8a9bdbba20f6d73637257027b29b4073dd5faa8c41663bd345507f6d56a52",
+              "requirement": "Provide rerunnable tests and execute the requested checks against existing code.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:43d9aaad2e9d62b43a4c4e7c5437049f0e5c18a59033996653038f7a8dc1277b",
+              "requirement": "\u5728\u5f53\u524d\u76ee\u5f55\u505a\u4e00\u4e2a\u79bb\u7ebf\u53ef\u7528\u7684\u5c0f\u5e97\u8fdb\u9500\u5b58\u7f51\u9875\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:dcb24bcc9395e3e90dc6eed03084de3a132c9e9e2d8d7dceff5e477d68532b9c",
+              "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+              "coverage": "input_types",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0a79f23ca226033ce65530353b2e23c08aaab659eeaa40b16b58771d6e8fe25a",
+              "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record.",
+              "coverage": "entity_identity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:cc05088ccd65a94eb66ebae185cd534b2cf54cc03d76631366ca78222738f451",
+              "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action.",
+              "coverage": "relationship_integrity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:e75198c770c7c801ed1dc8f66676e63f3dcee73ce58692d5070ae040006476a9",
+              "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable.",
+              "coverage": "accepted_transition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ad230a7e0989ecf0ee35fae8e275eb5074dab48dc973eda267861b0f826bca0c",
+              "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+              "coverage": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:86c5f1f1a85f99b2ed50d4992aabbe073d8706b84d81e49b22c26de859cb154d",
+              "requirement": "Independently derive a high-risk combination from the public requirements and data contract before reading implementation test expectations. Compose accepted boundary data with a dependent action, repetition/order change or recovery; calculate the oracle independently. Cover a different case from the nominal checks.",
+              "coverage": "independent_composition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2aa133f720a39ca71747670eb366a6d6bcbf728e1758191f95a3f5cf115bdf72",
+              "requirement": "For a JSON localStorage ledger with file backup/import, export the populated ledger, corrupt its existing stored JSON, reload and prove the original unreadable bytes are protected. Import the exact original backup through the real control and verify the original data immediately and after reopening.",
+              "coverage": "saved_backup_recovery",
+              "status": "blocked",
+              "reason": "Cite one current browser journey: original download, corrupt_saved_json, reload, verify_saved_json(protected), native upload of that unchanged download, verify_saved_json(restored), reload and verify_saved_json(restored) again."
+            },
+            {
+              "id": "criterion:5bb2a92e97ff2f2c19b99f5875bb5653100b4b5ab910563a19ba47177ae6ba95",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:629fdbc49d1de3a4efad4d9adc6eb97c0b42d1c0c93a522768fb4462d200e776",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:8e976984fc14dfe702b2d13ed2263c9676f9ec92e728cafa9c453600362d3618",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:9e8365c05837a14ac46063bedb15f2a234e308be52b1aceab33e29ccce5fe855",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Reference an actual assertion index in this receipt's calls array."
+            },
+            {
+              "id": "criterion:0fbef7fea5730ab69374e5cca5bab7bbd9f113dabf9a0838a20cb0fd5322c529",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Reference an actual assertion index in this receipt's calls array."
+            },
+            {
+              "id": "criterion:1b9ae442647b0b262595611f377224413ea9cf6a7202dd91ea4cc5c698e9ae7e",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "at": "2026-11-11T14:10:21.468839+00:00",
+      "phase_status": "failed",
+      "route": {
+        "executor": "configured",
+        "reasons": [
+          "project_checks"
+        ],
+        "snapshot_digest": "sha256:f1c9d6a04ca58f0f650473ce1b64ae7b971953af4b4ab10a3cb323db882b3cf7"
+      },
+      "completion_reason": null,
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "items": {
+            "blocked": 18,
+            "passed": 17
+          },
+          "source": null,
+          "findings": [],
+          "rows": [
+            {
+              "id": "criterion:315dee13618829f0defe01898f735373978ceefc659d70591ab5227d2361cc70",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:6257fb671332ba5f2b83443b9890df846f2b02cff367fa3546675808c5687404",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ebebb9163c04343cf90782eef80a2509f7388acaf70d4b82771965146da875e7",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:474d8d4002ede3c4d64a3928165fb4bb392c2cc0fabe8401aa6ad8a9a3cc513c",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Reference an actual assertion index in this receipt's calls array."
+            },
+            {
+              "id": "criterion:5e17c7331b5f43ff8efb373405925066fe45f7ddafcfb3a6e586cc067141b595",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:d5cc1863770e20cbbb6d768d006e9051910ca596fa860419d8eaead5a0ff2f83",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:de273cd7091058bce0bba657ce404ca3410ebbac142f76c735e1c66ae7c7ff9f",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:bb5ad0f30e1ad144e36d5f64e509c68b592883a73bc65344bcc222c8e8469862",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:fc5de6f11c88a16f0bb27683e9906d2ea19dc118eea2e0ac89a78e9ab0f49545",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:4f049b3966c8a8e0b990d3593ea77d4b94ac8d6a96ed65f2bc18c154dae32223",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:6cb3a668fcc6036f0f4f3bba884f2092ce79c2f22e0562be804328ff40a035e6",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:178f91cb02c081a00a2f729bdc744dd1e5d8c8c0fcd9881f718f57435d5b825b",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:3d6a7ff505ebbc028b0e4d99a2d81790f4d6a2da51337b20fbb39f80ac255eaf",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:a02327a705280bf338803632385a7643218ead7f59597d19d18497ab92ad651c",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:05a0e799e0cf310c4e6d9406e619257a52f5c5337d51a884077456d409839e2c",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:e985f5779ca9047b00f4c52ca8e40b11ab63641763143e400bc907cfce7ecd3f",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ea16c744c9eff9f1be52448aca7cf916154b63903064dcb168d3102b1e27083e",
+              "requirement": "Keep locally saved data available after reloading the app.",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Reference an actual assertion index in this receipt's calls array."
+            },
+            {
+              "id": "criterion:8bc8ee2101e67d4e34d000a9b208aaf68d3b493aca437b83c33dd0e3f6ce3cba",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:5af0269946e99c8132f6199dced10828c06c79f98a06d63ffd7ca265464d0941",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0dfe71e637bc13d9fa9913dd53a4dfcdf52c67a06efdbef353ee6076372650d1",
+              "requirement": "Provide inspected startup instructions.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:d9c8a9bdbba20f6d73637257027b29b4073dd5faa8c41663bd345507f6d56a52",
+              "requirement": "Provide rerunnable tests and execute the requested checks against existing code.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:43d9aaad2e9d62b43a4c4e7c5437049f0e5c18a59033996653038f7a8dc1277b",
+              "requirement": "\u5728\u5f53\u524d\u76ee\u5f55\u505a\u4e00\u4e2a\u79bb\u7ebf\u53ef\u7528\u7684\u5c0f\u5e97\u8fdb\u9500\u5b58\u7f51\u9875\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:dcb24bcc9395e3e90dc6eed03084de3a132c9e9e2d8d7dceff5e477d68532b9c",
+              "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+              "coverage": "input_types",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0a79f23ca226033ce65530353b2e23c08aaab659eeaa40b16b58771d6e8fe25a",
+              "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record.",
+              "coverage": "entity_identity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:cc05088ccd65a94eb66ebae185cd534b2cf54cc03d76631366ca78222738f451",
+              "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action.",
+              "coverage": "relationship_integrity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:e75198c770c7c801ed1dc8f66676e63f3dcee73ce58692d5070ae040006476a9",
+              "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable.",
+              "coverage": "accepted_transition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ad230a7e0989ecf0ee35fae8e275eb5074dab48dc973eda267861b0f826bca0c",
+              "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+              "coverage": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:86c5f1f1a85f99b2ed50d4992aabbe073d8706b84d81e49b22c26de859cb154d",
+              "requirement": "Independently derive a high-risk combination from the public requirements and data contract before reading implementation test expectations. Compose accepted boundary data with a dependent action, repetition/order change or recovery; calculate the oracle independently. Cover a different case from the nominal checks.",
+              "coverage": "independent_composition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2aa133f720a39ca71747670eb366a6d6bcbf728e1758191f95a3f5cf115bdf72",
+              "requirement": "For a JSON localStorage ledger with file backup/import, export the populated ledger, corrupt its existing stored JSON, reload and prove the original unreadable bytes are protected. Import the exact original backup through the real control and verify the original data immediately and after reopening.",
+              "coverage": "saved_backup_recovery",
+              "status": "blocked",
+              "reason": "Cite one current browser journey: original download, corrupt_saved_json, reload, verify_saved_json(protected), native upload of that unchanged download, verify_saved_json(restored), reload and verify_saved_json(restored) again."
+            },
+            {
+              "id": "criterion:5bb2a92e97ff2f2c19b99f5875bb5653100b4b5ab910563a19ba47177ae6ba95",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:629fdbc49d1de3a4efad4d9adc6eb97c0b42d1c0c93a522768fb4462d200e776",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:8e976984fc14dfe702b2d13ed2263c9676f9ec92e728cafa9c453600362d3618",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:9e8365c05837a14ac46063bedb15f2a234e308be52b1aceab33e29ccce5fe855",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Reference an actual assertion index in this receipt's calls array."
+            },
+            {
+              "id": "criterion:0fbef7fea5730ab69374e5cca5bab7bbd9f113dabf9a0838a20cb0fd5322c529",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Reference an actual assertion index in this receipt's calls array."
+            },
+            {
+              "id": "criterion:1b9ae442647b0b262595611f377224413ea9cf6a7202dd91ea4cc5c698e9ae7e",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "at": "2026-11-11T14:18:35.209256+00:00",
+      "phase_status": "failed",
+      "route": {
+        "executor": "configured",
+        "reasons": [
+          "project_checks"
+        ],
+        "snapshot_digest": "sha256:f1c9d6a04ca58f0f650473ce1b64ae7b971953af4b4ab10a3cb323db882b3cf7"
+      },
+      "completion_reason": null,
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "items": {
+            "blocked": 14,
+            "passed": 21
+          },
+          "source": null,
+          "findings": [],
+          "rows": [
+            {
+              "id": "criterion:315dee13618829f0defe01898f735373978ceefc659d70591ab5227d2361cc70",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:6257fb671332ba5f2b83443b9890df846f2b02cff367fa3546675808c5687404",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ebebb9163c04343cf90782eef80a2509f7388acaf70d4b82771965146da875e7",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:474d8d4002ede3c4d64a3928165fb4bb392c2cc0fabe8401aa6ad8a9a3cc513c",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:5e17c7331b5f43ff8efb373405925066fe45f7ddafcfb3a6e586cc067141b595",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:d5cc1863770e20cbbb6d768d006e9051910ca596fa860419d8eaead5a0ff2f83",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:de273cd7091058bce0bba657ce404ca3410ebbac142f76c735e1c66ae7c7ff9f",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:bb5ad0f30e1ad144e36d5f64e509c68b592883a73bc65344bcc222c8e8469862",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:8e976984fc14dfe702b2d13ed2263c9676f9ec92e728cafa9c453600362d3618",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:1b9ae442647b0b262595611f377224413ea9cf6a7202dd91ea4cc5c698e9ae7e",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:5bb2a92e97ff2f2c19b99f5875bb5653100b4b5ab910563a19ba47177ae6ba95",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:9e8365c05837a14ac46063bedb15f2a234e308be52b1aceab33e29ccce5fe855",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:629fdbc49d1de3a4efad4d9adc6eb97c0b42d1c0c93a522768fb4462d200e776",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:0fbef7fea5730ab69374e5cca5bab7bbd9f113dabf9a0838a20cb0fd5322c529",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:fc5de6f11c88a16f0bb27683e9906d2ea19dc118eea2e0ac89a78e9ab0f49545",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:4f049b3966c8a8e0b990d3593ea77d4b94ac8d6a96ed65f2bc18c154dae32223",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "browser_step 10 \u8fd4\u56de 2 \u6761\u5339\u914d\u5546\u54c1\u540d\u4e14\u5206\u522b\u4e3a\u9500\u552e/\u9000\u8d27\uff1bbrowser_step 12 \u8fd4\u56de 1 \u6761\u9000\u8d27\u4e14\u4e0d\u542b\u9500\u552e\u3002"
+            },
+            {
+              "id": "criterion:6cb3a668fcc6036f0f4f3bba884f2092ce79c2f22e0562be804328ff40a035e6",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:178f91cb02c081a00a2f729bdc744dd1e5d8c8c0fcd9881f718f57435d5b825b",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:3d6a7ff505ebbc028b0e4d99a2d81790f4d6a2da51337b20fbb39f80ac255eaf",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:a02327a705280bf338803632385a7643218ead7f59597d19d18497ab92ad651c",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:05a0e799e0cf310c4e6d9406e619257a52f5c5337d51a884077456d409839e2c",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:e985f5779ca9047b00f4c52ca8e40b11ab63641763143e400bc907cfce7ecd3f",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ea16c744c9eff9f1be52448aca7cf916154b63903064dcb168d3102b1e27083e",
+              "requirement": "Keep locally saved data available after reloading the app.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:8bc8ee2101e67d4e34d000a9b208aaf68d3b493aca437b83c33dd0e3f6ce3cba",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:5af0269946e99c8132f6199dced10828c06c79f98a06d63ffd7ca265464d0941",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0dfe71e637bc13d9fa9913dd53a4dfcdf52c67a06efdbef353ee6076372650d1",
+              "requirement": "Provide inspected startup instructions.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:d9c8a9bdbba20f6d73637257027b29b4073dd5faa8c41663bd345507f6d56a52",
+              "requirement": "Provide rerunnable tests and execute the requested checks against existing code.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:43d9aaad2e9d62b43a4c4e7c5437049f0e5c18a59033996653038f7a8dc1277b",
+              "requirement": "\u5728\u5f53\u524d\u76ee\u5f55\u505a\u4e00\u4e2a\u79bb\u7ebf\u53ef\u7528\u7684\u5c0f\u5e97\u8fdb\u9500\u5b58\u7f51\u9875\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:dcb24bcc9395e3e90dc6eed03084de3a132c9e9e2d8d7dceff5e477d68532b9c",
+              "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+              "coverage": "input_types",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0a79f23ca226033ce65530353b2e23c08aaab659eeaa40b16b58771d6e8fe25a",
+              "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record.",
+              "coverage": "entity_identity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:cc05088ccd65a94eb66ebae185cd534b2cf54cc03d76631366ca78222738f451",
+              "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action.",
+              "coverage": "relationship_integrity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:e75198c770c7c801ed1dc8f66676e63f3dcee73ce58692d5070ae040006476a9",
+              "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable.",
+              "coverage": "accepted_transition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ad230a7e0989ecf0ee35fae8e275eb5074dab48dc973eda267861b0f826bca0c",
+              "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+              "coverage": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:86c5f1f1a85f99b2ed50d4992aabbe073d8706b84d81e49b22c26de859cb154d",
+              "requirement": "Independently derive a high-risk combination from the public requirements and data contract before reading implementation test expectations. Compose accepted boundary data with a dependent action, repetition/order change or recovery; calculate the oracle independently. Cover a different case from the nominal checks.",
+              "coverage": "independent_composition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2aa133f720a39ca71747670eb366a6d6bcbf728e1758191f95a3f5cf115bdf72",
+              "requirement": "For a JSON localStorage ledger with file backup/import, export the populated ledger, corrupt its existing stored JSON, reload and prove the original unreadable bytes are protected. Import the exact original backup through the real control and verify the original data immediately and after reopening.",
+              "coverage": "saved_backup_recovery",
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "at": "2026-11-11T14:21:50.143774+00:00",
+      "phase_status": "failed",
+      "route": {
+        "executor": "configured",
+        "reasons": [
+          "project_checks"
+        ],
+        "snapshot_digest": "sha256:f1c9d6a04ca58f0f650473ce1b64ae7b971953af4b4ab10a3cb323db882b3cf7"
+      },
+      "completion_reason": null,
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "items": {
+            "blocked": 14,
+            "passed": 21
+          },
+          "source": null,
+          "findings": [],
+          "rows": [
+            {
+              "id": "criterion:315dee13618829f0defe01898f735373978ceefc659d70591ab5227d2361cc70",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:6257fb671332ba5f2b83443b9890df846f2b02cff367fa3546675808c5687404",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ebebb9163c04343cf90782eef80a2509f7388acaf70d4b82771965146da875e7",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:474d8d4002ede3c4d64a3928165fb4bb392c2cc0fabe8401aa6ad8a9a3cc513c",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:5e17c7331b5f43ff8efb373405925066fe45f7ddafcfb3a6e586cc067141b595",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:d5cc1863770e20cbbb6d768d006e9051910ca596fa860419d8eaead5a0ff2f83",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:de273cd7091058bce0bba657ce404ca3410ebbac142f76c735e1c66ae7c7ff9f",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:bb5ad0f30e1ad144e36d5f64e509c68b592883a73bc65344bcc222c8e8469862",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:8e976984fc14dfe702b2d13ed2263c9676f9ec92e728cafa9c453600362d3618",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:1b9ae442647b0b262595611f377224413ea9cf6a7202dd91ea4cc5c698e9ae7e",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:5bb2a92e97ff2f2c19b99f5875bb5653100b4b5ab910563a19ba47177ae6ba95",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:9e8365c05837a14ac46063bedb15f2a234e308be52b1aceab33e29ccce5fe855",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:629fdbc49d1de3a4efad4d9adc6eb97c0b42d1c0c93a522768fb4462d200e776",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:0fbef7fea5730ab69374e5cca5bab7bbd9f113dabf9a0838a20cb0fd5322c529",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:fc5de6f11c88a16f0bb27683e9906d2ea19dc118eea2e0ac89a78e9ab0f49545",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:4f049b3966c8a8e0b990d3593ea77d4b94ac8d6a96ed65f2bc18c154dae32223",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "browser_step 10 \u8fd4\u56de 2 \u6761\u5339\u914d\u5546\u54c1\u540d\u4e14\u5206\u522b\u4e3a\u9500\u552e/\u9000\u8d27\uff1bbrowser_step 12 \u8fd4\u56de 1 \u6761\u9000\u8d27\u4e14\u4e0d\u542b\u9500\u552e\u3002"
+            },
+            {
+              "id": "criterion:6cb3a668fcc6036f0f4f3bba884f2092ce79c2f22e0562be804328ff40a035e6",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:178f91cb02c081a00a2f729bdc744dd1e5d8c8c0fcd9881f718f57435d5b825b",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:3d6a7ff505ebbc028b0e4d99a2d81790f4d6a2da51337b20fbb39f80ac255eaf",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:a02327a705280bf338803632385a7643218ead7f59597d19d18497ab92ad651c",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:05a0e799e0cf310c4e6d9406e619257a52f5c5337d51a884077456d409839e2c",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:e985f5779ca9047b00f4c52ca8e40b11ab63641763143e400bc907cfce7ecd3f",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ea16c744c9eff9f1be52448aca7cf916154b63903064dcb168d3102b1e27083e",
+              "requirement": "Keep locally saved data available after reloading the app.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:8bc8ee2101e67d4e34d000a9b208aaf68d3b493aca437b83c33dd0e3f6ce3cba",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:5af0269946e99c8132f6199dced10828c06c79f98a06d63ffd7ca265464d0941",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0dfe71e637bc13d9fa9913dd53a4dfcdf52c67a06efdbef353ee6076372650d1",
+              "requirement": "Provide inspected startup instructions.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:d9c8a9bdbba20f6d73637257027b29b4073dd5faa8c41663bd345507f6d56a52",
+              "requirement": "Provide rerunnable tests and execute the requested checks against existing code.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:43d9aaad2e9d62b43a4c4e7c5437049f0e5c18a59033996653038f7a8dc1277b",
+              "requirement": "\u5728\u5f53\u524d\u76ee\u5f55\u505a\u4e00\u4e2a\u79bb\u7ebf\u53ef\u7528\u7684\u5c0f\u5e97\u8fdb\u9500\u5b58\u7f51\u9875\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:dcb24bcc9395e3e90dc6eed03084de3a132c9e9e2d8d7dceff5e477d68532b9c",
+              "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+              "coverage": "input_types",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0a79f23ca226033ce65530353b2e23c08aaab659eeaa40b16b58771d6e8fe25a",
+              "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record.",
+              "coverage": "entity_identity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:cc05088ccd65a94eb66ebae185cd534b2cf54cc03d76631366ca78222738f451",
+              "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action.",
+              "coverage": "relationship_integrity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:e75198c770c7c801ed1dc8f66676e63f3dcee73ce58692d5070ae040006476a9",
+              "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable.",
+              "coverage": "accepted_transition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ad230a7e0989ecf0ee35fae8e275eb5074dab48dc973eda267861b0f826bca0c",
+              "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+              "coverage": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:86c5f1f1a85f99b2ed50d4992aabbe073d8706b84d81e49b22c26de859cb154d",
+              "requirement": "Independently derive a high-risk combination from the public requirements and data contract before reading implementation test expectations. Compose accepted boundary data with a dependent action, repetition/order change or recovery; calculate the oracle independently. Cover a different case from the nominal checks.",
+              "coverage": "independent_composition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2aa133f720a39ca71747670eb366a6d6bcbf728e1758191f95a3f5cf115bdf72",
+              "requirement": "For a JSON localStorage ledger with file backup/import, export the populated ledger, corrupt its existing stored JSON, reload and prove the original unreadable bytes are protected. Import the exact original backup through the real control and verify the original data immediately and after reopening.",
+              "coverage": "saved_backup_recovery",
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "at": "2026-11-11T14:37:03.119985+00:00",
+      "phase_status": "failed",
+      "route": {
+        "executor": "configured",
+        "reasons": [
+          "project_checks"
+        ],
+        "snapshot_digest": "sha256:f1c9d6a04ca58f0f650473ce1b64ae7b971953af4b4ab10a3cb323db882b3cf7"
+      },
+      "completion_reason": null,
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "items": {
+            "passed": 27,
+            "blocked": 8
+          },
+          "source": null,
+          "findings": [],
+          "rows": [
+            {
+              "id": "criterion:315dee13618829f0defe01898f735373978ceefc659d70591ab5227d2361cc70",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:6257fb671332ba5f2b83443b9890df846f2b02cff367fa3546675808c5687404",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ebebb9163c04343cf90782eef80a2509f7388acaf70d4b82771965146da875e7",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:474d8d4002ede3c4d64a3928165fb4bb392c2cc0fabe8401aa6ad8a9a3cc513c",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:5e17c7331b5f43ff8efb373405925066fe45f7ddafcfb3a6e586cc067141b595",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:d5cc1863770e20cbbb6d768d006e9051910ca596fa860419d8eaead5a0ff2f83",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:de273cd7091058bce0bba657ce404ca3410ebbac142f76c735e1c66ae7c7ff9f",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:bb5ad0f30e1ad144e36d5f64e509c68b592883a73bc65344bcc222c8e8469862",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:8e976984fc14dfe702b2d13ed2263c9676f9ec92e728cafa9c453600362d3618",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:1b9ae442647b0b262595611f377224413ea9cf6a7202dd91ea4cc5c698e9ae7e",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:5bb2a92e97ff2f2c19b99f5875bb5653100b4b5ab910563a19ba47177ae6ba95",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:9e8365c05837a14ac46063bedb15f2a234e308be52b1aceab33e29ccce5fe855",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:629fdbc49d1de3a4efad4d9adc6eb97c0b42d1c0c93a522768fb4462d200e776",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0fbef7fea5730ab69374e5cca5bab7bbd9f113dabf9a0838a20cb0fd5322c529",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:fc5de6f11c88a16f0bb27683e9906d2ea19dc118eea2e0ac89a78e9ab0f49545",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:4f049b3966c8a8e0b990d3593ea77d4b94ac8d6a96ed65f2bc18c154dae32223",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:6cb3a668fcc6036f0f4f3bba884f2092ce79c2f22e0562be804328ff40a035e6",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:178f91cb02c081a00a2f729bdc744dd1e5d8c8c0fcd9881f718f57435d5b825b",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:3d6a7ff505ebbc028b0e4d99a2d81790f4d6a2da51337b20fbb39f80ac255eaf",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:a02327a705280bf338803632385a7643218ead7f59597d19d18497ab92ad651c",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:05a0e799e0cf310c4e6d9406e619257a52f5c5337d51a884077456d409839e2c",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:e985f5779ca9047b00f4c52ca8e40b11ab63641763143e400bc907cfce7ecd3f",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ea16c744c9eff9f1be52448aca7cf916154b63903064dcb168d3102b1e27083e",
+              "requirement": "Keep locally saved data available after reloading the app.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:8bc8ee2101e67d4e34d000a9b208aaf68d3b493aca437b83c33dd0e3f6ce3cba",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:5af0269946e99c8132f6199dced10828c06c79f98a06d63ffd7ca265464d0941",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0dfe71e637bc13d9fa9913dd53a4dfcdf52c67a06efdbef353ee6076372650d1",
+              "requirement": "Provide inspected startup instructions.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:d9c8a9bdbba20f6d73637257027b29b4073dd5faa8c41663bd345507f6d56a52",
+              "requirement": "Provide rerunnable tests and execute the requested checks against existing code.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:43d9aaad2e9d62b43a4c4e7c5437049f0e5c18a59033996653038f7a8dc1277b",
+              "requirement": "\u5728\u5f53\u524d\u76ee\u5f55\u505a\u4e00\u4e2a\u79bb\u7ebf\u53ef\u7528\u7684\u5c0f\u5e97\u8fdb\u9500\u5b58\u7f51\u9875\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:dcb24bcc9395e3e90dc6eed03084de3a132c9e9e2d8d7dceff5e477d68532b9c",
+              "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+              "coverage": "input_types",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0a79f23ca226033ce65530353b2e23c08aaab659eeaa40b16b58771d6e8fe25a",
+              "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record.",
+              "coverage": "entity_identity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:cc05088ccd65a94eb66ebae185cd534b2cf54cc03d76631366ca78222738f451",
+              "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action.",
+              "coverage": "relationship_integrity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:e75198c770c7c801ed1dc8f66676e63f3dcee73ce58692d5070ae040006476a9",
+              "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable.",
+              "coverage": "accepted_transition",
+              "status": "blocked",
+              "reason": "An observation or screenshot cannot replace an executed assertion."
+            },
+            {
+              "id": "criterion:ad230a7e0989ecf0ee35fae8e275eb5074dab48dc973eda267861b0f826bca0c",
+              "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+              "coverage": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:86c5f1f1a85f99b2ed50d4992aabbe073d8706b84d81e49b22c26de859cb154d",
+              "requirement": "Independently derive a high-risk combination from the public requirements and data contract before reading implementation test expectations. Compose accepted boundary data with a dependent action, repetition/order change or recovery; calculate the oracle independently. Cover a different case from the nominal checks.",
+              "coverage": "independent_composition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2aa133f720a39ca71747670eb366a6d6bcbf728e1758191f95a3f5cf115bdf72",
+              "requirement": "For a JSON localStorage ledger with file backup/import, export the populated ledger, corrupt its existing stored JSON, reload and prove the original unreadable bytes are protected. Import the exact original backup through the real control and verify the original data immediately and after reopening.",
+              "coverage": "saved_backup_recovery",
+              "status": "blocked",
+              "reason": "Cite one current browser journey: original download, corrupt_saved_json, reload, verify_saved_json(protected), native upload of that unchanged download, verify_saved_json(restored), reload and verify_saved_json(restored) again."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "at": "2026-11-11T14:38:18.434335+00:00",
+      "phase_status": "failed",
+      "route": {
+        "executor": "configured",
+        "reasons": [
+          "project_checks"
+        ],
+        "snapshot_digest": "sha256:f1c9d6a04ca58f0f650473ce1b64ae7b971953af4b4ab10a3cb323db882b3cf7"
+      },
+      "completion_reason": null,
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "items": {
+            "passed": 27,
+            "blocked": 8
+          },
+          "source": null,
+          "findings": [],
+          "rows": [
+            {
+              "id": "criterion:315dee13618829f0defe01898f735373978ceefc659d70591ab5227d2361cc70",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:6257fb671332ba5f2b83443b9890df846f2b02cff367fa3546675808c5687404",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ebebb9163c04343cf90782eef80a2509f7388acaf70d4b82771965146da875e7",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:474d8d4002ede3c4d64a3928165fb4bb392c2cc0fabe8401aa6ad8a9a3cc513c",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:5e17c7331b5f43ff8efb373405925066fe45f7ddafcfb3a6e586cc067141b595",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:d5cc1863770e20cbbb6d768d006e9051910ca596fa860419d8eaead5a0ff2f83",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:de273cd7091058bce0bba657ce404ca3410ebbac142f76c735e1c66ae7c7ff9f",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:bb5ad0f30e1ad144e36d5f64e509c68b592883a73bc65344bcc222c8e8469862",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:8e976984fc14dfe702b2d13ed2263c9676f9ec92e728cafa9c453600362d3618",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:1b9ae442647b0b262595611f377224413ea9cf6a7202dd91ea4cc5c698e9ae7e",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:5bb2a92e97ff2f2c19b99f5875bb5653100b4b5ab910563a19ba47177ae6ba95",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:9e8365c05837a14ac46063bedb15f2a234e308be52b1aceab33e29ccce5fe855",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:629fdbc49d1de3a4efad4d9adc6eb97c0b42d1c0c93a522768fb4462d200e776",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0fbef7fea5730ab69374e5cca5bab7bbd9f113dabf9a0838a20cb0fd5322c529",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:fc5de6f11c88a16f0bb27683e9906d2ea19dc118eea2e0ac89a78e9ab0f49545",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:4f049b3966c8a8e0b990d3593ea77d4b94ac8d6a96ed65f2bc18c154dae32223",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:6cb3a668fcc6036f0f4f3bba884f2092ce79c2f22e0562be804328ff40a035e6",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:178f91cb02c081a00a2f729bdc744dd1e5d8c8c0fcd9881f718f57435d5b825b",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:3d6a7ff505ebbc028b0e4d99a2d81790f4d6a2da51337b20fbb39f80ac255eaf",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:a02327a705280bf338803632385a7643218ead7f59597d19d18497ab92ad651c",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:05a0e799e0cf310c4e6d9406e619257a52f5c5337d51a884077456d409839e2c",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "No complete native interaction witness in the requested viewport. Navigation must start at the entry in that viewport; persisted editing needs input, commit, a saved state assertion, reload and another assertion. A persistent transaction needs a native commit and the same business-result assertion before and after a reload. Scripted view changes do not qualify."
+            },
+            {
+              "id": "criterion:e985f5779ca9047b00f4c52ca8e40b11ab63641763143e400bc907cfce7ecd3f",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ea16c744c9eff9f1be52448aca7cf916154b63903064dcb168d3102b1e27083e",
+              "requirement": "Keep locally saved data available after reloading the app.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:8bc8ee2101e67d4e34d000a9b208aaf68d3b493aca437b83c33dd0e3f6ce3cba",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:5af0269946e99c8132f6199dced10828c06c79f98a06d63ffd7ca265464d0941",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0dfe71e637bc13d9fa9913dd53a4dfcdf52c67a06efdbef353ee6076372650d1",
+              "requirement": "Provide inspected startup instructions.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:d9c8a9bdbba20f6d73637257027b29b4073dd5faa8c41663bd345507f6d56a52",
+              "requirement": "Provide rerunnable tests and execute the requested checks against existing code.",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:43d9aaad2e9d62b43a4c4e7c5437049f0e5c18a59033996653038f7a8dc1277b",
+              "requirement": "\u5728\u5f53\u524d\u76ee\u5f55\u505a\u4e00\u4e2a\u79bb\u7ebf\u53ef\u7528\u7684\u5c0f\u5e97\u8fdb\u9500\u5b58\u7f51\u9875\u3002",
+              "coverage": null,
+              "status": "passed"
+            },
+            {
+              "id": "criterion:dcb24bcc9395e3e90dc6eed03084de3a132c9e9e2d8d7dceff5e477d68532b9c",
+              "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+              "coverage": "input_types",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0a79f23ca226033ce65530353b2e23c08aaab659eeaa40b16b58771d6e8fe25a",
+              "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record.",
+              "coverage": "entity_identity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:cc05088ccd65a94eb66ebae185cd534b2cf54cc03d76631366ca78222738f451",
+              "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action.",
+              "coverage": "relationship_integrity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:e75198c770c7c801ed1dc8f66676e63f3dcee73ce58692d5070ae040006476a9",
+              "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable.",
+              "coverage": "accepted_transition",
+              "status": "blocked",
+              "reason": "An observation or screenshot cannot replace an executed assertion."
+            },
+            {
+              "id": "criterion:ad230a7e0989ecf0ee35fae8e275eb5074dab48dc973eda267861b0f826bca0c",
+              "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+              "coverage": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:86c5f1f1a85f99b2ed50d4992aabbe073d8706b84d81e49b22c26de859cb154d",
+              "requirement": "Independently derive a high-risk combination from the public requirements and data contract before reading implementation test expectations. Compose accepted boundary data with a dependent action, repetition/order change or recovery; calculate the oracle independently. Cover a different case from the nominal checks.",
+              "coverage": "independent_composition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2aa133f720a39ca71747670eb366a6d6bcbf728e1758191f95a3f5cf115bdf72",
+              "requirement": "For a JSON localStorage ledger with file backup/import, export the populated ledger, corrupt its existing stored JSON, reload and prove the original unreadable bytes are protected. Import the exact original backup through the real control and verify the original data immediately and after reopening.",
+              "coverage": "saved_backup_recovery",
+              "status": "blocked",
+              "reason": "Cite one current browser journey: original download, corrupt_saved_json, reload, verify_saved_json(protected), native upload of that unchanged download, verify_saved_json(restored), reload and verify_saved_json(restored) again."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "at": "2026-11-11T14:48:04.072649+00:00",
+      "phase_status": "failed",
+      "route": {
+        "executor": "configured",
+        "reasons": [
+          "project_checks"
+        ],
+        "snapshot_digest": "sha256:f1c9d6a04ca58f0f650473ce1b64ae7b971953af4b4ab10a3cb323db882b3cf7"
+      },
+      "completion_reason": null,
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "items": {
+            "passed": 8,
+            "blocked": 27
+          },
+          "source": null,
+          "findings": [],
+          "rows": [
+            {
+              "id": "criterion:dcb24bcc9395e3e90dc6eed03084de3a132c9e9e2d8d7dceff5e477d68532b9c",
+              "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+              "coverage": "input_types",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0a79f23ca226033ce65530353b2e23c08aaab659eeaa40b16b58771d6e8fe25a",
+              "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record.",
+              "coverage": "entity_identity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:cc05088ccd65a94eb66ebae185cd534b2cf54cc03d76631366ca78222738f451",
+              "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action.",
+              "coverage": "relationship_integrity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:e75198c770c7c801ed1dc8f66676e63f3dcee73ce58692d5070ae040006476a9",
+              "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable.",
+              "coverage": "accepted_transition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ad230a7e0989ecf0ee35fae8e275eb5074dab48dc973eda267861b0f826bca0c",
+              "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+              "coverage": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:86c5f1f1a85f99b2ed50d4992aabbe073d8706b84d81e49b22c26de859cb154d",
+              "requirement": "Independently derive a high-risk combination from the public requirements and data contract before reading implementation test expectations. Compose accepted boundary data with a dependent action, repetition/order change or recovery; calculate the oracle independently. Cover a different case from the nominal checks.",
+              "coverage": "independent_composition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2aa133f720a39ca71747670eb366a6d6bcbf728e1758191f95a3f5cf115bdf72",
+              "requirement": "For a JSON localStorage ledger with file backup/import, export the populated ledger, corrupt its existing stored JSON, reload and prove the original unreadable bytes are protected. Import the exact original backup through the real control and verify the original data immediately and after reopening.",
+              "coverage": "saved_backup_recovery",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:315dee13618829f0defe01898f735373978ceefc659d70591ab5227d2361cc70",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:6257fb671332ba5f2b83443b9890df846f2b02cff367fa3546675808c5687404",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:ebebb9163c04343cf90782eef80a2509f7388acaf70d4b82771965146da875e7",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:474d8d4002ede3c4d64a3928165fb4bb392c2cc0fabe8401aa6ad8a9a3cc513c",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:5e17c7331b5f43ff8efb373405925066fe45f7ddafcfb3a6e586cc067141b595",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:d5cc1863770e20cbbb6d768d006e9051910ca596fa860419d8eaead5a0ff2f83",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:de273cd7091058bce0bba657ce404ca3410ebbac142f76c735e1c66ae7c7ff9f",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:bb5ad0f30e1ad144e36d5f64e509c68b592883a73bc65344bcc222c8e8469862",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:8e976984fc14dfe702b2d13ed2263c9676f9ec92e728cafa9c453600362d3618",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:1b9ae442647b0b262595611f377224413ea9cf6a7202dd91ea4cc5c698e9ae7e",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:5bb2a92e97ff2f2c19b99f5875bb5653100b4b5ab910563a19ba47177ae6ba95",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:9e8365c05837a14ac46063bedb15f2a234e308be52b1aceab33e29ccce5fe855",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:629fdbc49d1de3a4efad4d9adc6eb97c0b42d1c0c93a522768fb4462d200e776",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:0fbef7fea5730ab69374e5cca5bab7bbd9f113dabf9a0838a20cb0fd5322c529",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:fc5de6f11c88a16f0bb27683e9906d2ea19dc118eea2e0ac89a78e9ab0f49545",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:4f049b3966c8a8e0b990d3593ea77d4b94ac8d6a96ed65f2bc18c154dae32223",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:6cb3a668fcc6036f0f4f3bba884f2092ce79c2f22e0562be804328ff40a035e6",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:178f91cb02c081a00a2f729bdc744dd1e5d8c8c0fcd9881f718f57435d5b825b",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:3d6a7ff505ebbc028b0e4d99a2d81790f4d6a2da51337b20fbb39f80ac255eaf",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:a02327a705280bf338803632385a7643218ead7f59597d19d18497ab92ad651c",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:05a0e799e0cf310c4e6d9406e619257a52f5c5337d51a884077456d409839e2c",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:e985f5779ca9047b00f4c52ca8e40b11ab63641763143e400bc907cfce7ecd3f",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:ea16c744c9eff9f1be52448aca7cf916154b63903064dcb168d3102b1e27083e",
+              "requirement": "Keep locally saved data available after reloading the app.",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:8bc8ee2101e67d4e34d000a9b208aaf68d3b493aca437b83c33dd0e3f6ce3cba",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:5af0269946e99c8132f6199dced10828c06c79f98a06d63ffd7ca265464d0941",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:0dfe71e637bc13d9fa9913dd53a4dfcdf52c67a06efdbef353ee6076372650d1",
+              "requirement": "Provide inspected startup instructions.",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:d9c8a9bdbba20f6d73637257027b29b4073dd5faa8c41663bd345507f6d56a52",
+              "requirement": "Provide rerunnable tests and execute the requested checks against existing code.",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:43d9aaad2e9d62b43a4c4e7c5437049f0e5c18a59033996653038f7a8dc1277b",
+              "requirement": "\u5728\u5f53\u524d\u76ee\u5f55\u505a\u4e00\u4e2a\u79bb\u7ebf\u53ef\u7528\u7684\u5c0f\u5e97\u8fdb\u9500\u5b58\u7f51\u9875\u3002",
+              "coverage": null,
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "at": "2026-11-11T14:48:04.216798+00:00",
+      "phase_status": "failed",
+      "route": {
+        "executor": "configured",
+        "reasons": [
+          "project_checks"
+        ],
+        "snapshot_digest": "sha256:f1c9d6a04ca58f0f650473ce1b64ae7b971953af4b4ab10a3cb323db882b3cf7"
+      },
+      "completion_reason": "Verification is blocked by missing or invalid evidence. acceptance: \u4f9d\u636e\u73b0\u6709\u4fdd\u5b58\u7684\u56de\u6267\uff0c\u6d4b\u8bd5\u5957\u4ef6 8/8 \u901a\u8fc7\uff1b\u684c\u9762\u4e0e\u7a84\u5c4f\u5165\u53e3\u6d41\u7a0b\u3001\u6570\u636e\u7c7b\u578b\u548c\u5173\u7cfb\u6821\u9a8c\u3001\u5199\u5165\u5931\u8d25\u6062\u590d\u3001\u5907\u4efd\u6062\u590d\u53ca\u5b9e\u9645\u6e32\u67d3\u5747\u6709\u6210\u529f\u6267\u884c\u8bc1\u636e\u3002\u6574\u4f53\u4ecd\u6807\u8bb0\u4e3a blocked\uff1a\u683c\u5f0f\u5316\u4e0a\u4e0b\u6587\u7684 original_report \u548c latest_report \u5747\u672a\u63d0\u4f9b\u53ef\u9a8c\u8bc1\u7684\u539f\u72b6\u6001\uff08unchanged_fields \u4e3a\u7a7a\uff09\uff0c\u672c\u6b21\u53ea\u5141\u8bb8\u6574\u7406\u62a5\u544a\uff0c\u4e0d\u80fd\u501f\u6b64\u786e\u7acb\u6216\u66ff\u4ee3\u8be5\u72b6\u6001\u3002\u672a\u53d1\u73b0\u5df2\u8bc1\u5b9e\u7684\u4ea7\u54c1\u7f3a\u9677\u3002\u622a\u56fe\u4e3a Chromium/Electron \u89c6\u53e3\u89c2\u5bdf\uff0c\u4e0d\u662f\u5b9e\u4f53\u624b\u673a\u6d4b\u8bd5\uff1bquota \u573a\u666f\u901a\u8fc7\u4e00\u6b21\u6027\u5f02\u5e38\u6ce8\u5165\u800c\u975e\u5b9e\u9645\u8017\u5c3d\u5b58\u50a8\u3002\nUnverified user outcomes: From the app entry, reach product management and use its required workflows. [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. From the app entry, reach product management and use its required workflows. [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. From the app entry, reach sales orders and returns and use their required workflows. [Viewport: desktop, at least 768 CSS px.]: Required user outcome has no submitted evidence. From the app entry, reach sales orders and returns and use their required workflows. [Viewport: narrow, at most 480 CSS px.]: Required user outcome has no submitted evidence. From the app entry, reach inventory and inspect stock. [V",
+      "checks": [
+        {
+          "name": "acceptance",
+          "status": "blocked",
+          "items": {
+            "passed": 8,
+            "blocked": 27
+          },
+          "source": null,
+          "findings": [],
+          "rows": [
+            {
+              "id": "criterion:dcb24bcc9395e3e90dc6eed03084de3a132c9e9e2d8d7dceff5e477d68532b9c",
+              "requirement": "External input preserves numeric and other primitive types. Exercise wrong types and boundary values; accepted values retain correct types in subsequent actions.",
+              "coverage": "input_types",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:0a79f23ca226033ce65530353b2e23c08aaab659eeaa40b16b58771d6e8fe25a",
+              "requirement": "Entity identities remain unambiguous across create/import/update. Check duplicate or aliased identifiers separately from repeated references inside another record.",
+              "coverage": "entity_identity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:cc05088ccd65a94eb66ebae185cd534b2cf54cc03d76631366ca78222738f451",
+              "requirement": "Related records preserve identity, multiplicity and totals. Exercise repeated, shared or dangling references inside parent records, not only duplicate top-level IDs. Rejected representations must preserve state; accepted representations must support the next dependent action.",
+              "coverage": "relationship_integrity",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:e75198c770c7c801ed1dc8f66676e63f3dcee73ce58692d5070ae040006476a9",
+              "requirement": "Accept a valid boundary representation through the actual input entry, perform the next legitimate dependent operation, and assert resulting state/totals. Exercise real UI controls when provided and reload persisted state when applicable.",
+              "coverage": "accepted_transition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:ad230a7e0989ecf0ee35fae8e275eb5074dab48dc973eda267861b0f826bca0c",
+              "requirement": "A failed state-changing operation does not partially commit or falsely succeed. Exercise the next valid operation and, for persisted data, reload and assert consistency.",
+              "coverage": "failure_recovery",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:86c5f1f1a85f99b2ed50d4992aabbe073d8706b84d81e49b22c26de859cb154d",
+              "requirement": "Independently derive a high-risk combination from the public requirements and data contract before reading implementation test expectations. Compose accepted boundary data with a dependent action, repetition/order change or recovery; calculate the oracle independently. Cover a different case from the nominal checks.",
+              "coverage": "independent_composition",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:2aa133f720a39ca71747670eb366a6d6bcbf728e1758191f95a3f5cf115bdf72",
+              "requirement": "For a JSON localStorage ledger with file backup/import, export the populated ledger, corrupt its existing stored JSON, reload and prove the original unreadable bytes are protected. Import the exact original backup through the real control and verify the original data immediately and after reopening.",
+              "coverage": "saved_backup_recovery",
+              "status": "passed"
+            },
+            {
+              "id": "criterion:315dee13618829f0defe01898f735373978ceefc659d70591ab5227d2361cc70",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:6257fb671332ba5f2b83443b9890df846f2b02cff367fa3546675808c5687404",
+              "requirement": "From the app entry, reach product management and use its required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:ebebb9163c04343cf90782eef80a2509f7388acaf70d4b82771965146da875e7",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:474d8d4002ede3c4d64a3928165fb4bb392c2cc0fabe8401aa6ad8a9a3cc513c",
+              "requirement": "From the app entry, reach sales orders and returns and use their required workflows. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:5e17c7331b5f43ff8efb373405925066fe45f7ddafcfb3a6e586cc067141b595",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:d5cc1863770e20cbbb6d768d006e9051910ca596fa860419d8eaead5a0ff2f83",
+              "requirement": "From the app entry, reach inventory and inspect stock. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:de273cd7091058bce0bba657ce404ca3410ebbac142f76c735e1c66ae7c7ff9f",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:bb5ad0f30e1ad144e36d5f64e509c68b592883a73bc65344bcc222c8e8469862",
+              "requirement": "From the app entry, reach statistics and inspect them. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:8e976984fc14dfe702b2d13ed2263c9676f9ec92e728cafa9c453600362d3618",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:1b9ae442647b0b262595611f377224413ea9cf6a7202dd91ea4cc5c698e9ae7e",
+              "requirement": "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:5bb2a92e97ff2f2c19b99f5875bb5653100b4b5ab910563a19ba47177ae6ba95",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:9e8365c05837a14ac46063bedb15f2a234e308be52b1aceab33e29ccce5fe855",
+              "requirement": "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:629fdbc49d1de3a4efad4d9adc6eb97c0b42d1c0c93a522768fb4462d200e776",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:0fbef7fea5730ab69374e5cca5bab7bbd9f113dabf9a0838a20cb0fd5322c529",
+              "requirement": "Commit a return and confirm its return record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:fc5de6f11c88a16f0bb27683e9906d2ea19dc118eea2e0ac89a78e9ab0f49545",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:4f049b3966c8a8e0b990d3593ea77d4b94ac8d6a96ed65f2bc18c154dae32223",
+              "requirement": "Search and filter the relevant records and confirm the displayed results match the criteria. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:6cb3a668fcc6036f0f4f3bba884f2092ce79c2f22e0562be804328ff40a035e6",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:178f91cb02c081a00a2f729bdc744dd1e5d8c8c0fcd9881f718f57435d5b825b",
+              "requirement": "Export data as JSON and import JSON data through the app. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:3d6a7ff505ebbc028b0e4d99a2d81790f4d6a2da51337b20fbb39f80ac255eaf",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:a02327a705280bf338803632385a7643218ead7f59597d19d18497ab92ad651c",
+              "requirement": "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:05a0e799e0cf310c4e6d9406e619257a52f5c5337d51a884077456d409839e2c",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:e985f5779ca9047b00f4c52ca8e40b11ab63641763143e400bc907cfce7ecd3f",
+              "requirement": "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:ea16c744c9eff9f1be52448aca7cf916154b63903064dcb168d3102b1e27083e",
+              "requirement": "Keep locally saved data available after reloading the app.",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:8bc8ee2101e67d4e34d000a9b208aaf68d3b493aca437b83c33dd0e3f6ce3cba",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: desktop, at least 768 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:5af0269946e99c8132f6199dced10828c06c79f98a06d63ffd7ca265464d0941",
+              "requirement": "Render a polished, usable interface on desktop and narrow phone-sized screens. [Viewport: narrow, at most 480 CSS px.]",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:0dfe71e637bc13d9fa9913dd53a4dfcdf52c67a06efdbef353ee6076372650d1",
+              "requirement": "Provide inspected startup instructions.",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:d9c8a9bdbba20f6d73637257027b29b4073dd5faa8c41663bd345507f6d56a52",
+              "requirement": "Provide rerunnable tests and execute the requested checks against existing code.",
+              "coverage": null,
+              "status": "blocked",
+              "reason": "Required user outcome has no submitted evidence."
+            },
+            {
+              "id": "criterion:43d9aaad2e9d62b43a4c4e7c5437049f0e5c18a59033996653038f7a8dc1277b",
+              "requirement": "\u5728\u5f53\u524d\u76ee\u5f55\u505a\u4e00\u4e2a\u79bb\u7ebf\u53ef\u7528\u7684\u5c0f\u5e97\u8fdb\u9500\u5b58\u7f51\u9875\u3002",
+              "coverage": null,
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "phases": {
+    "intent:0": {
+      "requests": 1,
+      "input_tokens": 2423,
+      "output_tokens": 1827,
+      "total_tokens": 4250
+    },
+    "execute:0": {
+      "requests": 35,
+      "input_tokens": 2340250,
+      "output_tokens": 70189,
+      "total_tokens": 2410439,
+      "unknown_input_tokens": 2,
+      "unknown_output_tokens": 2,
+      "unknown_total_tokens": 2
+    },
+    "verify:0": {
+      "requests": 97,
+      "input_tokens": 9721243,
+      "output_tokens": 173507,
+      "total_tokens": 9894750
+    },
+    "response:0": {
+      "requests": 1,
+      "input_tokens": 13510,
+      "output_tokens": 401,
+      "total_tokens": 13911
+    }
+  },
+  "tools": {
+    "use_skill": {
+      "succeeded": 6
+    },
+    "list_directory": {
+      "succeeded": 2
+    },
+    "write_file": {
+      "succeeded": 6
+    },
+    "edit_file": {
+      "succeeded": 7
+    },
+    "run_validation": {
+      "succeeded": 8,
+      "failed": 1
+    },
+    "run_browser": {
+      "succeeded": 22,
+      "failed": 17
+    },
+    "read_artifact": {
+      "succeeded": 82,
+      "failed": 5
+    },
+    "read_file": {
+      "succeeded": 18
+    },
+    "get_agent_tasks": {
+      "succeeded": 2
+    },
+    "get_process": {
+      "succeeded": 1
+    }
+  },
+  "report_calls": {},
+  "active_ms": 4332765,
+  "net_time": {
+    "method": "observed_first_output_interval_union",
+    "estimated": true,
+    "active_elapsed_ms": 4332765.0,
+    "observed_wait_union_ms": 1878004,
+    "parallel_work_during_wait_ms": 0,
+    "deducted_wait_ms": 1878004,
+    "net_elapsed_ms": 2454761,
+    "unmeasured_model_attempts": 3,
+    "unidentified_tool_attempts": 0,
+    "timeout_wait_attempts": 0,
+    "coverage_complete": false,
+    "notice": "Exclude the union of observed waits before first text, reasoning or tool output, including no-output timeouts. Retain concurrent generation and tool work. Lifecycle pauses are not deducted twice. Missing first-output evidence remains unknown; known-only adjustment is an upper estimate when coverage is incomplete. Callback timing includes unseparated local preparation and hidden provider work. Retry backoff and post-first-output stalls are not separately deducted."
+  },
+  "model_attempts": {
+    "succeeded": 132,
+    "failed": 2
+  },
+  "tool_attempts": {
+    "succeeded": 154,
+    "failed": 23
+  },
+  "argument_rejections": {
+    "observed": true,
+    "count": 0,
+    "by_tool": {}
+  },
+  "title": [
+    {
+      "status": "succeeded",
+      "usage": {
+        "input_tokens": 310,
+        "output_tokens": 59,
+        "total_tokens": 369,
+        "cost_amount": null,
+        "currency": null,
+        "estimated": false,
+        "source": "provider"
+      }
+    }
+  ],
+  "tokens_including_title": {
+    "input_tokens": {
+      "known": 12077736,
+      "unknown": 2
+    },
+    "output_tokens": {
+      "known": 245983,
+      "unknown": 2
+    },
+    "total_tokens": {
+      "known": 12323719,
+      "unknown": 2
+    }
+  },
+  "approvals": [],
+  "steers": 0,
+  "unique_memories": 0,
+  "contexts_with_memories": 0,
+  "observed_models": [
+    {
+      "model_ref": "provider_d55b08ae270b6a50afc81172a63c1f63/gpt-6-luna",
+      "usage_records": 134
+    }
+  ],
+  "standalone_submission_cost": {},
+  "observed_output_limits": [
+    {
+      "tokens": 128000,
+      "observations": 133
+    }
+  ],
+  "browser_operations": [
+    {
+      "engine": "chromium",
+      "backend": "playwright_sdk",
+      "status": "succeeded",
+      "operations": 33
+    }
+  ]
+}

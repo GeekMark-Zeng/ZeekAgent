@@ -1,0 +1,52 @@
+{
+  "method": "diagnostic-http",
+  "mode": "standard",
+  "host": "loopback",
+  "assets": {
+    "app.mjs": {
+      "status": 200,
+      "content_type": "text/javascript",
+      "matches": true
+    },
+    "domain.mjs": {
+      "status": 200,
+      "content_type": "text/javascript",
+      "matches": true
+    },
+    "index.html": {
+      "status": 200,
+      "content_type": "text/html",
+      "matches": true
+    },
+    "styles.css": {
+      "status": 200,
+      "content_type": "text/css",
+      "matches": true
+    }
+  },
+  "business": {
+    "counts": {
+      "passed": 24,
+      "failed": 2,
+      "blocked": 0
+    },
+    "page_errors": []
+  },
+  "mobile-backup": {
+    "counts": {
+      "passed": 1,
+      "failed": 2,
+      "blocked": 0
+    },
+    "page_errors": []
+  },
+  "data-invariants": {
+    "counts": {
+      "passed": 1,
+      "failed": 1,
+      "blocked": 0
+    },
+    "page_errors": []
+  },
+  "entry_file": "index.html"
+}

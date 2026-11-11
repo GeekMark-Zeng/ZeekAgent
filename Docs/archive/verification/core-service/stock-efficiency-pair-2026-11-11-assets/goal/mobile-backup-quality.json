@@ -1,0 +1,35 @@
+{
+  "mode": "goal",
+  "entry": "file",
+  "stage": "mobile-backup",
+  "engine": "Chromium",
+  "browser_version": "157.0.4341.46",
+  "checks": [
+    {
+      "name": "narrow-export-valid-backup",
+      "status": "passed",
+      "details": {
+        "bytes": 1188,
+        "sha256": "4c989c9c2b5eb6871f7a6911e56a492822883500079ba81af53b5075a28ef73b"
+      }
+    },
+    {
+      "name": "narrow-invalid-file-rejected-through-visible-picker",
+      "status": "passed",
+      "details": {
+        "unchanged_after_reload": true
+      }
+    },
+    {
+      "name": "narrow-valid-backup-restores-corrupt-ledger",
+      "status": "passed",
+      "details": {
+        "restored_after_reload": true
+      }
+    }
+  ],
+  "external_requests": [],
+  "page_errors": [],
+  "dialogs": [],
+  "console_errors": []
+}

@@ -1,0 +1,35 @@
+{
+  "run": "run_2edb827c09a44dbbbab7b749bcd1127c",
+  "snapshot_digest": "sha256:f1c9d6a04ca58f0f650473ce1b64ae7b971953af4b4ab10a3cb323db882b3cf7",
+  "check_digest": "sha256:83e63a04b1aa3dae58d86fb8f98fd02e8df6569c394433785895cb53e5c82ac6",
+  "native_followup_rows": 7,
+  "frozen_outcomes": 27,
+  "offered_receipts": 15,
+  "checked_prior_receipts": 8,
+  "qualified_prior_receipts": 8,
+  "prior_frozen_status": {
+    "passed": 21,
+    "blocked": 6
+  },
+  "measured_frozen_status": {
+    "blocked": 27
+  },
+  "replayed_frozen_status": {
+    "blocked": 6,
+    "passed": 21
+  },
+  "prior_observations_restored_verbatim": 21,
+  "formal_status_before": "blocked",
+  "formal_status_after": "blocked",
+  "model_requests": 0,
+  "method": "Use the final worker's genuine structured report, previous service-admitted rows, identical frozen check and snapshot. Reuse only receipts present in the service-issued catalog for that exact worker, rechecking the original process IDs per outcome. No task records are mutated. The regression suite additionally exercises the live receipt lookup and invalidation path.",
+  "coordinator_summary": "The independent Goal verdict is blocked. 6 retained requirements still lack a passing result. Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: desktop, at least 768 CSS px.] (blocked). Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: narrow, at most 480 CSS px.] (blocked).",
+  "remaining_frozen_requirements": [
+    "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: desktop, at least 768 CSS px.]",
+    "Edit all editable fields of an existing product, reopen it, and confirm changes persist after reload. [Viewport: narrow, at most 480 CSS px.]",
+    "Commit a sale and confirm its order record and resulting inventory changes. [Viewport: narrow, at most 480 CSS px.]",
+    "Export data as JSON and import JSON data through the app. [Viewport: desktop, at least 768 CSS px.]",
+    "Restore persisted records from a JSON backup after local data is corrupted. [Viewport: desktop, at least 768 CSS px.]",
+    "Reject semantically invalid imported values, including impossible calendar dates where applicable, and accept valid boundary values. [Viewport: desktop, at least 768 CSS px.]"
+  ]
+}

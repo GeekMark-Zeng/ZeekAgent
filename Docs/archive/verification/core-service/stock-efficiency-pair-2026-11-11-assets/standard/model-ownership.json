@@ -1,0 +1,51 @@
+{
+  "tasks": [
+    {
+      "id": "agent_task_a77ec4c6cf8f4b4fa3538f6e06bbe6ae",
+      "owner": "verification",
+      "status": "succeeded",
+      "report": "failed",
+      "item_counts": {
+        "passed": 32,
+        "failed": 1
+      }
+    },
+    {
+      "id": "agent_task_de0dda9eb82c4b7f92ad1b39180ad0e1",
+      "owner": "verification",
+      "status": "succeeded",
+      "report": "passed",
+      "item_counts": {
+        "passed": 34
+      }
+    }
+  ],
+  "model_failure_codes": {},
+  "model_attempts_by_owner": {
+    "main": {
+      "model_requests": 78,
+      "known_tokens": 8547845,
+      "known_input_tokens": 8426149,
+      "known_output_tokens": 121696,
+      "median_known_input_tokens": 107242.5,
+      "largest_known_input_tokens": 183797
+    },
+    "agent_task_a77ec4c6cf8f4b4fa3538f6e06bbe6ae": {
+      "model_requests": 14,
+      "known_tokens": 1275585,
+      "known_input_tokens": 1235222,
+      "known_output_tokens": 40363,
+      "median_known_input_tokens": 97053.5,
+      "largest_known_input_tokens": 127303
+    },
+    "agent_task_de0dda9eb82c4b7f92ad1b39180ad0e1": {
+      "model_requests": 11,
+      "known_tokens": 1003880,
+      "known_input_tokens": 976952,
+      "known_output_tokens": 26928,
+      "median_known_input_tokens": 102349,
+      "largest_known_input_tokens": 125273
+    }
+  },
+  "note": "Known provider token totals by invocation owner excluding title. Missing usage stays unknown."
+}

@@ -1,0 +1,31 @@
+{
+  "mode": "standard",
+  "entry": "diagnostic-http",
+  "stage": "mobile-backup",
+  "engine": "Chromium",
+  "browser_version": "157.0.4341.46",
+  "checks": [
+    {
+      "name": "narrow-export-valid-backup",
+      "status": "passed",
+      "details": {
+        "bytes": 1188,
+        "sha256": "281c2b1d4c9daa82f757929acbfc6a5b96670bc20795955ab1dcf10b429bd41c"
+      }
+    },
+    {
+      "name": "narrow-invalid-file-rejected-through-visible-picker",
+      "status": "failed",
+      "error": "Backup menu is hidden at 390 CSS px; the visible header action only exports."
+    },
+    {
+      "name": "narrow-valid-backup-restores-corrupt-ledger",
+      "status": "failed",
+      "error": "Backup menu is hidden at 390 CSS px; the visible header action only exports."
+    }
+  ],
+  "external_requests": [],
+  "page_errors": [],
+  "dialogs": [],
+  "console_errors": []
+}

@@ -1,0 +1,87 @@
+{
+  "measured_build": "729e41130668d744c96117c983c26f9f7c342bacff6f7e22913d51f9c2dc2219",
+  "followup_build": "c08113c476176add982ab2895e6a9c530122ef569ff9e2e3459ec0dfbc8af618",
+  "projects": {
+    "standard": {
+      "original_files_unchanged": 6,
+      "original_screenshots": {
+        "corrupt-storage.png": [
+          1280,
+          800
+        ],
+        "desktop-initial.png": [
+          1280,
+          800
+        ],
+        "desktop-statistics.png": [
+          1280,
+          800
+        ],
+        "documented-entry.png": [
+          1280,
+          800
+        ],
+        "mobile-backup-entry.png": [
+          390,
+          844
+        ],
+        "mobile-initial.png": [
+          390,
+          844
+        ],
+        "mobile-products.png": [
+          390,
+          844
+        ],
+        "small-initial.png": [
+          320,
+          844
+        ]
+      }
+    },
+    "goal": {
+      "original_files_unchanged": 6,
+      "original_screenshots": {
+        "corrupt-storage.png": [
+          1280,
+          800
+        ],
+        "desktop-initial.png": [
+          1280,
+          800
+        ],
+        "desktop-statistics.png": [
+          1280,
+          800
+        ],
+        "documented-entry.png": [
+          1280,
+          800
+        ],
+        "mobile-backup-entry.png": [
+          390,
+          844
+        ],
+        "mobile-initial.png": [
+          390,
+          844
+        ],
+        "mobile-products.png": [
+          390,
+          844
+        ],
+        "small-initial.png": [
+          320,
+          844
+        ]
+      }
+    }
+  },
+  "packaged_modules": {
+    "verification_context": "4dba9b0d46b25bd5cc9788b89085bd9abedd37db7963f58f94a762f927bf44df",
+    "verification_tools": "667cb7a9701db44eede65b2c2a215172c0cce6b4c6232a445a607b2b29fa8c1c",
+    "goal_progress": "f017f5032ddbaca9bf005b3dbc3b8a064fd83a26eabebe1212af202c3bd4fe63",
+    "verification_items": "8069dcfaebb21f9d0b1ecfd1ab2ca6c587e8dce074173a707fa72387de7c389c",
+    "verification_stage": "e2b8618a180d2fea2a00c07a8087eb0e24121f0b460e6a8767c76c55925cec5f"
+  }
+}

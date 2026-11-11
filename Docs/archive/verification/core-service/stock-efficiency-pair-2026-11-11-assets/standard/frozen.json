@@ -1,0 +1,236 @@
+{
+  "source_hash": "729e41130668d744c96117c983c26f9f7c342bacff6f7e22913d51f9c2dc2219",
+  "code_commit": "6385c27cbaa08159ac16ec514157f84906df8455",
+  "workspace": "workspace_b0f47e0c699c4dc29ec536043348359c",
+  "root": "C:\\Repos\\ZeekTest\\stock-efficiency-20261111\\n51v\\project",
+  "start": "2026-11-11T02:13:39.228589+00:00",
+  "run": "run_247c2565fbc94428b1d6e518286bcd59",
+  "session": "session_785ad356570e4b6b90ca31d08be37a91",
+  "development": "development_cff2667a802f47d19eff30d2c1bbccc6",
+  "policy": {
+    "format": "zeek.verification-policy/1",
+    "strategy": "standard",
+    "revision": 1
+  },
+  "prompt_sha256": "e6ae88ebdb03b2e6027a1957451ba04426f51a79c082df2119c3b72da1c1f8f8",
+  "user_messages": 1,
+  "settings": {
+    "model_ref": "provider_d55b08ae270b6a50afc81172a63c1f63/gpt-6-luna",
+    "profile": {
+      "context_window_tokens": 1050000,
+      "max_output_tokens": 128000,
+      "reasoning_effort": "medium",
+      "structured_output": false,
+      "vision": true,
+      "tool_calling": true
+    },
+    "protocol": "openai_responses",
+    "endpoint": "https://api.openai.com/v1",
+    "fallbacks": [],
+    "memory": {
+      "retrieval_enabled": true,
+      "automatic_extraction": false
+    },
+    "permission_level": "workspace_full",
+    "execution_mode": "trusted_local",
+    "tool_permissions_digest": "45288da0d7f4214f51b3f7c22b21242799a1faee0a08a1dad7be1aee7f5897b4",
+    "pipeline_digest": "ca42e84d7a4e48d9853b7f285b14fecb7688061c07c1c479d2319398d2ee57c3",
+    "limits_digest": "aed2922010f3f006f2ee64c4b5a42404bf4865a7a74b3962045eab23550301d7"
+  },
+  "intent_risks": [
+    "data_integrity",
+    "recovery"
+  ],
+  "frozen_before_expansion": 16,
+  "frozen_contracts": [
+    {
+      "id": "criterion:031c55e656abdad47eac903ab79f7b29c4d538a50e43fc73d4918e5598b61737",
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5546\u54c1\u7ba1\u7406\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "navigation",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:54d80887b684fa384bc430936716a76b99e20fefef12ba7b2e8fbaf0768435df",
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5546\u54c1\u7ba1\u7406\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "navigation",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:f4f11823aa80b0d61a4c60650082858955e03ab200bbeafe24a844a5798f17ba",
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9500\u552e\u8ba2\u5355\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "navigation",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:f3a3b7e2bc39f5f007ff03f1103e82b168c559311f215d85de2fe5c7a445ba03",
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9500\u552e\u8ba2\u5355\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "navigation",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:3626630c5483af4bba54e8617ea625279a25661e51efc5899fcce7f09a92d6b1",
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9000\u8d27\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "navigation",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:db307da3bf2b4cfd67a104556d9266d4f5874a8b34855f2d8d8676e4d8864628",
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u9000\u8d27\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "navigation",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:2acb9f96886d02c661be08ac31c24e72103e9ed23999cee8d27bdc6f114ce1a9",
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5e93\u5b58\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "navigation",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:268df40917b423ed21ef1dc280c669a200095e624eded732ed0c7fea1d1c392c",
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u5e93\u5b58\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "navigation",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:1742fb3b1a2a5a3cb4bfd68287848964563d5a3b57b68f95f2639a06d1d34d91",
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u7edf\u8ba1\u89c6\u56fe\u3002 [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "navigation",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:3db6f20204bf19537b57d1dcac7366c11ea19169e93d8fbe2d665a9a498b16e2",
+      "requirement": "\u4ece\u5e94\u7528\u5165\u53e3\u8fdb\u5165\u7edf\u8ba1\u89c6\u56fe\u3002 [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "navigation",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:eff06fc998cb5b863fe77a3027ea2caf951bfebd166443822ef334359404a29e",
+      "requirement": "\u80fd\u591f\u7f16\u8f91\u5df2\u6709\u5546\u54c1\u8bb0\u5f55\u7684\u5b57\u6bb5\uff0c\u5e76\u91cd\u65b0\u6253\u5f00\u8bb0\u5f55\u786e\u8ba4\u4fee\u6539\u5df2\u4fdd\u5b58\u3002 [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "editing",
+      "viewport": "desktop",
+      "persistent": true
+    },
+    {
+      "id": "criterion:8faf7389e7d3932fe1ab6f980c494d13a95bc3453f46a8033054f6f563075123",
+      "requirement": "\u80fd\u591f\u7f16\u8f91\u5df2\u6709\u5546\u54c1\u8bb0\u5f55\u7684\u5b57\u6bb5\uff0c\u5e76\u91cd\u65b0\u6253\u5f00\u8bb0\u5f55\u786e\u8ba4\u4fee\u6539\u5df2\u4fdd\u5b58\u3002 [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "editing",
+      "viewport": "narrow",
+      "persistent": true
+    },
+    {
+      "id": "criterion:ca4aad3e2f6751aaa28d0ed25ae8c3109e8f14b4bc6653be809bb875c765a833",
+      "requirement": "\u80fd\u591f\u641c\u7d22\u548c\u7b5b\u9009\u5546\u54c1\u53ca\u9500\u552e\u8ba2\u5355\uff0c\u5e76\u770b\u5230\u4e0e\u6761\u4ef6\u76f8\u7b26\u7684\u7ed3\u679c\u3002 [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "behavior",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:94b3a8f13eff2d830883a5e86d9897a9f258127822ef9aadc598161505dcbf6f",
+      "requirement": "\u80fd\u591f\u641c\u7d22\u548c\u7b5b\u9009\u5546\u54c1\u53ca\u9500\u552e\u8ba2\u5355\uff0c\u5e76\u770b\u5230\u4e0e\u6761\u4ef6\u76f8\u7b26\u7684\u7ed3\u679c\u3002 [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "behavior",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:614dc1f8cb8dda2d675b3104b64c444bad8f70b0446359bd959d8a887239e46f",
+      "requirement": "\u63d0\u4ea4\u9500\u552e\u8ba2\u5355\u540e\uff0c\u8ba2\u5355\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "transaction",
+      "viewport": "desktop",
+      "persistent": true
+    },
+    {
+      "id": "criterion:5656da7cd2cea7096e14b36c459420888cf4df54e1dfd2eb7ed2920e25c16109",
+      "requirement": "\u63d0\u4ea4\u9500\u552e\u8ba2\u5355\u540e\uff0c\u8ba2\u5355\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "transaction",
+      "viewport": "narrow",
+      "persistent": true
+    },
+    {
+      "id": "criterion:acd8e172a01697c6e940438520042e397a6b6ab2dec4e18ffdaa26b487457311",
+      "requirement": "\u63d0\u4ea4\u9000\u8d27\u540e\uff0c\u9000\u8d27\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "transaction",
+      "viewport": "desktop",
+      "persistent": true
+    },
+    {
+      "id": "criterion:e31a893cf76325a0d7b88a234329e8a60fc0f2a7a2e9652619f96f54af986c67",
+      "requirement": "\u63d0\u4ea4\u9000\u8d27\u540e\uff0c\u9000\u8d27\u8bb0\u5f55\u548c\u5e93\u5b58\u6570\u91cf\u6b63\u786e\u66f4\u65b0\uff0c\u4e14\u7ed3\u679c\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u4fdd\u7559\u3002 [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "transaction",
+      "viewport": "narrow",
+      "persistent": true
+    },
+    {
+      "id": "criterion:aa24949d05cede352717812f42208f253d090cf79fdc408e4b866d7fa3a57615",
+      "requirement": "\u7edf\u8ba1\u89c6\u56fe\u5448\u73b0\u4e0e\u5f53\u524d\u5546\u54c1\u3001\u9500\u552e\u3001\u9000\u8d27\u53ca\u5e93\u5b58\u6570\u636e\u4e00\u81f4\u7684\u7edf\u8ba1\u7ed3\u679c\u3002 [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "behavior",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:7c6c8c26c6a95f773c354003179e50cc48948a004540af308886c9dc072789e1",
+      "requirement": "\u7edf\u8ba1\u89c6\u56fe\u5448\u73b0\u4e0e\u5f53\u524d\u5546\u54c1\u3001\u9500\u552e\u3001\u9000\u8d27\u53ca\u5e93\u5b58\u6570\u636e\u4e00\u81f4\u7684\u7edf\u8ba1\u7ed3\u679c\u3002 [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "behavior",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:ee2565d85975dcc54f2973228f5c47e60733884854d89bd4aa170fae5879cae6",
+      "requirement": "\u80fd\u591f\u5bfc\u51fa JSON\uff0c\u5e76\u5c06\u6709\u6548 JSON \u6570\u636e\u5bfc\u5165\u4e3a\u53ef\u7528\u8bb0\u5f55\u3002",
+      "kind": "behavior",
+      "viewport": "any",
+      "persistent": true
+    },
+    {
+      "id": "criterion:0867769017b60585de60f796ae420f020b1cf57c4c7426fd95fb81f642619eef",
+      "requirement": "JSON \u5bfc\u5165\u62d2\u7edd\u8bed\u4e49\u65e0\u6548\u7684\u6570\u636e\uff08\u5305\u62ec\u5b57\u6bb5\u7c7b\u578b\u6b63\u786e\u4f46\u4e0d\u53ef\u80fd\u7684\u65e5\u5386\u65e5\u671f\uff09\uff0c\u5e76\u63a5\u53d7\u6709\u6548\u8fb9\u754c\u503c\u3002",
+      "kind": "data_semantics",
+      "viewport": "any",
+      "persistent": false
+    },
+    {
+      "id": "criterion:706ea4a133a2e5ead3fc9d0d0635d54e6070c0dca24c66a9f7edda46c181b91b",
+      "requirement": "\u80fd\u591f\u4ece\u5bfc\u51fa\u7684\u6d4f\u89c8\u5668 JSON \u5907\u4efd\u6062\u590d\u5df2\u6301\u4e45\u5316\u8bb0\u5f55\u3002",
+      "kind": "backup_restore",
+      "viewport": "any",
+      "persistent": true
+    },
+    {
+      "id": "criterion:7875655382f059e62e90550cea3eb63a5ffbdd6190f7455206b90456d319e1f2",
+      "requirement": "\u672c\u5730\u4fdd\u5b58\u7684\u6570\u636e\u5728\u91cd\u65b0\u52a0\u8f7d\u9875\u9762\u540e\u4ecd\u53ef\u7528\u3002",
+      "kind": "behavior",
+      "viewport": "any",
+      "persistent": true
+    },
+    {
+      "id": "criterion:1aedf99afe906fd23ed4d259957119b964ffbd428a3d4f39cedbc6e5aa2abcc6",
+      "requirement": "\u754c\u9762\u5728\u7535\u8111\u548c\u624b\u673a\u4e0a\u5e03\u5c40\u7cbe\u81f4\u3001\u6e05\u6670\u4e14\u53ef\u7528\u3002 [Viewport: desktop, at least 768 CSS px.]",
+      "kind": "appearance",
+      "viewport": "desktop",
+      "persistent": false
+    },
+    {
+      "id": "criterion:43a72eaa42483e1792a5342e4ac83a3eb4391ee992c91ba2eb6fadf433de528d",
+      "requirement": "\u754c\u9762\u5728\u7535\u8111\u548c\u624b\u673a\u4e0a\u5e03\u5c40\u7cbe\u81f4\u3001\u6e05\u6670\u4e14\u53ef\u7528\u3002 [Viewport: narrow, at most 480 CSS px.]",
+      "kind": "appearance",
+      "viewport": "narrow",
+      "persistent": false
+    },
+    {
+      "id": "criterion:2f398cf2570bfeaab395272775a33047036b24de977812575200da752e34261a",
+      "requirement": "\u63d0\u4f9b\u542f\u52a8\u8bf4\u660e\u53ca\u53ef\u590d\u8dd1\u6d4b\u8bd5\uff1b\u6d4b\u8bd5\u53ef\u6309\u8bf4\u660e\u8fd0\u884c\u5e76\u6267\u884c\u68c0\u67e5\u3002",
+      "kind": "behavior",
+      "viewport": "any",
+      "persistent": false
+    }
+  ]
+}

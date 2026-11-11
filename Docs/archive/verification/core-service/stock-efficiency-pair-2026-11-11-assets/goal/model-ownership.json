@@ -1,0 +1,89 @@
+{
+  "tasks": [
+    {
+      "id": "agent_task_5edfcd336804444aa6e1bf2df385da25",
+      "owner": "verification",
+      "status": "succeeded",
+      "report": "passed",
+      "item_counts": {
+        "passed": 35
+      }
+    },
+    {
+      "id": "agent_task_8c856cfd0b0d43cfba0f60eb0afaf8ce",
+      "owner": "verification",
+      "status": "succeeded",
+      "report": "blocked",
+      "item_counts": {
+        "passed": 34,
+        "blocked": 1
+      }
+    },
+    {
+      "id": "agent_task_79c9a8190b974c8ebd0188358adb1d64",
+      "owner": "verification",
+      "status": "succeeded",
+      "report": "passed",
+      "item_counts": {
+        "passed": 35
+      }
+    },
+    {
+      "id": "agent_task_b89d1f779ef14d32a3312b7ead1c0371",
+      "owner": "verification",
+      "status": "succeeded",
+      "report": "blocked",
+      "item_counts": {
+        "passed": 7
+      }
+    }
+  ],
+  "model_failure_codes": {
+    "model_connection_failed": 1,
+    "worker_interrupted": 1
+  },
+  "model_attempts_by_owner": {
+    "main": {
+      "model_requests": 52,
+      "known_tokens": 3525303,
+      "known_input_tokens": 3444013,
+      "known_output_tokens": 81290,
+      "unknown_usage": 2,
+      "median_known_input_tokens": 62090.5,
+      "largest_known_input_tokens": 146980
+    },
+    "agent_task_5edfcd336804444aa6e1bf2df385da25": {
+      "model_requests": 24,
+      "known_tokens": 2496552,
+      "known_input_tokens": 2447183,
+      "known_output_tokens": 49369,
+      "median_known_input_tokens": 111724.5,
+      "largest_known_input_tokens": 155077
+    },
+    "agent_task_8c856cfd0b0d43cfba0f60eb0afaf8ce": {
+      "model_requests": 12,
+      "known_tokens": 1280719,
+      "known_input_tokens": 1241750,
+      "known_output_tokens": 38969,
+      "median_known_input_tokens": 117060.5,
+      "largest_known_input_tokens": 150623
+    },
+    "agent_task_79c9a8190b974c8ebd0188358adb1d64": {
+      "model_requests": 22,
+      "known_tokens": 2239266,
+      "known_input_tokens": 2193017,
+      "known_output_tokens": 46249,
+      "median_known_input_tokens": 92260.5,
+      "largest_known_input_tokens": 188803
+    },
+    "agent_task_b89d1f779ef14d32a3312b7ead1c0371": {
+      "model_requests": 24,
+      "known_tokens": 2781510,
+      "known_input_tokens": 2751463,
+      "known_output_tokens": 30047,
+      "median_known_input_tokens": 119022.5,
+      "largest_known_input_tokens": 171426
+    }
+  },
+  "note": "Known provider token totals by invocation owner excluding title. Missing usage stays unknown."
+}
