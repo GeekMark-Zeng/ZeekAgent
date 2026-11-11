@@ -693,42 +693,6 @@ details p {
   font-size: calc(10rem / 14);
   padding: 3px 5px;
 }
-.process-line {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 15px 0;
-  font-size: calc(12rem / 14);
-}
-.process-line > div {
-  flex: 1;
-}
-.process-line p {
-  color: var(--muted);
-  font-size: calc(11rem / 14);
-  padding-top: 3px;
-}
-.checkpoint-list > button {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  border: 0;
-  border-bottom: 1px solid var(--line-soft);
-  background: none;
-  width: 100%;
-  font-size: calc(11rem / 14);
-  padding: 9px 0;
-}
-.checkpoint-list code {
-  color: var(--faint);
-}
-.checkpoint-list > button > span:last-child {
-  margin-left: auto;
-  color: var(--blue);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .welcome {
   display: flex;
   flex-direction: column;

@@ -6,7 +6,7 @@ import type {
 import type { IconName } from "../../ui";
 import { restoreDockLayout } from "./layout-serialization";
 import { fixSessionGroup } from "./fixed-session";
-import { isEphemeralPanel, persistentLayout } from "./persistent-layout";
+import { omitFromSavedLayout, persistentLayout } from "./persistent-layout";
 import {
   isAgentBrowserTabId,
   type AgentBrowserTabId,
@@ -21,7 +21,6 @@ export const panelTitles = {
   changes: "Changes",
   context: "Context",
   trace: "Trace",
-  processes: "Processes",
   checkpoints: "Checkpoints",
   browser: "Browser",
   verification: "Verification preview",
@@ -41,7 +40,6 @@ export const panelIcons: Record<PanelKind, IconName> = {
   browser: "globe",
   context: "files",
   trace: "activity",
-  processes: "cpu",
   checkpoints: "history",
   verification: "image",
   picker: "plus",
@@ -52,7 +50,6 @@ export const panelIds = [
   "changes",
   "context",
   "trace",
-  "processes",
   "checkpoints",
   "browser",
 ] as const;
@@ -61,7 +58,6 @@ export const panelDescriptions: Record<PanelKind, string> = {
   changes: "Review workspace and task file changes.",
   context: "Inspect the context window and retained content.",
   trace: "Inspect tool calls, reasoning and execution events.",
-  processes: "Manage commands and background processes.",
   checkpoints: "Review saved progress and recovery points.",
   browser: "Browse webpages in separate tabs.",
   verification: "View screenshots captured during verification.",
@@ -183,7 +179,6 @@ export function defaultLayout(
   for (const id of [
     "context",
     "trace",
-    "processes",
     "checkpoints",
     "browser",
   ] as const) {
@@ -246,11 +241,11 @@ export function decodeLayout(raw: string | null): SerializedDockview | null {
     )
       return null;
     saved.openPanels = saved.openPanels?.filter(
-      (id: unknown) => typeof id !== "string" || !isEphemeralPanel(id),
+      (id: unknown) => typeof id !== "string" || !omitFromSavedLayout(id),
     );
     if (
       typeof saved.activeInspector === "string" &&
-      isEphemeralPanel(saved.activeInspector)
+      omitFromSavedLayout(saved.activeInspector)
     )
       delete saved.activeInspector;
     const cleaned = persistentLayout(layout);
@@ -310,9 +305,9 @@ export function restoreLayout(
         for (const panel of [...api.panels])
           if (!metadata.openPanels.includes(panel.id)) panel.api.close();
         for (const id of metadata.openPanels)
-          if (typeof id === "string" && panelKind(id) && !isEphemeralPanel(id))
+          if (typeof id === "string" && panelKind(id) && !omitFromSavedLayout(id))
             addPanel(api, id as PanelId, t);
-        if (!isEphemeralPanel(metadata.activeInspector || ""))
+        if (!omitFromSavedLayout(metadata.activeInspector || ""))
           api.getPanel(metadata.activeInspector)?.api.setActive();
       }
     }
@@ -350,10 +345,10 @@ export function saveLayout(
       JSON.stringify({
         version: 2,
         ...persisted,
-        openPanels: persisted.openPanels.filter((id) => !isEphemeralPanel(id)),
+        openPanels: persisted.openPanels.filter((id) => !omitFromSavedLayout(id)),
         activeInspector:
           persisted.activeInspector &&
-          !isEphemeralPanel(persisted.activeInspector)
+          !omitFromSavedLayout(persisted.activeInspector)
             ? persisted.activeInspector
             : undefined,
         layout,

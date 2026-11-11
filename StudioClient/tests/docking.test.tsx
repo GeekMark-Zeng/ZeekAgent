@@ -151,7 +151,6 @@ function mount() {
           browser: <p>Browser content</p>,
           context: <p>Context content</p>,
           trace: <p>Trace content</p>,
-          processes: <p>Processes content</p>,
           checkpoints: <p>Checkpoints content</p>,
         }}
       />
@@ -580,13 +579,40 @@ it("lists only inspector panels in the layout menu while keeping the fixed main 
     "Changes",
     "Context",
     "Trace",
-    "Processes",
     "Checkpoints",
     "Browser",
     "Verification preview",
     "Restore default layout",
   ]);
   expect(api.getPanel("conversation")).toBeTruthy();
+});
+
+it("removes the retired process tab from saved layouts without resetting other panels", () => {
+  const first = mount();
+  act(() => {
+    first.api.getPanel("context")!.api.close();
+    movePanel(first.api, "trace", "float");
+    first.api.getPanel("browser")!.api.setActive();
+  });
+  const layout = first.api.toJSON();
+  layout.panels.processes = { ...layout.panels.browser, title: "Processes" };
+  delete layout.panels.browser;
+  const legacy = JSON.stringify(
+    {
+      version: 2,
+      layout,
+      openPanels: first.api.panels.map((panel) => panel.id),
+      activeInspector: "processes",
+    },
+    (_, value) => (value === "browser" ? "processes" : value),
+  );
+  first.unmount();
+  localStorage.setItem(layoutStorageKey, legacy);
+  const { api } = mount();
+  expect(api.getPanel("processes")).toBeUndefined();
+  expect(api.getPanel("context")).toBeUndefined();
+  expect(api.getPanel("trace")!.api.location.type).toBe("floating");
+  expect(api.getPanel("checkpoints")).toBeTruthy();
 });
 
 it("separates legacy inspection tabs from the main session when restoring", () => {
@@ -779,9 +805,9 @@ it("collapses the inspector before the composer becomes narrow and peeks without
 it("closes an overflow panel and dismisses the menu without activating it", () => {
   const { api, group, menu } = mountOverflowMenu();
   fireEvent.click(
-    within(menu).getByRole("button", { name: "Close panel: Processes" }),
+    within(menu).getByRole("button", { name: "Close panel: Checkpoints" }),
   );
-  expect(api.getPanel("processes")).toBeUndefined();
+  expect(api.getPanel("checkpoints")).toBeUndefined();
   expect(group.activePanel?.id).toBe("trace");
   expect(document.querySelector(".dv-tabs-overflow-container")).toBeNull();
 });
@@ -789,11 +815,11 @@ it("closes an overflow panel and dismisses the menu without activating it", () =
 it.each(["Enter", " "])("closes an overflow panel with the %j key", (key) => {
   const { api, group, menu } = mountOverflowMenu();
   const close = within(menu).getByRole("button", {
-    name: "Close panel: Processes",
+    name: "Close panel: Checkpoints",
   });
   act(() => close.focus());
   fireEvent.keyDown(close, { key });
-  expect(api.getPanel("processes")?.id).toBeUndefined();
+  expect(api.getPanel("checkpoints")?.id).toBeUndefined();
   expect(group.activePanel?.id).toBe("trace");
   expect(document.querySelector(".dv-tabs-overflow-container")).toBeNull();
 });
@@ -807,7 +833,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   act(() => {
     movePanel(api, "trace", "left");
     api
-      .getPanel("processes")!
+      .getPanel("browser")!
       .api.moveTo({ group: api.getPanel("changes")!.group, index: 1 });
     api.getPanel("trace")!.api.setSize({ width: 230 });
     movePanel(api, "context", "float");
@@ -817,7 +843,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   );
   expect(
     api.getPanel("changes")!.group.panels.map((panel) => panel.id),
-  ).toEqual(["changes", "processes", "checkpoints", "browser"]);
+  ).toEqual(["changes", "browser", "checkpoints"]);
   expect(api.getPanel("trace")!.api.width).toBeCloseTo(230, -1);
   expect(api.getPanel("context")!.api.location.type).toBe("floating");
   await waitFor(() =>
@@ -831,7 +857,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   expect(restored.getPanel("context")!.api.location.type).toBe("floating");
   expect(
     restored.getPanel("changes")!.group.panels.map((panel) => panel.id),
-  ).toEqual(["changes", "processes", "checkpoints", "browser"]);
+  ).toEqual(["changes", "browser", "checkpoints"]);
   const structure = (value: unknown) =>
     JSON.parse(
       JSON.stringify(value, (key, item) => (key === "size" ? undefined : item)),
@@ -851,12 +877,12 @@ it("preserves an unsent draft during moves and reset, and reopens a closed tool 
     movePanel(api, "trace", "float");
   });
   fireEvent.click(
-    screen.getByRole("button", { name: "Close panel: Processes" }),
+    screen.getByRole("button", { name: "Close panel: Checkpoints" }),
   );
-  expect(api.getPanel("processes")).toBeUndefined();
+  expect(api.getPanel("checkpoints")).toBeUndefined();
   fireEvent.click(screen.getByRole("button", { name: "Panel layout" }));
-  fireEvent.click(screen.getByRole("option", { name: "Processes" }));
-  expect(api.getPanel("processes")!.api.isVisible).toBe(true);
+  fireEvent.click(screen.getByRole("option", { name: "Checkpoints" }));
+  expect(api.getPanel("checkpoints")!.api.isVisible).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Panel layout" }));
   fireEvent.click(
     screen.getByRole("option", { name: "Restore default layout" }),

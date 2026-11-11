@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useClient } from "../../state/client-context";
 import { useTranslation } from "../../i18n";
+import { RunningSpinner } from "./RunningSpinner";
 
 export function SessionActivityIndicator({ id }: { id: string }) {
   const { api, selectedSessionId, page } = useClient();
@@ -19,9 +20,11 @@ export function SessionActivityIndicator({ id }: { id: string }) {
   const unread = state?.unread && !viewed;
   if (!running && !unread) return null;
   const label = t(running ? "Running" : "Completed, unread");
-  return (
+  return running ? (
+    <RunningSpinner label={label} className="session-running" size={14} />
+  ) : (
     <span
-      className={running ? "session-running" : "session-unread"}
+      className="session-unread"
       role="img"
       aria-label={label}
       data-tooltip={label}

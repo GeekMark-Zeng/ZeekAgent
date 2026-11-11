@@ -77,9 +77,7 @@ function setup() {
 
 it("shows a spinner while running and an unread dot only until the completed session is viewed", () => {
   const app = setup();
-  expect(app.task().getByLabelText("Running").className).toContain(
-    "session-running",
-  );
+  expect(app.task().getByRole("progressbar", { name: "Running" })).toBeTruthy();
   app.event("succeeded", 3);
   expect(app.task().queryByLabelText("Running")).toBeNull();
   expect(app.task().getByLabelText("Completed, unread")).toBeTruthy();

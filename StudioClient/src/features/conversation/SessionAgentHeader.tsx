@@ -3,6 +3,7 @@ import { text, type RecordValue } from "../../state/records";
 import { IconButton } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { agentExecutionStatus } from "./agent-execution-status";
+import { RunningSpinner } from "./RunningSpinner";
 import {
   childContextInvocations,
   contextAgentName,
@@ -84,30 +85,10 @@ export function SessionAgentHeader({
             description: t(status.label),
             leading:
               status.indicator === "agent-active" ? (
-                <svg
+                <RunningSpinner
                   className="agent-menu-spinner"
-                  viewBox="0 0 16 16"
-                  width="16"
-                  height="16"
-                  fill="none"
-                  role="progressbar"
-                  aria-label={t(status.label)}
-                >
-                  <circle
-                    cx="8"
-                    cy="8"
-                    r="6"
-                    stroke="currentColor"
-                    strokeOpacity="0.25"
-                    strokeWidth="2"
-                  />
-                  <path
-                    d="M8 2a6 6 0 0 1 6 6"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                  label={t(status.label)}
+                />
               ) : (
                 <span
                   className={`agent-menu-indicator ${status.indicator}`}

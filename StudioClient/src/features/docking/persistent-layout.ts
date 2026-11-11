@@ -1,7 +1,11 @@
 import type { SerializedDockview } from "dockview-react";
 
-export function isEphemeralPanel(id: string) {
-  return id === "verification" || /^agent-browser:[a-f0-9]{48}$/.test(id);
+export function omitFromSavedLayout(id: string) {
+  return (
+    id === "processes" ||
+    id === "verification" ||
+    /^agent-browser:[a-f0-9]{48}$/.test(id)
+  );
 }
 
 export function persistentLayout(
@@ -11,10 +15,12 @@ export function persistentLayout(
   type Node = SerializedDockview["grid"]["root"];
   type Group = Exclude<Node["data"], Node[]>;
   const group = (data: Group) => {
-    data.views = data.views.filter((id) => !isEphemeralPanel(id));
+    data.views = data.views.filter((id) => !omitFromSavedLayout(id));
     if (!data.views.includes(data.activeView || ""))
       data.activeView = data.views[0];
-    return data.views.length > 0;
+    if (data.views.length) return true;
+    if (saved.activeGroup === data.id) delete saved.activeGroup;
+    return false;
   };
   const prune = (node: Node): boolean => {
     if (Array.isArray(node.data)) {
@@ -28,6 +34,6 @@ export function persistentLayout(
     item.grid ? prune(item.grid.root) : item.data ? group(item.data) : false,
   );
   for (const id of Object.keys(saved.panels))
-    if (isEphemeralPanel(id)) delete saved.panels[id];
+    if (omitFromSavedLayout(id)) delete saved.panels[id];
   return saved;
 }

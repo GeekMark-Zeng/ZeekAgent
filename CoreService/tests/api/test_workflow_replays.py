@@ -53,6 +53,11 @@ async def test_workflow_history_replay_uses_the_selected_checkpoint_and_new_answ
     reference = run["checkpoint_ref"]
     points = (await client.get(f"/api/v1/sessions/{session['id']}/checkpoints")).json()["items"]
     assert points and all(item["recoverable"] for item in points)
+    selected = next(item for item in points if item["checkpoint_ref"] == reference)
+    assert selected["position"] == "workflow"
+    assert selected["recorded_nodes"] == (["approve"] if prefix else [])
+    assert selected["recorded_node_count"] == (1 if prefix else 0)
+    assert "KEEP FIRST RESULT" not in str(selected)
     await answer(client, run["id"], question["id"], "ORIGINAL RESULT")
     original = await wait_status(client, run["id"], {"succeeded", "failed", "recovery_required"})
     assert original["status"] == "succeeded", original

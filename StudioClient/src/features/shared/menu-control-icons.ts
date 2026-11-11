@@ -30,7 +30,6 @@ const panelResources: Record<PanelKind, ResourceMenuIcon["resource"]> = {
   browser: "browserPages",
   context: "sessionContext",
   trace: "events",
-  processes: "processes",
   checkpoints: "checkpoints",
   verification: "browserVerification",
   files: "workspaces",

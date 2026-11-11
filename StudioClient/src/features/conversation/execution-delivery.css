@@ -54,9 +54,7 @@
 .delivered-files {
   margin: 12px 0 20px;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  overflow: hidden;
+  border-block: 1px solid var(--line);
   min-width: 0;
 }
 .delivered-files > header {
@@ -85,7 +83,7 @@
   min-height: 36px;
   padding: 8px 12px;
   border: 0;
-  border-radius: var(--ui-radius);
+  border-radius: 0;
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -128,6 +126,7 @@
   padding: 10px 12px;
   border: 0;
   border-top: 1px solid var(--line);
+  border-radius: 0;
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -135,8 +134,11 @@
   cursor: pointer;
 }
 .delivered-files-toggle:hover {
-  background: var(--hover);
-  color: var(--text);
+  color: var(--blue);
+}
+.delivered-file:focus-visible,
+.delivered-files-toggle:focus-visible {
+  outline-offset: -2px;
 }
 .files-chevron {
   transform: rotate(90deg);

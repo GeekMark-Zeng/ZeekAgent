@@ -198,18 +198,21 @@
 .session-unread {
   flex: none;
   margin-left: auto;
-  border-radius: 50%;
 }
-.session-running {
-  width: 12px;
-  height: 12px;
-  border: 1.5px solid var(--muted);
-  border-top-color: var(--blue);
+.session-open > .session-running {
+  display: block;
+  color: var(--blue);
   animation: session-running-spin 850ms linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-open > .session-running {
+    animation: session-running-spin 2s linear infinite !important;
+  }
 }
 .session-unread {
   width: 9px;
   height: 9px;
+  border-radius: 50%;
   background: var(--blue);
 }
 @keyframes session-running-spin {

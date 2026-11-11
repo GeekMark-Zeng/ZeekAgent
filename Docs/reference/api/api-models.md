@@ -881,6 +881,16 @@ Additional properties: true. Conditional definitions: none.
 | protected_by | yes | `Array<Schemas["Id"]>` | Retaining resource IDs or reserved retention:<reason> markers. |
 | source_run_id | yes | `Schemas["Id"]` |  |
 | generation | yes | `number` | minimum: 1 |
+| saved_at | no | `(string \| null)` | Time at which this checkpoint was written. |
+| turn_number | no | `(number \| null)` |  |
+| task_excerpt | no | `(string \| null)` | Bounded excerpt of the originating user turn in this session. |
+| position | no | `("context" \| "intent" \| "implementation" \| "coordination" \| "verification" \| "repair" \| "prepare_response" \| "response" \| "conclusion" \| "complete" \| "workflow" \| null)` | Recorded position of the saved execution. |
+| evidence_round | no | `(number \| null)` |  |
+| outcome_counts | no | `{ [key: string]: number }` | Item verdicts recorded in required reviews at this checkpoint. |
+| changed_paths | no | `Array<string>` | Up to four workspace-relative paths recorded by verification.; maxItems: 4 |
+| changed_path_count | no | `number` | minimum: 0 |
+| recorded_nodes | no | `Array<string>` | Up to four node names with a recorded workflow result, excluding their inputs and outputs.; maxItems: 4 |
+| recorded_node_count | no | `number` | Number of distinct workflow nodes with a result at this checkpoint.; minimum: 0 |
 
 ## ForkPreviewCreate
 

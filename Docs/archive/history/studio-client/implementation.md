@@ -1,9 +1,15 @@
 ---
 status: historical
-reviewed: 2026-11-11
+reviewed: 2026-11-12
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-12 会话转圈、检查点时间线与列表选中态
+
+Chromium 实测复现了“减少动态效果”下会话圆环的计算动画为 `none`。修复后，在普通和减少动态效果设置下，间隔 170 毫秒采样同一正在运行的会话短弧，两次旋转矩阵均发生变化。修改产物文件行、展开入口和服务商选中标签在悬停时的计算圆角均为 0。会话停靠区移除了进程标签，旧布局恢复覆盖了活动进程页、已关闭的上下文和浮动轨迹并存的情况。
+
+通过 Computer Use 在最终 Electron 构建中打开 11 月 11 日的进销存会话，时间线显示 9 个真实保存点。22:21:50 的第二轮补证显示 21 项通过、14 项受阻，22:48:21 的结束记录显示 8 项通过、27 项受阻。选择第二轮的“预览恢复”后，服务返回 7 个与基线不同的路径和 54 项已记录操作；实窗核对到独立的“查看并确认重放”按钮，未提交重放。实窗还检查了修改产物从 3 行展开到 6 行，以及服务商的两层下划线导航。检查点元数据、旧记录兼容、工作流节点与恢复边界的行为见[面板与时间线](../../../implementation/studio-client/panels-and-trace.md)。
 
 ## 2026-11-11 用户结果合同与原生表单核验
 

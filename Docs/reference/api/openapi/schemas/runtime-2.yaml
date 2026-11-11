@@ -22,6 +22,73 @@ Checkpoint:
     generation:
       type: integer
       minimum: 1
+    saved_at:
+      description: Time at which this checkpoint was written.
+      anyOf:
+      - type: string
+        format: date-time
+      - type: 'null'
+    turn_number:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    task_excerpt:
+      description: Bounded excerpt of the originating user turn in this session.
+      anyOf:
+      - type: string
+        maxLength: 160
+      - type: 'null'
+    position:
+      description: Recorded position of the saved execution.
+      anyOf:
+      - type: string
+        enum:
+        - context
+        - intent
+        - implementation
+        - coordination
+        - verification
+        - repair
+        - prepare_response
+        - response
+        - conclusion
+        - complete
+        - workflow
+      - type: 'null'
+    evidence_round:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    outcome_counts:
+      description: Item verdicts recorded in required reviews at this checkpoint.
+      type: object
+      propertyNames:
+        enum: [passed, blocked, failed]
+      additionalProperties:
+        type: integer
+        minimum: 0
+    changed_paths:
+      description: Up to four workspace-relative paths recorded by verification.
+      type: array
+      maxItems: 4
+      items:
+        type: string
+    changed_path_count:
+      type: integer
+      minimum: 0
+    recorded_nodes:
+      description: Up to four node names with a recorded workflow result, excluding their inputs and outputs.
+      type: array
+      maxItems: 4
+      items:
+        type: string
+        maxLength: 160
+    recorded_node_count:
+      description: Number of distinct workflow nodes with a result at this checkpoint.
+      type: integer
+      minimum: 0
   required:
   - checkpoint_ref
   - recoverable

@@ -26,7 +26,7 @@ import type { DeliveryChange } from "../changes/use-change-overview";
 import { useWorkingCopy } from "../changes/use-working-copy";
 import { WorkingCopyNotice } from "../changes/WorkingCopyNotice";
 import { RunRecoveryNotice } from "./RunRecoveryNotice";
-import { RunAuxiliaryPanel } from "./RunAuxiliaryPanel";
+import { CheckpointsPanel } from "./CheckpointsPanel";
 import { SessionTracePanel } from "./SessionTracePanel";
 import { BrowserPanel } from "../browser/BrowserPanel";
 import { VerificationPreview } from "../browser/VerificationPreview";
@@ -628,15 +628,8 @@ function SessionConversation({
                 />
               </div>
             ),
-            processes: (
-              <RunAuxiliaryPanel tab="Processes" session={session} run={run} />
-            ),
             checkpoints: (
-              <RunAuxiliaryPanel
-                tab="Checkpoints"
-                session={session}
-                run={run}
-              />
+              <CheckpointsPanel key={selectedSessionId} sessionId={selectedSessionId} />
             ),
           }}
         />

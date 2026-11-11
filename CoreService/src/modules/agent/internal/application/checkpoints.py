@@ -1,18 +1,24 @@
 """Read retained checkpoints through the public saver API, outside writer transactions."""
 
+from datetime import UTC, datetime
 from typing import Any
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver, CheckpointTuple
 from pydantic import JsonValue
-from sqlalchemy import select
+from sqlalchemy import and_, select
 
 from zeekagent.domain.checkpoints import Checkpoint, CheckpointPage
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import CheckpointRef, Run
 from zeekagent.modules.agent.api.runs import GRAPH_VERSION
+from zeekagent.modules.agent.internal.application.checkpoint_progress import (
+    saved_progress,
+    task_excerpt,
+)
 from zeekagent.modules.agent.internal.runtime.workflow_kernel import COMPILER_VERSION
 from zeekagent.modules.execution.api.resources import ResourceService
+from zeekagent.modules.storage.api.conversation_tables import turns
 from zeekagent.modules.storage.api.operation_tables import retention_pins
 from zeekagent.modules.storage.api.pagination import Paginator
 from zeekagent.modules.storage.api.run_tables import runs
@@ -69,6 +75,7 @@ def checkpoint_metadata(saved: CheckpointTuple, owner: Run) -> Checkpoint | None
         superstep=step,
         recoverable=compatible,
         reason=None if compatible else "The saved graph or configuration is incompatible.",
+        **saved_progress(saved, workflow=owner.workflow_version_id is not None),
     )
 
 
@@ -114,12 +121,18 @@ class CheckpointService:
         items: list[Checkpoint] = []
         if cursor is None and snapshot_cursor is None:
             async with self.database.engine.connect() as connection:
-                owners = {
-                    value["id"]: Run.model_validate(value)
-                    for value in await connection.scalars(
-                        select(runs.c.snapshot_json).where(runs.c.session_id == session_id)
+                owners = {}
+                tasks = {}
+                for value, ordinal, user_input in await connection.execute(
+                    select(runs.c.snapshot_json, turns.c.ordinal, turns.c.input_json)
+                    .outerjoin(
+                        turns,
+                        and_(turns.c.id == runs.c.turn_id, turns.c.session_id == runs.c.session_id),
                     )
-                }
+                    .where(runs.c.session_id == session_id)
+                ):
+                    owners[value["id"]] = Run.model_validate(value)
+                    tasks[value["id"]] = (ordinal, task_excerpt(user_input))
                 pins: dict[str, list[str]] = {}
                 reports = {
                     key.removeprefix("checkpoint-retention:"): value.get("reasons", {})
@@ -150,6 +163,7 @@ class CheckpointService:
                         continue
                     item = checkpoint_metadata(saved, owner)
                     if item is not None:
+                        item.turn_number, item.task_excerpt = tasks[owner.id]
                         item.protected_by = sorted(
                             set(pins.get(checkpoint_key(item.checkpoint_ref), []))
                             | set(
@@ -169,7 +183,11 @@ class CheckpointService:
                                 "The checkpoint catalog exceeds its snapshot limit.",
                                 413,
                             )
-            items.sort(key=lambda item: item.checkpoint_ref.checkpoint_id, reverse=True)
+            earliest = datetime.min.replace(tzinfo=UTC)
+            items.sort(
+                key=lambda item: (item.saved_at or earliest, item.checkpoint_ref.checkpoint_id),
+                reverse=True,
+            )
 
         async def read(transaction: Transaction) -> list[dict[str, JsonValue]]:
             return [item.model_dump(mode="json") for item in items]

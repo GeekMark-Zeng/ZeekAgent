@@ -9,7 +9,7 @@
 .change-source-tabs {
   display: flex;
   gap: 4px;
-  padding: 10px 12px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--line-soft);
 }
 .change-source-tabs button {
@@ -18,20 +18,18 @@
   justify-content: center;
   flex: 1;
   gap: 7px;
-  padding: 8px;
+  padding: 10px 8px;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--ui-radius);
+  border: 0;
+  border-bottom: 2px solid transparent;
   color: var(--muted);
   font-size: calc(12rem / 14);
 }
 .change-source-tabs button:hover {
-  background: var(--surface);
   color: var(--text);
 }
 .change-source-tabs button[aria-selected="true"] {
-  background: var(--blue-soft);
-  border-color: color-mix(in srgb, var(--blue) 30%, transparent);
+  border-bottom-color: var(--blue);
   color: var(--blue);
 }
 .change-source-panel {
@@ -127,8 +125,7 @@
   width: 100%;
   min-height: 31px;
   padding: 6px 5px 6px calc(5px + var(--tree-depth) * 12px);
-  border: 1px solid transparent;
-  border-radius: var(--ui-radius);
+  border: 0;
   background: transparent;
   color: var(--text);
   text-align: left;
@@ -143,7 +140,7 @@
 }
 .change-file-tree [aria-selected="true"] {
   background: var(--blue-soft);
-  border-color: var(--line);
+  box-shadow: inset 2px 0 var(--blue);
 }
 .change-tree-name {
   flex: 1;
