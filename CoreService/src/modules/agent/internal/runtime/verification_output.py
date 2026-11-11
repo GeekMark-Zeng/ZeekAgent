@@ -32,6 +32,8 @@ from zeekagent.modules.agent.internal.runtime.report_citation_patch import Recei
 from zeekagent.modules.agent.internal.runtime.report_completion_channel import (
     completion_acknowledgment,
     misrouted_completion,
+    review_handoff_request,
+    unspecified_review_handoff,
 )
 from zeekagent.modules.agent.internal.runtime.report_json import read_report_json
 from zeekagent.modules.agent.internal.runtime.report_receipt_guard import (
@@ -115,6 +117,8 @@ def report_data(message: AIMessage, report_name: str = "VerificationReport") -> 
 
 
 class ReportOutputFormat(StructuredOutputFormat):
+    managed_review_handoff: bool = False
+
     def __init__(
         self,
         schema: type[BaseModel],
@@ -353,6 +357,31 @@ class ReportOutputFormat(StructuredOutputFormat):
                     (item for item in reversed(response.result) if isinstance(item, AIMessage)),
                     AIMessage(content=""),
                 )
+                if attempt == 0 and self.managed_review_handoff and not output_truncated(output):
+                    handoff = review_handoff_request(request, response, output)
+                    if handoff is not None:
+                        scoped, history = handoff
+                        recovered_messages.extend(history)
+                        response = await StructuredOutputFormat.awrap_model_call(
+                            self, scoped, handler
+                        )
+                        output = next(
+                            (m for m in reversed(response.result) if isinstance(m, AIMessage)),
+                            AIMessage(content=""),
+                        )
+                        if not output_truncated(output) and (
+                            unspecified_review_handoff(output)
+                            or bool(output.invalid_tool_calls)
+                            or any(
+                                c.get("name") not in {self.report_name, "report_agent_blocked"}
+                                for c in [*output.tool_calls, *output.invalid_tool_calls]
+                            )
+                            or len(output.tool_calls) > 1
+                        ):
+                            raise InvalidVerificationReport(
+                                "The handoff supplied neither one specific coordinator request "
+                                "nor a complete report. No execution or interruption occurred."
+                            )
                 if output_truncated(output):
                     raise StructuredOutputValidationError(
                         response_name, ValueError("The report was truncated."), output
@@ -370,6 +399,8 @@ class ReportOutputFormat(StructuredOutputFormat):
                     if call.get("name") != response_name and misrouted is None
                 ]
                 if attempt == 0 and ordinary_calls and response.structured_response is None:
+                    if recovered_messages:
+                        return ModelResponse(result=[*recovered_messages, *response.result])
                     return response
                 if ordinary_calls or output.invalid_tool_calls:
                     raise InvalidVerificationReport(
@@ -700,6 +731,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         required_criteria: dict[str, str] | None = None,
         required_coverage: dict[str, str] | None = None,
         compact_criteria: bool = False,
+        managed_review_handoff: bool = False,
         report_name: str = "VerificationReport",
     ) -> None:
         self.require_items = require_items
@@ -715,6 +747,7 @@ class VerificationOutputFormat(ReportOutputFormat):
             ),
         )
         self.report_name = report_name
+        self.managed_review_handoff = managed_review_handoff
         self.schema["title"] = report_name
         self.criterion_references = GoalCriterionGuard(required_criteria or {})
         if require_items:

@@ -84,6 +84,11 @@ class TaskReviewInput(StrictModel):
 
 class TaskBlockedInput(StrictModel):
     message: Annotated[str, Field(min_length=1, max_length=8192)]
+    missing_fact: Annotated[str, Field(min_length=3, max_length=1024)] | None = Field(
+        default=None,
+        description="For a managed verification question, identify the specific external fact "
+        "only the coordinator can provide. Omit this for a contract conflict.",
+    )
     reason: Literal["missing_fact", "contract_conflict"] = "missing_fact"
     conflicting_requirements: list[Annotated[str, Field(min_length=8, max_length=2048)]] = Field(
         default_factory=list,
@@ -172,7 +177,9 @@ async def list_task_views(
 def register_task_blocker(tools: FileToolMiddleware) -> None:
     async def blocked(call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
         request = TaskBlockedInput.model_validate(arguments)
-        extra: dict[str, Any] = {}
+        extra: dict[str, Any] = (
+            {"missing_fact": request.missing_fact} if request.missing_fact else {}
+        )
         if request.reason == "contract_conflict":
             from zeekagent.modules.storage.api.agent_task_repository import AgentTaskRepository
 

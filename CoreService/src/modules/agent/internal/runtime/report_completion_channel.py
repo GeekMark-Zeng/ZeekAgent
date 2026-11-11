@@ -1,9 +1,10 @@
-"""Recognize an unambiguous report payload sent to the coordination-only endpoint."""
+"""Route formal reports and actual coordination requests without repeating investigation."""
 
 from copy import deepcopy
 from typing import Any
 
 from jsonschema import Draft202012Validator
+from langchain.agents.middleware import ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, ToolMessage
 
 
@@ -14,7 +15,7 @@ def misrouted_completion(message: AIMessage, schema: dict[str, Any]) -> dict[str
     if call["name"] != "report_agent_blocked":
         return None
     arguments = call["args"]
-    if {"message", "reason", "conflicting_requirements"} & arguments.keys():
+    if {"message", "reason", "missing_fact", "conflicting_requirements"} & arguments.keys():
         return None
     if not Draft202012Validator(schema).is_valid(arguments):
         return None
@@ -34,3 +35,47 @@ def completion_acknowledgment(call: dict[str, Any], report_name: str) -> ToolMes
             }
         },
     )
+
+
+def _tool_name(tool: Any) -> str | None:
+    if isinstance(tool, dict):
+        return (tool.get("function") or tool).get("name")
+    return getattr(tool, "name", None)
+
+
+def unspecified_review_handoff(message: AIMessage) -> bool:
+    if message.invalid_tool_calls or len(message.tool_calls) != 1:
+        return False
+    call = message.tool_calls[0]
+    args = call["args"]
+    return (
+        call["name"] == "report_agent_blocked"
+        and bool(args.get("message"))
+        and args.get("reason", "missing_fact") == "missing_fact"
+        and not str(args.get("missing_fact") or "").strip()
+        and not set(args) - {"message", "missing_fact", "reason", "conflicting_requirements"}
+    )
+
+
+def review_handoff_request(
+    request: ModelRequest[Any], response: ModelResponse[Any], output: AIMessage
+) -> tuple[ModelRequest[Any], list[Any]] | None:
+    """Do not interrupt a managed review on a status announcement with no identified dependency."""
+    if not unspecified_review_handoff(output):
+        return None
+    blockers = [tool for tool in request.tools if _tool_name(tool) == "report_agent_blocked"]
+    if len(blockers) != 1:
+        return None
+    call = output.tool_calls[0]
+    ack = ToolMessage(
+        content="No coordination request was opened: this call did not identify a missing fact. "
+        "If a specific answer from the coordinator is necessary, use report_agent_blocked with "
+        "missing_fact and the question in message. Otherwise submit VerificationReport from "
+        "the existing observations, including any unsupported items. No investigation tools "
+        "are available during this handoff.",
+        name=call["name"],
+        tool_call_id=call["id"],
+        additional_kwargs={"zeek_review_handoff": "not_dispatched"},
+    )
+    history: list[Any] = [*response.result, ack]
+    return request.override(tools=blockers, messages=[*request.messages, *history]), history
