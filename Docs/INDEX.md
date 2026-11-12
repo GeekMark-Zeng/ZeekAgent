@@ -84,7 +84,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-09 | e810f4fb2486 |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-11-07 | d7085c22b652 |
-| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-12 | 68882cd2927e |
+| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-12 | 078ce469d5a4 |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-12 | 6528779a651c |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
