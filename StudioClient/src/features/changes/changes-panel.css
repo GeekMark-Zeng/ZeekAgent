@@ -40,7 +40,7 @@
   align-items: center;
 }
 .task-change-header .change-range-select {
-  display: var(--change-range-menu, none);
+  display: none;
   flex: none;
 }
 .change-checkpoint-picker,
@@ -50,12 +50,8 @@
   gap: 6px;
   min-width: 0;
 }
-.change-range-options,
-.change-latest-link,
-.change-header-actions:has(> .change-latest-link:only-child) {
-  display: var(--change-wide-controls, inline-flex);
-}
 .change-range-options {
+  display: inline-flex;
   flex: none;
   white-space: nowrap;
   padding: 2px;
@@ -105,17 +101,42 @@
   flex: 1;
   text-align: start;
 }
-.change-checkpoint-picker .change-open-checkpoint {
-  border: 1px solid transparent;
+.change-open-checkpoint {
+  position: relative;
+  isolation: isolate;
+}
+.change-open-checkpoint.icon-button:hover {
   background: transparent;
 }
-.change-open-checkpoint:enabled:hover {
-  border-color: var(--faint);
-  background: var(--hover);
+.change-open-checkpoint::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: var(--tab-background);
+  box-shadow: var(--tab-shadow);
+  opacity: 0;
 }
-.change-open-checkpoint:enabled:active {
-  border-color: var(--blue);
-  color: var(--blue);
+.change-open-checkpoint:enabled:is(:hover, :active)::before {
+  opacity: 1;
+}
+.change-open-checkpoint:enabled:active::before {
+  background: var(--hover);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .change-open-checkpoint::before,
+  .change-open-checkpoint > svg {
+    transition:
+      transform 120ms ease-out,
+      opacity 120ms ease-out;
+  }
+  .change-open-checkpoint:enabled:hover:not(:active)::before,
+  .change-open-checkpoint:enabled:hover:not(:active) > svg {
+    transform: translateY(-2px);
+  }
 }
 .menu-select-popover[data-menu-trigger="checkpoint-select"] .menu-glyph:empty {
   display: none;
@@ -129,23 +150,8 @@
 .change-header-actions {
   margin-inline-start: auto;
 }
-.change-header-actions:has(+ .change-checkpoint-picker) {
-  margin-inline-start: 0;
-  flex-shrink: 0;
-}
 .change-header-actions:empty {
   display: none;
-}
-.change-latest-link {
-  padding: 4px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: calc(12rem / 14);
-  white-space: nowrap;
-}
-.change-latest-link:hover {
-  color: var(--blue);
 }
 .changes-panel-header {
   display: flex;
@@ -155,18 +161,16 @@
   padding: 16px;
   border-bottom: 1px solid var(--line-soft);
 }
-@container change-panel (max-width: calc(28rem + 160px)) {
-  .task-change-header:has(.change-latest-link) {
-    --change-wide-controls: none;
-    --change-range-menu: inline-flex;
-  }
-}
 @container change-panel (max-width: max(28rem, 380px)) {
   .changes-panel-header.task-change-header {
-    --change-wide-controls: none;
-    --change-range-menu: inline-flex;
     gap: 6px;
     padding-inline: 10px;
+  }
+  .change-range-options {
+    display: none;
+  }
+  .task-change-header .change-range-select {
+    display: inline-flex;
   }
   .checkpoint-select > svg:first-child {
     display: none;

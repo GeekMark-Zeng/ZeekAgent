@@ -5,6 +5,12 @@ reviewed: 2026-11-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-13 检查点跳转的悬停反馈与任务范围
+
+原来的「查看最近任务」根据本地已缓存的最近运行标识决定是否显示。从时间线直接打开文件时，缓存可能尚未载入，当前任务的检查点也会显示这个入口。宽工具栏和紧凑菜单现统一保留「全部变更」和「按检查点」。从检查点或某次答复的交付快照点「全部变更」，展示该次运行的净变化。重新点击上方的「最近任务」页签可返回会话最近一次有文件变更的任务。
+
+使用独立配置启动正式 Electron 客户端，在港口任务看板会话打开步骤 10 的 `harbor-ledger/README.md`，验证了范围切换、最近任务页签和时间线往返。深浅主题下，跳转按钮悬停时表面和图标上移 2 px 并出现柔和阴影，按下时回落。启用减少动态效果时仅显示静态反馈。测量了默认、悬停和按下状态，按钮均无可见外框，29 × 29 px 的点击区域及其底边命中位置始终一致。[变更页使用方法](../../../implementation/studio-client/workspace-changes.md)
+
 ## 2026-11-13 窄面板中的检查点工具栏
 
 在约 455 px 宽的真实变更面板中复现了工具栏换行。修复后，同一会话的范围开关、步骤 10 选择器和跳转图标在一行内展示。拖到约 320 px 时，范围开关收进菜单；拖到约 280 px 时，范围只显示图标和下拉箭头。展开检查点菜单仍可阅读完整步骤。实窗核验了悬停边框、「打开检查点」提示、定位恢复时间线，以及从时间线的文件返回步骤 10 的差异。

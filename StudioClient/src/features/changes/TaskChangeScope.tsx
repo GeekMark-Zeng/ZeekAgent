@@ -13,20 +13,17 @@ import {
 } from "../shared/checkpoint-labels";
 
 export function TaskChangeScope({
-  byCheckpoint,
+  selected,
   canChoose,
   changeRange,
-  showLatest,
 }: {
-  byCheckpoint: boolean;
+  selected?: "all" | "checkpoint";
   canChoose: boolean;
   changeRange: (byCheckpoint: boolean) => void;
-  showLatest?: () => void;
 }) {
   const t = useTranslation();
   const { preferences } = usePreferences();
   const group = useId();
-  const selected = byCheckpoint ? "checkpoint" : "all";
   const ranges = [
     { value: "all", label: t("All changes"), icon: "files" as const },
     {
@@ -63,21 +60,11 @@ export function TaskChangeScope({
         className="change-range-select"
         label="Change range"
         icon="files"
-        value={selected}
-        options={
-          showLatest
-            ? [
-                ...ranges,
-                { value: "latest", label: t("Show latest task"), icon: "skip" },
-              ]
-            : ranges
-        }
+        value={selected ?? ""}
+        options={ranges}
         panelWidth={12 * preferences.uiFontSize}
         showHeading={false}
-        onChange={(value) => {
-          if (value === "latest") showLatest?.();
-          else changeRange(value === "checkpoint");
-        }}
+        onChange={(value) => changeRange(value === "checkpoint")}
       />
     </>
   );

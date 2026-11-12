@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, record, text, type RecordValue } from "../../state/records";
+import { number, text, type RecordValue } from "../../state/records";
 import { Badge, Button, Glyph, IconButton } from "../../ui";
 import { usePanelVisible } from "../docking/panel-visibility";
 import {
@@ -189,20 +189,6 @@ export function ChangesPanel({
     if (selected) setSelection(`agent:${taskId}:${changeFileKey(selected)}`);
     if (delivery) setChange(undefined);
   };
-  const cachedLatest = record(
-    context.api.snapshot(
-      context.api.key("getSessionFileChanges", {
-        path: { session_id: sessionId },
-        query: { limit: 200 },
-      }),
-    ).data,
-  );
-  const canReturnLatest =
-    source === "agent" &&
-    (!!delivery?.messageId ||
-      (!!(externalPoint || anchoredRun) &&
-        taskId !== text(cachedLatest.run_id)));
-  const showLatest = canReturnLatest ? () => selectSource("agent") : undefined;
   const empty = (title: string, description?: string) => (
     <div className="changes-panel-empty">
       <div className="changes-panel-empty-icon" aria-hidden="true">
@@ -229,9 +215,7 @@ export function ChangesPanel({
             aria-controls={`${id}-panel`}
             aria-selected={source === value}
             tabIndex={source === value ? 0 : -1}
-            onClick={() => {
-              if (source !== value) selectSource(value);
-            }}
+            onClick={() => selectSource(value)}
             onKeyDown={(event) => {
               if (
                 !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
@@ -285,24 +269,20 @@ export function ChangesPanel({
             </div>
           ) : (
             <TaskChangeScope
-              byCheckpoint={byCheckpoint}
+              selected={
+                byCheckpoint
+                  ? "checkpoint"
+                  : delivery?.messageId
+                    ? undefined
+                    : "all"
+              }
               canChoose={!!sessionId}
               changeRange={selectRange}
-              showLatest={showLatest}
             />
           )}
           <div className="change-header-actions">
             {latestTask && !!overview.row.status && (
               <Badge>{t(text(overview.row.status))}</Badge>
-            )}
-            {showLatest && (
-              <button
-                className="change-latest-link"
-                type="button"
-                onClick={showLatest}
-              >
-                {t("Show latest task")}
-              </button>
             )}
             {!delivery && !byCheckpoint && (
               <IconButton

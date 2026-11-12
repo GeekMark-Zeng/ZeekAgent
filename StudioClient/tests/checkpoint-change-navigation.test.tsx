@@ -208,10 +208,10 @@ it("selects a checkpoint of the displayed task and switches back to the whole ru
 it("reveals an older timeline entry beyond the first page and returns to its exact file", async () => {
   setup(oldFile, true);
   const summary = await screen.findByRole("button", { name: /Step 4/ });
-  await waitFor(() =>
-    expect(summary.getAttribute("aria-expanded")).toBe("true"),
-  );
-  expect(summary).toBe(document.activeElement);
+  await waitFor(() => {
+    expect(summary.getAttribute("aria-expanded")).toBe("true");
+    expect(summary).toBe(document.activeElement);
+  });
   fireEvent.click(screen.getByRole("button", { name: "shared.js" }));
   expect(
     await screen.findByRole("radio", { name: "By checkpoint", checked: true }),
@@ -265,19 +265,53 @@ it("can inspect a saved checkpoint when the session has no remaining net changes
   ).toBeTruthy();
 });
 
-it("keeps whole-run changes bound to an older task opened from the timeline", async () => {
-  setup({ ...oldFile, runId: "archived" });
-  fireEvent.click(await screen.findByRole("radio", { name: "All changes" }));
+it.each(["task", "archived"])(
+  "switches directly from a checkpoint to its whole task with a cold session overview (%s)",
+  async (runId) => {
+    setup({ ...oldFile, runId });
+    expect(
+      screen.queryByRole("button", { name: "Show latest task" }),
+    ).toBeNull();
+    fireEvent.click(await screen.findByRole("radio", { name: "All changes" }));
+    await screen.findByRole("treeitem", { name: "shared.js", selected: true });
+    expect(
+      await screen.findByRole("treeitem", { name: "all.js" }),
+    ).toBeTruthy();
+    expect(
+      bridge.request.mock.calls.some(
+        ([op, options]) =>
+          op === "getRunChanges" && options.path.run_id === runId,
+      ),
+    ).toBe(true);
+    expect(
+      bridge.request.mock.calls.some(([op]) => op === "getSessionFileChanges"),
+    ).toBe(false);
+  },
+);
+
+it("can choose the whole run directly from a delivered file snapshot", async () => {
+  setup({
+    runId: "archived",
+    messageId: "answer",
+    path: "published.js",
+    files: [{ path: "published.js" }],
+  });
+  await screen.findByRole("treeitem", { name: "published.js", selected: true });
+  expect(
+    screen.getByRole("radio", { name: "All changes", checked: false }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Change range" }));
+  fireEvent.click(
+    screen.getByRole("option", { name: "All changes", selected: false }),
+  );
   await screen.findByRole("treeitem", { name: "all.js" });
+  expect(screen.queryByRole("treeitem", { name: "published.js" })).toBeNull();
   expect(
     bridge.request.mock.calls.some(
       ([op, options]) =>
         op === "getRunChanges" && options.path.run_id === "archived",
     ),
   ).toBe(true);
-  expect(
-    bridge.request.mock.calls.some(([op]) => op === "getSessionFileChanges"),
-  ).toBe(false);
 });
 
 it("switches ranges in the compact menu and can return from an older task to the latest", async () => {
@@ -287,6 +321,11 @@ it("switches ranges in the compact menu and can return from an older task to the
   expect(
     screen.getByRole("option", { name: "By checkpoint", selected: true }),
   ).toBeTruthy();
+  expect(
+    within(screen.getByRole("listbox"))
+      .getAllByRole("option")
+      .map((option) => option.getAttribute("aria-label")),
+  ).toEqual(["All changes", "By checkpoint"]);
   fireEvent.click(screen.getByRole("option", { name: "All changes" }));
   await screen.findByRole("treeitem", { name: "all.js" });
   expect(
@@ -299,7 +338,10 @@ it("switches ranges in the compact menu and can return from an older task to the
   expect(
     screen.getByRole("option", { name: "All changes", selected: true }),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole("option", { name: "Show latest task" }));
+  fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+  fireEvent.click(
+    screen.getByRole("tab", { name: "Latest task", selected: true }),
+  );
   await waitFor(() =>
     expect(
       bridge.request.mock.calls.some(

@@ -271,7 +271,9 @@ it("reveals the exact delivered file again after its directory was collapsed", a
   expect(screen.queryByRole("treeitem", { name: path })).toBeNull();
   ui.rerender(view());
   await waitFor(() => expect(file()).toBe(document.activeElement));
-  fireEvent.click(screen.getByRole("button", { name: "Show latest task" }));
+  fireEvent.click(
+    screen.getByRole("tab", { name: "Latest task", selected: true }),
+  );
   expect(onDeliveryChange).toHaveBeenCalledWith(undefined);
 });
 
