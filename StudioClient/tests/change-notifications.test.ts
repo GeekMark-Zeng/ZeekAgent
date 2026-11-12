@@ -42,6 +42,26 @@ it("marks hidden task changes stale only after their own committed file notifica
   refresh.dispose();
 });
 
+it("invalidates only the selected task's changes on its confirmed file event", async () => {
+  const api = new CoreApi();
+  const selected = { path: { run_id: "selected" }, query: { limit: 200 } };
+  const other = { path: { run_id: "other" }, query: { limit: 200 } };
+  api.set("getRunChanges", selected, { files: [] });
+  api.set("getRunChanges", other, { files: [] });
+  const refresh = new EventRefresh(api);
+  refresh.accept({
+    type: "files.changed",
+    session_id: "s",
+    run_id: "selected",
+    payload: {},
+  } as ServiceEvent);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(api.snapshot(api.key("getRunChanges", selected)).loaded).toBe(false);
+  expect(api.snapshot(api.key("getRunChanges", other)).loaded).toBe(true);
+  expect(bridge.request).not.toHaveBeenCalled();
+  refresh.dispose();
+});
+
 it("does not refresh file views for unrelated service refreshes", async () => {
   const api = new CoreApi();
   const options = { path: { workspace_id: "w1" }, query: { limit: 200 } };

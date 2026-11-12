@@ -70,6 +70,7 @@ const operations: Record<string, OperationId[]> = {
 
 export class EventRefresh {
   private changedSessions = new Set<string>();
+  private changedRuns = new Set<string>();
   private states = new Map<string, unknown>();
   private pending = new Map<
     string,
@@ -82,6 +83,7 @@ export class EventRefresh {
     if (event.type.endsWith(".delta")) return;
     if (event.type === "files.changed") {
       if (event.session_id) this.changedSessions.add(event.session_id);
+      if (event.run_id) this.changedRuns.add(event.run_id);
       if (!this.timer) this.timer = setTimeout(() => this.flush(), 250);
       return;
     }
@@ -113,6 +115,12 @@ export class EventRefresh {
         query: { limit: 200 },
       });
     this.changedSessions.clear();
+    for (const runId of this.changedRuns)
+      this.api.invalidate("getRunChanges", {
+        path: { run_id: runId },
+        query: { limit: 200 },
+      });
+    this.changedRuns.clear();
     const pending = [...this.pending.values()];
     this.pending.clear();
     if (pending.some((item) => !item.operation)) this.api.refresh();
@@ -124,6 +132,7 @@ export class EventRefresh {
     clearTimeout(this.timer);
     this.pending.clear();
     this.changedSessions.clear();
+    this.changedRuns.clear();
     this.states.clear();
   }
 }

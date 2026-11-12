@@ -31,18 +31,29 @@ export function useChangeOverview(
   source: ChangeSource,
   identifier: string,
   ready = true,
+  pinnedRun = false,
 ) {
   const { api, connected, endpoint } = useClient();
   const visible = usePanelVisible();
   const enabled = visible && connected && !!identifier && ready;
   const operation =
-    source === "git" ? "getWorkspaceGitChanges" : "getSessionFileChanges";
+    source === "git"
+      ? "getWorkspaceGitChanges"
+      : pinnedRun
+        ? "getRunChanges"
+        : "getSessionFileChanges";
   const options = useMemo<RequestOptions>(
     () => ({
-      path: { [source === "git" ? "workspace_id" : "session_id"]: identifier },
+      path: {
+        [source === "git"
+          ? "workspace_id"
+          : pinnedRun
+            ? "run_id"
+            : "session_id"]: identifier,
+      },
       query: { limit: 200 },
     }),
-    [source, identifier],
+    [source, identifier, pinnedRun],
   );
   const key = api.key(operation, options);
   const scope = `${endpoint}:${key}`;

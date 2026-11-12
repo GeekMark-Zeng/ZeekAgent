@@ -35,6 +35,99 @@
 .change-source-panel {
   overflow: hidden;
 }
+.changes-panel-header.task-change-header {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.task-change-scope,
+.change-checkpoint-picker,
+.change-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.task-change-scope {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.change-range-options {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--ui-radius);
+}
+.change-range-options label {
+  position: relative;
+  cursor: pointer;
+}
+.change-range-options input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.change-range-options span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 28px;
+  padding-inline: 8px;
+  color: var(--muted);
+  font-size: calc(12rem / 14);
+  border-radius: 3px;
+}
+.change-range-options input:checked + span {
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+.change-range-options input:focus-visible + span {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.change-range-options input:disabled + span {
+  opacity: 0.55;
+  cursor: default;
+}
+.change-checkpoint-picker {
+  flex: 1 1 230px;
+  max-width: 390px;
+}
+.open-checkpoint-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 5px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font-size: calc(12rem / 14);
+}
+.open-checkpoint-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.change-checkpoint-picker .menu-select-trigger {
+  flex: 1;
+  min-width: 0;
+}
+.change-header-actions {
+  margin-inline-start: auto;
+}
+.change-header-actions:empty {
+  display: none;
+}
+.change-latest-link {
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: calc(12rem / 14);
+}
+.change-latest-link:hover {
+  color: var(--blue);
+}
 .changes-panel-header {
   display: flex;
   align-items: flex-start;

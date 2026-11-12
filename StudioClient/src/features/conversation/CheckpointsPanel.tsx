@@ -1,30 +1,25 @@
-import { useId, useRef, useState } from "react";
-import { request } from "../../bridge/channel-client";
+import { useId, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
-import { useQuery } from "../../state/queries";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import type { DeliveryChange } from "../changes/use-change-overview";
 import { usePanelVisible } from "../docking/panel-visibility";
+import {
+  matchesCheckpoint,
+  useCheckpointCatalog,
+} from "../shared/checkpoint-catalog";
+import {
+  checkpointTitle,
+  checkpointStep,
+  checkpointNodes,
+  checkpointDateFormat,
+} from "../shared/checkpoint-labels";
+import type { CheckpointTarget } from "../shared/use-checkpoint-details";
 import { CheckpointPaths, CheckpointVerification } from "./CheckpointEvidence";
 import { CheckpointRecoveryPreview } from "./CheckpointRecoveryPreview";
 import "./checkpoints.css";
-
-const positions: Record<string, string> = {
-  context: "Preparing context",
-  intent: "Reviewing the request",
-  implementation: "Ready to execute",
-  coordination: "Coordinating tasks",
-  verification: "Ready for verification",
-  repair: "Repairing findings",
-  prepare_response: "Preparing the final response",
-  response: "Writing the final response",
-  conclusion: "Finalizing the response",
-  complete: "Execution finished",
-  workflow: "Workflow execution",
-};
 
 function checkpointId(item: RecordValue) {
   const ref = record(item.checkpoint_ref);
@@ -37,32 +32,6 @@ function checkpointId(item: RecordValue) {
   ]);
 }
 
-function checkpointTitle(
-  item: RecordValue,
-  nodes: string[],
-  step: string,
-  t: (value: string) => string,
-) {
-  if (
-    item.position === "verification" &&
-    typeof item.evidence_round === "number"
-  )
-    return t("Verification follow-up {round}").replace(
-      "{round}",
-      String(item.evidence_round),
-    );
-  if (
-    item.position === "workflow" &&
-    nodes.length === 1 &&
-    item.recorded_node_count === 1
-  )
-    return t("Saved workflow node: {node}").replace("{node}", nodes[0]);
-  const position = text(item.position);
-  return Object.hasOwn(positions, position)
-    ? t(positions[position])
-    : step || t("Saved progress");
-}
-
 function CheckpointRow({
   item,
   sessionId,
@@ -70,6 +39,7 @@ function CheckpointRow({
   latest,
   onToggle,
   onOpenChange,
+  summaryRef,
   dateFormat,
 }: {
   item: RecordValue;
@@ -78,19 +48,13 @@ function CheckpointRow({
   latest: boolean;
   onToggle: () => void;
   onOpenChange?: (change: DeliveryChange) => void;
+  summaryRef?: Ref<HTMLButtonElement>;
   dateFormat: Intl.DateTimeFormat;
 }) {
   const t = useTranslation();
   const detailsId = useId();
-  const step =
-    typeof item.superstep === "number"
-      ? t("Step {step}").replace("{step}", String(item.superstep))
-      : "";
-  const nodes = Array.isArray(item.recorded_nodes)
-    ? item.recorded_nodes.filter(
-        (value): value is string => typeof value === "string",
-      )
-    : [];
+  const step = checkpointStep(item, t);
+  const nodes = checkpointNodes(item);
   const title = checkpointTitle(item, nodes, step, t);
   const at = Date.parse(text(item.saved_at));
   const counts = record(item.outcome_counts);
@@ -110,6 +74,7 @@ function CheckpointRow({
     <li className="checkpoint-entry" data-expanded={expanded}>
       <button
         type="button"
+        ref={summaryRef}
         className="checkpoint-summary"
         aria-expanded={expanded}
         aria-controls={detailsId}
@@ -202,20 +167,25 @@ function CheckpointRow({
 export function CheckpointsPanel({
   sessionId,
   onOpenChange,
+  reveal,
 }: {
   sessionId: string;
+  reveal?: CheckpointTarget;
   onOpenChange?: (change: DeliveryChange) => void;
 }) {
   const t = useTranslation();
   const { preferences } = usePreferences();
-  const { api, connected } = useClient();
+  const { connected } = useClient();
   const visible = usePanelVisible();
-  const options = { path: { session_id: sessionId } };
-  const list = useQuery("listCheckpoints", options, !!sessionId && visible);
+  const handled = useRef<CheckpointTarget>(undefined);
+  const requested =
+    reveal?.sessionId === sessionId && handled.current !== reveal
+      ? reveal
+      : undefined;
+  const list = useCheckpointCatalog(sessionId, visible, requested);
+  const { more, loadingMore, pageError, loadNext } = list;
   const [selection, setSelection] = useState<string | null | undefined>();
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [pageError, setPageError] = useState("");
-  const pending = useRef(false);
+  const summaryRef = useRef<HTMLButtonElement>(null);
   const groups = new Map<string, RecordValue[]>();
   for (const row of list.rows) {
     const source = text(row.source_run_id);
@@ -224,50 +194,28 @@ export function CheckpointsPanel({
   }
   const firstId = list.rows[0] ? checkpointId(list.rows[0]) : "";
   const active = selection === undefined ? firstId : selection;
-  const dateFormat = new Intl.DateTimeFormat(preferences.language, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  });
-  const more = text(list.row.next_cursor);
-  const loadNext = async () => {
-    if (!more || pending.current) return;
-    pending.current = true;
-    setLoadingMore(true);
-    setPageError("");
-    const base = list.data;
-    const key = api.key("listCheckpoints", options);
-    try {
-      const page = record(
-        (
-          await request("listCheckpoints", {
-            ...options,
-            query: {
-              cursor: more,
-              snapshot_cursor: text(list.row.snapshot_cursor),
-            },
-          })
-        ).data,
-      );
-      if (
-        api.snapshot(key).data === base &&
-        page.snapshot_cursor === list.row.snapshot_cursor
-      )
-        api.set("listCheckpoints", options, {
-          ...page,
-          items: [...list.rows, ...records(page.items)],
-        });
-    } catch (error) {
-      setPageError(error instanceof Error ? error.message : String(error));
-    } finally {
-      pending.current = false;
-      setLoadingMore(false);
+  const dateFormat = checkpointDateFormat(preferences.language);
+  const row =
+    requested && list.rows.find((item) => matchesCheckpoint(item, requested));
+  const targetId = row && checkpointId(row);
+  useLayoutEffect(() => {
+    if (!visible || !requested || !targetId) return;
+    if (active !== targetId) {
+      setSelection(targetId);
+      return;
     }
-  };
+    const button = summaryRef.current;
+    const view = button?.ownerDocument.defaultView;
+    if (!button || !view) return;
+    // Dockview attaches the activated panel after React commits its content.
+    const frame = view.requestAnimationFrame(() => {
+      button.focus({ preventScroll: true });
+      button.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      if (button.ownerDocument.activeElement === button)
+        handled.current = requested;
+    });
+    return () => view.cancelAnimationFrame(frame);
+  }, [visible, requested, targetId, active]);
   return (
     <section className="checkpoint-panel" aria-label={t("Checkpoints")}>
       <div className="checkpoint-catalog">
@@ -289,14 +237,18 @@ export function CheckpointsPanel({
             <button
               type="button"
               onClick={() => {
-                setPageError("");
-                void list.reload().catch(() => {});
+                void list.retry().catch(() => {});
               }}
             >
               {t("Retry")}
             </button>
           </div>
         ) : null}
+        {requested && !row && !more && list.loaded && !list.error && (
+          <p className="checkpoint-feedback" role="status">
+            {t("This checkpoint is no longer in the timeline.")}
+          </p>
+        )}
         {!list.rows.length && !list.error && (
           <p className="checkpoint-empty" role="status">
             {t(
@@ -338,6 +290,7 @@ export function CheckpointsPanel({
                     expanded={active === id}
                     latest={id === firstId}
                     dateFormat={dateFormat}
+                    summaryRef={targetId === id ? summaryRef : undefined}
                     onToggle={() => setSelection(active === id ? null : id)}
                   />
                 );

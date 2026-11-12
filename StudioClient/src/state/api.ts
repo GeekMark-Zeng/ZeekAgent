@@ -238,6 +238,7 @@ export class CoreApi {
             "getWorkspaceGitChanges",
             "getWorkspaceGitDiff",
             "getSessionFileChanges",
+            "getRunChanges",
             "getRunChangeDiff",
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&

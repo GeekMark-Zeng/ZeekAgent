@@ -23,6 +23,7 @@ import { ApprovalCard, QuestionCard } from "./PendingDecisions";
 import { ContextPanel } from "./ContextPanel";
 import { ChangesPanel } from "../changes/ChangesPanel";
 import type { DeliveryChange } from "../changes/use-change-overview";
+import type { CheckpointTarget } from "../shared/use-checkpoint-details";
 import { useWorkingCopy } from "../changes/use-working-copy";
 import { WorkingCopyNotice } from "../changes/WorkingCopyNotice";
 import { RunRecoveryNotice } from "./RunRecoveryNotice";
@@ -175,6 +176,7 @@ function SessionConversation({
   const [runLookupRetry, setRunLookupRetry] = useState(0);
   const dock = useRef<DockviewApi | null>(null);
   const [deliveryChange, setDeliveryChange] = useState<DeliveryChange>();
+  const [checkpointReveal, setCheckpointReveal] = useState<CheckpointTarget>();
   const openChange = (change: DeliveryChange) => {
     setDeliveryChange(change);
     if (dock.current) showPanel(dock.current, "changes", t);
@@ -600,6 +602,10 @@ function SessionConversation({
                   session={session}
                   delivery={deliveryChange}
                   onDeliveryChange={setDeliveryChange}
+                  onOpenCheckpoint={(target) => {
+                    setCheckpointReveal(target);
+                    if (dock.current) showPanel(dock.current, "checkpoints", t);
+                  }}
                 />
               </div>
             ),
@@ -629,7 +635,12 @@ function SessionConversation({
               </div>
             ),
             checkpoints: (
-              <CheckpointsPanel key={selectedSessionId} sessionId={selectedSessionId} onOpenChange={openChange} />
+              <CheckpointsPanel
+                key={selectedSessionId}
+                sessionId={selectedSessionId}
+                onOpenChange={openChange}
+                reveal={checkpointReveal}
+              />
             ),
           }}
         />
