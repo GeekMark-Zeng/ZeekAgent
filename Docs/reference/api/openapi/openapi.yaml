@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.103
+  version: 1.0.0-rc.104
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -102,6 +102,8 @@ paths:
     $ref: ./paths/sessions.yaml#/~1api~1v1~1sessions~1{session_id}~1forks
   /api/v1/sessions/{session_id}/checkpoints:
     $ref: ./paths/sessions.yaml#/~1api~1v1~1sessions~1{session_id}~1checkpoints
+  /api/v1/sessions/{session_id}/checkpoints/{checkpoint_id}:
+    $ref: ./paths/sessions.yaml#/~1api~1v1~1sessions~1{session_id}~1checkpoints~1{checkpoint_id}
   /api/v1/sessions/{session_id}/messages:
     $ref: ./paths/messages.yaml#/~1api~1v1~1sessions~1{session_id}~1messages
   /api/v1/messages/{message_id}:
@@ -516,6 +518,10 @@ components:
       $ref: ./schemas/runtime-2.yaml#/InvocationPage
     CheckpointPage:
       $ref: ./schemas/runtime-2.yaml#/CheckpointPage
+    CheckpointDetails:
+      $ref: ./schemas/runtime-2.yaml#/CheckpointDetails
+    CheckpointCriterion:
+      $ref: ./schemas/runtime-2.yaml#/CheckpointCriterion
     ArtifactPage:
       $ref: ./schemas/runtime-2.yaml#/ArtifactPage
     JobPage:

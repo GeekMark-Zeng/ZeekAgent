@@ -52,3 +52,23 @@ class Checkpoint(StrictModel):
 
 class CheckpointPage(Page[Checkpoint]):
     """Frozen metadata from retained root execution checkpoints."""
+
+
+CheckpointSection = Literal["paths", "passed", "blocked", "failed"]
+
+
+class CheckpointCriterion(StrictModel):
+    check: str
+    requirement: str | None
+    evidence: str | None
+
+
+class CheckpointDetails(StrictModel):
+    session_id: str
+    source_run_id: str
+    checkpoint_id: str
+    section: CheckpointSection
+    total: NonnegativeInt
+    next_offset: NonnegativeInt | None
+    paths: list[str]
+    items: list[CheckpointCriterion]

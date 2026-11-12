@@ -167,11 +167,12 @@ export interface Operations {
   getWorkspaceGitChanges: { path: { "workspace_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: Schemas["WorkspaceGitChanges"] };
   getWorkspaceGitDiff: { path: { "workspace_id": string }; query: { "path": string; "area": "staged" | "unstaged" | "untracked" | "conflicted"; "revision"?: (string | null); "view"?: ("diff" | "full" | "before" | "after" | null); "document_id"?: (string | null); "offset"?: number }; body: never; response: Schemas["FileChangePreview"] };
   getRunChanges: { path: { "run_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: Schemas["RunChanges"] };
-  getRunChangeDiff: { path: { "run_id": string }; query: { "path": string; "revision"?: (string | null); "delivery_message_id"?: (string | null); "view"?: ("diff" | "full" | "before" | "after" | null); "document_id"?: (string | null); "offset"?: number }; body: never; response: Schemas["FileChangePreview"] };
+  getRunChangeDiff: { path: { "run_id": string }; query: { "path": string; "revision"?: (string | null); "delivery_message_id"?: (string | null); "checkpoint_id"?: (string | null); "view"?: ("diff" | "full" | "before" | "after" | null); "document_id"?: (string | null); "offset"?: number }; body: never; response: Schemas["FileChangePreview"] };
   getSessionFileChanges: { path: { "session_id": string }; query: { "limit"?: number; "offset"?: number; "revision"?: (string | null) }; body: never; response: (Schemas["RunChanges"] | null) };
   getWorkspacePreview: { path: { "workspace_id": string }; query: { "path"?: string; "limit"?: number; "offset"?: number; "full"?: boolean; "document_id"?: (string | null) }; body: never; response: Schemas["WorkspacePreview"] };
   streamWorkspaceFileEvents: { path: { "workspace_id": string }; query: {  }; body: never; response: unknown };
   previewProviderScopeMigration: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeTarget"]; response: Schemas["ProviderScopePreview"] };
   migrateProviderScope: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeMigration"]; response: Schemas["ProviderScopeMigrationResult"] };
+  getCheckpointDetails: { path: { "session_id": string; "checkpoint_id": string }; query: { "run_id": string; "section": "paths" | "passed" | "blocked" | "failed"; "offset"?: number; "limit"?: number }; body: never; response: Schemas["CheckpointDetails"] };
 }
 export type OperationId = keyof Operations;

@@ -4,14 +4,17 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { record, records, text, type RecordValue } from "../../state/records";
 import { usePanelVisible } from "../docking/panel-visibility";
+import type { CheckpointTarget } from "../shared/use-checkpoint-details";
 
 export type ChangeSource = "git" | "agent";
-export interface DeliveryChange {
+export type DeliveryChange = {
   runId: string;
-  messageId: string;
   path: string;
   files: RecordValue[];
-}
+} & (
+  | { messageId: string; checkpointId?: never }
+  | (CheckpointTarget & { messageId?: never; pathCount: number })
+);
 export const changeFileKey = (file: RecordValue) =>
   `${text(file.area)}:${text(file.path)}`;
 

@@ -6,22 +6,27 @@ from typing import Any
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver, CheckpointTuple
 from pydantic import JsonValue
-from sqlalchemy import and_, select
+from sqlalchemy import select
 
-from zeekagent.domain.checkpoints import Checkpoint, CheckpointPage
+from zeekagent.domain.checkpoints import (
+    Checkpoint,
+    CheckpointDetails,
+    CheckpointPage,
+    CheckpointSection,
+)
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import CheckpointRef, Run
 from zeekagent.modules.agent.api.runs import GRAPH_VERSION
+from zeekagent.modules.agent.internal.application.checkpoint_details import checkpoint_section
 from zeekagent.modules.agent.internal.application.checkpoint_progress import (
     saved_progress,
     task_excerpt,
 )
 from zeekagent.modules.agent.internal.runtime.workflow_kernel import COMPILER_VERSION
 from zeekagent.modules.execution.api.resources import ResourceService
-from zeekagent.modules.storage.api.conversation_tables import turns
 from zeekagent.modules.storage.api.operation_tables import retention_pins
 from zeekagent.modules.storage.api.pagination import Paginator
-from zeekagent.modules.storage.api.run_tables import runs
+from zeekagent.modules.storage.api.run_history import session_run_turns
 from zeekagent.modules.storage.api.tables import service_meta
 from zeekagent.modules.storage.api.transactions import Database, Transaction
 
@@ -42,7 +47,7 @@ def checkpoint_key(reference: CheckpointRef) -> str:
     return content_digest(reference.model_dump(mode="json"))
 
 
-def checkpoint_metadata(saved: CheckpointTuple, owner: Run) -> Checkpoint | None:
+def owned_position(saved: CheckpointTuple, owner: Run) -> tuple[int, int] | None:
     values = saved.checkpoint["channel_values"]
     config = saved.config.get("configurable", {})
     step, generation = saved.metadata.get("step"), values.get("generation")
@@ -57,7 +62,16 @@ def checkpoint_metadata(saved: CheckpointTuple, owner: Run) -> Checkpoint | None
         or generation < 1
     ):
         return None
-    digest = values.get("config_digest")
+    return step, generation
+
+
+def checkpoint_metadata(saved: CheckpointTuple, owner: Run) -> Checkpoint | None:
+    position = owned_position(saved, owner)
+    if position is None:
+        return None
+    step, generation = position
+    config = saved.config["configurable"]
+    digest = saved.checkpoint["channel_values"].get("config_digest")
     compatible = digest == owner.config_digest and owner.graph_version in {
         GRAPH_VERSION,
         COMPILER_VERSION,
@@ -82,6 +96,37 @@ def checkpoint_metadata(saved: CheckpointTuple, owner: Run) -> Checkpoint | None
 class CheckpointService:
     def __init__(self, database: Database, saver: BaseCheckpointSaver[Any]) -> None:
         self.database, self.saver = database, saver
+
+    async def retained(self, run: Run, identifier: str) -> CheckpointTuple:
+        saved = await self.saver.aget_tuple(
+            {
+                "configurable": {
+                    "thread_id": run.thread_id,
+                    "checkpoint_ns": "",
+                    "checkpoint_id": identifier,
+                }
+            }
+        )
+        if saved is None:
+            raise ServiceError(
+                ErrorCode.CHECKPOINT_EXPIRED, "The checkpoint is no longer retained.", 410
+            )
+        position = owned_position(saved, run)
+        if (
+            position is None
+            or position[1] > run.generation
+            or saved.checkpoint["id"] != identifier
+            or saved.config["configurable"]["checkpoint_id"] != identifier
+        ):
+            raise ServiceError(
+                ErrorCode.RESOURCE_NOT_FOUND, "Checkpoint not found in this run.", 404
+            )
+        return saved
+
+    async def details(
+        self, run: Run, identifier: str, section: CheckpointSection, offset: int, limit: int
+    ) -> CheckpointDetails:
+        return checkpoint_section(await self.retained(run, identifier), run, section, offset, limit)
 
     async def owned(self, run: Run, reference: CheckpointRef) -> CheckpointTuple:
         if (
@@ -123,16 +168,9 @@ class CheckpointService:
             async with self.database.engine.connect() as connection:
                 owners = {}
                 tasks = {}
-                for value, ordinal, user_input in await connection.execute(
-                    select(runs.c.snapshot_json, turns.c.ordinal, turns.c.input_json)
-                    .outerjoin(
-                        turns,
-                        and_(turns.c.id == runs.c.turn_id, turns.c.session_id == runs.c.session_id),
-                    )
-                    .where(runs.c.session_id == session_id)
-                ):
-                    owners[value["id"]] = Run.model_validate(value)
-                    tasks[value["id"]] = (ordinal, task_excerpt(user_input))
+                for run, ordinal, user_input in await session_run_turns(connection, session_id):
+                    owners[run.id] = run
+                    tasks[run.id] = (ordinal, task_excerpt(user_input))
                 pins: dict[str, list[str]] = {}
                 reports = {
                     key.removeprefix("checkpoint-retention:"): value.get("reasons", {})
@@ -158,9 +196,10 @@ class CheckpointService:
                 async for saved in self.saver.alist(
                     {"configurable": {"thread_id": thread, "checkpoint_ns": ""}}
                 ):
-                    owner = owners.get(saved.checkpoint["channel_values"].get("run_id"))
-                    if owner is None:
+                    owner_id = saved.checkpoint["channel_values"].get("run_id")
+                    if not isinstance(owner_id, str) or owner_id not in owners:
                         continue
+                    owner = owners[owner_id]
                     item = checkpoint_metadata(saved, owner)
                     if item is not None:
                         item.turn_number, item.task_excerpt = tasks[owner.id]

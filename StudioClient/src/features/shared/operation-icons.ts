@@ -30,6 +30,7 @@ export const operationIconPlans = {
   previewFork: ["forks", "preview"],
   createFork: ["forks", "create"],
   listCheckpoints: ["checkpoints", "list"],
+  getCheckpointDetails: ["checkpoints", "read"],
   listMessages: ["messages", "list"],
   getMessage: ["messages", "read"],
   searchMessages: ["messages", "search"],

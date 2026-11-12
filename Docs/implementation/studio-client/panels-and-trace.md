@@ -28,6 +28,8 @@ reviewed: 2026-11-12
 
 时间线标题、任务栏和整条检查点记录铺满停靠面板，文字与图标保留内边距。展开记录用通栏底色和时间轴实心节点标出。面板较宽时，保存时间与步骤靠右对齐，验收结果与文件变更并排展示；文件路径随所在列的可用宽度排布。缩窄面板或调大字体后，时间移到标题下方，验收和文件分区纵向排列。
 
+点击通过、受阻或失败的数量，原位列出该检查点对应的验收要求和证据原文。受阻和失败项分别标出原因；旧记录缺少说明时明确提示。文件区默认显示前四条，点击剩余数量可展开或收起全部路径。点击任意文件会激活「变更」标签页，定位到该检查点的文件树和差异。明细仅在展开时通过当前会话、运行与检查点按页读取。计数与明细使用同一份已保存的必需验收报告。
+
 “预览恢复”核对该条记录所属的原运行，显示当前工作副本相对保存基线的变化、已记录操作和服务提示。确认重放时绑定检查点、预览标识、影响摘要、当前版本和代次。重放使用当前工作区的文件，新的审批按当前权限处理。
 
 工具标签在空间充足时保持原宽，空间不足时等宽收窄。悬停仅显示关闭按钮和提示，标签保持原位。选择标签或改变布局时会尽量露出活动标签，用户主动滚动后保留浏览位置。组末的“＋”打开“新建标签页”，选择浏览器后原位变为“新建浏览器标签页”。浏览器验证的实时操作显示在浏览器标签，截图显示在“验证预览”。[浏览器标签与生命周期](browser-tabs.md)
@@ -168,7 +170,7 @@ Electron 宿主监听 renderer 退出、无响应和子进程失败，保留安�
 | 共享 Agent 归属 | `ContextOwner.tsx`、`context-owners.ts`、`ConversationPage.tsx` |
 | 上下文及状态栏 | `ContextPanel.tsx`、`ContextStatus.tsx` |
 | 轨迹及历史 | `trace-model.ts`、`RunTracePanel.tsx`、`trace-detail.tsx`、`use-trace-contexts.ts` |
-| 检查点时间线与恢复预览 | `CheckpointsPanel.tsx`、`CheckpointRecoveryPreview.tsx` |
+| 检查点时间线、验收明细与恢复预览 | `CheckpointsPanel.tsx`、`CheckpointEvidence.tsx`、`CheckpointRecoveryPreview.tsx` |
 | 技能选择 | `SelectedSkills.tsx`、`use-composer-completions.ts` |
 
 表中非布局路径位于 `src/features/conversation/`。TypeScript 桌面桥接、服务版本/代次和原始历史保护保持为业务边界。前端改动可在开发模式热更新，服务/宿主改动需要重建重启，安装包需要独立构建；操作见 [运行与调试](../../guides/studio-development.md)。

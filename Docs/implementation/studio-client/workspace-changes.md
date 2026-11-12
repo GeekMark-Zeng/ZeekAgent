@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-04
+reviewed: 2026-11-12
 ---
 
 # Git 工作区与最近任务变更
@@ -19,6 +19,8 @@ Git 来源包含其他工具或手动编辑产生的未提交变更；最近任�
 两个来源都采用左侧文件树、右侧 Diff 的布局，目录默认展开、支持折叠和方向键导航，树与 Diff 分别滚动，树宽可以拖动调整。树只由变更路径构建，不额外读取完整目录。没有变化的文件不展示；中间目录只用于表达这些文件的层级。
 
 从会话的「修改产物」进入时，任务页签显示为「所选任务」，列出本次交付保存的完整文件清单并定位被点击的文件。打开旧回答、快速切换文件或再次点击已折叠目录中的文件，均以被点击的交付记录为准。「查看最近任务」返回当前会话最近一次有净变更的任务。
+
+从检查点点击文件时，任务页签显示为「所选检查点」。文件树展示该保存点记录的全部变更路径，右侧打开所选文件，对比当时的基线快照与验收快照。选中前四条中的文件可直接进入，后续路径在后台补齐。目录只有元数据、历史快照缺失或已释放时，面板说明可用范围。此入口沿用现有差异和大文件分页视图。
 
 同一文件同时有已暂存和未暂存内容时，分别出现在两个分组中。文件展示可计算的增删行数；未知统计使用 `—`，不伪造为零。Git 重命名以删除和新增分别展示。目录创建、删除和没有净变化的连续写入不计入任务文件列表。
 
@@ -41,7 +43,7 @@ Git 来源包含其他工具或手动编辑产生的未提交变更；最近任�
 
 React 使用 `ChangesPanel`、`ChangedFileTree`、`use-change-overview`、`use-workspace-file-events` 和 `FileChangeDetails`，复用现有 CoreApi、受限 preload 桥接及可信 TypeScript 宿主。文件记录补充弹窗复用 `DeliveredFilePreview`。移除该面板旧的手动捕获 ChangeSet 入口，其他正式使用 ChangeSet 的功能及 API 保留。
 
-共六个只读 CoreService 接口，当前设计契约为 `1.0.0-rc.100`：
+变更面板使用以下只读 CoreService 接口，当前设计契约为 `1.0.0-rc.104`。
 
 | GET 接口 | 用途 |
 |---|---|
@@ -50,6 +52,8 @@ React 使用 `ChangesPanel`、`ChangedFileTree`、`use-change-overview`、`use-w
 | `/api/v1/runs/{run_id}/changes` | 本次运行的净文件变化、未知及活动操作数 |
 | `/api/v1/runs/{run_id}/change-diff?path=src/app.ts` | 基于记录快照的历史差异 |
 | 同一 Diff 接口的 `delivery_message_id` 参数 | 按已完成交付的最终消息 ID 和文件路径查找该次修改前后的快照。与运行列表的 `revision` 互斥。消息或文件不属于该次交付时返回 404 |
+| 同一 Diff 接口的 `checkpoint_id` 参数 | 读取指定保存点的已记录路径，对比该会话发布的两份验收快照。与 `revision`、`delivery_message_id` 互斥，分页文档绑定运行、检查点与路径 |
+| `/api/v1/sessions/{session_id}/checkpoints/{checkpoint_id}` | 按 `run_id`、`section`、`offset`、`limit` 分页读取已保存的路径或指定结果的验收项 |
 | `/api/v1/sessions/{session_id}/file-changes` | 最近一次有净文件变化的任务；返回其 `run_id`，从未有变更则返回 `null` |
 | `/api/v1/workspaces/{workspace_id}/file-events` | 原生文件变化的轻量 SSE 通知；就绪后读取视图，断线后重新同步 |
 

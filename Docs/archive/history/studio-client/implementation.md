@@ -5,6 +5,12 @@ reviewed: 2026-11-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-12 展开检查点验收项与历史文件
+
+恢复时间线的验收计数可以展开原始要求和证据，超过四条的变更路径可以完整展开。点击文件使用「修改产物」已有的停靠导航，在「变更 → 所选检查点」显示当时的差异。验收理由、文件清单和快照均绑定所选的会话、运行和保存点。详情和预览只读，旧记录缺少说明或快照时会明确提示。
+
+在真实 Electron 客户端打开“离线港口任务看板的实现与测试”11 月 8 日 19:45:48 的检查点，分别展开四项通过和一项受阻。受阻记录说明原生触屏、系统文件选择器和下载落盘仍缺少验证。展开剩余三条后，七条路径均可见，点击最后的 `harbor-ledger/styles.css` 后，变更树选中该文件，右侧显示保存的 CSS 新增行。接口回归另用同一路径的两个检查点和其后手动改写的工作文件区分三个版本，并核验分页文档的归属、其他会话的快照隔离和已释放记录的提示。[面板与时间线](../../../implementation/studio-client/panels-and-trace.md) · [历史文件差异](../../../implementation/studio-client/workspace-changes.md)
+
 ## 2026-11-12 会话转圈、检查点时间线与列表选中态
 
 检查点时间线的旧目录宽度上限为 `58rem`。在 1000 px 的 Electron 面板中，原版标题和记录两侧各空出 122 px。调整后，标题、任务栏和记录的背景延伸至面板两侧，宽面板并排展示验收结果与文件变更，窄面板改为纵向。用 Computer Use 在真实的“离线港口任务看板的实现与测试”会话核对了六个检查点，并放大、还原窗口检查布局切换。在 288、360、1000 和 1500 px 的隔离 Electron 渲染验收中，标题与记录的两侧外部留白均为 0，技术信息和恢复预览展开后均可完整阅读。

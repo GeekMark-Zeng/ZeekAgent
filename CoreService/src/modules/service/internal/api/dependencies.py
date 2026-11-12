@@ -7,6 +7,7 @@ from fastapi import Depends, Query, Request
 from fastapi.responses import JSONResponse
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.modules.agent.api.checkpoints import CheckpointService
 from zeekagent.modules.execution.api.resources import ResourceService
 from zeekagent.modules.storage.api.history import HistoryService
 from zeekagent.modules.storage.api.transactions import Database, MutationResult, expected_version
@@ -53,6 +54,15 @@ def resources(request: Request, store: Annotated[Database, Depends(database)]) -
         request.app.state.working_copies.allocate,
         verify_agent=request.app.state.agents.validate_main,
     )
+
+
+def checkpoint_store(request: Request) -> CheckpointService:
+    connections = request.app.state.connections
+    if connections.saver is None:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "The checkpoint store is unavailable.", 503
+        )
+    return CheckpointService(connections.business, connections.saver)
 
 
 def history(store: Annotated[Database, Depends(database)]) -> HistoryService:

@@ -5,6 +5,7 @@ import { useQuery } from "../../state/queries";
 import { number, text, type RecordValue } from "../../state/records";
 import { Badge, Button, Glyph, IconButton } from "../../ui";
 import { usePanelVisible } from "../docking/panel-visibility";
+import { useCheckpointDetails } from "../shared/use-checkpoint-details";
 import { ChangedFileTree } from "./ChangedFileTree";
 import { useWorkspaceFileEvents } from "./use-workspace-file-events";
 import { FileChangeDetails } from "./FileChangeDetails";
@@ -62,7 +63,17 @@ export function ChangesPanel({
     { path: { copy_id: copyId } },
     latestTask && !!copyId && visible,
   );
-  const files = delivery?.files ?? overview.files;
+  const checkpoint = delivery?.checkpointId ? delivery : undefined;
+  const inventory = useCheckpointDetails(
+    checkpoint,
+    checkpoint && checkpoint.files.length < checkpoint.pathCount
+      ? "paths"
+      : undefined,
+  );
+  const files =
+    inventory.data?.paths.map((path) => ({ path }) as RecordValue) ??
+    delivery?.files ??
+    overview.files;
   const selected = delivery
     ? files.find((file) => file.path === delivery.path)
     : (files.find(
@@ -122,9 +133,11 @@ export function ChangesPanel({
             {t(
               value === "git"
                 ? "Git workspace"
-                : delivery
-                  ? "Selected task"
-                  : "Latest task",
+                : checkpoint
+                  ? "Selected checkpoint"
+                  : delivery
+                    ? "Selected task"
+                    : "Latest task",
             )}
           </button>
         ))}
@@ -142,12 +155,15 @@ export function ChangesPanel({
                 {t(
                   source === "git"
                     ? "Uncommitted changes"
-                    : "Confirmed task changes",
+                    : checkpoint
+                      ? "Checkpoint file changes"
+                      : "Confirmed task changes",
                 )}
               </h3>
               {(delivery || overview.loaded) && (
                 <Badge>
-                  {delivery ? files.length : number(overview.row.total)}
+                  {checkpoint?.pathCount ??
+                    (delivery ? files.length : number(overview.row.total))}
                 </Badge>
               )}
             </div>
@@ -155,9 +171,11 @@ export function ChangesPanel({
               {t(
                 source === "git"
                   ? "Current workspace, including staged and untracked files."
-                  : delivery
-                    ? "Files recorded in this delivery."
-                    : "The most recent task in this session that changed files.",
+                  : checkpoint
+                    ? "Comparing the verification snapshots saved at this checkpoint."
+                    : delivery
+                      ? "Files recorded in this delivery."
+                      : "The most recent task in this session that changed files.",
               )}
             </p>
             {source === "git" && overview.row.state === "ready" && (
@@ -278,6 +296,18 @@ export function ChangesPanel({
                   {t(overview.moreError)}
                 </p>
               )}
+              {checkpoint &&
+                files.length < checkpoint.pathCount &&
+                (inventory.error ? (
+                  <div className="change-state-notice" role="alert">
+                    <p>{t(inventory.error)}</p>
+                    <Button onClick={inventory.retry}>{t("Retry")}</Button>
+                  </div>
+                ) : (
+                  <p className="change-state-notice" role="status">
+                    {t("Loading checkpoint details…")}
+                  </p>
+                ))}
               {!delivery && overview.next !== undefined && (
                 <Button
                   disabled={overview.moreLoading || overview.loading}
@@ -289,7 +319,7 @@ export function ChangesPanel({
             </aside>
             {selected && (
               <FileChangeDetails
-                key={`${source}:${identifier}:${delivery?.messageId ?? ""}:${changeFileKey(selected)}`}
+                key={`${source}:${identifier}:${checkpoint?.checkpointId ?? delivery?.messageId ?? ""}:${changeFileKey(selected)}`}
                 source={source}
                 identifier={
                   delivery?.runId ??
@@ -298,6 +328,7 @@ export function ChangesPanel({
                 file={selected}
                 revision={delivery ? undefined : text(overview.row.revision)}
                 deliveryMessageId={delivery?.messageId}
+                checkpointId={checkpoint?.checkpointId}
                 observation={delivery ? deliveryRefresh : overview.data}
                 refreshing={!delivery && overview.loading}
                 onRefresh={refresh}

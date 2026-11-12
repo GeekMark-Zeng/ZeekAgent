@@ -8,7 +8,10 @@ from typing import Any
 from langgraph.checkpoint.base import CheckpointTuple
 
 from zeekagent.domain.checkpoints import CheckpointPosition
-from zeekagent.domain.file_snapshots import validate_snapshot_path
+from zeekagent.modules.agent.internal.application.checkpoint_details import (
+    recorded_paths,
+    recorded_verdicts,
+)
 
 NEXT_POSITIONS: dict[str, CheckpointPosition] = {
     "context": "context",
@@ -97,25 +100,9 @@ def saved_progress(saved: CheckpointTuple, *, workflow: bool) -> dict[str, Any]:
     attempt = cursor.get("recovery_round")
     if type(attempt) is int and attempt > 0:
         result["evidence_round"] = attempt
-    paths: dict[str, None] = {}
-    changed = cursor.get("changed_paths")
-    for path in changed if isinstance(changed, list) else []:
-        if isinstance(path, str):
-            try:
-                validate_snapshot_path(path)
-            except ValueError:
-                continue
-            paths[path] = None
-    result.update(changed_paths=list(paths)[:4], changed_path_count=len(paths))
-    counts: Counter[str] = Counter()
-    reports = cursor.get("reports")
-    for entry in reports.values() if isinstance(reports, dict) else []:
-        if not isinstance(entry, dict) or entry.get("required") is False:
-            continue
-        report = entry.get("report")
-        items = report.get("acceptance_items") if isinstance(report, dict) else None
-        for item in items if isinstance(items, list) else []:
-            if isinstance(item, dict) and item.get("status") in ("passed", "blocked", "failed"):
-                counts[item["status"]] += 1
-    result["outcome_counts"] = dict(counts)
+    paths = recorded_paths(cursor)
+    result.update(changed_paths=paths[:4], changed_path_count=len(paths))
+    result["outcome_counts"] = dict(
+        Counter(item["status"] for _, item in recorded_verdicts(cursor))
+    )
     return result

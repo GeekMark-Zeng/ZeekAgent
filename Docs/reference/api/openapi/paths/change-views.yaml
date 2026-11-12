@@ -674,7 +674,8 @@
     description: Use a path from getRunChanges, for example path=src/app.ts. Later manual edits and Git
       commits do not change this preview. Set view=diff, full, before or after, then pass its document_id
       and offset to read further rows. Binary, missing and discontinuous snapshots are explicit omissions.
-      Use delivery_message_id instead of revision to open a file from a specific confirmed delivery.
+      Use delivery_message_id instead of revision to open a file from a specific confirmed delivery, or
+      checkpoint_id to compare the selected checkpoint's saved verification snapshots.
     operationId: getRunChangeDiff
     parameters:
     - name: run_id
@@ -710,6 +711,15 @@
           maxLength: 200
         - type: 'null'
         title: Delivery Message Id
+    - name: checkpoint_id
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+          minLength: 1
+          maxLength: 200
+        - type: 'null'
     - name: view
       in: query
       required: false

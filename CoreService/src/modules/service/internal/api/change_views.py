@@ -16,6 +16,7 @@ from zeekagent.domain.file_snapshots import Digest
 from zeekagent.domain.file_tools import FilePath
 from zeekagent.domain.workspace_preview import WorkspacePreview
 from zeekagent.modules.agent.api.run_change_views import RunChangeViews
+from zeekagent.modules.service.internal.api.dependencies import checkpoint_store
 from zeekagent.modules.service.internal.application.workspace_change_views import (
     WorkspaceChangeViews,
     read_preview,
@@ -183,7 +184,8 @@ async def session_file_changes(
     "its document_id and offset to read further rows. Binary, missing and discontinuous "
     "snapshots are explicit omissions. "
     "Use delivery_message_id instead of revision to open a file from a specific "
-    "confirmed delivery.",
+    "confirmed delivery, or checkpoint_id for the verification snapshots retained "
+    "at a saved checkpoint.",
 )
 async def run_diff(
     run_id: str,
@@ -192,6 +194,7 @@ async def run_diff(
     response: Response,
     revision: Digest | None = None,
     delivery_message_id: Annotated[str, Query(min_length=1, max_length=200)] | None = None,
+    checkpoint_id: Annotated[str, Query(min_length=1, max_length=200)] | None = None,
     view: ChangeView | None = None,
     document_id: DocumentId | None = None,
     offset: Offset = 0,
@@ -203,6 +206,9 @@ async def run_diff(
         path,
         revision,
         delivery_message_id,
+        checkpoint=(checkpoint_store(request), checkpoint_id)
+        if checkpoint_id is not None
+        else None,
         documents=request.app.state.change_documents,
         view=view,
         document_id=document_id,

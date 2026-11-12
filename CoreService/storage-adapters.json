@@ -34,7 +34,6 @@
     "modules/agent/internal/application/checkpoints.py": [
       "sqlalchemy:select",
       "zeekagent.modules.storage.api.operation_tables:retention_pins",
-      "zeekagent.modules.storage.api.run_tables:runs",
       "zeekagent.modules.storage.api.tables:service_meta",
       "zeekagent.modules.storage.api.transactions:Database,Transaction"
     ],

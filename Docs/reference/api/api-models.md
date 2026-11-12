@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.103; 369 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.104; 371 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -4795,3 +4795,28 @@ Additional properties: false. Conditional definitions: none.
 | previous_provider_id | yes | `string` |  |
 | updated_session_ids | no | `Array<string>` |  |
 | copied_credential_ids | no | `Array<string>` |  |
+
+## CheckpointDetails
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| session_id | yes | `string` |  |
+| source_run_id | yes | `string` |  |
+| checkpoint_id | yes | `string` |  |
+| section | yes | `"paths" \| "passed" \| "blocked" \| "failed"` |  |
+| total | yes | `number` | minimum: 0 |
+| next_offset | yes | `(number \| null)` |  |
+| paths | yes | `Array<string>` |  |
+| items | yes | `Array<Schemas["CheckpointCriterion"]>` |  |
+
+## CheckpointCriterion
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| check | yes | `string` |  |
+| requirement | yes | `(string \| null)` |  |
+| evidence | yes | `(string \| null)` |  |

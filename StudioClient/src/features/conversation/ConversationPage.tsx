@@ -175,6 +175,10 @@ function SessionConversation({
   const [runLookupRetry, setRunLookupRetry] = useState(0);
   const dock = useRef<DockviewApi | null>(null);
   const [deliveryChange, setDeliveryChange] = useState<DeliveryChange>();
+  const openChange = (change: DeliveryChange) => {
+    setDeliveryChange(change);
+    if (dock.current) showPanel(dock.current, "changes", t);
+  };
   const copyId = text(session.working_copy_id);
   const copy = useWorkingCopy(copyId);
   const t = useTranslation();
@@ -463,11 +467,7 @@ function SessionConversation({
                             tasks={tasks.rows}
                             session={session}
                             onRun={setRunId}
-                            onOpenChange={(change) => {
-                              setDeliveryChange(change);
-                              if (dock.current)
-                                showPanel(dock.current, "changes", t);
-                            }}
+                            onOpenChange={openChange}
                           />
                         )}
                         {!viewingAgent &&
@@ -629,7 +629,7 @@ function SessionConversation({
               </div>
             ),
             checkpoints: (
-              <CheckpointsPanel key={selectedSessionId} sessionId={selectedSessionId} />
+              <CheckpointsPanel key={selectedSessionId} sessionId={selectedSessionId} onOpenChange={openChange} />
             ),
           }}
         />

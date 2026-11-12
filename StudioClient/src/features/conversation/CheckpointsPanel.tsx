@@ -6,7 +6,9 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { record, records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
+import type { DeliveryChange } from "../changes/use-change-overview";
 import { usePanelVisible } from "../docking/panel-visibility";
+import { CheckpointPaths, CheckpointVerification } from "./CheckpointEvidence";
 import { CheckpointRecoveryPreview } from "./CheckpointRecoveryPreview";
 import "./checkpoints.css";
 
@@ -23,12 +25,6 @@ const positions: Record<string, string> = {
   complete: "Execution finished",
   workflow: "Workflow execution",
 };
-
-const verdicts = [
-  { kind: "passed", icon: "check", label: "{count} passed" },
-  { kind: "blocked", icon: "pause", label: "{count} blocked" },
-  { kind: "failed", icon: "close", label: "{count} failed" },
-] as const;
 
 function checkpointId(item: RecordValue) {
   const ref = record(item.checkpoint_ref);
@@ -73,6 +69,7 @@ function CheckpointRow({
   expanded,
   latest,
   onToggle,
+  onOpenChange,
   dateFormat,
 }: {
   item: RecordValue;
@@ -80,6 +77,7 @@ function CheckpointRow({
   expanded: boolean;
   latest: boolean;
   onToggle: () => void;
+  onOpenChange?: (change: DeliveryChange) => void;
   dateFormat: Intl.DateTimeFormat;
 }) {
   const t = useTranslation();
@@ -99,10 +97,15 @@ function CheckpointRow({
   const paths = Array.isArray(item.changed_paths)
     ? item.changed_paths.filter((v): v is string => typeof v === "string")
     : [];
-  const morePaths =
+  const totalPaths =
     typeof item.changed_path_count === "number"
-      ? item.changed_path_count - paths.length
-      : 0;
+      ? item.changed_path_count
+      : paths.length;
+  const target = {
+    sessionId,
+    runId: text(item.source_run_id),
+    checkpointId: text(record(item.checkpoint_ref).checkpoint_id),
+  };
   return (
     <li className="checkpoint-entry" data-expanded={expanded}>
       <button
@@ -134,44 +137,15 @@ function CheckpointRow({
           <>
             <div className="checkpoint-facts">
               {Object.keys(counts).length > 0 && (
-                <div className="checkpoint-verdicts">
-                  <h4>{t("Recorded verification")}</h4>
-                  <ul>
-                    {verdicts.map(
-                      ({ kind, icon, label }) =>
-                        typeof counts[kind] === "number" && (
-                          <li
-                            key={kind}
-                            className={`checkpoint-verdict ${kind}`}
-                          >
-                            <Glyph name={icon} size={14} />
-                            {t(label).replace("{count}", String(counts[kind]))}
-                          </li>
-                        ),
-                    )}
-                  </ul>
-                </div>
+                <CheckpointVerification counts={counts} target={target} />
               )}
               {paths.length > 0 && (
-                <div className="checkpoint-paths">
-                  <h4>{t("Recorded changes")}</h4>
-                  <ul>
-                    {paths.map((path) => (
-                      <li key={path}>
-                        <Glyph name="file" size={13} />
-                        <code>{path}</code>
-                      </li>
-                    ))}
-                  </ul>
-                  {morePaths > 0 && (
-                    <small>
-                      {t("And {count} more paths").replace(
-                        "{count}",
-                        String(morePaths),
-                      )}
-                    </small>
-                  )}
-                </div>
+                <CheckpointPaths
+                  sample={paths}
+                  total={totalPaths}
+                  target={target}
+                  onOpenChange={onOpenChange}
+                />
               )}
               {nodes.length > 0 && (
                 <div className="checkpoint-paths">
@@ -225,7 +199,13 @@ function CheckpointRow({
   );
 }
 
-export function CheckpointsPanel({ sessionId }: { sessionId: string }) {
+export function CheckpointsPanel({
+  sessionId,
+  onOpenChange,
+}: {
+  sessionId: string;
+  onOpenChange?: (change: DeliveryChange) => void;
+}) {
   const t = useTranslation();
   const { preferences } = usePreferences();
   const { api, connected } = useClient();
@@ -354,6 +334,7 @@ export function CheckpointsPanel({ sessionId }: { sessionId: string }) {
                     key={id}
                     item={row}
                     sessionId={sessionId}
+                    onOpenChange={onOpenChange}
                     expanded={active === id}
                     latest={id === firstId}
                     dateFormat={dateFormat}

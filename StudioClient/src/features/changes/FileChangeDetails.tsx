@@ -34,6 +34,7 @@ export function FileChangeDetails({
   file,
   revision,
   deliveryMessageId,
+  checkpointId,
   observation,
   refreshing,
   onRefresh,
@@ -43,6 +44,7 @@ export function FileChangeDetails({
   file: RecordValue;
   revision?: string;
   deliveryMessageId?: string;
+  checkpointId?: string;
   observation: unknown;
   refreshing: boolean;
   onRefresh: () => void;
@@ -60,13 +62,15 @@ export function FileChangeDetails({
       query: {
         path,
         view: "diff",
-        ...(deliveryMessageId
-          ? { delivery_message_id: deliveryMessageId }
-          : { revision }),
+        ...(checkpointId
+          ? { checkpoint_id: checkpointId }
+          : deliveryMessageId
+            ? { delivery_message_id: deliveryMessageId }
+            : { revision }),
         ...(source === "git" ? { area } : {}),
       },
     }),
-    [source, identifier, path, revision, deliveryMessageId, area],
+    [source, identifier, path, revision, deliveryMessageId, checkpointId, area],
   );
   const key = `${endpoint}:${api.key(operation, options)}`;
   const [result, setResult] = useState<{
@@ -142,6 +146,14 @@ export function FileChangeDetails({
   const diff = text(data?.diff);
   const lines = unifiedDiffLines(diff);
   const reason = text(data?.omitted_reason) || (data?.binary ? "binary" : "");
+  const snapshotFile =
+    checkpointId && data
+      ? {
+          ...file,
+          before_artifact_id: data.before_artifact_id,
+          after_artifact_id: data.after_artifact_id,
+        }
+      : file;
   return (
     <section className="change-details" aria-label={t("File diff")}>
       <header className="diff-header">
@@ -152,7 +164,11 @@ export function FileChangeDetails({
         <div className="change-preview-notice" role="alert">
           <p>{t(error)}</p>
           <Button onClick={onRefresh}>
-            {t(deliveryMessageId ? "Retry" : "Reload change list")}
+            {t(
+              deliveryMessageId || checkpointId
+                ? "Retry"
+                : "Reload change list",
+            )}
           </Button>
         </div>
       ) : !data ? (
@@ -170,7 +186,8 @@ export function FileChangeDetails({
             !!reason &&
             reason !== "metadata_only" &&
             reason !== "snapshot_unavailable" &&
-            (!!file.before_artifact_id || !!file.after_artifact_id) && (
+            (!!snapshotFile.before_artifact_id ||
+              !!snapshotFile.after_artifact_id) && (
               <Button onClick={() => setSnapshots(true)}>
                 {t("Inspect recorded files")}
               </Button>
@@ -217,7 +234,10 @@ export function FileChangeDetails({
         </>
       )}
       {snapshots && (
-        <DeliveredFilePreview file={file} onClose={() => setSnapshots(false)} />
+        <DeliveredFilePreview
+          file={snapshotFile}
+          onClose={() => setSnapshots(false)}
+        />
       )}
     </section>
   );

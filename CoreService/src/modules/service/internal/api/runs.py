@@ -2,10 +2,10 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
-from zeekagent.domain.checkpoints import CheckpointPage
+from zeekagent.domain.checkpoints import CheckpointDetails, CheckpointPage, CheckpointSection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.output_rates import OutputRate
 from zeekagent.domain.replays import PreparedReplayRequest, ResumePreview, ResumePreviewCreate
@@ -39,6 +39,7 @@ from zeekagent.modules.service.internal.api.dependencies import (
     IdempotencyKey,
     Paging,
     ResourceVersion,
+    checkpoint_store,
     mutation_response,
 )
 from zeekagent.modules.service.internal.runtime.dispatcher import RunDispatcher
@@ -65,6 +66,7 @@ def dispatcher(request: Request) -> RunDispatcher:
 
 
 Dispatch = Annotated[RunDispatcher, Depends(dispatcher)]
+Checkpoints = Annotated[CheckpointService, Depends(checkpoint_store)]
 
 
 @router.get("/runs/{run_id}/output-rate", operation_id="getRunOutputRate")
@@ -99,16 +101,36 @@ async def retry_turn(
 
 @router.get("/sessions/{session_id}/checkpoints", operation_id="listCheckpoints")
 async def list_checkpoints(
-    session_id: str, request: Request, service: Runs, page: Paging
+    session_id: str, checkpoints: Checkpoints, page: Paging
 ) -> CheckpointPage:
-    saver = request.app.state.connections.saver
-    if saver is None:
-        raise ServiceError(
-            ErrorCode.DEPENDENCY_UNAVAILABLE, "The checkpoint store is unavailable.", 503
-        )
-    return await CheckpointService(service.database, saver).page(
+    return await checkpoints.page(
         session_id, limit=page.limit, cursor=page.cursor, snapshot_cursor=page.snapshot_cursor
     )
+
+
+@router.get(
+    "/sessions/{session_id}/checkpoints/{checkpoint_id}",
+    operation_id="getCheckpointDetails",
+    summary="Read saved checkpoint details",
+)
+async def get_checkpoint_details(
+    session_id: str,
+    checkpoint_id: str,
+    run_id: str,
+    section: CheckpointSection,
+    service: Runs,
+    checkpoints: Checkpoints,
+    response: Response,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 100,
+) -> CheckpointDetails:
+    run = await service.get(run_id)
+    if run.session_id != session_id:
+        raise ServiceError(
+            ErrorCode.RESOURCE_NOT_FOUND, "Checkpoint not found in this session.", 404
+        )
+    response.headers["Cache-Control"] = "no-store"
+    return await checkpoints.details(run, checkpoint_id, section, offset, limit)
 
 
 @router.post(

@@ -369,4 +369,6 @@ export interface Schemas {
   ProviderScopeMigration: import("./models/ProviderScopeMigration").ProviderScopeMigration;
   ProviderScopePreview: import("./models/ProviderScopePreview").ProviderScopePreview;
   ProviderScopeMigrationResult: import("./models/ProviderScopeMigrationResult").ProviderScopeMigrationResult;
+  CheckpointDetails: import("./models/CheckpointDetails").CheckpointDetails;
+  CheckpointCriterion: import("./models/CheckpointCriterion").CheckpointCriterion;
 }

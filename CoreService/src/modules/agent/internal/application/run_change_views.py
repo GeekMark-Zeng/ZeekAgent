@@ -18,6 +18,11 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest
+from zeekagent.modules.agent.internal.application.checkpoint_details import (
+    recorded_paths,
+    verification_cursor,
+)
+from zeekagent.modules.agent.internal.application.checkpoints import CheckpointService
 from zeekagent.modules.agent.internal.application.delivery_line_stats import (
     enrich_files,
     repair_legacy_file,
@@ -32,6 +37,7 @@ from zeekagent.modules.storage.api.recorded_file_changes import coalesce_files
 from zeekagent.modules.storage.api.resource_scope import require_session
 from zeekagent.modules.storage.api.run_repository import read_run, run_row
 from zeekagent.modules.storage.api.run_tables import runs
+from zeekagent.modules.storage.api.snapshot_file_change import snapshot_file_change
 
 
 class RunChangeViews:
@@ -203,17 +209,40 @@ class RunChangeViews:
         revision: str | None,
         delivery_message_id: str | None = None,
         *,
+        checkpoint: tuple[CheckpointService, str] | None = None,
         documents: ChangeDocuments | None = None,
         view: ChangeView | None = None,
         document_id: str | None = None,
         offset: int = 0,
     ) -> FileChangePreview:
-        scope = ("task", identifier, path, revision, delivery_message_id)
-        if documents and view and document_id:
+        scope: tuple[str | None, ...] = ("task", identifier, path, revision, delivery_message_id)
+        if checkpoint:
+            checkpoints, checkpoint_id = checkpoint
+            if revision is not None or delivery_message_id is not None:
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST, "Choose one recorded file source.", 422
+                )
             async with self.database.engine.connect() as connection:
-                await run_row(connection, identifier)
+                run = await read_run(connection, identifier)
+            saved = await checkpoints.retained(run, checkpoint_id)
+            scope = ("checkpoint", identifier, checkpoint_id, path)
+        if documents and view and document_id:
+            if not checkpoint:
+                async with self.database.engine.connect() as connection:
+                    await run_row(connection, identifier)
             return await asyncio.to_thread(documents.read, scope, document_id, view, offset)
-        if delivery_message_id is None:
+        if checkpoint:
+            cursor = verification_cursor(saved, run)
+            item = None
+            if path in recorded_paths(cursor):
+                item = await snapshot_file_change(
+                    self.artifacts,
+                    run.session_id,
+                    path,
+                    cursor.get("baseline"),
+                    cursor.get("snapshot"),
+                )
+        elif delivery_message_id is None:
             _, files, _, _, current = await self.recorded(identifier)
             self.check_revision(revision, current)
             item = next((item for item in files if item.get("path") == path), None)
@@ -232,6 +261,9 @@ class RunChangeViews:
             before_artifact_id=item.get("before_artifact_id"),
             after_artifact_id=item.get("after_artifact_id"),
         )
+        if item.get("omitted_reason") in ("metadata_only", "snapshot_unavailable"):
+            result.omitted_reason = item["omitted_reason"]
+            return result
         if item.get("continuous") is False:
             result.omitted_reason = "intervening_changes"
             return result
