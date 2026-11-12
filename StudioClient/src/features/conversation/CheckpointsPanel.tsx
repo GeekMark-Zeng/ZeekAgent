@@ -24,6 +24,12 @@ const positions: Record<string, string> = {
   workflow: "Workflow execution",
 };
 
+const verdicts = [
+  { kind: "passed", icon: "check", label: "{count} passed" },
+  { kind: "blocked", icon: "pause", label: "{count} blocked" },
+  { kind: "failed", icon: "close", label: "{count} failed" },
+] as const;
+
 function checkpointId(item: RecordValue) {
   const ref = record(item.checkpoint_ref);
   return JSON.stringify([
@@ -126,86 +132,92 @@ function CheckpointRow({
       <div id={detailsId} hidden={!expanded} className="checkpoint-details">
         {expanded && (
           <>
-            {Object.keys(counts).length > 0 && (
-              <div className="checkpoint-verdicts">
-                <span>{t("Recorded verification")}</span>
-                {(["passed", "blocked", "failed"] as const).map(
-                  (kind) =>
-                    typeof counts[kind] === "number" && (
-                      <span key={kind} className={`checkpoint-verdict ${kind}`}>
-                        {t(
-                          {
-                            passed: "{count} passed",
-                            blocked: "{count} blocked",
-                            failed: "{count} failed",
-                          }[kind],
-                        ).replace("{count}", String(counts[kind]))}
-                      </span>
-                    ),
-                )}
-              </div>
-            )}
-            {paths.length > 0 && (
-              <div className="checkpoint-paths">
-                <span>{t("Recorded changes")}</span>
-                <ul>
-                  {paths.map((path) => (
-                    <li key={path}>
-                      <Glyph name="file" size={13} />
-                      <code>{path}</code>
-                    </li>
-                  ))}
-                </ul>
-                {morePaths > 0 && (
-                  <small>
-                    {t("And {count} more paths").replace(
-                      "{count}",
-                      String(morePaths),
+            <div className="checkpoint-facts">
+              {Object.keys(counts).length > 0 && (
+                <div className="checkpoint-verdicts">
+                  <h4>{t("Recorded verification")}</h4>
+                  <ul>
+                    {verdicts.map(
+                      ({ kind, icon, label }) =>
+                        typeof counts[kind] === "number" && (
+                          <li
+                            key={kind}
+                            className={`checkpoint-verdict ${kind}`}
+                          >
+                            <Glyph name={icon} size={14} />
+                            {t(label).replace("{count}", String(counts[kind]))}
+                          </li>
+                        ),
                     )}
-                  </small>
-                )}
-              </div>
-            )}
-            {nodes.length > 0 && (
-              <div className="checkpoint-paths">
-                <span>
-                  {t("Recorded workflow nodes ({count})").replace(
-                    "{count}",
-                    String(item.recorded_node_count),
+                  </ul>
+                </div>
+              )}
+              {paths.length > 0 && (
+                <div className="checkpoint-paths">
+                  <h4>{t("Recorded changes")}</h4>
+                  <ul>
+                    {paths.map((path) => (
+                      <li key={path}>
+                        <Glyph name="file" size={13} />
+                        <code>{path}</code>
+                      </li>
+                    ))}
+                  </ul>
+                  {morePaths > 0 && (
+                    <small>
+                      {t("And {count} more paths").replace(
+                        "{count}",
+                        String(morePaths),
+                      )}
+                    </small>
                   )}
-                </span>
-                <ul>
-                  {nodes.map((name, index) => (
-                    <li key={index}>
-                      <code>{name}</code>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <details className="checkpoint-identifiers">
-              <summary>{t("Technical details")}</summary>
-              <dl>
-                <dt>{t("Checkpoint ID")}</dt>
-                <dd>
-                  <code>{text(record(item.checkpoint_ref).checkpoint_id)}</code>
-                </dd>
-                <dt>{t("Source run")}</dt>
-                <dd>
-                  <code>{text(item.source_run_id)}</code>
-                </dd>
-                {typeof item.generation === "number" && (
-                  <>
-                    <dt>{t("Generation")}</dt>
-                    <dd>{item.generation}</dd>
-                  </>
-                )}
-              </dl>
-            </details>
-            <CheckpointRecoveryPreview
-              checkpoint={item}
-              sessionId={sessionId}
-            />
+                </div>
+              )}
+              {nodes.length > 0 && (
+                <div className="checkpoint-paths">
+                  <h4>
+                    {t("Recorded workflow nodes ({count})").replace(
+                      "{count}",
+                      String(item.recorded_node_count),
+                    )}
+                  </h4>
+                  <ul>
+                    {nodes.map((name, index) => (
+                      <li key={index}>
+                        <code>{name}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+            <div className="checkpoint-entry-actions">
+              <details className="checkpoint-identifiers">
+                <summary>{t("Technical details")}</summary>
+                <dl>
+                  <dt>{t("Checkpoint ID")}</dt>
+                  <dd>
+                    <code>
+                      {text(record(item.checkpoint_ref).checkpoint_id)}
+                    </code>
+                  </dd>
+                  <dt>{t("Source run")}</dt>
+                  <dd>
+                    <code>{text(item.source_run_id)}</code>
+                  </dd>
+                  {typeof item.generation === "number" && (
+                    <>
+                      <dt>{t("Generation")}</dt>
+                      <dd>{item.generation}</dd>
+                    </>
+                  )}
+                </dl>
+              </details>
+              <CheckpointRecoveryPreview
+                checkpoint={item}
+                sessionId={sessionId}
+              />
+            </div>
           </>
         )}
       </div>
@@ -321,7 +333,8 @@ export function CheckpointsPanel({ sessionId }: { sessionId: string }) {
         {[...groups].map(([source, rows]) => (
           <section className="checkpoint-task" key={source}>
             <header>
-              <span>
+              <span className="checkpoint-task-label">
+                <Glyph name="chat" size={14} />
                 {typeof rows[0].turn_number === "number"
                   ? t("Task {number}").replace(
                       "{number}",

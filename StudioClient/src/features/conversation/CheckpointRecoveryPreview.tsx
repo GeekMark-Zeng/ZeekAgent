@@ -116,7 +116,6 @@ export function CheckpointRecoveryPreview({
           disabled={!connected || busy}
           onClick={() => void load()}
         >
-          <Glyph name="history" size={14} />
           {t(busy ? "Preparing recovery preview…" : "Preview recovery")}
           <Glyph name="right" size={12} />
         </button>
