@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-11-12
+reviewed: 2026-11-13
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-13 变更页的检查点选择器
+
+「最近任务」的范围开关位于左侧，检查点选择器和「打开检查点」按钮靠右。默认字号下选择器宽 210 px，展开的菜单与选择器等宽。用真实 Electron 客户端打开“离线港口任务看板的实现与测试”，菜单列出步骤 11、10、9、8，每项记录了 7 个文件。恢复时间线共 6 条，步骤 7 和 4 的文件数为零，仅在时间线展示。点击「打开检查点」定位步骤 11，再点击 `harbor-ledger/core.js` 可返回该检查点的文件差异。回归测试还覆盖了跨页查找、缺少路径计数的旧记录和整次任务均无文件变更的情况。[变更页使用方法](../../../implementation/studio-client/workspace-changes.md)
 
 ## 2026-11-12 最近任务的检查点切换与差异加载
 

@@ -7,6 +7,18 @@ import type { CheckpointTarget } from "./use-checkpoint-details";
 export function savedId(row: RecordValue) {
   return text(record(row.checkpoint_ref).checkpoint_id);
 }
+export function checkpointPaths(row: RecordValue): string[] {
+  return Array.isArray(row.changed_paths)
+    ? row.changed_paths.filter(
+        (path): path is string => typeof path === "string" && path.length > 0,
+      )
+    : [];
+}
+export function checkpointPathCount(row: RecordValue) {
+  return typeof row.changed_path_count === "number"
+    ? row.changed_path_count
+    : checkpointPaths(row).length;
+}
 export function matchesCheckpoint(row: RecordValue, target: CheckpointTarget) {
   return (
     row.source_run_id === target.runId && savedId(row) === target.checkpointId
@@ -16,7 +28,8 @@ export function matchesCheckpoint(row: RecordValue, target: CheckpointTarget) {
 export function useCheckpointCatalog(
   sessionId: string,
   enabled: boolean,
-  loadThrough?: "all" | { runId: string; checkpointId?: string },
+  loadThrough?:
+    "all" | { runId: string; checkpointId?: string; withFiles?: boolean },
 ) {
   const { api, connected, endpoint } = useClient();
   const options = { path: { session_id: sessionId } };
@@ -76,7 +89,9 @@ export function useCheckpointCatalog(
     (!!loadThrough &&
       !list.rows.some(
         (row) =>
-          row.source_run_id === loadThrough.runId &&
+          row.source_run_id ===
+            (loadThrough.runId || list.rows[0]?.source_run_id) &&
+          (!loadThrough.withFiles || checkpointPathCount(row) > 0) &&
           (!loadThrough.checkpointId ||
             savedId(row) === loadThrough.checkpointId),
       ));

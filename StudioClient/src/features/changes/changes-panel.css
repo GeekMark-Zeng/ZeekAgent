@@ -39,18 +39,12 @@
   flex-wrap: wrap;
   align-items: center;
 }
-.task-change-scope,
 .change-checkpoint-picker,
 .change-header-actions {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-}
-.task-change-scope {
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  gap: 8px 14px;
 }
 .change-range-options {
   display: inline-flex;
@@ -91,29 +85,33 @@
   cursor: default;
 }
 .change-checkpoint-picker {
-  flex: 1 1 230px;
-  max-width: 390px;
-}
-.open-checkpoint-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex: none;
-  padding: 5px 2px;
-  border: 0;
-  background: transparent;
-  color: var(--blue);
-  font-size: calc(12rem / 14);
-}
-.open-checkpoint-link:hover:not(:disabled) {
-  text-decoration: underline;
+  margin-inline-start: auto;
+  max-inline-size: 100%;
 }
 .change-checkpoint-picker .menu-select-trigger {
+  inline-size: 15rem;
+}
+.change-checkpoint-picker .menu-select-value {
   flex: 1;
-  min-width: 0;
+  text-align: start;
+}
+.change-checkpoint-picker .button {
+  flex: none;
+  min-height: 29px;
+  padding: 4px 9px;
+}
+.menu-select-popover[data-menu-trigger="checkpoint-select"] .menu-glyph:empty {
+  display: none;
+}
+.menu-select-popover[data-menu-trigger="checkpoint-select"] .menu-select-option-copy small {
+  word-break: keep-all;
+  text-wrap: pretty;
 }
 .change-header-actions {
   margin-inline-start: auto;
+}
+.change-header-actions:has(+ .change-checkpoint-picker) {
+  margin-inline-start: 0;
 }
 .change-header-actions:empty {
   display: none;

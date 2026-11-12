@@ -7,6 +7,8 @@ import { Glyph } from "../../ui";
 import type { DeliveryChange } from "../changes/use-change-overview";
 import { usePanelVisible } from "../docking/panel-visibility";
 import {
+  checkpointPathCount,
+  checkpointPaths,
   matchesCheckpoint,
   useCheckpointCatalog,
 } from "../shared/checkpoint-catalog";
@@ -58,13 +60,8 @@ function CheckpointRow({
   const title = checkpointTitle(item, nodes, step, t);
   const at = Date.parse(text(item.saved_at));
   const counts = record(item.outcome_counts);
-  const paths = Array.isArray(item.changed_paths)
-    ? item.changed_paths.filter((v): v is string => typeof v === "string")
-    : [];
-  const totalPaths =
-    typeof item.changed_path_count === "number"
-      ? item.changed_path_count
-      : paths.length;
+  const paths = checkpointPaths(item);
+  const totalPaths = checkpointPathCount(item);
   const target = {
     sessionId,
     runId: text(item.source_run_id),

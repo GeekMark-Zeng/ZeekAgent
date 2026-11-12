@@ -9,8 +9,13 @@ import {
   useCheckpointDetails,
   type CheckpointTarget,
 } from "../shared/use-checkpoint-details";
-import { savedId, useCheckpointCatalog } from "../shared/checkpoint-catalog";
-import { TaskChangeScope } from "./TaskChangeScope";
+import {
+  checkpointPathCount,
+  checkpointPaths,
+  savedId,
+  useCheckpointCatalog,
+} from "../shared/checkpoint-catalog";
+import { CheckpointChangePicker, TaskChangeScope } from "./TaskChangeScope";
 import { ChangedFileTree } from "./ChangedFileTree";
 import { useWorkspaceFileEvents } from "./use-workspace-file-events";
 import { FileChangeDetails } from "./FileChangeDetails";
@@ -35,17 +40,12 @@ function checkpointSelection(
   row: RecordValue,
   desiredPath = "",
 ) {
-  const paths = Array.isArray(row.changed_paths)
-    ? row.changed_paths.filter((p): p is string => typeof p === "string")
-    : [];
+  const paths = checkpointPaths(row);
   return {
     sessionId,
     runId: text(row.source_run_id),
     checkpointId: savedId(row),
-    pathCount:
-      typeof row.changed_path_count === "number"
-        ? row.changed_path_count
-        : paths.length,
+    pathCount: checkpointPathCount(row),
     path: paths.includes(desiredPath) ? desiredPath : (paths[0] ?? ""),
     files: paths.map((path) => ({ path })),
   };
@@ -81,10 +81,11 @@ export function ChangesPanel({
   }>();
   const currentAnchor = anchor?.sessionId === sessionId ? anchor : undefined;
   const source = delivery ? "agent" : browsingSource;
-  const externalPoint = delivery?.checkpointId ? delivery : undefined;
+  const externalPoint =
+    delivery?.checkpointId && delivery.pathCount > 0 ? delivery : undefined;
   const byCheckpoint =
     source === "agent" &&
-    (delivery ? !!externalPoint : !!currentAnchor?.byCheckpoint);
+    (delivery ? !!delivery.checkpointId : !!currentAnchor?.byCheckpoint);
   const latestTask = source === "agent" && !byCheckpoint && !delivery;
   const selectSource = (value: ChangeSource) => {
     setBrowsingSource(value);
@@ -115,10 +116,14 @@ export function ChangesPanel({
   const seek =
     openedPickerRun && (!knownRun || openedPickerRun === knownRun)
       ? "all"
-      : (externalPoint ??
-        (knownRun
-          ? { runId: knownRun, checkpointId: currentAnchor?.lastPoint }
-          : undefined));
+      : knownRun || overview.loaded
+        ? {
+            runId: knownRun,
+            checkpointId:
+              externalPoint?.checkpointId ?? currentAnchor?.lastPoint,
+            withFiles: true,
+          }
+        : undefined;
   const catalog = useCheckpointCatalog(
     sessionId,
     visible && byCheckpoint,
@@ -126,7 +131,9 @@ export function ChangesPanel({
   );
   const taskId =
     knownRun || (overview.loaded ? text(catalog.rows[0]?.source_run_id) : "");
-  const points = catalog.rows.filter((row) => row.source_run_id === taskId);
+  const points = catalog.rows.filter(
+    (row) => row.source_run_id === taskId && checkpointPathCount(row) > 0,
+  );
   const defaultPoint =
     points.find((row) => savedId(row) === currentAnchor?.lastPoint) ??
     points[0];
@@ -138,7 +145,7 @@ export function ChangesPanel({
         : undefined),
     [externalPoint, byCheckpoint, defaultPoint, sessionId],
   );
-  const target = checkpoint ?? delivery;
+  const target = byCheckpoint ? checkpoint : delivery;
   const copyId = text(session.working_copy_id);
   const copy = useQuery(
     "getWorkingCopy",
@@ -166,7 +173,8 @@ export function ChangesPanel({
   const catalogError = catalog.pageError || catalog.error?.message;
   const error =
     (!target && overview.error?.message) ||
-    (byCheckpoint && !checkpoint && catalogError);
+    (byCheckpoint && !checkpoint && catalogError) ||
+    (!files.length && inventory.error);
   const refresh = target
     ? () => setDeliveryRefresh((v) => v + 1)
     : overview.refresh;
@@ -277,27 +285,8 @@ export function ChangesPanel({
           ) : (
             <TaskChangeScope
               byCheckpoint={byCheckpoint}
-              rows={points}
-              selectedId={checkpoint?.checkpointId ?? ""}
               canChoose={!!sessionId}
-              loading={!catalog.loaded || catalog.loadingMore}
-              onOpenPicker={() => setOpenedPickerRun(taskId)}
               changeRange={selectRange}
-              selectCheckpoint={(row) =>
-                setChange(
-                  checkpointSelection(sessionId, row, text(selected?.path)),
-                )
-              }
-              openCheckpoint={
-                checkpoint && onOpenCheckpoint
-                  ? () =>
-                      onOpenCheckpoint({
-                        sessionId,
-                        runId: checkpoint.runId,
-                        checkpointId: checkpoint.checkpointId,
-                      })
-                  : undefined
-              }
             />
           )}
           <div className="change-header-actions">
@@ -323,6 +312,29 @@ export function ChangesPanel({
               />
             )}
           </div>
+          {byCheckpoint && checkpoint && (
+            <CheckpointChangePicker
+              rows={points}
+              selectedId={checkpoint.checkpointId}
+              loading={!catalog.loaded || catalog.loadingMore}
+              onOpenPicker={() => setOpenedPickerRun(taskId)}
+              selectCheckpoint={(row) =>
+                setChange(
+                  checkpointSelection(sessionId, row, text(selected?.path)),
+                )
+              }
+              openCheckpoint={
+                onOpenCheckpoint
+                  ? () =>
+                      onOpenCheckpoint({
+                        sessionId,
+                        runId: checkpoint.runId,
+                        checkpointId: checkpoint.checkpointId,
+                      })
+                  : undefined
+              }
+            />
+          )}
         </header>
         {byCheckpoint && checkpoint && catalogError && (
           <div className="change-state-notice" role="alert">
@@ -367,9 +379,11 @@ export function ChangesPanel({
             <p>{t(error)}</p>
             <Button
               onClick={
-                byCheckpoint
-                  ? () => void catalog.retry().catch(() => {})
-                  : overview.refresh
+                inventory.error && !files.length
+                  ? inventory.retry
+                  : byCheckpoint
+                    ? () => void catalog.retry().catch(() => {})
+                    : overview.refresh
               }
             >
               {t("Retry")}
@@ -385,7 +399,7 @@ export function ChangesPanel({
           empty(
             catalog.loading || !catalog.loaded || catalog.more
               ? "Loading checkpoints…"
-              : "This task has no saved checkpoints.",
+              : "This task has no checkpoints with file changes.",
           )
         ) : !target && !overview.loaded ? (
           empty("Loading changes…")
@@ -399,7 +413,9 @@ export function ChangesPanel({
             source === "git"
               ? "Your working tree is clean."
               : byCheckpoint
-                ? "No file changes were recorded at this checkpoint."
+                ? inventory.data
+                  ? "No file changes were recorded at this checkpoint."
+                  : "Loading checkpoint details…"
                 : "No task in this session has changed files yet.",
           )
         ) : (

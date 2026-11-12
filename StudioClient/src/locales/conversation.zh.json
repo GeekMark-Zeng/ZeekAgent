@@ -4,7 +4,7 @@
   "Change range": "\u53d8\u66f4\u8303\u56f4",
   "Choose checkpoint": "\u9009\u62e9\u68c0\u67e5\u70b9",
   "Open checkpoint": "\u6253\u5f00\u68c0\u67e5\u70b9",
-  "This task has no saved checkpoints.": "\u672c\u6b21\u4efb\u52a1\u6ca1\u6709\u4fdd\u5b58\u7684\u68c0\u67e5\u70b9\u3002",
+  "This task has no checkpoints with file changes.": "\u6b64\u4efb\u52a1\u6ca1\u6709\u8bb0\u5f55\u6587\u4ef6\u53d8\u66f4\u7684\u68c0\u67e5\u70b9\u3002",
   "No file changes were recorded at this checkpoint.": "\u6b64\u68c0\u67e5\u70b9\u6ca1\u6709\u8bb0\u5f55\u6587\u4ef6\u53d8\u66f4\u3002",
   "The checkpoint list changed. Reload the checkpoints.": "\u68c0\u67e5\u70b9\u5217\u8868\u5df2\u66f4\u65b0\uff0c\u8bf7\u91cd\u65b0\u52a0\u8f7d\u3002",
   "This checkpoint is no longer in the timeline.": "\u5728\u6b64\u65f6\u95f4\u7ebf\u4e2d\u627e\u4e0d\u5230\u8be5\u68c0\u67e5\u70b9\u3002",

@@ -11,6 +11,7 @@ import {
   within,
 } from "@testing-library/react";
 import { PreferencesProvider } from "../src/preferences";
+import type { RecordValue } from "../src/state/records";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { CheckpointsPanel } from "../src/features/conversation/CheckpointsPanel";
 import { ChangesPanel } from "../src/features/changes/ChangesPanel";
@@ -50,19 +51,24 @@ function setup(
   initial?: DeliveryChange,
   timeline = false,
   hasNetChanges = true,
+  pages: { newest: RecordValue[]; older: RecordValue[] } = {
+    newest: first.items,
+    older: [earlier],
+  },
 ) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
   );
   const client = clientContext();
-  client.api.set("listCheckpoints", { path: { session_id: "s" } }, first);
+  const newest = { ...first, items: pages.newest };
+  client.api.set("listCheckpoints", { path: { session_id: "s" } }, newest);
   bridge.request.mockImplementation(async (op, options) => {
     let data: unknown = {};
     if (op === "listCheckpoints")
       data = options.query?.cursor
-        ? { snapshot_cursor: "frozen", next_cursor: null, items: [earlier] }
-        : first;
+        ? { snapshot_cursor: "frozen", next_cursor: null, items: pages.older }
+        : newest;
     if (op === "getSessionFileChanges") data = hasNetChanges ? latest : null;
     if (op === "getRunChanges")
       data = { ...latest, run_id: options.path.run_id };
@@ -269,4 +275,60 @@ it("keeps whole-run changes bound to an older task opened from the timeline", as
   expect(
     bridge.request.mock.calls.some(([op]) => op === "getSessionFileChanges"),
   ).toBe(false);
+});
+
+it.each([true, false])(
+  "selects a checkpoint with files past an empty first page (net changes: %s)",
+  async (hasNetChanges) => {
+    const empty = row("task", "empty-save", 15, []);
+    const legacy = { ...earlier, changed_path_count: undefined };
+    setup(undefined, false, hasNetChanges, {
+      newest: [empty, unrelated],
+      older: [legacy, row("task", "empty-older", 2, [])],
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Latest task" }));
+    fireEvent.click(screen.getByRole("radio", { name: "By checkpoint" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("region", { name: "File diff" }).textContent,
+      ).toContain("+old-save"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Choose checkpoint" }));
+    const options = within(await screen.findByRole("listbox")).getAllByRole(
+      "option",
+    );
+    expect(options.map((option) => option.getAttribute("aria-label"))).toEqual([
+      "Step 4 · Ready for verification",
+    ]);
+  },
+);
+
+it("offers no file picker or jump for a task whose checkpoints have no changes", async () => {
+  setup(
+    {
+      ...oldFile,
+      checkpointId: "empty-save",
+      path: "",
+      files: [],
+      pathCount: 0,
+    },
+    false,
+    true,
+    {
+      newest: [row("task", "empty-save", 9, []), unrelated],
+      older: [row("task", "also-empty", 3, [])],
+    },
+  );
+  expect(
+    await screen.findByText("This task has no checkpoints with file changes."),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Choose checkpoint" }),
+  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Open checkpoint" })).toBeNull();
+  expect(
+    bridge.request.mock.calls.some(([op]) => op === "getRunChangeDiff"),
+  ).toBe(false);
+  fireEvent.click(screen.getByRole("radio", { name: "All changes" }));
+  expect(await screen.findByRole("treeitem", { name: "all.js" })).toBeTruthy();
 });
