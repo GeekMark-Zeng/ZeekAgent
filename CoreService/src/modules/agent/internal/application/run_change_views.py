@@ -27,7 +27,6 @@ from zeekagent.modules.agent.internal.application.delivery_line_stats import (
     enrich_files,
     repair_legacy_file,
 )
-from zeekagent.modules.storage.api.artifact_tables import artifacts
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.change_documents import ChangeDocuments
 from zeekagent.modules.storage.api.change_view_diffs import MAX_INPUT_BYTES, text_preview
@@ -37,7 +36,12 @@ from zeekagent.modules.storage.api.recorded_file_changes import coalesce_files
 from zeekagent.modules.storage.api.resource_scope import require_session
 from zeekagent.modules.storage.api.run_repository import read_run, run_row
 from zeekagent.modules.storage.api.run_tables import runs
-from zeekagent.modules.storage.api.snapshot_file_change import snapshot_file_change
+from zeekagent.modules.storage.api.snapshot_file_change import (
+    fill_snapshot_handles,
+    snapshot_file_change,
+)
+
+type RecordedChanges = tuple[Run, list[dict[str, Any]], int, int, str]
 
 
 class RunChangeViews:
@@ -77,15 +81,14 @@ class RunChangeViews:
                 )
             )
         for identifier in identifiers:
-            _, files, _, _, current = await self.recorded(identifier)
-            if files:
-                self.check_revision(revision, current)
-                return await self.overview(identifier, limit, offset, current)
+            recorded = await self.recorded(identifier)
+            if recorded[1]:
+                return await self._overview_page(recorded, limit, offset, revision)
         if revision is not None:
             self.check_revision(revision, "")
         return None
 
-    async def recorded(self, identifier: str) -> tuple[Run, list[dict[str, Any]], int, int, str]:
+    async def recorded(self, identifier: str) -> RecordedChanges:
         async with self.database.engine.connect() as connection:
             run = await read_run(connection, identifier)
             copy_id = await connection.scalar(
@@ -114,27 +117,7 @@ class RunChangeViews:
                     if isinstance(saved, list):
                         files = [dict(item) for item in saved if isinstance(item, dict)]
                         break
-            snapshots = {
-                item.get(f"{side}_snapshot_id") for item in files for side in ("before", "after")
-            }
-            digests = {item.get(f"{side}_hash") for item in files for side in ("before", "after")}
-            references = await connection.scalars(
-                select(artifacts.c.snapshot_json).where(
-                    artifacts.c.snapshot_json["origin"]["snapshot_id"]
-                    .as_string()
-                    .in_(snapshots - {None}),
-                    artifacts.c.snapshot_json["digest"].as_string().in_(digests - {None}),
-                )
-            )
-            available = {
-                (item["origin"]["snapshot_id"], item["digest"]): item["id"] for item in references
-            }
-            for item in files:
-                for side in ("before", "after"):
-                    if not item.get(f"{side}_artifact_id"):
-                        item[f"{side}_artifact_id"] = available.get(
-                            (item.get(f"{side}_snapshot_id"), item.get(f"{side}_hash"))
-                        )
+            await fill_snapshot_handles(connection, files)
         revision = content_digest(
             {"run": run.id, "files": cast(JsonValue, files), "unknown": unknown, "active": active}
         )
@@ -152,7 +135,12 @@ class RunChangeViews:
     async def overview(
         self, identifier: str, limit: int, offset: int, revision: str | None
     ) -> RunChanges:
-        run, files, unknown, active, current = await self.recorded(identifier)
+        return await self._overview_page(await self.recorded(identifier), limit, offset, revision)
+
+    async def _overview_page(
+        self, recorded: RecordedChanges, limit: int, offset: int, revision: str | None
+    ) -> RunChanges:
+        run, files, unknown, active, current = recorded
         self.check_revision(revision, current)
         page = await enrich_files(self.artifacts, files[offset : offset + limit])
         return RunChanges(

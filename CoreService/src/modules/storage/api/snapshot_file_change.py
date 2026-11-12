@@ -5,14 +5,43 @@ from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.file_snapshots import SnapshotBlob, SnapshotFile
-from zeekagent.modules.storage.api.artifact_tables import artifacts
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.file_snapshots import SnapshotContentStore
 from zeekagent.modules.storage.api.resource_scope import require_session
 from zeekagent.modules.storage.api.working_copy_tables import file_snapshots
+from zeekagent.modules.storage.internal.persistence.artifact_tables import (
+    artifact_snapshot_id,
+    artifacts,
+)
+
+
+async def fill_snapshot_handles(connection: AsyncConnection, files: list[dict[str, Any]]) -> None:
+    missing = []
+    for item in files:
+        for side in ("before", "after"):
+            key = f"{side}_artifact_id"
+            if item.get(key):
+                continue
+            item[key] = None
+            snapshot, digest = item.get(f"{side}_snapshot_id"), item.get(f"{side}_hash")
+            if isinstance(snapshot, str) and isinstance(digest, str):
+                missing.append((item, key, snapshot, digest))
+    if not missing:
+        return
+    stored_digest = artifacts.c.snapshot_json["digest"].as_string()
+    rows = await connection.execute(
+        select(artifact_snapshot_id, stored_digest, artifacts.c.id).where(
+            artifact_snapshot_id.in_({snapshot for _, _, snapshot, _ in missing}),
+            stored_digest.in_({digest for _, _, _, digest in missing}),
+        )
+    )
+    handles = {(snapshot, digest): identifier for snapshot, digest, identifier in rows}
+    for item, key, snapshot, digest in missing:
+        item[key] = handles.get((snapshot, digest))
 
 
 def _snapshot_ref(value: object) -> tuple[str, str] | None:
@@ -34,10 +63,9 @@ async def snapshot_file_change(
     refs = (baseline, verified)
     ids = [identifier for identifier, _ in refs]
     origin = artifacts.c.snapshot_json["origin"]
-    snapshot_id = origin["snapshot_id"].as_string()
     digest = artifacts.c.snapshot_json["digest"].as_string()
-    owned_artifacts = select(snapshot_id, digest, artifacts.c.id).where(
-        snapshot_id.in_(ids),
+    owned_artifacts = select(artifact_snapshot_id, digest, artifacts.c.id).where(
+        artifact_snapshot_id.in_(ids),
         origin["session_id"].as_string() == session_id,
         artifacts.c.snapshot_json["status"].as_string() == "ready",
     )

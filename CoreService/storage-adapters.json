@@ -108,7 +108,6 @@
     "modules/agent/internal/application/run_change_views.py": [
       "sqlalchemy:String,exists,func,or_,select",
       "sqlalchemy:cast",
-      "zeekagent.modules.storage.api.artifact_tables:artifacts",
       "zeekagent.modules.storage.api.conversation_tables:sessions",
       "zeekagent.modules.storage.api.operation_tables:operations",
       "zeekagent.modules.storage.api.run_tables:runs"

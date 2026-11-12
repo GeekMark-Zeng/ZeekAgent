@@ -8,6 +8,7 @@ from pathlib import Path
 
 from sqlalchemy import Column, String, Table, insert
 from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.schema import CreateIndex
 
 from zeekagent.modules.storage.internal.persistence import (
     agent_task_lease_tables as agent_task_lease_tables,
@@ -135,6 +136,9 @@ async def initialize_schema(engine: AsyncEngine) -> None:
             # Existing databases get them once; subsequent starts only inspect index metadata.
             for index in CLEANUP_INDEXES:
                 await connection.run_sync(index.create, checkfirst=True)
+            await connection.execute(
+                CreateIndex(artifact_tables.snapshot_lookup_index, if_not_exists=True)
+            )
             return
         await connection.run_sync(metadata.create_all)
         await connection.exec_driver_sql(
