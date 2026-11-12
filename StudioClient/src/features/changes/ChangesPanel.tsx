@@ -202,6 +202,7 @@ export function ChangesPanel({
     (!!delivery?.messageId ||
       (!!(externalPoint || anchoredRun) &&
         taskId !== text(cachedLatest.run_id)));
+  const showLatest = canReturnLatest ? () => selectSource("agent") : undefined;
   const empty = (title: string, description?: string) => (
     <div className="changes-panel-empty">
       <div className="changes-panel-empty-icon" aria-hidden="true">
@@ -287,17 +288,18 @@ export function ChangesPanel({
               byCheckpoint={byCheckpoint}
               canChoose={!!sessionId}
               changeRange={selectRange}
+              showLatest={showLatest}
             />
           )}
           <div className="change-header-actions">
             {latestTask && !!overview.row.status && (
               <Badge>{t(text(overview.row.status))}</Badge>
             )}
-            {canReturnLatest && (
+            {showLatest && (
               <button
                 className="change-latest-link"
                 type="button"
-                onClick={() => selectSource("agent")}
+                onClick={showLatest}
               >
                 {t("Show latest task")}
               </button>

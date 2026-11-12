@@ -2,7 +2,7 @@ import { useId } from "react";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { text, type RecordValue } from "../../state/records";
-import { Button, Glyph } from "../../ui";
+import { Glyph, IconButton } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { checkpointPathCount, savedId } from "../shared/checkpoint-catalog";
 import {
@@ -16,35 +16,70 @@ export function TaskChangeScope({
   byCheckpoint,
   canChoose,
   changeRange,
+  showLatest,
 }: {
   byCheckpoint: boolean;
   canChoose: boolean;
   changeRange: (byCheckpoint: boolean) => void;
+  showLatest?: () => void;
 }) {
   const t = useTranslation();
+  const { preferences } = usePreferences();
   const group = useId();
+  const selected = byCheckpoint ? "checkpoint" : "all";
+  const ranges = [
+    { value: "all", label: t("All changes"), icon: "files" as const },
+    {
+      value: "checkpoint",
+      label: t("By checkpoint"),
+      icon: "history" as const,
+      disabled: !canChoose,
+    },
+  ];
   return (
-    <div
-      role="radiogroup"
-      aria-label={t("Change range")}
-      className="change-range-options"
-    >
-      {([false, true] as const).map((byPoint) => (
-        <label key={String(byPoint)}>
-          <input
-            type="radio"
-            name={group}
-            checked={byCheckpoint === byPoint}
-            disabled={byPoint && !canChoose}
-            onChange={() => changeRange(byPoint)}
-          />
-          <span>
-            <Glyph name={byPoint ? "history" : "files"} size={14} />
-            {byPoint ? t("By checkpoint") : t("All changes")}
-          </span>
-        </label>
-      ))}
-    </div>
+    <>
+      <div
+        role="radiogroup"
+        aria-label={t("Change range")}
+        className="change-range-options"
+      >
+        {ranges.map((range) => (
+          <label key={range.value}>
+            <input
+              type="radio"
+              name={group}
+              checked={range.value === selected}
+              disabled={range.disabled}
+              onChange={() => changeRange(range.value === "checkpoint")}
+            />
+            <span>
+              <Glyph name={range.icon} size={14} />
+              {range.label}
+            </span>
+          </label>
+        ))}
+      </div>
+      <MenuSelect
+        className="change-range-select"
+        label="Change range"
+        icon="files"
+        value={selected}
+        options={
+          showLatest
+            ? [
+                ...ranges,
+                { value: "latest", label: t("Show latest task"), icon: "skip" },
+              ]
+            : ranges
+        }
+        panelWidth={12 * preferences.uiFontSize}
+        showHeading={false}
+        onChange={(value) => {
+          if (value === "latest") showLatest?.();
+          else changeRange(value === "checkpoint");
+        }}
+      />
+    </>
   );
 }
 
@@ -90,7 +125,7 @@ export function CheckpointChangePicker({
         disabled={!options.length}
         onOpen={onOpenPicker}
         className="checkpoint-select"
-        panelWidth="trigger"
+        panelWidth={15 * preferences.uiFontSize}
         showHeading={false}
         triggerLabel={
           options.some((o) => o.value === selectedId)
@@ -104,14 +139,13 @@ export function CheckpointChangePicker({
           if (row) selectCheckpoint(row);
         }}
       />
-      <Button
+      <IconButton
         icon="dockRight"
-        iconOnly={false}
+        label={t("Open checkpoint")}
+        className="change-open-checkpoint"
         disabled={!openCheckpoint}
         onClick={openCheckpoint}
-      >
-        {t("Open checkpoint")}
-      </Button>
+      />
     </div>
   );
 }

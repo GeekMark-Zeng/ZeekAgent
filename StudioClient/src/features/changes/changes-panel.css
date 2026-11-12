@@ -33,11 +33,15 @@
   color: var(--blue);
 }
 .change-source-panel {
+  container: change-panel / inline-size;
   overflow: hidden;
 }
 .changes-panel-header.task-change-header {
-  flex-wrap: wrap;
   align-items: center;
+}
+.task-change-header .change-range-select {
+  display: var(--change-range-menu, none);
+  flex: none;
 }
 .change-checkpoint-picker,
 .change-header-actions {
@@ -46,8 +50,14 @@
   gap: 6px;
   min-width: 0;
 }
+.change-range-options,
+.change-latest-link,
+.change-header-actions:has(> .change-latest-link:only-child) {
+  display: var(--change-wide-controls, inline-flex);
+}
 .change-range-options {
-  display: inline-flex;
+  flex: none;
+  white-space: nowrap;
   padding: 2px;
   border: 1px solid var(--line-soft);
   border-radius: var(--ui-radius);
@@ -95,15 +105,24 @@
   flex: 1;
   text-align: start;
 }
-.change-checkpoint-picker .button {
-  flex: none;
-  min-height: 29px;
-  padding: 4px 9px;
+.change-checkpoint-picker .change-open-checkpoint {
+  border: 1px solid transparent;
+  background: transparent;
+}
+.change-open-checkpoint:enabled:hover {
+  border-color: var(--faint);
+  background: var(--hover);
+}
+.change-open-checkpoint:enabled:active {
+  border-color: var(--blue);
+  color: var(--blue);
 }
 .menu-select-popover[data-menu-trigger="checkpoint-select"] .menu-glyph:empty {
   display: none;
 }
-.menu-select-popover[data-menu-trigger="checkpoint-select"] .menu-select-option-copy small {
+.menu-select-popover[data-menu-trigger="checkpoint-select"]
+  .menu-select-option-copy
+  small {
   word-break: keep-all;
   text-wrap: pretty;
 }
@@ -112,6 +131,7 @@
 }
 .change-header-actions:has(+ .change-checkpoint-picker) {
   margin-inline-start: 0;
+  flex-shrink: 0;
 }
 .change-header-actions:empty {
   display: none;
@@ -122,6 +142,7 @@
   background: transparent;
   color: var(--muted);
   font-size: calc(12rem / 14);
+  white-space: nowrap;
 }
 .change-latest-link:hover {
   color: var(--blue);
@@ -133,6 +154,30 @@
   gap: 12px;
   padding: 16px;
   border-bottom: 1px solid var(--line-soft);
+}
+@container change-panel (max-width: calc(28rem + 160px)) {
+  .task-change-header:has(.change-latest-link) {
+    --change-wide-controls: none;
+    --change-range-menu: inline-flex;
+  }
+}
+@container change-panel (max-width: max(28rem, 380px)) {
+  .changes-panel-header.task-change-header {
+    --change-wide-controls: none;
+    --change-range-menu: inline-flex;
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  .checkpoint-select > svg:first-child {
+    display: none;
+  }
+}
+@container change-panel (max-width: 20rem) {
+  .task-change-header:has(.change-checkpoint-picker)
+    .change-range-select
+    .menu-select-value {
+    display: none;
+  }
 }
 .changes-panel-heading {
   min-width: 0;

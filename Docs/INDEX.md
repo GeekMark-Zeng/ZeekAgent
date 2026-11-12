@@ -42,7 +42,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-07 | febd0be5b4e4 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-08 | a0d9d03cd924 |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-11-13 | 990d68717cf1 |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-11-13 | 63fe476950ef |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 9d79088f9b7d |
 
 ## implementation/core-service
@@ -89,7 +89,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-12 | 458d23830f8b |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-11-12 | 36d7d01b2117 |
-| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-11-13 | 5ddff5b0bfbd |
+| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-11-13 | fd2c3509aef7 |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-11-08 | dabd79f53288 |
 
 ## overview

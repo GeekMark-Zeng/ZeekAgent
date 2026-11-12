@@ -224,7 +224,10 @@ it("reveals an older timeline entry beyond the first page and returns to its exa
       screen.getByRole("region", { name: "File diff" }).textContent,
     ).toContain("+old-save"),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Open checkpoint" }));
+  const jump = screen.getByRole("button", { name: "Open checkpoint" });
+  expect(jump.textContent).toBe("");
+  expect(jump.getAttribute("data-tooltip")).toBe("Open checkpoint");
+  fireEvent.click(jump);
   const returned = await screen.findByRole("button", { name: /Step 4/ });
   await waitFor(() => expect(returned).toBe(document.activeElement));
   expect(
@@ -275,6 +278,41 @@ it("keeps whole-run changes bound to an older task opened from the timeline", as
   expect(
     bridge.request.mock.calls.some(([op]) => op === "getSessionFileChanges"),
   ).toBe(false);
+});
+
+it("switches ranges in the compact menu and can return from an older task to the latest", async () => {
+  setup({ ...oldFile, runId: "archived" });
+  const range = () => screen.getByRole("button", { name: "Change range" });
+  fireEvent.keyDown(range(), { key: "ArrowDown" });
+  expect(
+    screen.getByRole("option", { name: "By checkpoint", selected: true }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("option", { name: "All changes" }));
+  await screen.findByRole("treeitem", { name: "all.js" });
+  expect(
+    bridge.request.mock.calls.some(
+      ([op, options]) =>
+        op === "getRunChanges" && options.path.run_id === "archived",
+    ),
+  ).toBe(true);
+  fireEvent.click(range());
+  expect(
+    screen.getByRole("option", { name: "All changes", selected: true }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("option", { name: "Show latest task" }));
+  await waitFor(() =>
+    expect(
+      bridge.request.mock.calls.some(
+        ([op, options]) =>
+          op === "getSessionFileChanges" && options.path.session_id === "s",
+      ),
+    ).toBe(true),
+  );
+  fireEvent.click(range());
+  fireEvent.click(screen.getByRole("option", { name: "By checkpoint" }));
+  expect(
+    await screen.findByRole("treeitem", { name: "new.js", selected: true }),
+  ).toBeTruthy();
 });
 
 it.each([true, false])(

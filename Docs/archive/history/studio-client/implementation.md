@@ -5,6 +5,12 @@ reviewed: 2026-11-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-13 窄面板中的检查点工具栏
+
+在约 455 px 宽的真实变更面板中复现了工具栏换行。修复后，同一会话的范围开关、步骤 10 选择器和跳转图标在一行内展示。拖到约 320 px 时，范围开关收进菜单；拖到约 280 px 时，范围只显示图标和下拉箭头。展开检查点菜单仍可阅读完整步骤。实窗核验了悬停边框、「打开检查点」提示、定位恢复时间线，以及从时间线的文件返回步骤 10 的差异。
+
+在独立 Electron 渲染窗口中，用实际变更面板和正式构建的样式检查了 192 种组合，涵盖中英文、12／14／24 px 字号、当前与历史任务，以及各断点两侧的宽度。测试发现英文「查看最近任务」曾与选择器重叠。调整历史任务的收起时机后，所有组合均为单行，控件没有重叠或超出面板。范围菜单可切换整次任务和检查点，也能返回最近任务。跳转图标的点击区域在默认、悬停和按下时均为 29 × 29 px，边框依次为透明、灰色和蓝色。[变更页使用方法](../../../implementation/studio-client/workspace-changes.md)
+
 ## 2026-11-13 变更页的检查点选择器
 
 「最近任务」的范围开关位于左侧，检查点选择器和「打开检查点」按钮靠右。默认字号下选择器宽 210 px，展开的菜单与选择器等宽。用真实 Electron 客户端打开“离线港口任务看板的实现与测试”，菜单列出步骤 11、10、9、8，每项记录了 7 个文件。恢复时间线共 6 条，步骤 7 和 4 的文件数为零，仅在时间线展示。点击「打开检查点」定位步骤 11，再点击 `harbor-ledger/core.js` 可返回该检查点的文件差异。回归测试还覆盖了跨页查找、缺少路径计数的旧记录和整次任务均无文件变更的情况。[变更页使用方法](../../../implementation/studio-client/workspace-changes.md)
