@@ -22,6 +22,7 @@ HyperAgent 尚未实现。本文中的新增类型、接口、调度行为及性
 | 已确定的决定 | 工程含义 |
 |---|---|
 | 原生实现 | 在 Python CoreService、现有存储和 Electron／React 客户端内增加能力 |
+| 独立业务模块 | 新增 `modules/hyperagent/` 承担全局协调，复用 `context`、`memory`、`storage`，不并入工作区执行模块 |
 | 全局协调、工作区执行 | HyperAgent 指挥所有工作区 Agent；每个工作区 Agent 使用现有 `create_zeek_agent` 执行内核 |
 | 协调者没有所属工作区 | HyperAgent 身份为系统级协调者，项目执行身份只能属于承接指令的工作区 Agent |
 | 协调者不具备任务执行工具 | HyperAgent 只能查看概要、派工、传递指令与执行控制，不能读写项目代码、运行命令或操作浏览器 |
@@ -122,6 +123,8 @@ flowchart LR
 | 检查点继续 | [RunContinuationService](../../../CoreService/src/modules/agent/internal/application/run_continuations.py) | 核对 Run、generation、检查点和未知 Operation |
 | 子任务协作 | [TaskExecutor](../../../CoreService/src/modules/agent/internal/runtime/task_executor.py) | 由当前 Agent 按任务需要委派和集成成果 |
 | 目标与历史归属 | [development_routing.py](../../../CoreService/src/modules/agent/internal/application/development_routing.py) | 后续 Turn 使用正确目标与历史上下文 |
+| 上下文基础设施 | [ContextAssembler](../../../CoreService/src/modules/context/internal/runtime/context.py) | 复用来源追踪、窗口与压缩能力，新增不依赖项目 Run 的协调入口 |
+| 长期记忆与检索 | [MemoryReader](../../../CoreService/src/modules/memory/api/read.py)、[MemoryService](../../../CoreService/src/modules/memory/internal/application/memories.py) | 复用检索、修订、索引与恢复，增加用户所有的协调记忆域 |
 | 验收与交付 | [VerificationStage](../../../CoreService/src/modules/agent/internal/runtime/verification_stage.py)、[DeliveryStage](../../../CoreService/src/modules/agent/internal/runtime/delivery_stage.py) | 用真实验收、快照和交付记录判断完成 |
 | 工作区隔离 | [工作区与工具](../../implementation/core-service/workspace-and-tools.md) | 沿用路径范围、候选空间与受控集成 |
 | 桌面网络与视图 | [Electron 宿主](../../implementation/studio-client/electron-host.md)、[传输容量](../../../StudioClient/desktop/transport/capacity.ts) | 通过现有桥和 SSE 显示状态、调用控制接口 |
@@ -155,6 +158,7 @@ HyperAgent 创建任务时继承有效验证策略，后续调整必须由用户
 | 发送指令、调整优先级 | 确切工单与 Agent 身份、指令版本和共享调度容量 |
 | 暂停后续派工、停止或请求恢复 | 原控制接口、停止意图、generation 与检查点 |
 | 读取结构化汇报与结果引用 | 已授权的汇报摘要、证据状态和产物引用 |
+| 检索协调记忆及记录明确的用户偏好 | 用户所有的协调记忆域、来源与有效性；模型不能直接改写权威业务状态 |
 | 汇总进度、请求用户决策 | 与真实工单状态一致，不自行代替用户批准权限 |
 
 文件读取／编辑、Shell、测试运行、浏览器操作、图像验收、产物修改和代码审查工具不注册到 HyperAgent 的模型工具集中。宿主还应在调用入口检查协调身份，拒绝通过通用工具调用、任意脚本、完整执行图或伪造工作区 Run 绕过这项限制。需要调查或复查时，HyperAgent 向相应工作区 Agent 下达明确目标，由后者取得证据并汇报。
@@ -239,15 +243,21 @@ flowchart TB
 
 ### 5.1 模块职责
 
+**HyperAgent 作为新的顶层业务模块 `CoreService/src/modules/hyperagent/` 实现，与 `agent` 并列。** 两者分别管理全局协调和工作区内执行，仍在同一个 Python 服务、构建和数据库中运行。上下文和记忆需要专用策略与访问视图，通用基础设施继续由原模块提供。
+
 | 模块 | 新增职责 | 调用方式 |
 |---|---|---|
 | `service` | 全局 API、全部工作区 Agent 发现、事件订阅与装配 | 通过各模块 `api/` 或调用方窄端口 |
-| `agent` | 总体目标、工作分配、指令、依赖与结果汇总 | 协调模型只得到协调工具，工作区 Agent 使用原执行服务 |
+| 新增 `hyperagent` | 总体目标、工作分配、指令、依赖、协调上下文需求与结果汇总 | 通过窄端口指挥工作区 Agent，使用共享上下文与记忆 API |
+| `agent` | 工作区任务实现、子任务、测试、验收与交付 | 保持原执行内核，经受控适配器接收协调指令 |
+| `context` | 协调输入组装、来源追踪、窗口计算、压缩与原文导航 | 新增协调入口，消费中立数据合同，不反向导入 HyperAgent 业务实现 |
+| `memory` | 协调记忆的检索、提取、修订、失效与可见性 | 扩展已有记忆服务，不另建 HyperAgent 专属检索引擎 |
 | `execution` | 协调身份的工具边界、工单授权、实时撤权与恢复准入 | 协调命令与工作区真实效果分别检查 |
 | `storage` | 新增工单结构、短事务、唯一键、事件处理位置与查询 | 复用原业务数据库与 Job 机制 |
+| `contracts` | 跨模块上下文、记忆访问和协调观测值 | 仅包含中立值类型与协议，不保存业务服务实例 |
 | 客户端 | 任务列表、原因与动作、跳转到原会话和结果视图 | React 通过既有受信桌面桥访问服务 |
 
-现有模块依赖方向保持有效。首版无需新增平台适配器，也无需修改 `capabilities/web` 来实现本地接单。[模块边界](../../../CoreService/module-boundaries.toml)
+当前源码尚无 `hyperagent` 模块，现有依赖规则仍以 [module-boundaries.toml](../../../CoreService/module-boundaries.toml) 为准。实施时为新模块增加显式白名单与边界测试；本文只调整规划，不修改该配置。首版无需新增平台适配器或第二套存储、向量索引和摘要系统。
 
 ### 5.2 协调器如何做决定
 
@@ -263,7 +273,43 @@ flowchart TB
 
 事件游标过期或服务重启时，根据活动工单索引逐项读取权威 Run、Job、问题与 Operation 状态，重建投影。补偿过程不重新执行用户命令，不全量扫描所有会话正文，也不为历史事件逐条调用模型。
 
-## 6. 最小数据模型与执行身份
+### 5.4 依赖方向与受限端口
+
+建议新模块的直接业务依赖为 `context`、`memory`、`storage` 与 `contracts`。`service` 增加对 `hyperagent` 的依赖并集中装配适配器；`agent`、`context`、`memory` 和 `storage` 不反向导入 `hyperagent`。持久领域类型继续放在 `domain/`，共享数据合同放在 `contracts/api/`。
+
+```mermaid
+flowchart TB
+  Service[service 装配与适配器] --> Hyper[hyperagent 全局协调]
+  Service --> Agent[agent 工作区执行]
+  Hyper --> Ports[调用方定义的窄端口]
+  Ports -.由 service 注入实现.-> Agent
+  Ports -.受控准入与模型调用.-> Execution[execution]
+  Hyper --> Context[context 协调输入]
+  Hyper --> Memory[memory 协调记忆]
+  Hyper --> Storage[storage 持久记录]
+  Context --> Memory
+```
+
+虚线表达运行时端口适配，不表示 `hyperagent` 直接导入 `agent`／`execution` 的内部实现。模块依赖检查只能约束代码组织，运行时工具权限仍按第 3.3 节执行。
+
+| 拟定义端口 | 允许能力 | 禁止暴露的对象 |
+|---|---|---|
+| `WorkspaceAgentPort` | Agent 概要、派工、指令、控制、汇报引用 | 完整执行图、任意工具执行器、工作区文件句柄 |
+| `WorkspaceRegistrationPort` | 用户指定路径的受限注册与管理结果 | 任意文件读写或 Shell |
+| `CoordinationModelPort` | 使用共享模型路由和容量进行协调调用 | 项目 Run 配置、普通 Agent 的完整工具集 |
+| `CoordinationAuthorityPort` | 读取当前协调权限、停止意图并核对命令准入 | 可由模型修改的身份或授权对象 |
+
+端口由 `hyperagent/ports.py` 定义或引用中立合同，`service` 的适配器调用各模块公开 API。工作区事件经持久事件接口投影后交给协调器；工作区 Agent 无需直接调用 HyperAgent 私有类。`context` 与 `memory` 消费类型化数据和访问范围，不认识 HyperAgent 的仓储或服务容器。
+
+### 5.5 现有上下文与记忆接口的适配点
+
+现有 `ContextAssembler.for_run()` 从 Run、Turn 和冻结配置组装模型输入，记忆中间件也按 Run configuration 查询作用域。HyperAgent 没有项目 Run，不能为复用这些入口伪造一个空工作区 Run。新增 `context/api/coordination.py`，使用协调 Job、总体目标、输入修订和来源清单作为身份，复用底层窗口、摘要与来源校验逻辑。[现有上下文入口](../../../CoreService/src/modules/context/internal/runtime/context.py) [现有记忆中间件](../../../CoreService/src/modules/context/internal/runtime/memory_context.py)
+
+现有 `MemoryScope` 仅有 `user` 和 `workspace`，`MemoryReader.relevant()` 也以用户及指定工作区为检索范围；这不能表达协调用途与可见性。新增协调记忆访问视图与合同，继续使用现有记忆存储、全文／语义索引和写入恢复机制。`workspace_id=None` 不能被改成“读取全部工作区”的约定。[当前记忆类型](../../../CoreService/src/domain/memories.py) [只读接口](../../../CoreService/src/modules/memory/api/read.py)
+
+现有自动记忆提取从完成的 Run 冻结消息。协调提取改由总体目标的稳定决策或结束事件触发，只冻结 HyperAgent 自身的输入、指令和已授权汇报，不能直接调用旧入口扫描所有工作区会话。[当前提取流程](../../../CoreService/src/modules/memory/internal/application/memory_extraction.py)
+
+## 6. 数据模型、协调上下文与记忆
 
 ### 6.1 首版新增持久对象
 
@@ -279,6 +325,8 @@ flowchart TB
 | `HyperEventCursor` | `consumer_id`, `workspace_id`, `event_cursor`, `version` | 处理结果与推进位置一致，允许补偿与重放 |
 
 建议新增上述八类结构，对应 `zeek_hyper_` 前缀的表。工作区 Agent 目录和结构化汇报先作为原工作区、Session、Run 与验收记录的投影视图，不另造常驻 Agent 进程或重复状态表。正文、截图与文件仍保存于现有存储；HyperAgent 读取允许的摘要与引用，项目原文和图像的任务分析由工作区 Agent 完成。
+
+这八类是协调业务结构，不代表全部存储变更。协调摘要、来源清单和提取记录复用共享上下文／记忆存储，同时扩展协调者、总体目标和协调 epoch 的归属校验。新增记忆 namespace、可见性和来源元数据也须进入显式迁移；不能通过伪造项目 Run 复用现有只允许该 Run 读取的产物。
 
 工单状态页通过引用现有审批、问题和运行错误生成“待处理”视图，不再保存另一份审批答案。工作区完成证明与全局目标完成汇总均使用服务校验后的只读视图。全局设置与工作区策略沿用现有配置继承，不建立外部来源与账号表。
 
@@ -329,6 +377,77 @@ HyperAgent 自身只保留协调输入、方案、指令和汇报引用，不拥
 选择结果保存于既有 HyperTransition 的决策载荷，生效后由工单保存绑定与来源引用，不另增加一套 Agent 注册表。待用户选择时引用现有问题资源；答案和选择状态只有一个权威来源。工作区管理操作则使用原 Operation／Job 的持久记录，不能用普通模型文本代替创建回执。
 
 最终关联链为 `objective_id → workspace_id → work_item_id → session_id → development_id → run_id/generation`。其中 Run 随执行变化，前面的目标归属保持稳定。再次派工只复核绑定有效性，不因候选排名变化就自动切换会话。改派保存原绑定、理由、修订和停止／交接结果，活动执行未结算前不能形成双重所有者。
+
+### 6.6 每次协调请求的上下文
+
+HyperAgent 保持一个全局身份，协调记录按 HyperObjective 分区。每次请求围绕当前需要作出的协调决策组装输入，不维护一个不断累积所有工作区完整会话的总聊天窗口。跨目标协调只读取相关目标的必要概要与明确依赖。
+
+| 信息层 | 内容 | 权威来源与处理方式 |
+|---|---|---|
+| 固定职责 | 系统级身份、允许的协调工具与禁止的项目操作 | 受信配置和运行时合同，每次请求使用有效版本 |
+| 当前要求 | 原始用户目标、后续补充、明确限制和待回答问题 | 当前目标的原始输入及修订，保留精确原文入口 |
+| 当前协调状态 | 分工、依赖、优先级、暂停／停止、审批与待核对效果 | 结构化业务记录，从当前版本生成投影 |
+| 相关 Agent 概要 | 承接目标、实际状态、阻塞、交付和正式验收摘要 | 服务核对后的工作区 Agent 汇报 |
+| 相关协调历史 | 曾下达的指令、选择依据、用户纠正与交接过程 | 当前目标的持久输入和转移记录，携带来源 |
+| 相关长期记忆 | 适用的用户偏好、已确认别名和稳定协调经验 | 经过作用域、用途、可见性与有效性过滤的记忆 |
+
+全局目录用于发现所有工作区和 Agent，但模型每次只装入相关参与者的详细概要，其余使用可分页检索的目录索引。工作区完整聊天、源码、命令原始输出、私有子任务记录和截图不进入协调上下文。需要项目调查或视觉复查时，由工作区 Agent 执行并返回明确汇报。
+
+上下文输入建议使用中立 `CoordinationContextInput` 合同，包含协调身份、`objective_id`、输入修订、`context_epoch`、状态版本、汇报引用、相关历史和记忆访问范围。`hyperagent` 负责选择当前决策需要哪些业务事实，`context` 负责来源校验、消息组装、窗口与压缩，不替协调器决定派工。
+
+每次组装产生来源清单，记录各片段的资源身份、版本、摘要指纹与是否采用。诊断保留这些引用和必要统计，避免长期复制完整模型请求。用户可以查看本次决策依据，开发者也能核对是否用了过期汇报或错误目标的材料。
+
+### 6.7 上下文压缩、精确回查与失效
+
+当前目标、尚未满足的限制、待处理问题、停止与权限版本以及未核对效果必须可从权威记录重新加载。模型摘要不能成为它们的唯一副本。协调对话变长后，已结算阶段可以形成带来源的阶段摘要，原始用户要求、指令和汇报仍保留可核对引用。
+
+摘要绑定目标、输入修订、上下文 epoch 和源记录的版本／指纹；来源变更、撤回、权限收紧或超出当前目标范围时失效。需要精确信息时，通过有作用域的协调历史接口读取原输入、原指令或汇报片段，不开放通用项目文件或产物读取工具。不能将多轮摘要连续改写后丢掉原文链。
+
+模型调用期间可能出现新输入、停止或改派。调用结束后必须复核当前状态与授权版本；过期上下文产生的方案重新组装后处理，不能覆盖新要求。缓存也绑定这些版本，不能仅凭相同查询文本复用。
+
+复用现有模型物理窗口、Token 估算和压缩机制，不新增人为任务 Token 上限或降低输出上限。节省上下文来自相关性选择、去重、状态投影和摘要复用。必要信息仍无法完整纳入时，应分段读取或拆成有因果关系的协调决策，不能静默删除需求、降低验收或把缺少信息当作通过。
+
+### 6.8 权威状态、协调历史和长期记忆
+
+| 类别 | 示例 | 保存与使用规则 |
+|---|---|---|
+| 权威业务状态 | 工单绑定、当前负责人、停止意图、审批、依赖、验收与完成状态 | 由业务事务维护，决策与命令执行时核对最新版本；不能靠模型记忆恢复 |
+| 协调历史 | 为什么选择某个工作区、为何改派、一次协作如何结束 | 保存事件、决定和来源，形成可回查阶段摘要，按目标检索 |
+| 长期协调记忆 | 用户偏好、已确认项目别名、稳定的工作区职责与协调经验 | 由 memory 模块管理提取、检索、来源、替代、失效与删除 |
+
+“Agent 当前空闲”“上次测试通过”“某项权限仍允许”属于实时状态或特定版本事实，不应提取成长期有效的偏好。发生冲突时，当前业务记录和有效用户要求优先；历史与记忆只能提供解释及候选线索，不能修改权限、身份或任务归属。
+
+一次用户选择自动形成当前目标的绑定即可，不应自动推广成永久别名。例如这次选择某个支付项目，不意味着以后所有“支付项目”都指向它。用户明确要求记住该别名时，才记录真实工作区 ID、确认来源与适用范围；展示路径按当前注册信息解析。
+
+### 6.9 用户所有的协调记忆域
+
+协调记忆归当前用户所有，建议在共享记忆服务中增加 `namespace=coordination` 与服务端强制的用途／可见性过滤。其默认可见对象是协调者与用户管理界面；适用的普通用户偏好仍可通过显式检索视图读取。工作区 Agent 默认不获得全局协调记忆，需要交接的信息通过任务合同或授权摘要传递。
+
+这是记忆合同、存储元数据、索引过滤和 API 的待实现扩展，不是给现有记录随意添加一个提示词标签。当前 `user`／`workspace` 语义保持兼容，旧记录采用原用途默认值，不能因为新增协调域就自动提升可见性。工作区相关记忆可以带 `subject_refs` 指向真实工作区，但这不把 HyperAgent 变成该工作区成员。
+
+| 建议元数据 | 用途 |
+|---|---|
+| 用户所有者、namespace、audience／purpose | 服务端确定谁可以为哪种用途读取和修改 |
+| category 与 subject refs | 区分偏好、别名、职责、决定和经验，关联真实目标身份 |
+| source IDs、source versions、source digest | 回查事实来源，防止来源改变后继续使用旧记忆 |
+| 明确陈述／已验证事实／模型推断 | 区分事实强度，模型自报置信度不能替代依据 |
+| revision、status、supersedes、适用条件与复核信息 | 支持纠正、替代、过期和删除传播 |
+
+检索顺序为明确身份与已保存绑定优先，其次词项检索，再按需要使用语义索引寻找候选。授权、用途和可见性过滤在查询范围中生效，返回内容前再校验状态与来源；关键词、向量索引和按 ID 读取都要执行同一限制。不能先把所有工作区记忆交给模型再要求它自行过滤。
+
+HyperAgent 没有所属工作区，`workspace_id=None` 不能表示读取全部项目记忆。需要了解某个项目时，优先读取已授权的结构化汇报；项目调查仍由对应工作区 Agent 完成。记忆中的文字按有来源的资料处理，不能授予新工具、批准操作或变成高优先级系统指令。
+
+### 6.10 记忆写入、纠正、遗忘与恢复
+
+用户明确表达稳定偏好或要求记住信息时，可以直接记录并附原输入引用，无需再次询问同一个已明确意图。模型从汇报中推断的经验先保存为候选，不能直接替代已确认别名、授权规则或确定的路由绑定。当前任务中的临时要求留在目标记录内，不自动推广到用户全局偏好。
+
+协调提取在稳定决策或目标结束时冻结自身输入、指令和已授权汇报，复用现有提取执行、幂等写入及恢复流程。以来源身份、修订和指纹去重，不为每条状态更新调用一次提取模型，也不抽取隐藏推理或整个工作区会话。
+
+用户纠正后，旧记忆标记为被替代，相关缓存与索引失效。工作区改名但身份不变时刷新展示；目录失效、来源撤回或访问权限收紧时停止使用相应事实，不能靠相似目录恢复别名。删除需传播到索引和缓存，并保留必要的抑制记录，避免后台重新提取把已遗忘内容恢复。
+
+重启时先恢复权威工单、绑定、停止意图和未结算操作，再按目标加载必要协调历史与有效记忆。不会为了“恢复记忆”重放项目工具。记忆检索暂不可用时，明确指派且事实完整的协调可继续；需要旧别名才能定位的请求保持待选择。权威状态或关键源记录不可用时，不得由旧摘要猜测执行。
+
+“清理上下文”“遗忘长期偏好”和“停止／删除任务”是不同操作。清理上下文产生新的协调 epoch，重新从业务状态组装；遗忘偏好不能清掉生效的停止意图、审批和恢复记录。长期记录使用共享字节存储与引用保留，避免阶段摘要和提取任务反复复制完整对话。
 
 ## 7. 本地任务的完整执行流程
 
@@ -480,6 +599,9 @@ HyperMandate 记录总体目标可协调的工作区集合、各工单的承接�
 | 创建响应丢失 | 稳定创建请求身份 | 返回原工单，不再创建目标 |
 | 空目录已创建，工作区注册尚未完成 | 宿主管理 Operation、已解析路径与目录身份 | 复核后续办原注册，不重新创建或删除目录 |
 | 用户选择后候选工作区或会话改变 | 候选快照、问题回答与原绑定版本 | 停止相关派工并刷新选择，不能改投相似候选 |
+| 协调模型调用期间收到停止或新要求 | 当前目标修订、epoch 和来源版本 | 丢弃过期方案，重建上下文，不能仅依赖缓存摘要 |
+| 记忆提取或索引更新中断 | 冻结来源、原提取 Job 与共享记忆写入日志 | 按原幂等身份续办，不重复生成事实或恢复已删除记忆 |
+| 历史摘要损坏或记忆检索不可用 | 业务状态、原协调输入与持久指令 | 先恢复权威状态，必要时回查原协调资料，不推测缺失的目标绑定 |
 | 工单已提交，派工未运行 | 同事务保存的 Job 与转移 | 领取原任务 |
 | Run 已创建，映射未保存 | 原首轮幂等结果 | 查询并补齐原映射 |
 | 输入已入库但未投递 | `HyperInput` 状态 | 向当前有效 Run 投递原输入 |
@@ -523,6 +645,7 @@ HyperAgent 的协调调用计入全服务模型容量，不占一个项目执行
 | 交付质量 | 严重缺陷、验收遗漏、证据归属错误与无证据完成次数 |
 | 净执行耗时 | 实际执行区间求并集，人工等待与排队单列 |
 | Token 与工具 | 协调模型单列用量，工作区执行按实现、子任务、验收及修复拆分；协调命令和执行工具分别统计成功率 |
+| 上下文与记忆 | 按输入、状态、汇报、历史、长期记忆统计实际组成；记录摘要命中、来源失效、检索耗时及提取调用 |
 | UI 与服务健康 | 主进程延迟、界面响应、内存、写事务 p95／p99、未结算转移年龄 |
 
 关联链为 `objective → workspace/work_item → input/transition → assignment → run/generation → operation/receipt → completion`。默认诊断保存身份和摘要，不长期记录完整模型请求／响应或凭据。没有新的目标、有效汇报或需调整的依赖时，不产生协调模型调用。
@@ -559,6 +682,14 @@ HyperAgent 的启用、协调模型绑定和全局调度配置属于用户／系
 
 Electron 管理的 CoreService 会随客户端正常退出，因此首版只在服务运行时执行。下次启动从持久任务核对进度，界面应表达这一点。独立常驻服务属于未来部署路线。[现有退出流程](../../../StudioClient/desktop/main/index.ts)
 
+### 12.4 协调上下文与记忆的用户视图
+
+全局 HyperAgent 详情可以解释“本次依据了哪些要求、状态、汇报与记忆”，按来源分组显示版本及原协调记录入口。窗口说明使用与实际组装相同的规则，只读查看不触发模型调用或记忆提取。
+
+用户级设置提供协调记忆列表、来源、适用对象、修订与失效状态，以及纠正、替代和遗忘操作。候选推断与已确认偏好清楚区分，工作区 Agent 的完整对话和私有记忆不在这里聚合展示。任务状态仍显示在任务页，不伪装成可以随意遗忘的偏好。
+
+“清理当前协调上下文”与“遗忘长期记忆”分别说明实际影响；二者都不会恢复已停止任务、撤销审批或删除未结算操作。用户不需要为了修正一个别名而清空整个协调历史。
+
 ## 13. 首版本地 API 与事件合同
 
 以下接口均为原生 CoreService 的拟新增合同。实施时先修改服务类型与 OpenAPI，再生成前端合同和宿主白名单。
@@ -573,6 +704,8 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 | `POST /api/v1/hyperagent/objectives` | `createHyperObjective` | 幂等接受一个全局目标，不创建协调者的项目执行 Run |
 | `GET /api/v1/hyperagent/objectives` | `listHyperObjectives` | 查询全局目标列表 |
 | `GET /api/v1/hyperagent/objectives/{objective_id}` | `getHyperObjective` | 返回分工、依赖、各工作区进度与总体结果 |
+| `GET /api/v1/hyperagent/objectives/{objective_id}/context` | `getHyperObjectiveContext` | 只读返回上下文组成、来源与状态版本，不触发模型或提取 |
+| `POST /api/v1/hyperagent/objectives/{objective_id}/context/clear` | `clearHyperObjectiveContext` | 切换协调 epoch 并从业务状态重建，不清除任务控制事实 |
 | `POST /api/v1/hyperagent/objectives/{objective_id}/inputs` | `submitHyperObjectiveInput` | 接受总体要求，生成有明确接收者的指令 |
 | `POST /api/v1/hyperagent/objectives/{objective_id}/target-resolutions` | `resolveHyperTarget` | 解析工作区与会话，返回确定结果或关联原选择问题；解析本身不派发实际任务 |
 | `POST /api/v1/hyperagent/objectives/{objective_id}/pause` | `pauseHyperObjective` | 暂停该目标的新指挥动作 |
@@ -587,12 +720,20 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 | `POST /api/v1/hyperagent/objectives/{objective_id}/adoptions` | `adoptHyperTask` | 将明确的工作区 Session／Development 纳入总体目标 |
 | `GET /api/v1/workspaces/{workspace_id}/hyperagent-policy` | `getHyperWorkspacePolicy` | 返回被协调工作区的指令接收与执行约束 |
 | `PATCH /api/v1/workspaces/{workspace_id}/hyperagent-policy` | `updateHyperWorkspacePolicy` | 修改该工作区的协调准入策略，不改变全局实例身份 |
+| `GET /api/v1/hyperagent/memories` | `listHyperMemories` | 用户管理视图，只读取该用户的协调记忆域 |
+| `POST /api/v1/hyperagent/memories` | `createHyperMemory` | 保存明确的用户记忆要求，由共享记忆服务校验来源和用途 |
+| `PATCH /api/v1/hyperagent/memories/{memory_id}` | `updateHyperMemory` | 按版本纠正协调记忆，并使旧索引与缓存失效 |
+| `DELETE /api/v1/hyperagent/memories/{memory_id}` | `deleteHyperMemory` | 删除指定协调记忆并保留必要抑制，不影响任务状态 |
 
 原审批、问题回答、文件读取、Diff、检查点、Run 详情和 Operation 查询仍由原客户端及工作区 Agent 按其权限调用。上述面向用户的管理 API 不等于全部注册为 HyperAgent 模型工具；协调模型只获得第 3.3 节的能力白名单。创建工作区工单、调整优先级和建立依赖由内部受控协调命令完成，不提供可让协调者直接运行项目工具的通用入口。
 
 `ensureHyperWorkspace` 的输入限定为 `root_path`、原用户请求引用，以及默认 `false` 的 `create_directory`；宿主核对新建意图与路径范围，不能只相信模型设置的布尔值。它复用目录注册服务并增加管理操作幂等、空目录创建和恢复处理，不接受任意命令、文件内容或项目初始化参数。
 
 `resolveHyperTarget` 的输入绑定原目标与输入修订，输出选择状态、候选摘要、依据及 `resolution_id`，歧义时附原问题 ID。用户通过已有问题回答接口提交选择，服务将答案映射回原选择记录，避免维护另一份独立确认状态。工单创建／纳入与派工都验证选择结果仍然有效。
+
+协调上下文与记忆接口不要求项目 Run。身份由本地用户、协调目标／Job 和用途组成，服务固定允许的 namespace、所有者及 audience，不接受模型或客户端扩大读取范围。记忆修改与清理同样要求幂等身份和相应资源版本，删除后相关缓存与检索结果失效；现有普通记忆接口不能成为绕过协调可见性的旁路。
+
+拟新增 `CoordinationContextInput`、`CoordinationContextManifest`、`CoordinationMemoryQuery` 等中立内部合同，由 `contracts` 或相应模块的公开类型承载。共享模块不接收 HyperAgent 私有服务实例，也不导入其内部仓储。HTTP 路由只是对模块 API 的适配，不能再实现一套记忆写入和索引逻辑。
 
 创建、输入和动作请求携带 `Idempotency-Key`；修改全局配置或工作区策略使用 `If-Match`，暂停／停止／继续使用请求体中的 `expected_version`，分别核对目标资源版本。相同键相同语义返回原结果，相同键不同语义或控制版本冲突返回 409；HTTP `If-Match` 不成立返回 412。输入接收按唯一请求身份分配修订，派生指令各自去重。
 
@@ -611,20 +752,26 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 | 拟修改位置 | 具体工作 | 验收重点 |
 |---|---|---|
 | `CoreService/src/domain/hyperagent.py`，必要时拆分 | 全局目标、工单、依赖、协调身份、指令及汇报类型 | 协调身份没有所属工作区或项目执行 Run |
-| `modules/agent/internal/application/hyperagent/target_resolution.py` | 工作区与会话的两步解析、候选检索、选择依据和绑定有效性 | 明确指代优先，相似度不单独授权接管，歧义不派工 |
-| `modules/agent/api/hyperagent.py` | 对外暴露工单协调窄接口 | service 不访问业务私有实现 |
-| `modules/agent/internal/application/hyperagent/` | 全局分工、指令分发、依赖管理、转移决策与汇总 | 同一因果事件不重复派工，不承担项目实现 |
-| `modules/agent/internal/runtime/hyperagent_coordinator.py`，必要时拆分 | 受限协调模型调用与协调工具装配 | 不复用完整执行图，不装配文件／Shell／浏览器工具 |
+| `modules/hyperagent/api/` | 新模块的全局协调、查询与控制公开接口 | service 只调用公开 API |
+| `modules/hyperagent/ports.py` | 工作区 Agent、目录管理、模型和准入的调用方窄端口 | 不暴露完整执行图、任意工具或项目文件能力 |
+| `modules/hyperagent/internal/application/target_resolution.py` | 工作区与会话的两步解析、候选检索、选择依据和绑定有效性 | 明确指代优先，相似度不单独授权接管，歧义不派工 |
+| `modules/hyperagent/internal/application/` | 分工、指令、依赖、上下文业务输入选择与汇总 | 同一因果事件不重复派工，不复制共享压缩或记忆实现 |
+| `modules/hyperagent/internal/runtime/coordinator.py`，必要时拆分 | 受限协调模型调用与工具装配 | 通过注入端口调用共享模型，不装配项目执行工具 |
+| `modules/context/api/coordination.py` 及内部实现 | 不依赖 Run 的协调上下文、来源清单、压缩和 epoch | 原输入可回查，状态重新加载，旧摘要不能覆盖新事实 |
+| `modules/memory/api/coordination.py` 及内部实现 | 用户所有的协调记忆访问、候选提取和用途过滤 | 复用原检索／写入／恢复，普通 Agent 不获得协调私有记忆 |
+| `domain/memories.py`、记忆目录／索引及摘要归属 | namespace、可见性、来源版本与协调身份支持 | 旧 user／workspace 行为兼容，各检索入口一致过滤 |
+| `modules/contracts/api/` | 中立上下文、访问范围、来源和观测数据合同 | 不反向依赖 HyperAgent 内部类型或业务服务 |
 | `modules/execution/api/hyper_authorization.py` 及内部实现 | 协调身份白名单、父子授权和 epoch 校验 | 伪造 workspace／Run 也不能让协调者执行项目工具 |
 | `modules/storage/internal/persistence/hyperagent/` | 八类新增结构、索引和仓储 | 全局目标、工作区归属、依赖版本和唯一活动执行 |
 | `modules/storage/api/hyperagent.py` | 向业务模块提供受控仓储接口 | 不暴露任意 SQL 或绕过事务边界 |
-| `modules/service/internal/application/hyperagent.py` | 组合 SessionStart、RunInput、RunContinuation 等服务 | 原始输入与运行身份只创建一次 |
+| `modules/service/internal/application/hyperagent.py` 及适配器 | 实现并注入窄端口，组合原 SessionStart、RunInput 与恢复服务 | 业务决策归 hyperagent，适配器不另建调度或验收规则 |
 | `modules/service/internal/application/hyper_workspace_management.py` | 受限目录注册封装、已有工作区复用、空目录创建与管理操作恢复 | 用户路径与意图明确；不提供 Shell 或项目文件操作 |
 | 原 ResourceService 与受控文件能力 | 复用目录解析、真实身份和注册；为宿主增加必要的空目录操作端口 | 目录已存在、并发注册、创建后中断均可核对 |
 | `modules/service/internal/runtime/hyperagent_events.py` | 发现所有工作区 Agent、读取事件、持久游标与补偿 | 单工作区故障不阻断全局协调，不重做效果 |
 | `modules/service/internal/api/hyperagent.py` | 全局目标、工作区 Agent 总览与受控命令 | 全局可见性和具体执行授权分别校验 |
 | `modules/service/bootstrap.py` | 装配唯一系统级协调器及其生命周期 | 不绑定当前工作区，不增加独立模型池 |
-| `domain/jobs.py`、JobService、JobDispatcher | 增加 `hyper_coordinate`、`hyper_dispatch`、`hyper_deliver_input`、`hyper_reconcile` | 协调模型只占共享模型容量，工作区执行沿原 Run 调度 |
+| `domain/jobs.py`、JobService、JobDispatcher | 协调、派工、输入和核对 Job；增加协调来源的记忆提取负载支持 | 复用共享提取执行和恢复，禁止伪造完成 Run 触发旧提取入口 |
+| `module-boundaries.toml` 与模块边界检查 | 登记 hyperagent、直接依赖白名单及禁止反向依赖规则 | agent／context／memory／storage 不导入 hyperagent 内部，无循环依赖 |
 | SessionStartService、RunAdmission、RunInput 和恢复入口 | 传递工单与授权引用，补齐映射核对 | 默认关闭 HyperAgent 时原行为兼容 |
 | 生命周期、保留与删除清单 | 增加工单引用及待办封闭 | 删除与维护可恢复，不扫描会话全文 |
 
@@ -639,6 +786,7 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 | `StudioClient/src/features/hyperagent/` | 全局目标、所有工作区 Agent、分工依赖、指令汇报和控制 |
 | 原问题卡片与工作区候选控件 | 展示完整路径、用途、相关目标和会话状态，提交原选择问题的答案 |
 | 全局导航和用户设置 | 唯一 HyperAgent 入口、系统级协调配置 |
+| 协调详情与用户级记忆管理 | 来源清单、上下文组成、记忆纠正／遗忘及候选状态 |
 | 现有工作区设置 | 被协调方的指令接收策略与执行约束 |
 | 原会话、变更与检查点导航 | 工单跳入原会话及具体成果 |
 | OpenAPI 与 `StudioClient/src/contracts/` | 从服务生成 API、事件、类型和验证器 |
@@ -659,18 +807,20 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 5. 迁移失败通过日志恢复到一致旧版或新版，禁止通过清空历史规避兼容问题。
 6. 回退前停止新派工并结算活动效果，保留原操作回执；数据库回退不等于撤销已发生的文件或工具效果。
 
+协调摘要归属、记忆 namespace／可见性与新来源元数据纳入同一显式兼容评审。旧记忆默认保持原用途与范围，不能全部迁入协调域或自动向工作区 Agent 公开。索引升级可以通过重建完成，但权限过滤必须在重建期间持续生效；摘要、提取 Job、删除抑制与保留引用的恢复也需在副本上验证。
+
 ## 15. 本地闭环的实施顺序
 
 所有阶段都在原生 ZeekAgent 中完成。当前计划的终点是本地能力验收，不以连接任何外部平台为退出条件。
 
 | 阶段 | 工程产出 | 必须通过的验收 |
 |---|---|---|
-| L0：固定边界与合同 | 系统级身份、协调工具白名单、八类数据结构、目录管理与两步选择规则 | HyperAgent 没有所属工作区；明确定位、相似候选与用户选择的边界可验证 |
-| L1：全局目标到工作区派工 | 显式迁移、全局入口、受限工作区注册、目录管理、目标解析与原首轮执行 | 目录与目标可去重，歧义不派工，HyperAgent 自身没有项目 Run |
+| L0：固定边界与合同 | 独立模块及端口、职责白名单、业务结构、目录与目标解析、协调上下文和记忆合同 | 无反向依赖，HyperAgent 无所属工作区，权威状态／历史／记忆界限清楚 |
+| L1：全局目标到工作区派工 | 显式迁移、新模块装配、协调上下文、受限目录管理与目标定位、全局入口和首轮派工 | 目录与目标可去重，歧义不派工，不伪造项目 Run 或导入完整执行图 |
 | L2：指令与控制 | 指令分发、原 RunInput、审批／问题引用、总体和局部暂停／停止／恢复 | 指令只消费一次，父级停止阻止子工单恢复，一个工作区故障不阻塞其他工作区 |
-| L3：交付依赖与汇总 | 工作区间依赖、正式结果投影、后续 Turn、已有会话选择与纳入 | 同目标复用原会话，绑定失效不误投，局部完成不误报总体完成 |
-| L4：恢复与生命周期 | 事件补偿、unknown 处理、旧 generation 拒绝、删除与保留联动 | 故障注入后不丢输入、不重复真实效果，旧任务与检查点兼容 |
-| L5：全局 UI 与混合负载 | 至少三个工作区 Agent 的并行、依赖、优先级和故障场景，原生 UI 与同题对照 | 切换当前工作区不改变全局协调身份，调度公平，协调与执行成本分别可见 |
+| L3：交付依赖与记忆 | 正式汇总、后续 Turn、已有会话纳入、协调记忆域、稳定来源提取与用户纠正 | 同目标复用正确，不将一次选择变成全局别名，记忆不能宣告任务通过 |
+| L4：恢复与生命周期 | 事件补偿、摘要失效、检索降级、提取恢复、unknown 和保留联动 | 重启先恢复权威状态，删除不复活，原任务／记忆／检查点兼容 |
+| L5：全局 UI 与混合负载 | 至少三个工作区 Agent、长协调历史、来源与记忆管理、并发及同题对照 | 各目标上下文隔离，无项目原文泄漏，协调／提取／执行成本分别可见 |
 
 L1 起就提供可操作的本地界面；后续阶段逐步补全状态与原因，避免直到最后才验证用户流程。L3 的已有任务纳入依赖 L2 的控制与版本边界，L5 的同题对照必须使用已完成前述阶段的最终构建。
 
@@ -737,6 +887,7 @@ L1 起就提供可操作的本地界面；后续阶段逐步补全状态与原�
 | 无新输入与运行事件空闲 10 分钟 | 新增协调模型调用为 0 |
 | 多工作区共 20 个可见工单，长会话与大型 Diff 同时打开 | 点击到可见反馈 p95 不超过 200 ms，当前工作区切换不触发全局协调重启 |
 | 重启与事件补偿期间 | 事务中无模型／文件／网络等待，记录锁占用 p95／p99 与基线差异 |
+| 长协调历史、记忆检索与后台提取同时运行 | 状态、历史、检索、压缩与模型耗时分别可见；不扫描全部工作区正文，不在写锁内等待模型或索引网络请求 |
 | 24 小时受控本地事件与故障回放 | 队列可收敛，内存与持久数据增长可解释，没有执行泄漏 |
 
 测试可以使用确定性执行夹具覆盖长时间调度，不需要通过重复付费模型调用制造负载。模型与浏览器真实链路另用代表性任务验证，不能用夹具结果代替真实交付质量。
@@ -757,6 +908,29 @@ L1 起就提供可操作的本地界面；后续阶段逐步补全状态与原�
 另设至少三个工作区的全局协调场景，覆盖依赖交接、独立任务并行、优先级调整、一个工作区失败和总体停止。工作区 Agent 使用相同任务规格和验收标准；HyperAgent 自主下达的指令记录为产品实际流程，测试者不在中途额外提示。检查所有项目操作回执都属于工作区 Agent，协调者只有指令与控制记录。
 
 报告完整流程、分工与依赖正确率、严重缺陷、正式验收闭合率、净执行耗时、等待时间、实际 Token，以及重复 Run／重复效果次数。协调命令成功率与工作区工具成功率分别展示；HyperAgent 的价值体现为全局指挥、可靠归属与持续跟进，具体工作质量仍由工作区 Agent 的真实交付证明。
+
+### 16.4 上下文、记忆与模块边界验收
+
+| 场景 | 必须观察到的结果 |
+|---|---|
+| 新模块依赖检查 | hyperagent 只使用白名单依赖和窄端口；agent／context／memory／storage 没有反向导入其内部实现 |
+| 不存在项目 Run 的协调请求 | 正常组装协调上下文和调用模型，不创建假会话、工作区或执行身份 |
+| 总体目标 A → B → A | A 只恢复自身相关协调材料，B 的私有要求不混入，明确依赖除外 |
+| 长历史压缩后追问早期要求 | 可以回查有来源的原协调输入，不能根据摘要遗漏补造要求 |
+| 模型请求期间用户停止或改派 | 返回方案因版本／epoch 过期不能生效，命令继续读取当前权威状态 |
+| 旧摘要说已完成，当前验收记录受阻 | 保留当前受阻结果，记忆和摘要不能关闭工单 |
+| 无所属工作区的协调记忆查询 | 只读取允许的用户偏好与协调记忆，不等于读取所有项目记忆 |
+| 工作区 Agent 通过 ID、关键词或语义检索猜协调记忆 | 各路径一致拒绝无权内容，不仅隐藏 UI 列表 |
+| 一次用户选择与长期别名 | 当前目标绑定立即有效，未明确要求记住时不产生永久别名 |
+| 模型从汇报推断经验 | 记录候选与来源，不能自动成为授权或确定的目标绑定 |
+| 用户纠正或删除记忆时旧提取 Job 完成 | 旧事实不重新生效，索引与缓存按修订／抑制记录处理 |
+| 工作区改名或目录失效 | 同一身份可刷新显示；失效身份不自动改投名称相似的项目 |
+| 记忆检索不可用 | 明确指派可依权威状态继续，依赖未知别名的请求保持待选择 |
+| 清理上下文或遗忘偏好 | 停止意图、审批、依赖与未知操作仍有效，不重放实际工具 |
+| 原普通 Agent 的 user／workspace 记忆 | 新 namespace 与协调入口默认不改变其作用域、检索和写入恢复行为 |
+| 查看上下文与记忆管理界面 | 显示真实来源和状态，查询不触发额外模型或自动提取 |
+
+实施时使用 [模块边界检查](../../../CoreService/tools/module_boundaries.py)，定向扩展 [上下文回归](../../../CoreService/tests/runtime/test_context.py)、[记忆检索](../../../CoreService/tests/api/test_memory_retrieval.py)、[记忆替代](../../../CoreService/tests/api/test_memory_replacements.py) 与 [记忆端口](../../../CoreService/tests/modules/test_memory_port.py)。协调状态与恢复由新模块的行为测试覆盖，已有共享实现保持一份，不为相同规则叠加重复测试层。
 
 ## 17. 未来路线：本地验收后再扩展
 
