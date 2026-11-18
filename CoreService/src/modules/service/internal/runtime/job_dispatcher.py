@@ -64,7 +64,7 @@ class JobDispatcher:
         self.jobs = jobs
         self.handlers = dict(handlers)
         self.max_workers = max_workers
-        self.wake = asyncio.Event()
+        self.wake = jobs.database.job_queue_changed
         self.stopping = False
         self.loop_task: asyncio.Task[None] | None = None
         self.workers: dict[str, asyncio.Task[None]] = {}

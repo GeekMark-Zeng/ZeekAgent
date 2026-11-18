@@ -6,8 +6,11 @@ import pytest
 
 from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
-from tests.api.test_working_copies import create_session
+from tests.api.test_git_operations import request_git
+from tests.api.test_working_copies import create_session, finish_copy
+from tests.persistence.test_workspace_capture import init_git, native
 from tests.runtime.test_configuration_continuation import verify_configuration_continuation
+from zeekagent.domain.runs import TurnCreate
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 
 
@@ -111,3 +114,43 @@ async def test_rolled_back_copy_readiness_does_not_signal_runnable_work(
     await jobs.finish(lease, "succeeded", result=result)
     assert (await app.state.working_copies.get(copy_id)).status == "ready"
     assert jobs.database.run_queue_changed.is_set()
+
+
+@pytest.mark.parametrize("reservation", ["changeset", "git"])
+async def test_releasing_a_workspace_reservation_notifies_a_waiting_run(
+    app, client, tmp_path, reservation
+):
+    project = tmp_path / "project"
+    project.mkdir()
+    if reservation == "git":
+        init_git(project)
+    created, _ = await create_session(client, project)
+    session = created.json()
+    await finish_copy(app)
+    if reservation == "git":
+        branch = native(project, "symbolic-ref", "--short", "HEAD").decode().strip()
+        reserved = await request_git(
+            client, session["workspace_id"], "commit", head="unborn", branch=branch, message="Draft"
+        )
+    else:
+        copy = await app.state.working_copies.get(session["working_copy_id"])
+        reserved = await client.post(
+            f"/api/v1/working-copies/{copy.id}/changesets",
+            json={},
+            headers={"If-Match": f'"{copy.version}"', "Idempotency-Key": "reserve"},
+        )
+    assert reserved.status_code == 202, reserved.text
+    runs, jobs = app.state.runs, app.state.jobs
+    message = {"content_blocks": [{"type": "text", "text": "Waiting"}]}
+    turn = await runs.create_turn(
+        session["id"], TurnCreate.model_validate({"input": message}), "turn"
+    )
+    assert await runs.claim("worker") is None
+    wake = jobs.database.run_queue_changed
+    wake.clear()
+    async with jobs.database.transaction() as transaction:
+        await jobs.request_cancel(transaction, reserved.json()["job_id"])
+        assert not wake.is_set()
+    assert wake.is_set(), "The reservation was released without notifying the run dispatcher"
+    run = await runs.claim("worker")
+    assert run is not None and run.id == turn.body["run_id"]

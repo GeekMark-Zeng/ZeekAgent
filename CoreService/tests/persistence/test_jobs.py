@@ -43,6 +43,45 @@ async def wait_job(jobs, job_id, status):
             await asyncio.sleep(0.01)
 
 
+async def test_only_committed_jobs_wake_an_idle_dispatcher(jobs, monkeypatch):
+    parked, notified = asyncio.Event(), asyncio.Event()
+    claimed_after_notification = []
+
+    async def discover(lease):
+        claimed_after_notification.append((lease.job.id, notified.is_set()))
+        return ModelDiscoveryJobResult(provider_id="example")
+
+    dispatcher = JobDispatcher(jobs, {"model_discovery": JobHandler(discover)})
+    wait = dispatcher.wake.wait
+
+    async def observe_first_wait():
+        if not parked.is_set():
+            parked.set()
+            await wait()
+            notified.set()
+        else:
+            await wait()
+
+    monkeypatch.setattr(dispatcher.wake, "wait", observe_first_wait)
+    await dispatcher.start()
+    try:
+        await asyncio.wait_for(parked.wait(), 5)
+        with pytest.raises(RuntimeError, match="Roll back"):
+            async with jobs.database.transaction() as transaction:
+                await jobs.enqueue_in_transaction(
+                    transaction, "model_discovery", {}, recovery_policy="restart"
+                )
+                assert not dispatcher.wake.is_set()
+                raise RuntimeError("Roll back")
+        assert not dispatcher.wake.is_set() and not notified.is_set()
+
+        identifier = await enqueue(jobs)
+        await wait_job(jobs, identifier, "succeeded")
+        assert claimed_after_notification == [(identifier, True)]
+    finally:
+        await dispatcher.stop()
+
+
 async def test_cleanup_has_one_background_slot_without_starving_interactive_jobs(jobs):
     started = asyncio.Event()
     release = asyncio.Event()

@@ -75,6 +75,7 @@ async def sync_change_job(transaction: Transaction, job: Job) -> str | None:
         copy.capture_job_id = job.id
     elif copy.capture_job_id == job.id:
         copy.capture_job_id = None
+        transaction.may_unblock_runs = True
     copy.version += 1
     copy.updated_at = utc_now()
     await transaction.update_versioned(

@@ -100,6 +100,8 @@ async def job_event(transaction: Transaction, job: Job) -> None:
             },
         )
     )
+    if job.status == "queued":
+        transaction.has_queued_jobs = True
 
 
 class JobService:

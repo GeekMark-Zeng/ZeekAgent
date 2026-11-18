@@ -67,6 +67,7 @@ async def sync_git_job(transaction: Transaction, job: Job) -> str | None:
         await transaction.connection.execute(
             delete(workspace_job_owners).where(workspace_job_owners.c.job_id == job.id)
         )
+        transaction.may_unblock_runs = True
     if target.working_copy_id:
         raw = await transaction.connection.scalar(
             select(working_copies.c.snapshot_json).where(
@@ -100,6 +101,8 @@ async def sync_git_job(transaction: Transaction, job: Job) -> str | None:
                 )
         selected = job.id if held else None
         if held or copy.capture_job_id == job.id:
+            if not held:
+                transaction.may_unblock_runs = True
             updated = copy.model_copy(
                 update={
                     "version": copy.version + 1,

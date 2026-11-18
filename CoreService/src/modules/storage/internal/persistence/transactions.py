@@ -36,6 +36,7 @@ class Transaction:
         self.connection = connection
         self.has_events = False
         self.may_unblock_runs = False
+        self.has_queued_jobs = False
 
     async def update_versioned(
         self,
@@ -139,6 +140,7 @@ class Database:
         self.changed = asyncio.Event()
         self.events_committed = asyncio.Event()
         self.run_queue_changed = asyncio.Event()
+        self.job_queue_changed = asyncio.Event()
         self._write_lock = asyncio.Lock()
         self.task_scope_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         self._writer_token: object | None = None
@@ -203,6 +205,8 @@ class Database:
             if transaction.may_unblock_runs:
                 # A worker woken before commit could scan the old state and go back to sleep.
                 self.run_queue_changed.set()
+            if transaction.has_queued_jobs:
+                self.job_queue_changed.set()
             if transaction.has_events:
                 self.changed.set()
                 notification = self.events_committed
