@@ -1,0 +1,113 @@
+"""A pending workspace run becomes dispatchable when its copy commits."""
+
+import asyncio
+
+import pytest
+
+from tests.api.test_artifacts import app as app
+from tests.api.test_artifacts import client as client
+from tests.api.test_working_copies import create_session
+from tests.runtime.test_configuration_continuation import verify_configuration_continuation
+from zeekagent.modules.storage.internal.persistence.transactions import Transaction
+
+
+async def test_ready_copy_wakes_a_parked_worker_before_its_next_periodic_scan(
+    tmp_path, monkeypatch
+):
+    staged, publish, notified = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    timestamps = {}
+    clock = asyncio.get_running_loop().time
+
+    def order_publication(app):
+        jobs, runs, wake = app.state.jobs, app.state.runs, app.state.dispatcher.wake
+        admit, finish, wait, claim = runs.create_turn, jobs.finish, wake.wait, runs.claim
+
+        async def admit_turn(*args, **kwargs):
+            turn = await admit(*args, **kwargs)
+            timestamps.setdefault("accepted", clock())
+            return turn
+
+        async def finish_job(lease, status, **kwargs):
+            ready = lease.job.kind == "working_copy" and status == "succeeded"
+            if ready:
+                staged.set()
+                await publish.wait()
+            job = await finish(lease, status, **kwargs)
+            if ready:
+                timestamps["committed"] = clock()
+            return job
+
+        async def wait_for_work():
+            if (
+                staged.is_set()
+                and "accepted" in timestamps
+                and not publish.is_set()
+                and not wake.is_set()
+            ):
+                # Release the real transaction only after a scan found no runnable work.
+                timestamps["parked"] = clock()
+                publish.set()
+                result = await wait()
+                timestamps["woken"] = clock()
+                notified.set()
+                return result
+            return await wait()
+
+        async def claim_run(*args, **kwargs):
+            started = clock()
+            if "committed" in timestamps:
+                timestamps.setdefault("first_scan_after_commit", started)
+            run = await claim(*args, **kwargs)
+            if run is not None and "claimed" not in timestamps:
+                timestamps.update(scan=started, claimed=clock())
+            return run
+
+        monkeypatch.setattr(runs, "create_turn", admit_turn)
+        monkeypatch.setattr(jobs, "finish", finish_job)
+        monkeypatch.setattr(wake, "wait", wait_for_work)
+        monkeypatch.setattr(runs, "claim", claim_run)
+
+    try:
+        await verify_configuration_continuation(
+            tmp_path, True, configure_first_service=order_publication
+        )
+        assert notified.is_set(), "The run was picked up only after the periodic scan"
+    except (TimeoutError, AssertionError) as exc:
+        if "accepted" in timestamps:
+            elapsed = {
+                key: round((t - timestamps["accepted"]) * 1000) for key, t in timestamps.items()
+            }
+            exc.add_note(f"First run handoff in milliseconds after turn acceptance: {elapsed}")
+        raise
+    finally:
+        publish.set()
+
+
+async def test_rolled_back_copy_readiness_does_not_signal_runnable_work(
+    app, client, tmp_path, monkeypatch
+):
+    project = tmp_path / "project"
+    project.mkdir()
+    response, _ = await create_session(client, project)
+    copy_id = response.json()["working_copy_id"]
+    jobs = app.state.jobs
+    lease = await jobs.claim_next({"working_copy"})
+    assert lease is not None
+    result = await app.state.working_copies.execute(lease)
+    append = Transaction.append_event
+
+    async def fail_publication(transaction, draft):
+        if draft.type == "job.status" and draft.payload.get("status") == "succeeded":
+            raise RuntimeError("Cannot publish the completed copy")
+        return await append(transaction, draft)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Transaction, "append_event", fail_publication)
+        with pytest.raises(RuntimeError, match="Cannot publish the completed copy"):
+            await jobs.finish(lease, "succeeded", result=result)
+
+    assert (await app.state.working_copies.get(copy_id)).status == "preparing"
+    assert not jobs.database.run_queue_changed.is_set()
+    await jobs.finish(lease, "succeeded", result=result)
+    assert (await app.state.working_copies.get(copy_id)).status == "ready"
+    assert jobs.database.run_queue_changed.is_set()

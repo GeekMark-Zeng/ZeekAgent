@@ -25,7 +25,7 @@ class RunDispatcher:
         self.driver = driver
         self.max_workers = max_workers
         self.owner = new_id("worker")
-        self.wake = asyncio.Event()
+        self.wake = runs.database.run_queue_changed
         self.stopping = False
         self.loop_task: asyncio.Task[None] | None = None
         self.workers: dict[str, asyncio.Task[None]] = {}

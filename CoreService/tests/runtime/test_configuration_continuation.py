@@ -96,6 +96,10 @@ async def terminal(client, run_id):
 async def test_review_and_queued_runs_keep_models_policy_and_epochs_after_defaults_change(
     tmp_path, restart
 ):
+    await verify_configuration_continuation(tmp_path, restart)
+
+
+async def verify_configuration_continuation(tmp_path, restart, *, configure_first_service=None):
     data = tmp_path / "core"
     data.mkdir()
     configure(data)
@@ -168,6 +172,8 @@ async def test_review_and_queued_runs_keep_models_policy_and_epochs_after_defaul
         ).agent_binding.definition.name == "zeekagent"
 
     async with service(data, probe) as (app, client):
+        if configure_first_service is not None:
+            configure_first_service(app)
         created, _ = await create_session(client, project)
         session = created.json()
         assert (

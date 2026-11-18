@@ -43,5 +43,6 @@ async def sync_copy_job(transaction: Transaction, job: Job) -> str | None:
 
     if copy.status == "ready":
         await confirm_snapshot(transaction, copy.session_id, copy.id, copy.base_snapshot_id, 0)
+        transaction.may_unblock_runs = True
 
     return copy.session_id

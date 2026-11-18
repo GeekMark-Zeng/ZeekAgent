@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-07
+reviewed: 2026-11-19
 ---
 
 # 并发容量与负载验收
@@ -35,6 +35,16 @@ reviewed: 2026-11-07
 `storage/internal/persistence/connections.py` 使用 SQLAlchemy 异步连接池，最多 16 个业务连接、无额外溢出；等待连接最多 15 秒。耗尽返回带 `database_connections` 原因的 `capacity_exceeded`，调用方须保留原请求身份核对／重试，不得重复未知外部效果。
 
 连接归还时 rollback；最终销毁仍使用 `TransactionClosingConnection`，防止异常回溯持有游标时拖住事务。业务写入和原生检查点仍共用原写入门禁。Saver、Store 保持独立连接；没有增加 Uvicorn worker、并发无序写入或更改数据库格式。实现依据为 SQLAlchemy 的[异步 SQLite 连接池](https://docs.sqlalchemy.org/en/20/dialects/sqlite.html#pooling-behavior)及[归还时回滚](https://docs.sqlalchemy.org/en/20/core/pooling.html#reset-on-return)语义。
+
+### 工作副本就绪后的任务领取
+
+新任务可能在工作副本准备好之前进入队列。副本或分叉作业成功时，数据库在同一事务中更新副本状态并确认快照；只有提交成功，才通知本服务的运行调度器立即重新扫描。多个通知可以合并。通知本身不授予执行资格：领取仍检查副本是否就绪、任务状态、工作区占用和执行槽位。回滚不发送就绪通知；服务重启时仍扫描持久队列，原有的一秒轮询保留作兜底。
+
+在 `CoreService/` 下执行以下命令，六个独立进程会同时验证“调度器刚刚查空，副本随后提交”这一时序。回归沿用原审批场景的 8 秒期限，同时要求调度器收到通知，避免偶然靠轮询通过。复现条件、长尾与测量口径见[工作副本就绪到任务领取的六进程复验](../archive/verification/core-service/working-copy-dispatch-2026-11-18.md)。
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q -n 6 --dist each tests/api/test_copy_dispatch.py::test_ready_copy_wakes_a_parked_worker_before_its_next_periodic_scan
+```
 
 ## 可重复验证
 
