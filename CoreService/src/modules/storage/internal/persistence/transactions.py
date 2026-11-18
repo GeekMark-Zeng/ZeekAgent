@@ -36,7 +36,7 @@ class Transaction:
         self.connection = connection
         self.has_events = False
         self.may_unblock_runs = False
-        self.has_queued_jobs = False
+        self.may_unblock_jobs = False
 
     async def update_versioned(
         self,
@@ -205,7 +205,7 @@ class Database:
             if transaction.may_unblock_runs:
                 # A worker woken before commit could scan the old state and go back to sleep.
                 self.run_queue_changed.set()
-            if transaction.has_queued_jobs:
+            if transaction.may_unblock_jobs:
                 self.job_queue_changed.set()
             if transaction.has_events:
                 self.changed.set()

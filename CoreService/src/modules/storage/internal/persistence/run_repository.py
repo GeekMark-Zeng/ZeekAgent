@@ -229,6 +229,9 @@ async def transition(
         "run.finished" if terminal else "run.status",
         {"status": status, "version": updated.version, "reason": reason},
     )
+    if run.status == "queued":
+        # A title job waiting for its main run's first claim may now be eligible.
+        transaction.may_unblock_jobs = True
     return updated
 
 

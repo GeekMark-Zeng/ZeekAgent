@@ -101,7 +101,7 @@ async def job_event(transaction: Transaction, job: Job) -> None:
         )
     )
     if job.status == "queued":
-        transaction.has_queued_jobs = True
+        transaction.may_unblock_jobs = True
 
 
 class JobService:
@@ -303,48 +303,43 @@ class JobService:
             async with self.database.engine.connect() as connection:
                 if await connection.scalar(queued.with_only_columns(jobs.c.id).limit(1)) is None:
                     return None
-        async with self.database.transaction() as transaction:
-            # Private intent/summary calls must not release the first-reply priority.
-            # Only a completed main output stream admits a title into a single model slot.
-            row = (
-                (
-                    await transaction.connection.execute(
-                        queued.where(jobs.c.id.not_in(exclude_ids or set()))
-                        .where(
-                            (jobs.c.kind != "session_title")
-                            | (
-                                func.coalesce(
-                                    jobs.c.payload_json["configuration"]["limits"][
-                                        "concurrent_model_requests"
-                                    ].as_integer(),
-                                    10,
-                                )
-                                > 1
-                            )
-                            | ~select(runs.c.id)
-                            .where(
-                                runs.c.id == jobs.c.run_id,
-                                runs.c.status.in_(["queued", "running", "cancelling"]),
-                            )
-                            .exists()
-                            | select(attempts.c.id)
-                            .join(message_streams, message_streams.c.attempt_id == attempts.c.id)
-                            .join(invocations, invocations.c.id == attempts.c.invocation_id)
-                            .where(
-                                attempts.c.run_id == jobs.c.run_id,
-                                attempts.c.kind == "model",
-                                attempts.c.status == "succeeded",
-                                invocations.c.parent_id.is_(None),
-                            )
-                            .exists()
-                        )
-                        .order_by(jobs.c.ordinal)
-                        .limit(1)
-                    )
-                )
-                .mappings()
-                .one_or_none()
+        if "session_title" in supported:
+            # Spare slots allow overlap after the first claim. With one slot, only
+            # a completed main output stream (not a private intent call) releases priority.
+            limits = jobs.c.payload_json["configuration"]["limits"]
+            single_model_slot = (
+                func.coalesce(limits["concurrent_model_requests"].as_integer(), 10) <= 1
             )
+            first_run_has_priority = (
+                select(runs.c.id)
+                .where(
+                    runs.c.id == jobs.c.run_id,
+                    (runs.c.status == "queued")
+                    | (single_model_slot & runs.c.status.in_(["running", "cancelling"])),
+                )
+                .correlate(jobs)
+                .exists()
+            )
+            main_output_completed = (
+                select(attempts.c.id)
+                .join(message_streams, message_streams.c.attempt_id == attempts.c.id)
+                .join(invocations, invocations.c.id == attempts.c.invocation_id)
+                .where(
+                    attempts.c.run_id == jobs.c.run_id,
+                    attempts.c.kind == "model",
+                    attempts.c.status == "succeeded",
+                    invocations.c.parent_id.is_(None),
+                )
+                .exists()
+            )
+            queued = queued.where(
+                (jobs.c.kind != "session_title") | ~first_run_has_priority | main_output_completed
+            )
+        candidate = (
+            queued.where(jobs.c.id.not_in(exclude_ids or set())).order_by(jobs.c.ordinal).limit(1)
+        )
+        async with self.database.transaction() as transaction:
+            row = (await transaction.connection.execute(candidate)).mappings().one_or_none()
             if row is None:
                 return None
             job = Job.model_validate(row["snapshot_json"])

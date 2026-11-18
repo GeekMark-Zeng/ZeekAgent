@@ -15,6 +15,7 @@ from tests.api.test_run_execution import wait_status
 from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.config import AppSettings
+from zeekagent.domain.session_starts import SessionFromMessage
 from zeekagent.modules.service.bootstrap import create_app
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     messages,
@@ -121,6 +122,26 @@ async def wait_job(client, job_id, states=("succeeded", "failed")):
             if response.json()["status"] in states:
                 return response.json()
             await asyncio.sleep(0.01)
+
+
+async def test_parallel_title_cannot_claim_before_its_first_run_but_can_overlap_it(tmp_path):
+    from tests.runtime.test_configuration_continuation import configure
+
+    configure(tmp_path)
+    app = create_app(AppSettings(data_dir=tmp_path), start_executor=False)
+    async with app.router.lifespan_context(app):
+        created = await app.state.session_starts.create(
+            SessionFromMessage.model_validate(body()), "first-run-priority"
+        )
+        jobs = app.state.jobs
+        assert await jobs.claim_next({"session_title"}) is None
+
+        jobs.database.job_queue_changed.clear()
+        run = await app.state.runs.claim("main-worker")
+        assert run is not None and run.id == created.body["run"]["run_id"]
+        assert jobs.database.job_queue_changed.is_set()
+        title = await jobs.claim_next({"session_title"})
+        assert title is not None and title.job.id == created.body["title_job_id"]
 
 
 async def test_first_message_returns_provisional_title_then_publishes_generated_title(
