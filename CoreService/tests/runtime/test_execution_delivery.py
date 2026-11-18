@@ -6,8 +6,8 @@ import pytest
 
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import decision, document_decision, json_stream
-from tests.runtime.test_verification_graph import document_report, report
+from tests.runtime.test_intent_pipeline import document_decision, json_stream
+from tests.runtime.test_verification_graph import document_report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from tests.runtime.test_workflow_delivery import reply, text_history, transport
 from zeekagent.modules.agent.internal.application.delivery_line_stats import enrich_run
@@ -118,11 +118,11 @@ async def test_final_protocol_reply_is_corrected_without_repeating_a_completed_w
     async def respond(payload):
         nonlocal final_calls, implementation_calls
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(document_decision())
         if schema_name(payload) == "VerificationReport":
             if not any(message["role"] == "tool" for message in payload["messages"]):
                 return tool_stream([("read_file", {"path": "guide.md"})])
-            return json_stream(report(dependencies=["guide.md"]))
+            return json_stream(document_report(dependencies=["guide.md"]))
         if "Produce the final response concisely" in json.dumps(payload["messages"]):
             final_calls += 1
             if final_calls == 1:
@@ -146,6 +146,8 @@ async def test_final_protocol_reply_is_corrected_without_repeating_a_completed_w
     transport(execution, respond)
     run = await start(execution, session)
     assert run.status == "succeeded", run.reason
+    verified = next(phase for phase in run.phases if phase.phase == "verify")
+    assert verified.details["reports"]["review"]["report"]["status"] == "passed"
     assert final_calls == 2
     assert implementation_calls == 2
     assert (tmp_path / "project" / "guide.md").read_text() == "Ready."

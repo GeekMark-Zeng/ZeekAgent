@@ -10,7 +10,7 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import decision, document_decision, json_stream
+from tests.runtime.test_intent_pipeline import document_decision, json_stream
 from tests.runtime.test_verification_delta import trees
 from tests.runtime.test_verification_graph import document_report, report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
@@ -306,7 +306,7 @@ async def test_model_read_projection_keeps_original_tool_history(execution, tmp_
     async def respond(payload):
         nonlocal calls, implemented
         if schema_name(payload) == "IntentDecision":
-            return json_stream(decision())
+            return json_stream(document_decision())
         if schema_name(payload) == "VerificationReport":
             calls += 1
             if calls < 3:
@@ -318,7 +318,7 @@ async def test_model_read_projection_keeps_original_tool_history(execution, tmp_
             assert len(results) == 2
             assert sum(value.get("text") == source for value in results) == 1
             assert "retained_read_tool_call_id" in results[0]
-            return json_stream(report(dependencies=["guide.md"]))
+            return json_stream(document_report(dependencies=["guide.md"]))
         if not implemented:
             implemented = True
             return tool_stream([("write_file", {"path": "guide.md", "content": source})])
@@ -328,6 +328,7 @@ async def test_model_read_projection_keeps_original_tool_history(execution, tmp_
     run = await start(execution, session)
     assert run.status == "succeeded", run.phases
     verify = next(phase for phase in run.phases if phase.phase == "verify")
+    assert verify.details["reports"]["review"]["report"]["status"] == "passed"
     records = await HistoryService(execution[0].database).list_messages(
         session,
         invocation_id=verify.details["reports"]["review"]["invocation_id"],
