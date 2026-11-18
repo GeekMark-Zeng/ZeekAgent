@@ -4,6 +4,7 @@ import asyncio
 import json
 import sqlite3
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event
 
@@ -124,6 +125,51 @@ async def test_backup_retention_preserves_unrelated_user_files(tmp_path: Path):
     assert sum(item.exists() for item in backups) == 5
     assert all(path.exists() for path in backups[1:])
     assert marker.read_text() == "Keep this unrelated file."
+
+
+async def test_rotation_retains_latest_contents_when_the_backup_clock_repeats(
+    tmp_path, monkeypatch
+):
+    from zeekagent.modules.storage.internal.persistence import backups
+
+    clock_tick = datetime(2026, 1, 10, tzinfo=UTC)
+    monkeypatch.setattr(backups, "utc_now", lambda: clock_tick)
+    names = iter(["backup_" + "f" * 32, "backup_" + "0" * 32])
+    monkeypatch.setattr(backups, "new_id", lambda _: next(names))
+    database = tmp_path / "zeek.db"
+    with closing(sqlite3.connect(database)) as source:
+        source.execute("CREATE TABLE history (value INTEGER)")
+        older = await create_backup(database, SCHEMA_REVISION)
+        source.execute("INSERT INTO history VALUES (2)")
+        source.commit()
+        latest = await create_backup(database, SCHEMA_REVISION)
+
+    prune_backups(database, retain=1)
+
+    assert latest.is_dir()
+    with closing(sqlite3.connect((latest / "zeek.db").as_uri() + "?mode=ro", uri=True)) as kept:
+        assert kept.execute("SELECT value FROM history").fetchall() == [(2,)]
+    assert not older.exists()
+
+
+async def test_ambiguous_legacy_backups_survive_until_a_strictly_newer_backup_exists(tmp_path):
+    database = tmp_path / "zeek.db"
+    with closing(sqlite3.connect(database)) as source:
+        source.execute("CREATE TABLE history (value INTEGER)")
+    tied = [await create_backup(database, SCHEMA_REVISION) for _ in range(2)]
+    for backup in tied:
+        path = backup / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["created_at"] = "2020-01-01T12:00:00+00:00"
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    prune_backups(database, retain=1)
+    assert all((backup / "zeek.db").is_file() for backup in tied)
+
+    newest = await create_backup(database, SCHEMA_REVISION)
+    prune_backups(database, retain=1)
+    assert (newest / "zeek.db").is_file()
+    assert not any(backup.exists() for backup in tied)
 
 
 @pytest.mark.parametrize("damage", ["missing", "checksum", "foreign"])

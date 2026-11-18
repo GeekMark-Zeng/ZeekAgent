@@ -8,12 +8,15 @@ import shutil
 import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, closing
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Event
 
 from zeekagent.domain.database_restore import BackupManifest
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.modules.storage.internal.persistence.restore_guard import checked_file
+
+type BackupCandidate = tuple[datetime, Path, str]
 
 
 def _database_sha256(path: Path, stopping: Event | None = None) -> str:
@@ -41,11 +44,17 @@ def _backup(database: Path, schema: str) -> Path:
             closing(sqlite3.connect(backup_database)) as target,
         ):
             source.backup(target)
+        # Offline backups hold the data-directory lock. Resolve repeated clock ticks
+        # from persisted manifests so separate maintenance processes agree on the order.
+        occupied = {stamp for stamp, _, _ in _backup_candidates(database)}
+        created_at = utc_now()
+        while created_at in occupied:
+            created_at += timedelta(microseconds=1)
         (destination / "manifest.json").write_text(
             json.dumps(
                 {
                     "schema_version": "zeek.backup/1",
-                    "created_at": utc_now().isoformat(),
+                    "created_at": created_at.isoformat(),
                     "application_revision": schema,
                     "database_sha256": _database_sha256(backup_database),
                     "data_directory": str(database.parent.resolve()),
@@ -64,14 +73,14 @@ async def create_backup(database: Path, schema: str) -> Path:
     return await asyncio.to_thread(_backup, database, schema)
 
 
-def _backup_candidates(database: Path) -> list[tuple[float, Path, str]]:
+def _backup_candidates(database: Path) -> list[BackupCandidate]:
     directory = database.parent / "backups"
     if not directory.is_dir():
         return []
     origin = database.parent.resolve()
     if directory.resolve() != origin / "backups":
         raise ValueError("The backup directory must not be redirected outside the data directory.")
-    backups: list[tuple[float, Path, str]] = []
+    backups: list[BackupCandidate] = []
     for candidate in directory.iterdir():
         if not re.fullmatch(r"backup_[0-9a-f]{32}", candidate.name):
             continue
@@ -86,18 +95,19 @@ def _backup_candidates(database: Path) -> list[tuple[float, Path, str]]:
             manifest = BackupManifest.model_validate_json(source.read_bytes())
             if Path(manifest.data_directory) == origin:
                 backups.append(
-                    (manifest.created_at.timestamp(), candidate, manifest.database_sha256)
+                    (manifest.created_at.astimezone(UTC), candidate, manifest.database_sha256)
                 )
         except (OSError, ValueError, OverflowError):
             continue
     return backups
 
 
-def _rotate(backups: list[tuple[float, Path, str]], retain: int, stopping: Event | None) -> None:
+def _rotate(backups: list[BackupCandidate], retain: int, stopping: Event | None) -> None:
     if len(backups) <= retain:
         return
     verified = 0
-    for _, candidate, checksum in sorted(backups, reverse=True):
+    cutoff: datetime | None = None
+    for created_at, candidate, checksum in sorted(backups, key=lambda row: row[0], reverse=True):
         if stopping is not None and stopping.is_set():
             return
         try:
@@ -106,6 +116,10 @@ def _rotate(backups: list[tuple[float, Path, str]], retain: int, stopping: Event
                 continue
             if verified < retain:
                 verified += 1
+                cutoff = created_at
+                continue
+            # Random directory names cannot break ties between older-format backups.
+            if created_at == cutoff:
                 continue
             if {entry.name for entry in candidate.iterdir()} != {"manifest.json", "zeek.db"}:
                 continue
