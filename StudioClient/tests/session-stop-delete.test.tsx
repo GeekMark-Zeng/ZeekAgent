@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -76,6 +77,33 @@ function setup(unknown = false) {
     );
   return { context, mutate, reconnect };
 }
+
+it("does not delete a session after receiving a stop result from a previous connection", async () => {
+  const { context, mutate } = setup();
+  let finish!: () => void;
+  mutate.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () =>
+          resolve({
+            status: 200,
+            headers: {},
+            data: { can_delete: true, resources: [] },
+          });
+      }),
+  );
+  await screen.findByText("paused-run");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Stop and delete session" }),
+  );
+  await act(async () => {
+    context.api.clear();
+    finish();
+  });
+  expect(mutate.mock.calls.map(([operation]) => operation)).toEqual([
+    "stopSession",
+  ]);
+});
 
 it("shows paused resumable work before confirmation and stops it before deletion", async () => {
   const { context, mutate } = setup();

@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ClientProvider } from "../src/state/ClientProvider";
+import { SessionNavigation } from "../src/features/conversation/SessionNavigation";
 import { useClient } from "../src/state/client-context";
 import { PreferencesProvider } from "../src/preferences";
 import type { BridgeEvent } from "../src/bridge/protocol";
@@ -78,6 +79,7 @@ function Probe({
       <div aria-label="Current task">
         {`${client.selectedSessionId}:${client.workspaceId}:${client.draftKey}`}
       </div>
+      <div aria-label="Action">{client.dialog?.title}</div>
       <button
         onClick={() => {
           client.selectSession("session");
@@ -86,15 +88,26 @@ function Probe({
       >
         Select task
       </button>
+      <button
+        onClick={() =>
+          client.openAction({ operation: "patchSession", title: "Edit task" })
+        }
+      >
+        Edit task
+      </button>
       <input aria-label="Draft" />
     </>
   );
 }
-function show(onReconnect?: (attempt: Promise<void>) => void) {
+function show(
+  onReconnect?: (attempt: Promise<void>) => void,
+  withNavigation = false,
+) {
   return render(
     <PreferencesProvider>
       <ClientProvider>
         <Probe onReconnect={onReconnect} />
+        {withNavigation && <SessionNavigation workspaces={[]} />}
       </ClientProvider>
     </PreferencesProvider>,
   );
@@ -122,6 +135,76 @@ it("connects quietly without a success notification", async () => {
     ),
   );
   expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("shares one session list request between connection startup and the sidebar", async () => {
+  let release!: () => void;
+  const page = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  bridge.request.mockImplementation(async (operation) => {
+    if (operation === "listSessions") await page;
+    return { status: 200, headers: {}, data: { items: [] } };
+  });
+  show(undefined, true);
+  await waitFor(() =>
+    expect(
+      bridge.request.mock.calls.some(
+        ([operation]) => operation === "listSessions",
+      ),
+    ).toBe(true),
+  );
+  await act(async () => release());
+  await screen.findByText("connected");
+  await screen.findByText("Your sessions will appear here.");
+  expect(
+    bridge.request.mock.calls.filter(
+      ([operation]) => operation === "listSessions",
+    ),
+  ).toHaveLength(1);
+});
+
+it.each([
+  ["managed", "C:/studio/another-profile"],
+  ["external", null],
+])(
+  "clears the selected task and draft identity for another %s service at the same address",
+  async (mode, data_dir) => {
+    show();
+    await screen.findByText("connected");
+    fireEvent.click(screen.getByRole("button", { name: "Select task" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit task" }));
+    const previous = screen
+      .getByLabelText("Current task")
+      .textContent!.split(":")[2];
+    bridge.configureConnection.mockResolvedValueOnce({
+      mode,
+      data_dir,
+      endpoint: "http://127.0.0.1:8765/",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    await waitFor(() => expect(bridge.subscribe).toHaveBeenCalledTimes(2));
+    expect(screen.getByLabelText("Current task").textContent).toMatch(/^::.+/);
+    expect(screen.getByLabelText("Current task").textContent).not.toBe(
+      `::${previous}`,
+    );
+    expect(screen.getByLabelText("Action").textContent).toBe("");
+  },
+);
+
+it("keeps the selected task for the same managed data directory on a new port", async () => {
+  show();
+  await screen.findByText("connected");
+  fireEvent.click(screen.getByRole("button", { name: "Select task" }));
+  const task = screen.getByLabelText("Current task").textContent;
+  bridge.configureConnection.mockResolvedValueOnce({
+    mode: "managed",
+    endpoint: "http://127.0.0.1:9800/",
+    data_dir: "C:/studio/core-dev",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+  await waitFor(() => expect(bridge.subscribe).toHaveBeenCalledTimes(2));
+  expect(screen.getByLabelText("Current task").textContent).toBe(task);
 });
 
 it("keeps the new service connected when the old health request fails late", async () => {

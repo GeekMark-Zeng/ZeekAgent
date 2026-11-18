@@ -168,7 +168,7 @@ describe("CoreService resource cache", () => {
       },
     ]);
   });
-  it("does not let a late response restore data from the previous connection", async () => {
+  it("does not return or cache a resource read from a previous connection", async () => {
     let complete!: (value: unknown) => void;
     transport.request.mockReturnValue(
       new Promise((resolve) => {
@@ -179,7 +179,7 @@ describe("CoreService resource cache", () => {
     const pending = api.read("listSessions");
     api.clear();
     complete(response({ items: [{ id: "old-service" }] }));
-    await pending;
+    await expect(pending).rejects.toThrow(/connection changed/i);
     expect(api.snapshot(api.key("listSessions"))).toEqual({
       loading: false,
       loaded: false,

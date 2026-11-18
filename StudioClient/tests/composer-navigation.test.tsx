@@ -135,6 +135,42 @@ async function open(input: HTMLTextAreaElement) {
   return screen.findByRole("option", { name: /quality/ });
 }
 
+it("restores a session draft only for the managed data directory it belongs to", () => {
+  const session = { id: crypto.randomUUID(), version: 1 };
+  function mount(data_dir: string, endpoint: string) {
+    const context = clientContext({
+      connected: false,
+      endpoint,
+      serviceConnection: {
+        mode: "managed",
+        data_dir,
+        endpoint,
+        log_path: null,
+      },
+    });
+    return render(
+      <PreferencesProvider>
+        <ClientTestContext value={context}>
+          <Composer session={session} run={{}} onRun={vi.fn()} />
+        </ClientTestContext>
+      </PreferencesProvider>,
+    );
+  }
+  const address = "http://127.0.0.1:8765/";
+  let view = mount("C:/studio/first", address);
+  fireEvent.change(screen.getByRole("textbox"), {
+    target: { value: "Unsent note" },
+  });
+  view.unmount();
+  view = mount("C:/studio/second", address);
+  expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("");
+  view.unmount();
+  mount("C:/studio/first", "http://127.0.0.1:9800/");
+  expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(
+    "Unsent note",
+  );
+});
+
 it("groups commands and workspace skills, including later pages before a session exists", async () => {
   const { input } = setup({ draft: true });
   await open(input);

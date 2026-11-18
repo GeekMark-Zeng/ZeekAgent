@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useClient } from "../../state/client-context";
+import { captureConnection, serviceScope } from "../../state/service-scope";
 import { useQuery } from "../../state/queries";
 import { nameOf, record, text, versionHeaders } from "../../state/records";
 import { ServiceError } from "../../bridge/protocol";
@@ -22,9 +23,10 @@ function SessionReference({
   disabled: boolean;
   onBusy: (value: boolean) => void;
 }) {
-  const { api, connected, endpoint } = useClient();
-  const currentConnection = useRef({ api, connected, endpoint });
-  currentConnection.current = { api, connected, endpoint };
+  const client = useClient();
+  const { api, connected } = client;
+  const currentConnection = useRef(client);
+  currentConnection.current = client;
   const session = useQuery("getSession", { path: { session_id: id } });
   const [error, setError] = useState("");
   const pending = useRef(false);
@@ -33,16 +35,15 @@ function SessionReference({
     pending.current = true;
     onBusy(true);
     setError("");
+    const ownsConnection = captureConnection(client);
+    const canContinue = () =>
+      currentConnection.current.connected &&
+      ownsConnection(currentConnection.current);
     try {
       const current = record(
         await api.read("getSession", { path: { session_id: id } }, true),
       );
-      if (
-        currentConnection.current.api !== api ||
-        currentConnection.current.endpoint !== endpoint ||
-        !currentConnection.current.connected
-      )
-        return;
+      if (!canContinue()) return;
       const selected = decodeURIComponent(
         text(current.model_ref).split("/")[0],
       );
@@ -55,15 +56,11 @@ function SessionReference({
         headers: versionHeaders(current),
         body: { model_ref: null },
       });
-      if (
-        currentConnection.current.api !== api ||
-        currentConnection.current.endpoint !== endpoint ||
-        !currentConnection.current.connected
-      )
-        return;
+      if (!canContinue()) return;
       onCleared();
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
+      if (canContinue())
+        setError(error instanceof Error ? error.message : String(error));
     } finally {
       pending.current = false;
       onBusy(false);
@@ -120,13 +117,15 @@ function referenceDescription(value: string): [string, string] {
 }
 
 export function ProviderDeleteDialog() {
-  const { api, dialog, connected, endpoint, closeDialog } = useClient();
+  const client = useClient();
+  const { api, dialog, connected, endpoint, closeDialog } = client;
+  const scope = serviceScope(client);
   const id = text(dialog?.options?.path?.provider_id);
-  const [origin] = useState(endpoint);
+  const [origin] = useState(scope);
   const query = useQuery(
     "getProvider",
     { path: { provider_id: id } },
-    !!id && endpoint === origin,
+    !!id && scope === origin,
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -138,12 +137,12 @@ export function ProviderDeleteDialog() {
     return () => {
       generation.current++;
     };
-  }, [api, endpoint, connected]);
+  }, [api, endpoint, scope, connected]);
   const panel = useRef<HTMLElement>(null);
   useModalFocus(panel, () => {
     if (!pending.current && !busy) closeDialog();
   });
-  const blocked = busy || !connected || endpoint !== origin;
+  const blocked = busy || !connected || scope !== origin;
   const remove = async () => {
     if (blocked || pending.current || !query.row.id) return;
     pending.current = true;

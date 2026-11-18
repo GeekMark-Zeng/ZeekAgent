@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -99,6 +100,24 @@ it("shows archived conversations across workspaces in settings without deleted r
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   expect(screen.queryByText("Session cleanup")).toBeNull();
   expect(screen.getByRole("button", { name: "Load more" })).toBeTruthy();
+});
+
+it("does not restore a session from a version read on a previous connection", async () => {
+  const { context, mutate } = setup();
+  let finish!: () => void;
+  vi.mocked(request).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () =>
+          resolve({ status: 200, headers: { etag: '"7"' }, data: archived });
+      }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Restore session" }));
+  await act(async () => {
+    context.api.clear();
+    finish();
+  });
+  expect(mutate).not.toHaveBeenCalled();
 });
 
 it("restores a session with its fresh version and retains the remaining pagination cursor", async () => {

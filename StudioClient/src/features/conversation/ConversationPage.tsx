@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useQuery, useCurrentSession } from "../../state/queries";
 import { useClient } from "../../state/client-context";
+import { serviceScope } from "../../state/service-scope";
 import { useRunStream } from "../../state/use-run-stream";
 import { useSessionTitleJob } from "../../state/use-session-title-job";
 import { record, text, number, type RecordValue } from "../../state/records";
@@ -59,14 +60,16 @@ export function ConversationPage({
   draftKey?: string;
 }) {
   const session = useCurrentSession();
-  const {
-    selectedSessionId,
-    selectSession,
-    workspaceId,
-    selectWorkspace,
-    endpoint,
-  } = useClient();
-  const [promoted, setPromoted] = useState<{ id: string; key: string }>();
+  const client = useClient();
+  const scope = serviceScope(client);
+  const { selectedSessionId, selectSession, workspaceId, selectWorkspace } =
+    client;
+  const [promotion, setPromoted] = useState<{
+    scope: string;
+    id: string;
+    key: string;
+  }>();
+  const promoted = promotion?.scope === scope ? promotion : undefined;
   const [workspaceDraft, setWorkspaceDraft] = useState<{
     workspaceId: string;
     key: string;
@@ -76,7 +79,7 @@ export function ConversationPage({
   useSessionTitleJob(selectedSessionId, true);
   // Preserve the composer while a draft becomes a session, but never reuse
   // that session's component state when returning to an empty conversation.
-  const draftScope = `${endpoint}:${draftKey}:${promoted?.id || ""}`;
+  const draftScope = `${scope}:${draftKey}:${promoted?.id || ""}`;
   // Leaving an explicitly bound draft must not recreate its original key.
   const workspaceRevision =
     workspaceDraft?.scope === draftScope ? workspaceDraft.revision : 0;
@@ -84,11 +87,11 @@ export function ConversationPage({
     workspaceDraft?.scope === draftScope &&
     workspaceDraft.workspaceId === workspaceId
       ? workspaceDraft.key
-      : `draft:${endpoint}:${workspaceId}:${draftKey}:${promoted?.id || ""}:${workspaceRevision}`;
+      : `draft:${scope}:${workspaceId}:${draftKey}:${promoted?.id || ""}:${workspaceRevision}`;
   const viewKey = selectedSessionId
     ? promoted?.id === selectedSessionId
       ? promoted.key
-      : `session:${endpoint}:${selectedSessionId}`
+      : `session:${scope}:${selectedSessionId}`
     : blankKey;
   if (selectedSessionId && resourceUnavailable(session.error))
     return (
@@ -121,7 +124,7 @@ export function ConversationPage({
         selectWorkspace(id);
       }}
       onSessionCreated={(created) => {
-        setPromoted({ id: text(created.id), key: viewKey });
+        setPromoted({ scope, id: text(created.id), key: viewKey });
         selectSession(text(created.id));
       }}
     />

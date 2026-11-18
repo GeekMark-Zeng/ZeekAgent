@@ -16,7 +16,7 @@ import { WorkspaceSessionGroup } from "./WorkspaceSessionGroup";
 import { SessionActivityIndicator } from "./SessionActivityIndicator";
 import { useSessionWorkspaces } from "./use-session-workspaces";
 import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
-import { workspacePreferenceScope } from "../workspaces/workspace-preference-scope";
+import { captureConnection, serviceScope } from "../../state/service-scope";
 
 export function SessionNavigation({
   workspaces,
@@ -28,7 +28,7 @@ export function SessionNavigation({
   workspaceFilter?: string;
 }) {
   const client = useClient();
-  const scope = workspacePreferenceScope(client);
+  const scope = serviceScope(client);
   const { api, selectedSessionId, page, connected } = client;
   const current = useRef(client);
   current.current = client;
@@ -40,8 +40,9 @@ export function SessionNavigation({
   const projects = useSessionWorkspaces(sessions.rows, workspaces);
   // Workspace archives affect presentation without rewriting each session's archive flag.
   useEffect(() => {
-    if (connected) void api.read("listSessions", options, true).catch(() => {});
-  }, [api, connected, archived]);
+    if (connected && !api.snapshot(api.key("listSessions", options)).loading)
+      void api.read("listSessions", options, true).catch(() => {});
+  }, [api, connected, archived, workspaceFilter]);
   const rows = sessions.rows.filter((row) => {
     const workspace = projects.get(text(row.workspace_id));
     return (
@@ -73,19 +74,19 @@ export function SessionNavigation({
     const id = text(row.id);
     if (busy.includes(id)) return;
     setBusy((ids) => [...ids, id]);
-    const endpoint = client.endpoint;
+    const ownsConnection = captureConnection(client);
     const path = { session_id: id };
     const nextArchived = !row.archived;
     try {
       const fresh = await request("getSession", { path });
-      if (current.current.endpoint !== endpoint || !current.current.connected)
+      if (!ownsConnection(current.current) || !current.current.connected)
         return;
       const response = await api.mutate("patchSession", {
         path,
         headers: versionHeaders(record(fresh.data), fresh.headers.etag),
         body: { archived: nextArchived },
       });
-      if (current.current.endpoint !== endpoint) return;
+      if (!ownsConnection(current.current)) return;
       api.set("getSession", { path }, response.data);
       // Keep both categories in one snapshot and retain its pagination cursor.
       const cached = record(
@@ -102,7 +103,7 @@ export function SessionNavigation({
         current.current.selectSession("");
       client.notice(nextArchived ? "Session archived." : "Session restored.");
     } catch (error) {
-      if (current.current.endpoint === endpoint)
+      if (ownsConnection(current.current))
         client.notice(error instanceof Error ? error.message : String(error));
     } finally {
       setBusy((ids) => ids.filter((item) => item !== id));

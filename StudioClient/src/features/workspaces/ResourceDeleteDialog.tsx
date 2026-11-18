@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RequestOptions } from "../../bridge/channel-client";
 import { ServiceError } from "../../bridge/protocol";
 import { useClient } from "../../state/client-context";
+import { captureConnection, serviceScope } from "../../state/service-scope";
 import {
   record,
   records,
@@ -37,7 +38,8 @@ export function ResourceDeleteDialog() {
   const [stopping, setStopping] = useState(false);
   const stopAttempt = useRef<RequestOptions | undefined>(undefined);
   const attempt = useRef<RequestOptions | undefined>(undefined);
-  const requestScope = useRef({ endpoint: client.endpoint, operation, id });
+  const scope = serviceScope(client);
+  const requestScope = useRef({ scope, operation, id });
   const panel = useRef<HTMLElement>(null);
   const alive = useRef(true);
   const generation = useRef(0);
@@ -54,13 +56,13 @@ export function ResourceDeleteDialog() {
   useEffect(() => {
     const stamp = ++generation.current;
     if (
-      requestScope.current.endpoint !== client.endpoint ||
+      requestScope.current.scope !== scope ||
       requestScope.current.operation !== operation ||
       requestScope.current.id !== id
     ) {
       attempt.current = undefined;
       stopAttempt.current = undefined;
-      requestScope.current = { endpoint: client.endpoint, operation, id };
+      requestScope.current = { scope, operation, id };
     }
     setReady(false);
     setIdle(false);
@@ -111,6 +113,7 @@ export function ResourceDeleteDialog() {
   }, [
     client.api,
     client.endpoint,
+    scope,
     client.connected,
     id,
     workspace,
@@ -122,7 +125,11 @@ export function ResourceDeleteDialog() {
     if (busy || !ready || !client.connected) return;
     setBusy(true);
     setError(null);
-    const endpoint = client.endpoint;
+    const ownsConnection = captureConnection(client);
+    const canContinue = () =>
+      alive.current &&
+      current.current.connected &&
+      ownsConnection(current.current);
     const active = record(
       client.api.snapshot(
         client.api.key("getSession", {
@@ -169,9 +176,9 @@ export function ResourceDeleteDialog() {
           id,
           stopAttempt.current,
           setActivity,
-          () => alive.current && current.current.endpoint === endpoint,
+          canContinue,
         );
-        if (!alive.current || current.current.endpoint !== endpoint) return;
+        if (!canContinue()) return;
         const latest = record(
           await client.api.read(
             "getSession",
@@ -179,7 +186,7 @@ export function ResourceDeleteDialog() {
             true,
           ),
         );
-        if (!alive.current || current.current.endpoint !== endpoint) return;
+        if (!canContinue()) return;
         setTarget(latest);
         attempt.current = {
           path: { session_id: id },
@@ -194,10 +201,10 @@ export function ResourceDeleteDialog() {
         requestId: crypto.randomUUID(),
       };
       const result = await client.api.mutate(operation, attempt.current);
-      if (!alive.current || current.current.endpoint !== endpoint) return;
+      if (!canContinue()) return;
       finish(record(result.data));
     } catch (error) {
-      if (!alive.current || current.current.endpoint !== endpoint) return;
+      if (!canContinue()) return;
       setError(error instanceof Error ? error : new Error(String(error)));
       if (error instanceof SessionStopBlocked) {
         stopAttempt.current = undefined;
@@ -206,8 +213,8 @@ export function ResourceDeleteDialog() {
             .read("getSession", { path: { session_id: id } }, true)
             .catch(() => target),
         );
-        if (alive.current && current.current.endpoint === endpoint)
-          setTarget(latest);
+        if (!canContinue()) return;
+        setTarget(latest);
       }
       if (error instanceof ServiceError) {
         const details = record(record(error.detail.details).service);

@@ -50,7 +50,13 @@ export class CoreApi {
     const epoch = this.epoch;
     // Status events have no job kind. Resolve it before exposing background work.
     if (!this.jobs.knowsKind(id)) {
-      const job = await this.read("getJob", { path: { job_id: id } });
+      let job: unknown;
+      try {
+        job = await this.read("getJob", { path: { job_id: id } });
+      } catch (error) {
+        if (epoch !== this.epoch) return;
+        throw error;
+      }
       if (epoch !== this.epoch) return;
       this.jobs.observe(job);
     }
@@ -62,6 +68,9 @@ export class CoreApi {
   private revisions = new Map<string, number>();
   private dirty = new Set<string>();
   private epoch = 0;
+  get connectionGeneration() {
+    return this.epoch;
+  }
   private inventoryRevision = 0;
   private sessionStarts = new Map<string, RecordValue>();
   sessionStart = (id: string) => this.sessionStarts.get(id);
@@ -96,8 +105,11 @@ export class CoreApi {
       this.listeners.delete(listener);
     };
   };
-  key = (operation: OperationId, options: RequestOptions = {}) =>
-    `${operation}:${stableKey(options)}`;
+  // The bridge sends omitted parameter maps as empty objects.
+  key = (
+    operation: OperationId,
+    { path = {}, query = {}, headers = {}, ...options }: RequestOptions = {},
+  ) => `${operation}:${stableKey([path, query, headers, options])}`;
   snapshot = (key: string) => this.cache.get(key) || empty;
   watch(operation: OperationId, options: RequestOptions = {}) {
     const key = this.key(operation, options);
@@ -169,9 +181,14 @@ export class CoreApi {
       if (force) this.dirty.add(key);
       return this.pending.get(key)!;
     }
+    const epoch = this.epoch;
     const revision = this.revisions.get(key) || 0;
     const promise: Promise<unknown> = request(operation, options)
       .then((response) => {
+        if (epoch !== this.epoch)
+          throw new Error(
+            "The service connection changed while reading this resource.",
+          );
         if (this.pending.get(key) !== promise) return response.data;
         this.jobs.observe(response.data);
         if (revision === (this.revisions.get(key) || 0)) {

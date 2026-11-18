@@ -12,6 +12,7 @@ import {
   subscribe,
 } from "../bridge/channel-client";
 import { CoreApi } from "./api";
+import { serviceScope } from "./service-scope";
 import { EventRefresh } from "./event-refresh";
 import { Context, type Page, type ActionDialog } from "./client-context";
 import { ToastRegion } from "../features/notifications/ToastRegion";
@@ -46,7 +47,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("studio:menu-error", failed);
   }, [notice]);
   const activeConnection = useRef<AbortController | null>(null);
-  const activeEndpoint = useRef("");
+  const activeScope = useRef("");
   const connectionNotified = useRef(false);
   const connect = useCallback(
     async function connectService(endpoint?: string, mode?: ConnectionMode) {
@@ -67,26 +68,25 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         const configured = await configureConnection(endpoint, mode);
         if (signal.aborted) return;
         setServiceConnection(configured);
-        if (
-          activeEndpoint.current &&
-          activeEndpoint.current !== configured.endpoint
-        ) {
+        const scope = serviceScope({
+          endpoint: configured.endpoint,
+          serviceConnection: configured,
+        });
+        if (activeScope.current && activeScope.current !== scope) {
+          api.sessionActivity.view("");
           selectSession("");
           selectWorkspace("");
+          setDraftKey(crypto.randomUUID());
           openAction(null);
         }
-        activeEndpoint.current = configured.endpoint;
+        activeScope.current = scope;
         setEndpoint(configured.endpoint);
         api.jobs.useConnection(
           configured.mode === "managed"
             ? `studio:managed:${configured.data_dir}`
             : configured.endpoint,
         );
-        api.sessionActivity.useConnection(
-          configured.mode === "managed"
-            ? `managed:${configured.data_dir}`
-            : configured.endpoint,
-        );
+        api.sessionActivity.useConnection(scope);
         await api.read("getHealth");
         if (signal.aborted) return;
         await new Promise<void>((resolve, reject) => {

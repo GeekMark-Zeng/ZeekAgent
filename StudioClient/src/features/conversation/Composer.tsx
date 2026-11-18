@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useClient } from "../../state/client-context";
+import { serviceScope } from "../../state/service-scope";
 import { useQuery } from "../../state/queries";
 import {
   record,
@@ -65,10 +66,11 @@ export function Composer({
   toolbarTarget?: HTMLElement | null;
   status?: ReactNode;
 }) {
-  const { api, notice, openAction, endpoint, connected, navigate } =
-    useClient();
+  const client = useClient();
+  const { api, notice, openAction, connected, navigate } = client;
+  const scope = serviceScope(client);
   const sessionId = text(providedSession.id);
-  const storageKey = `${endpoint}:${sessionId || draftKey}`;
+  const storageKey = `${scope}:${sessionId || draftKey}`;
   const session =
     (!sessionId && creations.get(storageKey)?.settings) || providedSession;
   const goal = useGoalControl(session, run, storageKey);
@@ -101,7 +103,7 @@ export function Composer({
     return () => {
       alive.current = false;
     };
-  }, [endpoint]);
+  }, [scope]);
   const [updatingSettings, setUpdatingSettings] = useState(false);
   const [draft, setDraftValue] = useState(() => drafts.get(storageKey) || "");
   const [selectedSkills, setSelectedSkills] = useState(
@@ -339,7 +341,7 @@ export function Composer({
                 : {}),
             },
           };
-      const identity = `${endpoint}:${operation}:${stableKey(
+      const identity = `${scope}:${operation}:${stableKey(
         steering ? { path: options.path, body: options.body } : options,
       )}`;
       let response;

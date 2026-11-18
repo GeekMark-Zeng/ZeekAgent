@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useClient } from "../../state/client-context";
+import { captureConnection } from "../../state/service-scope";
 import {
   record,
   text,
@@ -40,20 +41,19 @@ export function WorkspaceActions({
     setPending(true);
     onPendingChange?.(true);
     onError?.("");
-    const endpoint = client.endpoint;
+    const ownsConnection = captureConnection(client);
     const archived = !workspace.archived;
     try {
       const fresh = record(
         await client.api.read("getWorkspace", { path }, true),
       );
-      if (latest.current.endpoint !== endpoint || !latest.current.connected)
-        return;
+      if (!ownsConnection(latest.current) || !latest.current.connected) return;
       const response = await client.api.mutate("patchWorkspace", {
         path,
         headers: versionHeaders(fresh),
         body: { archived },
       });
-      if (latest.current.endpoint !== endpoint) return;
+      if (!ownsConnection(latest.current)) return;
       client.api.set("getWorkspace", { path }, response.data);
       onArchived?.();
       client.notice(
@@ -62,7 +62,7 @@ export function WorkspaceActions({
           : "Workspace restored.",
       );
     } catch (error) {
-      if (latest.current.endpoint === endpoint) {
+      if (ownsConnection(latest.current)) {
         const message = error instanceof Error ? error.message : String(error);
         if (onError) onError(message);
         else client.notice(message);
