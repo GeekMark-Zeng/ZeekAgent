@@ -75,7 +75,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-11-07 | 77c9e03fda44 |
 | [自动任务归属与极低置信度确认](implementation/core-service/task-relationship-routing.md) | current | 2026-11-07 | 66593a8dda5a |
 | [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-11-02 | 15bd8e5d7250 |
-| [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-10-31 | 086b27ff6466 |
+| [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-11-19 | 8a821dc05668 |
 | [工作区目录状态与重新关联](implementation/core-service/workspace-availability.md) | current | 2026-10-31 | 68bad6dc56fc |
 
 ## implementation/studio-client

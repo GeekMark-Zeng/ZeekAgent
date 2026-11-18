@@ -125,7 +125,8 @@ class StableCapture:
                     raw = source.read(1024 * 1024 + 1)
                 if len(raw) > 1024 * 1024:
                     self.capacity(prefix + ".gitignore")
-                rules.append((prefix, GitIgnoreSpec.from_lines(raw.decode("utf-8").splitlines())))
+                patterns = raw.decode("utf-8-sig", errors="surrogateescape").splitlines()
+                rules.append((prefix, GitIgnoreSpec.from_lines(patterns)))
             with os.scandir(directory) as entries:
                 for entry in entries:
                     self.control.check()

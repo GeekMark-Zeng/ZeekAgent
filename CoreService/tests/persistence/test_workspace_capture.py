@@ -79,6 +79,21 @@ def test_snapshot_respects_nested_ignores_defaults_and_exact_includes(tmp_path: 
     }
 
 
+@pytest.mark.parametrize("prefix", [b"\xef\xbb\xbf", b"# Local notes: \xff\n"])
+def test_snapshot_honors_ignore_rules_in_files_with_a_bom_or_non_utf8_comment(
+    tmp_path: Path, prefix: bytes
+) -> None:
+    root, store, engine = setup(tmp_path)
+    (root / ".gitignore").write_bytes(prefix + b"local-notes.txt\n")
+    (root / "local-notes.txt").write_text("Do not include this file.")
+    (root / "project.txt").write_text("Include this file.")
+    tree = capture(root, engine)
+    assert {entry.path for entry in store.verify(tree.manifest).files} == {
+        ".gitignore",
+        "project.txt",
+    }
+
+
 def test_native_worktree_preserves_dirty_tracked_untracked_and_deletions(tmp_path: Path) -> None:
     root, store, engine = setup(tmp_path)
     init_git(root)
@@ -103,16 +118,18 @@ def test_native_worktree_preserves_dirty_tracked_untracked_and_deletions(tmp_pat
     assert native(root, "rev-parse", "HEAD") == original_head
 
 
-@pytest.mark.parametrize("kind", ["unborn", "subdirectory", "linked"])
+@pytest.mark.parametrize("kind", ["unborn", "subdirectory", "unborn_subdirectory", "linked"])
 def test_git_repository_shapes_follow_confirmed_policy(tmp_path: Path, kind: str) -> None:
     root, store, engine = setup(tmp_path)
     init_git(root)
     (root / "folder").mkdir()
     (root / "folder/file").write_text("content")
-    if kind != "unborn":
+    expected_head = None
+    if kind not in {"unborn", "unborn_subdirectory"}:
         native(root, "add", ".")
         native(root, "commit", "-m", "baseline")
-    if kind == "subdirectory":
+        expected_head = native(root, "rev-parse", "HEAD").strip().decode("ascii")
+    if kind in {"subdirectory", "unborn_subdirectory"}:
         root = root / "folder"
     elif kind == "linked":
         linked = tmp_path / "linked"
@@ -120,6 +137,7 @@ def test_git_repository_shapes_follow_confirmed_policy(tmp_path: Path, kind: str
         root = linked
     tree = capture(root, engine, True)
     assert tree.repository.kind == ("worktree" if kind == "linked" else "snapshot")
+    assert tree.repository.head == expected_head
     assert len(store.verify(tree.manifest).files) == 1
 
 

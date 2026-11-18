@@ -111,21 +111,25 @@ def inspect_repository(root: Path, control: CaptureControl, *, expected_git: boo
         if expected_git:
             raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "Git is unavailable.", 503)
         return Repository("snapshot")
-    top = git(root, ["rev-parse", "--show-toplevel"], control, required=False).strip()
-    if not top:
+    # Git emits the worktree flag, the relative path to its root (empty at the
+    # root), and the commit if HEAD exists. No user-supplied path needs parsing.
+    location = git(
+        root,
+        ["rev-parse", "--is-inside-work-tree", "--show-cdup", "--revs-only", "HEAD"],
+        control,
+        required=False,
+    ).splitlines()
+    if len(location) < 2 or location[0] != b"true":
         if expected_git or (root / ".git").exists():
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE, "The Git repository is unavailable.", 503
             )
         return Repository("snapshot")
-    repository_root = Path(os.fsdecode(top)).resolve()
-    if repository_root != root:
+    if location[1]:
         # The selected directory is the snapshot boundary. An ancestor repository's
         # ignored-directory rule must not silently turn this explicit workspace into an empty tree.
-        head = git(root, ["rev-parse", "--verify", "HEAD"], control, required=False).strip()
-        return Repository(
-            "snapshot", head.decode("ascii") if head else None, "git_subdirectory_snapshot"
-        )
+        parent_head = location[2].decode("ascii") if len(location) > 2 else None
+        return Repository("snapshot", parent_head, "git_subdirectory_snapshot")
     sparse = git(root, ["config", "--bool", "core.sparseCheckout"], control, required=False).strip()
     entries = git(root, ["ls-files", "--stage", "-z"], control).split(b"\0")
     if sparse == b"true" or any(entry.startswith(b"160000 ") for entry in entries if entry):
