@@ -30,6 +30,7 @@ from zeekagent.modules.context.internal.runtime.context_summary_projection impor
 )
 from zeekagent.modules.context.internal.runtime.live_compression import adopt_manual_summary
 from zeekagent.modules.context.internal.runtime.native_history import restore_native_history
+from zeekagent.modules.context.internal.runtime.request_estimate import estimate_parameters
 from zeekagent.modules.context.internal.runtime.summary_capacity import summary_input_capacity
 from zeekagent.modules.context.internal.runtime.summary_content import quoted_summary_message
 from zeekagent.modules.context.internal.runtime.summary_recovery import SummaryGenerationFailure
@@ -51,16 +52,6 @@ class CompressionState(AgentState[Any]):
     zeek_context_estimation_errors: NotRequired[dict[str, float]]
     zeek_context_estimation_revisions: NotRequired[dict[str, str]]
     zeek_context_image_calibrations: NotRequired[dict[str, dict[str, Any]]]
-
-
-def response_schema(value: Any) -> Any:
-    if value is None or isinstance(value, (dict, type)):
-        return value
-    schema = getattr(value, "schema", None)
-    if schema is not None:
-        return schema
-    specification = getattr(value, "schema_spec", None)
-    return getattr(specification, "json_schema", None)
 
 
 class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
@@ -136,7 +127,7 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
             self.observer.context_diagnostics.append(projection)
         overhead = estimate_input(
             [[request.system_message] if request.system_message is not None else []],
-            {"tools": request.tools, "response_format": response_schema(request.response_format)},
+            estimate_parameters(request),
         ).total
         records, scope_version = await self.artifacts.history.compression_inputs(
             self.run, self.configuration.context_epoch

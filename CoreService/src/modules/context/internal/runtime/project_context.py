@@ -23,6 +23,7 @@ from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
 from zeekagent.modules.capabilities.files.api.git_reads import GitReads
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
 from zeekagent.modules.context.internal.runtime.project_entrypoints import annotate_entry_titles
+from zeekagent.modules.context.internal.runtime.request_estimate import estimate_parameters
 from zeekagent.modules.contracts.api.context_limits import estimate_input
 from zeekagent.modules.execution.api.working_copies import owned_thread
 
@@ -198,7 +199,7 @@ async def append_project_context(
     limit = requested_input_capacity(profile, request.model_settings)
     overhead = estimate_input(
         [[*([request.system_message] if request.system_message else []), *request.messages]],
-        {"tools": request.tools},
+        estimate_parameters(request),
     ).total
     budget = min(768, limit // 8, max(0, limit - overhead - 128))
     source.observer.context_diagnostics = [

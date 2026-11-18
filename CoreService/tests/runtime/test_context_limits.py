@@ -6,6 +6,8 @@ from pathlib import Path
 import httpx
 import httpx2
 import pytest
+from langchain.agents.middleware import ModelRequest
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel
 
@@ -19,9 +21,34 @@ from tests.runtime.test_file_tools import install_transport, messages, workspace
 from tests.session_seeds import seed_session
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.modules.context.internal.runtime.request_estimate import estimate_parameters
 from zeekagent.modules.contracts.internal.runtime.context_limits import estimate_input
 from zeekagent.modules.service.bootstrap import create_app
 from zeekagent.modules.storage.internal.application.contexts import ContextService
+
+
+@pytest.mark.parametrize("partial_binding", [False, True])
+def test_preflight_counts_full_tools_when_an_adapter_hides_its_wire_schema(partial_binding):
+    class Adapter(FakeListChatModel):
+        def bind_tools(self, tools, **kwargs):
+            if partial_binding:
+                return self.bind(tools=[])
+            raise NotImplementedError
+
+    class Result(BaseModel):
+        answer: str
+
+    tools = [{"name": "lookup", "description": "Find an entry.", "parameters": {"type": "object"}}]
+    request = ModelRequest(
+        model=Adapter(responses=[]),
+        messages=[HumanMessage(content="Find a record")],
+        tools=tools,
+        response_format=Result,
+    )
+    projected = estimate_input([request.messages], estimate_parameters(request))
+    direct = estimate_input([request.messages], {"tools": tools, "response_format": Result})
+    assert projected.tool_tokens == direct.tool_tokens > 0
+    assert projected.format_tokens == direct.format_tokens > 0
 
 
 def test_estimate_includes_system_tools_and_response_schema():

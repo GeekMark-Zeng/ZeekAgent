@@ -15,6 +15,7 @@ from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.modules.context.internal.application.context_artifacts import (
     publish_context_artifact,
 )
+from zeekagent.modules.context.internal.runtime.request_estimate import estimate_parameters
 from zeekagent.modules.context.internal.runtime.tool_context_projection import project_tool_messages
 from zeekagent.modules.contracts.api.context_limits import estimate_input
 from zeekagent.modules.execution.api.model_observer import ModelObserver
@@ -84,19 +85,22 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         ]
         return frozenset.intersection(*restrictions) if restrictions else None
 
-    def file_page_fits(self, request: ModelRequest[Any], messages: list[AnyMessage]) -> bool:
+    def file_page_budget(self, request: ModelRequest[Any]) -> int:
         if self.configuration is None or self.configuration.model_binding is None:
-            return False
+            return 0
         candidates = [self.configuration.model_binding, *self.configuration.fallback_bindings]
         reference = (request.model.metadata or {}).get("zeek_model_ref")
         binding = next((item for item in candidates if item.model_ref == reference), None)
         if binding is None:
             if reference is not None:
-                return False
+                return 0
             binding = candidates[0]
         limit = requested_input_capacity(binding.profile, request.model_settings)
-        system = [request.system_message] if request.system_message is not None else []
-        return estimate_input([system + list(messages)], {"tools": request.tools}).total <= limit
+        overhead = estimate_input(
+            [[request.system_message] if request.system_message is not None else []],
+            estimate_parameters(request),
+        )
+        return limit - overhead.total
 
     async def awrap_model_call(
         self,
@@ -184,6 +188,14 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             self.input_artifacts[key] = artifact.id
             return artifact.id
 
+        page_budget: int | None = None
+
+        def file_page_fits(candidate: list[AnyMessage]) -> bool:
+            nonlocal page_budget
+            if page_budget is None:
+                page_budget = self.file_page_budget(request)
+            return estimate_input([list(candidate)], {}).total <= page_budget
+
         projected, previews = await project_tool_messages(
             messages,
             artifacts=self.artifacts,
@@ -191,7 +203,7 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             max_chars=self.max_chars,
             publish=publish,
             publish_input=publish_input,
-            file_page_fits=lambda messages: self.file_page_fits(request, messages),
+            file_page_fits=file_page_fits,
             receipt_readback=any(
                 isinstance(tool, BaseTool) and tool.name == "read_artifact"
                 for tool in request.tools
