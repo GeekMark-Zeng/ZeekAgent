@@ -237,6 +237,11 @@ it("validates model configuration before writing a credential", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Create provider" }));
   expect(screen.getByRole("alert").textContent).toContain("max_output_tokens");
+  expect(
+    screen.getAllByText(
+      "Context and output token limits must be positive whole numbers.",
+    ),
+  ).toHaveLength(1);
   expect(mutate).not.toHaveBeenCalled();
 });
 

@@ -4,7 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { lookup } from "mime-types";
 import type { ServiceResponse } from "../../src/bridge/protocol";
 import { CoreClient } from "./http";
-import { cancelled, failure, networkError } from "./errors";
+import { cancelled, failure } from "./errors";
 import type { EventSink } from "./sse";
 import { prepareRequest, validateIdentity } from "./contract";
 
@@ -83,8 +83,6 @@ export async function upload(
       },
     );
     return await client.decode(response);
-  } catch (error) {
-    throw networkError(error, signal.aborted);
   } finally {
     await file.close();
   }
@@ -182,8 +180,6 @@ export async function download(
     } finally {
       response.destroy();
     }
-  } catch (error) {
-    throw networkError(error, signal.aborted);
   } finally {
     await output.close().catch(() => {});
     if (!committed) await rm(temporary, { force: true });

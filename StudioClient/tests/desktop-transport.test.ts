@@ -14,6 +14,7 @@ import {
   validateEndpoint,
 } from "../desktop/transport/contract";
 import { SseDecoder } from "../desktop/transport/sse";
+import { networkError } from "../desktop/transport/errors";
 import { createDirectTransport } from "../desktop/transport/service";
 import type { ServiceRequest } from "../src/bridge/protocol";
 
@@ -225,6 +226,17 @@ it("rejects malformed UTF-8 and oversized SSE frames", () => {
   ).toThrow("frame limit");
 });
 
+it("delivers a CR-terminated event before the next chunk arrives", () => {
+  const decoder = new SseDecoder();
+  expect(decoder.push(Buffer.from("id: first\rdata: one\r\r"))).toEqual([
+    { id: "first", data: "one" },
+  ]);
+  expect(decoder.push(Buffer.from("\ndata: two\r\n\r"))).toEqual([
+    { data: "two" },
+  ]);
+  expect(decoder.push(Buffer.from("\n"))).toEqual([]);
+});
+
 it("reconnects after filtered deltas with signed cursors, then requests snapshot recovery on 410", async () => {
   const observed: (string | undefined)[] = [];
   const client = await server((req, res) => {
@@ -351,6 +363,49 @@ it("uploads actual bytes and multipart metadata through a streamed file", async 
   ])
     expect(received).toContain(value);
 });
+
+it("reports a refused socket permission as a connection problem", () => {
+  const denied = Object.assign(new Error("Access denied"), {
+    code: "EACCES",
+    syscall: "connect",
+  });
+  expect(networkError(denied).detail).toMatchObject({
+    code: "connection_failed",
+    retryable: false,
+    details: { reason: "EACCES", connect: true },
+  });
+});
+
+it.each(["upload", "download"])(
+  "reports a missing local path at the start of %s",
+  async (kind) => {
+    const root = await directory();
+    const path = join(root, "missing-directory", "artifact.txt");
+    const client = await server((_req, res) =>
+      json(res, {
+        status: "ready",
+        byte_length: 0,
+        digest: `sha256:${createHash("sha256").digest("hex")}`,
+      }),
+    );
+    const result =
+      kind === "upload"
+        ? client.upload(
+            { id: randomUUID(), purpose: "message", path },
+            signal(),
+            async () => true,
+          )
+        : client.download(
+            { id: randomUUID(), artifactId: "a1", destination: path },
+            signal(),
+            async () => true,
+          );
+    await expect(result).rejects.toMatchObject({
+      detail: { code: "file_error", details: { reason: "ENOENT" } },
+    });
+    expect(await readdir(root)).toEqual([]);
+  },
+);
 
 it("keeps the original destination and removes temporary files after digest mismatch", async () => {
   const root = await directory();

@@ -24,7 +24,17 @@ export function errorDetail(error: unknown): ErrorDetail {
 export function networkError(error: unknown, aborted = false): ServiceError {
   if (aborted) return cancelled();
   if (error instanceof ServiceError) return error;
-  const code = (error as NodeJS.ErrnoException)?.code;
+  const cause = error as NodeJS.ErrnoException | null;
+  const code = cause?.code;
+  if (
+    (code === "EACCES" || code === "EPERM") &&
+    (cause?.syscall === "connect" || cause?.syscall === "getaddrinfo")
+  )
+    return failure(
+      "connection_failed",
+      "The operating system denied the service connection. Check the application's network permissions.",
+      { details: { reason: code, connect: true } },
+    );
   if (
     [
       "ENOENT",

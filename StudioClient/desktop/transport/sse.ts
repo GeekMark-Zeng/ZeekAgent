@@ -18,59 +18,78 @@ export interface SseFrame {
   retry?: number;
 }
 export class SseDecoder {
-  private pending = Buffer.alloc(0);
+  private readonly decoder = new TextDecoder("utf-8", {
+    fatal: true,
+    ignoreBOM: true,
+  });
+  private partialLine = "";
+  private crSize: number | undefined;
   private started = false;
   private frame: SseFrame = { data: "" };
   private data: string[] = [];
   private size = 0;
   push(bytes: Uint8Array): SseFrame[] {
-    this.pending = Buffer.concat([this.pending, bytes]);
     const frames: SseFrame[] = [];
-    while (true) {
-      const end = this.pending.findIndex((byte) => byte === 10 || byte === 13);
-      if (
-        end < 0 ||
-        (this.pending[end] === 13 && end + 1 === this.pending.length)
-      )
-        break;
-      const count =
-        this.pending[end] === 13 && this.pending[end + 1] === 10 ? 2 : 1;
-      this.size += end + count;
+    let start = 0;
+    for (let i = 0; i < bytes.length; i++) {
+      const byte = bytes[i];
+      // CR already ended a line. Charge an optional LF to that same frame, even across chunks.
+      if (this.crSize !== undefined) {
+        const previous = this.crSize;
+        this.crSize = undefined;
+        if (byte === 10) {
+          this.checkSize(previous + 1);
+          if (this.size) this.size++;
+          start = i + 1;
+          continue;
+        }
+      }
+      if (byte !== 10 && byte !== 13) continue;
+      this.size += i - start + 1;
       this.checkSize(this.size);
-      let line: string;
-      try {
-        line = new TextDecoder("utf-8", {
-          fatal: true,
-          ignoreBOM: true,
-        }).decode(this.pending.subarray(0, end));
-      } catch {
-        throw failure("invalid_sse", "Invalid UTF-8 in service event.");
-      }
-      this.pending = this.pending.subarray(end + count);
-      if (!this.started) {
-        line = line.replace(/^\uFEFF/, "");
-        this.started = true;
-      }
-      if (!line) {
-        if (this.data.length)
-          frames.push({ ...this.frame, data: this.data.join("\n") });
-        this.frame = { data: "" };
-        this.data = [];
-        this.size = 0;
-        continue;
-      }
-      if (line.startsWith(":")) continue;
-      const colon = line.indexOf(":");
-      const field = colon < 0 ? line : line.slice(0, colon);
-      const value = colon < 0 ? "" : line.slice(colon + 1).replace(/^ /, "");
-      if (field === "data") this.data.push(value);
-      if (field === "id" && !value.includes("\0")) this.frame.id = value;
-      if (field === "event") this.frame.event = value;
-      if (field === "retry" && /^\d+$/.test(value))
-        this.frame.retry = Number(value);
+      if (byte === 13) this.crSize = this.size;
+      const line =
+        this.partialLine + this.decode(bytes.subarray(start, i), false);
+      this.partialLine = "";
+      this.acceptLine(line, frames);
+      start = i + 1;
     }
-    this.checkSize(this.size + this.pending.length);
+    if (start < bytes.length) {
+      this.size += bytes.length - start;
+      this.checkSize(this.size);
+      this.partialLine += this.decode(bytes.subarray(start), true);
+    }
     return frames;
+  }
+  private decode(bytes: Uint8Array, stream: boolean) {
+    try {
+      return this.decoder.decode(bytes, { stream });
+    } catch {
+      throw failure("invalid_sse", "Invalid UTF-8 in service event.");
+    }
+  }
+  private acceptLine(line: string, frames: SseFrame[]) {
+    if (!this.started) {
+      line = line.replace(/^\uFEFF/, "");
+      this.started = true;
+    }
+    if (!line) {
+      if (this.data.length)
+        frames.push({ ...this.frame, data: this.data.join("\n") });
+      this.frame = { data: "" };
+      this.data = [];
+      this.size = 0;
+      return;
+    }
+    if (line.startsWith(":")) return;
+    const colon = line.indexOf(":");
+    const field = colon < 0 ? line : line.slice(0, colon);
+    const value = colon < 0 ? "" : line.slice(colon + 1).replace(/^ /, "");
+    if (field === "data") this.data.push(value);
+    if (field === "id" && !value.includes("\0")) this.frame.id = value;
+    if (field === "event") this.frame.event = value;
+    if (field === "retry" && /^\d+$/.test(value))
+      this.frame.retry = Number(value);
   }
   private checkSize(size: number) {
     if (size > 4 * 1024 * 1024)

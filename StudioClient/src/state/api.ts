@@ -143,9 +143,8 @@ export class CoreApi {
     if (this.queries.has(key)) return;
     this.cache.delete(key);
     this.dirty.delete(key);
-    if (this.pending.has(key))
-      this.revisions.set(key, (this.revisions.get(key) || 0) + 1);
-    else this.revisions.delete(key);
+    this.pending.delete(key);
+    this.revisions.delete(key);
     for (const listener of this.listeners) listener();
   }
   clear() {
@@ -170,21 +169,12 @@ export class CoreApi {
       if (force) this.dirty.add(key);
       return this.pending.get(key)!;
     }
-    const epoch = this.epoch;
     const revision = this.revisions.get(key) || 0;
-    this.publish(key, {
-      ...existing,
-      loaded: existing?.loaded ?? false,
-      loading: true,
-      error: undefined,
-    });
-    const promise = request(operation, options)
+    const promise: Promise<unknown> = request(operation, options)
       .then((response) => {
-        if (epoch === this.epoch) this.jobs.observe(response.data);
-        if (
-          epoch === this.epoch &&
-          revision === (this.revisions.get(key) || 0)
-        ) {
+        if (this.pending.get(key) !== promise) return response.data;
+        this.jobs.observe(response.data);
+        if (revision === (this.revisions.get(key) || 0)) {
           this.observeActivity(operation, response.data);
           this.publish(key, {
             data: response.data,
@@ -196,7 +186,10 @@ export class CoreApi {
         return response.data;
       })
       .catch((error) => {
-        if (epoch === this.epoch && revision === (this.revisions.get(key) || 0))
+        if (
+          this.pending.get(key) === promise &&
+          revision === (this.revisions.get(key) || 0)
+        )
           this.publish(key, {
             ...(resourceUnavailable(error) ? {} : existing),
             loaded: true,
@@ -206,7 +199,7 @@ export class CoreApi {
         throw error;
       })
       .finally(() => {
-        if (epoch === this.epoch) {
+        if (this.pending.get(key) === promise) {
           this.pending.delete(key);
           if (!this.cache.has(key) && !this.queries.has(key))
             this.revisions.delete(key);
@@ -215,6 +208,12 @@ export class CoreApi {
         }
       });
     this.pending.set(key, promise);
+    this.publish(key, {
+      ...existing,
+      loaded: existing?.loaded ?? false,
+      loading: true,
+      error: undefined,
+    });
     return promise;
   }
   set(operation: OperationId, options: RequestOptions, data: unknown) {

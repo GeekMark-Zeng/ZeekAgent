@@ -51,7 +51,11 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function Probe() {
+function Probe({
+  onReconnect,
+}: {
+  onReconnect?: (attempt: Promise<void>) => void;
+}) {
   const client = useClient();
   return (
     <>
@@ -63,6 +67,14 @@ function Probe() {
             : "disconnected"}
       </div>
       <div aria-label="Connection error">{client.connectionError?.message}</div>
+      <button
+        onClick={() => {
+          const attempt = client.connect("http://127.0.0.1:9000/", "external");
+          onReconnect?.(attempt);
+        }}
+      >
+        Reconnect
+      </button>
       <div aria-label="Current task">
         {`${client.selectedSessionId}:${client.workspaceId}:${client.draftKey}`}
       </div>
@@ -78,11 +90,11 @@ function Probe() {
     </>
   );
 }
-function show() {
-  render(
+function show(onReconnect?: (attempt: Promise<void>) => void) {
+  return render(
     <PreferencesProvider>
       <ClientProvider>
-        <Probe />
+        <Probe onReconnect={onReconnect} />
       </ClientProvider>
     </PreferencesProvider>,
   );
@@ -108,6 +120,68 @@ it("connects quietly without a success notification", async () => {
     expect(screen.getByLabelText("Connection state").textContent).toBe(
       "connected",
     ),
+  );
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("keeps the new service connected when the old health request fails late", async () => {
+  let failHealth!: (error: Error) => void;
+  bridge.request.mockImplementationOnce(
+    () =>
+      new Promise((_resolve, reject) => {
+        failHealth = reject;
+      }),
+  );
+  show();
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+  await waitFor(() =>
+    expect(screen.getByLabelText("Connection state").textContent).toBe(
+      "connected",
+    ),
+  );
+  await act(async () => failHealth(new Error("Old service stopped")));
+  expect(screen.getByLabelText("Connection state").textContent).toBe(
+    "connected",
+  );
+  expect(screen.getByLabelText("Connection error").textContent).toBe("");
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("settles a pending connection and ignores its stream after another reconnect", async () => {
+  const attempts: Promise<void>[] = [];
+  show((attempt) => attempts.push(attempt));
+  await waitFor(() =>
+    expect(screen.getByLabelText("Connection state").textContent).toBe(
+      "connected",
+    ),
+  );
+  const stop = vi.fn();
+  let stale!: typeof deliver;
+  bridge.subscribe.mockImplementationOnce((_scope, callback) => {
+    stale = callback;
+    return stop;
+  });
+  const button = screen.getByRole("button", { name: "Reconnect" });
+  fireEvent.click(button);
+  await waitFor(() => expect(stale).toBeDefined());
+  const settled = vi.fn();
+  void attempts[0].then(settled);
+  fireEvent.click(button);
+  await act(async () => {
+    await attempts[1];
+  });
+  expect(stop).toHaveBeenCalledTimes(1);
+  expect(settled).toHaveBeenCalledTimes(1);
+  act(() =>
+    stale({
+      type: "stream_state",
+      subscription_id: "old",
+      state: "reset_required",
+    }),
+  );
+  expect(screen.getByLabelText("Connection state").textContent).toBe(
+    "connected",
   );
   expect(screen.queryByRole("status")).toBeNull();
 });

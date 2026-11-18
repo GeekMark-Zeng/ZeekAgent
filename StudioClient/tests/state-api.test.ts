@@ -49,6 +49,38 @@ describe("CoreService resource cache", () => {
     api.evict("getSession", options);
     expect(api.snapshot(api.key("getSession", options)).data).toBeUndefined();
   });
+  it.each(["old first", "new first"])(
+    "loads a fresh value after eviction while the old request is pending (%s)",
+    async (order) => {
+      const requests: ((value: unknown) => void)[] = [];
+      transport.request.mockImplementation(
+        () => new Promise((resolve) => requests.push(resolve)),
+      );
+      const api = new CoreApi();
+      const options = { path: { session_id: "s1" } };
+      const oldRead = api.read("getSession", options);
+      api.evict("getSession", options);
+      const freshRead = api.read("getSession", options);
+      expect(requests).toHaveLength(2);
+      if (order === "old first") {
+        requests[0](response({ version: 1 }));
+        await oldRead;
+        const sameRead = api.read("getSession", options);
+        expect(requests).toHaveLength(2);
+        requests[1](response({ version: 2 }));
+        await expect(sameRead).resolves.toEqual({ version: 2 });
+      } else {
+        requests[1](response({ version: 2 }));
+        await freshRead;
+        requests[0](response({ version: 1 }));
+        await oldRead;
+      }
+      await expect(freshRead).resolves.toEqual({ version: 2 });
+      expect(api.snapshot(api.key("getSession", options)).data).toEqual({
+        version: 2,
+      });
+    },
+  );
   it("does not deliver a previous connection mutation into the new service UI", async () => {
     let complete!: (value: unknown) => void;
     transport.request.mockImplementation(

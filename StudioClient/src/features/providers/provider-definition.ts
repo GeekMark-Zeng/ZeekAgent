@@ -94,8 +94,20 @@ export function providerDefinitionIssues(
     !definition.sdk_runtime_ref
       ? { ...definition, sdk_runtime_ref: validationRuntime }
       : definition;
-  const issues = validateBody("patchProvider", { definition: validation });
-  issues.push(...cloudIdentityIssues(validation, allowMissingRuntime));
+  return [
+    ...new Set([
+      ...validateBody("patchProvider", { definition: validation }),
+      ...providerIntegrationIssues(validation, allowMissingRuntime),
+    ]),
+  ];
+}
+
+export function providerIntegrationIssues(
+  definition: RecordValue,
+  allowMissingRuntime = false,
+): string[] {
+  const integration = text(definition.integration_id);
+  const issues = cloudIdentityIssues(definition, allowMissingRuntime);
   const protocol = text(definition.protocol);
   const metadata = providerSupport[integration];
   if (

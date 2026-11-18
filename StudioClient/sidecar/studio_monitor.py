@@ -22,7 +22,6 @@ def detach(options) -> None:
             child.wait(timeout=3)
             raise RuntimeError("The independent exit monitor did not become ready.")
         time.sleep(0.02)
-    options.ready.unlink()
     print(f"STARTED:{child.pid}", flush=True)
 
 
@@ -47,19 +46,20 @@ def main() -> None:
     handle = win32api.OpenProcess(0x00100000 | 0x1000, False, options.pid)
     try:
         if options.ready:
-            options.ready.write_text("ready", encoding="utf-8")
+            options.ready.touch(exist_ok=False)
         win32event.WaitForSingleObject(handle, win32event.INFINITE)
         code = win32process.GetExitCodeProcess(handle)
     finally:
         handle.Close()
     normal = options.control is not None and options.control.is_file()
-    if options.control:
-        options.control.unlink(missing_ok=True)
     if options.log.exists() and options.log.stat().st_size > 1024 * 1024:
         options.log.replace(options.log.with_suffix(".previous.log"))
     with options.log.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps({"timestamp_ms": int(time.time() * 1000), "event": "desktop_process_exit",
                                  "pid": options.pid, "exit_code": code, "shutdown_requested": normal}) + "\n")
+    for marker in (options.ready, options.control):
+        if marker:
+            marker.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

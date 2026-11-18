@@ -1,17 +1,65 @@
 """Exercise process-exit evidence without relying on the desktop's exit handler."""
+from contextlib import ExitStack, redirect_stdout
+from io import StringIO
 import json
-import os
 from pathlib import Path
+import runpy
 import subprocess
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 STUDIO = Path(__file__).resolve().parents[2]
 RUNTIME = STUDIO / "desktop-resources/core-runtime"
 
 
 class MonitorTests(unittest.TestCase):
+    def test_acknowledges_startup_while_ready_marker_is_open(self):
+        detach = runpy.run_path(str(STUDIO / "sidecar/studio_monitor.py"))["detach"]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ready, control, log = root / "ready", root / "control", root / "exit.log"
+            parent = subprocess.Popen(
+                [str(RUNTIME / "python.exe"), "-I", "-c", "import sys; sys.stdin.buffer.read(1)"],
+                stdin=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            options = SimpleNamespace(pid=parent.pid, ready=ready, control=control, log=log)
+            exists = Path.exists
+            watchers = []
+            popen = subprocess.Popen
+
+            def start_watcher(*args, **kwargs):
+                watcher = popen(*args, **kwargs)
+                watchers.append(watcher)
+                return watcher
+
+            try:
+                with ExitStack() as stack:
+                    def observe_marker(path):
+                        present = exists(path)
+                        if present and path == ready:
+                            stack.enter_context(path.open("rb"))
+                        return present
+
+                    output = StringIO()
+                    with (
+                        patch.object(Path, "exists", observe_marker),
+                        patch.object(subprocess, "Popen", start_watcher),
+                        redirect_stdout(output),
+                    ):
+                        detach(options)
+                    self.assertRegex(output.getvalue(), r"^STARTED:\d+\s*$")
+            finally:
+                control.touch()
+                parent.communicate(timeout=5)
+                for watcher in watchers:
+                    watcher.wait(timeout=5)
+            self.assertTrue(json.loads(log.read_text(encoding="utf-8"))["shutdown_requested"])
+            self.assertFalse(ready.exists())
+            self.assertFalse(control.exists())
+
     def test_records_forced_parent_exit(self):
         with tempfile.TemporaryDirectory() as directory:
             parent = subprocess.Popen([str(RUNTIME / "python.exe"), "-I", "-c", "import time; time.sleep(30)"],

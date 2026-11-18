@@ -20,6 +20,7 @@ import {
 import { ProviderCreateFields } from "./ProviderCreateFields";
 import {
   providerDefinitionIssues,
+  providerIntegrationIssues,
   providerUsesCredential,
   runtimeInstalls,
   validationRuntime,
@@ -250,12 +251,12 @@ export function ProviderEditorDialog({
           ? { definition: checked.definition, enabled: checked.enabled }
           : checked,
       ),
-      ...providerDefinitionIssues(checked.definition),
+      ...providerIntegrationIssues(checked.definition),
       ...(credentialBody
         ? validateBody("createCredential", credentialBody)
         : []),
     ];
-    setIssues(errors);
+    setIssues([...new Set(errors)]);
     if (errors.length) return;
     pending.current = true;
     setBusy(true);

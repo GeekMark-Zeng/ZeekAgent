@@ -45,24 +45,27 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     window.addEventListener("studio:menu-error", failed);
     return () => window.removeEventListener("studio:menu-error", failed);
   }, [notice]);
-  const cleanup = useRef<() => void>(() => {});
-  const recover = useRef<() => void>(() => {});
+  const activeConnection = useRef<AbortController | null>(null);
   const activeEndpoint = useRef("");
   const connectionNotified = useRef(false);
   const connect = useCallback(
-    async (endpoint?: string, mode?: ConnectionMode) => {
+    async function connectService(endpoint?: string, mode?: ConnectionMode) {
       const notifyConnectionFailure = (message: string) => {
         if (connectionNotified.current) return;
         connectionNotified.current = true;
         notice(message);
       };
-      cleanup.current();
+      activeConnection.current?.abort();
+      const attempt = new AbortController();
+      const { signal } = attempt;
+      activeConnection.current = attempt;
       api.clear();
       setConnected(false);
       setConnecting(true);
       setConnectionError(null);
       try {
         const configured = await configureConnection(endpoint, mode);
+        if (signal.aborted) return;
         setServiceConnection(configured);
         if (
           activeEndpoint.current &&
@@ -85,13 +88,26 @@ export function ClientProvider({ children }: { children: ReactNode }) {
             : configured.endpoint,
         );
         await api.read("getHealth");
+        if (signal.aborted) return;
         await new Promise<void>((resolve, reject) => {
           let opened = false;
+          let stop: (() => void) | undefined;
           const refresh = new EventRefresh(api);
           const deadline = setTimeout(() => {
             reject(new Error("CoreService event stream did not open in time."));
           }, 15000);
-          const stop = subscribe({ exclude_deltas: true }, (event) => {
+          signal.addEventListener(
+            "abort",
+            () => {
+              clearTimeout(deadline);
+              refresh.dispose();
+              stop?.();
+              resolve();
+            },
+            { once: true },
+          );
+          stop = subscribe({ exclude_deltas: true }, (event) => {
+            if (signal.aborted) return;
             if (event.type === "stream_state") {
               if (event.state === "connected") {
                 setConnected(true);
@@ -118,7 +134,9 @@ export function ClientProvider({ children }: { children: ReactNode }) {
                 clearTimeout(deadline);
                 if (!opened) reject(error);
                 else if (event.state === "reset_required")
-                  queueMicrotask(() => recover.current());
+                  queueMicrotask(() => {
+                    if (!signal.aborted) void connectService();
+                  });
               }
               if (event.state === "reconnecting") {
                 setConnected(false);
@@ -142,12 +160,8 @@ export function ClientProvider({ children }: { children: ReactNode }) {
               refresh.accept(event.event);
             }
           });
-          cleanup.current = () => {
-            stop();
-            refresh.dispose();
-            clearTimeout(deadline);
-          };
         });
+        if (signal.aborted) return;
         await Promise.all([
           api.read("getHealth"),
           api.read("getCapabilities"),
@@ -156,7 +170,8 @@ export function ClientProvider({ children }: { children: ReactNode }) {
           api.read("listProviders"),
         ]);
       } catch (error) {
-        cleanup.current();
+        if (signal.aborted) return;
+        attempt.abort();
         setConnectionError(
           error instanceof Error ? error : new Error(String(error)),
         );
@@ -165,15 +180,17 @@ export function ClientProvider({ children }: { children: ReactNode }) {
           "Unable to connect to the service. Check the connection in Settings.",
         );
       } finally {
-        setConnecting(false);
+        if (activeConnection.current === attempt) setConnecting(false);
       }
     },
     [api, notice],
   );
-  recover.current = () => void connect();
   useEffect(() => {
     if (desktopAvailable()) void connect();
-    return () => cleanup.current();
+    return () => {
+      activeConnection.current?.abort();
+      activeConnection.current = null;
+    };
   }, [connect]);
   const navigate = (target: Page) => {
     setPage(target);

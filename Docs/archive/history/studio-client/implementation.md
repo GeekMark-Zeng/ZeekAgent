@@ -1,9 +1,17 @@
 ---
 status: historical
-reviewed: 2026-11-13
+reviewed: 2026-11-18
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-18 桌面连接、资源重开与退出监视器
+
+复现了旧服务的迟到失败把新服务显示为断开、等待旧订阅首个事件的连接无法结束，以及立即重开资源时沿用旧读取这三种时序。回归测试控制请求完成顺序，核验最新连接保持可用、旧订阅结束、重开后的内容可见。
+
+Windows 进程测试在启动器确认期间持有就绪文件的读取句柄，复现了 WinError 32。修复后启动器正常确认，监视器在父进程退出时记录退出原因并清理标记。传输回归还验证了单独 CR 结束的事件在当前分块交付、网络权限受限的错误分类，以及上传源和下载目录不存在时给出的文件诊断。[宿主实现](../../../implementation/studio-client/electron-host.md)
+
+服务商编辑器曾对同一份模型配置执行两遍请求校验，导致缺失字段和 Token 限制错误各显示两次。编辑器现在各执行一次请求校验和接入规则校验，表单验证通过后才写入凭据。
 
 ## 2026-11-13 检查点跳转的悬停反馈与任务范围
 
