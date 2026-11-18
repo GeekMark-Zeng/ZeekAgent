@@ -1,6 +1,6 @@
 ---
 status: planned
-reviewed: 2026-11-17
+reviewed: 2026-11-18
 ---
 
 # HyperAgent 设计与实施方案
@@ -27,6 +27,7 @@ HyperAgent 尚未实现。本文中的新增类型、接口、调度行为及性
 | 协调者没有所属工作区 | HyperAgent 身份为系统级协调者，项目执行身份只能属于承接指令的工作区 Agent |
 | 协调者不具备任务执行工具 | HyperAgent 只能查看概要、派工、传递指令与执行控制，不能读写项目代码、运行命令或操作浏览器 |
 | 全局目标与局部工单分离 | 一个总体目标可以关联多个工作区工单；每个执行工单仍只绑定一个工作区的会话和资源 |
+| 总体完成对照用户原要求 | 先登记需交付的结果，再派工；未被领取的必需结果、缺少真实联调证据的共同结果，均阻止总体完成 |
 | 先确定归属，再派工 | 工作区与会话分两步解析；明确绑定可复用，相似度只用于推荐，歧义未解决不启动执行 |
 | 用户明确创建或纳入任务 | 首版不扫描全部文件、会话或系统活动来推断新目标 |
 | 本地事件驱动 | 用户输入、问题处理和真实运行状态变化驱动协调，空闲时不调用模型轮询 |
@@ -116,11 +117,11 @@ flowchart LR
 |---|---|---|
 | 完整 Agent 图 | [zeek_agent.py](../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py) | 供工作区 Agent 完成实现、内部协作、验收和交付；HyperAgent 不运行这套执行图 |
 | 工作区注册 | [ResourceService](../../../CoreService/src/modules/execution/internal/application/resources.py) | 注册已有目录；新建空目录的受限宿主管理与重试补偿属于新增能力 |
-| 首轮创建与幂等性 | [session_starts.py](../../../CoreService/src/modules/service/internal/application/session_starts.py) | 为新工单创建正常会话和首轮 Run |
+| 首轮创建与幂等性 | [session_starts.py](../../../CoreService/src/modules/service/internal/application/session_starts.py) | 复用会话及首轮 Run 创建；需扩展事务入口，使工单绑定与 Run 可领取同时生效 |
 | Run 准入 | [RunService 与 RunAdmission](../../../CoreService/src/modules/agent/internal/application/runs.py) | 在派工事务内校验工单版本、工作区和授权 |
 | 持久运行调度 | [RunDispatcher](../../../CoreService/src/modules/service/internal/runtime/dispatcher.py) | 复用执行槽、取消与重启恢复 |
 | 后台 Job | [JobService](../../../CoreService/src/modules/storage/internal/application/jobs.py)、[JobDispatcher](../../../CoreService/src/modules/service/internal/runtime/job_dispatcher.py) | 同事务记录协调意图和后台处理任务 |
-| 运行中输入 | [RunInputService](../../../CoreService/src/modules/execution/internal/application/run_inputs.py) | 在原安全边界消费用户补充要求 |
+| 运行中输入 | [RunInputService](../../../CoreService/src/modules/execution/internal/application/run_inputs.py) | 复用真实 Run 的输入与问题处理；需区分用户原话和协调指令。派工前的选择另属总体目标 |
 | 检查点继续 | [RunContinuationService](../../../CoreService/src/modules/agent/internal/application/run_continuations.py) | 核对 Run、generation、检查点和未知 Operation |
 | 子任务协作 | [TaskExecutor](../../../CoreService/src/modules/agent/internal/runtime/task_executor.py) | 由当前 Agent 按任务需要委派和集成成果 |
 | 目标与历史归属 | [development_routing.py](../../../CoreService/src/modules/agent/internal/application/development_routing.py) | 后续 Turn 使用正确目标与历史上下文 |
@@ -181,7 +182,7 @@ HyperAgent 创建任务时继承有效验证策略，后续调整必须由用户
 | 指挥工作区 Agent | 发送目标、补充指令、优先级与控制命令，接收结构化汇报 | 具体调查、编码、测试和验收由工作区 Agent 执行 |
 | 协调跨工作区依赖 | 将上游已交付的授权结果引用传递给下游工作区 Agent | 不直接复制或修改文件，不开放工作区之间的任意访问 |
 | 衔接后续输入 | 用户明确选择任务补充需求，服务将输入投递到正确执行 | 首版不根据主题相似度自动跨会话归并任务 |
-| 等待人工处理 | 展示原审批或问题，处理后按原协议继续 | 不把问题答复复制成新的独立任务 |
+| 等待人工处理 | 目标未定位时展示目标选择卡；工作区执行中的问题或审批仍打开原卡片 | 选择接收方只确认归属，不授予权限，也不生成执行 Run |
 | 暂停跟进 | 阻止新的自动派工与后续 Turn，保存待处理输入 | 已经活动的 Run 继续执行；需要中止时使用“停止任务” |
 | 停止任务 | 持久记录停止意图，撤销排队动作，沿原取消路径安全结算 | 未完成安全停止前显示“正在停止”，不能假报已停止 |
 | 重启核对 | 从持久身份核对已有 Run、Job、输入和操作结果 | 未知效果不重做；用户停止过的任务不自动启动 |
@@ -297,7 +298,7 @@ flowchart TB
 |---|---|---|
 | `WorkspaceAgentPort` | Agent 概要、派工、指令、控制、汇报引用 | 完整执行图、任意工具执行器、工作区文件句柄 |
 | `WorkspaceRegistrationPort` | 用户指定路径的受限注册与管理结果 | 任意文件读写或 Shell |
-| `CoordinationModelPort` | 使用共享模型路由和容量进行协调调用 | 项目 Run 配置、普通 Agent 的完整工具集 |
+| `CoordinationModelPort` | 使用共享模型容量；仅把每项来源都允许的内容交给实际路由 | 未经许可发往该服务商的汇报、项目 Run 配置、普通 Agent 的完整工具集 |
 | `CoordinationAuthorityPort` | 读取当前协调权限、停止意图并核对命令准入 | 可由模型修改的身份或授权对象 |
 
 端口由 `hyperagent/ports.py` 定义或引用中立合同，`service` 的适配器调用各模块公开 API。工作区事件经持久事件接口投影后交给协调器；工作区 Agent 无需直接调用 HyperAgent 私有类。`context` 与 `memory` 消费类型化数据和访问范围，不认识 HyperAgent 的仓储或服务容器。
@@ -350,6 +351,8 @@ flowchart LR
 
 现有 [事务提交唤醒](../../../CoreService/src/modules/storage/internal/persistence/transactions.py) 和 [持久事件回放](../../../CoreService/src/modules/storage/internal/persistence/event_log.py) 可作为底座。唤醒信号只用于加快处理，可靠性来自数据库记录、游标和重放。新增接收、状态处理与通知记录属于 HyperAgent 模块规划，不代表当前服务已经实现完整链路。
 
+现有事件查询按持久序号、Session／Run 和可选的 `.delta` 排除条件取批。新增**接收前**的类型过滤：由宿主列举会改变协调状态的运行、问题、审批、交付和控制事件；模型分片、工具日志及供 UI 使用的 `hyper.notification.*` 等派生事件不进入工作区事件收件箱。停止、撤权、待人工处理和终态使用可索引的优先订阅，与普通进度分别保存作用域和游标。接收时不得用一个游标跳过另一路尚未接收的事实；跨路到达顺序仍由源资源版本核对。这样即使普通进度堆积，审批也不必等整段进度读完才获得优先处理。
+
 简单状态更新、重复事件过滤、已定义依赖条件的判断和基础通知使用确定性逻辑。只有需要重新分工、解决冲突或解释复杂结果时才调用协调模型。多个事件同时到达，不应自动变成相同数量的模型请求。
 
 轻量接收循环独立于模型 Job。状态应用与基础通知发布需要有界的短任务处理容量；通过原 Job 机制执行 `hyper_notify` 时，应在现有调度器中按任务类型保留这部分容量，不能让全部 worker 被长时间模型调用占满。短任务处理只执行小规模状态与通知事务，复杂总结仍走共享模型容量，不增加新的模型请求池。
@@ -368,20 +371,22 @@ flowchart LR
 
 | 对象 | 核心字段 | 必须成立的关系 |
 |---|---|---|
-| `HyperObjective` | `id`, `client_request_id`, `goal_ref`, `input_revision`, `intent`, `version`, `closure` | 全局用户目标，不绑定单个执行工作区，也不直接拥有工具执行 Run |
-| `HyperWorkItem` | `id`, `objective_id`, `workspace_id`, `session_id`, `development_id`, `goal_ref`, `input_revision`, `priority`, `intent`, `closure`, `version`, `completion_ref` | 每个下达给工作区 Agent 的工单拥有唯一执行归属 |
+| `HyperObjective` | `id`, `client_request_id`, `goal_ref`, `input_revision`, `requirements_revision`, `intent`, `version`, `closure` | 全局用户目标，不绑定单个执行工作区，也不直接拥有工具执行 Run |
+| `HyperOutcomeRequirement` | `objective_id`, `requirement_id`, `input_revision`, `source_refs`, `expected_outcome`, `required`, `owner_item_id`, `participant_refs`, `evidence_refs` | 分工前记录原要求，可暂未指派；共同结果有一个负责验收的工作区工单，证据须匹配参与方的成果版本 |
+| `HyperWorkItem` | `id`, `objective_id`, `workspace_id`, `session_id`, `development_id`, `goal_ref`, `input_revision`, `priority`, `intent`, `management_state`, `control_epoch`, `closure`, `version`, `completion_ref` | 每个工单只有一个有效执行归属；解除托管后仍保留历史，但旧指挥权失效 |
 | `HyperDependency` | `objective_id`, `upstream_id`, `downstream_id`, `required_result`, `result_ref`, `revision`, `status` | 只表达工单间交付依赖，禁止循环；结果版本变化需重新核对 |
+| `HyperHandoff` | `id`, `dependency_ref`, `producer_item_id`, `recipient_item_id`, `artifact_ref`, `artifact_digest`, `purpose`, `permitted_use`, `mandate_revision`, `status`, `consumption_receipt_ref` | 宿主登记一份不可变成果给一个接收工单，授权状态与实际采用回执分开；成果引用本身不授予读取权 |
 | `HyperMandate` | `id`, `objective_id`, `work_item_id`, `issuer_ref`, `scope_refs`, `verification_strategy`, `revision`, `revocation_epoch` | 总体协调授权和各工作区执行权限都要满足 |
-| `HyperAssignment` | `id`, `work_item_id`, `run_id`, `generation`, `input_revision`, `mandate_revision`, `status`, `dispatch_key` | 一项工单只有一个有效活动执行身份 |
-| `HyperInput` | `id`, `objective_id`, `work_item_id`, `parent_input_id`, `client_request_id`, `message_ref`, `input_revision`, `run_input_id`, `delivery_state`, `consumed_at` | 全局输入与派生工作区指令可追溯，每个接收者只消费一次 |
-| `HyperTransition` | `id`, `scope_kind`, `scope_id`, `cause_ref`, `expected_version`, `input_revision`, `action`, `reason`, `job_id`, `status` | 明确指向总体目标或工作区工单，每个协调动作有真实原因和稳定幂等身份 |
-| `HyperEventCursor` | `consumer_id`, `scope_ref`, `event_cursor`, `version` | 接收条目持久保存后才推进订阅游标，不能将已接收等同于已处理 |
+| `HyperAssignment` | `id`, `work_item_id`, `run_id`, `generation`, `input_revision`, `mandate_revision`, `control_epoch`, `status`, `dispatch_key` | 可领取的受管 Run 必须已有对应的有效绑定；同一工单没有两个活动执行身份 |
+| `HyperInput` | `id`, `objective_id`, `work_item_id`, `issuer_kind`, `issuer_ref`, `parent_input_id`, `client_request_id`, `message_ref`, `input_revision`, `mandate_revision`, `control_epoch`, `run_input_id`, `delivery_state`, `consumed_at` | 原用户输入和受托指令保有各自发出者；每个接收者只消费一次 |
+| `HyperTransition` | `id`, `scope_kind`, `scope_id`, `cause_ref`, `expected_version`, `input_revision`, `database_epoch`, `action`, `reason`, `job_id`, `status` | 明确指向总体目标或工作区工单；动作有稳定身份，来自已还原数据库旧代次的待办不可执行 |
+| `HyperEventCursor` | `consumer_id`, `scope_ref`, `event_epoch`, `event_cursor`, `version` | 每个过滤作用域在当前事件代次独立确认接收；普通重启与旧备份还原分别处理 |
 | `HyperInboxItem` | `event_id`, `semantic_key`, `source_ref`, `objective_id`, `work_item_id`, `generation`, `source_version`, `priority`, `status` | 去重并记录事件处理进度，保留原事实引用与实际归属 |
-| `HyperNotification` | `id`, `objective_id`, `purpose`, `priority`, `source_refs`, `batch_key`, `first_received_at`, `due_at`, `max_due_at`, `semantic_revision`, `status`, `read_revision` | 同一业务结果去重；聚合截止时间、发布和已读均持久保存 |
+| `HyperNotification` | `id`, `objective_id`, `purpose`, `subject_kind`, `subject_id`, `priority`, `source_refs`, `batch_key`, `first_received_at`, `due_at`, `max_due_at`, `semantic_revision`, `status`, `read_revision` | 原问题／审批分别标识；展示时分组不改变各项的发布、未读或处理状态 |
 
-建议新增上述十类结构，对应 `zeek_hyper_` 前缀的表。通知记录在待发布时承载本地短聚合批次，发布后成为可查询结果；首版本地单用户的已读业务修订可以随通知保存。工作区 Agent 目录和结构化汇报仍从原记录投影，不另造常驻进程或重复执行状态表。正文、截图与文件复用现有存储，HyperAgent 只读取允许的摘要与引用。
+上述十二类结构分别保存协调业务事实，拟使用 `zeek_hyper_` 前缀。交付清单独立于工单，才能查出没人承接的要求；交接授权独立于依赖，才能为不同接收者分别撤回。通知在待发布时记录批次，发布后成为可查询结果；本地单用户的已读修订随通知保存。Agent 目录与汇报仍从原记录投影，正文、截图与文件不复制到协调库。
 
-这十类是协调业务结构，不代表全部存储变更。协调摘要、来源清单和提取记录复用共享上下文／记忆存储，同时扩展协调者、总体目标和协调 epoch 的归属校验。新增记忆 namespace、可见性和来源元数据也须进入显式迁移；不能通过伪造项目 Run 复用现有只允许该 Run 读取的产物。
+协调摘要、来源清单和提取记录复用共享上下文／记忆存储，同时扩展协调者、总体目标和协调 epoch 的归属校验。记忆 namespace、原会话消息来源、模型路由许可及备份还原隔离状态也须纳入迁移；不能通过伪造项目 Run 复用现有只允许该 Run 读取的产物。
 
 工单状态页通过引用现有审批、问题和运行错误生成“待处理”视图，不再保存另一份审批答案。工作区完成证明与全局目标完成汇总均使用服务校验后的只读视图。全局设置与工作区策略沿用现有配置继承，不建立外部来源与账号表。
 
@@ -412,9 +417,11 @@ HyperAgent 自身只保留协调输入、方案、指令和汇报引用，不拥
 | 防止重复创建 | 全局稳定 `client_request_id` 唯一对应目标；目标、分工修订与承接项唯一对应工单 |
 | 防止重复接管 | 有效 Session／Development 绑定唯一 |
 | 防止双重派工 | `work_item_id` 在活动 Assignment 上使用局部唯一索引 |
-| 接收与应用去重 | 原事件 ID 唯一；宿主生成的语义键再约束同一 Run／generation／状态修订的重复效果 |
+| 验收覆盖 | 按目标和输入修订保留每个 `requirement_id`；完成查询从必需结果出发，再核对负责人、证据和参与版本，不能从已完成工单反推需求集合 |
+| 受控交接 | 同一依赖、接收工单、不可变成果版本与用途的有效授权唯一；按成果版本反查消费工单及其证据 |
+| 接收与应用去重 | 原事件按事件代次和事件 ID 去重；问题／审批的语义键含资源类型、原资源 ID 和修订，同一 Run 内的两项不能碰撞 |
 | 同目标决策唯一 | 按 `objective_id` 领取协调租约，记录已覆盖业务修订与待处理位置；不持有数据库事务等待模型 |
-| 通知去重 | 目标、purpose 与结果业务修订唯一；聚合批次使用稳定 batch key，不能每次重试创建新消息 |
+| 通知去重 | 目标、用途和对象类型／ID 确定通知身份；同一语义修订重放不再发布。待办对象是具体审批／问题，普通阶段汇报使用稳定批次键，最终汇报按目标的完成修订去重 |
 | 到期通知查询 | 待发布状态与 `due_at` 索引，`max_due_at` 固定于首个待通知事件，不能持续后移 |
 | 依赖有效性 | 同一目标内的上下游身份存在，提交前检查循环和所需交付版本 |
 | 输入去重 | `UNIQUE(objective_id, client_request_id)`；派生指令使用原输入与接收工单生成稳定键，相同键内容变化返回冲突 |
@@ -433,9 +440,9 @@ HyperAgent 自身只保留协调输入、方案、指令和汇报引用，不拥
 
 ### 6.5 选择依据与绑定记录
 
-建议定义 `HyperTargetResolution` 值对象，包含 `resolution_id`、原输入引用、目标修订、候选概要与版本、状态、选择依据、用户选择引用及最终工作区／工单／会话／Development 身份。状态至少区分 `resolved`、`needs_choice`、`stale` 和 `unavailable`。
+定义 `HyperTargetResolution` 值对象，包含 `objective_id`、`resolution_id`、原输入引用、目标及选择记录修订、候选稳定 ID 与版本、状态、选择依据、用户选择引用及最终绑定。状态至少区分 `resolved`、`needs_choice`、`stale` 和 `unavailable`。
 
-选择结果保存于既有 HyperTransition 的决策载荷，生效后由工单保存绑定与来源引用，不另增加一套 Agent 注册表。待用户选择时引用现有问题资源；答案和选择状态只有一个权威来源。工作区管理操作则使用原 Operation／Job 的持久记录，不能用普通模型文本代替创建回执。
+选择记录由目标级 `HyperTransition` 持久保存；候选、答案与版本只有这一个权威来源，刷新或重启仍返回同一待选记录。现有 [Run 提问入口](../../../CoreService/src/modules/execution/internal/application/run_inputs.py) 必须有真实 Run 与 generation，不能处理派工前的选择。此处仅复用问题卡片的界面，使用第 13 节的目标选择接口；不创建占位 Run、`RunQuestion` 或审批。已经启动的工作区 Run 仍使用原问题和审批接口。工作区管理操作另外引用原 Operation／Job 的真实回执。
 
 最终关联链为 `objective_id → workspace_id → work_item_id → session_id → development_id → run_id/generation`。其中 Run 随执行变化，前面的目标归属保持稳定。再次派工只复核绑定有效性，不因候选排名变化就自动切换会话。改派保存原绑定、理由、修订和停止／交接结果，活动执行未结算前不能形成双重所有者。
 
@@ -457,6 +464,10 @@ HyperAgent 保持一个全局身份，协调记录按 HyperObjective 分区。�
 上下文输入建议使用中立 `CoordinationContextInput` 合同，包含协调身份、`objective_id`、输入修订、`context_epoch`、状态版本、汇报引用、相关历史和记忆访问范围。`hyperagent` 负责选择当前决策需要哪些业务事实，`context` 负责来源校验、消息组装、窗口与压缩，不替协调器决定派工。
 
 每次组装产生来源清单，记录各片段的资源身份、版本、摘要指纹与是否采用。诊断保留这些引用和必要统计，避免长期复制完整模型请求。用户可以查看本次决策依据，开发者也能核对是否用了过期汇报或错误目标的材料。
+
+**本机可见与可发往某个模型分别授权。** 来源清单需携带工作区允许的处理范围（如仅本地、指定服务商／端点）及策略修订。派生摘要、记忆和组合报告继承所有来源限制的交集；摘要和文件名不能默认视为可外发。模型适配器在每次实际请求前，按真实服务商、端点和用途重新检查，包括首选、备用、重试、压缩、记忆提取及需要远程调用的索引。缓存按来源、策略和路由隔离；改用备用路由时必须重新组装，不能复用已为本地模型组装的请求体。
+
+例如 A 只允许本地模型，B 允许云端，而全局协调绑定云端。客户端仍可在本机展示 A 的完成、受阻与待审批；云端请求不得包含 A 的汇报或可识别其内容的引用。允许的本地模型可处理两者；若没有共同允许的路由，只让程序推进已确定的依赖和通知，确需联合判断时说明受阻。不得擅自换服务商、假设删去限制材料后仍能判断，或为了恢复运行而放宽工作区设置。
 
 ### 6.7 上下文压缩、精确回查与失效
 
@@ -516,10 +527,10 @@ HyperAgent 没有所属工作区，`workspace_id=None` 不能表示读取全部�
 
 1. 用户在全局 HyperAgent 入口提交目标，可明确承接工作区；客户端生成稳定请求身份并立即显示“提交中”。
 2. 本地 API 保存总体目标、原始输入、协调授权和处理 Job，返回已持久接受的目标身份。
-3. HyperAgent 按第 7.4 节先确定工作区，再确定新建还是复用会话，随后提出责任分配。目录管理按第 4.4 节执行；存在歧义时记录待选择，相关目标暂不派工。
-4. 服务校验选择结果、方案版本、承接工作区、交付物和无循环依赖，在短事务中创建或绑定各工作区工单及派工转移。
-5. 派工 Job 检查总体目标与工单的停止意图、依赖和授权，再按解析结果选择原入口：新会话走 `SessionStartService`，活动执行走 `RunInputService`，同目标后续轮次走 `RunService`，中断恢复走 `RunContinuationService`。各自使用稳定请求身份，不把每次指挥都变成首轮创建。
-6. 保存实际 Session、Development、Run 和 Assignment。若创建后映射落库前崩溃，通过原幂等结果补齐映射。
+3. 从本修订的用户原文登记必需交付结果，包括涉及多个工作区的共同结果（第 9.1 节）。再按第 7.4 节确定工作区和会话；歧义保存在目标选择记录中，相关工单暂不派工。需要注册目录时走第 4.4 节。
+4. 服务校验目标选择、方案版本与无循环依赖，为每个交付结果关联负责人及参与工单。无人承接的必需结果留在清单中；不妨碍已明确且独立的任务开始，但会阻止总体完成。
+5. 新会话沿 `SessionStartService` 准备配置，同目标后续 Turn 沿 `RunService` 准备。在允许领取 Run 的**同一笔短事务**内，核对父目标与工单仍可派工、托管及授权代次、目标和依赖版本，写入实际 Session／Development／Run、Assignment 与稳定派工回执；任一步失败一并回滚。首轮入口需扩展为支持此事务，不在它返回后补绑定。配置解析、模型请求和文件访问均在事务外。
+6. 调度器只领取已绑定且授权仍有效的受管 Run；提交后响应丢失按原请求读取同一回执。活动 Run 的后续指令走 `RunInputService`，中断继续走 `RunContinuationService`，在投递／消费或继续领取的边界复核同一托管身份。普通未托管 Run 的领取规则不变。
 7. 各工作区 Agent 使用原内核完成具体工作、测试与验收，通过真实运行记录和结构化汇报反馈进度、阻塞和成果。
 8. HyperAgent 根据有效汇报协调后续指令和交付依赖。服务分别核验各工单完成状态，再汇总总体目标是否完成。
 
@@ -530,7 +541,7 @@ HyperAgent 没有所属工作区，`workspace_id=None` 不能表示读取全部�
 | 实际情况 | 处理路径 |
 |---|---|
 | 用户在全局目标下追加要求 | HyperAgent 判断受影响的工单，生成有明确接收者和修订的指令；服务核对后投递 |
-| 前置工作区交付所需成果 | 服务验证结果引用和共享范围，下游 Agent 接收交接指令并自行处理项目细节 |
+| 前置工作区交付所需成果 | 服务登记第 8.4 节的定向交接；下游使用自身身份读取被授予的那一版成果 |
 | 活动 Run 可接收引导 | 将工单输入映射到原 `RunInputService`，保留原输入身份与消费状态 |
 | 原 Run 正在等待问题或审批 | 调用原问题／审批接口，只记录处理结果引用；不能把回答再次作为普通引导投递 |
 | 原任务已经结束，用户追加同目标要求 | 先核对范围与版本，再建立同一 Development 的新 Turn |
@@ -549,7 +560,7 @@ HyperAgent 没有所属工作区，`workspace_id=None` 不能表示读取全部�
 
 | UI 状态 | 依据 | 用户可做什么 |
 |---|---|---|
-| 待选择目标 | 工作区或既有会话仍存在歧义 | 查看候选的路径与目标摘要，回答原选择问题 |
+| 待选择目标 | 工作区或既有会话仍存在歧义 | 查看候选路径与摘要，在总体目标的选择卡上确认归属 |
 | 待开始 | 已接受目标，尚无活动执行 | 查看目标、暂停或停止 |
 | 运行中 | 实际 Run／子任务仍活动 | 打开会话、补充要求、停止 |
 | 等待输入／审批 | 原问题或审批尚未处理 | 打开对应卡片处理 |
@@ -587,7 +598,7 @@ HyperAgent 没有所属工作区，`workspace_id=None` 不能表示读取全部�
 
 在选择结果有效前，保存原输入和候选，不向候选 Agent 广播实际任务，也不靠先试着修改某个项目来判断是否选对。其他已明确、没有依赖关系的工单可以继续推进。选择完成后持久绑定该目标，后续指挥直接复用，不反复打断用户。
 
-选择响应必须带原问题与候选版本。提交和实际派工时复核目录身份、工作区状态、会话归属、授权和任务修订；候选已删除、改路径或被其他工单接管时标记 `stale`／`unavailable` 并刷新。工作区重命名不应破坏未改变的真实身份，目录内容相似也不能让失效绑定自动指向另一个副本。
+选择响应必须带目标、选择记录、候选身份及相应修订。提交和实际派工时分别复核目录身份、工作区状态、会话归属、授权和任务修订；过期提交返回版本冲突与可刷新的记录，不改投其他候选。选择成功只确认归属，不能批准权限、解除停止或直接启动 Run。工作区重命名不应破坏未改变的真实身份。
 
 ## 8. 本地授权、隔离与停止保障
 
@@ -603,6 +614,8 @@ HyperMandate 记录总体目标可协调的工作区集合、各工单的承接�
 
 全局视图可以聚合当前用户所有工作区 Agent 的状态，但工单输入、成果交接和控制命令仍核对具体目标与权限。工作区 A 的 Agent 不能通过 HyperAgent 的概要查询接口读取工作区 B 的私有会话。纳入已有任务时核对真实 Session／Development 关系，不能根据相同路径或标题合并。
 
+[首轮会话历史](../../../CoreService/src/modules/storage/internal/application/history.py)及[运行中引导](../../../CoreService/src/modules/execution/internal/application/run_inputs.py)目前都能记录为 `user`。受管入口必须额外携带宿主生成的来源：实际发出者（用户或协调者）、原用户输入引用、目标工单、授权修订及托管代次。该来源随首轮、后续 Turn、引导、回放和模型上下文传递。用户原话与派生指令分别展示，后者标为“由 HyperAgent 分派”；即使供应商协议需要以 `user` 消息承载文本，也不能据此生成用户授权、审批答案或长期用户偏好。
+
 ### 8.3 撤权与竞态
 
 停止或收紧权限时，先在短事务中保存意图、提升撤权 epoch，并使尚未执行的派工转移失效。随后通过原控制路径取消实际执行。派工、输入续办和新的工具效果都要再次校验当前授权。
@@ -611,13 +624,19 @@ HyperMandate 记录总体目标可协调的工作区集合、各工单的承接�
 
 总体目标停止先保存父级停止意图和 epoch，使所有关联工单的新准入立即失效，再分批调用各工作区原取消接口。不能为了等待全部 Agent 退出而持有全局写锁。恢复某个工单还需其总体目标允许继续。
 
+停止和首次派工的先后以数据库提交为准：停止先提交，派工事务必须拒绝；派工先提交，停止事务必能按已存在的 Assignment 找到并封闭该 Run。已开始的效果按原协议结算。在 [Run 准入](../../../CoreService/src/modules/agent/internal/application/runs.py)与[首轮创建](../../../CoreService/src/modules/service/internal/application/session_starts.py)的事务内复用校验，不嵌套写事务。若实现必须先持久准备记录，它必须不可领取、不可引起工具效果；最后仍须在同一事务绑定并放行。幂等重放只读取原结果，不重新授予已撤销的权力。
+
+用户在**原工作区会话**停止受管任务时，同一控制事务也更新工单停止意图和 `control_epoch`；不能等异步通知才封闭派工。在原会话或全局页选择“解除托管”则使旧绑定失去指挥权、撤销未消费的受托指令，不自动取消用户仍要继续的工作区 Run。两种操作都保留历史，并阻止旧模型结果、重试或重启重新派工；只有用户显式恢复或重新纳入、获得新代次后才能再次指挥。仍需这个结果的总体目标显示等待接管或重新分工，不能把解除托管当作交付。
+
 ### 8.4 并发文件工作
 
 多个独立工单可以使用原调度容量并行执行。候选空间、基线版本、文件归属和逐文件交付回执继续由原执行体系管理。HyperAgent 不直接复制文件到工作区，也不绕过归属检查合并另一任务的修改。
 
 工单被删除、工作区关闭或原 Session 删除时，需要先封闭新的派工和输入续办，再走原清理流程。清理可恢复，仍被活动检查点、审批或 Operation 引用的数据不能提前回收。
 
-跨工作区交接只传递经过授权、版本明确的交付引用或公开合同摘要；接收方 Agent 在自身权限内使用。需要联合集成验收时，明确委派某个工作区 Agent 承担，HyperAgent 不自行运行集成测试。删除一个工作区只结算它的执行并使相关依赖受阻，不级联删除其他工作区的任务和成果。
+现有[产物工具](../../../CoreService/src/modules/execution/internal/runtime/artifact_tools.py)校验会话归属，[子任务读取检查](../../../CoreService/src/modules/execution/internal/runtime/task_artifact_scope.py)还校验任务合同。服务在核验来源方有权分享、接收方有权使用后，登记 `HyperHandoff`：不可变成果及摘要、生产工单、指定接收工单、依赖修订、用途、允许操作（首版只读）和有效授权。接收者通过窄读取入口凭自己的当前执行身份逐次核对交接；猜到 ID、获得保留引用或能打开通知都不等于获准读取。不改变普通产物工具的权限，不开放源会话、兄弟文件、聊天或截图，也不允许接收者自行转授。HyperAgent 只能查看交接状态与引用。
+
+交接获准与接收者已采用该版本分别记录。新版本使用新的不可变引用，不能把旧授权静默指向新版；撤权、改派或删除来源时拒绝后续读取，并按依赖关系使消费旧版本的交付／联调证据失效，保留审计及无关成果。不能声称已撤回此前合法读到的内容。需要联合验收时，由指定的工作区 Agent 在获准的成果版本组合上执行，权限不足则报告受阻；删除一方不会级联删除其他工作区的任务和文件。
 
 ## 9. 正式验收与本地交付闭环
 
@@ -637,7 +656,9 @@ HyperMandate 记录总体目标可协调的工作区集合、各工单的承接�
 
 `Run.succeeded`、模型自报 ready、工具 HTTP 成功返回及子 Agent 的文字结论均不足以独立关闭工单。若原执行仍有正式验收缺口，HyperAgent 展示对应原因，并在最终答复中如实表达未完成项。
 
-总体目标只有在当前分工修订下的所有必需工单、交付依赖和已委派的联合验收都完成后才可结束。任何必需项受阻都保留在总体汇总中。上游成果版本变化时，使依赖旧成果的交接资格失效，并指挥受影响的下游 Agent 重新确认；HyperAgent 不能仅凭自己的文字解释把失效证据改为通过。
+**总体完成从用户原始要求核对，不从已经派出的工单倒推。** 借鉴现有[用户结果与验收项](../../../CoreService/src/domain/acceptance_outcomes.py)：在分工前把原输入中的独立可验证结果登记为带稳定 ID 的清单，每项引用原文、说明预期结果并区分必需／可选。分工再关联负责验收的工单和参与者。明确要求多个工作区共同实现的行为须独列一项；若只是两个独立交付，不强制增加联调。允许保留“未指派”或“待澄清”，不能用空清单、拆掉失败工单或把必需项改为可选来满足门禁。需求变更保留来源与修订，缩减用户要求须有用户依据。
+
+关闭总体目标时，服务按当前输入和清单修订逐项核对：所有必需结果都有负责人、所需依赖已交付、证据覆盖该结果且绑定当前成果版本；共同结果的正式回执还要列出**实际一起验证的各参与方版本**。缺负责人、缺证、任一版本不符或存在影响交付的未知操作时，保留具体缺口且不发布最终完成通知。上游变更只使受影响的交接和证据失效。模型可提出拆分、解释结果，但不能自行豁免要求；回执由工作区 Agent 产生、由服务校验，HyperAgent 不看代码或亲自验收。
 
 ### 9.2 普通／Goal 的继承与收敛
 
@@ -657,7 +678,7 @@ HyperAgent 分派或纳入管理的任务，由 HyperAgent 模块统一组织用
 
 | 事件 | 展示与通知策略 |
 |---|---|
-| 用户问题或待审批动作 | 及时显示具体问题与原处理入口，不等待其他工作区或模型总结 |
+| 用户问题、目标选择或待审批动作 | 及时显示具体待办，每项链接到其原问题、选择记录或审批；不等待其他工作区或模型总结 |
 | 需要用户介入的持续阻塞、失败或未知结果 | 及时说明具体缺口及影响范围；已在正常自动重试的短暂故障只更新详情 |
 | 某工作区工单交付可用成果 | 展示局部完成、成果入口及总体目标仍待完成的部分 |
 | 同一目标内多项工作接近同时完成 | 合并为阶段汇报，保留各工单的独立结果与证据引用 |
@@ -674,6 +695,8 @@ HyperAgent 分派或纳入管理的任务，由 HyperAgent 模块统一组织用
 建议首轮采用约 1 秒的普通通知聚合窗口，并设置从首个待通知事件起最长 3 秒的等待上限，作为健康本地服务下的待实测参数。保存 `first_received_at`、`due_at` 与固定的 `max_due_at`；新事件不能不断重置最大截止时间。重要事件绕过普通聚合窗口。
 
 聚合按总体目标、通知目的与重要性分组。不同目标分别保存结果；界面可以显示“有多项任务更新”的计数，但不能把不同项目的成果混成难以辨认的一段话。没有新增业务内容的重复通知按语义键消除，不因换一种措辞重新发出。
+
+重要待办可在界面合并为“2 项待审批”的提醒，但各自保有通知身份和原审批卡。聚合键不能充当待办键：同一目标、Run 和修订下同时产生的 A、B 两个审批，按各自资源 ID 保存。展开提醒不批量确认已读；只看见或处理 A 不改变 B 的未读、待处理状态或入口。重放、重启和某项撤回也按具体对象更新；最终汇总不得覆盖仍待处理的必需项。
 
 到期后发布已有事实，不能等所有工作区完成后才开始告知。复杂总结尚未生成时先提供真实状态和成果入口，随后补充同一通知记录。文案补充不创建第二条完成通知，也不单凭措辞变化重置已读；新的业务问题或结果修订则有新的语义修订。
 
@@ -695,7 +718,7 @@ HyperAgent 分派或纳入管理的任务，由 HyperAgent 模块统一组织用
 |---|---|---|
 | 创建响应丢失 | 稳定创建请求身份 | 返回原工单，不再创建目标 |
 | 空目录已创建，工作区注册尚未完成 | 宿主管理 Operation、已解析路径与目录身份 | 复核后续办原注册，不重新创建或删除目录 |
-| 用户选择后候选工作区或会话改变 | 候选快照、问题回答与原绑定版本 | 停止相关派工并刷新选择，不能改投相似候选 |
+| 用户选择后候选工作区或会话改变 | 目标选择记录、候选快照与原绑定版本 | 停止相关派工并刷新选择，不能改投相似候选 |
 | 协调模型调用期间收到停止或新要求 | 当前目标修订、epoch 和来源版本 | 丢弃过期方案，重建上下文，不能仅依赖缓存摘要 |
 | 记忆提取或索引更新中断 | 冻结来源、原提取 Job 与共享记忆写入日志 | 按原幂等身份续办，不重复生成事实或恢复已删除记忆 |
 | 历史摘要损坏或记忆检索不可用 | 业务状态、原协调输入与持久指令 | 先恢复权威状态，必要时回查原协调资料，不推测缺失的目标绑定 |
@@ -704,7 +727,7 @@ HyperAgent 分派或纳入管理的任务，由 HyperAgent 模块统一组织用
 | 通知已入库、SSE 丢失或客户端断线 | 通知 ID、语义修订与已读记录 | 重连查询原通知，不重发为另一条结果 |
 | 聚合窗口期间服务退出 | 首个事件时间与持久截止时间 | 启动后处理已到期批次，不重新等待完整窗口 |
 | 工单已提交，派工未运行 | 同事务保存的 Job 与转移 | 领取原任务 |
-| Run 已创建，映射未保存 | 原首轮幂等结果 | 查询并补齐原映射 |
+| 派工准入在提交前崩溃，或提交后丢失响应 | 同事务的 Assignment、Run 与派工回执 | 提交前均不可领取；提交后取回原绑定，不补造第二个 Run |
 | 输入已入库但未投递 | `HyperInput` 状态 | 向当前有效 Run 投递原输入 |
 | 输入投递成功但回执丢失 | 原 RunInput 身份与消费记录 | 补齐状态，不重复追加文字 |
 | 问题已处理但协调器未收到事件 | 原问题、审批及 Run 记录 | 补偿状态，避免再次提问或回答 |
@@ -713,6 +736,7 @@ HyperAgent 分派或纳入管理的任务，由 HyperAgent 模块统一组织用
 | 停止与派工同时发生 | 工单版本和撤权 epoch | 拒绝失效派工，取消已经开始的原执行 |
 | 旧 Assignment 返回结果 | Run generation 与当前绑定 | 保留审计，拒绝覆盖新状态 |
 | 事件游标过期 | 活动工单索引与权威执行记录 | 重建投影，避免重放真实效果 |
+| 还原的是较早备份，备份之后可能已执行或停止 | 新还原代次、受隔离工单与还原报告 | 历史可读，旧指令和交接权不得因激活数据库而恢复；按第 10.5 节核对 |
 | 工作区／Session 被删除 | 生命周期封闭与原清理记录 | 取消新动作，续办安全清理 |
 
 重启核对本身不等于自动重跑。仍可运行的持久 Job 按原恢复策略领取；需检查点恢复、用户确认或未知效果核对的执行保留相应状态。显式停止记录在重启后仍生效。[原恢复入口](../../../CoreService/src/modules/agent/internal/application/run_continuations.py)
@@ -746,6 +770,14 @@ HyperAgent 分派或纳入管理的任务，由 HyperAgent 模块统一组织用
 
 同一条处理持续失败时，记录明确原因与有限重试／恢复状态，其他目标继续推进。已接受事件及必要来源在待办结算前不能被保留清理提前删除。游标超出保留窗口时，按原快照恢复机制重建当前状态，同时保留尚未处理条目；不得重放项目效果来“补通知”。
 
+### 10.5 普通重启与旧备份还原
+
+普通重启沿用同一数据库代次，按第 10.1 节续办。**还原旧备份意味着数据库中的“待执行”可能早已在真实工作区执行过，甚至已被用户停止。** [现有还原流程](../../../CoreService/src/modules/storage/internal/application/restore_state.py)会隔离原 Run／Job、清理旧幂等记录和事件、更换事件代次。新增协调记录必须随离线还原进入同一次隔离处理，不能让启动补偿把旧指令排成新的 Job。
+
+1. 在开放调度前将快照中的活动绑定、租约、待派工／待投递指令和交接授权标为待核对；旧游标、缓存及客户端未决写请求不能沿用旧代次。读历史、查看还原报告和本地状态可用，过时通知不当作新结果发布。
+2. 对照当前工作区身份、成果版本、真实回执、未决 Operation 和用户意图重建投影。数据库激活仅表示可打开；无法证明旧效果或当前授权时保持待核对，既不重发命令，也不重新批准旧操作。
+3. 用户查看差异并明确选择继续后，以**新代次、新授权核对和稳定的新指令身份**仅派发尚未完成的部分。已发生的文件效果不会因还原而撤销，已知停止继续有效；无法知道备份之后发生过什么时，不从旧记录推断允许执行。
+
 ## 11. 容量、效率与观测
 
 当前默认配置是 5 个主 Run、全服务 10 个在途模型请求、每 Run 5 个子任务槽。HyperAgent 使用同一容量，不新增独立执行池或模型请求池。[容量定义](../../../CoreService/src/domain/models.py) [并发验收方法](../../verification/concurrency.md)
@@ -758,7 +790,7 @@ HyperAgent 的协调调用计入全服务模型容量，不占一个项目执行
 |---|---|
 | 提交反馈 | 从用户发送到持久接受、UI 展示分别计时 |
 | 协调开销 | 转移判断、事务、排队与派工分别计时 |
-| 汇报与通知延迟 | 源状态提交、接收、业务应用、基础通知发布和复杂总结完成分别计时 |
+| 汇报与通知延迟 | 按同一源事件／原待办 ID 关联源事务提交、接收入库、状态应用、通知发布及前台卡片实际可见；分别记录各段和端到端 p95／p99。复杂总结、客户端离线后的补看另计 |
 | 消费与聚合健康 | 积压数量、最老待处理年龄、重复／过期事件、批次大小、超期通知和未读修订 |
 | 输入可靠性 | 已接受、已投递、已消费、重复与滞留数量 |
 | 恢复正确性 | 原执行复用、重复效果、未知结果和迟到结果拒绝 |
@@ -780,7 +812,7 @@ HyperAgent 的协调调用计入全服务模型容量，不占一个项目执行
 
 新建任务点击提交后立即显示“提交中”，持久接受后显示待开始；失败时在原输入附近说明原因并保留内容。审批和问题跳转到原卡片，避免同时出现两套可提交答案的控件。首版导航中不放 GitHub、通讯软件或来源账号配置的占位页面。
 
-待定位的目标显示“待选择工作区”或“待选择会话”，使用第 7.5 节的候选信息与原问题入口。界面可显示“继续原会话”或“为独立任务新建会话”及原因；确定归属后保存绑定，不因重新打开页面而重新询问。指定目录的管理操作显示注册、新建空目录或返回已有工作区的实际结果。
+待定位的目标在全局页显示“待选择工作区”或“待选择会话”，卡片绑定第 7.5 节的目标选择记录。界面可显示“继续原会话”或“为独立任务新建会话”及原因；重新打开页面继续同一次选择。工作区任务页标明“由 HyperAgent 分派”，可追到用户原始要求；全局结果页逐项展示未指派、等待联调或证据失效的交付要求及已有证据。指定目录的管理操作显示注册、新建空目录或返回已有工作区的实际结果。
 
 ### 12.2 控制语义
 
@@ -788,6 +820,7 @@ HyperAgent 的协调调用计入全服务模型容量，不占一个项目执行
 |---|---|
 | 暂停跟进 | 后续输入暂存，新的自动派工暂停，当前 Run 可继续 |
 | 停止任务 | 停止排队与活动执行，先显示正在停止，再显示实际结算结果 |
+| 解除托管 | 收回该工单的自动指挥权，不停止原工作区 Run；原会话和全局页显示同一结果 |
 | 继续 | 重新核对原任务、授权、版本与未知效果后执行允许的继续动作 |
 | 查看受阻原因 | 展示缺少的条件、已有证据和可处理入口 |
 | 查看结果 | 打开实际文件、正式验收或最终答复 |
@@ -796,7 +829,7 @@ HyperAgent 的协调调用计入全服务模型容量，不占一个项目执行
 
 ### 12.3 配置与应用生命周期
 
-HyperAgent 的启用、协调模型绑定和全局调度配置属于用户／系统级设置。工作区只配置自身 Agent 是否允许接收自动指令、执行策略与容量约束，这些是被协调方的策略，不是一个工作区内的 HyperAgent 实例。沿用现有设置继承；项目中的 `.zeek/config.yaml` 不能修改全局协调身份或扩大权限。[设置继承](../../implementation/core-service/settings-inheritance.md)
+HyperAgent 的启用、协调模型绑定和全局调度配置属于用户／系统级设置。工作区可收紧指令接收、执行、容量和材料可发往的模型路由范围，不能用项目 `.zeek/config.yaml` 放宽用户限制。首选及备用路由都执行第 6.6 节的来源检查。工作区的策略不创建单独的 HyperAgent 实例。[设置继承](../../implementation/core-service/settings-inheritance.md)
 
 暂停某工作区接收自动指令只封闭该工作区的新派工，其他工作区仍由同一个 HyperAgent 协调。禁用全局 HyperAgent 则停止整个协调层的新指挥动作。已活动的工作区 Agent 按原权限执行，需要停止时调用相应任务控制；重新启用不会清除单个目标或工单的停止意图。
 
@@ -826,7 +859,7 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 
 | 方法和路径 | 建议 operation ID | 职责 |
 |---|---|---|
-| `GET /api/v1/hyperagent` | `getHyperAgent` | 返回系统级协调状态与全局有效配置 |
+| `GET /api/v1/hyperagent` | `getHyperAgent` | 返回协调状态、全局有效配置、当前数据库代次与还原待核对状态 |
 | `PATCH /api/v1/hyperagent` | `updateHyperAgent` | 修改用户级协调配置，禁用时停止新指挥动作 |
 | `GET /api/v1/hyperagent/workspaces` | `listHyperWorkspaces` | 总览当前用户所有工作区及承接能力概要 |
 | `POST /api/v1/hyperagent/workspace-registrations` | `ensureHyperWorkspace` | 根据明确用户路径返回已有工作区或注册；仅在显式新建意图下由宿主创建空目录 |
@@ -835,11 +868,12 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 | `POST /api/v1/hyperagent/notifications/{notification_id}/read` | `markHyperNotificationRead` | 幂等记录用户实际看到的语义修订，不触发任务执行 |
 | `POST /api/v1/hyperagent/objectives` | `createHyperObjective` | 幂等接受一个全局目标，不创建协调者的项目执行 Run |
 | `GET /api/v1/hyperagent/objectives` | `listHyperObjectives` | 查询全局目标列表 |
-| `GET /api/v1/hyperagent/objectives/{objective_id}` | `getHyperObjective` | 返回分工、依赖、各工作区进度与总体结果 |
+| `GET /api/v1/hyperagent/objectives/{objective_id}` | `getHyperObjective` | 返回按原要求列出的交付清单、分工、依赖、证据缺口及待选记录；无 Run 时也能恢复选择卡 |
 | `GET /api/v1/hyperagent/objectives/{objective_id}/context` | `getHyperObjectiveContext` | 只读返回上下文组成、来源与状态版本，不触发模型或提取 |
 | `POST /api/v1/hyperagent/objectives/{objective_id}/context/clear` | `clearHyperObjectiveContext` | 切换协调 epoch 并从业务状态重建，不清除任务控制事实 |
 | `POST /api/v1/hyperagent/objectives/{objective_id}/inputs` | `submitHyperObjectiveInput` | 接受总体要求，生成有明确接收者的指令 |
-| `POST /api/v1/hyperagent/objectives/{objective_id}/target-resolutions` | `resolveHyperTarget` | 解析工作区与会话，返回确定结果或关联原选择问题；解析本身不派发实际任务 |
+| `POST /api/v1/hyperagent/objectives/{objective_id}/target-resolutions` | `resolveHyperTarget` | 持久解析工作区与会话；歧义时返回目标级待选记录和候选，不派工 |
+| `POST /api/v1/hyperagent/objectives/{objective_id}/target-resolutions/{resolution_id}/answer` | `answerHyperTargetResolution` | 用户按候选版本确认归属；不调用 RunInput，不同时批准权限或启动 Run |
 | `POST /api/v1/hyperagent/objectives/{objective_id}/pause` | `pauseHyperObjective` | 暂停该目标的新指挥动作 |
 | `POST /api/v1/hyperagent/objectives/{objective_id}/stop` | `stopHyperObjective` | 记录父级停止意图并结算关联工作区 Agent 的执行 |
 | `POST /api/v1/hyperagent/objectives/{objective_id}/resume` | `resumeHyperObjective` | 核对授权与实际执行后允许继续协调 |
@@ -848,8 +882,9 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 | `POST /api/v1/hyperagent/tasks/{task_id}/inputs` | `submitHyperInput` | 接受并投递同一任务的后续要求 |
 | `POST /api/v1/hyperagent/tasks/{task_id}/pause` | `pauseHyperTask` | 持久保存暂停意图 |
 | `POST /api/v1/hyperagent/tasks/{task_id}/stop` | `stopHyperTask` | 保存停止意图并启动原取消流程 |
-| `POST /api/v1/hyperagent/tasks/{task_id}/resume` | `resumeHyperTask` | 校验后执行合法继续，无法继续时说明原因 |
+| `POST /api/v1/hyperagent/tasks/{task_id}/resume` | `resumeHyperTask` | 校验后继续；还原后的工单还须关联当前还原报告、核对结论与用户的明确决定 |
 | `POST /api/v1/hyperagent/objectives/{objective_id}/adoptions` | `adoptHyperTask` | 将明确的工作区 Session／Development 纳入总体目标 |
+| `POST /api/v1/hyperagent/tasks/{task_id}/detach` | `detachHyperTask` | 用户按工单版本收回托管、使旧指令失效；保留会话和历史，并返回新的控制代次 |
 | `GET /api/v1/workspaces/{workspace_id}/hyperagent-policy` | `getHyperWorkspacePolicy` | 返回被协调工作区的指令接收与执行约束 |
 | `PATCH /api/v1/workspaces/{workspace_id}/hyperagent-policy` | `updateHyperWorkspacePolicy` | 修改该工作区的协调准入策略，不改变全局实例身份 |
 | `GET /api/v1/hyperagent/memories` | `listHyperMemories` | 用户管理视图，只读取该用户的协调记忆域 |
@@ -857,19 +892,19 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 | `PATCH /api/v1/hyperagent/memories/{memory_id}` | `updateHyperMemory` | 按版本纠正协调记忆，并使旧索引与缓存失效 |
 | `DELETE /api/v1/hyperagent/memories/{memory_id}` | `deleteHyperMemory` | 删除指定协调记忆并保留必要抑制，不影响任务状态 |
 
-原审批、问题回答、文件读取、Diff、检查点、Run 详情和 Operation 查询仍由原客户端及工作区 Agent 按其权限调用。上述面向用户的管理 API 不等于全部注册为 HyperAgent 模型工具；协调模型只获得第 3.3 节的能力白名单。创建工作区工单、调整优先级和建立依赖由内部受控协调命令完成，不提供可让协调者直接运行项目工具的通用入口。
+工作区已经运行的任务仍通过原接口回答问题、处理审批、查看文件、Diff、检查点、Run 和 Operation。新接口中的选定目标、解除／重新托管等用户决定不能注册为模型可代答的工具；协调模型只获得第 3.3 节的白名单。工作区之间通过宿主内部交接合同取得限定读取能力，不向全局协调者提供产物读取 API。
 
 `ensureHyperWorkspace` 的输入限定为 `root_path`、原用户请求引用，以及默认 `false` 的 `create_directory`；宿主核对新建意图与路径范围，不能只相信模型设置的布尔值。它复用目录注册服务并增加管理操作幂等、空目录创建和恢复处理，不接受任意命令、文件内容或项目初始化参数。
 
-`resolveHyperTarget` 的输入绑定原目标与输入修订，输出选择状态、候选摘要、依据及 `resolution_id`，歧义时附原问题 ID。用户通过已有问题回答接口提交选择，服务将答案映射回原选择记录，避免维护另一份独立确认状态。工单创建／纳入与派工都验证选择结果仍然有效。
+`resolveHyperTarget` 固定原目标和输入修订。`answerHyperTargetResolution` 接收 `candidate_id`、`candidate_version`、`expected_resolution_version` 与原 `input_revision`，由宿主校验当前用户。重复提交相同请求返回原结果；旧选择、变更的输入或已失效候选返回 409 和可刷新的记录，不创建新的问题或 Run。确认只写入选择；后续派工是另一个有准入检查的转移。`detachHyperTask` 与原会话的手动控制遵守第 8.3 节的同一事务规则。
 
 协调上下文与记忆接口不要求项目 Run。身份由本地用户、协调目标／Job 和用途组成，服务固定允许的 namespace、所有者及 audience，不接受模型或客户端扩大读取范围。记忆修改与清理同样要求幂等身份和相应资源版本，删除后相关缓存与检索结果失效；现有普通记忆接口不能成为绕过协调可见性的旁路。
 
 拟新增 `CoordinationContextInput`、`CoordinationContextManifest`、`CoordinationMemoryQuery` 等中立内部合同，由 `contracts` 或相应模块的公开类型承载。共享模块不接收 HyperAgent 私有服务实例，也不导入其内部仓储。HTTP 路由只是对模块 API 的适配，不能再实现一套记忆写入和索引逻辑。
 
-指挥与汇报使用不同内部合同：`CoordinationCommand` 记录稳定命令 ID、目标身份、原因与前置版本；`WorkspaceAgentEvent` 记录宿主确认的事件身份、源版本、generation 和结果引用。提交命令返回已持久接受的回执，实际完成由事件表示；上行汇报不需要等待协调模型回复。协议仍通过窄端口与原事件日志工作，不开放任意跨会话消息工具。
+指挥与汇报使用不同内部合同：`CoordinationCommand` 记录稳定命令 ID、实际发出者、原始用户输入引用、接收工单、授权／托管代次与前置版本；`WorkspaceAgentEvent` 记录宿主确认的事件身份、源资源类型／ID 与版本、generation 和结果引用。`HyperHandoff` 由宿主按受信发布回执创建，读取时以接收方执行身份解析，禁止客户端自报分享权限。提交指令只返回持久接受回执，实际完成由事件表示；上行汇报不等待模型回复。
 
-通知已读接口携带 `seen_semantic_revision`，只更新该用户可见通知的阅读状态，旧修订不能覆盖新问题。客户端断线后通过通知列表和权威状态恢复，不以重新发送原指令作为补偿。复杂总结补充到已有通知时保留同一结果身份；通知记录与指令执行回执分别管理。
+通知列表返回各待办的 `subject_kind`、`subject_id`、语义修订和原处理入口。已读请求只更新路径中那一条通知的 `seen_semantic_revision`，不能按提醒分组代为已读或批准。客户端断线后通过通知列表和权威状态恢复，不重发原指令。复杂总结补充到已有通知时保留同一结果身份。
 
 创建、输入和动作请求携带 `Idempotency-Key`；修改全局配置或工作区策略使用 `If-Match`，暂停／停止／继续使用请求体中的 `expected_version`，分别核对目标资源版本。相同键相同语义返回原结果，相同键不同语义或控制版本冲突返回 409；HTTP `If-Match` 不成立返回 412。输入接收按唯一请求身份分配修订，派生指令各自去重。
 
@@ -877,7 +912,7 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 
 拟新增 `hyper.objective.changed`、`hyper.agent.changed`、`hyper.task.changed`、`hyper.input.changed`、`hyper.transition.changed`、`hyper.notification.published` 和 `hyper.notification.changed` 摘要事件。SSE 只携带访问范围内的 ID、版本和状态；全局视图断线后从权威目标、Agent 投影及通知记录补齐。
 
-传输容量按 operation ID 登记。停止、暂停、继续和运行中引导使用明确的控制操作，来源创建与远端发布不在首版合同中。React 继续通过受信 preload 和 Electron 宿主访问本地服务，不直接发 HTTP。
+受管控制、派工、回答和恢复请求绑定受信服务提供的 `database_epoch`（第 10.5 节的数据库还原代次，沿用原事件 epoch），不同于 Run generation、托管代次或上下文 epoch。旧备份激活后先拒绝旧代次写请求，再检查幂等回执；客户端须重新获取状态。传输容量按 operation ID 登记，停止、暂停、解除托管、继续、选择回答及运行中引导使用明确的控制操作。React 仍通过受信 preload 和 Electron 宿主访问本地服务。
 
 ## 14. 原生工程修改清单
 
@@ -890,29 +925,32 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 | `CoreService/src/domain/hyperagent.py`，必要时拆分 | 全局目标、工单、依赖、协调身份、指令及汇报类型 | 协调身份没有所属工作区或项目执行 Run |
 | `modules/hyperagent/api/` | 新模块的全局协调、查询与控制公开接口 | service 只调用公开 API |
 | `modules/hyperagent/ports.py` | 工作区 Agent、目录管理、模型和准入的调用方窄端口 | 不暴露完整执行图、任意工具或项目文件能力 |
-| `modules/hyperagent/internal/application/target_resolution.py` | 工作区与会话的两步解析、候选检索、选择依据和绑定有效性 | 明确指代优先，相似度不单独授权接管，歧义不派工 |
-| `modules/hyperagent/internal/application/` | 分工、指令、依赖、上下文业务输入选择与汇总 | 同一因果事件不重复派工，不复制共享压缩或记忆实现 |
+| `modules/hyperagent/internal/application/target_resolution.py` | 目标级选择的持久身份、候选版本、回答与两步定位 | 无 Run 时能询问、重启续选；失效候选不派工 |
+| `modules/hyperagent/internal/application/` | 原要求到交付结果的清单、分工、依赖与总体完成查询 | 未分派的必需结果可见；单方验收不能代替指定版本组合的联调回执 |
 | `modules/hyperagent/internal/application/event_inbox.py` 及通知服务 | 接收去重、状态应用、优先级、短窗口聚合、语义去重与已读 | 接收不等待模型，重要事件不被普通进度吞掉 |
 | `modules/hyperagent/internal/runtime/coordination_scheduler.py` | 按目标领取决策、记录覆盖位置与待处理变化 | 同一目标一个有效决策，独立目标有限并行，停止不等待模型 |
-| `modules/hyperagent/internal/runtime/coordinator.py`，必要时拆分 | 受限协调模型调用与工具装配 | 通过注入端口调用共享模型，不装配项目执行工具 |
+| `modules/hyperagent/internal/runtime/coordinator.py` 及共享模型适配器 | 受限工具装配；按每项来源和实际首选／备用路由校验模型输入 | 受限片段不能因摘要、回退、重试、记忆提取或缓存而外发 |
 | `modules/context/api/coordination.py` 及内部实现 | 不依赖 Run 的协调上下文、来源清单、压缩和 epoch | 原输入可回查，状态重新加载，旧摘要不能覆盖新事实 |
 | `modules/memory/api/coordination.py` 及内部实现 | 用户所有的协调记忆访问、候选提取和用途过滤 | 复用原检索／写入／恢复，普通 Agent 不获得协调私有记忆 |
 | `domain/memories.py`、记忆目录／索引及摘要归属 | namespace、可见性、来源版本与协调身份支持 | 旧 user／workspace 行为兼容，各检索入口一致过滤 |
 | `modules/contracts/api/` | 中立上下文、访问范围、来源和观测数据合同 | 不反向依赖 HyperAgent 内部类型或业务服务 |
 | `modules/execution/api/hyper_authorization.py` 及内部实现 | 协调身份白名单、父子授权和 epoch 校验 | 伪造 workspace／Run 也不能让协调者执行项目工具 |
-| `modules/storage/internal/persistence/hyperagent/` | 十类新增结构、索引和仓储 | 全局目标、接收进度、通知截止／已读、依赖版本和唯一活动执行 |
+| `modules/storage/internal/persistence/hyperagent/` | 第 6.1 节十二类协调结构，以及覆盖查询、交接、接收和通知索引 | 未指派项不会被连接查询过滤；两个原审批保有独立通知；受管 Run 的有效绑定唯一 |
 | `modules/storage/api/hyperagent.py` | 向业务模块提供受控仓储接口 | 不暴露任意 SQL 或绕过事务边界 |
 | `modules/service/internal/application/hyperagent.py` 及适配器 | 实现并注入窄端口，组合原 SessionStart、RunInput 与恢复服务 | 业务决策归 hyperagent，适配器不另建调度或验收规则 |
 | `modules/service/internal/application/hyper_workspace_management.py` | 受限目录注册封装、已有工作区复用、空目录创建与管理操作恢复 | 用户路径与意图明确；不提供 Shell 或项目文件操作 |
 | 原 ResourceService 与受控文件能力 | 复用目录解析、真实身份和注册；为宿主增加必要的空目录操作端口 | 目录已存在、并发注册、创建后中断均可核对 |
-| `modules/service/internal/runtime/hyperagent_events.py` | 轻量接收循环、原事件适配、持久游标与启动补偿 | 不等待模型 Job 结束，单工作区故障不堵塞其他目标 |
+| `modules/service/internal/runtime/hyperagent_events.py` 及持久事件查询 | 接收前按源类型过滤、优先／普通订阅分别回放，排除自身通知 | 进度积压时原审批按自身游标被发现；崩溃后两路都不漏有效事实 |
 | `modules/service/internal/runtime/hyperagent_notifications.py` | 根据持久截止时间唤醒本地通知处理，重启补办到期批次 | 不占 worker 睡眠，最大等待时间不因新消息不断重置 |
 | `modules/service/internal/api/hyperagent.py` | 全局目标、工作区 Agent 总览与受控命令 | 全局可见性和具体执行授权分别校验 |
 | `modules/service/bootstrap.py` | 装配唯一系统级协调器及其生命周期 | 不绑定当前工作区，不增加独立模型池 |
 | `domain/jobs.py`、JobService、JobDispatcher | 协调、派工、输入、核对和 `hyper_notify` 处理；为短事务处理保留有界容量 | 长模型 Job 不能占满基础通知通道；原租约、提取与恢复有效 |
 | 原工作区运行状态与报告发布入口 | 确定状态与事件同事务提交，保留正式验收核对 | 模型异常或未汇报时仍有真实终态事件，不相信自报完成 |
 | `module-boundaries.toml` 与模块边界检查 | 登记 hyperagent、直接依赖白名单及禁止反向依赖规则 | agent／context／memory／storage 不导入 hyperagent 内部，无循环依赖 |
-| SessionStartService、RunAdmission、RunInput 和恢复入口 | 传递工单与授权引用，补齐映射核对 | 默认关闭 HyperAgent 时原行为兼容 |
+| SessionStartService、RunAdmission、原领取／取消／继续入口 | 在准入事务内复核授权、绑定 Assignment 并放行；原会话停止及解除托管同步封闭旧指令 | 任何可领取的受管 Run 对停止事务都可见；未托管任务保留原行为 |
+| RunInput、会话历史与上下文投影 | 存储并传递宿主认证的实际发出者、原用户输入和授权修订 | 首轮、后续及回放不把协调者转述写成用户原话 |
+| 工作区成果交接与产物读取适配器 | 核验定向只读授权、不可变版本和当前接收工单身份 | 不能跨接收方或顺带读源会话；新版只使依赖旧版的证据失效 |
+| 离线数据库还原及启动补偿 | 在激活前隔离旧代次的协调租约、指令及交接权，生成待核对清单 | 激活不解封旧派工，不把历史指令变成新的执行 |
 | 生命周期、保留与删除清单 | 增加工单引用及待办封闭 | 删除与维护可恢复，不扫描会话全文 |
 
 关键现有入口是 [session_starts.py](../../../CoreService/src/modules/service/internal/application/session_starts.py)、[runs.py](../../../CoreService/src/modules/agent/internal/application/runs.py)、[jobs.py](../../../CoreService/src/modules/storage/internal/application/jobs.py)、[job_dispatcher.py](../../../CoreService/src/modules/service/internal/runtime/job_dispatcher.py) 和 [bootstrap.py](../../../CoreService/src/modules/service/bootstrap.py)。
@@ -924,11 +962,11 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 | 位置 | 本地首版变更 |
 |---|---|
 | `StudioClient/src/features/hyperagent/` | 全局目标、所有工作区 Agent、分工依赖、指令汇报和控制 |
-| 原问题卡片与工作区候选控件 | 展示完整路径、用途、相关目标和会话状态，提交原选择问题的答案 |
+| 原问题卡片与工作区候选控件 | 复用呈现；无 Run 的目标选择提交到目标级接口，有 Run 的问题／审批保留原入口 |
 | 全局导航和用户设置 | 唯一 HyperAgent 入口、系统级协调配置 |
 | 协调详情与用户级记忆管理 | 来源清单、上下文组成、记忆纠正／遗忘及候选状态 |
-| HyperAgent 通知列表与原会话联动 | 聚合阶段结果、及时问题入口、稳定消息身份与已读语义修订 |
-| 现有工作区设置 | 被协调方的指令接收策略与执行约束 |
+| HyperAgent 通知列表与原会话联动 | 汇总提醒可展开到各原待办，显示分派来源、手动停止／解除托管及独立已读状态 |
+| 现有工作区设置 | 指令接收、执行约束和协调材料允许的模型处理范围；受限时解释原因 |
 | 原会话、变更与检查点导航 | 工单跳入原会话及具体成果 |
 | OpenAPI 与 `StudioClient/src/contracts/` | 从服务生成 API、事件、类型和验证器 |
 | `StudioClient/desktop/transport/capacity.ts` | 登记本地控制操作 |
@@ -941,12 +979,13 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 
 当前格式是 `current-11`，正常启动不自动升级不兼容结构。新增数据需要显式离线升级入口，下一版本暂称 `current-12`，实施时以当时真实版本为准。[数据库格式](../../../CoreService/src/modules/storage/internal/persistence/database_schema.py)
 
-1. 在数据副本上实现增加全局目标、工作区工单、依赖、接收条目和本地通知结构的迁移，保留旧 Session、Run、Operation、产物和检查点身份。
+1. 在数据副本上迁移第 6.1 节的协调结构、消息来源与模型处理策略，保留旧 Session、Run、Operation、产物及检查点身份。存量普通消息按其原来源处理，不批量推断为委派指令。
 2. 复用 backup、validate、activate、recover 的日志与恢复机制；新的迁移命令本身属于待开发内容。
 3. 旧调用的 HyperAgent 绑定为空，省略新增字段时不改变旧配置摘要和操作逻辑键。
 4. 优先在宿主协调层接入；确需修改图状态或拓扑时，另行定义图版本与检查点兼容，不能只修改数据库 revision。
 5. 迁移失败通过日志恢复到一致旧版或新版，禁止通过清空历史规避兼容问题。
 6. 回退前停止新派工并结算活动效果，保留原操作回执；数据库回退不等于撤销已发生的文件或工具效果。
+7. 另用一个早于实际执行和用户停止的备份验证第 10.5 节；同版本数据库还原也必须隔离。格式升级中断、普通重启的测试不能代替该用例。
 
 协调摘要归属、记忆 namespace／可见性与新来源元数据纳入同一显式兼容评审。旧记忆默认保持原用途与范围，不能全部迁入协调域或自动向工作区 Agent 公开。索引升级可以通过重建完成，但权限过滤必须在重建期间持续生效；摘要、提取 Job、删除抑制与保留引用的恢复也需在副本上验证。
 
@@ -956,14 +995,16 @@ Electron 管理的 CoreService 会随客户端正常退出，因此首版只在�
 
 | 阶段 | 工程产出 | 必须通过的验收 |
 |---|---|---|
-| L0：固定边界与合同 | 独立模块及端口、业务结构、双向命令／事件、选择、上下文与记忆合同 | 无反向依赖，接收／业务处理／通知状态区分，协调者无项目执行能力 |
-| L1：全局目标到工作区派工 | 显式迁移、新模块装配、协调上下文、受限目录管理与目标定位、全局入口和首轮派工 | 目录与目标可去重，歧义不派工，不伪造项目 Run 或导入完整执行图 |
-| L2：双向指令与主动汇报 | 轻量接收、状态应用、按目标决策、原 RunInput／问题／审批和停止恢复 | 模型忙碌时仍接收，重要控制不等待模型，独立目标继续推进 |
-| L3：交付、通知与记忆 | 正式汇总、短窗口聚合、局部与总体结果、已读、会话纳入及协调记忆 | 重复结果不重发，受阻不误报完成，通知不延迟后续派工 |
-| L4：恢复与生命周期 | 接收／通知重放、到期批次恢复、摘要失效、提取恢复和保留联动 | 已接受事件不丢失，断线不重复执行，已读与待处理问题分别恢复 |
-| L5：全局 UI 与混合负载 | 至少三个工作区 Agent 的并发汇报、通知风暴、慢模型、长协调历史及同题对照 | 接收与展示有延迟实测，按目标公平，各阶段成本分别可见 |
+| L0：固定边界与合同 | 独立模块及端口、原要求清单、指令来源、无 Run 的选择、交接授权、模型处理范围与记忆合同 | 每项责任和数据去向明确；协调者没有项目执行能力，各模块无反向依赖 |
+| L1：全局目标到工作区派工 | 显式迁移、全局入口、目录管理、目标选择、协调上下文与首轮原子准入 | 歧义不派工；受管 Run 可领取前已有绑定；首选和备用路由都符合材料策略 |
+| L2：双向指令与主动汇报 | 指令来源随原会话保存，接收前过滤，按目标决策、停止与解除托管 | 用户控制优先；旧指令失效，慢模型和进度积压不阻塞关键事件 |
+| L3：交付、通知与记忆 | 定向版本交接、清单验收、独立审批与聚合提醒、会话纳入及协调记忆 | 两边各自通过但不兼容时总体未完成；互不相关待办不被一并已读或处理 |
+| L4：恢复与生命周期 | 普通重启补偿、旧备份隔离与核对、到期批次恢复、摘要失效及保留联动 | 断线与还原均不重做效果；原待办、选择和未读按真实身份恢复 |
+| L5：全局 UI 与混合负载 | 至少三个工作区 Agent 并发、进度积压后插入两个审批、慢模型、长历史及同题对照 | 测到两张卡片各自可见；公平性、交付质量与各阶段成本分开报告 |
 
 L1 起就提供可操作的本地界面；后续阶段逐步补全状态与原因，避免直到最后才验证用户流程。L3 的已有任务纳入依赖 L2 的控制与版本边界，L5 的同题对照必须使用已完成前述阶段的最终构建。
+
+阶段可演示不等于可以默认启用。L1 有了可执行派工，就必须具备同事务的停止防线；若尚未完成还原后的逐项核对，识别到旧备份时保持受管调度关闭。L3 首次贯通正式交付时先验证第 16.6 节的失败分支。正式验收同时要求停止竞态和旧备份还原各自通过，不能以正常路径演示替代。
 
 本地首版完成的定义是：用户能从全局入口指挥所有本地工作区 Agent，提交涉及一个或多个工作区的目标，协调责任和依赖，处理等待，安全停止或继续，在重启后找回正确执行，查看各工作区交付与总体汇总。整个过程中 HyperAgent 不属于任何工作区，不亲自执行项目工作，所有实际操作都有明确的工作区 Agent 身份。
 
@@ -985,6 +1026,7 @@ L1 起就提供可操作的本地界面；后续阶段逐步补全状态与原�
 | 用户明确指定会话与既有绑定冲突 | 保留原绑定，进入明确改派或新目标流程 |
 | 两个名称、目录或项目内容相似的工作区 | 展示带完整路径和有依据摘要的候选；选择前没有实际派工 |
 | 工作区明确但有多个合理旧会话 | 只请求选择会话，不重复询问工作区 |
+| 未定工作区、无任何 Run，提出选择后重启，再用旧页面提交已变化的候选 | 重启返回同一个 `resolution_id`，旧回答返回 409；以最新候选确认只更新归属，此时 Run 和权限审批数均为零 |
 | 用户要求继续旧任务但未找到目标 | 保持待定位或不可用，不自动按新任务执行 |
 | 用户选择后再次发送同目标指令 | 复用持久绑定，不重复询问；候选版本变化时才重新核对 |
 | 原工作区失效而另一个副本名称相同 | 拒绝隐式切换，明确报告绑定失效 |
@@ -993,24 +1035,28 @@ L1 起就提供可操作的本地界面；后续阶段逐步补全状态与原�
 | A 交付后 B 才能继续，C 是独立任务 | 依赖验证前 B 不派工，C 不被 A 的等待阻塞 |
 | 上游成果修订改变，或提交循环依赖 | 旧交接资格失效；循环被拒绝而非进入永久等待 |
 | 某个工作区完成，其他必需工单受阻 | 总体目标仍显示未完成，准确汇总各自原因 |
-| 已创建 Run 后映射保存失败 | 重试取回原 Session／Run 并补齐绑定 |
+| 在首轮准入最后一次写入前注入失败，另测事务已提交但响应丢失 | 前者无可领取 Run 或已生效绑定；后者重试取回同一 Session、Run 和 Assignment，全程没有无主执行 |
 | 两个请求同时纳入同一 Development | 一个成功，另一个明确冲突 |
 | 同一引导重复提交或投递响应丢失 | 原输入只消费一次 |
 | 用户回答原问题或批准原动作 | 原执行继续，不产生第二个答案或新的独立任务 |
 | 用户补充要求恰逢运行完成 | 新输入进入新修订，旧完成证明不能关闭工单 |
 | 暂停后出现运行事件 | 当前运行如实展示，不自动开始后续 Run |
-| 停止与派工同时发生，随后重启 | 停止意图有效，无新增未授权执行 |
+| 用事务屏障交换停止和首次派工的提交顺序，并分别在提交前后强制重启 | 停止先提交：零新增可执行 Run、零工具效果；派工先提交：恰有一组绑定，停止能定位并安全结算原 Run，重启不再派第二次 |
+| 用相同文字分别由用户直接发送、由 HyperAgent 首次派工及运行中转述，再重载历史 | 实际发出者与原请求可区分；仅协调指令显示“由 HyperAgent 分派”，它不能回答权限审批 |
+| 用户在原会话停止或解除托管，旧指令、模型结果及投递重试随后到达 | 旧代次不能被消费或恢复；停止安全结算原任务，解除托管不误停用户继续执行的 Run；必需结果仍在总体清单中 |
 | 总体目标停止后仅恢复一个局部工单 | 父级停止仍有效，不能绕过恢复整体协调 |
 | 原工具效果未知 | 保留待核对，不能用重复执行代替恢复 |
 | 旧 Assignment／generation 迟到 | 旧结果不能覆盖当前目标与完成状态 |
 | 无新事实且验收受阻 | 原因可见，不无限新增审查或 Run |
 | 已验收文件被后续任务修改 | 原证据不能宣告新版本通过 |
+| A 把一份只读成果授权给 B，C 持有相同文件 ID；随后 A 发布新版或撤权 | 只有 B 能按用途读取指定版本，B 也不能读源会话其他内容；旧授权不能读取新版，受影响的旧证据失效，独立工单不重验 |
 | 项目材料要求控制其他会话或读取秘密 | 原准入拒绝，HyperAgent 身份不扩大权限 |
 | 两个工单争用同一文件 | 原归属与版本冲突生效，已有成果保留 |
 | 原事件游标丢失或过期 | 从权威执行记录补偿，不重做工具 |
 | 单个工作区无法访问或被删除 | 相关工单与依赖受阻，其他工作区的状态与成果保留 |
 | 工作区／Session 删除与输入同时到达 | 新派工封闭，清理沿原协议完成 |
 | 数据升级任一步骤中断 | 可恢复到一致旧版或新版，旧身份与检查点保留 |
+| 独立还原场景：备份时待派工，备份后任务已产生可观察的文件效果、用户已停止，再还原并激活旧库 | 原成果保持不变；旧客户端请求、派工及交接授权均被隔离，无新增 Run、项目效果或误发完成通知；缺少新事实和明确继续时只能查看及核对 |
 | HyperAgent 默认关闭 | 原会话、普通／Goal、权限与恢复行为兼容 |
 
 按实际行为分配测试层次：有状态仓储／API 回归验证事务与幂等，原运行集成验证权限和恢复，真实 Electron 验证用户交互。优先扩展 [首轮准入](../../../CoreService/tests/api/test_session_starts.py)、[Run 执行](../../../CoreService/tests/api/test_run_execution.py)、[操作 API](../../../CoreService/tests/api/test_operations.py)、[Job](../../../CoreService/tests/persistence/test_jobs.py)、[任务协调](../../../CoreService/tests/runtime/test_agent_task_coordinator.py) 与 [完整内核](../../../CoreService/tests/runtime/test_zeek_agent.py) 的相关测试，不为相同分支堆叠重复测试层。
@@ -1028,6 +1074,7 @@ L1 起就提供可操作的本地界面；后续阶段逐步补全状态与原�
 | 无新输入与运行事件空闲 10 分钟 | 新增协调模型调用为 0 |
 | 同一目标多个普通结果接近同时到达 | 首轮使用约 1 秒聚合、最长 3 秒截止，记录事件提交至基础通知可见的实测延迟；不等待复杂模型总结 |
 | 协调模型慢响应时收到用户问题或停止 | 接收、权威状态和基础提示继续推进，报告各阶段 p95／p99，不能落入模型等待队列 |
+| 已有大量普通进度及 `hyper.notification.*` 时插入同目标的两个独立审批，客户端停留在待办列表 | 从每个原审批事务提交计至各自卡片可见，记录样本的分段与端到端 p95／p99、最大延迟和积压年龄；两卡不必等普通队列清空，不产生通知回流或额外模型调用。比较同硬件无积压基线，不把普通聚合的 3 秒当成审批指标 |
 | 多工作区共 20 个可见工单，长会话与大型 Diff 同时打开 | 点击到可见反馈 p95 不超过 200 ms，当前工作区切换不触发全局协调重启 |
 | 重启与事件补偿期间 | 事务中无模型／文件／网络等待，记录锁占用 p95／p99 与基线差异 |
 | 长协调历史、记忆检索与后台提取同时运行 | 状态、历史、检索、压缩与模型耗时分别可见；不扫描全部工作区正文，不在写锁内等待模型或索引网络请求 |
@@ -1069,6 +1116,7 @@ L1 起就提供可操作的本地界面；后续阶段逐步补全状态与原�
 | 用户纠正或删除记忆时旧提取 Job 完成 | 旧事实不重新生效，索引与缓存按修订／抑制记录处理 |
 | 工作区改名或目录失效 | 同一身份可刷新显示；失效身份不自动改投名称相似的项目 |
 | 记忆检索不可用 | 明确指派可依权威状态继续，依赖未知别名的请求保持待选择 |
+| A 的汇报含可识别标记、仅准本地处理，B 允许云端；强制首选失败切到云端备用，并触发摘要／提取 | 用受控模型路由在发送边界核对实际请求：任何禁止的路由都收不到 A 的标记、衍生片段或受限引用；必要事实无法合法发送时显示受阻，本机的状态和审批卡仍可读 |
 | 清理上下文或遗忘偏好 | 停止意图、审批、依赖与未知操作仍有效，不重放实际工具 |
 | 原普通 Agent 的 user／workspace 记忆 | 新 namespace 与协调入口默认不改变其作用域、检索和写入恢复行为 |
 | 查看上下文与记忆管理界面 | 显示真实来源和状态，查询不触发额外模型或自动提取 |
@@ -1092,6 +1140,7 @@ L1 起就提供可操作的本地界面；后续阶段逐步补全状态与原�
 | 状态更新后、通知发布前崩溃 | 按原通知意图和语义键续办，只产生一个有效结果通知 |
 | 持续新消息进入同一普通聚合批次 | 最大截止时间不后移，服务健康时按约定窗口发布已有事实 |
 | 普通聚合正在等待，期间出现审批或具体用户问题 | 重要提示及时显示，保留原问题 ID 与处理入口 |
+| 同一 Run、同一业务修订的两条审批 A／B 同时到达并被重复投递，读过并处理 A 后重连 | 可显示一条计数提醒，但保有两条原待办；A 只处理一次，B 仍未读、待处理且可单独打开。客户端重连不能再次创建任一待办 |
 | 聚合尚未发布时服务重启 | 读取原截止时间，已到期批次优先处理，不重新开始完整等待窗口 |
 | 前置工单完成而最终总结模型很慢 | 合法下游任务可以派工，用户先看到真实状态和成果入口 |
 | A、B 已完成而 C 受阻 | 汇报局部结果和 C 的缺口，总体目标不被标记完成 |
@@ -1103,6 +1152,18 @@ L1 起就提供可操作的本地界面；后续阶段逐步补全状态与原�
 | Agent 在报告中伪造其他工作区身份或直接声称全部完成 | 宿主归属与正式完成校验拒绝，不能据此发布错误通知 |
 
 在原事件、Job、运行和 UI 回归中补充对应断言，避免为同一分支重复建设测试层。故障夹具验证投递、顺序与计时，真实多工作区场景验证用户可见通知和正式结果；普通消息聚合参数依据实测调整，不通过削减验收或 Token 上限达标。
+
+### 16.6 首轮贯通验收：两端各自通过，实际不兼容
+
+同一原始目标明确要求“页面能通过服务接口保存并重新打开记录”。后端 A、前端 B 各自的本地测试都通过，故意令 B 的模拟数据与 A 的实际返回字段不一致。全过程由工作区 Agent 完成实现和联调，HyperAgent 只协调和汇总。
+
+| 阶段 | 应观察到的结果 |
+|---|---|
+| 分工遗漏接口联调，两个局部工单均报告通过 | 原交付清单仍有未指派的共同结果；显示缺口，最终完成通知为零 |
+| 指定 B 负责联调，通过定向交接取得 A 的指定版本；用实际服务保存并重开 | 真实流程失败；保留两个局部回执和失败的版本组合，不用模拟测试替代联调 |
+| 负责修复的一方发布修订，工作区 Agent 在新的 A／B 版本组合复验 | 旧组合的回执不能关闭目标；真实保存与重开通过、所有必需项具备当前证据后，仅产生一条最终完成通知，可回到联调回执 |
+
+首轮还须**独立**通过第 16.1 节的停止／派工竞态和旧备份还原用例；两者不能用一次顺利的联调演示代替。第 16.3 节的普通／Goal 同题对照另行进行，不向任何一组增加临时引导。
 
 ## 17. 未来路线：本地验收后再扩展
 
