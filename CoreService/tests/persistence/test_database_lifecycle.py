@@ -1,9 +1,11 @@
 """Native ownership locks, current schema initialization and explicit SQLite backups."""
 
+import asyncio
 import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from threading import Event
 
 import pytest
 from sqlalchemy import insert, select
@@ -122,6 +124,93 @@ async def test_backup_retention_preserves_unrelated_user_files(tmp_path: Path):
     assert sum(item.exists() for item in backups) == 5
     assert all(path.exists() for path in backups[1:])
     assert marker.read_text() == "Keep this unrelated file."
+
+
+@pytest.mark.parametrize("damage", ["missing", "checksum", "foreign"])
+async def test_unusable_newer_backup_cannot_displace_a_local_copy(tmp_path: Path, damage: str):
+    database = tmp_path / "zeek.db"
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute("CREATE TABLE inventory (value TEXT)")
+        connection.commit()
+    retained = await create_backup(database, SCHEMA_REVISION)
+    expected = (retained / "zeek.db").read_bytes()
+    newer = await create_backup(database, SCHEMA_REVISION)
+    if damage == "missing":
+        (newer / "zeek.db").unlink()
+    elif damage == "checksum":
+        (newer / "zeek.db").write_bytes(b"Incomplete transfer")
+    else:
+        path = newer / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["data_directory"] = str(tmp_path / "another-service")
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    prune_backups(database, retain=1)
+
+    assert (retained / "zeek.db").read_bytes() == expected
+    assert (newer / "manifest.json").is_file()
+
+
+async def test_rotation_leaves_an_annotated_backup_intact(tmp_path: Path):
+    database = tmp_path / "zeek.db"
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute("CREATE TABLE inventory (value TEXT)")
+        connection.commit()
+    annotated = await create_backup(database, SCHEMA_REVISION)
+    note = annotated / "restore-notes.txt"
+    note.write_text("Restore together with the exported files.", encoding="utf-8")
+    latest = await create_backup(database, SCHEMA_REVISION)
+
+    prune_backups(database, retain=1)
+
+    assert note.read_text(encoding="utf-8") == "Restore together with the exported files."
+    assert (annotated / "zeek.db").is_file()
+    assert (latest / "zeek.db").is_file()
+
+
+async def test_service_can_run_while_backup_io_is_pending_and_owns_it_through_shutdown(
+    tmp_path: Path, monkeypatch
+):
+    settings = AppSettings(data_dir=tmp_path)
+    settings.limits.database_backups = 1
+    service = Connections(settings)
+    await service.open()
+    await service.close()
+    older = await create_backup(service.database, SCHEMA_REVISION)
+    newer = await create_backup(service.database, SCHEMA_REVISION)
+    reading, release = Event(), Event()
+    original_open = Path.open
+
+    def slow_open(path, mode="r", *args, **kwargs):
+        if path == newer / "zeek.db" and mode == "rb":
+            reading.set()
+            if not release.wait(10):
+                raise TimeoutError("Test did not release the backup reader")
+        return original_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", slow_open)
+    opening = asyncio.create_task(service.open())
+    closing = None
+    contender = Connections(settings)
+    try:
+        assert await asyncio.to_thread(reading.wait, 5)
+        await asyncio.wait_for(asyncio.shield(opening), 1)
+        assert await service.ready()
+        closing = asyncio.create_task(service.close())
+        await asyncio.sleep(0)
+        with pytest.raises(ServiceError) as error:
+            await contender.open()
+        assert error.value.code == ErrorCode.DEPENDENCY_CONFLICT
+    finally:
+        release.set()
+        await opening
+        if closing is None:
+            await service.close()
+        else:
+            await closing
+        await contender.close()
+    assert (older / "zeek.db").is_file()
+    assert (newer / "zeek.db").is_file()
 
 
 @pytest.mark.parametrize(

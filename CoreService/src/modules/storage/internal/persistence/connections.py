@@ -18,7 +18,7 @@ from sqlalchemy.pool import AsyncAdaptedQueuePool, PoolProxiedConnection
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import new_id
-from zeekagent.modules.storage.internal.persistence.backups import prune_backups
+from zeekagent.modules.storage.internal.persistence.backups import background_backup_rotation
 from zeekagent.modules.storage.internal.persistence.checkpoint_saver import ManagedSqliteSaver
 from zeekagent.modules.storage.internal.persistence.database_schema import (
     framework_versions,
@@ -133,8 +133,8 @@ class Connections:
                         set_={"value_json": framework_versions()},
                     )
                 )
-            await asyncio.to_thread(
-                prune_backups, self.database, self.settings.limits.database_backups
+            await self._stack.enter_async_context(
+                background_backup_rotation(self.database, self.settings.limits.database_backups)
             )
         except BaseException:
             await self.close()
