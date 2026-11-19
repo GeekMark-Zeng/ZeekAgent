@@ -1,0 +1,246 @@
+dialog {
+  width: min(420px, calc(100vw - 30px));
+  padding: 0;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+dialog::backdrop {
+  background: #071016a8;
+}
+.dialog-body {
+  position: relative;
+  padding: 25px;
+}
+.dialog-close {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+.dialog-body h2 {
+  font-size: 20px;
+  margin: 7px 0;
+}
+.dialog-body p {
+  font-size: 14px;
+  line-height: 1.8;
+  margin: 8px 0;
+}
+.review-icon {
+  width: 37px;
+  height: 37px;
+  border-radius: 8px;
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+.modal-kicker {
+  color: var(--amber);
+  font-size: 11px;
+  margin-top: 11px;
+}
+.file-ref {
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--bg);
+  border-left: 2px solid var(--line);
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.modal-actions {
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+.primary-btn {
+  background: var(--blue);
+  color: var(--blueink);
+  font-size: 12px;
+}
+.primary-btn:hover {
+  filter: brightness(1.08);
+}
+.modal-workspace {
+  gap: 10px;
+  margin-top: 17px;
+}
+.modal-workspace h2 {
+  margin: 0;
+}
+.session-quote {
+  padding: 10px 12px;
+  margin: 12px 0;
+  border-left: 2px solid var(--blue);
+  background: var(--bg);
+}
+.guide-steps {
+  margin: 12px 0;
+  padding-left: 20px;
+}
+.guide-steps li {
+  padding: 4px;
+}
+.mobile-only,
+.drawer-shade {
+  display: none;
+}
+@media (max-height: 790px) and (min-width: 761px) {
+  .goal-header,
+  .side-header {
+    padding-top: 15px;
+  }
+  .goal-header {
+    padding-bottom: 12px;
+  }
+  .thread {
+    padding-top: 10px;
+  }
+  .date-rule {
+    margin-bottom: 9px;
+  }
+  .user-message,
+  .bot-message {
+    margin-bottom: 14px;
+  }
+  .composer-wrap {
+    padding-top: 5px;
+    padding-bottom: 10px;
+  }
+  .capacity {
+    margin-top: 10px;
+    margin-bottom: 10px;
+  }
+  .composer textarea {
+    min-height: 34px;
+    height: 34px;
+  }
+  .plan-header {
+    padding-top: 6px;
+  }
+  .plan-steps {
+    padding-bottom: 7px;
+  }
+  .row-head {
+    padding-block: 4px;
+  }
+}
+@media (max-width: 970px) and (min-width: 761px) {
+  .filter-pick > span {
+    display: none;
+  }
+  .goal-header,
+  .thread {
+    padding-inline: 20px;
+  }
+  .row-head {
+    padding-inline: 11px;
+    gap: 5px;
+  }
+  .workspace-row.expanded .row-head {
+    padding-left: 9px;
+  }
+  .status-mark {
+    font-size: 10px;
+  }
+  .group-head {
+    padding-inline: 14px;
+  }
+  .plan-steps {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+@media (max-width: 760px) {
+  .studio {
+    grid-template-rows: 44px 1fr;
+  }
+  .app-body {
+    grid-template-columns: 1fr;
+  }
+  .rail,
+  .top-divider,
+  .breadcrumb,
+  .splitter {
+    display: none;
+  }
+  .app-bar {
+    padding-inline: 12px;
+  }
+  .workbench {
+    display: block;
+  }
+  .conversation {
+    height: 100%;
+  }
+  .mobile-only {
+    display: inline-grid;
+  }
+  .goal-header {
+    padding: 9px 17px 12px;
+  }
+  .goal-title h1 {
+    font-size: 22px;
+  }
+  .kicker {
+    font-size: 11px;
+  }
+  .thread {
+    padding: 11px 16px 16px;
+  }
+  .composer-wrap {
+    padding: 6px 12px max(10px, env(safe-area-inset-bottom));
+  }
+  .status-panel {
+    display: none;
+    position: absolute;
+    z-index: 5;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: min(93%, 405px);
+    box-shadow: var(--shadow);
+  }
+  .drawer-open .status-panel {
+    display: flex;
+  }
+  .drawer-open .drawer-shade {
+    display: block;
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    background: #05101980;
+  }
+  .side-header {
+    padding-top: 14px;
+  }
+  .panel-tabs {
+    gap: 12px;
+  }
+  .plan-steps {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .user-message > p {
+    max-width: 94%;
+  }
+  .bot-message {
+    gap: 8px;
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+  .bot-message > .agent-avatar {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+  .spinning {
+    animation-play-state: paused;
+  }
+}
