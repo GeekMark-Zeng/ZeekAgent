@@ -2,6 +2,8 @@
 
 Keep the HyperAgent demo independent of StudioClient and CoreService. Use local example data. The dedicated page has a coordination conversation on the left and workspace Agent status on the right. Keep workspace session navigation inside the workspace experience.
 
+The composer always addresses HyperAgent. Resolve recipients and clarifications from the conversation, independently of the open row or status filter. Use a compass for HyperAgent and reserve the composer selector for its user-level coordination model. Align changes with the native design and distinguish interactive scenarios from host-dependent examples.
+
 Run the local server yourself and open the preview in the browser available to this environment. Do not give the user server-start instructions when you can run it.
 
 Before making substantial visual changes, use the Product Design plugin's `get-context` skill when the visual source is unclear or no longer matches the current goal. When the user gives durable prototype-specific design feedback, preferences, or decisions, record them in `AGENTS.md`.

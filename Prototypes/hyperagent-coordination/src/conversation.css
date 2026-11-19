@@ -221,10 +221,90 @@
 .composer textarea::placeholder {
   color: var(--dim);
 }
-.composer-error {
-  color: var(--amber);
+.model-choice {
+  max-width: 70%;
+  min-width: 0;
 }
-.target-select,
+.model-choice strong {
+  color: var(--text);
+  font-weight: 560;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-choice > span {
+  white-space: nowrap;
+}
+.model-stamp {
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--line);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.clarification {
+  margin-top: 4px;
+}
+.candidate-list {
+  list-style: none;
+  padding: 0 0 0 12px;
+  margin: 8px 0;
+  border-inline-start: 2px solid var(--line);
+}
+.candidate-list li {
+  padding-block: 4px;
+}
+.candidate-list strong {
+  font-size: 13px;
+}
+.candidate-list code,
+.candidate-list small {
+  display: block;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.candidate-list span,
+.candidate-list small {
+  color: var(--muted);
+}
+.candidate-list span {
+  font-size: 12px;
+}
+.routing-receipts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 5px;
+}
+.execution-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 10px;
+  margin: 9px 0;
+  font-size: 11px;
+}
+.execution-facts dt {
+  color: var(--muted);
+}
+.execution-facts dd {
+  margin: 0;
+}
+.guide-capabilities {
+  margin-block: 12px;
+}
+.guide-capabilities summary {
+  cursor: pointer;
+  color: var(--blue);
+}
+.guide-capabilities dt {
+  font-weight: 600;
+  margin-block-start: 8px;
+}
+.guide-capabilities dd {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 2px 0;
+}
+.model-choice,
 .filter-pick {
   cursor: pointer;
   color: var(--muted);
@@ -233,7 +313,7 @@
   padding: 4px 5px;
   font-size: 12px;
 }
-.target-select select,
+.model-choice select,
 .filter-pick select {
   position: absolute;
   inset: 0;
@@ -241,7 +321,7 @@
   width: 100%;
   cursor: pointer;
 }
-.target-select:focus-within,
+.model-choice:focus-within,
 .filter-pick:focus-within {
   outline: 2px solid var(--blue);
 }

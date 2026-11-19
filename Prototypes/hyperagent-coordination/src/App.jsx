@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   SidebarSimple,
   StackSimple,
-  TreeStructure,
+  Compass,
   X,
 } from "@phosphor-icons/react";
 import brandUrl from "../brand.svg";
@@ -72,14 +72,19 @@ export function App() {
   const nextId = useRef(1);
   const goal = goals.find((item) => item.id === active);
   const [drafts, setDrafts] = useState({});
-  const [targets, setTargets] = useState({});
+  const [model, setModel] = useState(() => {
+    try {
+      return localStorage.getItem("hyperagent-demo.coordinator-model") || "default";
+    } catch {
+      return "default";
+    }
+  });
   const [menu, setMenu] = useState("");
   const [modal, setModal] = useState(null);
   const [selection, setSelection] = useState(null);
   const [focusRequest, setFocusRequest] = useState(null);
   const [drawer, setDrawer] = useState(false);
   const [split, setSplit] = useState(storedPercent);
-  const [error, setError] = useState("");
   const [theme, setTheme] = useState(() => {
     try {
       return localStorage.getItem("hyperagent-demo.theme") === "light" ? "light" : "dark";
@@ -91,18 +96,19 @@ export function App() {
   const input = useRef(null);
   const total = counts(goal.tasks);
   const globalRunning = goals.reduce((sum, item) => sum + counts(item.tasks).running, 0);
-  const progress = !goal.tasks.length
-    ? copy.emptyTasks
-    : goal.paused
-      ? copy.paused
-      : total.done === goal.tasks.length
-        ? copy.goalComplete
-        : total.running
-          ? copy.coordinating
-          : total.approval || total.blocked
-            ? copy.needsDecision
-            : copy.waiting;
-  const target = targets[active] ?? "";
+  const progress = goal.pendingInput
+    ? copy[goal.pendingInput.reason === "model" ? "waitingModel" : "needsClarification"]
+    : !goal.tasks.length
+      ? copy.emptyTasks
+      : goal.paused
+        ? copy.paused
+        : total.done === goal.tasks.length
+          ? copy.goalComplete
+          : total.running
+            ? copy.coordinating
+            : total.approval || total.blocked
+              ? copy.needsDecision
+              : copy.waiting;
   const draft = drafts[active] ?? "";
   const pickerButton = useRef(null);
   const openStatusButton = useRef(null);
@@ -156,13 +162,24 @@ export function App() {
       document.removeEventListener("keydown", onKey);
     };
   }, [modal, drawer, narrow]);
-  useEffect(() => {
-    if (target && goal.tasks.length && goal.tasks.find((task) => task.id === target)?.status === "done") {
-      setTargets((old) => ({ ...old, [active]: "" }));
+  function changeModel(value) {
+    setModel(value);
+    try {
+      localStorage.setItem("hyperagent-demo.coordinator-model", value);
+    } catch {
+      /* Storage is optional. */
     }
-  }, [target, goal.tasks, active]);
+  }
+  useEffect(() => {
+    const sync = (event) => {
+      if (event.key === "hyperagent-demo.coordinator-model" || event.key === null)
+        setModel(event.newValue || "default");
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
   function dispatch(action) {
-    setGoals((old) => coordinate(old, active, action));
+    setGoals((old) => coordinate(old, active, action, copy));
   }
   function choose(id) {
     setActive(id);
@@ -170,7 +187,6 @@ export function App() {
     setDrawer(false);
     setSelection(null);
     setFocusRequest(null);
-    setError("");
   }
   function create() {
     const id = `objective-${nextId.current++}`;
@@ -181,7 +197,6 @@ export function App() {
   function reset() {
     dispatch({ type: "reset" });
     setDrafts((old) => ({ ...old, [active]: "" }));
-    setTargets((old) => ({ ...old, [active]: "" }));
     choose(active);
     setFocusRequest({ id: null });
   }
@@ -190,21 +205,10 @@ export function App() {
     setFocusRequest({ id });
     if (narrow) setDrawer(true);
   }
-  function selectTarget(id) {
-    setTargets((old) => ({ ...old, [active]: id }));
-    setError("");
-    setDrawer(false);
-    requestAnimationFrame(() => input.current?.focus());
-  }
   function send() {
     if (!draft.trim()) return;
-    if (!target && !goal.tasks.length) {
-      setError(copy.noTarget);
-      return;
-    }
-    dispatch({ type: "send", id: target, text: draft });
+    dispatch({ type: "send", text: draft, model });
     setDrafts((old) => ({ ...old, [active]: "" }));
-    setError("");
   }
   function resize(event) {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
@@ -225,7 +229,7 @@ export function App() {
         </div>
         <span className="top-divider" />
         <div className="breadcrumb">
-          <TreeStructure size={16} />
+          <Compass size={18} weight="bold" />
           <b>HyperAgent</b>
         </div>
         <div className="bar-end">
@@ -255,7 +259,7 @@ export function App() {
               workbench.current?.focus();
             }}
           >
-            <TreeStructure weight="bold" />
+            <Compass weight="bold" />
           </button>
           <button
             className="rail-history"
@@ -385,15 +389,11 @@ export function App() {
               draft={draft}
               setDraft={(value) => {
                 setDrafts((old) => ({ ...old, [active]: value }));
-                setError("");
               }}
-              target={target}
-              setTarget={(id) => {
-                setTargets((old) => ({ ...old, [active]: id }));
-                setError("");
-              }}
+              model={model}
+              setModel={changeModel}
+              onRetry={(inputId) => dispatch({ type: "retry", inputId, model })}
               inputRef={input}
-              error={error}
             />
           </section>
           <div
@@ -423,7 +423,6 @@ export function App() {
             onSelect={setSelection}
             onReview={showReview}
             onSession={showSession}
-            onTarget={selectTarget}
             onClose={closeDrawer}
             onAdvance={() => dispatch({ type: "advance" })}
             globalRunning={globalRunning}
@@ -499,6 +498,17 @@ export function App() {
                   <li key={value}>{value}</li>
                 ))}
               </ol>
+              <details className="guide-capabilities">
+                <summary>{copy.capabilityTitle}</summary>
+                <dl>
+                  {copy.capabilityNotes.map(([name, text]) => (
+                    <React.Fragment key={name}>
+                      <dt>{name}</dt>
+                      <dd>{text}</dd>
+                    </React.Fragment>
+                  ))}
+                </dl>
+              </details>
               <small className="meta">{copy.onlyDemo}</small>
             </>
           )}

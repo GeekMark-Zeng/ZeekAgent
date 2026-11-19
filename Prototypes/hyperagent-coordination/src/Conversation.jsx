@@ -3,22 +3,22 @@ import {
   ArrowElbowDownLeft,
   ArrowRight,
   ArrowUp,
-  CaretDown,
   Check,
   CheckCircle,
-  Crosshair,
+  Compass,
   ShieldCheck,
   StackSimple,
-  TreeStructure,
   UserCircle,
 } from "@phosphor-icons/react";
 import { copy, workspace } from "./content.js";
-import { chatEntries, ORDER } from "./coordination.mjs";
+import { chatEntries } from "./coordination.mjs";
+import { CoordinatorModel } from "./CoordinatorModel.jsx";
+import { CoordinationReply } from "./CoordinationReply.jsx";
 
 export function AgentAvatar({ large = false }) {
   return (
     <span className={`agent-avatar ${large ? "large" : ""}`}>
-      <TreeStructure size={large ? 31 : 19} weight="bold" />
+      <Compass size={large ? 33 : 21} weight="bold" />
     </span>
   );
 }
@@ -53,7 +53,7 @@ function Plan({ onOpen }) {
   );
 }
 
-function BotMessage({ message, goal, onOpen, onReview }) {
+function BotMessage({ message, goal, onOpen, onReview, onRetry }) {
   const { kind, taskId } = message;
   const task = taskId ? goal.tasks.find((item) => item.id === taskId) : null;
   return (
@@ -63,6 +63,11 @@ function BotMessage({ message, goal, onOpen, onReview }) {
         <div className="msg-by">
           <strong>{copy.agentName}</strong>
           <time>{message.time}</time>
+          {message.modelRef && (
+            <small className="model-stamp" title={copy.usedModel}>
+              {copy.models.bindings[message.modelRef]?.name ?? message.modelRef}
+            </small>
+          )}
         </div>
         {kind === "plan" && (
           <>
@@ -99,7 +104,7 @@ function BotMessage({ message, goal, onOpen, onReview }) {
             {message.complete && (
               <p className="success-text">
                 <CheckCircle size={16} />
-                {goal.id === "release" ? copy.finalNote : copy.finalSingle}
+                {copy.finalSingle}
               </p>
             )}
           </>
@@ -112,15 +117,7 @@ function BotMessage({ message, goal, onOpen, onReview }) {
         )}
         {kind === "decision" && <p>{copy[message.allow ? "allowedNote" : "deniedNote"]}</p>}
         {kind === "notice" && <p>{copy[message.key]}</p>}
-        {kind === "sent" && (
-          <p>
-            {copy.sentPrefix}{" "}
-            <button className="inline" onClick={() => onOpen(taskId)}>
-              {workspace(taskId)[0]}
-            </button>{" "}
-            {copy.sentSuffix}
-          </p>
-        )}
+        <CoordinationReply message={message} goal={goal} onOpen={onOpen} onRetry={onRetry} />
       </div>
     </article>
   );
@@ -133,10 +130,10 @@ export function Conversation({
   onSend,
   draft,
   setDraft,
-  target,
-  setTarget,
+  model,
+  setModel,
+  onRetry,
   inputRef,
-  error,
 }) {
   const scrollRef = useRef(null);
   const lastCount = useRef(goal.messages.length);
@@ -145,9 +142,6 @@ export function Conversation({
       scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
     lastCount.current = goal.messages.length;
   }, [goal.messages.length]);
-  const recipientIds = goal.tasks.length
-    ? goal.tasks.filter((task) => task.status !== "done").map((task) => task.id)
-    : ORDER;
   return (
     <>
       <div className="chat-scroll" ref={scrollRef}>
@@ -165,13 +159,17 @@ export function Conversation({
                       <strong>{copy.you}</strong>
                       <UserCircle size={16} />
                     </div>
-                    <p>
-                      {message.taskId && <span className="user-target">@{workspace(message.taskId)[0]} </span>}
-                      {message.text ?? copy[message.key]}
-                    </p>
+                    <p>{message.text ?? copy[message.key]}</p>
                   </article>
                 ) : (
-                  <BotMessage key={message.id} message={message} goal={goal} onOpen={onOpen} onReview={onReview} />
+                  <BotMessage
+                    key={message.id}
+                    message={message}
+                    goal={goal}
+                    onOpen={onOpen}
+                    onReview={onReview}
+                    onRetry={onRetry}
+                  />
                 ),
               )}
             </>
@@ -199,7 +197,13 @@ export function Conversation({
             value={draft}
             maxLength={1600}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder={goal.tasks.length ? copy.composerPlaceholder : copy.composerNew}
+            placeholder={
+              goal.pendingInput?.reason === "target"
+                ? copy.clarifyPlaceholder
+                : goal.tasks.length
+                  ? copy.composerPlaceholder
+                  : copy.composerNew
+            }
             onKeyDown={(event) => {
               if (
                 event.key === "Enter" &&
@@ -213,19 +217,7 @@ export function Conversation({
             }}
           />
           <div className="composer-tools">
-            <label className="target-select">
-              <Crosshair size={16} />
-              <span>{target ? workspace(target)[0] : goal.tasks.length ? copy.whole : copy.selectWorkspace}</span>
-              <CaretDown size={10} />
-              <select aria-label={copy.target} value={target} onChange={(event) => setTarget(event.target.value)}>
-                <option value="">{goal.tasks.length ? copy.whole : copy.selectWorkspace}</option>
-                {recipientIds.map((id) => (
-                  <option key={id} value={id}>
-                    {workspace(id)[0]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <CoordinatorModel value={model} onChange={setModel} />
             <div className="send-tray">
               <span title={copy.shiftEnter}>
                 {copy.enter}
@@ -243,11 +235,6 @@ export function Conversation({
             </div>
           </div>
         </form>
-        {error && (
-          <small role="alert" className="composer-error">
-            {error}
-          </small>
-        )}
       </div>
     </>
   );

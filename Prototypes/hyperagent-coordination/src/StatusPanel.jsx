@@ -25,12 +25,13 @@ import {
   ShieldCheck,
   ShoppingCartSimple,
   SlidersHorizontal,
-  TreeStructure,
+  Flag,
   WarningCircle,
   X,
 } from "@phosphor-icons/react";
 import { copy, workspace } from "./content.js";
 import { CAPACITY, counts } from "./coordination.mjs";
+import { workspaceNames } from "./CoordinationReply.jsx";
 
 const workspaceIcons = {
   gateway: PlugsConnected,
@@ -77,7 +78,7 @@ export function StatusMark({ status, resume = false }) {
   );
 }
 
-function ReceiptDetails({ task, onReview, onSession, onTarget }) {
+function ReceiptDetails({ task, onReview, onSession }) {
   const received = task.resume || !["queued", "dependency"].includes(task.status);
   return (
     <div className="receipt-details" id={`details-${task.id}`}>
@@ -95,6 +96,22 @@ function ReceiptDetails({ task, onReview, onSession, onTarget }) {
         </p>
       )}
       <div className="reason">{copy[reasons[task.status]]}</div>
+      <dl className="execution-facts">
+        {task.currentModel && (
+          <>
+            <dt>{copy.workerModel}</dt>
+            <dd>{copy.models.bindings[task.currentModel].name}</dd>
+          </>
+        )}
+        {(!task.currentModel || task.nextModel) && (
+          <>
+            <dt>{copy.nextModel}</dt>
+            <dd>{copy.models.bindings[task.nextModel ?? copy.models.workerDefault].name}</dd>
+          </>
+        )}
+        <dt>{copy.workerPermission}</dt>
+        <dd>{copy[task.permission]}</dd>
+      </dl>
       <div className="row-links">
         {task.status === "approval" && (
           <button className="inline amber" onClick={() => onReview(task.id)}>
@@ -106,11 +123,6 @@ function ReceiptDetails({ task, onReview, onSession, onTarget }) {
           <button className="inline" onClick={() => onSession(task.id)}>
             {copy.rawSession}
             <ArrowSquareOut />
-          </button>
-        )}
-        {task.status !== "done" && (
-          <button className="inline subdued" onClick={() => onTarget(task.id)}>
-            {copy.draft}
           </button>
         )}
       </div>
@@ -152,7 +164,10 @@ export function eventText(message) {
   if (message.kind === "decision")
     return `${name} · ${copy[message.allow ? "approvalAllowed" : "approvalDenied"]}`;
   if (message.kind === "plan") return copy.initialAssign;
-  if (message.kind === "sent") return `${name} · ${copy.draft}`;
+  if (message.kind === "sent" || message.kind === "executionSettings")
+    return `${workspaceNames(message.ids)} · ${message.kind === "sent" ? copy.routedActivity : copy.workerSettings}`;
+  if (message.kind === "clarification") return copy.needsClarification;
+  if (message.kind === "status") return copy.statusSummary;
   return copy[message.key] ?? message.text ?? "";
 }
 
@@ -162,7 +177,6 @@ export function StatusPanel({
   onSelect,
   onReview,
   onSession,
-  onTarget,
   onClose,
   onAdvance,
   globalRunning,
@@ -207,7 +221,7 @@ export function StatusPanel({
       <header className="side-header">
         <div>
           <div className="kicker">
-            <TreeStructure weight="bold" size={15} />
+            <Flag weight="bold" size={15} />
             {copy.objective}
           </div>
           <h2>{copy.statusTitle}</h2>
@@ -300,7 +314,6 @@ export function StatusPanel({
                         onSelect={onSelect}
                         onReview={onReview}
                         onSession={onSession}
-                        onTarget={onTarget}
                       />
                     ))}
                 </section>
@@ -309,8 +322,20 @@ export function StatusPanel({
             {(!goal.tasks.length || (filter !== "all" && !summary[filter])) && (
               <div className="empty-side">
                 <HourglassMedium size={27} />
-                <strong>{goal.tasks.length ? copy.nothing : copy.emptyTasks}</strong>
-                <p>{goal.tasks.length ? copy.nothingNote : copy.emptyTasksNote}</p>
+                <strong>
+                  {goal.tasks.length
+                    ? copy.nothing
+                    : goal.pendingInput
+                      ? copy[goal.pendingInput.reason === "target" ? "needsClarification" : "waitingModel"]
+                      : copy.emptyTasks}
+                </strong>
+                <p>
+                  {goal.tasks.length
+                    ? copy.nothingNote
+                    : goal.pendingInput
+                      ? copy.noDispatch
+                      : copy.emptyTasksNote}
+                </p>
                 {goal.tasks.length > 0 && (
                   <button className="inline" onClick={() => setFilter("all")}>
                     {copy.clearFilter}

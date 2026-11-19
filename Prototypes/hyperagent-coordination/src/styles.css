@@ -135,7 +135,7 @@ time,
 .menu button,
 .composer-tools,
 .send-tray,
-.target-select,
+.model-choice,
 .msg-by,
 .plan-header,
 .plan-link,
@@ -232,7 +232,7 @@ time,
 .icon-btn:hover,
 .rail button:hover,
 .menu button:hover,
-.target-select:hover,
+.model-choice:hover,
 .filter-pick:hover {
   background: var(--hover);
   color: var(--text);
@@ -342,7 +342,7 @@ time,
 .goal-selector,
 .header-actions,
 .filter-pick,
-.target-select {
+.model-choice {
   position: relative;
 }
 .goal-selector {
