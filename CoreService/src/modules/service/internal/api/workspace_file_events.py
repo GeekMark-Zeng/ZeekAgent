@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator
 from contextlib import aclosing
 from pathlib import Path
 
+from anyio import CancelScope
 from fastapi import APIRouter, Request, Response
 from fastapi.sse import format_sse_event
 
@@ -32,8 +33,11 @@ async def file_events(
             async for changed in stream:
                 now = time.monotonic()
                 if changed or sequence == 0 or now - checked >= 5:
-                    async with database.engine.connect() as connection:
-                        row = await require_workspace(connection, identifier)
+                    # ASGI disconnect uses level cancellation. Finish the bounded read
+                    # and return its connection before the next stream cancellation point.
+                    with CancelScope(shield=True):
+                        async with database.engine.connect() as connection:
+                            row = await require_workspace(connection, identifier)
                     if (
                         row["canonical_root"] != str(watch.files.root)
                         or (row["root_identity"]["device"], row["root_identity"]["inode"])

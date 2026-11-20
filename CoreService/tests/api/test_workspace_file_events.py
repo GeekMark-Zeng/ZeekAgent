@@ -1,10 +1,11 @@
 """File observation rechecks registered scope before publishing notifications."""
 
 import asyncio
+import threading
 from contextlib import aclosing
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import event, update
 
 from tests.api.test_change_views import app as app
 from tests.api.test_change_views import client as client
@@ -15,8 +16,63 @@ from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.capabilities.files.internal.integrations.workspace_file_watch import (
     WorkspaceFileWatch,
 )
+from zeekagent.modules.service.internal.api import workspace_file_events
+from zeekagent.modules.service.internal.api.event_stream import BoundedEventSourceResponse
 from zeekagent.modules.service.internal.api.workspace_file_events import file_events
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+
+
+async def test_disconnect_during_directory_recheck_returns_a_reusable_connection(
+    app, client, tmp_path, monkeypatch
+):
+    root = tmp_path / "disconnect"
+    root.mkdir()
+    workspace_id = await register(client, root)
+    db = app.state.connections.business
+    started, disconnect, delivered = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    release = threading.Event()
+    loop = asyncio.get_running_loop()
+    invalidated = []
+    require_workspace = workspace_file_events.require_workspace
+
+    def hold_read():
+        loop.call_soon_threadsafe(started.set)
+        return int(release.wait(5))
+
+    async def check_directory(connection, identifier):
+        raw = await connection.get_raw_connection()
+        await raw.driver_connection.create_function("hold_watch_read", 0, hold_read)
+        await connection.exec_driver_sql("SELECT hold_watch_read()")
+        return await require_workspace(connection, identifier)
+
+    async def receive():
+        await disconnect.wait()
+        delivered.set()
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        pass
+
+    def on_invalidate(connection, record, error):
+        invalidated.append(error)
+
+    monkeypatch.setattr(workspace_file_events, "require_workspace", check_directory)
+    event.listen(db.engine.sync_engine, "invalidate", on_invalidate)
+    response = BoundedEventSourceResponse(file_events(db, workspace_id, WorkspaceFileWatch(root)))
+    observer = asyncio.create_task(
+        response({"type": "http", "asgi": {"spec_version": "2.3"}}, receive, send)
+    )
+    try:
+        await asyncio.wait_for(started.wait(), 5)
+        disconnect.set()
+        await asyncio.wait_for(delivered.wait(), 5)
+    finally:
+        release.set()
+        disconnect.set()
+        await asyncio.wait_for(observer, 5)
+        event.remove(db.engine.sync_engine, "invalidate", on_invalidate)
+    assert invalidated == []
+    assert db.engine.pool.checkedout() == 0
 
 
 async def test_open_file_observer_does_not_block_cleanup_or_workspace_deletion(
