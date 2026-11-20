@@ -14,6 +14,7 @@ from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.storage.internal.persistence import conversation_tables as history
 from zeekagent.modules.storage.internal.persistence import run_tables as tables
 from zeekagent.modules.storage.internal.persistence.approval_repository import supersede_approvals
+from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
 from zeekagent.modules.storage.internal.persistence.transactions import MutationResult, Transaction
 
 TRANSITIONS: dict[RunStatus, frozenset[str]] = {
@@ -40,6 +41,20 @@ TRANSITIONS: dict[RunStatus, frozenset[str]] = {
     "failed": frozenset(),
     "succeeded": frozenset(),
 }
+
+
+async def pending_run_queues(
+    connection: AsyncConnection, excluded: tuple[str, ...]
+) -> tuple[bool, bool]:
+    pending = select(tables.runs.c.id).where(tables.runs.c.status == "queued")
+    continuations = select(run_continuations.c.run_id).where(run_continuations.c.status == "queued")
+    if excluded:
+        pending = pending.where(tables.runs.c.id.not_in(excluded))
+        continuations = continuations.where(run_continuations.c.run_id.not_in(excluded))
+    has_run, has_resume = (
+        await connection.execute(select(pending.exists(), continuations.exists()))
+    ).one()
+    return has_run, has_resume
 
 
 async def run_row(connection: AsyncConnection, run_id: str) -> RowMapping:

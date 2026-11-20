@@ -35,6 +35,7 @@ from zeekagent.modules.storage.api.run_history import RunHistoryQueries
 from zeekagent.modules.storage.api.run_repository import (
     accepted,
     check_identity,
+    pending_run_queues,
     read_run,
     run_event,
     run_record,
@@ -433,9 +434,15 @@ class RunService:
     async def claim(self, worker_owner: str, excluded_run_ids: tuple[str, ...] = ()) -> Run | None:
         from zeekagent.modules.agent.api.run_continuations import claim_continuation
 
-        resumed = await claim_continuation(self, worker_owner, excluded_run_ids)
-        if resumed is not None:
-            return resumed
+        # Idle scans share a read connection. Only the transaction below can grant a lease.
+        async with self.database.engine.connect() as connection:
+            has_run, has_resume = await pending_run_queues(connection, excluded_run_ids)
+        if has_resume:
+            resumed = await claim_continuation(self, worker_owner, excluded_run_ids)
+            if resumed is not None:
+                return resumed
+        if not has_run:
+            return None
         async with self.database.transaction() as transaction:
             older_run = tables.runs.alias("older_run")
             older_turn = history.turns.alias("older_turn")

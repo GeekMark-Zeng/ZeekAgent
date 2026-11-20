@@ -14,6 +14,28 @@ from zeekagent.domain.runs import TurnCreate
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 
 
+@pytest.mark.parametrize("queue", ["runs", "jobs"])
+async def test_empty_dispatch_probe_finishes_while_another_writer_is_busy(app, queue):
+    acquired, release = asyncio.Event(), asyncio.Event()
+
+    async def hold_writer():
+        async with app.state.connections.business.transaction():
+            acquired.set()
+            await release.wait()
+
+    writer = asyncio.create_task(hold_writer())
+    try:
+        await acquired.wait()
+        async with asyncio.timeout(2):
+            if queue == "runs":
+                assert await app.state.runs.claim("idle-worker") is None
+            else:
+                assert await app.state.jobs.claim_next({"model_discovery", "session_title"}) is None
+    finally:
+        release.set()
+        await writer
+
+
 async def test_ready_copy_wakes_a_parked_worker_before_its_next_periodic_scan(
     tmp_path, monkeypatch
 ):

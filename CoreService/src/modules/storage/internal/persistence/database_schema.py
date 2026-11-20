@@ -134,11 +134,13 @@ async def initialize_schema(engine: AsyncEngine) -> None:
         if tables.first() is not None:
             # Optional indexes preserve the current format, data and foreign-key enforcement.
             # Existing databases get them once; subsequent starts only inspect index metadata.
-            for index in CLEANUP_INDEXES:
-                await connection.run_sync(index.create, checkfirst=True)
-            await connection.execute(
-                CreateIndex(artifact_tables.snapshot_lookup_index, if_not_exists=True)
-            )
+            for index in (
+                *CLEANUP_INDEXES,
+                artifact_tables.snapshot_lookup_index,
+                job_tables.queued_jobs_index,
+                continuation_tables.queued_continuations_index,
+            ):
+                await connection.execute(CreateIndex(index, if_not_exists=True))
             return
         await connection.run_sync(metadata.create_all)
         await connection.exec_driver_sql(

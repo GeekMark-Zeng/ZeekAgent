@@ -299,10 +299,6 @@ class JobService:
         queued = select(jobs).where(jobs.c.status == "queued", jobs.c.kind.in_(supported))
         if created_before is not None:
             queued = queued.where(jobs.c.created_at <= created_before.isoformat())
-            # The deadline sweep normally finds nothing. Avoid a SQLite writer lock in that case.
-            async with self.database.engine.connect() as connection:
-                if await connection.scalar(queued.with_only_columns(jobs.c.id).limit(1)) is None:
-                    return None
         if "session_title" in supported:
             # Spare slots allow overlap after the first claim. With one slot, only
             # a completed main output stream (not a private intent call) releases priority.
@@ -335,9 +331,13 @@ class JobService:
             queued = queued.where(
                 (jobs.c.kind != "session_title") | ~first_run_has_priority | main_output_completed
             )
-        candidate = (
-            queued.where(jobs.c.id.not_in(exclude_ids or set())).order_by(jobs.c.ordinal).limit(1)
-        )
+        if exclude_ids:
+            queued = queued.where(jobs.c.id.not_in(exclude_ids))
+        async with self.database.engine.connect() as connection:
+            if not await connection.scalar(select(queued.exists())):
+                return None
+        # Re-evaluate eligibility and priority under the writer before claiming.
+        candidate = queued.order_by(jobs.c.ordinal).limit(1)
         async with self.database.transaction() as transaction:
             row = (await transaction.connection.execute(candidate)).mappings().one_or_none()
             if row is None:
