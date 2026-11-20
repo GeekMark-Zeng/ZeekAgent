@@ -2,7 +2,9 @@
 
 Keep the HyperAgent demo independent of StudioClient and CoreService. Use local example data. The dedicated page has a coordination conversation on the left and workspace Agent status on the right. Keep workspace session navigation inside the workspace experience.
 
-The composer always addresses HyperAgent. Resolve recipients and clarifications from the conversation, independently of the open row or status filter. Use a compass for HyperAgent and reserve the composer selector for its user-level coordination model. Align changes with the native design and distinguish interactive scenarios from host-dependent examples.
+The composer always addresses HyperAgent. Resolve recipients and clarifications from the conversation, independently of the open row or status filter. Use the control tower for HyperAgent in navigation, breadcrumbs, and message signatures. Reserve the composer selector for its user-level coordination model.
+
+Match the current StudioClient session header, message alignment and footers, history navigation, expanding textarea, model menu, and paper-plane send action. Use the native components rendered with fixture data as the visual reference. Keep the workspace status panel specific to coordination and distinguish interactive scenarios from host-dependent examples.
 
 Run the local server yourself and open the preview in the browser available to this environment. Do not give the user server-start instructions when you can run it.
 

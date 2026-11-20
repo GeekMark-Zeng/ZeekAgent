@@ -87,41 +87,6 @@ dialog::backdrop {
   display: none;
 }
 @media (max-height: 790px) and (min-width: 761px) {
-  .goal-header,
-  .side-header {
-    padding-top: 15px;
-  }
-  .goal-header {
-    padding-bottom: 12px;
-  }
-  .thread {
-    padding-top: 10px;
-  }
-  .date-rule {
-    margin-bottom: 9px;
-  }
-  .user-message,
-  .bot-message {
-    margin-bottom: 14px;
-  }
-  .composer-wrap {
-    padding-top: 5px;
-    padding-bottom: 10px;
-  }
-  .capacity {
-    margin-top: 10px;
-    margin-bottom: 10px;
-  }
-  .composer textarea {
-    min-height: 34px;
-    height: 34px;
-  }
-  .plan-header {
-    padding-top: 6px;
-  }
-  .plan-steps {
-    padding-bottom: 7px;
-  }
   .row-head {
     padding-block: 4px;
   }
@@ -130,67 +95,62 @@ dialog::backdrop {
   .filter-pick > span {
     display: none;
   }
-  .goal-header,
-  .thread {
-    padding-inline: 20px;
-  }
   .row-head {
-    padding-inline: 11px;
+    padding-inline: 10px;
     gap: 5px;
   }
   .workspace-row.expanded .row-head {
-    padding-left: 9px;
+    padding-left: 8px;
   }
   .status-mark {
     font-size: 10px;
   }
   .group-head {
-    padding-inline: 14px;
-  }
-  .plan-steps {
-    flex-direction: column;
-    gap: 6px;
+    padding-inline: 12px;
   }
 }
 @media (max-width: 760px) {
-  .studio {
-    grid-template-rows: 44px 1fr;
-  }
   .app-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 4px 4px;
   }
   .rail,
-  .top-divider,
-  .breadcrumb,
   .splitter {
     display: none;
   }
   .app-bar {
-    padding-inline: 12px;
+    padding-inline: 10px;
   }
   .workbench {
-    display: block;
+    display: flex;
+    flex-direction: column;
+  }
+  .goal-toolbar {
+    flex: 0 0 44px;
+    padding: 0 8px 0 12px;
+    gap: 5px;
+  }
+  .breadcrumb {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .goal-title h1 {
+    font-size: 12px;
   }
   .conversation {
-    height: 100%;
+    flex: 1;
   }
   .mobile-only {
     display: inline-grid;
   }
-  .goal-header {
-    padding: 9px 17px 12px;
+  .chat-scroll {
+    padding-inline: 12px;
   }
-  .goal-title h1 {
-    font-size: 22px;
-  }
-  .kicker {
-    font-size: 11px;
-  }
-  .thread {
-    padding: 11px 16px 16px;
+  .user-message {
+    max-width: 95%;
   }
   .composer-wrap {
-    padding: 6px 12px max(10px, env(safe-area-inset-bottom));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
   }
   .status-panel {
     display: none;
@@ -200,6 +160,7 @@ dialog::backdrop {
     top: 0;
     bottom: 0;
     width: min(93%, 405px);
+    border-left: 1px solid var(--line);
     box-shadow: var(--shadow);
   }
   .drawer-open .status-panel {
@@ -212,26 +173,12 @@ dialog::backdrop {
     inset: 0;
     background: #05101980;
   }
-  .side-header {
-    padding-top: 14px;
-  }
   .panel-tabs {
     gap: 12px;
   }
   .plan-steps {
     flex-direction: column;
     gap: 6px;
-  }
-  .user-message > p {
-    max-width: 94%;
-  }
-  .bot-message {
-    gap: 8px;
-    grid-template-columns: 26px minmax(0, 1fr);
-  }
-  .bot-message > .agent-avatar {
-    width: 26px;
-    height: 26px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

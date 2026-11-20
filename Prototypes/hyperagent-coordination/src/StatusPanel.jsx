@@ -218,14 +218,11 @@ export function StatusPanel({
       role={modalDrawer ? "dialog" : undefined}
       aria-modal={modalDrawer || undefined}
     >
-      <header className="side-header">
-        <div>
-          <div className="kicker">
-            <Flag weight="bold" size={15} />
-            {copy.objective}
-          </div>
-          <h2>{copy.statusTitle}</h2>
-        </div>
+      <header className="side-header session-strip">
+        <h2>
+          <Flag size={15} />
+          {copy.statusTitle}
+        </h2>
         <button ref={closeButton} className="icon-btn mobile-only" onClick={onClose} aria-label={copy.close}>
           <X />
         </button>

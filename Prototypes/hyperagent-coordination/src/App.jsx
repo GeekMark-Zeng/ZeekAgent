@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   SidebarSimple,
   StackSimple,
-  Compass,
   X,
 } from "@phosphor-icons/react";
 import brandUrl from "../brand.svg";
@@ -227,11 +226,6 @@ export function App() {
           <strong>ZeekAgent</strong>
           <span>Studio</span>
         </div>
-        <span className="top-divider" />
-        <div className="breadcrumb">
-          <Compass size={18} weight="bold" />
-          <b>HyperAgent</b>
-        </div>
         <div className="bar-end">
           <span className="demo-badge">
             <span />
@@ -259,7 +253,7 @@ export function App() {
               workbench.current?.focus();
             }}
           >
-            <Compass weight="bold" />
+            <span className="control-tower" aria-hidden="true" />
           </button>
           <button
             className="rail-history"
@@ -284,101 +278,107 @@ export function App() {
           ref={workbench}
           tabIndex={-1}
         >
-          <section className="conversation" aria-label={copy.channel} inert={narrow && drawer}>
-            <header className="goal-header">
-              <div className="goal-line">
-                <div className="kicker">
-                  <ChatTeardropText size={15} weight="bold" />
-                  {copy.channel}
-                </div>
-                <button
-                  ref={openStatusButton}
-                  className="icon-btn mobile-only"
-                  aria-label={copy.openStatus}
-                  title={copy.statusTitle}
-                  aria-expanded={drawer}
-                  aria-controls="workspace-status"
-                  onClick={() => setDrawer(true)}
-                >
-                  <SidebarSimple />
-                </button>
-              </div>
-              <div className="goal-title-row">
-                <div data-menu className="goal-selector">
-                  <button
-                    ref={pickerButton}
-                    className="goal-title"
-                    aria-label={`${copy.objectives}: ${goalTitle(goal)}`}
-                    {...cue}
-                    onClick={() => setMenu(menu === "objectives" ? "" : "objectives")}
-                  >
-                    <h1>{goalTitle(goal)}</h1>
-                    <CaretDown size={15} />
+          <header className="goal-toolbar" inert={narrow && drawer}>
+            <span className="breadcrumb">
+              <span className="control-tower" aria-hidden="true" />
+              HyperAgent
+            </span>
+            <span className="crumb-separator" aria-hidden="true">
+              /
+            </span>
+            <div data-menu className="goal-selector">
+              <button
+                ref={pickerButton}
+                className="goal-title"
+                aria-label={`${copy.objectives}: ${goalTitle(goal)}`}
+                {...cue}
+                onClick={() => setMenu(menu === "objectives" ? "" : "objectives")}
+              >
+                <h1>{goalTitle(goal)}</h1>
+                <CaretDown size={11} />
+              </button>
+              {menu === "objectives" && (
+                <div id="goals-dropdown" className="menu goals-menu">
+                  <span className="menu-caption">{copy.history}</span>
+                  {goals.map((item) => (
+                    <button key={item.id} onClick={() => choose(item.id)}>
+                      <Flag size={15} />
+                      <span>{goalTitle(item)}</span>
+                      {item.id === active && <Check size={15} />}
+                    </button>
+                  ))}
+                  <hr />
+                  <button onClick={create}>
+                    <Plus size={16} />
+                    {copy.newGoal}
                   </button>
-                  {menu === "objectives" && (
-                    <div id="goals-dropdown" className="menu goals-menu">
-                      <span className="menu-caption">{copy.history}</span>
-                      {goals.map((item) => (
-                        <button key={item.id} onClick={() => choose(item.id)}>
-                          <Flag size={15} />
-                          <span>{goalTitle(item)}</span>
-                          {item.id === active && <Check size={15} />}
-                        </button>
-                      ))}
-                      <hr />
-                      <button onClick={create}>
-                        <Plus size={16} />
-                        {copy.newGoal}
-                      </button>
-                    </div>
+                </div>
+              )}
+            </div>
+            <div className="header-actions" data-menu>
+              <button
+                className="icon-btn"
+                title={copy.goalTools}
+                aria-label={copy.goalTools}
+                aria-expanded={menu === "actions"}
+                onClick={() => setMenu(menu === "actions" ? "" : "actions")}
+              >
+                <DotsThree size={23} weight="bold" />
+              </button>
+              {menu === "actions" && (
+                <div className="menu right-menu">
+                  <button onClick={create}>
+                    <Plus />
+                    {copy.newGoal}
+                  </button>
+                  <button
+                    disabled={!goal.tasks.some((t) => t.status !== "done")}
+                    onClick={() => {
+                      dispatch({ type: "pause" });
+                      setMenu("");
+                    }}
+                  >
+                    {goal.paused ? <Play /> : <Pause />}
+                    {goal.paused ? copy.resume : copy.pause}
+                  </button>
+                  <hr />
+                  <button onClick={reset}>
+                    <ArrowCounterClockwise />
+                    {copy.reset}
+                  </button>
+                  {narrow && (
+                    <button
+                      onClick={() => {
+                        setMenu("");
+                        setModal({ kind: "guide" });
+                      }}
+                    >
+                      <Question />
+                      {copy.guide}
+                    </button>
                   )}
                 </div>
-                <div className="header-actions" data-menu>
-                  <button
-                    className="icon-btn"
-                    title={copy.goalTools}
-                    aria-label={copy.goalTools}
-                    aria-expanded={menu === "actions"}
-                    onClick={() => setMenu(menu === "actions" ? "" : "actions")}
-                  >
-                    <DotsThree size={23} weight="bold" />
-                  </button>
-                  {menu === "actions" && (
-                    <div className="menu right-menu">
-                      <button onClick={create}>
-                        <Plus />
-                        {copy.newGoal}
-                      </button>
-                      <button
-                        disabled={!goal.tasks.some((t) => t.status !== "done")}
-                        onClick={() => {
-                          dispatch({ type: "pause" });
-                          setMenu("");
-                        }}
-                      >
-                        {goal.paused ? <Play /> : <Pause />}
-                        {goal.paused ? copy.resume : copy.pause}
-                      </button>
-                      <hr />
-                      <button onClick={reset}>
-                        <ArrowCounterClockwise />
-                        {copy.reset}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div className="objective-meta">
-                <span>{progress}</span>
-                {goal.tasks.length > 0 && (
-                  <>
-                    <i />
-                    <span>
-                      {goal.tasks.length} {copy.workspaceCount}
-                    </span>
-                  </>
-                )}
-              </div>
+              )}
+            </div>
+            <button
+              ref={openStatusButton}
+              className="icon-btn mobile-only"
+              aria-label={copy.openStatus}
+              title={copy.statusTitle}
+              aria-expanded={drawer}
+              aria-controls="workspace-status"
+              onClick={() => setDrawer(true)}
+            >
+              <SidebarSimple />
+            </button>
+          </header>
+          <section className="conversation chat-pane" aria-label={copy.channel} inert={narrow && drawer}>
+            <header className="session-strip">
+              <h2>
+                <ChatTeardropText size={15} />
+                {copy.channel}
+              </h2>
+              <span className="objective-meta">{progress}</span>
             </header>
             <Conversation
               key={active}

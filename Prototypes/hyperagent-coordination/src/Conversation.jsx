@@ -1,25 +1,54 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  ArrowElbowDownLeft,
   ArrowRight,
-  ArrowUp,
   Check,
   CheckCircle,
-  Compass,
+  Copy,
+  PaperPlaneTilt,
   ShieldCheck,
   StackSimple,
-  UserCircle,
 } from "@phosphor-icons/react";
 import { copy, workspace } from "./content.js";
 import { chatEntries } from "./coordination.mjs";
 import { CoordinatorModel } from "./CoordinatorModel.jsx";
 import { CoordinationReply } from "./CoordinationReply.jsx";
+import { MessageHistory } from "./MessageHistory.jsx";
+import { useComposerHeight } from "./use-composer-height.ts";
 
 export function AgentAvatar({ large = false }) {
   return (
-    <span className={`agent-avatar ${large ? "large" : ""}`}>
-      <Compass size={large ? 33 : 21} weight="bold" />
+    <span className={`agent-avatar ${large ? "large" : ""}`} aria-hidden="true">
+      <span className="control-tower" />
     </span>
+  );
+}
+
+function UserMessage({ message }) {
+  const [feedback, setFeedback] = useState("");
+  const timer = useRef(null);
+  const text = message.text ?? copy[message.key];
+  useEffect(() => () => clearTimeout(timer.current), []);
+  async function copyText() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setFeedback(copy.messageCopied);
+    } catch {
+      setFeedback(copy.copyFailed);
+    }
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setFeedback(""), 2000);
+  }
+  return (
+    <article className="user-message" data-user-turn={message.id}>
+      <p>{text}</p>
+      <footer className="message-footer">
+        <time>{message.time}</time>
+        <button type="button" onClick={copyText} aria-label={copy.copyMessage} title={copy.copyMessage}>
+          {feedback === copy.messageCopied ? <Check size={14} /> : <Copy size={14} />}
+        </button>
+        <span role="status">{feedback}</span>
+      </footer>
+    </article>
   );
 }
 
@@ -58,17 +87,7 @@ function BotMessage({ message, goal, onOpen, onReview, onRetry }) {
   const task = taskId ? goal.tasks.find((item) => item.id === taskId) : null;
   return (
     <article className="bot-message">
-      <AgentAvatar />
       <div className="bot-content">
-        <div className="msg-by">
-          <strong>{copy.agentName}</strong>
-          <time>{message.time}</time>
-          {message.modelRef && (
-            <small className="model-stamp" title={copy.usedModel}>
-              {copy.models.bindings[message.modelRef]?.name ?? message.modelRef}
-            </small>
-          )}
-        </div>
         {kind === "plan" && (
           <>
             <p>{copy.releasePlan}</p>
@@ -119,6 +138,16 @@ function BotMessage({ message, goal, onOpen, onReview, onRetry }) {
         {kind === "notice" && <p>{copy[message.key]}</p>}
         <CoordinationReply message={message} goal={goal} onOpen={onOpen} onRetry={onRetry} />
       </div>
+      <footer className="message-footer agent-receipt">
+        <AgentAvatar />
+        <span>{copy.agentName}</span>
+        {message.modelRef && (
+          <span className="model-stamp" title={copy.usedModel}>
+            {copy.models.bindings[message.modelRef]?.name ?? message.modelRef}
+          </span>
+        )}
+        <time>{message.time}</time>
+      </footer>
     </article>
   );
 }
@@ -135,53 +164,33 @@ export function Conversation({
   onRetry,
   inputRef,
 }) {
-  const scrollRef = useRef(null);
-  const lastCount = useRef(goal.messages.length);
-  useEffect(() => {
-    if (goal.messages.length > lastCount.current)
-      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-    lastCount.current = goal.messages.length;
-  }, [goal.messages.length]);
+  useComposerHeight(draft, inputRef);
   return (
     <>
-      <div className="chat-scroll" ref={scrollRef}>
-        <div className="thread" role="log" aria-label={copy.channel} aria-live="polite">
-          {goal.messages.length > 0 ? (
-            <>
-              <div className="date-rule">
-                <span>{copy.today}</span>
-              </div>
-              {chatEntries(goal.messages).map((message) =>
-                message.kind === "user" ? (
-                  <article className="user-message" key={message.id}>
-                    <div className="msg-by">
-                      <time>{message.time}</time>
-                      <strong>{copy.you}</strong>
-                      <UserCircle size={16} />
-                    </div>
-                    <p>{message.text ?? copy[message.key]}</p>
-                  </article>
-                ) : (
-                  <BotMessage
-                    key={message.id}
-                    message={message}
-                    goal={goal}
-                    onOpen={onOpen}
-                    onReview={onReview}
-                    onRetry={onRetry}
-                  />
-                ),
-              )}
-            </>
-          ) : (
-            <div className="blank-chat">
-              <AgentAvatar large />
-              <h2>{copy.emptyGoal}</h2>
-              <p>{copy.emptyNote}</p>
-            </div>
-          )}
-        </div>
-      </div>
+      <MessageHistory messages={goal.messages}>
+        {goal.messages.length > 0 ? (
+          chatEntries(goal.messages).map((message) =>
+            message.kind === "user" ? (
+              <UserMessage key={message.id} message={message} />
+            ) : (
+              <BotMessage
+                key={message.id}
+                message={message}
+                goal={goal}
+                onOpen={onOpen}
+                onReview={onReview}
+                onRetry={onRetry}
+              />
+            ),
+          )
+        ) : (
+          <div className="blank-chat">
+            <AgentAvatar large />
+            <h2>{copy.emptyGoal}</h2>
+            <p>{copy.emptyNote}</p>
+          </div>
+        )}
+      </MessageHistory>
       <div className="composer-wrap">
         <form
           className="composer"
@@ -191,7 +200,7 @@ export function Conversation({
           }}
         >
           <textarea
-            rows="2"
+            rows={3}
             ref={inputRef}
             aria-label={copy.send}
             value={draft}
@@ -217,12 +226,8 @@ export function Conversation({
             }}
           />
           <div className="composer-tools">
-            <CoordinatorModel value={model} onChange={setModel} />
             <div className="send-tray">
-              <span title={copy.shiftEnter}>
-                {copy.enter}
-                <ArrowElbowDownLeft size={12} />
-              </span>
+              <CoordinatorModel value={model} onChange={setModel} />
               <button
                 type="submit"
                 className="send"
@@ -230,11 +235,21 @@ export function Conversation({
                 aria-label={copy.send}
                 title={copy.send}
               >
-                <ArrowUp size={19} weight="bold" />
+                <PaperPlaneTilt size={16} />
               </button>
             </div>
           </div>
         </form>
+        <div className="composer-help">
+          <span>
+            <kbd>Enter</kbd>
+            {copy.sendHint}
+          </span>
+          <span>
+            <kbd>Shift</kbd> + <kbd>Enter</kbd>
+            {copy.newlineHint}
+          </span>
+        </div>
       </div>
     </>
   );
