@@ -163,17 +163,23 @@ def test_repo_helpers_and_inherited_git_configuration_are_not_executed(
     native(original, "config", "filter.external.required", "true")
     global_config = tmp_path / "global.config"
     global_config.write_text("[core]\nfsmonitor = " + command + "\n")
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_config))
-    monkeypatch.setenv("GIT_EXTERNAL_DIFF", command)
-    monkeypatch.setenv("GIT_INDEX_FILE", str(tmp_path / "poison-index"))
-    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
-    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.fsmonitor")
-    monkeypatch.setenv("GIT_CONFIG_VALUE_0", command)
-    assert query(repository, "git_status")["entries"]
-    assert "+changed" in query(repository, "git_diff")["diff"]
-    assert query(repository, "git_log")["commits"][0]["subject"] == "Initial commit"
+    original_email = native(original, "config", "--get", "user.email")
+    with monkeypatch.context() as scoped:
+        # On Windows, restoring an inherited empty value via putenv can remove it
+        # from native child environments. Append our own pair without touching existing entries.
+        position = int(os.environ.get("GIT_CONFIG_COUNT") or "0")
+        scoped.setenv("GIT_CONFIG_GLOBAL", str(global_config))
+        scoped.setenv("GIT_EXTERNAL_DIFF", command)
+        scoped.setenv("GIT_INDEX_FILE", str(tmp_path / "poison-index"))
+        scoped.setenv("GIT_CONFIG_COUNT", str(position + 1))
+        scoped.setenv(f"GIT_CONFIG_KEY_{position}", "core.fsmonitor")
+        scoped.setenv(f"GIT_CONFIG_VALUE_{position}", command)
+        assert query(repository, "git_status")["entries"]
+        assert "+changed" in query(repository, "git_diff")["diff"]
+        assert query(repository, "git_log")["commits"][0]["subject"] == "Initial commit"
     assert not marker.exists()
     assert not (tmp_path / "poison-index").exists()
+    assert native(original, "config", "--get", "user.email") == original_email
 
 
 def test_cancelled_query_does_not_spawn_or_modify_metadata(repository):
