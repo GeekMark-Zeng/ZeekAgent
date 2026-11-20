@@ -1,13 +1,14 @@
 # Cross-module calls use api/ or a consumer-owned port. Only service assembly uses bootstrap.
 # These are in-process dependency rules, not a replacement for runtime authorization.
 [modules]
+hyperagent = ["context", "memory", "storage", "contracts"]
 agent = ["context", "memory", "execution", "capabilities", "storage", "contracts"]
 context = ["memory", "execution", "capabilities", "storage", "contracts"]
 memory = ["execution", "capabilities", "storage", "contracts"]
 execution = ["capabilities", "storage", "contracts"]
 capabilities = ["contracts"]
 storage = ["capabilities", "contracts"]
-service = ["agent", "context", "memory", "execution", "capabilities", "storage", "contracts"]
+service = ["hyperagent", "agent", "context", "memory", "execution", "capabilities", "storage", "contracts"]
 contracts = []
 
 [capabilities]
@@ -19,6 +20,7 @@ processes = ["web"]
 web = []
 
 [tests]
+hyperagent = ["tests/modules/test_hyperagent_coordination.py"]
 agent = [
     "tests/runtime/test_zeek_agent.py", "tests/runtime/test_delivery_stage.py",
     "tests/runtime/test_agent_task_coordinator.py",
