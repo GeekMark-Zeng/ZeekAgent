@@ -308,7 +308,11 @@ async def test_backup_changed_after_validation_cannot_reach_the_live_database(ba
     assert not (maintenance.directory / JOURNAL_NAME).exists()
 
 
-async def test_restore_keeps_a_local_commit_made_after_the_original_was_copied(backup, monkeypatch):
+@pytest.mark.parametrize("entrypoint", ["service", "cli"])
+async def test_restore_keeps_a_local_commit_made_after_the_original_was_copied(
+    backup, monkeypatch, capsys, entrypoint
+):
+    from zeekagent.database_cli import main
     from zeekagent.modules.service.internal.application import database_maintenance
 
     maintenance, source, _ = backup
@@ -324,8 +328,19 @@ async def test_restore_keeps_a_local_commit_made_after_the_original_was_copied(b
         return previous
 
     monkeypatch.setattr(database_maintenance, "rescue_files", concurrent_commit)
-    with pytest.raises(ValueError, match="original database changed during restore"):
-        await asyncio.to_thread(maintenance.restore, source)
+    if entrypoint == "service":
+        with pytest.raises(ValueError, match="original database changed during restore"):
+            await asyncio.to_thread(maintenance.restore, source)
+    else:
+        with pytest.raises(SystemExit) as exit_code:
+            await asyncio.to_thread(
+                main, ["--data-dir", str(maintenance.directory), "restore", str(source)]
+            )
+        assert exit_code.value.code == 1
+        stderr = capsys.readouterr().err
+        assert "original database changed during restore" in stderr
+        copies = list(maintenance.directory.glob("rescue_*"))
+        assert len(copies) == 1 and str(copies[0]) in stderr
     with closing(sqlite3.connect(live)) as connection:
         assert connection.execute("SELECT value FROM locally_committed").fetchall() == [
             ("newer local record",)

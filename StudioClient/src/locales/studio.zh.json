@@ -1,4 +1,6 @@
 {
+  "Close Studio and run the offline maintenance command in PowerShell, then reopen Studio.": "\u8bf7\u5173\u95ed Studio\uff0c\u5728 PowerShell \u4e2d\u8fd0\u884c\u4e0b\u65b9\u7684\u79bb\u7ebf\u7ef4\u62a4\u547d\u4ee4\uff0c\u5b8c\u6210\u540e\u91cd\u65b0\u6253\u5f00 Studio\u3002",
+  "Offline maintenance command": "\u79bb\u7ebf\u7ef4\u62a4\u547d\u4ee4",
   "File view": "\u6587\u4ef6\u89c6\u56fe",
   "Differences": "\u4ec5\u770b\u5dee\u5f02",
   "All lines": "\u5168\u90e8\u884c",

@@ -13,6 +13,7 @@ from zeekagent.config import AppSettings
 from zeekagent.database_cli import main
 from zeekagent.domain.errors import ServiceError
 from zeekagent.modules.service.internal.application.database_maintenance import DatabaseMaintenance
+from zeekagent.modules.storage.api.database_schema import DatabaseFormatError
 from zeekagent.modules.storage.internal.persistence.connections import Connections
 
 
@@ -115,3 +116,18 @@ async def test_offline_upgrade_rejects_a_logically_inconsistent_checkpoint_copy(
         await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
     assert data.read_bytes() == original
     assert DatabaseMaintenance(settings).status() is None
+
+
+async def test_startup_offers_no_migration_for_an_incompatible_framework(tmp_path):
+    settings, data, _ = await previous_database(tmp_path)
+    with closing(sqlite3.connect(data)) as connection:
+        connection.execute(
+            "UPDATE zeek_service_meta SET value_json=? WHERE key='framework_versions'",
+            (json.dumps({"langgraph": "incompatible"}),),
+        )
+        connection.commit()
+    original = data.read_bytes()
+    with pytest.raises(DatabaseFormatError, match="framework") as failure:
+        await Connections(settings).open()
+    assert failure.value.maintenance_action is None
+    assert data.read_bytes() == original

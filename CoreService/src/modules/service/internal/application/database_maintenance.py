@@ -50,6 +50,10 @@ from zeekagent.modules.storage.api.restore_state import fence_restored_state
 SourceStamp = list[tuple[int, int, int, int] | None]
 
 
+class DatabaseSourceChanged(ValueError):
+    """Offline replacement stopped before publishing its journal."""
+
+
 def _source_stamp(directory: Path) -> SourceStamp:
     stamps: list[tuple[int, int, int, int] | None] = []
     for name in ("zeek.db", "zeek.db-wal"):
@@ -67,12 +71,12 @@ def _record_replacement(
 ) -> None:
     stage, rescue = workspace(directory, identifier)
     staged_digest = digest(stage / "zeek.db")
-    changed = f"The original database changed during {operation}; it was preserved."
+    changed = f"The original database changed during {operation}. Its files were preserved."
     if _source_stamp(directory) != original:
-        raise ValueError(changed)
+        raise DatabaseSourceChanged(changed)
     previous = rescue_files(directory, rescue)
     if _source_stamp(directory) != original:
-        raise ValueError(changed)
+        raise DatabaseSourceChanged(f"{changed} The previous copy is in {rescue}.")
     journal = RestoreJournal(
         restore_id=identifier,
         data_directory=str(directory),

@@ -25,7 +25,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-11-07 | 0aa456ba19a1 |
 | [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-11-07 | 423c1fe684c3 |
-| [HyperAgent 核心服务设计与实施方案](design/architecture/hyperagent.md) | planned | 2026-11-20 | 15121a1ff2d6 |
+| [HyperAgent 核心服务设计与实施方案](design/architecture/hyperagent.md) | planned | 2026-11-21 | 2d166d3ff760 |
 | [当前客户端架构](design/architecture/studio-client.md) | current | 2026-11-07 | 09ba433dd2b3 |
 | [当前系统架构](design/architecture/system.md) | current | 2026-11-06 | a63407c48874 |
 | [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-11-02 | 6854d349d635 |
@@ -43,7 +43,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-07 | 4d690e0149b1 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
-| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-08 | a0d9d03cd924 |
+| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-08 | bf0466ce983c |
 | [Studio 使用指南](guides/studio-client.md) | current | 2026-11-13 | 15b03394e088 |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 9d79088f9b7d |
 
@@ -57,9 +57,9 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-11-11 | 2a8eee229616 |
 | [检查点存储与无损压实](implementation/core-service/checkpoint-storage.md) | current | 2026-11-07 | 4a3adedf390f |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-11-18 | c2dcdecb23be |
-| [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-11-07 | f2da3b234177 |
+| [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-11-07 | 25acc73145fc |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
-| [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-11-07 | e96cd881a2d2 |
+| [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-11-07 | 7971c923dd70 |
 | [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-11 | d4cfc94633fa |
 | [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-11-21 | cbdeb826873e |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-31 | d0377365a77a |
@@ -71,7 +71,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-07 | 0c8552eedced |
 | [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-11-07 | ebb315726c96 |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-31 | bd0e88e6e40e |
-| [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-11-19 | 7f43bd1a40a6 |
+| [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-11-21 | e24613043a96 |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 4eb2eb97e123 |
 | [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-31 | b1b6cf1c6e77 |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-11-07 | 77c9e03fda44 |
@@ -99,7 +99,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [当前服务与执行能力](overview/current-capabilities.md) | current | 2026-11-07 | 3581855121e8 |
+| [当前服务与执行能力](overview/current-capabilities.md) | current | 2026-11-21 | 98b447b82f7d |
 | [项目结构与模块职责](overview/project-structure.md) | current | 2026-10-31 | cb67bbf3a936 |
 | [当前客户端能力](overview/studio-capabilities.md) | current | 2026-10-28 | 35a451f2443e |
 

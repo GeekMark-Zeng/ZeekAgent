@@ -143,7 +143,7 @@ zeekagent provider-runtime resolve <integration_id> --latest --output sdk-plan.j
 zeekagent provider-runtime install sdk-plan.json --data-dir <actual-data-directory>
 ```
 
-然后将返回引用保存到 Provider。原 `resolve` 不带 `--latest` 时继续按历史锁解析；已有锁可继续显式安装用于恢复。代理填写环境变量名，例如 `ALL_PROXY`，不传其值。SDK 安装不等于真实账号或模型调用验收，仍应执行「测试此模型」。数据库保持 current-11，无需清理开发数据。
+然后将返回引用保存到 Provider。原 `resolve` 不带 `--latest` 时继续按历史锁解析；已有锁可继续显式安装用于恢复。代理填写环境变量名，例如 `ALL_PROXY`，不传其值。SDK 安装不等于真实账号或模型调用验收，仍应执行「测试此模型」。SDK 升级沿用现有数据。
 
 ## 模型请求的系统代理
 

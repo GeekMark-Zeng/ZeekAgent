@@ -223,7 +223,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-21 | 13aba2ac29f5 |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-21 | b953a2a82a9a |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service
@@ -334,7 +334,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [普通与 Goal 单提示词港口看板对照](verification/core-service/goal-standard-harbor-2026-11-08.md) | historical | 2026-11-08 | 2f59c1e805fb |
 | [验证调度与 Agent 步数预算修复](verification/core-service/graph-step-budgets-2026-10-17.md) | historical | 2026-10-17 | 3ce3770645ae |
 | [原生工作区目录、调度和连接回收复验](verification/core-service/hyperagent-directory-review-2026-11-20.md) | historical | 2026-11-20 | 198fb572affa |
-| [全局目标、数据库恢复与桌面验收](verification/core-service/hyperagent-objectives-review-2026-11-21.md) | historical | 2026-11-21 | 00536816d733 |
+| [全局目标、数据库恢复与桌面验收](verification/core-service/hyperagent-objectives-review-2026-11-21.md) | historical | 2026-11-21 | a1d4e0613b7f |
 | [一句话复杂开发任务：综合性能验收](verification/core-service/integrated-performance-2026-10-22.md) | historical | 2026-10-22 | cbfdd9e7a167 |
 | [简短记账需求：普通与 Goal 对照](verification/core-service/ledger-pair-2026-11-08.md) | historical | 2026-11-08 | 94277818a56a |
 | [验收策略修复后的普通与 Goal 记账对照](verification/core-service/ledger-pair-2026-11-09.md) | historical | 2026-11-09 | d7dcb004c1e7 |

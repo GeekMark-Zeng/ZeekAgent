@@ -64,10 +64,11 @@ async def serve(data_dir: Path, nonce: str, control_pipe: BinaryIO) -> None:
                     started = True
                     timing("storage_and_recovery", recovery_at)
                     yield state
-            except DatabaseFormatError:
+            except DatabaseFormatError as error:
                 if not started:
                     print("STUDIO_CORE_ERROR " + json.dumps({
                         "nonce": nonce, "reason": "database_incompatible",
+                        "maintenance_action": error.maintenance_action,
                     }), flush=True)
                 raise
 

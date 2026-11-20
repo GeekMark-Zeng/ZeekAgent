@@ -1,6 +1,6 @@
 ---
 status: planned
-reviewed: 2026-11-20
+reviewed: 2026-11-21
 ---
 
 # HyperAgent 核心服务设计与实施方案
@@ -1087,7 +1087,7 @@ HyperAgent 的暂停／停止／继续在意图持久接受后返回 202 和关�
 
 ### 14.3 数据升级与兼容
 
-当前格式是 `current-11`，正常启动不自动升级不兼容结构。新增数据需要显式离线升级入口，下一版本暂称 `current-12`，实施时以当时真实版本为准。[数据库格式](../../../CoreService/src/modules/storage/internal/persistence/database_schema.py)
+原生服务已通过显式离线升级从 `current-11` 迁移至 `current-12`。已有目录需要停止服务并升级，首次启动会在空目录创建当前格式。命令、回退副本和旧备份还原见[存储与恢复](../../implementation/core-service/storage-and-recovery.md)。
 
 1. 在数据副本上迁移第 6.1 节的协调结构、消息来源与模型处理策略，保留旧 Session、Run、Operation、产物及检查点身份。既有工作区描述和别名可为空，不扫描历史源码来填充；未受管会话没有工单覆盖，默认模型和权限保持原值。
 2. 复用 backup、validate、activate、recover 的日志与恢复机制；新的迁移命令本身属于待开发内容。

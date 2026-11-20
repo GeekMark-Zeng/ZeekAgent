@@ -39,6 +39,19 @@ export function ConnectionDialog() {
     typeof errorDetails.data_dir === "string"
       ? errorDetails.data_dir
       : null;
+  const maintenanceCommand =
+    mode === "managed" &&
+    connectionError instanceof ServiceError &&
+    [
+      "sidecar_database_upgrade_required",
+      "sidecar_database_compaction_required",
+    ].includes(connectionError.detail.code) &&
+    errorDetails &&
+    typeof errorDetails === "object" &&
+    "maintenance_command" in errorDetails &&
+    typeof errorDetails.maintenance_command === "string"
+      ? errorDetails.maintenance_command
+      : null;
   const panel = useRef<HTMLElement>(null);
   useModalFocus(panel, () => setShowConnection(false));
   return (
@@ -101,6 +114,13 @@ export function ConnectionDialog() {
               <p className="error-panel" role="alert">
                 {connectionError.message}
               </p>
+            )}
+            {maintenanceCommand && (
+              <Field label="Offline maintenance command">
+                <code className="maintenance-command" data-no-i18n>
+                  {maintenanceCommand}
+                </code>
+              </Field>
             )}
             {mode === "managed" &&
               (errorDataDir || serviceConnection?.data_dir) && (

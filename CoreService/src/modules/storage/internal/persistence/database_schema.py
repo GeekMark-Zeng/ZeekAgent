@@ -5,6 +5,7 @@ import sqlite3
 from contextlib import closing
 from importlib.metadata import version
 from pathlib import Path
+from typing import Literal
 
 from sqlalchemy import Column, String, Table, insert
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -75,6 +76,12 @@ schema_version = Table(
 class DatabaseFormatError(RuntimeError):
     """The existing database cannot be opened by this service runtime."""
 
+    def __init__(
+        self, message: str, *, maintenance_action: Literal["upgrade", "compact"] | None = None
+    ):
+        super().__init__(message)
+        self.maintenance_action = maintenance_action
+
 
 def framework_versions() -> dict[str, str]:
     return {
@@ -110,11 +117,25 @@ def require_current_database(
             accepted.add(("current-11",))
         if allow_compaction_source:
             accepted.add(("current-10",))
+        if revision in {(SCHEMA_REVISION,), ("current-11",), ("current-10",)}:
+            if "zeek_service_meta" not in tables:
+                raise DatabaseFormatError(
+                    "The database metadata is incomplete. Restore a verified copy."
+                )
+            stored = connection.execute(
+                "SELECT value_json FROM zeek_service_meta WHERE key = ?", ("framework_versions",)
+            ).fetchone()
+            if stored is not None and json.loads(stored[0]) != framework_versions():
+                raise DatabaseFormatError(
+                    "The saved framework state does not match the installed runtime. "
+                    "Use a compatible runtime or a verified compatible backup."
+                )
         if revision not in accepted:
             if revision == ("current-11",):
                 raise DatabaseFormatError(
                     "Stop the service and run 'database upgrade' on this data directory "
-                    "to install the coordination schema and preserve the original database."
+                    "to install the coordination schema and preserve the original database.",
+                    maintenance_action="upgrade",
                 )
             if revision != ("current-10",):
                 raise DatabaseFormatError(
@@ -124,21 +145,14 @@ def require_current_database(
             raise DatabaseFormatError(
                 "The database format does not match this service. Stop the service and use "
                 "'database compact' to migrate current-10 losslessly, or select a compatible "
-                "data directory. The existing database was left unchanged."
+                "data directory. The existing database was left unchanged.",
+                maintenance_action="compact",
             )
         if revision == (SCHEMA_REVISION,) and any(
             table.name not in tables for table in COORDINATION_TABLES
         ):
             raise DatabaseFormatError(
                 "The coordination schema is incomplete. Restore a verified database copy."
-            )
-        stored = connection.execute(
-            "SELECT value_json FROM zeek_service_meta WHERE key = ?", ("framework_versions",)
-        ).fetchone()
-        if stored is not None and json.loads(stored[0]) != framework_versions():
-            raise DatabaseFormatError(
-                "The saved framework state does not match the installed runtime. "
-                "Select a fresh development data directory; the existing database was preserved."
             )
 
 

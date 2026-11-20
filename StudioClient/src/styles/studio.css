@@ -171,6 +171,13 @@
   overflow: auto;
   min-height: 0;
 }
+.maintenance-command {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  direction: ltr;
+  user-select: all;
+}
 .modal .form-grid {
   align-items: start;
 }

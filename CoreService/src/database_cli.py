@@ -8,7 +8,10 @@ from pathlib import Path
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ServiceError
-from zeekagent.modules.service.api.database_maintenance import DatabaseMaintenance
+from zeekagent.modules.service.api.database_maintenance import (
+    DatabaseMaintenance,
+    DatabaseSourceChanged,
+)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -73,8 +76,8 @@ def main(argv: list[str] | None = None) -> None:
             case _:
                 status = maintenance.status()
                 output = status.model_dump(mode="json") if status else {"state": "original"}
-    except ServiceError as error:
-        print(error.message, file=sys.stderr)
+    except (ServiceError, DatabaseSourceChanged) as error:
+        print(str(error), file=sys.stderr)
         raise SystemExit(1) from None
     except (ValueError, OSError, sqlite3.Error, RuntimeError):
         print(

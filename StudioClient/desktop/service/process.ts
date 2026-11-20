@@ -103,6 +103,7 @@ export class OwnedService {
       browserKey,
     );
     diagnostic.record("service_started", { pid: child.pid });
+    let maintenanceAction: "upgrade" | "compact" | undefined;
     try {
       const endpoint = await new Promise<string>((resolve, reject) => {
         let childPid = 0;
@@ -200,6 +201,18 @@ export class OwnedService {
                   "sidecar_sdk_unavailable",
                   "An installed SDK environment cannot use this desktop Python. Its dependencies and task progress were preserved. Check the runtime version and path ownership.",
                 );
+              if (
+                value.reason === "database_incompatible" &&
+                (value.maintenance_action === "upgrade" || value.maintenance_action === "compact")
+              ) {
+                maintenanceAction = value.maintenance_action;
+                throw failure(
+                  maintenanceAction === "upgrade"
+                    ? "sidecar_database_upgrade_required"
+                    : "sidecar_database_compaction_required",
+                  "Close Studio and run the offline maintenance command in PowerShell, then reopen Studio.",
+                );
+              }
               throw failure(
                 value.reason === "database_incompatible"
                   ? "sidecar_database_incompatible"
@@ -235,11 +248,19 @@ export class OwnedService {
       return new OwnedService(endpoint, child, diagnostic, exited, browserKey);
     } catch (error) {
       await temporary.shutdown();
-      if (error instanceof ServiceError)
+      if (error instanceof ServiceError) {
+        const quote = (path: string) => "'" + path.replaceAll("'", "''") + "'";
         error.detail.details = {
           log_path: paths.logPath,
           data_dir: paths.dataDir,
+          ...(maintenanceAction && {
+            maintenance_command: [
+              "&", quote(python), "-I -m zeekagent database --data-dir",
+              quote(paths.dataDir), maintenanceAction,
+            ].join(" "),
+          }),
         };
+      }
       throw error;
     }
   }

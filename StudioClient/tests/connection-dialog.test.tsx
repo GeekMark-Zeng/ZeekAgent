@@ -71,3 +71,21 @@ it("shows the preserved data directory when the bundled service cannot open its 
   expect(screen.getByText("C:/studio/core-dev")).toBeTruthy();
   expect(screen.getByText("C:/studio/logs/core-dev.log")).toBeTruthy();
 });
+
+it("shows the offline maintenance command for a supported database without starting the service", () => {
+  const command =
+    "& 'C:/Studio/python.exe' -I -m zeekagent database --data-dir 'C:/Studio/User''s data' upgrade";
+  const context = setup(
+    new ServiceError({
+      code: "sidecar_database_upgrade_required",
+      message: "This database requires an offline upgrade.",
+      retryable: false,
+      details: {
+        data_dir: "C:/Studio/User's data",
+        maintenance_command: command,
+      },
+    }),
+  );
+  expect(screen.getByText(command).tagName).toBe("CODE");
+  expect(context.connect).not.toHaveBeenCalled();
+});

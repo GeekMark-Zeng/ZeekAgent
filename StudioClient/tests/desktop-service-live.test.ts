@@ -157,6 +157,103 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       expect(await readFile(database)).toEqual(original);
     }, 30000);
 
+    it.each([
+      {
+        revision: "current-11",
+        action: "upgrade",
+        code: "sidecar_database_upgrade_required",
+      },
+      {
+        revision: "current-10",
+        action: "compact",
+        code: "sidecar_database_compaction_required",
+      },
+    ])(
+      "opens $revision after its recommended offline $action",
+      async ({ revision, action, code }) => {
+        const { manager, paths, log } = await fixture();
+        paths.dataDir = join(paths.dataDir, "Operator's profile");
+        const python = join(paths.runtime, "python.exe");
+        const database = join(paths.dataDir, "zeek.db");
+        await manager.connect();
+        await manager.shutdown();
+        const previous = [
+          "import sqlite3, sys",
+          "with sqlite3.connect(sys.argv[1]) as c:",
+          "    names = c.execute(\"SELECT name FROM sqlite_master WHERE type='table' AND name GLOB 'zeek_hyper_*'\").fetchall()",
+          "    for (name,) in names:",
+          "        c.execute('DROP TABLE \"' + name + '\"')",
+          "    if sys.argv[2] == 'current-10':",
+          "        triggers = c.execute(\"SELECT name FROM sqlite_master WHERE type='trigger'\").fetchall()",
+          "        for (name,) in triggers:",
+          "            if name.startswith(('checkpoint_', 'zeek_checkpoints_', 'zeek_writes_')):",
+          "                c.execute('DROP TRIGGER \"' + name + '\"')",
+          "        for part in ('parts','chunks','payloads'):",
+          "            c.execute('DROP TABLE zeek_checkpoint_' + part)",
+          "    c.execute('UPDATE zeek_schema_version SET version_num=?', (sys.argv[2],))",
+        ].join("\n");
+        await promisify(execFile)(
+          python,
+          ["-I", "-c", previous, database, revision],
+          {
+            windowsHide: true,
+          },
+        );
+        const original = await readFile(database);
+        const next = new ServiceManager(paths, log);
+        managers.push(next);
+        await expect(next.connect()).rejects.toMatchObject({
+          detail: {
+            code,
+            details: {
+              data_dir: paths.dataDir,
+              maintenance_command: expect.stringContaining(
+                "Operator''s profile' " + action,
+              ),
+            },
+          },
+        });
+        expect(await readFile(database)).toEqual(original);
+        const result = await promisify(execFile)(
+          python,
+          [
+            "-I",
+            "-m",
+            "zeekagent",
+            "database",
+            "--data-dir",
+            paths.dataDir,
+            action,
+          ],
+          { windowsHide: true },
+        );
+        expect(JSON.parse(result.stdout)).toMatchObject({
+          source_revision: revision,
+          target_revision: "current-12",
+          ...(action === "upgrade"
+            ? { changed: true }
+            : { verified_payloads: expect.any(Number) }),
+        });
+        const reopened = await next.connect();
+        const state = await new CoreClient(reopened.endpoint).request(
+          {
+            request_id: randomUUID(),
+            operation: "getHyperAgent",
+            path: {},
+            query: {},
+            headers: {},
+          },
+          new AbortController().signal,
+        );
+        expect(state.status).toBe(200);
+        expect(state.data).toMatchObject({
+          database_epoch: expect.any(String),
+          dispatch_enabled: false,
+        });
+      },
+      60000,
+    );
+
     it("reports an invalid SDK installation before opening the database and preserves its files", async () => {
       const { manager, paths } = await fixture();
       const installation = join(paths.dataDir, "provider-runtimes/sdk_invalid");
