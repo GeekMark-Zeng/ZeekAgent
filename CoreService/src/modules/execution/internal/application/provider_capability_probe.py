@@ -11,6 +11,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.runs import Usage
+from zeekagent.modules.contracts.api.threads import joined_thread
 from zeekagent.modules.execution.internal.runtime.model_observer import reported_usage
 from zeekagent.modules.execution.internal.runtime.structured_output import StructuredOutputFormat
 from zeekagent.modules.storage.api.usage import aggregate_usage
@@ -91,7 +92,8 @@ async def probe_capabilities(model: BaseChatModel) -> CapabilityProbe:
                 severity="info",
             )
         )
-    graph = create_agent(
+    graph = await joined_thread(
+        create_agent,
         model,
         response_format=AutoStrategy(ProbeReply.model_json_schema()),
         middleware=[StructuredOutputFormat(ProbeReply)],

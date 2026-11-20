@@ -1,6 +1,8 @@
 """Choose native structured-output strategies for each actual model candidate."""
 
+import importlib
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from copy import deepcopy
 from typing import Any
 
@@ -12,6 +14,7 @@ from pydantic import BaseModel
 from zeekagent.domain.agent_reports import AgentReport, require_completion_answer
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.modules.capabilities.models.api.sdk_error_details import safe_error_details
+from zeekagent.modules.contracts.api.threads import joined_thread
 from zeekagent.modules.execution.internal.runtime.model_contract_diagnostics import (
     observe_output_contract,
 )
@@ -73,6 +76,14 @@ class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
         self.schema = self.result_schema.schema
         self.prefer_tool = prefer_tool
         self.repair_locally = repair_locally
+        self._provider_strategy: ProviderStrategy[Any] | None = None
+
+    def _prepare_provider_strategy(self) -> ProviderStrategy[Any]:
+        # LangChain checks this optional integration even for native Anthropic output.
+        # Complete its cold import off the service loop before binding the actual model.
+        with suppress(ImportError):
+            importlib.import_module("langchain_openai.chat_models.base")
+        return ProviderStrategy(self.schema, strict=True)
 
     async def awrap_model_call(
         self,
@@ -102,7 +113,9 @@ class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
         if prefer_tool and profile.get("tool_calling") is True:
             strategy: Any = ToolStrategy(self.schema, handle_errors=False)
         elif profile.get("structured_output") is True:
-            strategy = ProviderStrategy(self.schema, strict=True)
+            if self._provider_strategy is None:
+                self._provider_strategy = await joined_thread(self._prepare_provider_strategy)
+            strategy = self._provider_strategy
         elif profile.get("tool_calling") is True:
             strategy = ToolStrategy(self.schema, handle_errors=False)
         else:

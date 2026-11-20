@@ -11,6 +11,8 @@ reviewed: 2026-11-21
 
 服务端另用原生作业和受控传输验证了改模、暂停后合并补充、在途停止、撤销模型、禁止向新端点转发旧原话，以及排队中的协调决策从备份还原并激活。还原用例中发出的模型请求数为零。设置并发编辑与后台任务取消的实测见[设置分层与恢复](../../../implementation/core-service/settings-inheritance.md)和[六进程调度复验](../../../verification/concurrency.md)。
 
+此轮桌面完整 Vitest 运行有 1,169 项通过、24 项按条件跳过，另有 7 项桌面契约测试通过。服务端完整六进程运行完成，记录了两项 5 秒超时。其原始结果、阶段耗时、修复和保持原期限的复验见[模型初始化期间的服务响应](../../../verification/concurrency.md#模型初始化期间的服务响应)。
+
 ## 目标登记与恢复验收
 
 在 Windows 的隔离数据目录使用真实 CoreService 和构建后的 Electron。此轮验证目标登记与控制，未启用工作区派工或调用模型。[当前功能](../../../implementation/core-service/hyperagent.md)

@@ -21,6 +21,7 @@ from zeekagent.modules.agent.internal.runtime.agent_invocation import (
 )
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 from zeekagent.modules.agent.internal.runtime.workflow_values import WorkflowNodeFailure
+from zeekagent.modules.contracts.api.threads import joined_thread
 from zeekagent.modules.execution.api.agent_policy import AgentPolicy
 from zeekagent.modules.execution.api.file_mutations import FileMutationCall
 from zeekagent.modules.execution.api.mcp_bindings import permits
@@ -291,7 +292,8 @@ class WorkflowAgentRunner(ObservedAgentInvocation):
             if pipeline.enabled and self.delegation.tasks is not None
             else None
         )
-        execution = prepare_agent_execution(
+        execution = await joined_thread(
+            prepare_agent_execution,
             model,
             tools.run,
             configuration,
@@ -318,13 +320,14 @@ class WorkflowAgentRunner(ObservedAgentInvocation):
         )
         runtime = self.agent_runtime or ZeekRuntime()
         admitted = await runtime.admit(execution)
-        component = self.component or create_zeek_agent(
-            definition=configuration.agent_binding,
-            runtime=runtime,
-            name="zeekagent_workflow_node",
-        )
-        selected = agent_config()
         try:
+            component = self.component or await joined_thread(
+                create_zeek_agent,
+                definition=configuration.agent_binding,
+                runtime=runtime,
+                name="zeekagent_workflow_node",
+            )
+            selected = agent_config()
             with budget_boundary("agent", selected["recursion_limit"]):
                 result = await component.ainvoke(admitted.input, selected, context=admitted.context)
         finally:

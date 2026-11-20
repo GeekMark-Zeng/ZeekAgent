@@ -65,6 +65,7 @@ from zeekagent.modules.context.api.summary_environment import SummaryEnvironment
 from zeekagent.modules.context.api.summary_runner import SummaryRunner
 from zeekagent.modules.context.api.task_history_context import TaskHistoryContext
 from zeekagent.modules.contracts.api.context_limits import is_context_overflow
+from zeekagent.modules.contracts.api.threads import joined_thread
 from zeekagent.modules.execution.api.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.event_projection import GraphEventProjection
@@ -512,28 +513,32 @@ class RunDriver:
                             VerificationExecutionRunner(delegation.parent, model, middleware),
                             PrimaryEvidenceCollector(delegation.parent, model, middleware),
                         )
-                    execution = prepare_agent_execution(
-                        model,
-                        run,
-                        configuration,
-                        self.journal,
-                        observer,
-                        assembler,
-                        middleware,
-                        forced=forced,
-                        intent_stage=intent_stage,
-                        verification_stage=verification_stage,
-                        task_coordinator=delegation.tasks if delegation is not None else None,
-                        startup=startup,
-                    )
+                    with startup.step("execution_graph_preparation"):
+                        execution = await joined_thread(
+                            prepare_agent_execution,
+                            model,
+                            run,
+                            configuration,
+                            self.journal,
+                            observer,
+                            assembler,
+                            middleware,
+                            forced=forced,
+                            intent_stage=intent_stage,
+                            verification_stage=verification_stage,
+                            task_coordinator=delegation.tasks if delegation is not None else None,
+                            startup=startup,
+                        )
                     runtime = ZeekRuntime()
                     admitted = await runtime.admit(execution)
-                    graph = create_zeek_agent(
-                        definition=configuration.agent_binding,
-                        runtime=runtime,
-                        checkpointer=self.connections.saver,
-                        store=self.connections.store,
-                    )
+                    with startup.step("agent_graph_compilation"):
+                        graph = await joined_thread(
+                            create_zeek_agent,
+                            definition=configuration.agent_binding,
+                            runtime=runtime,
+                            checkpointer=self.connections.saver,
+                            store=self.connections.store,
+                        )
                     graph_input: Any = {
                         "run_id": run.id,
                         "invocation_id": invocation.id,

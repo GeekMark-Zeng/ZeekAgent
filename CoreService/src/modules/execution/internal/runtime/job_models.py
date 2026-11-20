@@ -17,6 +17,7 @@ from zeekagent.domain.runs import RunConfiguration, Usage
 from zeekagent.modules.capabilities.models.api.models import ModelFactory
 from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.contracts.api.context_limits import ContextInputLimit, estimate_input
+from zeekagent.modules.contracts.api.threads import joined_thread
 from zeekagent.modules.execution.internal.runtime.model_fallback import open_run_models
 from zeekagent.modules.execution.internal.runtime.model_observer import reported_usage
 from zeekagent.modules.execution.internal.runtime.model_scope import ModelCallScope
@@ -100,7 +101,8 @@ class StructuredJobModel:
                 model,
                 fallbacks,
             ):
-                agent = create_agent(
+                agent = await joined_thread(
+                    create_agent,
                     model,
                     tools=[],
                     response_format=AutoStrategy(schema.model_json_schema()) if native else None,
