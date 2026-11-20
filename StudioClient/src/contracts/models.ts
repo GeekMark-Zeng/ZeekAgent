@@ -23,6 +23,12 @@ export interface Schemas {
   HyperTargetLookup: import("./models/HyperTargetLookup").HyperTargetLookup;
   HyperTargetPage: import("./models/HyperTargetPage").HyperTargetPage;
   HyperTargetResolution: import("./models/HyperTargetResolution").HyperTargetResolution;
+  HyperPlanDependency: import("./models/HyperPlanDependency").HyperPlanDependency;
+  HyperPrerequisite: import("./models/HyperPrerequisite").HyperPrerequisite;
+  HyperPrerequisitePage: import("./models/HyperPrerequisitePage").HyperPrerequisitePage;
+  HyperTaskDetail: import("./models/HyperTaskDetail").HyperTaskDetail;
+  HyperTaskPage: import("./models/HyperTaskPage").HyperTaskPage;
+  HyperTaskSummary: import("./models/HyperTaskSummary").HyperTaskSummary;
   HyperWorkspaceSummary: import("./models/HyperWorkspaceSummary").HyperWorkspaceSummary;
   HyperWorkspacePage: import("./models/HyperWorkspacePage").HyperWorkspacePage;
   HyperAgentSummary: import("./models/HyperAgentSummary").HyperAgentSummary;

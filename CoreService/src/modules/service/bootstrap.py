@@ -152,6 +152,7 @@ from zeekagent.modules.storage.api.hyperagent import (
     ObjectiveJournal,
     PlanningJournal,
     TargetJournal,
+    WorkItemQueue,
     WorkspaceDirectory,
 )
 from zeekagent.modules.storage.api.jobs import JobService
@@ -218,6 +219,7 @@ def create_app(
                 ObjectiveJournal(connections.business, planning if start_executor else None),
                 planning,
                 targets,
+                WorkItemQueue(connections.business),
             )
             assert connections.saver is not None
             app.state.lifecycle = ResourceLifecycle(

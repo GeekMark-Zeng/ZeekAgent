@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 HyperAgent 工单及前置交付
+
+目标状态按需读取工单详情和前置交付，可区分「上游工作区待确定」和「等待上游交付回执」。宽屏支持键盘和拖动调整栏宽，窄屏通过标题栏打开状态抽屉。工单筛选和前后翻页使用服务的目标及修订范围。[当前能力](../../../implementation/core-service/hyperagent.md) · [验证记录](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md)
+
 ## 2026-11-21 HyperAgent 工作区澄清与工单登记
 
 分工建议下显示工作区选择、完整路径和登记回执。用户可在原输入框回复唯一待答问题，遇到多个问题时可指定要回答的成果。请求发送后，草稿保留接收对象、选择版本和请求键。丢失回执时重试会取得原工单，切换页面后写入的新草稿也会保留。[实现与使用](../../../implementation/core-service/hyperagent.md) · [桌面与六进程验收](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md)

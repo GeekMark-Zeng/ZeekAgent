@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.108; 398 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.109; 404 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -143,6 +143,7 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | summary | yes | `string` | minLength: 1 |
 | proposals | yes | `Array<Schemas["HyperProposal"]>` | minItems: 1 |
+| dependencies | no | `(Array<Schemas["HyperPlanDependency"]> \| null)` |  |
 
 ## HyperProposal
 
@@ -308,6 +309,86 @@ Additional properties: false. Conditional definitions: none.
 | basis | yes | `("id" \| "path" \| "alias" \| "user_choice" \| null)` |  |
 | work_item_id | yes | `(string \| null)` |  |
 | answer_text | yes | `(string \| null)` |  |
+
+## HyperPlanDependency
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| upstream_index | yes | `number` | minimum: 0 |
+| downstream_index | yes | `number` | minimum: 0 |
+| required_result | yes | `string` | minLength: 1 |
+
+## HyperPrerequisite
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| upstream_outcome | yes | `string` |  |
+| upstream_task_id | yes | `(string \| null)` |  |
+| required_result | yes | `string` |  |
+| state | yes | `"awaiting_workspace" \| "awaiting_delivery"` |  |
+
+## HyperPrerequisitePage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperPrerequisite"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperTaskDetail
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| objective_id | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| outcome | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| state | yes | `"registered" \| "ready" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable"` |  |
+| ready_since | yes | `(string \| null)` |  |
+| dependency_count | yes | `number` | minimum: 0 |
+| version | yes | `number` | minimum: 1 |
+| source_input_id | yes | `string` |  |
+| requirement_id | yes | `string` |  |
+| requested_settings | yes | `Schemas["HyperExecutionPreferences"]` |  |
+| session_id | yes | `(string \| null)` |  |
+| development_id | yes | `(string \| null)` |  |
+| closure | yes | `string` |  |
+
+## HyperTaskPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperTaskSummary"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperTaskSummary
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| objective_id | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| outcome | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| state | yes | `"registered" \| "ready" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable"` |  |
+| ready_since | yes | `(string \| null)` |  |
+| dependency_count | yes | `number` | minimum: 0 |
+| version | yes | `number` | minimum: 1 |
 
 ## HyperWorkspaceSummary
 

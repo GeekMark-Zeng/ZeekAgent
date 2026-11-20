@@ -12,3 +12,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.targets import (
     TargetJournal as TargetJournal,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import (
+    WorkItemQueue as WorkItemQueue,
+)

@@ -3,10 +3,12 @@
 import asyncio
 
 import httpx2
+from langchain_core.exceptions import OutputParserException
+from pydantic import ValidationError
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.hyper_planning import HyperPlan
+from zeekagent.domain.hyper_planning import HyperPlanningOutput
 from zeekagent.domain.jobs import HyperCoordinationJobResult
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.runs import RunConfiguration
@@ -31,6 +33,7 @@ from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.execution.api.model_selection import ModelResolver
 from zeekagent.modules.execution.api.policy import ModelTargetPolicy
+from zeekagent.modules.hyperagent.api.plans import validate_plan
 from zeekagent.modules.storage.api.hyperagent import PlanningJournal
 from zeekagent.modules.storage.api.jobs import JobLease
 
@@ -145,15 +148,21 @@ class CoordinatorWorker:
             prompt = (
                 "Propose the outcomes needed to meet the objective. Refer to a workspace only "
                 "when named by the user. Account for later corrections and express proposals in "
-                "the user's language. Describe future work and its intended deliverables.\n"
+                "the user's language. Describe future work and its intended deliverables. "
+                "Declare every prerequisite between proposals using zero-based indexes. "
+                "Name the result the consumer needs from its producer. Use an empty dependencies "
+                "array for independent work. Include shared integration outcomes when requested.\n"
                 "User messages:\n" + canonical_json(list(context.fragments))
             )
-            plan, result.usage = await native.generate(HyperPlan, configuration, prompt)
+            plan, result.usage = await native.generate(HyperPlanningOutput, configuration, prompt)
+            validate_plan(plan)
             for checked in checked_bindings.values():
                 await self.policy.authorize_coordinator(checked)
             await self.journal.require_current(lease)
             result.plan = plan
             result.source_refs = [source.input_id for source in sources]
+        except (ValidationError, OutputParserException):
+            result.reason = "invalid_planning_response"
         except ServiceError as error:
             result.reason = str(error.details.get("reason") or error.code.value)
         except Exception as error:

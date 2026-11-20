@@ -51,11 +51,17 @@
   color: var(--blue);
 }
 .hyper-conversation-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(220px, 1fr);
+  display: flex;
+  min-width: 0;
   min-height: 0;
 }
+.hyper-desktop-status {
+  flex: 0 0 var(--inspector-width);
+  min-height: 0;
+  overflow: auto;
+}
 .hyper-dialogue {
+  flex: 1;
   min-height: 0;
   min-width: 0;
   display: flex;
@@ -239,9 +245,7 @@
   white-space: nowrap;
 }
 .hyper-inspector {
-  overflow: auto;
   padding: 18px clamp(14px, 2vw, 26px);
-  border-inline-start: 1px solid var(--line);
 }
 .hyper-inspector header {
   margin-bottom: 22px;
@@ -285,6 +289,78 @@
 .hyper-inspector dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
+}
+.hyper-queue {
+  margin-block: 1rem;
+}
+.hyper-queue-title,
+.hyper-task-detail > div:not(.hyper-prerequisites) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hyper-queue-title {
+  padding-block-end: 6px;
+}
+.hyper-queue-title .menu-select-trigger {
+  min-height: 26px;
+  width: auto;
+  max-width: 165px;
+}
+.hyper-task-list section {
+  border-bottom: 1px solid var(--line);
+}
+.hyper-task-row {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  gap: 7px;
+  padding: 9px 2px;
+  text-align: start;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+}
+.hyper-task-row:hover {
+  background: var(--hover);
+}
+.hyper-task-row > svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.hyper-task-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hyper-task-row small,
+.hyper-prerequisites small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.hyper-queue-ready {
+  color: var(--blue);
+}
+.hyper-task-detail {
+  margin: 0 0 10px 9px;
+  padding: 2px 10px;
+  border-inline-start: 1px solid var(--line);
+  font-size: 0.93em;
+}
+.hyper-task-detail > div > span:first-child {
+  color: var(--muted);
+}
+.hyper-task-detail b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.hyper-prerequisites {
+  margin-top: 8px;
+}
+.hyper-prerequisites > div {
+  padding-top: 5px;
+  overflow-wrap: anywhere;
 }
 .hyper-state span {
   display: inline-block;
@@ -349,27 +425,36 @@
   text-overflow: ellipsis;
 }
 @container (max-width: 620px) {
-  .hyper-conversation-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(225px, 1fr) auto;
-    overflow: auto;
-  }
-  .hyper-inspector {
-    border: 0;
-    border-top: 1px solid var(--line);
-    max-height: 24vh;
-    padding: 10px 14px;
-  }
-  .hyper-inspector header {
-    margin-bottom: 8px;
-  }
-  .hyper-inspector dl {
-    margin: 8px 0;
-  }
   .hyper-views {
     gap: 6px;
   }
   .hyper-views button svg {
     display: none;
   }
+}
+.modal-backdrop.hyper-drawer-backdrop {
+  inset-block-start: var(--frame-size, 0px);
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  padding: 0;
+}
+.hyper-status-drawer {
+  position: relative;
+  overflow: auto;
+  width: min(360px, calc(100% - 32px));
+  background: var(--surface);
+  border-inline-start: 1px solid var(--line);
+  box-shadow: -6px 0 24px #0003;
+}
+.hyper-status-drawer .hyper-inspector {
+  padding: 20px 16px;
+}
+.hyper-status-drawer .hyper-inspector header {
+  padding-inline-end: 32px;
+}
+.hyper-drawer-close {
+  position: absolute;
+  top: 11px;
+  inset-inline-end: 10px;
 }

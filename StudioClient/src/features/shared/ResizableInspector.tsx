@@ -8,7 +8,6 @@ import {
 } from "react";
 import { Localized } from "../../i18n";
 
-const storageKey = "zeek-studio-workflow-inspector-width";
 const minimum = 260;
 const maximum = 720;
 const defaultWidth = 328;
@@ -18,9 +17,15 @@ const clamp = (width: number, limit: number) =>
 export function ResizableInspector({
   children,
   ref,
+  storageKey = "zeek-studio-workflow-inspector-width",
+  label = "Resize node properties",
+  panelClassName = "node-inspector",
 }: {
   children: ReactNode;
   ref?: Ref<HTMLElement>;
+  storageKey?: string;
+  label?: string;
+  panelClassName?: string;
 }) {
   const separator = useRef<HTMLDivElement>(null);
   const [limit, setLimit] = useState(maximum);
@@ -75,10 +80,10 @@ export function ResizableInspector({
       <Localized>
         <div
           ref={separator}
-          className={`workflow-inspector-resizer ${dragging ? "dragging" : ""}`}
+          className={`inspector-resizer ${dragging ? "dragging" : ""}`}
           role="separator"
           tabIndex={0}
-          aria-label="Resize node properties"
+          aria-label={label}
           aria-orientation="vertical"
           aria-valuemin={minimum}
           aria-valuemax={limit}
@@ -143,7 +148,7 @@ export function ResizableInspector({
       </Localized>
       <aside
         ref={ref}
-        className="node-inspector"
+        className={panelClassName}
         style={{ "--inspector-width": `${effective}px` } as CSSProperties}
       >
         {children}

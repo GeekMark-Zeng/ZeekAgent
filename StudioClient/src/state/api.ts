@@ -312,6 +312,9 @@ export class CoreApi {
       this.refresh("getHyperObjective", { objective_id });
       this.refresh("listHyperObjectiveInputs", { objective_id });
       this.refresh("listHyperTargetResolutions", { objective_id });
+      this.refresh("listHyperTasks", { objective_id });
+      this.refresh("getHyperTask", { objective_id });
+      this.refresh("listHyperTaskDependencies", { objective_id });
     } else if (operation === "updateHyperAgent") this.refresh("getHyperAgent");
     else this.refresh();
     return response;

@@ -86,7 +86,7 @@
   font-size: calc(10rem / 14);
   line-height: 1.5;
 }
-.workflow-inspector-resizer {
+.inspector-resizer {
   position: relative;
   flex: 0 0 6px;
   min-width: 6px;
@@ -94,7 +94,7 @@
   touch-action: none;
   outline: none;
 }
-.workflow-inspector-resizer::after {
+.inspector-resizer::after {
   content: "";
   position: absolute;
   left: 2px;
@@ -104,16 +104,18 @@
   background: var(--line);
   transition: background 120ms;
 }
-.workflow-inspector-resizer:hover::after,
-.workflow-inspector-resizer:focus-visible::after,
-.workflow-inspector-resizer.dragging::after {
+.inspector-resizer:hover::after,
+.inspector-resizer:focus-visible::after,
+.inspector-resizer.dragging::after {
   background: var(--blue);
 }
-.workflow-layout:has(.workflow-inspector-resizer.dragging) {
+:is(.workflow-layout, .hyper-conversation-grid):has(
+  .inspector-resizer.dragging
+) {
   user-select: none;
   cursor: col-resize;
 }
-.workflow-inspector-resizer + .node-inspector {
+.inspector-resizer + .node-inspector {
   border-left: 0;
 }
 .node-inspector:has(.node-inspector-code) {
@@ -321,7 +323,7 @@
   stroke-width: 2.2;
 }
 @media (max-width: 760px) {
-  .workflow-inspector-resizer {
+  .workflow-layout > .inspector-resizer {
     display: none;
   }
   .workflow-layout {

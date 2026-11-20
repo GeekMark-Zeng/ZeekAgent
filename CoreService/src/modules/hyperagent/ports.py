@@ -12,6 +12,12 @@ from zeekagent.domain.hyper_objectives import (
     HyperState,
 )
 from zeekagent.domain.hyper_targets import HyperTargetAnswer, HyperTargetLookup, HyperTargetPage
+from zeekagent.domain.hyper_tasks import (
+    HyperPrerequisitePage,
+    HyperTaskDetail,
+    HyperTaskPage,
+    HyperTaskState,
+)
 from zeekagent.domain.hyperagent import HyperAgentPage, HyperWorkspacePage
 from zeekagent.domain.mutations import MutationResult
 
@@ -29,6 +35,21 @@ class WorkspaceDirectoryPort(Protocol):
 class CoordinatorSettingsPort(Protocol):
     async def state(self) -> HyperState: ...
     async def configure(self, body: HyperModelPatch, key: str, version: int) -> MutationResult: ...
+
+
+class WorkItemQueuePort(Protocol):
+    async def page(
+        self,
+        objective_id: str | None,
+        workspace_id: str | None,
+        state: HyperTaskState | None,
+        limit: int,
+        cursor: str | None,
+    ) -> HyperTaskPage: ...
+    async def get(self, task_id: str, objective_id: str | None) -> HyperTaskDetail: ...
+    async def prerequisites(
+        self, task_id: str, objective_id: str | None, limit: int, cursor: str | None
+    ) -> HyperPrerequisitePage: ...
 
 
 class TargetJournalPort(Protocol):

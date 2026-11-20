@@ -21,6 +21,12 @@ from zeekagent.domain.hyper_targets import (
     HyperTargetPage,
     HyperTargetResolution,
 )
+from zeekagent.domain.hyper_tasks import (
+    HyperPrerequisitePage,
+    HyperTaskDetail,
+    HyperTaskPage,
+    HyperTaskState,
+)
 from zeekagent.domain.hyperagent import HyperAgentPage, HyperWorkspacePage
 from zeekagent.modules.hyperagent.api.directory import HyperAgent
 from zeekagent.modules.service.internal.api.dependencies import (
@@ -42,6 +48,42 @@ def global_coordinator(request: Request) -> HyperAgent:
 
 
 Coordinator = Annotated[HyperAgent, Depends(global_coordinator)]
+
+
+@router.get("/tasks", operation_id="listHyperTasks", summary="Browse coordination work items")
+async def list_tasks(
+    coordinator: Coordinator,
+    objective_id: str | None = None,
+    workspace_id: str | None = None,
+    state: HyperTaskState | None = None,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+) -> HyperTaskPage:
+    return await coordinator.tasks.page(objective_id, workspace_id, state, limit, cursor)
+
+
+@router.get(
+    "/tasks/{task_id}", operation_id="getHyperTask", summary="Read one coordination work item"
+)
+async def get_task(
+    task_id: str, coordinator: Coordinator, objective_id: str | None = None
+) -> HyperTaskDetail:
+    return await coordinator.tasks.get(task_id, objective_id)
+
+
+@router.get(
+    "/tasks/{task_id}/dependencies",
+    operation_id="listHyperTaskDependencies",
+    summary="Read the required upstream deliveries",
+)
+async def task_dependencies(
+    task_id: str,
+    coordinator: Coordinator,
+    objective_id: str | None = None,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+) -> HyperPrerequisitePage:
+    return await coordinator.tasks.prerequisites(task_id, objective_id, limit, cursor)
 
 
 @router.get("", operation_id="getHyperAgent", summary="Read the local coordination state")

@@ -145,6 +145,9 @@ Index(
     requirements.c.required,
     requirements.c.owner_item_id,
 )
+requirement_scope_index = Index(
+    "uq_hyper_requirement_scope", requirements.c.objective_id, requirements.c.id, unique=True
+)
 
 mandates = Table(
     "zeek_hyper_mandates",
@@ -347,6 +350,68 @@ Index(
     target_resolutions.c.work_item_id,
 )
 
+plan_outcomes = Table(
+    "zeek_hyper_plan_outcomes",
+    metadata,
+    Column("objective_id", String, primary_key=True),
+    Column("input_revision", Integer, primary_key=True),
+    Column("proposal_index", Integer, primary_key=True),
+    Column("requirement_id", String, nullable=False),
+    ForeignKeyConstraint(
+        ["objective_id", "input_revision", "proposal_index"],
+        [
+            target_resolutions.c.objective_id,
+            target_resolutions.c.input_revision,
+            target_resolutions.c.proposal_index,
+        ],
+    ),
+    ForeignKeyConstraint(
+        ["objective_id", "requirement_id"], [requirements.c.objective_id, requirements.c.id]
+    ),
+    UniqueConstraint("objective_id", "input_revision", "requirement_id"),
+)
+plan_edges = Table(
+    "zeek_hyper_plan_edges",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("objective_id", String, nullable=False),
+    Column("input_revision", Integer, nullable=False),
+    Column("upstream_index", Integer, nullable=False),
+    Column("downstream_index", Integer, nullable=False),
+    Column("required_result", Text, nullable=False),
+    Column("dependency_id", String, ForeignKey(dependencies.c.id)),
+    ForeignKeyConstraint(
+        ["objective_id", "input_revision", "upstream_index"],
+        [
+            plan_outcomes.c.objective_id,
+            plan_outcomes.c.input_revision,
+            plan_outcomes.c.proposal_index,
+        ],
+    ),
+    ForeignKeyConstraint(
+        ["objective_id", "input_revision", "downstream_index"],
+        [
+            plan_outcomes.c.objective_id,
+            plan_outcomes.c.input_revision,
+            plan_outcomes.c.proposal_index,
+        ],
+    ),
+    UniqueConstraint(
+        "objective_id", "input_revision", "upstream_index", "downstream_index", "required_result"
+    ),
+    CheckConstraint("upstream_index != downstream_index"),
+)
+Index(
+    "ix_hyper_plan_edges_consumer",
+    plan_edges.c.objective_id,
+    plan_edges.c.input_revision,
+    plan_edges.c.downstream_index,
+    plan_edges.c.id,
+)
+work_item_workspace_page = Index(
+    "ix_hyper_items_workspace_page", work_items.c.workspace_id, work_items.c.id
+)
+
 INITIAL_COORDINATION_TABLES = (
     objectives,
     work_items,
@@ -361,4 +426,5 @@ INITIAL_COORDINATION_TABLES = (
     inbox,
     notifications,
 )
-COORDINATION_TABLES = (*INITIAL_COORDINATION_TABLES, target_resolutions)
+PLAN_TABLES = (plan_outcomes, plan_edges)
+COORDINATION_TABLES = (*INITIAL_COORDINATION_TABLES, target_resolutions, *PLAN_TABLES)

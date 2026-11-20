@@ -1,0 +1,210 @@
+"""Indexed, read-only task queue with control, workspace and planning revision fences."""
+
+from typing import Any
+
+from sqlalchemy import and_, case, func, select
+from sqlalchemy.sql import ColumnElement, Select
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_tasks import (
+    HyperPrerequisite,
+    HyperPrerequisitePage,
+    HyperTaskDetail,
+    HyperTaskPage,
+    HyperTaskState,
+    HyperTaskSummary,
+)
+from zeekagent.domain.serialization import canonical_json
+from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    objectives,
+    plan_edges,
+    plan_outcomes,
+    requirements,
+    target_resolutions,
+    work_items,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import node_at
+from zeekagent.modules.storage.internal.persistence.transactions import Database
+
+
+def missing() -> ServiceError:
+    return ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination work item not found.", 404)
+
+
+def task_state() -> ColumnElement[str]:
+    return case(
+        ((objectives.c.intent == "stopped") | (work_items.c.intent == "stopped"), "stopped"),
+        (objectives.c.review_required.is_(True), "review_required"),
+        ((objectives.c.intent == "paused") | (work_items.c.intent == "paused"), "paused"),
+        (
+            workspaces.c.archived_at.is_not(None) | workspaces.c.deleted_at.is_not(None),
+            "workspace_unavailable",
+        ),
+        (objectives.c.input_revision != work_items.c.input_revision, "awaiting_plan"),
+        (plan_outcomes.c.requirement_id.is_(None), "registered"),
+        else_=work_items.c.dispatch_state,
+    )
+
+
+def task_rows(*, details: bool = False) -> Select[tuple[Any, ...]]:
+    node = and_(
+        plan_outcomes.c.objective_id == work_items.c.objective_id,
+        plan_outcomes.c.input_revision == work_items.c.input_revision,
+        plan_outcomes.c.requirement_id == work_items.c.goal_ref,
+    )
+    sources = (
+        work_items.join(objectives, objectives.c.id == work_items.c.objective_id)
+        .join(workspaces, workspaces.c.id == work_items.c.workspace_id)
+        .join(
+            requirements,
+            and_(
+                requirements.c.id == work_items.c.goal_ref,
+                requirements.c.objective_id == work_items.c.objective_id,
+            ),
+        )
+        .outerjoin(plan_outcomes, node)
+    )
+    count = (
+        select(func.count())
+        .select_from(plan_edges)
+        .where(node_at(plan_outcomes, "downstream_index"))
+        .correlate(plan_outcomes)
+        .scalar_subquery()
+    )
+    state = task_state()
+    statement = select(
+        work_items.c.id,
+        work_items.c.objective_id,
+        work_items.c.workspace_id,
+        workspaces.c.display_name.label("workspace_name"),
+        requirements.c.expected_outcome.label("outcome"),
+        work_items.c.input_revision,
+        state.label("state"),
+        case((state == "ready", work_items.c.ready_since)).label("ready_since"),
+        count.label("dependency_count"),
+        work_items.c.version,
+    )
+    if details:
+        targets = target_resolutions
+        sources = sources.outerjoin(
+            targets,
+            and_(
+                targets.c.objective_id == plan_outcomes.c.objective_id,
+                targets.c.input_revision == plan_outcomes.c.input_revision,
+                targets.c.proposal_index == plan_outcomes.c.proposal_index,
+            ),
+        )
+        statement = statement.add_columns(
+            func.coalesce(targets.c.source_input_id, requirements.c.source_input_id).label(
+                "source_input_id"
+            ),
+            requirements.c.id.label("requirement_id"),
+            work_items.c.execution_settings.label("requested_settings"),
+            work_items.c.session_id,
+            work_items.c.development_id,
+            work_items.c.closure,
+        )
+    return statement.select_from(sources)
+
+
+class WorkItemQueue:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    async def page(
+        self,
+        objective_id: str | None,
+        workspace_id: str | None,
+        state: HyperTaskState | None,
+        limit: int,
+        cursor: str | None,
+    ) -> HyperTaskPage:
+        async with self.database.engine.connect() as connection:
+            scope = await DirectoryCursor.for_query(
+                connection, "hyper_tasks", canonical_json([objective_id, workspace_id, state])
+            )
+            statement = task_rows().where(work_items.c.id > scope.after(cursor))
+            if objective_id is not None:
+                statement = statement.where(work_items.c.objective_id == objective_id)
+            if workspace_id is not None:
+                statement = statement.where(work_items.c.workspace_id == workspace_id)
+            if state is not None:
+                if state in {"ready", "waiting_dependency"}:
+                    statement = statement.where(work_items.c.dispatch_state == state)
+                statement = statement.where(task_state() == state)
+            rows = (
+                (await connection.execute(statement.order_by(work_items.c.id).limit(limit + 1)))
+                .mappings()
+                .all()
+            )
+        return HyperTaskPage(
+            items=[HyperTaskSummary.model_validate(r) for r in rows[:limit]],
+            next_cursor=scope.encode(rows[limit - 1]["id"]) if len(rows) > limit else None,
+        )
+
+    async def get(self, task_id: str, objective_id: str | None) -> HyperTaskDetail:
+        stmt = task_rows(details=True).where(work_items.c.id == task_id)
+        if objective_id is not None:
+            stmt = stmt.where(work_items.c.objective_id == objective_id)
+        async with self.database.engine.connect() as connection:
+            row = (await connection.execute(stmt)).mappings().one_or_none()
+        if row is None:
+            raise missing()
+        return HyperTaskDetail.model_validate(row)
+
+    async def prerequisites(
+        self, task_id: str, objective_id: str | None, limit: int, cursor: str | None
+    ) -> HyperPrerequisitePage:
+        async with self.database.engine.connect() as connection:
+            task = (
+                await connection.execute(
+                    select(
+                        work_items.c.objective_id,
+                        work_items.c.input_revision,
+                        work_items.c.goal_ref,
+                    ).where(work_items.c.id == task_id)
+                )
+            ).one_or_none()
+            if task is None or (objective_id is not None and task.objective_id != objective_id):
+                raise missing()
+            scope = await DirectoryCursor.for_query(
+                connection, "hyper_prerequisites", canonical_json([task_id, task.input_revision])
+            )
+            upstream = target_resolutions.alias("producer")
+            rows = (
+                (
+                    await connection.execute(
+                        select(
+                            plan_edges.c.id,
+                            upstream.c.outcome.label("upstream_outcome"),
+                            upstream.c.work_item_id.label("upstream_task_id"),
+                            plan_edges.c.required_result,
+                            case(
+                                (upstream.c.work_item_id.is_(None), "awaiting_workspace"),
+                                else_="awaiting_delivery",
+                            ).label("state"),
+                        )
+                        .select_from(
+                            plan_outcomes.join(
+                                plan_edges, node_at(plan_outcomes, "downstream_index")
+                            ).join(upstream, node_at(upstream, "upstream_index"))
+                        )
+                        .where(
+                            plan_outcomes.c.objective_id == task.objective_id,
+                            plan_outcomes.c.input_revision == task.input_revision,
+                            plan_outcomes.c.requirement_id == task.goal_ref,
+                            plan_edges.c.id > scope.after(cursor),
+                        )
+                        .order_by(plan_edges.c.id)
+                        .limit(limit + 1)
+                    )
+                )
+                .mappings()
+                .all()
+            )
+        return HyperPrerequisitePage(
+            items=[HyperPrerequisite.model_validate(r) for r in rows[:limit]],
+            next_cursor=scope.encode(rows[limit - 1]["id"]) if len(rows) > limit else None,
+        )

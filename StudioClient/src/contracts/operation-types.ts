@@ -14,6 +14,9 @@ export interface Operations {
   listHyperTargetResolutions: { path: { "objective_id": string }; query: { "input_revision"?: (number | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperTargetPage"] };
   resolveHyperTarget: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperTargetLookup"]; response: Schemas["HyperTargetResolution"] };
   answerHyperTargetResolution: { path: { "objective_id": string; "resolution_id": string }; query: {  }; body: Schemas["HyperTargetAnswer"]; response: Schemas["HyperTargetResolution"] };
+  listHyperTasks: { path: {  }; query: { "objective_id"?: (string | null); "workspace_id"?: (string | null); "state"?: ("registered" | "ready" | "waiting_dependency" | "awaiting_plan" | "paused" | "stopped" | "review_required" | "workspace_unavailable" | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperTaskPage"] };
+  getHyperTask: { path: { "task_id": string }; query: { "objective_id"?: (string | null) }; body: never; response: Schemas["HyperTaskDetail"] };
+  listHyperTaskDependencies: { path: { "task_id": string }; query: { "objective_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperPrerequisitePage"] };
   listHyperWorkspaces: { path: {  }; query: { "query"?: string; "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperWorkspacePage"] };
   listHyperAgents: { path: {  }; query: { "workspace_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperAgentPage"] };
   getWorkspaceAvailability: { path: { "workspace_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["WorkspaceAvailability"] };

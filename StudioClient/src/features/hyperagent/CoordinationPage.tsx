@@ -1,0 +1,91 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "../../i18n";
+import { useClient } from "../../state/client-context";
+import { useQuery } from "../../state/queries";
+import { text } from "../../state/records";
+import { Button, IconButton } from "../../ui";
+
+export function useCoordinationPage(
+  operation:
+    | "listHyperWorkspaces"
+    | "listHyperAgents"
+    | "listHyperTasks"
+    | "listHyperTaskDependencies",
+  filters: Record<string, string>,
+  path?: Record<string, string>,
+) {
+  const [trail, setTrail] = useState<string[]>([]);
+  const cursor = trail.at(-1);
+  const { api } = useClient();
+  const options = {
+    ...(path && { path }),
+    query: { ...filters, limit: 50, ...(cursor && { cursor }) },
+  };
+  const key = api.key(operation, options);
+  const page = useQuery(operation, options);
+  useEffect(() => () => api.evict(operation, options), [api, key]);
+  const next = text(page.row.next_cursor);
+  return {
+    ...page,
+    number: trail.length + 1,
+    previous: trail.length ? () => setTrail(trail.slice(0, -1)) : undefined,
+    next:
+      next && !trail.includes(next)
+        ? () => setTrail([...trail, next])
+        : undefined,
+  };
+}
+
+export function Pager({
+  page,
+}: {
+  page: ReturnType<typeof useCoordinationPage>;
+}) {
+  if (!page.previous && !page.next) return null;
+  return (
+    <div className="hyper-pager">
+      <IconButton
+        icon="back"
+        label="Previous page"
+        disabled={!page.previous}
+        onClick={page.previous}
+      />
+      <span>{page.number}</span>
+      <IconButton
+        icon="right"
+        label="Next page"
+        disabled={!page.next}
+        onClick={page.next}
+      />
+    </div>
+  );
+}
+
+export function PageMessage({
+  page,
+  empty,
+}: {
+  page: ReturnType<typeof useCoordinationPage>;
+  empty: string;
+}) {
+  const t = useTranslation();
+  if (page.error)
+    return (
+      <div className="hyper-empty" role="alert">
+        <p>{page.error.message}</p>
+        <Button
+          icon="refresh"
+          onClick={() => void page.reload().catch(() => {})}
+        >
+          Retry
+        </Button>
+      </div>
+    );
+  if (!page.loaded)
+    return (
+      <p className="hyper-empty" role="status">
+        {t("Loading…")}
+      </p>
+    );
+  return page.rows.length ? null : <p className="hyper-empty">{t(empty)}</p>;
+}

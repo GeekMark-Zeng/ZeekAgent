@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ResizableInspector } from "../src/features/workflows/ResizableInspector";
+import { ResizableInspector } from "../src/features/shared/ResizableInspector";
 vi.mock("../src/preferences", () => ({
   usePreferences: () => ({ preferences: { language: "en" } }),
 }));

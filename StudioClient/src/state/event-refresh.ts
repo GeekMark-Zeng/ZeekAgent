@@ -8,6 +8,9 @@ const operations: Record<string, OperationId[]> = {
     "getHyperObjective",
     "listHyperObjectiveInputs",
     "listHyperTargetResolutions",
+    "listHyperTasks",
+    "getHyperTask",
+    "listHyperTaskDependencies",
   ],
   "hyper.input.changed": ["getHyperObjective", "listHyperObjectiveInputs"],
   "run.created": [

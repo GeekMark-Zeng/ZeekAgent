@@ -3,6 +3,17 @@ import { useTranslation } from "../../i18n";
 import { record, records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 
+const planningReasons: Record<string, string> = {
+  required_source_route_denied:
+    "Earlier messages are restricted to their original model route.",
+  dependency_cycle: "The proposed work contains a circular dependency.",
+  dependency_target_missing:
+    "A prerequisite refers to an outcome outside this plan.",
+  duplicate_dependency: "The plan repeated the same prerequisite.",
+  dependency_result_missing: "A prerequisite did not specify a deliverable.",
+  invalid_planning_response: "The coordinator returned an incomplete plan.",
+};
+
 export function planStatus(value: string) {
   if (value === "queued") return "Awaiting coordination";
   if (value === "planning") return "Preparing a proposal";
@@ -58,11 +69,10 @@ export function PlanReceipt({
         </>
       ) : (
         <p>
-          {reason === "required_source_route_denied"
-            ? t(
-                "Earlier messages are restricted to their original model route.",
-              )
-            : t("Check the coordination model and its provider.")}
+          {t(
+            planningReasons[reason] ||
+              "Check the coordination model and its provider.",
+          )}
           {reason && <small data-no-i18n>{reason}</small>}
         </p>
       )}

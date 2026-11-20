@@ -561,6 +561,13 @@ HyperPlan:
       type: array
       minItems: 1
       title: Proposals
+    dependencies:
+      anyOf:
+      - items:
+          $ref: ../openapi.yaml#/components/schemas/HyperPlanDependency
+        type: array
+      - type: 'null'
+      title: Dependencies
   additionalProperties: false
   type: object
   required:

@@ -20,7 +20,10 @@ from zeekagent.modules.storage.internal.persistence.database_schema import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     COORDINATION_TABLES,
     INITIAL_COORDINATION_TABLES,
+    PLAN_TABLES,
+    requirement_scope_index,
     target_resolutions,
+    work_item_workspace_page,
 )
 from zeekagent.modules.storage.internal.persistence.restore_files import seal_database
 from zeekagent.modules.storage.internal.persistence.restore_guard import checked_file
@@ -37,13 +40,22 @@ def revision_of(database: Path) -> str:
 def install_coordination_tables(target: sqlite3.Connection) -> None:
     pending: tuple[Table, ...]
     revision = target.execute("SELECT version_num FROM zeek_schema_version").fetchone()[0]
-    if revision == "current-12":
+    if revision in {"current-12", "current-13"}:
         existing = {
             row[0] for row in target.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
-        if any(table.name not in existing for table in INITIAL_COORDINATION_TABLES):
+        prior = (
+            (*INITIAL_COORDINATION_TABLES, target_resolutions)
+            if revision == "current-13"
+            else INITIAL_COORDINATION_TABLES
+        )
+        if any(table.name not in existing for table in prior):
             raise ValueError("The source coordination schema is incomplete.")
-        pending = (target_resolutions,)
+        for index in (requirement_scope_index, work_item_workspace_page):
+            target.execute(
+                str(CreateIndex(index, if_not_exists=True).compile(dialect=sqlite.dialect()))
+            )
+        pending = PLAN_TABLES if revision == "current-13" else (target_resolutions, *PLAN_TABLES)
     elif revision in {"current-10", "current-11"}:
         pending = COORDINATION_TABLES
     else:

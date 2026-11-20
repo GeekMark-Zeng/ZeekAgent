@@ -23,7 +23,7 @@ import { SchemaSelect } from "../shared/SchemaSelect";
 import { DataView } from "../shared/DataView";
 import { JobMonitor } from "../shared/JobMonitor";
 import { Localized } from "../../i18n";
-import { ResizableInspector } from "./ResizableInspector";
+import { ResizableInspector } from "../shared/ResizableInspector";
 import { renameNode } from "./rename-node";
 import { NodeInspector } from "./NodeInspector";
 import { WorkflowCanvas } from "./WorkflowCanvas";

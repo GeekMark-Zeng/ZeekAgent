@@ -40,6 +40,124 @@ function setup() {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("keeps the narrow conversation usable and returns keyboard focus when status closes", async () => {
+  bridge.request.mockImplementation(async (operation) =>
+    reply(
+      operation === "getHyperAgent"
+        ? { database_epoch: "layout" }
+        : { items: [] },
+    ),
+  );
+  const measure = vi
+    .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+    .mockReturnValue({ width: 520, height: 650 } as DOMRect);
+  try {
+    setup();
+    const editor = await screen.findByRole("textbox", {
+      name: "Message HyperAgent",
+    });
+    fireEvent.change(editor, { target: { value: "Keep this draft" } });
+    const open = await screen.findByRole("button", {
+      name: "Open objective status",
+    });
+    expect(screen.queryByRole("complementary")).toBeNull();
+    open.focus();
+    fireEvent.click(open);
+    await screen.findByRole("dialog", { name: "Objective status" });
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Close objective status" }),
+    );
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(open);
+    expect((editor as HTMLTextAreaElement).value).toBe("Keep this draft");
+  } finally {
+    measure.mockRestore();
+  }
+});
+
+it("opens a waiting work item and reads its actual prerequisite only on expansion", async () => {
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "dag-epoch" });
+    if (op === "listHyperObjectives")
+      return reply({ items: [{ id: "goal", title: "Release forecast" }] });
+    if (op === "getHyperObjective")
+      return reply({
+        id: "goal",
+        title: "Release forecast",
+        input_revision: 2,
+        version: 5,
+        work_item_count: 2,
+        unassigned_required: 1,
+        intent: "active",
+      });
+    if (op === "listHyperTasks")
+      return reply({
+        items: [
+          {
+            id: "a",
+            outcome: "Publish schema",
+            workspace_name: "API",
+            state: "ready",
+            dependency_count: 0,
+          },
+          {
+            id: "b",
+            outcome: "Integrate forecast",
+            workspace_name: "Console",
+            state: "waiting_dependency",
+            dependency_count: 1,
+          },
+        ],
+      });
+    if (op === "getHyperTask")
+      return reply({
+        id: "b",
+        objective_id: "goal",
+        input_revision: 2,
+        session_id: null,
+        requested_settings: {},
+      });
+    if (op === "listHyperTaskDependencies")
+      return reply({
+        items: [
+          {
+            id: "e",
+            upstream_outcome: "Publish schema",
+            required_result: "Versioned forecast contract",
+            state: "awaiting_workspace",
+          },
+        ],
+      });
+    return reply({});
+  });
+  setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Objective history" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Release forecast" }),
+  );
+  const task = await screen.findByRole("button", {
+    name: /Integrate forecast/,
+  });
+  expect(task.getAttribute("aria-expanded")).toBe("false");
+  expect(
+    bridge.request.mock.calls.some(
+      ([op]) => op === "getHyperTask" || op === "listHyperTaskDependencies",
+    ),
+  ).toBe(false);
+  fireEvent.click(task);
+  await screen.findByText("Versioned forecast contract");
+  expect(screen.getByText("Upstream workspace not chosen")).toBeTruthy();
+  expect(bridge.request).toHaveBeenCalledWith("listHyperTaskDependencies", {
+    path: { task_id: "b" },
+    query: { objective_id: "goal", limit: 50 },
+  });
+  fireEvent.click(task);
+  expect(screen.queryByText("Versioned forecast contract")).toBeNull();
+});
+
 it("translates the workspace question and receipt while preserving the supplied outcome and path", () => {
   localStorage.setItem(
     "zeek-studio-appearance",

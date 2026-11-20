@@ -202,7 +202,7 @@ class DatabaseMaintenance:
                     != "sha256:" + manifest.database_sha256
                 ):
                     raise ValueError("The backup changed after validation.")
-                if manifest.application_revision in {"current-11", "current-12"}:
+                if manifest.application_revision in {"current-11", "current-12", "current-13"}:
                     upgrade_staged(stage / "zeek.db")
                 envelope = asyncio.run(
                     self._prepare(

@@ -11,9 +11,15 @@ import {
 } from "../../state/records";
 import { serviceScope } from "../../state/service-scope";
 import { Button, Glyph, IconButton } from "../../ui";
+import { ResizableInspector } from "../shared/ResizableInspector";
 import { HyperAgentDirectory } from "./HyperAgentDirectory";
 import { ObjectiveConversation, QueryError } from "./ObjectiveConversation";
+import {
+  ObjectiveStatusDrawer,
+  useObjectiveLayout,
+} from "./ObjectiveStatusDrawer";
 import { planStatus } from "./PlanReceipt";
+import { WorkItemQueue } from "./WorkItemQueue";
 import "./objectives.css";
 
 function History({
@@ -124,7 +130,7 @@ function ObjectiveStatus({
   }
   return (
     <Localized>
-      <aside className="hyper-inspector">
+      <div className="hyper-inspector">
         <header>
           <Glyph name="checklist" />
           <h2>Objective status</h2>
@@ -196,6 +202,12 @@ function ObjectiveStatus({
                 <dd>{number(detail.unassigned_required)}</dd>
               </div>
             </dl>
+            {number(detail.work_item_count) > 0 && (
+              <WorkItemQueue
+                goal={text(detail.id)}
+                revision={number(detail.input_revision)}
+              />
+            )}
             {!dispatchEnabled && intent !== "stopped" && (
               <p className="hyper-dispatch-note">
                 Workspace dispatch is disabled.
@@ -208,7 +220,7 @@ function ObjectiveStatus({
             )}
           </>
         )}
-      </aside>
+      </div>
     </Localized>
   );
 }
@@ -236,6 +248,11 @@ function Coordination({
     "conversation",
   );
   const [history, setHistory] = useState(false);
+  const { ref, compact } = useObjectiveLayout();
+  const [drawer, setDrawer] = useState(false);
+  useEffect(() => {
+    if (!compact || view !== "conversation") setDrawer(false);
+  }, [compact, view]);
   const options = { path: { objective_id: id } };
   const visible = !!id && view === "conversation";
   const detail = useQuery("getHyperObjective", options, visible);
@@ -254,10 +271,22 @@ function Coordination({
     }
     setView("conversation");
     setHistory(false);
+    setDrawer(false);
   }
+  const status =
+    detail.error && id ? (
+      <QueryError message={detail.error.message} retry={detail.reload} />
+    ) : (
+      <ObjectiveStatus
+        key={"status:" + id}
+        epoch={epoch}
+        detail={detail.row}
+        dispatchEnabled={dispatchEnabled}
+      />
+    );
   return (
     <Localized>
-      <div className="hyper-console">
+      <div ref={ref} className="hyper-console">
         <div className="hyper-toolbar">
           <div
             className="hyper-views"
@@ -283,6 +312,18 @@ function Coordination({
             </button>
           </div>
           <div className="hyper-toolbar-actions">
+            {compact && view === "conversation" && (
+              <IconButton
+                icon="checklist"
+                label="Open objective status"
+                aria-haspopup="dialog"
+                aria-expanded={drawer}
+                onClick={() => {
+                  setHistory(false);
+                  setDrawer(true);
+                }}
+              />
+            )}
             <IconButton
               icon="history"
               label="Objective history"
@@ -315,18 +356,19 @@ function Coordination({
               }
               select={select}
             />
-            {detail.error && id ? (
-              <QueryError
-                message={detail.error.message}
-                retry={detail.reload}
-              />
-            ) : (
-              <ObjectiveStatus
-                key={"status:" + id}
-                epoch={epoch}
-                detail={detail.row}
-                dispatchEnabled={dispatchEnabled}
-              />
+            {compact === false && (
+              <ResizableInspector
+                storageKey="zeek-studio-hyper-inspector-width"
+                label="Resize objective status"
+                panelClassName="hyper-desktop-status"
+              >
+                {status}
+              </ResizableInspector>
+            )}
+            {compact && drawer && (
+              <ObjectiveStatusDrawer close={() => setDrawer(false)}>
+                {status}
+              </ObjectiveStatusDrawer>
             )}
           </div>
         )}

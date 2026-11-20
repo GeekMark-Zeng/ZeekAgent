@@ -1,0 +1,184 @@
+import { useEffect, useId, useState } from "react";
+import { Localized, useTranslation } from "../../i18n";
+import { useClient } from "../../state/client-context";
+import { useQuery } from "../../state/queries";
+import { number, record, text, type RecordValue } from "../../state/records";
+import { Glyph } from "../../ui";
+import { MenuSelect } from "../shared/MenuSelect";
+import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
+import { QueryError } from "./ObjectiveConversation";
+
+const labels: Record<string, string> = {
+  ready: "Ready for dispatch",
+  waiting_dependency: "Waiting for upstream delivery",
+  awaiting_plan: "Awaiting a current plan",
+  registered: "Work item registered",
+  paused: "Paused",
+  stopped: "Stopped",
+  review_required: "Recovery review required",
+  workspace_unavailable: "Workspace unavailable",
+};
+
+function Dependencies({ id, goal }: { id: string; goal: string }) {
+  const page = useCoordinationPage(
+    "listHyperTaskDependencies",
+    { objective_id: goal },
+    { task_id: id },
+  );
+  return (
+    <Localized>
+      <div className="hyper-prerequisites">
+        <strong>Required deliveries</strong>
+        <PageMessage page={page} empty="No prerequisites." />
+        {page.rows.map((edge) => (
+          <div key={text(edge.id)}>
+            <span data-no-i18n>{text(edge.required_result)}</span>
+            <small>
+              <span data-no-i18n>{text(edge.upstream_outcome)}</span>
+              {" · "}
+              <span>
+                {edge.state === "awaiting_workspace"
+                  ? "Upstream workspace not chosen"
+                  : "Awaiting its delivery receipt"}
+              </span>
+            </small>
+          </div>
+        ))}
+        <Pager page={page} />
+      </div>
+    </Localized>
+  );
+}
+
+function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
+  const { api } = useClient();
+  const id = text(row.id);
+  const options = { path: { task_id: id }, query: { objective_id: goal } };
+  const info = useQuery("getHyperTask", options);
+  const key = api.key("getHyperTask", options);
+  useEffect(() => () => api.evict("getHyperTask", options), [api, key]);
+  if (info.error)
+    return <QueryError message={info.error.message} retry={info.reload} />;
+  if (!info.loaded)
+    return (
+      <Localized>
+        <p className="hyper-muted">Loading…</p>
+      </Localized>
+    );
+  const preferences = record(info.row.requested_settings);
+  return (
+    <Localized>
+      <div className="hyper-task-detail">
+        <div>
+          <span>Source revision</span>
+          <b>{number(info.row.input_revision)}</b>
+        </div>
+        {preferences.model_ref ? (
+          <div>
+            <span>Requested model</span>
+            <b data-no-i18n>{text(preferences.model_ref)}</b>
+          </div>
+        ) : null}
+        {preferences.permission_level ? (
+          <div>
+            <span>Requested permission</span>
+            <b>{text(preferences.permission_level)}</b>
+          </div>
+        ) : null}
+        {number(row.dependency_count) > 0 && (
+          <Dependencies
+            key={String(info.row.input_revision)}
+            id={id}
+            goal={goal}
+          />
+        )}
+      </div>
+    </Localized>
+  );
+}
+
+function Items({ goal, state }: { goal: string; state: string }) {
+  const page = useCoordinationPage("listHyperTasks", {
+    objective_id: goal,
+    ...(state && { state }),
+  });
+  const [expanded, setExpanded] = useState("");
+  const prefix = useId();
+  const t = useTranslation();
+  return (
+    <div className="hyper-task-list">
+      <PageMessage page={page} empty="No work items match this view." />
+      {page.rows.map((row) => {
+        const id = text(row.id),
+          open = id === expanded,
+          state = text(row.state);
+        return (
+          <section key={id}>
+            <button
+              type="button"
+              className="hyper-task-row"
+              aria-expanded={open}
+              aria-controls={prefix + id}
+              onClick={() => setExpanded(open ? "" : id)}
+            >
+              <Glyph name={open ? "caret" : "chevron"} size={13} />
+              <span>
+                <strong data-no-i18n>{text(row.outcome)}</strong>
+                <small>
+                  <span data-no-i18n>{text(row.workspace_name)}</span>
+                  {" · "}
+                  <span className={"hyper-queue-" + state}>
+                    {t(labels[state] || state)}
+                  </span>
+                </small>
+              </span>
+            </button>
+            {open && (
+              <div id={prefix + id}>
+                <TaskDetail row={row} goal={goal} />
+              </div>
+            )}
+          </section>
+        );
+      })}
+      <Pager page={page} />
+    </div>
+  );
+}
+
+export function WorkItemQueue({
+  goal,
+  revision,
+}: {
+  goal: string;
+  revision: number;
+}) {
+  const t = useTranslation();
+  const [state, setState] = useState("");
+  return (
+    <section className="hyper-queue" aria-label={t("Workspace queue")}>
+      <div className="hyper-queue-title">
+        <strong>{t("Workspace queue")}</strong>
+        <MenuSelect
+          label="Filter work items"
+          icon="checklist"
+          value={state}
+          options={[
+            { value: "", label: t("All work items") },
+            ...Object.entries(labels).map(([value, label]) => ({
+              value,
+              label: t(label),
+            })),
+          ]}
+          panelWidth={215}
+          onChange={setState}
+        />
+      </div>
+      <Items
+        key={JSON.stringify([goal, state, revision])}
+        goal={goal}
+        state={state}
+      />
+    </section>
+  );
+}

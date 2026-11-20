@@ -1,6 +1,6 @@
 """Model proposals and host-owned receipts for a global coordination decision."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -13,9 +13,24 @@ class HyperProposal(StrictModel):
     workspace_reference: NonemptyString | None
 
 
+class HyperPlanDependency(StrictModel):
+    upstream_index: Annotated[int, Field(strict=True, ge=0)]
+    downstream_index: Annotated[int, Field(strict=True, ge=0)]
+    required_result: NonemptyString
+
+
 class HyperPlan(StrictModel):
     summary: NonemptyString
     proposals: list[HyperProposal] = Field(min_length=1)
+    dependencies: list[HyperPlanDependency] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
+
+class HyperPlanningOutput(HyperPlan):
+    """New model decisions must declare a complete set of zero-based prerequisite edges."""
+
+    dependencies: list[HyperPlanDependency] = Field(...)
 
 
 class HyperPlanningReceipt(StrictModel):

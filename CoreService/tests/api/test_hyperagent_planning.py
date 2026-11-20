@@ -95,7 +95,7 @@ async def test_global_selection_is_versioned_persistent_and_never_uses_a_workspa
 
 
 @asynccontextmanager
-async def planner(root, proposals=None):
+async def planner(root, proposals=None, *, dependencies=()):
     write(root, document())
     calls = []
     entered, release = asyncio.Event(), asyncio.Event()
@@ -110,6 +110,8 @@ async def planner(root, proposals=None):
             if proposals is not None
             else [{"outcome": "Verify the local report", "workspace_reference": None}],
         }
+        if dependencies is not None:
+            result["dependencies"] = list(dependencies)
         return httpx2.Response(
             200, headers={"Content-Type": "text/event-stream"}, content=json_stream(result).encode()
         )
@@ -131,10 +133,11 @@ async def accepted(client, epoch, message, token):
 
 
 async def wait_plan(client, identity, status):
+    accepted_statuses = (status,) if isinstance(status, str) else status
     async with asyncio.timeout(8):
         while True:
             detail = (await client.get(f"{ROOT}/objectives/{identity}")).json()
-            if detail.get("planning") and detail["planning"]["status"] == status:
+            if detail.get("planning") and detail["planning"]["status"] in accepted_statuses:
                 return detail
             await asyncio.sleep(0.02)
 

@@ -25,6 +25,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.directory import 
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     objectives,
+    plan_outcomes,
     requirements,
     work_items,
 )
@@ -34,6 +35,12 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory import (
     candidates,
     lookup,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import (
+    bind_dependencies,
+    publish_edges,
+    refresh_readiness,
+    requirement_for,
 )
 from zeekagent.modules.storage.internal.persistence.transactions import Database, Transaction
 
@@ -98,7 +105,9 @@ class TargetJournal:
             tuple[list[HyperWorkspaceSummary], tuple[HyperWorkspaceSummary, TargetBasis] | None],
         ] = {}
         now = utc_now().isoformat()
-        added_requirement = False
+        if plan.dependencies is None:
+            raise ValueError("An admitted plan must declare its prerequisites.")
+        requirement_ids = []
         for index, proposal in enumerate(plan.proposals):
             reference = (proposal.workspace_reference or "").strip()
             if reference not in cache:
@@ -128,16 +137,42 @@ class TargetJournal:
                 work_item_id=None,
                 answer_text=None,
             )
+            requirement_id, prior_owner = await requirement_for(
+                tx.connection,
+                row,
+                selection[0] if selection else None,
+                source["execution_settings"] or {},
+            )
+            requirement_ids.append(requirement_id)
             if selection:
-                created = await self.register(tx, row, *selection, source=source)
-                added_requirement = added_requirement or created
+                await self.register(
+                    tx,
+                    row,
+                    *selection,
+                    source=source,
+                    requirement_id=requirement_id,
+                    prior_owner=prior_owner,
+                )
             await tx.connection.execute(
                 insert(targets).values(
                     **row.model_dump(mode="json"), created_at=now, updated_at=now
                 )
             )
-
-        return added_requirement
+            await tx.connection.execute(
+                insert(plan_outcomes).values(
+                    objective_id=row.objective_id,
+                    input_revision=row.input_revision,
+                    proposal_index=index,
+                    requirement_id=requirement_id,
+                )
+            )
+        return await publish_edges(
+            tx.connection,
+            source["objective_id"],
+            source["input_revision"],
+            requirement_ids,
+            plan.dependencies,
+        )
 
     async def register(
         self,
@@ -147,27 +182,13 @@ class TargetJournal:
         basis: TargetBasis,
         *,
         source: RowMapping,
+        requirement_id: str,
+        prior_owner: str | None,
     ) -> bool:
-        # An untouched identical responsibility can carry forward into an amended plan.
-        # Completed, dispatched and differently configured work always retains its own identity.
         settings = source["execution_settings"] or {}
-        prior = await tx.connection.scalar(
-            select(work_items.c.id)
-            .join(requirements, requirements.c.id == work_items.c.goal_ref)
-            .where(
-                work_items.c.objective_id == row.objective_id,
-                work_items.c.workspace_id == workspace.id,
-                work_items.c.dispatch_state == "registered",
-                work_items.c.intent == "active",
-                work_items.c.execution_settings == settings,
-                requirements.c.expected_outcome == row.outcome,
-            )
-            .order_by(work_items.c.id)
-            .limit(1)
-        )
         now = utc_now().isoformat()
-        if prior:
-            item_id = prior
+        if prior_owner:
+            item_id = prior_owner
             await tx.connection.execute(
                 update(work_items)
                 .where(work_items.c.id == item_id)
@@ -178,7 +199,7 @@ class TargetJournal:
                 )
             )
         else:
-            item_id, requirement_id = new_id("hitem"), new_id("requirement")
+            item_id = new_id("hitem")
             await tx.connection.execute(
                 insert(work_items).values(
                     id=item_id,
@@ -199,18 +220,13 @@ class TargetJournal:
                 )
             )
             await tx.connection.execute(
-                insert(requirements).values(
-                    id=requirement_id,
-                    objective_id=row.objective_id,
-                    source_input_id=row.source_input_id,
-                    input_revision=row.input_revision,
-                    expected_outcome=row.outcome,
-                    required=True,
+                update(requirements)
+                .where(requirements.c.id == requirement_id)
+                .values(
                     owner_item_id=item_id,
                     participant_refs=[workspace.id],
-                    evidence_refs=[],
-                    created_at=now,
                     updated_at=now,
+                    version=requirements.c.version + 1,
                 )
             )
         row.work_item_id, row.workspace, row.basis, row.state = (
@@ -219,7 +235,7 @@ class TargetJournal:
             basis,
             "registered",
         )
-        return prior is None
+        return prior_owner is None
 
     async def change(
         self,
@@ -297,6 +313,7 @@ class TargetJournal:
                 selected = (choice, "user_choice")
                 answer_text = body.text
             added_requirement = False
+            checked_node = None
             if selected:
                 source = (
                     (
@@ -307,7 +324,32 @@ class TargetJournal:
                     .mappings()
                     .one()
                 )
-                added_requirement = await self.register(tx, row, *selected, source=source)
+                checked_node = (
+                    await tx.connection.execute(
+                        select(plan_outcomes.c.requirement_id, requirements.c.owner_item_id)
+                        .join(requirements, requirements.c.id == plan_outcomes.c.requirement_id)
+                        .where(
+                            plan_outcomes.c.objective_id == objective_id,
+                            plan_outcomes.c.input_revision == row.input_revision,
+                            plan_outcomes.c.proposal_index == row.proposal_index,
+                        )
+                    )
+                ).first()
+                if checked_node is None:
+                    # Historical choices can still be registered without making them ready.
+                    requirement_id, prior_owner = await requirement_for(
+                        tx.connection, row, selected[0], source["execution_settings"] or {}
+                    )
+                else:
+                    requirement_id, prior_owner = checked_node
+                added_requirement = await self.register(
+                    tx,
+                    row,
+                    *selected,
+                    source=source,
+                    requirement_id=requirement_id,
+                    prior_owner=prior_owner,
+                )
                 row.answer_text = answer_text
             now = utc_now().isoformat()
             row.version = await tx.update_versioned(
@@ -330,6 +372,13 @@ class TargetJournal:
                     "updated_at": now,
                 },
             )
+            if checked_node is not None:
+                await bind_dependencies(
+                    tx.connection, objective_id, row.input_revision, touched=row.proposal_index
+                )
+                await refresh_readiness(
+                    tx.connection, objective_id, row.input_revision, item=row.work_item_id
+                )
             current = await tx.connection.scalar(
                 update(objectives)
                 .where(objectives.c.id == objective_id)

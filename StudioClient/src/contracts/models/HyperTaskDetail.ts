@@ -1,0 +1,3 @@
+// Generated from CoreService OpenAPI. Do not edit.
+import type { Schemas } from "../models";
+export type HyperTaskDetail = { "id": string; "objective_id": string; "workspace_id": string; "workspace_name": string; "outcome": string; "input_revision": number; "state": "registered" | "ready" | "waiting_dependency" | "awaiting_plan" | "paused" | "stopped" | "review_required" | "workspace_unavailable"; "ready_since": (string | null); "dependency_count": number; "version": number; "source_input_id": string; "requirement_id": string; "requested_settings": Schemas["HyperExecutionPreferences"]; "session_id": (string | null); "development_id": (string | null); "closure": string };
