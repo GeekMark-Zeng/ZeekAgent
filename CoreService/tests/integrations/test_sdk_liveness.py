@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import inspect
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,6 +16,7 @@ from langchain_core.messages import AIMessageChunk, message_to_dict
 from tests.integrations.test_models import binding
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
+from zeekagent.modules.capabilities.models.internal.integrations import sdk_models
 from zeekagent.modules.capabilities.models.internal.integrations.provider_failures import (
     provider_failure_diagnostic,
 )
@@ -151,6 +153,83 @@ async def test_worker_disconnect_is_a_model_connection_error(sdk_session):
         with pytest.raises(ModelConnectionError):
             async for _ in session.stream({"action": "invoke"}):
                 pass
+
+
+async def test_expired_startup_closes_a_connection_delivered_during_shutdown(
+    sdk_session, monkeypatch
+):
+    start_server = asyncio.start_server
+    arrived, closing = asyncio.Event(), asyncio.Event()
+    clients = []
+
+    async def delayed_server(accept, *args, **kwargs):
+        async def deliver(reader, writer):
+            clients.append(writer)
+            arrived.set()
+            await closing.wait()
+            result = accept(reader, writer)
+            if inspect.isawaitable(result):
+                await result
+
+        server = await start_server(deliver, *args, **kwargs)
+        close = server.close
+
+        def close_listener():
+            close()
+            closing.set()
+
+        monkeypatch.setattr(server, "close", close_listener)
+        return server
+
+    monkeypatch.setattr(asyncio, "start_server", delayed_server)
+
+    async def unexpected_request(channel, stop):
+        raise AssertionError("An expired startup cannot dispatch a model request.")
+
+    async with sdk_session(unexpected_request) as session:
+
+        async def invoke():
+            async for _ in session.stream({"action": "invoke"}):
+                pass
+
+        call = asyncio.create_task(invoke())
+        try:
+            await asyncio.wait_for(arrived.wait(), timeout=2)
+            await asyncio.wait_for(closing.wait(), timeout=2)
+            finished, _ = await asyncio.wait({call}, timeout=1)
+            assert call in finished, "SDK cleanup still owns the late worker connection."
+            with pytest.raises(ModelTimeoutError) as failure:
+                call.result()
+            assert provider_failure_diagnostic(failure.value).details["phase"] == "startup"
+        finally:
+            for writer in clients:
+                writer.close()
+            await session.aclose()
+            await asyncio.gather(call, return_exceptions=True)
+
+
+async def test_environment_setup_failure_leaves_no_sdk_listener(sdk_session, monkeypatch):
+    listeners = []
+    start_server = asyncio.start_server
+
+    async def observe_listener(*args, **kwargs):
+        server = await start_server(*args, **kwargs)
+        listeners.append(server)
+        return server
+
+    def unavailable(directory):
+        raise OSError("Test environment unavailable")
+
+    async def unexpected_request(channel, stop):
+        raise AssertionError("Environment setup failed before dispatch.")
+
+    monkeypatch.setattr(asyncio, "start_server", observe_listener)
+    monkeypatch.setattr(sdk_models, "worker_environment", unavailable)
+    async with sdk_session(unexpected_request) as session:
+        with pytest.raises(OSError, match="Test environment unavailable"):
+            async for _ in session.stream({"action": "invoke"}):
+                pass
+        assert not any(server.is_serving() for server in listeners)
 
 
 async def test_buffered_sdk_output_keeps_alive_while_approved_http_bytes_arrive(sdk_session):

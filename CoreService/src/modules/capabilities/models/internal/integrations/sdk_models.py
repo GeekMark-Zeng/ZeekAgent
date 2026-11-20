@@ -108,6 +108,10 @@ class SDKSession:
         sockets: list[asyncio.StreamWriter] = []
 
         async def accept(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            # A transport already accepted by the loop can reach this callback after listener close.
+            if self.closed or connected.done():
+                writer.close()
+                return
             sockets.append(writer)
             self.writers.add(writer)
             channel = Channel(reader, writer)
@@ -118,6 +122,7 @@ class SDKSession:
                     hello.get("kind") == "hello"
                     and isinstance(hello.get("token"), str)
                     and hmac.compare_digest(hello["token"], token)
+                    and not self.closed
                     and not connected.done()
                 ):
                     connected.set_result(channel)
@@ -140,14 +145,14 @@ class SDKSession:
             if definition.integration_id == "chatrunpod"
             else None
         )
-        server = await asyncio.start_server(accept, "127.0.0.1", 0)
-        self.servers.add(server)
         with tempfile.TemporaryDirectory(prefix="zeek-sdk-") as directory:
             environment = worker_environment(Path(directory))
-            environment.update(
-                ZEEK_SDK_PORT=str(server.sockets[0].getsockname()[1]), ZEEK_SDK_TOKEN=token
-            )
+            server = await asyncio.start_server(accept, "127.0.0.1", 0)
+            self.servers.add(server)
             try:
+                environment.update(
+                    ZEEK_SDK_PORT=str(server.sockets[0].getsockname()[1]), ZEEK_SDK_TOKEN=token
+                )
                 if self.closed:
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK model scope is closed.", 503
@@ -322,6 +327,8 @@ class SDKSession:
                 ) from error
             finally:
                 with CancelScope(shield=True):
+                    # Revoke the handshake before taking a snapshot of the writers to close.
+                    connected.cancel()
                     stop.set()
                     server.close()
                     if relay is not None:
