@@ -20,7 +20,15 @@ from zeekagent.domain.hyper_objectives import (
 )
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.modules.contracts.api.coordinator_models import ModelLookup
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
+    PLANNING_FIELDS,
+    PlanningJournal,
+    input_decisions,
+    latest_decision,
+    planning_receipt,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     objectives,
@@ -61,8 +69,11 @@ async def objective_detail(connection: AsyncConnection, identity: str) -> HyperO
         .scalar_subquery()
     )
     detail = select(
-        *OBJECTIVE_FIELDS, unassigned.label("unassigned_required"), count.label("work_item_count")
-    )
+        *OBJECTIVE_FIELDS,
+        unassigned.label("unassigned_required"),
+        count.label("work_item_count"),
+        *PLANNING_FIELDS,
+    ).select_from(latest_decision())
     row = (
         (await connection.execute(detail.where(objectives.c.id == identity)))
         .mappings()
@@ -70,7 +81,12 @@ async def objective_detail(connection: AsyncConnection, identity: str) -> HyperO
     )
     if row is None:
         raise missing()
-    return HyperObjectiveDetail.model_validate(row)
+    return HyperObjectiveDetail.model_validate(
+        {
+            **{name: row[name] for name in HyperObjectiveDetail.model_fields if name != "planning"},
+            "planning": planning_receipt(row),
+        }
+    )
 
 
 def receipt(objective_id: str, input_id: str, revision: int, version: int) -> MutationResult:
@@ -85,8 +101,9 @@ def receipt(objective_id: str, input_id: str, revision: int, version: int) -> Mu
 
 
 class ObjectiveJournal:
-    def __init__(self, database: Database):
+    def __init__(self, database: Database, planning: PlanningJournal | None = None):
         self.database = database
+        self.planning = planning
 
     async def epoch(self) -> str:
         async with self.database.engine.connect() as connection:
@@ -130,9 +147,14 @@ class ObjectiveJournal:
             ):
                 raise missing()
             scope = await DirectoryCursor.for_query(connection, "objective_inputs", identity)
-            statement = select(*(inputs.c[name] for name in HyperInputSummary.model_fields)).where(
-                inputs.c.objective_id == identity,
-                inputs.c.issuer_kind == "user",
+            fields = [name for name in HyperInputSummary.model_fields if name != "planning"]
+            statement = (
+                select(*(inputs.c[name] for name in fields), *PLANNING_FIELDS)
+                .select_from(input_decisions())
+                .where(
+                    inputs.c.objective_id == identity,
+                    inputs.c.issuer_kind == "user",
+                )
             )
             if cursor:
                 statement = statement.where(inputs.c.input_revision < int(scope.after(cursor)))
@@ -145,7 +167,12 @@ class ObjectiveJournal:
                 .mappings()
                 .all()
             )
-        items = [HyperInputSummary.model_validate(row) for row in rows[:limit]]
+        items = [
+            HyperInputSummary.model_validate(
+                {**{name: row[name] for name in fields}, "planning": planning_receipt(row)}
+            )
+            for row in rows[:limit]
+        ]
         return HyperInputPage(
             items=items,
             next_cursor=scope.encode(str(items[-1].input_revision)) if len(rows) > limit else None,
@@ -160,6 +187,12 @@ class ObjectiveJournal:
         )
         path = ROOT if identity is None else f"{ROOT}/{identity}/inputs"
         title = " ".join(body.text.lstrip()[:120].split())
+        lookup: ModelLookup | None = None
+
+        async def prepare() -> None:
+            nonlocal lookup
+            assert self.planning is not None
+            lookup = await self.planning.load_models()
 
         async def accept(tx: Transaction) -> MutationResult:
             connection = tx.connection
@@ -250,6 +283,8 @@ class ObjectiveJournal:
                     row["version"],
                     {"input_revision": revision, "updated_at": now},
                 )
+                if self.planning and not row["review_required"]:
+                    await self.planning.cancel_pending(tx, objective_id, supersede=True)
             input_id = new_id("hinput")
             await connection.execute(
                 insert(inputs).values(
@@ -283,9 +318,10 @@ class ObjectiveJournal:
                         updated_at=now,
                     )
                 )
+            transition_id = new_id("transition")
             await connection.execute(
                 insert(transitions).values(
-                    id=new_id("transition"),
+                    id=transition_id,
                     objective_id=objective_id,
                     scope_kind="objective",
                     scope_id=objective_id,
@@ -300,6 +336,8 @@ class ObjectiveJournal:
                     updated_at=now,
                 )
             )
+            if self.planning and lookup and hold_reason != "recovery_review_required":
+                await self.planning.admit(tx, transition_id, lookup, held=hold_reason is not None)
             await tx.append_event(
                 EventDraft(
                     type="hyper.input.changed",
@@ -330,6 +368,7 @@ class ObjectiveJournal:
             },
             accept,
             expected_database_epoch=body.database_epoch,
+            prepare=prepare if self.planning else None,
         )
 
     async def control(
@@ -340,6 +379,13 @@ class ObjectiveJournal:
         key: str,
         version: int,
     ) -> MutationResult:
+        lookup: ModelLookup | None = None
+
+        async def prepare_resume() -> None:
+            nonlocal lookup
+            assert self.planning is not None
+            lookup = await self.planning.load_models()
+
         async def change(tx: Transaction) -> MutationResult:
             connection = tx.connection
             detail = await objective_detail(connection, identity)
@@ -374,6 +420,8 @@ class ObjectiveJournal:
                         "updated_at": now,
                     },
                 )
+                if self.planning and action in {"pause", "stop"}:
+                    await self.planning.cancel_pending(tx, identity)
                 pending = transitions.c.objective_id == identity
                 if action == "resume":
                     pending &= (transitions.c.status == "held") & (transitions.c.reason == "paused")
@@ -406,6 +454,9 @@ class ObjectiveJournal:
                         version=transitions.c.version + 1,
                     )
                 )
+                if self.planning and action == "resume":
+                    assert lookup is not None
+                    await self.planning.resume_latest(tx, identity, detail.input_revision, lookup)
                 await tx.append_event(
                     EventDraft(
                         type="hyper.objective.changed",
@@ -431,4 +482,5 @@ class ObjectiveJournal:
             change,
             semantic_headers={"If-Match": f'"{version}"'},
             expected_database_epoch=body.database_epoch,
+            prepare=prepare_resume if self.planning and action == "resume" else None,
         )

@@ -9,6 +9,11 @@ export interface Schemas {
   HyperObjectiveDetail: import("./models/HyperObjectiveDetail").HyperObjectiveDetail;
   HyperObjectivePage: import("./models/HyperObjectivePage").HyperObjectivePage;
   HyperObjectiveSummary: import("./models/HyperObjectiveSummary").HyperObjectiveSummary;
+  HyperModelPatch: import("./models/HyperModelPatch").HyperModelPatch;
+  HyperPlan: import("./models/HyperPlan").HyperPlan;
+  HyperProposal: import("./models/HyperProposal").HyperProposal;
+  HyperPlanningReceipt: import("./models/HyperPlanningReceipt").HyperPlanningReceipt;
+  HyperCoordinationJobResult: import("./models/HyperCoordinationJobResult").HyperCoordinationJobResult;
   HyperState: import("./models/HyperState").HyperState;
   HyperObjectiveEventPayload: import("./models/HyperObjectiveEventPayload").HyperObjectiveEventPayload;
   HyperObjectiveEvent: import("./models/HyperObjectiveEvent").HyperObjectiveEvent;

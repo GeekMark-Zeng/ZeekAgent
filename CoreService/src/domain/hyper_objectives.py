@@ -5,7 +5,9 @@ from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
 
+from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.models import PositiveInt, ReasoningEffort, StrictModel
+from zeekagent.domain.resources import NonemptyString
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 HyperIntent = Literal["active", "paused", "stopped"]
@@ -15,6 +17,13 @@ class HyperState(StrictModel):
     coordinator_id: Literal["hyperagent"] = "hyperagent"
     database_epoch: str
     dispatch_enabled: bool
+    config_revision: PositiveInt
+    coordinator_model_ref: str | None
+    effective_model_ref: str | None
+    model_source: Literal["explicit", "user_default"]
+    model_status: Literal["ready", "unconfigured", "unavailable"]
+    model_reason: str | None = None
+    effective_from: Literal["next_accepted_coordination_job"] = "next_accepted_coordination_job"
 
 
 class HyperExecutionPreferences(StrictModel):
@@ -27,6 +36,10 @@ class HyperExecutionPreferences(StrictModel):
 
 class HyperEpochRequest(StrictModel):
     database_epoch: str = Field(min_length=1, max_length=256)
+
+
+class HyperModelPatch(HyperEpochRequest):
+    coordinator_model_ref: NonemptyString | None
 
 
 class HyperInputSubmit(HyperEpochRequest):
@@ -71,6 +84,7 @@ class HyperObjectivePage(StrictModel):
 class HyperObjectiveDetail(HyperObjectiveSummary):
     unassigned_required: int = Field(ge=0)
     work_item_count: int = Field(ge=0)
+    planning: HyperPlanningReceipt | None = None
 
 
 class HyperInputSummary(StrictModel):
@@ -81,6 +95,7 @@ class HyperInputSummary(StrictModel):
     delivery_state: str
     execution_settings: HyperExecutionPreferences | None
     created_at: datetime
+    planning: HyperPlanningReceipt | None = None
 
 
 class HyperInputPage(StrictModel):

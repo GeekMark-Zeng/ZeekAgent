@@ -121,6 +121,10 @@ from zeekagent.modules.service.internal.application.commands import CommandServi
 from zeekagent.modules.service.internal.application.exports import ExportService
 from zeekagent.modules.service.internal.application.fork_previews import ForkPreviewService
 from zeekagent.modules.service.internal.application.forks import ForkService
+from zeekagent.modules.service.internal.application.hyper_planning import (
+    CoordinatorWorker,
+    UserCoordinatorModels,
+)
 from zeekagent.modules.service.internal.application.index_rebuild import IndexRebuildService
 from zeekagent.modules.service.internal.application.installation_plans import (
     InstallationPlanService,
@@ -143,7 +147,11 @@ from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.change_documents import ChangeDocuments
 from zeekagent.modules.storage.api.connections import Connections
 from zeekagent.modules.storage.api.event_log import EventLog
-from zeekagent.modules.storage.api.hyperagent import ObjectiveJournal, WorkspaceDirectory
+from zeekagent.modules.storage.api.hyperagent import (
+    ObjectiveJournal,
+    PlanningJournal,
+    WorkspaceDirectory,
+)
 from zeekagent.modules.storage.api.jobs import JobService
 from zeekagent.modules.storage.api.semantic_index import SemanticIndexBackend
 from zeekagent.modules.storage.api.transactions import Transaction
@@ -180,9 +188,6 @@ def create_app(
             )
             await app.state.settings_service.recover()
             app.state.artifacts = ArtifactService(connections.business, settings)
-            app.state.hyperagent = HyperAgent(
-                WorkspaceDirectory(connections.business), ObjectiveJournal(connections.business)
-            )
             app.state.change_documents = ChangeDocuments()
             assert connections.store is not None
             app.state.memories = MemoryService(connections.business, connections.store)
@@ -199,6 +204,16 @@ def create_app(
             )
             await app.state.providers.recover()
             app.state.jobs = JobService(connections.business)
+            planning = PlanningJournal(
+                connections.business,
+                app.state.jobs,
+                UserCoordinatorModels(ModelResolver(connections.business, settings)).load,
+            )
+            app.state.hyperagent = HyperAgent(
+                WorkspaceDirectory(connections.business),
+                ObjectiveJournal(connections.business, planning if start_executor else None),
+                planning,
+            )
             assert connections.saver is not None
             app.state.lifecycle = ResourceLifecycle(
                 connections.business,
@@ -449,9 +464,17 @@ def create_app(
                     ),
                 )
                 titles = SessionTitleService(app.state.session_starts)
+                coordinator_worker = CoordinatorWorker(
+                    planning, settings, app.state.credentials, capacity, model_transport
+                )
                 job_dispatcher = JobDispatcher(
                     app.state.jobs,
                     {
+                        "hyper_coordination": JobHandler(
+                            coordinator_worker.execute,
+                            settings.limits.tool_timeout_seconds,
+                            planning.publish,
+                        ),
                         "session_title": JobHandler(titles.execute, 60, titles.publish),
                         "session_delete": JobHandler(
                             app.state.lifecycle.execute, 900, app.state.lifecycle.publish

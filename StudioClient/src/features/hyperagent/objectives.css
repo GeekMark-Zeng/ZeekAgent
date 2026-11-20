@@ -142,6 +142,43 @@
 .hyper-composer footer .icon-button:not(:disabled) {
   color: var(--blue);
 }
+.hyper-composer .hyper-model-control {
+  margin-inline-start: auto;
+  min-width: 0;
+  max-width: 60%;
+}
+.hyper-model-control .menu-select-trigger {
+  min-width: 0;
+  max-width: 100%;
+}
+.hyper-model-control small {
+  display: block;
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+.hyper-plan {
+  margin: 14px 0 2px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--blue);
+}
+.hyper-plan header {
+  flex-wrap: wrap;
+}
+.hyper-plan header svg {
+  color: var(--blue);
+}
+.hyper-plan ul {
+  margin: 7px 0 0;
+  padding-inline-start: 1.3em;
+}
+.hyper-plan li,
+.hyper-plan small {
+  overflow-wrap: anywhere;
+}
+.hyper-plan small {
+  display: block;
+  color: var(--muted);
+}
 .hyper-inspector {
   overflow: auto;
   padding: 18px clamp(14px, 2vw, 26px);
@@ -261,7 +298,7 @@
   .hyper-inspector {
     border: 0;
     border-top: 1px solid var(--line);
-    max-height: 30vh;
+    max-height: 24vh;
     padding: 10px 14px;
   }
   .hyper-inspector header {

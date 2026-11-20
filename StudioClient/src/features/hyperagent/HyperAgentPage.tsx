@@ -4,6 +4,7 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import {
   number,
+  record,
   text,
   versionHeaders,
   type RecordValue,
@@ -12,6 +13,7 @@ import { serviceScope } from "../../state/service-scope";
 import { Button, Glyph, IconButton } from "../../ui";
 import { HyperAgentDirectory } from "./HyperAgentDirectory";
 import { ObjectiveConversation, QueryError } from "./ObjectiveConversation";
+import { planStatus } from "./PlanReceipt";
 import "./objectives.css";
 
 function History({
@@ -140,7 +142,8 @@ function ObjectiveStatus({
                   ? "Stopped"
                   : intent === "paused"
                     ? "Paused"
-                    : "Awaiting coordination"}
+                    : planStatus(text(record(detail.planning).status)) ||
+                      "Awaiting coordination"}
             </p>
             {intent !== "stopped" && (
               <div className="hyper-controls">
@@ -195,8 +198,7 @@ function ObjectiveStatus({
             </dl>
             {!dispatchEnabled && intent !== "stopped" && (
               <p className="hyper-dispatch-note">
-                This service currently accepts objectives for review. Workspace
-                dispatch is disabled.
+                Workspace dispatch is disabled.
               </p>
             )}
             {error && (

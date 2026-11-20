@@ -1,0 +1,62 @@
+import { useTranslation } from "../../i18n";
+import { record, records, text, type RecordValue } from "../../state/records";
+import { Glyph } from "../../ui";
+
+export function planStatus(value: string) {
+  if (value === "queued") return "Awaiting coordination";
+  if (value === "planning") return "Preparing a proposal";
+  if (value === "blocked") return "Coordination needs attention";
+  if (value === "proposed") return "Proposal ready";
+  if (value === "superseded") return "Included in a later revision";
+  return "";
+}
+
+export function PlanReceipt({ receipt }: { receipt: RecordValue }) {
+  const t = useTranslation();
+  const plan = record(receipt.plan);
+  const reason = text(receipt.reason);
+  if (!plan.summary && receipt.status !== "blocked") return null;
+  const heading = t(
+    plan.summary ? "Proposed work" : "Coordination needs attention",
+  );
+  const model = text(receipt.model_ref);
+  const provider = text(receipt.provider_name);
+  const modelName = model.slice(model.indexOf("/") + 1);
+  return (
+    <section className="hyper-plan" aria-label={heading}>
+      <header>
+        <Glyph name={plan.summary ? "tower" : "warning"} size={16} />
+        <strong>{heading}</strong>
+        {model && (
+          <span data-no-i18n title={model}>
+            {provider ? `${modelName} · ${provider}` : modelName}
+          </span>
+        )}
+      </header>
+      {plan.summary ? (
+        <>
+          <p data-no-i18n>{text(plan.summary)}</p>
+          <ul>
+            {records(plan.proposals).map((proposal, index) => (
+              <li key={index} data-no-i18n>
+                {text(proposal.outcome)}
+                {!!text(proposal.workspace_reference) && (
+                  <small>{text(proposal.workspace_reference)}</small>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p>
+          {reason === "required_source_route_denied"
+            ? t(
+                "Earlier messages are restricted to their original model route.",
+              )
+            : t("Check the coordination model and its provider.")}
+          {reason && <small data-no-i18n>{reason}</small>}
+        </p>
+      )}
+    </section>
+  );
+}

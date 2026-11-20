@@ -39,6 +39,115 @@ function setup() {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("loads user model choices on demand and saves the global choice with its revision", async () => {
+  const state = {
+    database_epoch: "model-epoch",
+    config_revision: 3,
+    coordinator_model_ref: null,
+    effective_model_ref: "user/first",
+    model_status: "ready",
+  };
+  bridge.request.mockImplementation(async (operation) => {
+    if (operation === "getHyperAgent") return reply(state);
+    if (operation === "listProviders")
+      return reply({
+        items: [
+          {
+            id: "provider-two",
+            enabled: true,
+            definition: { name: "Desk", model_profiles: [{ name: "second" }] },
+          },
+        ],
+      });
+    return reply({});
+  });
+  setup();
+  const picker = await screen.findByRole("button", {
+    name: "Coordination model",
+  });
+  expect(picker.textContent).toContain("first");
+  expect(bridge.request.mock.calls.some(([op]) => op === "listProviders")).toBe(
+    false,
+  );
+  fireEvent.click(picker);
+  fireEvent.click(await screen.findByRole("option", { name: "second · Desk" }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith("updateHyperAgent", {
+      body: {
+        database_epoch: "model-epoch",
+        coordinator_model_ref: "provider-two/second",
+      },
+      headers: { "If-Match": '"3"', "Idempotency-Key": expect.any(String) },
+    }),
+  );
+  expect(bridge.request).toHaveBeenCalledWith("listProviders", {
+    query: { limit: 100 },
+  });
+});
+
+it("shows a proposal beside its source message and the reason another decision was blocked", async () => {
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "history" });
+    if (op === "listHyperObjectives")
+      return reply({ items: [{ id: "o", title: "Review totals" }] });
+    if (op === "getHyperObjective")
+      return reply({
+        id: "o",
+        title: "Review totals",
+        intent: "active",
+        version: 5,
+      });
+    if (op === "listHyperObjectiveInputs")
+      return reply({
+        items: [
+          {
+            id: "newer",
+            text: "Recheck",
+            delivery_state: "blocked",
+            planning: {
+              status: "blocked",
+              reason: "required_source_route_denied",
+            },
+          },
+          {
+            id: "first",
+            text: "Compare counts",
+            delivery_state: "proposed",
+            planning: {
+              status: "proposed",
+              model_ref: "provider_17/first",
+              provider_name: "Desk",
+              plan: {
+                summary: "Review both reports",
+                proposals: [
+                  {
+                    outcome: "Reconcile totals",
+                    workspace_reference: "Ledger",
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      });
+    return reply({});
+  });
+  setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Objective history" }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Review totals" }));
+  const first = (await screen.findByText("Compare counts")).closest("article");
+  expect(first?.textContent).toContain("Reconcile totals");
+  expect(first?.textContent).toContain("first · Desk");
+  expect(first?.textContent).not.toContain("provider_17");
+  expect(first?.querySelector('[title="provider_17/first"]')).not.toBeNull();
+  expect(first?.textContent).toContain("Ledger");
+  expect(screen.getByText("Recheck").closest("article")?.textContent).toContain(
+    "Earlier messages are restricted to their original model route.",
+  );
+});
+
 it("reads the current stop state when a previously viewed objective is opened again", async () => {
   let intent = "active";
   const objective = () => ({

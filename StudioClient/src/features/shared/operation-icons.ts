@@ -11,6 +11,7 @@ export const operationIconPlans = {
   listHyperWorkspaces: ["coordinationWorkspaces", "list"],
   listHyperAgents: ["coordinationAgents", "list"],
   getHyperAgent: ["coordinationAgents", "read"],
+  updateHyperAgent: ["coordinationAgents", "edit"],
   createHyperObjective: ["coordinationObjectives", "create"],
   getHyperObjective: ["coordinationObjectives", "read"],
   listHyperObjectives: ["coordinationObjectives", "list"],

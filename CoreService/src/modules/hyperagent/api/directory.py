@@ -1,17 +1,27 @@
-"""The local user's single global directory, independent of the UI's workspace selection."""
+"""The local user's global coordination entry, independent of the UI's workspace selection."""
 
 from zeekagent.domain.hyper_objectives import HyperState
 from zeekagent.domain.hyperagent import HyperAgentPage, HyperWorkspacePage
-from zeekagent.modules.hyperagent.ports import ObjectiveJournalPort, WorkspaceDirectoryPort
+from zeekagent.modules.hyperagent.ports import (
+    CoordinatorSettingsPort,
+    ObjectiveJournalPort,
+    WorkspaceDirectoryPort,
+)
 
 
 class HyperAgent:
-    def __init__(self, directory: WorkspaceDirectoryPort, objectives: ObjectiveJournalPort) -> None:
+    def __init__(
+        self,
+        directory: WorkspaceDirectoryPort,
+        objectives: ObjectiveJournalPort,
+        settings: CoordinatorSettingsPort,
+    ) -> None:
         self._directory = directory
         self.objectives = objectives
+        self.settings = settings
 
     async def state(self) -> HyperState:
-        return HyperState(database_epoch=await self.objectives.epoch(), dispatch_enabled=False)
+        return await self.settings.state()
 
     async def workspaces(self, *, query: str, limit: int, cursor: str | None) -> HyperWorkspacePage:
         return await self._directory.workspaces(query=query.strip(), limit=limit, cursor=cursor)

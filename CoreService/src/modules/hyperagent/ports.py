@@ -6,8 +6,10 @@ from zeekagent.domain.hyper_objectives import (
     HyperEpochRequest,
     HyperInputPage,
     HyperInputSubmit,
+    HyperModelPatch,
     HyperObjectiveDetail,
     HyperObjectivePage,
+    HyperState,
 )
 from zeekagent.domain.hyperagent import HyperAgentPage, HyperWorkspacePage
 from zeekagent.domain.mutations import MutationResult
@@ -21,6 +23,11 @@ class WorkspaceDirectoryPort(Protocol):
     async def agents(
         self, *, workspace_id: str | None, limit: int, cursor: str | None
     ) -> HyperAgentPage: ...
+
+
+class CoordinatorSettingsPort(Protocol):
+    async def state(self) -> HyperState: ...
+    async def configure(self, body: HyperModelPatch, key: str, version: int) -> MutationResult: ...
 
 
 class ObjectiveJournalPort(Protocol):

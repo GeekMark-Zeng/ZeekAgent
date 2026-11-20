@@ -105,7 +105,11 @@ export class EventRefresh {
       this.states.delete(event.run_id);
     if (this.states.size > 500)
       this.states.delete(this.states.keys().next().value!);
-    const selected = operations[event.type];
+    const selected =
+      event.type === "configuration.changed" &&
+      event.payload.resource_kind === "hyperagent"
+        ? ["getHyperAgent" as const]
+        : operations[event.type];
     if (selected) {
       for (const operation of selected) {
         // Neither inventory accepts run_id or session_id. One refresh covers all visible filters.

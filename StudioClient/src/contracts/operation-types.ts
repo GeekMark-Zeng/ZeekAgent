@@ -2,6 +2,7 @@
 import type { Schemas } from "./models";
 export interface Operations {
   getHyperAgent: { path: {  }; query: {  }; body: never; response: Schemas["HyperState"] };
+  updateHyperAgent: { path: {  }; query: {  }; body: Schemas["HyperModelPatch"]; response: Schemas["HyperState"] };
   listHyperObjectives: { path: {  }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperObjectivePage"] };
   createHyperObjective: { path: {  }; query: {  }; body: Schemas["HyperInputSubmit"]; response: Schemas["HyperInputReceipt"] };
   getHyperObjective: { path: { "objective_id": string }; query: {  }; body: never; response: Schemas["HyperObjectiveDetail"] };

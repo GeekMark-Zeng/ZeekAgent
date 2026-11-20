@@ -157,6 +157,7 @@ Job:
       - workflow_conversion
       - working_copy
       - changeset
+      - hyper_coordination
       - session_title
       - session_delete
     status:
@@ -387,6 +388,18 @@ Job:
         result:
           anyOf:
           - $ref: ../openapi.yaml#/components/schemas/McpConnectionJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: hyper_coordination
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/HyperCoordinationJobResult
           - type: 'null'
   - if:
       properties:

@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 HyperAgent 协调模型与分工回执
+
+输入区和用户设置共用协调模型选择器。打开菜单时加载用户范围内的候选，支持跨页搜索、跟随用户默认和按版本切换。目标对话将分工建议、使用的模型及受阻原因放在对应原话下。模型编辑通知只刷新全局协调设置，目标进度按所属目标刷新。[当前功能与边界](../../../implementation/core-service/hyperagent.md)
+
 ## 2026-11-21 HyperAgent 全局目标对话
 
 托管服务启动遇到可升级的旧库时，连接面板展示与当前安装和数据目录相符的离线维护命令。以前统一返回数据库不兼容，用户只能从日志查找具体原因。升级仍由用户显式执行。[操作说明](../../../implementation/core-service/storage-and-recovery.md)

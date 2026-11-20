@@ -309,7 +309,8 @@ export class CoreApi {
       this.refresh("listHyperObjectives");
       this.refresh("getHyperObjective", { objective_id });
       this.refresh("listHyperObjectiveInputs", { objective_id });
-    } else this.refresh();
+    } else if (operation === "updateHyperAgent") this.refresh("getHyperAgent");
+    else this.refresh();
     return response;
   }
   async list(operation: OperationId, options: RequestOptions = {}) {

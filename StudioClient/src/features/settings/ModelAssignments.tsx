@@ -4,6 +4,7 @@ import { record, text, type RecordValue } from "../../state/records";
 import { configuredModels } from "../providers/model-profiles";
 import { Localized } from "../../i18n";
 import { SettingsReferencePicker } from "./SettingsReferencePicker";
+import { CoordinatorModel } from "../hyperagent/CoordinatorModel";
 
 const assignments: {
   key: string;
@@ -95,6 +96,18 @@ export function ModelAssignments({
             </Field>
           </section>
         ))}
+        <section className="settings-section-card">
+          <div className="settings-section-heading">
+            <Glyph name="tower" size={18} />
+            <h4>HyperAgent</h4>
+          </div>
+          <p className="settings-section-description">
+            Applies to the next coordination decision.
+          </p>
+          <Field label="Coordination model">
+            <CoordinatorModel />
+          </Field>
+        </section>
         <p className="settings-section-description">
           Memory extraction has its own model choice in Memory.
         </p>

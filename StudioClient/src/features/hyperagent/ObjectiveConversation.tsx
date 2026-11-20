@@ -4,6 +4,8 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { record, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
+import { CoordinatorModel } from "./CoordinatorModel";
+import { PlanReceipt, planStatus } from "./PlanReceipt";
 
 type Draft = { text: string; key: string };
 const volatileDrafts = new Map<string, Draft>();
@@ -95,6 +97,7 @@ export function InputHistory({
               <span>{deliveryLabel(text(row.delivery_state))}</span>
             </header>
             <p data-no-i18n>{text(row.text)}</p>
+            <PlanReceipt receipt={record(row.planning)} />
           </article>
         ))}
       </>
@@ -106,7 +109,7 @@ function deliveryLabel(state: string) {
   if (state === "pending") return "Awaiting coordination";
   if (state === "held") return "On hold";
   if (state === "cancelled") return "Cancelled";
-  return state;
+  return planStatus(state) || state;
 }
 
 export function QueryError({
@@ -146,6 +149,7 @@ export function ObjectiveConversation({
   const slot = JSON.stringify(["zeek-hyper-draft", scope, epoch, id]);
   const [draft, setDraft] = useState(() => readDraft(slot));
   const [sending, setSending] = useState(false);
+  const [savingModel, setSavingModel] = useState(false);
   const [error, setError] = useState("");
   const [latest, setLatest] = useState(0);
   const alive = useRef(true),
@@ -173,7 +177,7 @@ export function ObjectiveConversation({
     saveDraft(slot, value, persist || !value.text);
   }
   async function submit() {
-    if (busy.current || !canSend || !draft.text.trim()) return;
+    if (busy.current || !canSend || savingModel || !draft.text.trim()) return;
     const submission = {
       text: draft.text,
       key: draft.key || crypto.randomUUID(),
@@ -288,11 +292,14 @@ export function ObjectiveConversation({
               <Glyph name="tower" size={15} />
               HyperAgent
             </span>
+            <CoordinatorModel onSaving={setSavingModel} />
             <IconButton
               type="submit"
               icon="send"
               label="Send message"
-              disabled={!canSend || sending || !draft.text.trim()}
+              disabled={
+                !canSend || sending || savingModel || !draft.text.trim()
+              }
             />
           </footer>
         </form>

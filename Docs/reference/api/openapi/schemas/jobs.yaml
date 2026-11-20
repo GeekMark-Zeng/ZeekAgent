@@ -283,6 +283,7 @@ WorkflowConversionJobResult:
   additionalProperties: true
 JobResult:
   oneOf:
+  - $ref: ../openapi.yaml#/components/schemas/HyperCoordinationJobResult
   - $ref: ../openapi.yaml#/components/schemas/SessionTitleJobResult
   - $ref: ../openapi.yaml#/components/schemas/McpConnectionJobResult
   - $ref: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
@@ -303,6 +304,7 @@ JobResult:
   discriminator:
     propertyName: kind
     mapping:
+      hyper_coordination: ../openapi.yaml#/components/schemas/HyperCoordinationJobResult
       session_title: ../openapi.yaml#/components/schemas/SessionTitleJobResult
       workspace_import: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
       workspace_export: ../openapi.yaml#/components/schemas/WorkspaceExportJobResult

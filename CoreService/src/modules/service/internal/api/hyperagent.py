@@ -10,6 +10,7 @@ from zeekagent.domain.hyper_objectives import (
     HyperInputPage,
     HyperInputReceipt,
     HyperInputSubmit,
+    HyperModelPatch,
     HyperObjectiveDetail,
     HyperObjectivePage,
     HyperState,
@@ -38,8 +39,23 @@ Coordinator = Annotated[HyperAgent, Depends(global_coordinator)]
 
 
 @router.get("", operation_id="getHyperAgent", summary="Read the local coordination state")
-async def state(coordinator: Coordinator) -> HyperState:
-    return await coordinator.state()
+async def state(coordinator: Coordinator, response: Response) -> HyperState:
+    current = await coordinator.state()
+    response.headers["ETag"] = f'"{current.config_revision}"'
+    return current
+
+
+@router.patch(
+    "",
+    operation_id="updateHyperAgent",
+    summary="Set the global coordinator model",
+    response_model=HyperState,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def configure(
+    body: HyperModelPatch, coordinator: Coordinator, key: IdempotencyKey, version: ResourceVersion
+) -> JSONResponse:
+    return mutation_response(await coordinator.settings.configure(body, key, version))
 
 
 @router.get("/objectives", operation_id="listHyperObjectives", summary="Browse global objectives")

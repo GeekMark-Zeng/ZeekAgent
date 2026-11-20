@@ -46,6 +46,26 @@ class ModelTargetPolicy:
             binding.provider_scope,
         )
 
+    async def authorize_coordinator(self, binding: ModelBinding) -> None:
+        if (
+            binding.provider_scope != "user"
+            or binding.workspace_id is not None
+            or not binding.provider_resource_id
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "Coordination requires a user-scoped model.", 403
+            )
+        current = await self._authorize(
+            binding.provider_resource_id, binding.provider, None, "user"
+        )
+        if binding.profile not in current.model_profiles:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The accepted coordinator model changed.",
+                403,
+                details={"reason": "coordinator_binding_changed"},
+            )
+
     async def authorize_provider(self, provider: Provider) -> None:
         await self._authorize(
             provider.id,

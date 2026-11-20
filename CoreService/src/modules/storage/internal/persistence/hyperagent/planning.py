@@ -1,0 +1,481 @@
+"""Atomic global model selection, coordination admission and publication fences."""
+
+from typing import Literal
+
+from pydantic import JsonValue
+from sqlalchemy import func, insert, select, update
+from sqlalchemy.engine import RowMapping
+from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement, Join
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_objectives import HyperModelPatch, HyperState
+from zeekagent.domain.hyper_planning import HyperPlanningReceipt
+from zeekagent.domain.jobs import HyperCoordinationJobResult, JobResult
+from zeekagent.domain.mutations import MutationResult
+from zeekagent.domain.providers import ModelBinding
+from zeekagent.domain.serialization import content_digest, utc_now
+from zeekagent.modules.contracts.api.coordinator_models import (
+    FrozenCoordinationModel,
+    LoadUserModels,
+    ModelLookup,
+    PlanningInput,
+    freeze_model,
+)
+from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    inputs,
+    objectives,
+    transitions,
+)
+from zeekagent.modules.storage.internal.persistence.job_tables import jobs
+from zeekagent.modules.storage.internal.persistence.tables import service_meta
+from zeekagent.modules.storage.internal.persistence.transactions import (
+    Database,
+    Transaction,
+    database_epoch,
+)
+
+MODEL_SETTING = "hyperagent.coordinator_model"
+
+
+async def selection(connection: AsyncConnection) -> tuple[str | None, int, str | None]:
+    row = (
+        await connection.execute(
+            select(service_meta.c.value_json, service_meta.c.version).where(
+                service_meta.c.key == MODEL_SETTING
+            )
+        )
+    ).first()
+    return (
+        (row.value_json["model_ref"], row.version, row.value_json.get("provider_id"))
+        if row
+        else (None, 1, None)
+    )
+
+
+def resolve_pinned(ref: str | None, provider: str | None, lookup: ModelLookup) -> ModelBinding:
+    binding = lookup(ref)
+    if ref and binding.provider_resource_id != provider:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE,
+            "The selected provider identity changed.",
+            503,
+            details={"reason": "coordinator_binding_changed"},
+        )
+    return binding
+
+
+async def selected_model(
+    connection: AsyncConnection, lookup: ModelLookup
+) -> FrozenCoordinationModel:
+    reference, revision, provider = await selection(connection)
+    return freeze_model(
+        resolve_pinned(reference, provider, lookup),
+        revision,
+        "explicit" if reference else "user_default",
+    )
+
+
+def state_for(
+    epoch: str, ref: str | None, version: int, provider: str | None, lookup: ModelLookup
+) -> HyperState:
+    source: Literal["explicit", "user_default"] = "explicit" if ref else "user_default"
+    state = HyperState(
+        database_epoch=epoch,
+        dispatch_enabled=False,
+        config_revision=version,
+        coordinator_model_ref=ref,
+        effective_model_ref=None,
+        model_source=source,
+        model_status="ready",
+    )
+    try:
+        state.effective_model_ref = resolve_pinned(ref, provider, lookup).model_ref
+    except ServiceError as error:
+        missing = error.details.get("configuration_required") == "model_ref"
+        state.model_status = "unconfigured" if missing else "unavailable"
+        state.model_reason = (
+            "model_not_configured"
+            if missing
+            else str(error.details.get("reason") or error.code.value)
+        )
+    return state
+
+
+def input_decision() -> ColumnElement[bool]:
+    return (
+        (transitions.c.scope_kind == "objective")
+        & (transitions.c.scope_id == inputs.c.objective_id)
+        & (transitions.c.cause_ref == inputs.c.id)
+        & (transitions.c.action == "coordinate_input")
+        & (transitions.c.input_revision == inputs.c.input_revision)
+    )
+
+
+def latest_decision() -> Join:
+    return (
+        objectives.outerjoin(
+            inputs,
+            (inputs.c.objective_id == objectives.c.id)
+            & (inputs.c.input_revision == objectives.c.input_revision)
+            & (inputs.c.issuer_kind == "user"),
+        )
+        .outerjoin(transitions, input_decision())
+        .outerjoin(jobs, jobs.c.id == transitions.c.job_id)
+    )
+
+
+def input_decisions() -> Join:
+    return inputs.outerjoin(transitions, input_decision()).outerjoin(
+        jobs, jobs.c.id == transitions.c.job_id
+    )
+
+
+PLANNING_FIELDS = (
+    transitions.c.status,
+    transitions.c.reason,
+    transitions.c.job_id,
+    transitions.c.coordinator_binding_snapshot["model_ref"].as_string().label("planning_model"),
+    transitions.c.coordinator_binding_snapshot["provider_name"].as_string().label("provider_name"),
+    jobs.c.status.label("job_status"),
+    jobs.c.snapshot_json["result"]["plan"].label("plan"),
+    jobs.c.snapshot_json["diagnostics"][0]["code"].as_string().label("failure"),
+)
+
+
+def planning_receipt(row: RowMapping) -> HyperPlanningReceipt | None:
+    status, reason = row["status"], row["reason"]
+    if row["planning_model"] is None and status != "blocked":
+        return None
+    if status == "pending":
+        if row["job_status"] in {"failed", "recovery_required", "cancelled"}:
+            status, reason = "blocked", row["failure"] or "coordination_interrupted"
+        else:
+            status = "planning" if row["job_status"] == "running" else "queued"
+    return HyperPlanningReceipt(
+        input_revision=row["input_revision"],
+        status=status,
+        reason=reason,
+        job_id=row["job_id"],
+        model_ref=row["planning_model"],
+        provider_name=row["provider_name"],
+        plan=row["plan"] if status == "proposed" else None,
+    )
+
+
+class PlanningJournal:
+    def __init__(self, database: Database, jobs: JobService, load_models: LoadUserModels) -> None:
+        self.database, self.jobs, self.load_models = database, jobs, load_models
+
+    async def state(self) -> HyperState:
+        lookup = await self.load_models()
+        async with self.database.engine.connect() as connection:
+            reference, revision, provider = await selection(connection)
+            epoch = await database_epoch(connection)
+        return state_for(epoch, reference, revision, provider, lookup)
+
+    async def configure(self, body: HyperModelPatch, key: str, version: int) -> MutationResult:
+        lookup: ModelLookup
+        new_provider: str | None = None
+
+        async def prepare() -> None:
+            nonlocal lookup, new_provider
+            lookup = await self.load_models()
+            if body.coordinator_model_ref is not None:
+                new_provider = lookup(body.coordinator_model_ref).provider_resource_id
+
+        async def save(tx: Transaction) -> MutationResult:
+            ref, current, provider = await selection(tx.connection)
+            if current != version:
+                raise ServiceError(
+                    ErrorCode.VERSION_CONFLICT, "The coordinator setting changed.", 412
+                )
+            if (ref, provider) != (body.coordinator_model_ref, new_provider):
+                ref = body.coordinator_model_ref
+                value: dict[str, JsonValue] = {"model_ref": ref, "provider_id": new_provider}
+                if current == 1:
+                    current = 2
+                    await tx.connection.execute(
+                        insert(service_meta).values(
+                            key=MODEL_SETTING, value_json=value, version=current
+                        )
+                    )
+                else:
+                    current = await tx.update_versioned(
+                        service_meta,
+                        MODEL_SETTING,
+                        current,
+                        {"value_json": value},
+                        key_column="key",
+                    )
+                await tx.append_event(
+                    EventDraft(
+                        type="configuration.changed",
+                        payload={
+                            "resource_kind": "hyperagent",
+                            "resource_id": "hyperagent",
+                            "version": current,
+                            "config_digest": content_digest(value),
+                        },
+                    )
+                )
+            state = state_for(body.database_epoch, ref, current, new_provider, lookup)
+            return MutationResult(
+                status_code=200,
+                body=state.model_dump(mode="json"),
+                headers={"ETag": f'"{current}"'},
+            )
+
+        return await self.database.mutate(
+            "PATCH",
+            "/api/v1/hyperagent",
+            key,
+            body.model_dump(mode="json"),
+            save,
+            semantic_headers={"If-Match": f'"{version}"'},
+            prepare=prepare,
+            expected_database_epoch=body.database_epoch,
+        )
+
+    async def cancel_pending(
+        self, tx: Transaction, objective_id: str, *, supersede: bool = False
+    ) -> None:
+        eligible = transitions.c.status == "pending"
+        if supersede:
+            eligible |= (transitions.c.status == "held") & (transitions.c.reason == "paused")
+        pending = (
+            (
+                await tx.connection.execute(
+                    select(transitions.c.id, transitions.c.cause_ref, transitions.c.job_id).where(
+                        transitions.c.objective_id == objective_id,
+                        transitions.c.action == "coordinate_input",
+                        eligible,
+                        transitions.c.coordinator_binding_snapshot["model_ref"]
+                        .as_string()
+                        .is_not(None),
+                    )
+                )
+            )
+            .mappings()
+            .all()
+        )
+        for row in pending:
+            if row["job_id"]:
+                await self.jobs.request_cancel(tx, row["job_id"])
+            if supersede:
+                await self.record_state(tx, row, "superseded", "newer_input")
+
+    async def admit(
+        self, tx: Transaction, transition_id: str, lookup: ModelLookup, *, held: bool
+    ) -> None:
+        decision = (
+            (
+                await tx.connection.execute(
+                    select(transitions).where(transitions.c.id == transition_id)
+                )
+            )
+            .mappings()
+            .one()
+        )
+        try:
+            frozen = await selected_model(tx.connection, lookup)
+        except ServiceError as error:
+            if not held:
+                await self.record_state(tx, decision, "blocked", error.code.value)
+            return
+        await tx.connection.execute(
+            update(transitions)
+            .where(transitions.c.id == transition_id)
+            .values(coordinator_binding_snapshot=frozen.model_dump(mode="json"))
+        )
+        if not held:
+            await self.queue(tx, decision)
+
+    async def queue(self, tx: Transaction, decision: RowMapping) -> None:
+        objective = (
+            await tx.connection.execute(
+                select(objectives.c.control_epoch, objectives.c.context_epoch).where(
+                    objectives.c.id == decision["objective_id"]
+                )
+            )
+        ).one()
+        queued = await self.jobs.enqueue_in_transaction(
+            tx,
+            "hyper_coordination",
+            {
+                "objective_id": decision["objective_id"],
+                "transition_id": decision["id"],
+                "input_revision": decision["input_revision"],
+                "database_epoch": decision["database_epoch"],
+                "control_epoch": objective.control_epoch,
+                "context_epoch": objective.context_epoch,
+            },
+            recovery_policy="restart",
+        )
+        await tx.connection.execute(
+            update(transitions)
+            .where(transitions.c.id == decision["id"])
+            .values(job_id=queued.body["job_id"])
+        )
+
+    async def resume_latest(
+        self, tx: Transaction, objective_id: str, revision: int, lookup: ModelLookup
+    ) -> None:
+        decision = (
+            (
+                await tx.connection.execute(
+                    select(transitions).where(
+                        transitions.c.objective_id == objective_id,
+                        transitions.c.action == "coordinate_input",
+                        transitions.c.input_revision == revision,
+                        transitions.c.status == "pending",
+                    )
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if not decision:
+            return
+        if not decision["coordinator_binding_snapshot"]:
+            await self.record_state(tx, decision, "blocked", "model_unavailable_at_intake")
+        elif decision["job_id"]:
+            await self.queue(tx, decision)
+        else:
+            # A message written during pause has a source grant, but no accepted job yet.
+            allowed = FrozenCoordinationModel.model_validate(
+                decision["coordinator_binding_snapshot"]
+            )
+            try:
+                candidate = await selected_model(tx.connection, lookup)
+            except ServiceError as error:
+                await self.record_state(
+                    tx, decision, "blocked", str(error.details.get("reason") or error.code.value)
+                )
+                return
+            if not candidate.routes.items() <= allowed.routes.items():
+                await self.record_state(tx, decision, "blocked", "required_source_route_denied")
+                return
+            await tx.connection.execute(
+                update(transitions)
+                .where(transitions.c.id == decision["id"])
+                .values(coordinator_binding_snapshot=candidate.model_dump(mode="json"))
+            )
+            await self.queue(tx, decision)
+
+    async def current(self, connection: AsyncConnection, lease: JobLease) -> RowMapping | None:
+        p = lease.payload
+        same_database = (
+            select(service_meta.c.key)
+            .where(
+                service_meta.c.key == "event_epoch",
+                func.json_extract(service_meta.c.value_json, "$") == p["database_epoch"],
+            )
+            .exists()
+        )
+        return (
+            (
+                await connection.execute(
+                    select(transitions)
+                    .join(objectives, objectives.c.id == transitions.c.objective_id)
+                    .join(jobs, jobs.c.id == transitions.c.job_id)
+                    .where(
+                        jobs.c.status == "running",
+                        jobs.c.worker_token == lease.token,
+                        transitions.c.id == p["transition_id"],
+                        transitions.c.job_id == lease.job.id,
+                        transitions.c.status == "pending",
+                        transitions.c.database_epoch == p["database_epoch"],
+                        objectives.c.id == p["objective_id"],
+                        objectives.c.intent == "active",
+                        objectives.c.review_required.is_(False),
+                        objectives.c.input_revision == p["input_revision"],
+                        objectives.c.control_epoch == p["control_epoch"],
+                        objectives.c.context_epoch == p["context_epoch"],
+                        same_database,
+                    )
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+
+    async def sources(self, lease: JobLease) -> tuple[FrozenCoordinationModel, list[PlanningInput]]:
+        async with self.database.engine.connect() as connection:
+            decision = await self.current(connection, lease)
+            if decision is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "The coordination decision is stale.", 409
+                )
+            rows = await connection.execute(
+                select(
+                    inputs.c.id,
+                    inputs.c.input_revision,
+                    inputs.c.text,
+                    transitions.c.coordinator_binding_snapshot,
+                )
+                .select_from(inputs.join(transitions, input_decision()))
+                .where(
+                    inputs.c.objective_id == decision["objective_id"],
+                    inputs.c.issuer_kind == "user",
+                    inputs.c.input_revision <= decision["input_revision"],
+                )
+                .order_by(inputs.c.input_revision)
+            )
+            return FrozenCoordinationModel.model_validate(
+                decision["coordinator_binding_snapshot"]
+            ), [
+                PlanningInput(
+                    r.id,
+                    r.input_revision,
+                    r.text,
+                    FrozenCoordinationModel.model_validate(r.coordinator_binding_snapshot)
+                    if r.coordinator_binding_snapshot
+                    else None,
+                )
+                for r in rows
+            ]
+
+    async def require_current(self, lease: JobLease) -> None:
+        async with self.database.engine.connect() as connection:
+            if await self.current(connection, lease) is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "The coordination decision is stale.", 409
+                )
+
+    async def record_state(
+        self, tx: Transaction, decision: RowMapping, state: str, reason: str | None
+    ) -> None:
+        now = utc_now().isoformat()
+        await tx.connection.execute(
+            update(inputs).where(inputs.c.id == decision["cause_ref"]).values(delivery_state=state)
+        )
+        await tx.connection.execute(
+            update(transitions)
+            .where(transitions.c.id == decision["id"])
+            .values(status=state, reason=reason, updated_at=now, version=transitions.c.version + 1)
+        )
+
+    async def publish(self, tx: Transaction, lease: JobLease, result: JobResult) -> None:
+        assert isinstance(result, HyperCoordinationJobResult)
+        decision = await self.current(tx.connection, lease)
+        if not decision:
+            result.plan, result.reason = None, "superseded"
+            return
+        await self.record_state(
+            tx, decision, "proposed" if result.plan else "blocked", result.reason
+        )
+        version = await tx.connection.scalar(
+            update(objectives)
+            .where(objectives.c.id == result.objective_id)
+            .values(version=objectives.c.version + 1, updated_at=utc_now().isoformat())
+            .returning(objectives.c.version)
+        )
+        await tx.append_event(
+            EventDraft(
+                type="hyper.objective.changed",
+                payload={"objective_id": result.objective_id, "version": version},
+            )
+        )

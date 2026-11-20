@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from pydantic import Field, model_validator
 
 from zeekagent.domain.exports import ExportFormat
+from zeekagent.domain.hyper_planning import HyperPlan
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.providers import DiscoveredModel
 from zeekagent.domain.resources import NonemptyString, Resource
@@ -13,6 +14,7 @@ from zeekagent.domain.runs import NonnegativeInt, Usage
 from zeekagent.domain.workflows import WorkflowConversionResult
 
 JobKind = Literal[
+    "hyper_coordination",
     "session_delete",
     "session_title",
     "provider_test",
@@ -52,6 +54,17 @@ class SessionDeleteJobResult(StrictModel):
     deleted_snapshots: NonnegativeInt = 0
     deleted_blobs: NonnegativeInt = 0
     deleted_working_copies: NonnegativeInt = 0
+
+
+class HyperCoordinationJobResult(StrictModel):
+    kind: Literal["hyper_coordination"] = "hyper_coordination"
+    objective_id: NonemptyString
+    input_revision: PositiveInt
+    model_ref: NonemptyString | None = None
+    plan: HyperPlan | None = None
+    reason: str | None = None
+    source_refs: list[str] = Field(default_factory=list)
+    usage: Usage = Field(default_factory=Usage)
 
 
 class SessionTitleJobResult(StrictModel):
@@ -184,6 +197,7 @@ class ChangeSetJobResult(StrictModel):
 
 JobResult = Annotated[
     SessionTitleJobResult
+    | HyperCoordinationJobResult
     | SessionDeleteJobResult
     | ProviderTestJobResult
     | ModelDiscoveryJobResult

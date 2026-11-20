@@ -30,6 +30,7 @@ from zeekagent.modules.storage.internal.persistence.execution_tables import (
     invocations,
     message_streams,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.job_events import planning_progress
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
@@ -68,6 +69,13 @@ async def job_event(transaction: Transaction, job: Job) -> None:
         sync_installation_job,
     )
 
+    if job.kind == "hyper_coordination" and job.status in {
+        "queued",
+        "running",
+        "failed",
+        "recovery_required",
+    }:
+        await planning_progress(transaction, job)
     await sync_installation_job(transaction, job)
     from zeekagent.modules.storage.internal.persistence.git_jobs import sync_git_job
 
