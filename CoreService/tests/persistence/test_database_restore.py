@@ -306,3 +306,28 @@ async def test_backup_changed_after_validation_cannot_reach_the_live_database(ba
         await asyncio.to_thread(maintenance.restore, source)
     assert (maintenance.directory / "zeek.db").read_bytes() == before
     assert not (maintenance.directory / JOURNAL_NAME).exists()
+
+
+async def test_restore_keeps_a_local_commit_made_after_the_original_was_copied(backup, monkeypatch):
+    from zeekagent.modules.service.internal.application import database_maintenance
+
+    maintenance, source, _ = backup
+    live = maintenance.directory / "zeek.db"
+    rescue = database_maintenance.rescue_files
+
+    def concurrent_commit(directory, target):
+        previous = rescue(directory, target)
+        with closing(sqlite3.connect(live)) as connection:
+            connection.execute("CREATE TABLE locally_committed (value TEXT)")
+            connection.execute("INSERT INTO locally_committed VALUES ('newer local record')")
+            connection.commit()
+        return previous
+
+    monkeypatch.setattr(database_maintenance, "rescue_files", concurrent_commit)
+    with pytest.raises(ValueError, match="original database changed during restore"):
+        await asyncio.to_thread(maintenance.restore, source)
+    with closing(sqlite3.connect(live)) as connection:
+        assert connection.execute("SELECT value FROM locally_committed").fetchall() == [
+            ("newer local record",)
+        ]
+    assert maintenance.status() is None

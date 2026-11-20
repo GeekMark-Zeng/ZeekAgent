@@ -47,8 +47,10 @@ from zeekagent.modules.storage.api.restore_guard import (
 )
 from zeekagent.modules.storage.api.restore_state import fence_restored_state
 
+SourceStamp = list[tuple[int, int, int, int] | None]
 
-def _source_stamp(directory: Path) -> list[tuple[int, int, int, int] | None]:
+
+def _source_stamp(directory: Path) -> SourceStamp:
     stamps: list[tuple[int, int, int, int] | None] = []
     for name in ("zeek.db", "zeek.db-wal"):
         path = checked_file(directory / name, exists=False)
@@ -58,6 +60,26 @@ def _source_stamp(directory: Path) -> list[tuple[int, int, int, int] | None]:
         else:
             stamps.append(None)
     return stamps
+
+
+def _record_replacement(
+    directory: Path, identifier: str, original: SourceStamp, operation: str
+) -> None:
+    stage, rescue = workspace(directory, identifier)
+    staged_digest = digest(stage / "zeek.db")
+    changed = f"The original database changed during {operation}; it was preserved."
+    if _source_stamp(directory) != original:
+        raise ValueError(changed)
+    previous = rescue_files(directory, rescue)
+    if _source_stamp(directory) != original:
+        raise ValueError(changed)
+    journal = RestoreJournal(
+        restore_id=identifier,
+        data_directory=str(directory),
+        staged_digest=staged_digest,
+        previous_files=previous,
+    )
+    write_json(directory / JOURNAL_NAME, journal.model_dump(mode="json"))
 
 
 class DatabaseMaintenance:
@@ -124,24 +146,9 @@ class DatabaseMaintenance:
             stage.mkdir()
             try:
                 result = build(database, stage, progress)
-                if _source_stamp(self.directory) != original_stamp:
-                    raise ValueError(
-                        f"The original database changed during {operation}; it was preserved."
-                    )
                 if progress:
                     progress("preserve_original", 0)
-                previous = rescue_files(self.directory, rescue)
-                if _source_stamp(self.directory) != original_stamp:
-                    raise ValueError(
-                        f"The original database changed during {operation}; it was preserved."
-                    )
-                journal = RestoreJournal(
-                    restore_id=identifier,
-                    data_directory=str(self.directory),
-                    staged_digest=digest(stage / "zeek.db"),
-                    previous_files=previous,
-                )
-                write_json(marker, journal.model_dump(mode="json"))
+                _record_replacement(self.directory, identifier, original_stamp, operation)
             except BaseException:
                 if not marker.exists():
                     discard_stage(self.directory, identifier)
@@ -174,6 +181,7 @@ class DatabaseMaintenance:
                     "Recover the interrupted restore before starting another.",
                     409,
                 )
+            original_stamp = _source_stamp(self.directory)
             manifest = validate_backup(source)
             origin = Path(manifest.data_directory)
             if origin != self.directory:
@@ -207,14 +215,7 @@ class DatabaseMaintenance:
                     )
                 )
                 seal_database(stage / "zeek.db")
-                previous = rescue_files(self.directory, rescue)
-                journal = RestoreJournal(
-                    restore_id=identifier,
-                    data_directory=str(self.directory),
-                    staged_digest=digest(stage / "zeek.db"),
-                    previous_files=previous,
-                )
-                write_json(marker, journal.model_dump(mode="json"))
+                _record_replacement(self.directory, identifier, original_stamp, "restore")
             except BaseException:
                 if not marker.exists():
                     discard_stage(self.directory, identifier)
