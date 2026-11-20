@@ -20,6 +20,24 @@ if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.intent import IntentStage
 
 
+def scope_acknowledgements(texts: list[str]) -> bool:
+    return bool(texts) and all(
+        text.strip().casefold().rstrip(".!\u3002\uff01")
+        in {
+            "hi",
+            "hello",
+            "hey",
+            "thanks",
+            "thank you",
+            "continue",
+            "\u4f60\u597d",
+            "\u8c22\u8c22",
+            "\u7ee7\u7eed",
+        }
+        for text in texts
+    )
+
+
 @dataclass
 class PreparedIntent:
     scope: TaskConstraintState
@@ -62,7 +80,8 @@ class IntentPreparation:
     async def eligible(self) -> tuple[TaskConstraintState, list[str], list[ContextSource]] | None:
         config = self.stage.configuration
         if (
-            self.stage.settings.intent != "auto"
+            self.stage.settings.intent == "always"
+            or not config.task_scope_required
             or config.workspace_id is None
             or config.workflow is not None
             or config.task_binding is not None
@@ -89,7 +108,9 @@ class IntentPreparation:
             return None
         # Later turns can depend on assistant history or change a previous decision.
         # Keep their analysis in the graph, with the fully restored context.
-        if self.stage.direct("\n\n".join(texts)) is not None:
+        # Even with optional intent analysis off, substantive pending scope needs a decision.
+        # Keep direct acknowledgements in the graph so their scope is never applied early.
+        if scope_acknowledgements(texts):
             return None
         return scope, texts, sources
 

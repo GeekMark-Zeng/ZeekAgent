@@ -52,7 +52,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-11-07 | e197774caaf8 |
-| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-02 | 69f38d28f8f3 |
+| [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-21 | 5ac1a9570bdb |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-11-07 | d9f972070651 |
 | [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-11-11 | 2a8eee229616 |
 | [检查点存储与无损压实](implementation/core-service/checkpoint-storage.md) | current | 2026-11-07 | 49b3148099e5 |
@@ -131,7 +131,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-21 | e7f0cd301744 |
+| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-21 | 032840e7d6c3 |
 | [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-08 | 1b00c72b312c |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-11-07 | 3b326c936636 |
 | [当前验证方法与验收要求](verification/README.md) | current | 2026-11-20 | 99a1221aadf7 |

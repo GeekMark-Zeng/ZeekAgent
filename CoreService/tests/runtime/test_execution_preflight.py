@@ -1,5 +1,6 @@
 """Environment hints are observed capabilities, never cached execution authority."""
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -162,3 +163,42 @@ async def test_unpaired_chromium_does_not_hide_explicitly_available_webkit(tmp_p
     assert any(
         "engine='webkit'" in block.get("text", "") for block in result.system_message.content_blocks
     )
+
+
+async def test_prepared_browser_observation_respects_removed_tools_and_the_live_role(
+    tmp_path, monkeypatch
+):
+    import zeekagent.modules.agent.internal.runtime.execution_preflight as module
+    from zeekagent.modules.capabilities.browser.api import browser_sdk_capability
+
+    owner = source(tmp_path)
+    tool = command_tool("run_browser")
+    owner.tools = [tool]
+    owner.agent_policy = SimpleNamespace(
+        current_limit=AsyncMock(return_value=SimpleNamespace(allowed_tools=[]))
+    )
+    started, finish = asyncio.Event(), asyncio.Event()
+
+    async def observe(*args, **kwargs):
+        started.set()
+        await finish.wait()
+
+    probe = AsyncMock(side_effect=observe)
+    monkeypatch.setattr(module.sys, "platform", "win32")
+    monkeypatch.setattr(module, "probe_workspace_isolation", AsyncMock())
+    monkeypatch.setattr(module, "runtime_inventory", lambda: {})
+    monkeypatch.setattr(browser_sdk_capability, "probe_browser_sdk", probe)
+    preflight = ExecutionPreflight()
+    request = ModelRequest(model=FakeListChatModel(responses=[]), messages=[], tools=[])
+    async with preflight.preparing(owner):
+        assert (await preflight.apply(owner, request)).tools == []
+    probe.assert_not_awaited()
+    owner.agent_policy.current_limit.return_value = None
+    async with preflight.preparing(owner):
+        await asyncio.wait_for(started.wait(), 2)
+        assert (await preflight.apply(owner, request)).tools == []
+        assert owner.observer.context_diagnostics == []
+        finish.set()
+        result = await preflight.apply(owner, request.override(tools=[tool]))
+    assert [entry.name for entry in result.tools] == ["run_browser"]
+    probe.assert_awaited_once()

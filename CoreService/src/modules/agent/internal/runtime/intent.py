@@ -37,7 +37,12 @@ from zeekagent.modules.storage.api.conversation_tables import messages as messag
 from zeekagent.modules.storage.api.history_queries import message_view
 from zeekagent.modules.storage.api.usage import aggregate_usage
 
-from .intent_preparation import IntentPreparation, PreparedIntent, fingerprint
+from .intent_preparation import (
+    IntentPreparation,
+    PreparedIntent,
+    fingerprint,
+    scope_acknowledgements,
+)
 from .startup_timings import StartupTimings
 
 if TYPE_CHECKING:
@@ -289,25 +294,7 @@ class IntentStage:
 
             async with self.driver.runs.database.engine.connect() as connection:
                 fresh_texts = await input_texts(connection, constraint)
-            if (
-                not prepare_only
-                and not guidance_ids
-                and all(
-                    value.strip().casefold().rstrip(".!\u3002\uff01")
-                    in {
-                        "hi",
-                        "hello",
-                        "hey",
-                        "thanks",
-                        "thank you",
-                        "continue",
-                        "\u4f60\u597d",
-                        "\u8c22\u8c22",
-                        "\u7ee7\u7eed",
-                    }
-                    for value in fresh_texts
-                )
-            ):
+            if not prepare_only and not guidance_ids and scope_acknowledgements(fresh_texts):
                 await apply_scope(
                     self,
                     constraint,

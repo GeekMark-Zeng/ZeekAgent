@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from contextlib import suppress
+from contextlib import AsyncExitStack, suppress
 from dataclasses import dataclass, field
 from time import monotonic
 from typing import Any, Literal
@@ -347,10 +347,8 @@ class RunDriver:
                     startup.opening(
                         "primary_model_open",
                         open_run_models(self.factory_builder(authorize), configuration, [observer]),
-                    ) as (
-                        model,
-                        fallback_middleware,
-                    ),
+                    ) as (model, fallback_middleware),
+                    AsyncExitStack() as resources,
                 ):
                     model.metadata = {**(model.metadata or {}), "zeek_invocation_id": invocation.id}
                     file_middleware: list[Any] = []
@@ -368,6 +366,16 @@ class RunDriver:
                         )
                         with startup.step("file_capabilities"):
                             await file_tools.prepare()
+                        if (
+                            resume is None
+                            and run.generation == 1
+                            and configuration.replay_preview_id is None
+                            and configuration.task_binding is None
+                            and configuration.model_binding.profile.tool_calling
+                        ):
+                            await resources.enter_async_context(
+                                file_tools.execution_preflight.preparing(file_tools)
+                            )
                         if self.memories is not None:
                             MemoryTools(self.memories, file_tools).register()
                         with startup.step("workspace_snapshot"):

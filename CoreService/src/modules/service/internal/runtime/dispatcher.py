@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from contextlib import AsyncExitStack
 
 from sqlalchemy import select
 
@@ -82,9 +83,23 @@ class RunDispatcher:
                 continue
             await self.runs.finish(run.id, run.generation, "cancelled")
 
-    async def _execute(self, run: Run) -> None:
-        async with self.runs.database.maintenance.use():
+    async def _execute(self, run: Run, admission: AsyncExitStack) -> None:
+        async with admission:
             await self.driver.execute(run)
+
+    async def _launch_next(self) -> bool:
+        async with AsyncExitStack() as admission:
+            if not await admission.enter_async_context(
+                self.runs.database.maintenance.try_use(self.wake)
+            ):
+                return False
+            run = await self.runs.claim(self.owner, tuple(self.workers))
+            if run is None:
+                return False
+            worker = asyncio.create_task(self._execute(run, admission.pop_all()))
+            self.workers[run.id] = worker
+            worker.add_done_callback(lambda _: self.notify())
+            return True
 
     async def _loop(self) -> None:
         while not self.stopping:
@@ -99,12 +114,8 @@ class RunDispatcher:
                             )
                 await self._cancel_without_worker()
                 while not self.stopping and len(self.workers) < self.max_workers:
-                    run = await self.runs.claim(self.owner, tuple(self.workers))
-                    if run is None:
+                    if not await self._launch_next():
                         break
-                    worker = asyncio.create_task(self._execute(run))
-                    self.workers[run.id] = worker
-                    worker.add_done_callback(lambda _: self.notify())
             except Exception:
                 logger.error("Run scheduling temporarily failed.")
             try:

@@ -2,6 +2,7 @@
 
 import asyncio
 
+import pytest
 from sqlalchemy import insert, select
 
 from tests.api.test_run_execution import wait_status
@@ -11,8 +12,60 @@ from tests.api.test_workflow_runs import start
 from tests.api.test_workflow_runs import workflow_api as workflow_api
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
+from zeekagent.domain.runs import RunCancel
 from zeekagent.modules.service.internal.runtime.dispatcher import RunDispatcher
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
+
+
+@pytest.mark.parametrize("action", ["cancel", "release"])
+async def test_run_waiting_for_maintenance_keeps_its_queue_position_and_can_stop(
+    execution, monkeypatch, action
+):
+    runs, driver, session, requests, *_ = execution
+    run = await accept(runs, session)
+    dispatcher = RunDispatcher(runs, driver, max_workers=1)
+    parked, woken = asyncio.Event(), asyncio.Event()
+    wait = dispatcher.wake.wait
+
+    async def observe_scan():
+        parked.set()
+        result = await wait()
+        woken.set()
+        return result
+
+    monkeypatch.setattr(dispatcher.wake, "wait", observe_scan)
+    try:
+        async with runs.database.maintenance.reclaim():
+            await dispatcher.start()
+            await asyncio.wait_for(parked.wait(), 5)
+            current = await runs.get(run.id)
+            if action == "cancel":
+                request = RunCancel(
+                    expected_version=current.version, expected_generation=current.generation
+                )
+                await runs.cancel(run.id, request, current.version, "stop-before-admission")
+                dispatcher.notify()
+                async with asyncio.timeout(5):
+                    while True:
+                        committed = runs.database.events_committed
+                        if (await runs.get(run.id)).status == "cancelled":
+                            break
+                        await committed.wait()
+                assert not requests
+            else:
+                assert current.status == "queued" and not requests
+                woken.clear()
+        if action == "release":
+            await asyncio.wait_for(woken.wait(), 5)
+            async with asyncio.timeout(8):
+                while True:
+                    committed = runs.database.events_committed
+                    if (await runs.get(run.id)).status == "succeeded":
+                        break
+                    await committed.wait()
+            assert requests
+    finally:
+        await dispatcher.stop()
 
 
 async def test_shutdown_during_agent_preparation_does_not_dispatch_a_model(execution, monkeypatch):

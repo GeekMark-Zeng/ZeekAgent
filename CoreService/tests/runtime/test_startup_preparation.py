@@ -1,8 +1,12 @@
 """Startup preparation overlaps pure analysis without moving scope admission outside the graph."""
 
 import asyncio
+import json
+import sys
 from pathlib import Path
+from unittest.mock import AsyncMock
 
+import pytest
 from sqlalchemy import select
 
 from tests.integrations.test_models import chat_stream
@@ -24,10 +28,13 @@ from zeekagent.modules.storage.api.execution_tables import attempts
 from zeekagent.modules.storage.api.task_constraints import read_scope, scope_id
 
 
+@pytest.mark.parametrize("intent_mode", ["auto", "off"])
 async def test_first_turn_intent_overlaps_preparation_but_scope_is_admitted_before_tools(
-    execution, tmp_path, monkeypatch
+    execution, tmp_path, monkeypatch, intent_mode
 ):
-    runs, driver, _, requests, *_ = execution
+    runs, driver, _, requests, config_path, config = execution
+    config["settings"].setdefault("pipeline", {})["intent"] = intent_mode
+    config_path.write_text(json.dumps(config), encoding="utf-8")
     session = await workspace_session(execution, tmp_path / "project")
     analysis_started = asyncio.Event()
     prepared = asyncio.Event()
@@ -80,6 +87,41 @@ async def test_first_turn_intent_overlaps_preparation_but_scope_is_admitted_befo
     assert len(diagnostics) == 1
     assert diagnostics[0].details["steps"][-1]["name"] == "first_model_input"
     assert diagnostics[0].details["wall_ms"] >= timing["wall_ms"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Native snapshot browsers require Windows")
+async def test_interrupted_workspace_preparation_joins_its_service_owned_browser_probe(
+    execution, tmp_path, monkeypatch
+):
+    from zeekagent.modules.agent.internal.runtime import execution_preflight
+    from zeekagent.modules.capabilities.browser.api import browser_sdk_capability
+
+    runs, driver, _, _, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    started, released = asyncio.Event(), asyncio.Event()
+
+    async def probe(*args, **kwargs):
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            released.set()
+
+    async def fail_before_graph(*args, **kwargs):
+        await asyncio.wait_for(started.wait(), 2)
+        raise ServiceError(ErrorCode.PERMISSION_DENIED, "Workspace preparation interrupted.", 403)
+
+    monkeypatch.setattr(execution_preflight, "probe_workspace_isolation", AsyncMock())
+    monkeypatch.setattr(browser_sdk_capability, "probe_browser_sdk", probe)
+    monkeypatch.setattr(FileToolMiddleware, "capture_boundary", fail_before_graph)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": "Inspect the report."}]}),
+        "cancel-observation",
+    )
+    await driver.execute(await runs.claim("worker"))
+    final = await runs.get(accepted.body["run_id"])
+    assert final.status == "failed" and started.is_set() and released.is_set()
 
 
 async def test_failed_local_preparation_cancels_inflight_analysis(execution, tmp_path, monkeypatch):
