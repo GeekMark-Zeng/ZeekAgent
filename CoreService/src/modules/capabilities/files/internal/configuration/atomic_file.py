@@ -14,7 +14,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.modules.capabilities.files.internal.configuration.files import (
     ConfigurationDocument,
     configuration_path,
-    read_document,
+    parse_document,
 )
 
 MAX_CONFIG_BYTES = 4 * 1024 * 1024
@@ -61,11 +61,11 @@ def read_revision(root: Path, *, workspace: bool) -> ConfigurationRevision:
     root = root.absolute()
     checked_root(root)
     path = configuration_path(root, workspace=workspace)
-    before = bytes_digest(read_bytes(path))
-    document = read_document(path)
-    if bytes_digest(read_bytes(configuration_path(root, workspace=workspace))) != before:
+    content = read_bytes(path)
+    document = ConfigurationDocument() if content is None else parse_document(content, path)
+    if read_bytes(configuration_path(root, workspace=workspace)) != content:
         raise conflict()
-    return ConfigurationRevision(root, workspace, before, document)
+    return ConfigurationRevision(root, workspace, bytes_digest(content), document)
 
 
 def serialize_document(document: ConfigurationDocument) -> bytes:

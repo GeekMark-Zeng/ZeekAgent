@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-07
+reviewed: 2026-11-21
 ---
 
 # 设置分层、作用域与恢复
@@ -36,6 +36,8 @@ reviewed: 2026-11-07
 
 写入仍要求 `If-Match` 和幂等键，通过 `ConfigurationMutations` 的原子源文件写入及业务结算流程完成。外部编辑改变摘要时拒绝旧版本；中断后续办原操作，已落盘文件不会重复写。重置只处理 settings 中经过准入的指定项，其他权限、服务商、凭据引用及项目配置保持原样。
 
-新增的继承资料是可选响应／缓存元数据。旧 `SettingsRecord` 缺少这些字段时在读取中补齐，保持原 ETag 和配置版本，不产生虚假配置变更事件。数据库仍为 current-11，无需清理数据或迁移历史检查点。只有真实配置源变化才推进版本。
+一次保存使用同一份源文件快照校验 ETag、合并修改和准备原子替换。快照中的文档与摘要取自同一批字节。若编辑器在版本检查后保存了同一文件，服务返回冲突，编辑器保存的内容仍在磁盘上。重新读取即可获得新值及其版本。
+
+反复打开未变更的设置时，服务核对源文件与已发布的数据库记录，通过只读连接返回原 ETag。首次读取或源文件发生变化才进入写事务发布版本。旧 `SettingsRecord` 缺少继承信息时，服务在响应中补齐这些字段。当前数据库格式见[存储与恢复](storage-and-recovery.md)。
 
 验证入口：`CoreService/tests/api/test_settings.py`、`test_settings_scope.py`；前端 `settings-scope.test.tsx`、`provider-settings.test.tsx`。设置页面职责见[设置导航](../studio-client/settings-navigation.md)。

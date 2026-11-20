@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+from pathlib import Path
 
 import pytest
 from sqlalchemy import insert, select
@@ -9,7 +10,10 @@ from sqlalchemy import insert, select
 from tests.persistence import test_transactions as fixtures
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.modules.capabilities.files.internal.configuration.atomic_file import read_revision
+from zeekagent.modules.capabilities.files.internal.configuration.atomic_file import (
+    bytes_digest,
+    read_revision,
+)
 from zeekagent.modules.capabilities.files.internal.configuration.files import (
     ConfigurationDocument,
     read_document,
@@ -21,6 +25,32 @@ from zeekagent.modules.storage.internal.persistence.transactions import Mutation
 
 connections = fixtures.connections
 database = fixtures.database
+
+
+def test_revision_digest_describes_the_returned_document_across_file_replacements(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "config.yaml"
+    first, second = b"settings: {model_ref: first}\n", b"settings: {model_ref: second}\n"
+    path.write_bytes(first)
+    contents = iter((first, second, first))
+    open_file = Path.open
+
+    def open_current(candidate, mode="r", *args, **kwargs):
+        if candidate == path and mode == "rb":
+            temporary = tmp_path / "edited.yaml"
+            temporary.write_bytes(next(contents, first))
+            temporary.replace(path)
+        return open_file(candidate, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_current)
+    try:
+        revision = read_revision(tmp_path, workspace=False)
+    except ServiceError as error:
+        assert error.code == ErrorCode.DEPENDENCY_CONFLICT
+    else:
+        values = {"first": first, "second": second}
+        assert revision.digest == bytes_digest(values[revision.document.settings["model_ref"]])
 
 
 @pytest.fixture

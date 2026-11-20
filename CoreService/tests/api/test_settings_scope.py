@@ -1,5 +1,6 @@
 """Workspace setting ownership and inheritance remain explicit and recoverable."""
 
+import asyncio
 import json
 
 import pytest
@@ -32,6 +33,69 @@ async def patch(client, target, body, key):
         json=body,
         headers={"If-Match": current.headers["ETag"], "Idempotency-Key": key},
     )
+
+
+@pytest.mark.parametrize("workspace", [False, True], ids=["user", "workspace"])
+async def test_edit_after_version_check_preserves_the_external_setting(
+    app, client, tmp_path, monkeypatch, workspace
+):
+    target, path = (
+        await project(client, tmp_path)
+        if workspace
+        else ("/api/v1/service/settings", tmp_path / "config.yaml")
+    )
+    initial = await client.get(target)
+    catalog = app.state.settings_service.catalog
+    read = catalog.read
+    external = b"settings:\n  memory:\n    top_k: 17\n"
+    edited = False
+
+    async def edit_after_read(scope):
+        nonlocal edited
+        revision = await read(scope)
+        if revision.workspace == workspace and not edited:
+            path.write_bytes(external)
+            edited = True
+        return revision
+
+    monkeypatch.setattr(catalog, "read", edit_after_read)
+    result = await client.patch(
+        target,
+        json={"memory": {"top_k": 12}},
+        headers={"Idempotency-Key": "stale-editor", "If-Match": initial.headers["etag"]},
+    )
+    assert result.status_code in {409, 412}, result.text
+    assert path.read_bytes() == external
+    latest = await client.get(target)
+    assert latest.headers["etag"] != initial.headers["etag"]
+    assert (latest.json()["effective"] if workspace else latest.json())["memory"]["top_k"] == 17
+
+
+async def test_unchanged_settings_remain_readable_while_an_unrelated_write_is_open(
+    app, client, tmp_path
+):
+    target, _ = await project(client, tmp_path)
+    paths = ["/api/v1/service/settings", target]
+    before = [await client.get(path) for path in paths]
+    acquired, release = asyncio.Event(), asyncio.Event()
+
+    async def unrelated_write():
+        async with app.state.connections.business.transaction():
+            acquired.set()
+            await release.wait()
+
+    writer = asyncio.create_task(unrelated_write())
+    try:
+        await acquired.wait()
+        async with asyncio.timeout(1):
+            after = [await client.get(path) for path in paths]
+    finally:
+        release.set()
+        await writer
+    assert [r.status_code for r in after] == [200, 200]
+    assert [(r.headers["etag"], r.json()) for r in after] == [
+        (r.headers["etag"], r.json()) for r in before
+    ]
 
 
 async def test_workspace_exposes_inherited_values_separately_from_explicit_overrides(

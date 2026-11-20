@@ -75,22 +75,24 @@ def configuration_path(root: Path, *, workspace: bool) -> Path:
     return path
 
 
-def read_document(path: Path, max_bytes: int = 4 * 1024 * 1024) -> ConfigurationDocument:
+def invalid_document(path: Path) -> ServiceError:
+    return ServiceError(
+        ErrorCode.INVALID_REQUEST,
+        "The configuration file is invalid or cannot be read.",
+        422,
+        details={"path": str(path)},
+    )
+
+
+def parse_document(raw: bytes, path: Path) -> ConfigurationDocument:
     try:
-        with path.open("rb") as stream:
-            raw = stream.read(max_bytes + 1)
-        if len(raw) > max_bytes:
-            raise ServiceError(ErrorCode.PAYLOAD_TOO_LARGE, "The configuration is too large.", 413)
         data = yaml.load(raw.decode("utf-8"), Loader=UniqueSafeLoader)
         if data is None:
             data = {}
         # Timestamps and non-finite values must not enter the JSON configuration model.
         json.dumps(data, allow_nan=False)
         return ConfigurationDocument.model_validate(data)
-    except FileNotFoundError:
-        return ConfigurationDocument()
     except (
-        OSError,
         UnicodeError,
         yaml.YAMLError,
         ValueError,
@@ -98,17 +100,27 @@ def read_document(path: Path, max_bytes: int = 4 * 1024 * 1024) -> Configuration
         RecursionError,
         ValidationError,
     ):
-        raise ServiceError(
-            ErrorCode.INVALID_REQUEST,
-            "The configuration file is invalid or cannot be read.",
-            422,
-            details={"path": str(path)},
-        ) from None
+        raise invalid_document(path) from None
+
+
+def read_document(path: Path, max_bytes: int = 4 * 1024 * 1024) -> ConfigurationDocument:
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(max_bytes + 1)
+    except FileNotFoundError:
+        return ConfigurationDocument()
+    except OSError:
+        raise invalid_document(path) from None
+    if len(raw) > max_bytes:
+        raise ServiceError(ErrorCode.PAYLOAD_TOO_LARGE, "The configuration is too large.", 413)
+    return parse_document(raw, path)
 
 
 async def load_document(root: Path, *, workspace: bool) -> ConfigurationDocument:
-    path = configuration_path(root, workspace=workspace)
-    return await asyncio.to_thread(read_document, path)
+    def read() -> ConfigurationDocument:
+        return read_document(configuration_path(root, workspace=workspace))
+
+    return await asyncio.to_thread(read)
 
 
 def document_digest(document: ConfigurationDocument) -> str:

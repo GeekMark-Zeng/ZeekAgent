@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, JsonValue, ValidationError
 from sqlalchemy import insert, select
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.configuration import ResourceSource
@@ -116,21 +117,19 @@ class SettingsService:
             ),
         ]
 
-    async def record(
-        self, scope: str | None, replacement: ConfigurationRevision | None = None
+    async def sources(
+        self, scope: str | None
+    ) -> tuple[ConfigurationRevision, ConfigurationRevision | None]:
+        user = await self.catalog.read(None)
+        workspace = await self.catalog.read(scope) if scope is not None else None
+        return user, workspace
+
+    def record(
+        self,
+        scope: str | None,
+        user: ConfigurationRevision,
+        workspace: ConfigurationRevision | None,
     ) -> SettingsRecord:
-        user = (
-            replacement
-            if replacement is not None and scope is None
-            else await self.catalog.read(None)
-        )
-        workspace = (
-            replacement
-            if replacement is not None and scope is not None
-            else await self.catalog.read(scope)
-            if scope is not None
-            else None
-        )
         baseline = {
             **self.baseline.model_dump(mode="json"),
         }
@@ -213,15 +212,17 @@ class SettingsService:
             overrides=additions,
         )
 
-    async def publish(self, transaction: Transaction, record: SettingsRecord) -> SettingsRecord:
-        value = await transaction.connection.scalar(
-            select(settings_views.c.snapshot_json).where(settings_views.c.id == record.id)
+    @staticmethod
+    async def stored(connection: AsyncConnection, identifier: str) -> SettingsRecord | None:
+        value = await connection.scalar(
+            select(settings_views.c.snapshot_json).where(settings_views.c.id == identifier)
         )
-        current = SettingsRecord.model_validate(value) if value is not None else None
+        return SettingsRecord.model_validate(value) if value is not None else None
+
+    async def publish(self, transaction: Transaction, record: SettingsRecord) -> SettingsRecord:
+        current = await self.stored(transaction.connection, record.id)
         if current is not None and current.config_digest == record.config_digest:
-            return current.model_copy(
-                update={"inherited": record.inherited, "overrides": record.overrides}
-            )
+            return self.with_revision(record, current)
         if current is not None:
             record = record.model_copy(
                 update={"created_at": current.created_at, "version": current.version + 1}
@@ -278,6 +279,16 @@ class SettingsService:
         )
         return record
 
+    @staticmethod
+    def with_revision(record: SettingsRecord, stored: SettingsRecord) -> SettingsRecord:
+        return record.model_copy(
+            update={
+                "version": stored.version,
+                "created_at": stored.created_at,
+                "updated_at": stored.updated_at,
+            }
+        )
+
     def response(self, record: SettingsRecord) -> ServiceSettings | EffectiveConfiguration:
         if record.scope_id is not None:
             return EffectiveConfiguration(
@@ -303,7 +314,12 @@ class SettingsService:
     async def get(self, scope: str | None) -> ServiceSettings | EffectiveConfiguration:
         async with self.lock:
             await self.recover(scope)
-            record = await self.record(scope)
+            user, workspace = await self.sources(scope)
+            record = self.record(scope, user, workspace)
+            async with self.database.engine.connect() as connection:
+                stored = await self.stored(connection, record.id)
+            if stored is not None and stored.config_digest == record.config_digest:
+                return self.response(self.with_revision(record, stored))
             async with self.database.transaction() as transaction:
                 record = await self.publish(transaction, record)
             return self.response(record)
@@ -385,12 +401,13 @@ class SettingsService:
             )
             if replay is not None:
                 return replay
-            current = await self.record(scope)
+            user, workspace = await self.sources(scope)
+            current = self.record(scope, user, workspace)
             async with self.database.transaction() as transaction:
                 current = await self.publish(transaction, current)
             if current.version != version:
                 raise ServiceError(ErrorCode.VERSION_CONFLICT, "The settings version changed.", 412)
-            revision = await self.catalog.read(scope)
+            revision = workspace or user
             updates = dict(semantics)
             reset = updates.pop("reset_fields", [])
             changed = revision.document.model_copy(
@@ -405,7 +422,11 @@ class SettingsService:
                 bytes_digest(serialize_document(changed)),
                 changed,
             )
-            record = await self.record(scope, replacement)
+            record = (
+                self.record(scope, user, replacement)
+                if workspace is not None
+                else self.record(None, replacement, None)
+            )
             identifier = "settings-write_" + sha256_hex({"path": path, "key": key})
             await self.mutations.prepare(
                 identifier,
