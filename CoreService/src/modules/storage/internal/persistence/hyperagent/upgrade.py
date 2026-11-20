@@ -1,0 +1,74 @@
+"""Install the coordination format on an offline copy using the runtime's table definitions."""
+
+import sqlite3
+from collections.abc import Callable
+from contextlib import closing
+from pathlib import Path
+
+from pydantic import JsonValue
+from sqlalchemy.dialects import sqlite
+from sqlalchemy.schema import CreateIndex, CreateTable
+
+from zeekagent.modules.storage.internal.persistence.checkpoint_payload_validation import (
+    validate_payloads,
+)
+from zeekagent.modules.storage.internal.persistence.database_schema import (
+    SCHEMA_REVISION,
+    require_current_database,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import COORDINATION_TABLES
+from zeekagent.modules.storage.internal.persistence.restore_files import seal_database
+from zeekagent.modules.storage.internal.persistence.restore_guard import checked_file
+
+
+def revision_of(database: Path) -> str:
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as connection:
+        row = connection.execute("SELECT version_num FROM zeek_schema_version").fetchone()
+        if row is None or not isinstance(row[0], str):
+            raise ValueError("The database has no application revision.")
+        return row[0]
+
+
+def install_coordination_tables(target: sqlite3.Connection) -> None:
+    dialect = sqlite.dialect()
+    for table in COORDINATION_TABLES:
+        target.execute(str(CreateTable(table).compile(dialect=dialect)))
+        for index in sorted(table.indexes, key=lambda value: str(value.name)):
+            target.execute(str(CreateIndex(index).compile(dialect=dialect)))
+    target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
+
+
+def upgrade_staged(database: Path) -> None:
+    require_current_database(database, allow_upgrade_source=True)
+    if revision_of(database) != "current-11":
+        raise ValueError("Only a current-11 staged database can use this upgrade.")
+    with closing(sqlite3.connect(database)) as target, target:
+        target.execute("PRAGMA foreign_keys=ON")
+        target.execute("BEGIN IMMEDIATE")
+        install_coordination_tables(target)
+    seal_database(database)
+    require_current_database(database, immutable=True)
+
+
+def upgrade_copy(
+    database: Path, stage: Path, progress: Callable[[str, int], None] | None = None
+) -> dict[str, JsonValue]:
+    target = checked_file(stage / "zeek.db", exists=False)
+    if target.exists():
+        raise ValueError("Upgrade requires a fresh staging directory.")
+    if progress:
+        progress("copy_database", 0)
+    with (
+        closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as source,
+        closing(sqlite3.connect(target)) as destination,
+    ):
+        source.backup(destination, pages=4096)
+    upgrade_staged(target)
+    with closing(sqlite3.connect(target.as_uri() + "?mode=ro&immutable=1", uri=True)) as checked:
+        verified = validate_payloads(checked, progress)
+    return {
+        "source_revision": "current-11",
+        "target_revision": SCHEMA_REVISION,
+        "verified_payloads": verified,
+        "changed": True,
+    }

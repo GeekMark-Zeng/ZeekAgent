@@ -9,6 +9,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from filelock import FileLock, Timeout
+from pydantic import JsonValue
 from sqlalchemy import text
 
 from zeekagent.config import AppSettings
@@ -18,6 +19,13 @@ from zeekagent.domain.serialization import canonical_json, new_id, utc_now
 from zeekagent.modules.storage.api.backups import create_backup
 from zeekagent.modules.storage.api.checkpoint_compaction import compact_copy
 from zeekagent.modules.storage.api.connections import Connections
+from zeekagent.modules.storage.api.database_upgrade import (
+    SCHEMA_REVISION,
+    require_current_database,
+    revision_of,
+    upgrade_copy,
+    upgrade_staged,
+)
 from zeekagent.modules.storage.api.restore_files import (
     copy_verified,
     digest,
@@ -83,30 +91,49 @@ class DatabaseMaintenance:
     def validate(self, source: Path) -> BackupManifest:
         return validate_backup(source.absolute())
 
-    def compact(self, progress: Callable[[str, int], None] | None = None) -> dict[str, object]:
+    def compact(self, progress: Callable[[str, int], None] | None = None) -> dict[str, JsonValue]:
         """Install a lossless compact copy, retaining the original for rollback."""
+        return self._replace_copy("compaction", compact_copy, progress)
+
+    def upgrade(self, progress: Callable[[str, int], None] | None = None) -> dict[str, JsonValue]:
+        return self._replace_copy("upgrade", upgrade_copy, progress)
+
+    def _replace_copy(
+        self,
+        operation: str,
+        build: Callable[[Path, Path, Callable[[str, int], None] | None], dict[str, JsonValue]],
+        progress: Callable[[str, int], None] | None,
+    ) -> dict[str, JsonValue]:
         with self.locked():
             require_runtime_ready(self.directory)
             database = checked_file(self.directory / "zeek.db")
+            if operation == "upgrade":
+                require_current_database(database, allow_upgrade_source=True)
+                if revision_of(database) == SCHEMA_REVISION:
+                    return {
+                        "source_revision": SCHEMA_REVISION,
+                        "target_revision": SCHEMA_REVISION,
+                        "changed": False,
+                    }
             if shutil.disk_usage(self.directory).free < database.stat().st_size * 3 + 134217728:
-                raise ValueError("Insufficient free disk space for safe database compaction")
+                raise ValueError(f"Insufficient free disk space for safe database {operation}")
             identifier = new_id("restore")
             stage, rescue = workspace(self.directory, identifier)
             marker = self.directory / JOURNAL_NAME
             original_stamp = _source_stamp(self.directory)
             stage.mkdir()
             try:
-                result = compact_copy(database, stage, progress)
+                result = build(database, stage, progress)
                 if _source_stamp(self.directory) != original_stamp:
                     raise ValueError(
-                        "The original database changed during compaction; it was preserved."
+                        f"The original database changed during {operation}; it was preserved."
                     )
                 if progress:
                     progress("preserve_original", 0)
                 previous = rescue_files(self.directory, rescue)
                 if _source_stamp(self.directory) != original_stamp:
                     raise ValueError(
-                        "The original database changed during compaction; it was preserved."
+                        f"The original database changed during {operation}; it was preserved."
                     )
                 journal = RestoreJournal(
                     restore_id=identifier,
@@ -121,7 +148,7 @@ class DatabaseMaintenance:
                 raise
             recover_files(self.directory, "finish")
             result["original_directory"] = str(rescue)
-            write_json(rescue / "compaction.json", result)
+            write_json(rescue / f"{operation}.json", result)
             return result
 
     async def _prepare(self, stage: Path, fields: dict[str, object]) -> RestoreEnvelope:
@@ -163,6 +190,8 @@ class DatabaseMaintenance:
                     != "sha256:" + manifest.database_sha256
                 ):
                     raise ValueError("The backup changed after validation.")
+                if manifest.application_revision == "current-11":
+                    upgrade_staged(stage / "zeek.db")
                 envelope = asyncio.run(
                     self._prepare(
                         stage,

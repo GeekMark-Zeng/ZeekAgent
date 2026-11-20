@@ -21,6 +21,9 @@ def main(argv: list[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("backup", help="Create a consistent SQLite backup with a manifest.")
     commands.add_parser(
+        "upgrade", help="Upgrade a stopped current-11 database and retain its original files."
+    )
+    commands.add_parser(
         "compact",
         help="Losslessly deduplicate checkpoints, preserve the original, and reclaim space.",
     )
@@ -45,12 +48,15 @@ def main(argv: list[str] | None = None) -> None:
         if arguments.data_dir is not None:
             values["data_dir"] = arguments.data_dir
         maintenance = DatabaseMaintenance(AppSettings.model_validate(values))
-        output: dict[str, object]
+        output: object
         match arguments.command:
             case "backup":
                 output = {"backup_directory": str(maintenance.backup())}
-            case "compact":
-                output = maintenance.compact(
+            case "compact" | "upgrade":
+                action = (
+                    maintenance.compact if arguments.command == "compact" else maintenance.upgrade
+                )
+                output = action(
                     lambda phase, count: print(f"{phase}: {count}", file=sys.stderr, flush=True)
                 )
             case "validate":

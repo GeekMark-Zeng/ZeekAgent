@@ -11,7 +11,7 @@ CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store
 
 业务短查询通过 16 个连接的有界异步池复用 SQLite 连接，等待超过 15 秒返回明确容量错误；连接归还先 rollback，异常游标持有时的最终关闭回滚仍保留。原生 Saver／Store 独立连接、业务与检查点共享写锁、BEGIN 重试及不重放事务正文规则不变。连接池不等于允许多条业务写事务无序并行，容量和验证方法见[并发验收](../../verification/concurrency.md)。
 
-当前数据库格式为 `current-11`，来源是 [storage/persistence/database_schema.py](../../../CoreService/src/modules/storage/internal/persistence/database_schema.py)。不匹配的旧格式会拒绝启动，没有静默升级、自动清空或旧图兼容执行。唯一显式迁移入口是离线 `database compact`：同一框架版本的 `current-10` 可以无损转换检查点存储，不改图和任务身份。正常客户端使用默认数据目录，独立服务使用显式目录或 `~/.zeek`；详细路径见[开发指南](../../guides/studio-development.md)和[服务指南](../../guides/core-service.md)。
+当前格式为 `current-12`。停止服务后，`zeekagent database --data-dir PATH upgrade` 可将框架版本兼容的 `current-11` 升至当前格式。升级在独立副本上建立协调表，校验 SQLite、外键和检查点负载，复核原库与 WAL 的文件身份后才替换。报告中的 `original_directory` 保留原文件。升级保留原事件代次，已是当前格式时返回 `changed=false`。`current-10` 通过离线 `database compact` 转换并压实检查点。两种维护共用替换日志，中断时可通过 `database recover finish` 或 `database recover rollback` 收尾。[服务指南](../../guides/core-service.md)
 
 开发库初始化、删除凭据及恢复备份是不同维护操作。历史用户授权只属于当次操作，不能从旧文档推导当前仍允许清理数据。项目文件、外部服务与系统凭据状态不能由数据库快照自动回滚。
 
@@ -43,7 +43,7 @@ CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store
 
 保留引用的主键定位在锁外进行：私有归属被删除准入封闭后，按主键分批回收并在中断时重新定位剩余键；目录引用与候选集一起受最终版本复核保护。产物与快照用精确 ID 集合批量删除。分叉锚点／副本游标的快照外键和压缩预览的产物外键有专用查询索引，已有 current-11 库在正常打开时幂等补齐，只新增索引，不改数据或外键约束。维护独占区仍可能包含实际写入与持久化提交，不能将锁外扫描等同于所有请求完全无等待；实测分解见[长尾复核](../../archive/verification/studio-client/deletion-lock-tail-2026-11-08.md)。
 
-任务缓存清理保留原路径、链接、项目重叠及文件锁检查。已撤销会话的私有检查点在线程级回收时继续使用 Saver 的写锁、业务写入排序、引用计数和取消收束，不占用全局文件维护门禁。数据库仍保持 `current-11`；旧版完整 `cleanup` 日志直接续清，新分阶段日志独立保存进度，不迁移或重建原库。
+任务缓存清理保留原路径、链接、项目重叠及文件锁检查。已撤销会话的私有检查点在线程级回收时继续使用 Saver 的写锁、业务写入排序、引用计数和取消收束，不占用全局文件维护门禁。这项清理兼容既有记录。旧版完整 `cleanup` 日志直接续清，新分阶段日志独立保存进度，不迁移或重建原库。
 
 调度器给 `session_delete` 一个独立且最多一项的后台名额，普通 Job 仍按原 `max_workers` 限制。清理等待空闲时不会占满模型测试、工作副本等前台依赖的全部名额，也不并行重复扫描多个会话。工作区逻辑删除不再等待已删除会话的内部清理 Job；真实活动任务、文件占用及这些 Job 关联的未知效果仍会阻止删除。
 

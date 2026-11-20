@@ -39,6 +39,10 @@ async def legacy_database(tmp_path):
             connection.execute(f'DROP TRIGGER "{name}"')
         for name in ("parts", "chunks", "payloads"):
             connection.execute(f"DROP TABLE zeek_checkpoint_{name}")
+        for (name,) in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name GLOB 'zeek_hyper_*'"
+        ).fetchall():
+            connection.execute(f'DROP TABLE "{name}"')
         connection.execute("UPDATE zeek_schema_version SET version_num='current-10'")
         connection.execute("CREATE TABLE unchanged_business (id INTEGER PRIMARY KEY, body BLOB)")
         connection.execute("INSERT INTO unchanged_business VALUES (?, ?)", (7, b"retained secret"))
@@ -70,7 +74,9 @@ async def test_compaction_migrates_without_deleting_history_or_changing_business
     assert database.read_bytes() == original
     report = await asyncio.to_thread(maintenance.compact)
     assert report["source_revision"] == "current-10"
-    assert report["target_revision"] == "current-11"
+    assert report["target_revision"] == "current-12"
+    with closing(sqlite3.connect(database)) as upgraded:
+        assert upgraded.execute("SELECT count(*) FROM zeek_hyper_objectives").fetchone() == (0,)
     assert report["checkpoints"] == report["writes"] == 8
     assert report["compacted_bytes"] < report["source_bytes"] / 2
     rescue = Path(report["original_directory"])

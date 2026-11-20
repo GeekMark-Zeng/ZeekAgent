@@ -61,9 +61,10 @@ from zeekagent.modules.storage.internal.persistence import (
     working_copy_tables as working_copy_tables,
 )
 from zeekagent.modules.storage.internal.persistence.cleanup_indexes import CLEANUP_INDEXES
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import COORDINATION_TABLES
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-11"
+SCHEMA_REVISION = "current-12"
 schema_version = Table(
     "zeek_schema_version",
     metadata,
@@ -83,7 +84,11 @@ def framework_versions() -> dict[str, str]:
 
 
 def require_current_database(
-    database: Path, *, immutable: bool = False, allow_compaction_source: bool = False
+    database: Path,
+    *,
+    immutable: bool = False,
+    allow_compaction_source: bool = False,
+    allow_upgrade_source: bool = False,
 ) -> None:
     if not database.exists() or database.stat().st_size == 0:
         return
@@ -100,12 +105,17 @@ def require_current_database(
             if "zeek_schema_version" in tables
             else None
         )
-        accepted = (
-            {(SCHEMA_REVISION,), ("current-10",)}
-            if allow_compaction_source
-            else {(SCHEMA_REVISION,)}
-        )
+        accepted = {(SCHEMA_REVISION,)}
+        if allow_upgrade_source or allow_compaction_source:
+            accepted.add(("current-11",))
+        if allow_compaction_source:
+            accepted.add(("current-10",))
         if revision not in accepted:
+            if revision == ("current-11",):
+                raise DatabaseFormatError(
+                    "Stop the service and run 'database upgrade' on this data directory "
+                    "to install the coordination schema and preserve the original database."
+                )
             if revision != ("current-10",):
                 raise DatabaseFormatError(
                     "This service requires a fresh data directory or its current database format. "
@@ -115,6 +125,12 @@ def require_current_database(
                 "The database format does not match this service. Stop the service and use "
                 "'database compact' to migrate current-10 losslessly, or select a compatible "
                 "data directory. The existing database was left unchanged."
+            )
+        if revision == (SCHEMA_REVISION,) and any(
+            table.name not in tables for table in COORDINATION_TABLES
+        ):
+            raise DatabaseFormatError(
+                "The coordination schema is incomplete. Restore a verified database copy."
             )
         stored = connection.execute(
             "SELECT value_json FROM zeek_service_meta WHERE key = ?", ("framework_versions",)

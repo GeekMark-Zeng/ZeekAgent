@@ -90,7 +90,7 @@ def validate_backup(backup: Path) -> BackupManifest:
         )
         if revision != manifest.application_revision:
             raise ValueError("The backup schema revision does not match its manifest.")
-    require_current_database(source, immutable=True)
+    require_current_database(source, immutable=True, allow_upgrade_source=True)
     with closing(sqlite3.connect(source.as_uri() + "?mode=ro&immutable=1", uri=True)) as connection:
         validate_payloads(connection)
     return manifest

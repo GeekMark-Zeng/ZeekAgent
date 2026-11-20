@@ -25,6 +25,9 @@ from zeekagent.modules.storage.internal.persistence.database_schema import (
     SCHEMA_REVISION,
     require_current_database,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.upgrade import (
+    install_coordination_tables,
+)
 from zeekagent.modules.storage.internal.persistence.restore_files import seal_database
 from zeekagent.modules.storage.internal.persistence.restore_guard import checked_file
 
@@ -95,7 +98,8 @@ def compact_copy(database: Path, stage: Path, progress: Progress | None = None) 
             counts[table] = count
         for statement in collection_statements(max(512, sum(counts.values()))):
             target.execute(statement)
-        target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
+        if original_revision != SCHEMA_REVISION:
+            install_coordination_tables(target)
         target.commit()
         if progress:
             progress("vacuum", 0)
