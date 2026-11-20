@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { WorkspaceAvailability } from "../../contracts/models/WorkspaceAvailability";
+import type { CoreApi } from "../../state/api";
 import { useClient } from "../../state/client-context";
 import { record, text, type RecordValue } from "../../state/records";
 import { serviceScope } from "../../state/service-scope";
@@ -12,6 +13,34 @@ const states: DirectoryStatus[] = [
   "changed",
   "unknown",
 ];
+
+async function inspectDirectory(
+  api: CoreApi,
+  workspaceId: string,
+  version: number | undefined,
+  signal: AbortSignal,
+): Promise<DirectoryStatus> {
+  const options = { path: { workspace_id: workspaceId } };
+  try {
+    for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
+      const data = record(
+        await api.readFresh("getWorkspaceAvailability", options),
+      );
+      if (
+        version !== undefined &&
+        typeof data.workspace_version === "number" &&
+        data.workspace_version < version
+      )
+        continue;
+      return states.includes(data.status as DirectoryStatus)
+        ? (data.status as DirectoryStatus)
+        : "unknown";
+    }
+  } catch {
+    // A failed probe cannot establish that the directory is missing.
+  }
+  return "unknown";
+}
 export function directoryLabel(status: DirectoryStatus | undefined) {
   return status === "missing"
     ? "Directory not found"
@@ -53,7 +82,7 @@ export function useWorkspaceAvailability(rows: RecordValue[]) {
   useEffect(() => {
     if (!connected || directories === "[]") return;
     const controller = new AbortController();
-    const directoriesToCheck: { workspace_id: string }[] =
+    const directoriesToCheck: { workspace_id: string; version?: number }[] =
       JSON.parse(directories);
     setChecking(true);
     const inspect = async () => {
@@ -63,21 +92,13 @@ export function useWorkspaceAvailability(rows: RecordValue[]) {
         await Promise.all(
           directoriesToCheck
             .slice(offset, offset + 8)
-            .map(async ({ workspace_id }) => {
-              try {
-                const data = record(
-                  await api.readFresh("getWorkspaceAvailability", {
-                    path: { workspace_id },
-                  }),
-                );
-                results[workspace_id] = states.includes(
-                  data.status as DirectoryStatus,
-                )
-                  ? (data.status as DirectoryStatus)
-                  : "unknown";
-              } catch {
-                results[workspace_id] = "unknown";
-              }
+            .map(async ({ workspace_id, version }) => {
+              results[workspace_id] = await inspectDirectory(
+                api,
+                workspace_id,
+                version,
+                controller.signal,
+              );
             }),
         );
       }

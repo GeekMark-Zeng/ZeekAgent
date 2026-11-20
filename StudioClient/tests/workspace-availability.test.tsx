@@ -139,3 +139,62 @@ it("rechecks an identical directory after reconnecting on the same endpoint", as
     expect(view.result.current.availability.old).toBe("available"),
   );
 });
+
+it("rechecks a reassociated workspace before showing a response for its old root", async () => {
+  const context = clientContext();
+  let finish!: () => void;
+  const response = (version: number, status: string) => ({
+    status: 200,
+    headers: {},
+    data: { workspace_id: "old", workspace_version: version, status },
+  });
+  const probe = vi
+    .mocked(request)
+    .mockReset()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(response(1, "missing"));
+        }),
+    )
+    .mockResolvedValue(response(2, "available"));
+  const view = renderHook(
+    ({ version }) => useWorkspaceAvailability([{ ...rows[0], version }]),
+    {
+      initialProps: { version: 1 },
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ClientTestContext value={context}>{children}</ClientTestContext>
+      ),
+    },
+  );
+  view.rerender({ version: 2 });
+  await act(async () => finish());
+  await waitFor(() =>
+    expect(view.result.current.availability.old).toBe("available"),
+  );
+  expect(probe).toHaveBeenCalledTimes(2);
+});
+
+it("reports unknown when both checks refer to an older workspace revision", async () => {
+  const context = clientContext();
+  const probe = vi
+    .mocked(request)
+    .mockReset()
+    .mockResolvedValue({
+      status: 200,
+      headers: {},
+      data: { workspace_version: 2, status: "missing" },
+    });
+  const view = renderHook(
+    () => useWorkspaceAvailability([{ ...rows[0], version: 3 }]),
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ClientTestContext value={context}>{children}</ClientTestContext>
+      ),
+    },
+  );
+  await waitFor(() =>
+    expect(view.result.current.availability.old).toBe("unknown"),
+  );
+  expect(probe).toHaveBeenCalledTimes(2);
+});
