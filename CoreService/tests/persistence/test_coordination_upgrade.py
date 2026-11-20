@@ -17,7 +17,7 @@ from zeekagent.modules.storage.api.database_schema import DatabaseFormatError
 from zeekagent.modules.storage.internal.persistence.connections import Connections
 
 
-async def previous_database(tmp_path):
+async def previous_database(tmp_path, revision="current-11"):
     settings = AppSettings(data_dir=tmp_path / "data")
     previous = Connections(settings)
     await previous.open()
@@ -38,8 +38,9 @@ async def previous_database(tmp_path):
         for (name,) in conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name GLOB 'zeek_hyper_*'"
         ).fetchall():
-            conn.execute(f'DROP TABLE "{name}"')
-        conn.execute("UPDATE zeek_schema_version SET version_num = 'current-11'")
+            if revision == "current-11" or name == "zeek_hyper_target_resolutions":
+                conn.execute(f'DROP TABLE "{name}"')
+        conn.execute("UPDATE zeek_schema_version SET version_num = ?", (revision,))
         conn.commit()
         epoch = conn.execute(
             "SELECT value_json FROM zeek_service_meta WHERE key='event_epoch'"
@@ -58,7 +59,7 @@ async def test_offline_upgrade_retains_original_bytes_epoch_and_memory_and_can_b
     command = ["--data-dir", str(settings.data_dir), "upgrade"]
     await asyncio.to_thread(main, command)
     report = json.loads(capsys.readouterr().out)
-    assert (report["source_revision"], report["target_revision"]) == ("current-11", "current-12")
+    assert (report["source_revision"], report["target_revision"]) == ("current-11", "current-13")
     assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == original
     with closing(sqlite3.connect(data)) as conn:
         assert (
@@ -85,15 +86,16 @@ async def test_offline_upgrade_retains_original_bytes_epoch_and_memory_and_can_b
         await current.close()
 
 
-async def test_restoring_a_previous_format_backup_upgrades_only_the_staged_copy(tmp_path):
-    settings, data, old_epoch = await previous_database(tmp_path)
+@pytest.mark.parametrize("revision", ["current-11", "current-12"])
+async def test_restoring_a_previous_format_backup_upgrades_only_the_staged_copy(tmp_path, revision):
+    settings, data, old_epoch = await previous_database(tmp_path, revision)
     maintenance = DatabaseMaintenance(settings)
     backup = await asyncio.to_thread(maintenance.backup)
     original = (backup / "zeek.db").read_bytes()
     report = await asyncio.to_thread(maintenance.restore, backup)
     assert (report.report.source_revision, report.report.restored_revision) == (
-        "current-11",
-        "current-12",
+        revision,
+        "current-13",
     )
     assert (backup / "zeek.db").read_bytes() == original
     assert report.report.event_epoch != json.loads(old_epoch)
@@ -116,6 +118,45 @@ async def test_offline_upgrade_rejects_a_logically_inconsistent_checkpoint_copy(
         await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
     assert data.read_bytes() == original
     assert DatabaseMaintenance(settings).status() is None
+
+
+@pytest.mark.parametrize("operation", ["upgrade", "compact"])
+async def test_offline_maintenance_preserves_prior_plans_without_registering_historical_work(
+    tmp_path, operation
+):
+    from tests.api.test_hyperagent_objectives import ROOT, open_local
+    from tests.api.test_hyperagent_planning import accepted, planner, wait_plan
+    from zeekagent.modules.service.bootstrap import create_app
+
+    settings = AppSettings(data_dir=tmp_path)
+    async with planner(tmp_path) as (_, client, _, _, release):
+        release.set()
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        identity = await accepted(client, epoch, "Historical objective", "source")
+        historic = await wait_plan(client, identity, "proposed")
+    data = tmp_path / "zeek.db"
+    with closing(sqlite3.connect(data)) as conn:
+        conn.execute("DROP TABLE zeek_hyper_target_resolutions")
+        conn.execute("UPDATE zeek_schema_version SET version_num='current-12'")
+        conn.commit()
+    old = data.read_bytes()
+    with pytest.raises(DatabaseFormatError, match="database upgrade"):
+        await Connections(settings).open()
+    assert data.read_bytes() == old
+    maintenance = DatabaseMaintenance(settings)
+    report = await asyncio.to_thread(
+        maintenance.upgrade if operation == "upgrade" else maintenance.compact
+    )
+    assert (report["source_revision"], report["target_revision"]) == ("current-12", "current-13")
+    assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == old
+    app = create_app(settings, start_executor=False)
+    async with app.router.lifespan_context(app), open_local(app) as client:
+        saved = (await client.get(f"{ROOT}/objectives/{identity}")).json()
+        assert saved["title"] == "Historical objective" and saved["work_item_count"] == 0
+        assert saved["planning"] == historic["planning"]
+        assert (await client.get(f"{ROOT}/objectives/{identity}/target-resolutions")).json()[
+            "items"
+        ] == []
 
 
 async def test_startup_offers_no_migration_for_an_incompatible_framework(tmp_path):

@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.107; 394 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.108; 398 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -259,6 +259,55 @@ Additional properties: true. Conditional definitions: none.
 | timestamp | yes | `string` | format: "date-time" |
 | type | yes | `"hyper.input.changed"` |  |
 | payload | yes | `Schemas["HyperInputEventPayload"]` |  |
+
+## HyperTargetAnswer
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| text | yes | `string` | minLength: 1 |
+
+## HyperTargetLookup
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| resolution_id | yes | `string` | minLength: 1 |
+| reference | yes | `string` | minLength: 1 |
+
+## HyperTargetPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperTargetResolution"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperTargetResolution
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| version | yes | `number` | minimum: 1 |
+| objective_id | yes | `string` |  |
+| source_input_id | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| proposal_index | yes | `number` | minimum: 0 |
+| outcome | yes | `string` |  |
+| workspace_reference | yes | `(string \| null)` |  |
+| state | yes | `"needs_reference" \| "needs_choice" \| "registered"` |  |
+| candidates | yes | `Array<Schemas["HyperWorkspaceSummary"]>` |  |
+| workspace | yes | `(Schemas["HyperWorkspaceSummary"] \| null)` |  |
+| basis | yes | `("id" \| "path" \| "alias" \| "user_choice" \| null)` |  |
+| work_item_id | yes | `(string \| null)` |  |
+| answer_text | yes | `(string \| null)` |  |
 
 ## HyperWorkspaceSummary
 

@@ -9,3 +9,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.objectives import
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     PlanningJournal as PlanningJournal,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.targets import (
+    TargetJournal as TargetJournal,
+)

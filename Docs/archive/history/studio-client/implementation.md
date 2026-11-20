@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 HyperAgent 工作区澄清与工单登记
+
+分工建议下显示工作区选择、完整路径和登记回执。用户可在原输入框回复唯一待答问题，遇到多个问题时可指定要回答的成果。请求发送后，草稿保留接收对象、选择版本和请求键。丢失回执时重试会取得原工单，切换页面后写入的新草稿也会保留。[实现与使用](../../../implementation/core-service/hyperagent.md) · [桌面与六进程验收](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md)
+
 ## 2026-11-21 HyperAgent 协调模型与分工回执
 
 输入区和用户设置共用协调模型选择器。打开菜单时加载用户范围内的候选，支持跨页搜索、跟随用户默认和按版本切换。目标对话将分工建议、使用的模型及受阻原因放在对应原话下。模型编辑通知只刷新全局协调设置，目标进度按所属目标刷新。[当前功能与边界](../../../implementation/core-service/hyperagent.md)

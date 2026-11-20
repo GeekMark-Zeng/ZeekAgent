@@ -302,6 +302,8 @@ export class CoreApi {
         "pauseHyperObjective",
         "resumeHyperObjective",
         "stopHyperObjective",
+        "resolveHyperTarget",
+        "answerHyperTargetResolution",
       ].includes(operation)
     ) {
       const objective_id =
@@ -309,6 +311,7 @@ export class CoreApi {
       this.refresh("listHyperObjectives");
       this.refresh("getHyperObjective", { objective_id });
       this.refresh("listHyperObjectiveInputs", { objective_id });
+      this.refresh("listHyperTargetResolutions", { objective_id });
     } else if (operation === "updateHyperAgent") this.refresh("getHyperAgent");
     else this.refresh();
     return response;

@@ -65,7 +65,7 @@ from zeekagent.modules.storage.internal.persistence.cleanup_indexes import CLEAN
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import COORDINATION_TABLES
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-12"
+SCHEMA_REVISION = "current-13"
 schema_version = Table(
     "zeek_schema_version",
     metadata,
@@ -114,10 +114,10 @@ def require_current_database(
         )
         accepted = {(SCHEMA_REVISION,)}
         if allow_upgrade_source or allow_compaction_source:
-            accepted.add(("current-11",))
+            accepted.update({("current-11",), ("current-12",)})
         if allow_compaction_source:
             accepted.add(("current-10",))
-        if revision in {(SCHEMA_REVISION,), ("current-11",), ("current-10",)}:
+        if revision in {(SCHEMA_REVISION,), ("current-12",), ("current-11",), ("current-10",)}:
             if "zeek_service_meta" not in tables:
                 raise DatabaseFormatError(
                     "The database metadata is incomplete. Restore a verified copy."
@@ -131,7 +131,7 @@ def require_current_database(
                     "Use a compatible runtime or a verified compatible backup."
                 )
         if revision not in accepted:
-            if revision == ("current-11",):
+            if revision in {("current-11",), ("current-12",)}:
                 raise DatabaseFormatError(
                     "Stop the service and run 'database upgrade' on this data directory "
                     "to install the coordination schema and preserve the original database.",
@@ -170,6 +170,8 @@ async def initialize_schema(engine: AsyncEngine) -> None:
                 job_tables.queued_jobs_index,
                 continuation_tables.queued_continuations_index,
                 conversation_tables.live_workspace_sessions_index,
+                conversation_tables.live_workspace_name_index,
+                conversation_tables.live_workspace_path_index,
                 run_tables.queued_session_runs_index,
             ):
                 await connection.execute(CreateIndex(index, if_not_exists=True))

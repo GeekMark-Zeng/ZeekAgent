@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
@@ -6,9 +6,21 @@ import { record, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { CoordinatorModel } from "./CoordinatorModel";
 import { PlanReceipt, planStatus } from "./PlanReceipt";
+import {
+  WorkspaceTargets,
+  isOfferedAnswer,
+  workspaceReply,
+  type WorkspaceReply,
+} from "./WorkspaceTargets";
 
-type Draft = { text: string; key: string };
+type Draft = {
+  text: string;
+  key: string;
+  question?: string;
+  recipient?: WorkspaceReply;
+};
 const volatileDrafts = new Map<string, Draft>();
+const selectQuestion = "Choose which question to answer.";
 
 function readDraft(slot: string): Draft {
   const active = volatileDrafts.get(slot);
@@ -16,8 +28,26 @@ function readDraft(slot: string): Draft {
   const fallback = { text: "", key: "" };
   try {
     const value = record(JSON.parse(localStorage.getItem(slot) ?? "null"));
+    const target = record(value.recipient);
+    const recipient: WorkspaceReply | undefined =
+      typeof target.id === "string" &&
+      typeof target.version === "number" &&
+      target.version >= 1 &&
+      (target.action === "lookup" || target.action === "answer")
+        ? {
+            id: target.id,
+            version: target.version,
+            outcome: text(target.outcome),
+            action: target.action,
+          }
+        : undefined;
     return typeof value.text === "string" && typeof value.key === "string"
-      ? { text: value.text, key: value.key }
+      ? {
+          text: value.text,
+          key: value.key,
+          question: text(value.question) || undefined,
+          recipient,
+        }
       : fallback;
   } catch {
     return fallback;
@@ -39,9 +69,15 @@ function saveDraft(slot: string, value: Draft, persist = true) {
 export function InputHistory({
   id,
   onLatest,
+  children,
+  revision,
+  onCurrentPage,
 }: {
   id: string;
   onLatest: number;
+  children?: ReactNode;
+  revision?: number;
+  onCurrentPage?: (visible: boolean) => void;
 }) {
   const [previous, setPrevious] = useState<string[]>([]);
   const cursor = previous.at(-1);
@@ -52,6 +88,13 @@ export function InputHistory({
   };
   const page = useQuery("listHyperObjectiveInputs", options);
   const queryKey = api.key("listHyperObjectiveInputs", options);
+  const containsCurrent =
+    page.loaded &&
+    !page.error &&
+    page.rows.some((row) => row.input_revision === revision);
+  useEffect(() => {
+    onCurrentPage?.(containsCurrent);
+  }, [containsCurrent, onCurrentPage]);
   useEffect(
     () => () => api.evict("listHyperObjectiveInputs", options),
     [api, queryKey],
@@ -97,7 +140,11 @@ export function InputHistory({
               <span>{deliveryLabel(text(row.delivery_state))}</span>
             </header>
             <p data-no-i18n>{text(row.text)}</p>
-            <PlanReceipt receipt={record(row.planning)} />
+            <PlanReceipt receipt={record(row.planning)}>
+              {revision && row.input_revision === revision
+                ? children
+                : undefined}
+            </PlanReceipt>
           </article>
         ))}
       </>
@@ -146,7 +193,15 @@ export function ObjectiveConversation({
 }) {
   const { api } = useClient();
   const t = useTranslation();
-  const slot = JSON.stringify(["zeek-hyper-draft", scope, epoch, id]);
+  const baseSlot = JSON.stringify(["zeek-hyper-draft", scope, epoch, id]);
+  const [reply, setReply] = useState<WorkspaceReply | null>(null);
+  const [onCurrentPage, setOnCurrentPage] = useState(false);
+  function draftSlot(target: WorkspaceReply | null) {
+    return target
+      ? JSON.stringify([baseSlot, target.id, target.version, target.action])
+      : baseSlot;
+  }
+  const slot = draftSlot(reply);
   const [draft, setDraft] = useState(() => readDraft(slot));
   const [sending, setSending] = useState(false);
   const [savingModel, setSavingModel] = useState(false);
@@ -155,6 +210,67 @@ export function ObjectiveConversation({
   const alive = useRef(true),
     busy = useRef(false);
   const log = useRef<HTMLDivElement>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const revision = Number(detail.input_revision) || 0;
+  const hasPlan = Boolean(
+    id && revision && record(detail.planning).status === "proposed",
+  );
+  const [pages, setPages] = useState<{ revision: number; cursors: string[] }>({
+    revision,
+    cursors: [],
+  });
+  const cursors = revision === pages.revision ? pages.cursors : [];
+  const cursor = cursors.at(-1);
+  const targetOptions = {
+    path: { objective_id: id },
+    query: {
+      input_revision: Number(revision),
+      limit: 20,
+      ...(cursor && { cursor }),
+    },
+  };
+  const targetPage = useQuery(
+    "listHyperTargetResolutions",
+    targetOptions,
+    hasPlan,
+  );
+  const targetKey = api.key("listHyperTargetResolutions", targetOptions);
+  useEffect(() => {
+    if (hasPlan)
+      return () => api.evict("listHyperTargetResolutions", targetOptions);
+  }, [api, hasPlan, targetKey]);
+  const acceptChoices =
+    hasPlan && detail.intent === "active" && !detail.review_required;
+  const pendingTargets =
+    onCurrentPage && acceptChoices
+      ? targetPage.rows.filter((row) => row.state !== "registered")
+      : [];
+  const single =
+    !cursor && !targetPage.row.next_cursor && pendingTargets.length === 1
+      ? pendingTargets[0]
+      : undefined;
+  const question = single
+    ? JSON.stringify([single.id, single.version])
+    : undefined;
+  function chooseReply(target: WorkspaceReply | null) {
+    if (busy.current) return;
+    const nextSlot = draftSlot(target);
+    let nextDraft = readDraft(nextSlot);
+    if (
+      !reply &&
+      target?.action === "answer" &&
+      error === selectQuestion &&
+      !nextDraft.text
+    ) {
+      nextDraft = { text: draft.text, key: "", recipient: target };
+      saveDraft(nextSlot, nextDraft);
+      saveDraft(slot, { text: "", key: "" });
+    } else saveDraft(slot, draft);
+    setReply(target);
+    setDraft(nextDraft);
+    setError("");
+    textarea.current?.focus();
+  }
   useEffect(() => {
     alive.current = true;
     const flush = () => {
@@ -178,15 +294,70 @@ export function ObjectiveConversation({
   }
   async function submit() {
     if (busy.current || !canSend || savingModel || !draft.text.trim()) return;
+    const recipient =
+      draft.recipient ||
+      reply ||
+      (single &&
+      question === draft.question &&
+      isOfferedAnswer(draft.text, single)
+        ? workspaceReply(single, "answer")
+        : undefined);
+    if (
+      !recipient &&
+      pendingTargets.some((row) => isOfferedAnswer(draft.text, row))
+    ) {
+      setError(selectQuestion);
+      return;
+    }
     const submission = {
       text: draft.text,
       key: draft.key || crypto.randomUUID(),
+      question: draft.question,
+      recipient,
     };
     busy.current = true;
     update(submission, true);
     setSending(true);
     setError("");
     try {
+      if (recipient) {
+        const answer = recipient.action === "answer";
+        const response = await api.mutate(
+          answer ? "answerHyperTargetResolution" : "resolveHyperTarget",
+          {
+            path: {
+              objective_id: id,
+              ...(answer && { resolution_id: recipient.id }),
+            },
+            headers: {
+              "Idempotency-Key": submission.key,
+              "If-Match": `"${recipient.version}"`,
+            },
+            body: answer
+              ? { database_epoch: epoch, text: submission.text }
+              : {
+                  database_epoch: epoch,
+                  resolution_id: recipient.id,
+                  reference: submission.text,
+                },
+          },
+        );
+        const accepted = record(response.data);
+        if (
+          accepted.id !== recipient.id ||
+          accepted.objective_id !== id ||
+          (answer &&
+            (accepted.state !== "registered" || !accepted.work_item_id))
+        )
+          throw Error("Invalid workspace receipt.");
+        if (readDraft(slot).key === submission.key)
+          saveDraft(slot, { text: "", key: "" });
+        if (alive.current) {
+          setReply(null);
+          setDraft(readDraft(baseSlot));
+        }
+        return;
+      }
       const response = await api.mutate(
         id ? "submitHyperObjectiveInput" : "createHyperObjective",
         {
@@ -227,7 +398,64 @@ export function ObjectiveConversation({
           aria-live="polite"
         >
           {id ? (
-            <InputHistory id={id} onLatest={latest} />
+            <InputHistory
+              id={id}
+              onLatest={latest}
+              revision={revision}
+              onCurrentPage={setOnCurrentPage}
+            >
+              {hasPlan && (targetPage.error || targetPage.rows.length > 0) ? (
+                targetPage.error ? (
+                  <QueryError
+                    message={targetPage.error.message}
+                    retry={targetPage.reload}
+                  />
+                ) : (
+                  <>
+                    <WorkspaceTargets
+                      rows={targetPage.rows}
+                      enabled={
+                        detail.intent === "active" &&
+                        !detail.review_required &&
+                        !sending
+                      }
+                      choose={chooseReply}
+                    />
+                    {cursor || targetPage.row.next_cursor ? (
+                      <div className="hyper-page-links">
+                        {cursor && (
+                          <Button
+                            onClick={() =>
+                              setPages({
+                                revision,
+                                cursors: cursors.slice(0, -1),
+                              })
+                            }
+                          >
+                            Previous page
+                          </Button>
+                        )}
+                        {!!targetPage.row.next_cursor && (
+                          <Button
+                            onClick={() =>
+                              setPages({
+                                revision,
+                                cursors: [
+                                  ...cursors,
+                                  text(targetPage.row.next_cursor),
+                                ],
+                              })
+                            }
+                          >
+                            Next page
+                          </Button>
+                        )}
+                      </div>
+                    ) : null}
+                  </>
+                )
+              ) : undefined}
+            </InputHistory>
           ) : (
             !sending && (
               <div className="hyper-intro">
@@ -256,25 +484,68 @@ export function ObjectiveConversation({
         >
           {error && (
             <div role="alert" className="hyper-read-error">
-              <span>{error}</span>
-              <Button
-                type="submit"
-                disabled={!canSend || sending}
-                icon="refresh"
-              >
-                Retry submission
-              </Button>
+              <span>
+                {error === selectQuestion
+                  ? t("Choose which question to answer.")
+                  : error}
+              </span>
+              {error !== selectQuestion && (
+                <Button
+                  type="submit"
+                  disabled={!canSend || sending}
+                  icon="refresh"
+                >
+                  Retry submission
+                </Button>
+              )}
+            </div>
+          )}
+          {reply && (
+            <div className="hyper-reply-scope">
+              <Glyph name="folder" size={14} />
+              <span>
+                {reply.action === "answer"
+                  ? "Choosing workspace"
+                  : "Looking up workspace"}
+              </span>
+              <strong data-no-i18n>{reply.outcome}</strong>
+              <IconButton
+                icon="close"
+                label="Return to objective"
+                disabled={sending}
+                onClick={() => chooseReply(null)}
+              />
             </div>
           )}
           <textarea
+            ref={textarea}
             aria-label={t("Message HyperAgent")}
-            placeholder={t("Message HyperAgent")}
+            placeholder={t(
+              reply
+                ? reply.action === "answer"
+                  ? "Candidate number, name or path"
+                  : "Workspace name, ID or full path"
+                : "Message HyperAgent",
+            )}
             rows={3}
             disabled={!canSend || sending}
             value={draft.text}
             onChange={(e) => {
               setError("");
-              update({ text: e.target.value, key: "" });
+              const value = e.target.value;
+              const frozenQuestion = draft.text ? draft.question : question;
+              update({
+                text: value,
+                key: "",
+                question: frozenQuestion,
+                recipient:
+                  reply ||
+                  (single &&
+                  question === frozenQuestion &&
+                  isOfferedAnswer(value, single)
+                    ? workspaceReply(single, "answer")
+                    : undefined),
+              });
             }}
             onKeyDown={(e) => {
               if (

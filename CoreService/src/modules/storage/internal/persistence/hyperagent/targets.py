@@ -1,0 +1,376 @@
+"""Durable workspace placement for model outcomes, separate from project execution admission."""
+
+from __future__ import annotations
+
+from sqlalchemy import insert, select, update
+from sqlalchemy.engine import RowMapping
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_planning import HyperPlan
+from zeekagent.domain.hyper_targets import (
+    HyperTargetAnswer,
+    HyperTargetLookup,
+    HyperTargetPage,
+    HyperTargetResolution,
+    TargetBasis,
+)
+from zeekagent.domain.hyperagent import HyperWorkspaceSummary
+from zeekagent.domain.mutations import MutationResult
+from zeekagent.domain.serialization import canonical_json, new_id, utc_now
+from zeekagent.modules.contracts.api.target_selection import TargetSelection
+from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    inputs,
+    objectives,
+    requirements,
+    work_items,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    target_resolutions as targets,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory import (
+    candidates,
+    lookup,
+)
+from zeekagent.modules.storage.internal.persistence.transactions import Database, Transaction
+
+
+def missing() -> ServiceError:
+    return ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Workspace resolution not found.", 404)
+
+
+def detail(row: RowMapping) -> HyperTargetResolution:
+    return HyperTargetResolution.model_validate(
+        {k: row[k] for k in HyperTargetResolution.model_fields}
+    )
+
+
+class TargetJournal:
+    def __init__(self, database: Database, policy: TargetSelection) -> None:
+        self.database = database
+        self.policy = policy
+
+    async def page(
+        self, objective_id: str, revision: int | None, limit: int, cursor: str | None
+    ) -> HyperTargetPage:
+        async with self.database.engine.connect() as connection:
+            latest = await connection.scalar(
+                select(objectives.c.input_revision).where(objectives.c.id == objective_id)
+            )
+            if latest is None:
+                raise missing()
+            selected = revision or latest
+            scope = await DirectoryCursor.for_query(
+                connection, "target_resolutions", canonical_json([objective_id, selected])
+            )
+            stmt = select(targets).where(
+                targets.c.objective_id == objective_id, targets.c.input_revision == selected
+            )
+            if cursor:
+                stmt = stmt.where(targets.c.proposal_index > int(scope.after(cursor)))
+            rows = (
+                (await connection.execute(stmt.order_by(targets.c.proposal_index).limit(limit + 1)))
+                .mappings()
+                .all()
+            )
+        return HyperTargetPage(
+            items=[detail(row) for row in rows[:limit]],
+            next_cursor=scope.encode(str(rows[limit - 1]["proposal_index"]))
+            if len(rows) > limit
+            else None,
+        )
+
+    async def from_plan(self, tx: Transaction, decision: RowMapping, plan: HyperPlan) -> bool:
+        source = (
+            (
+                await tx.connection.execute(
+                    select(inputs).where(inputs.c.id == decision["cause_ref"])
+                )
+            )
+            .mappings()
+            .one()
+        )
+        cache: dict[
+            str,
+            tuple[list[HyperWorkspaceSummary], tuple[HyperWorkspaceSummary, TargetBasis] | None],
+        ] = {}
+        now = utc_now().isoformat()
+        added_requirement = False
+        for index, proposal in enumerate(plan.proposals):
+            reference = (proposal.workspace_reference or "").strip()
+            if reference not in cache:
+                offered: list[HyperWorkspaceSummary] = []
+                if reference and self.policy.mentioned(reference, source["text"], identity=False):
+                    offered = await lookup(tx.connection, reference)
+                selection = self.policy.exact(reference, offered)
+                if selection and not self.policy.mentioned(
+                    reference, source["text"], identity=True
+                ):
+                    offered, selection = [], None
+                cache[reference] = offered, selection
+            offered, selection = cache[reference]
+            row = HyperTargetResolution(
+                id=new_id("htarget"),
+                version=1,
+                objective_id=source["objective_id"],
+                source_input_id=source["id"],
+                input_revision=source["input_revision"],
+                proposal_index=index,
+                outcome=proposal.outcome,
+                workspace_reference=reference or None,
+                state="needs_choice" if offered else "needs_reference",
+                candidates=offered,
+                workspace=None,
+                basis=None,
+                work_item_id=None,
+                answer_text=None,
+            )
+            if selection:
+                created = await self.register(tx, row, *selection, source=source)
+                added_requirement = added_requirement or created
+            await tx.connection.execute(
+                insert(targets).values(
+                    **row.model_dump(mode="json"), created_at=now, updated_at=now
+                )
+            )
+
+        return added_requirement
+
+    async def register(
+        self,
+        tx: Transaction,
+        row: HyperTargetResolution,
+        workspace: HyperWorkspaceSummary,
+        basis: TargetBasis,
+        *,
+        source: RowMapping,
+    ) -> bool:
+        # An untouched identical responsibility can carry forward into an amended plan.
+        # Completed, dispatched and differently configured work always retains its own identity.
+        settings = source["execution_settings"] or {}
+        prior = await tx.connection.scalar(
+            select(work_items.c.id)
+            .join(requirements, requirements.c.id == work_items.c.goal_ref)
+            .where(
+                work_items.c.objective_id == row.objective_id,
+                work_items.c.workspace_id == workspace.id,
+                work_items.c.dispatch_state == "registered",
+                work_items.c.intent == "active",
+                work_items.c.execution_settings == settings,
+                requirements.c.expected_outcome == row.outcome,
+            )
+            .order_by(work_items.c.id)
+            .limit(1)
+        )
+        now = utc_now().isoformat()
+        if prior:
+            item_id = prior
+            await tx.connection.execute(
+                update(work_items)
+                .where(work_items.c.id == item_id)
+                .values(
+                    input_revision=row.input_revision,
+                    version=work_items.c.version + 1,
+                    updated_at=now,
+                )
+            )
+        else:
+            item_id, requirement_id = new_id("hitem"), new_id("requirement")
+            await tx.connection.execute(
+                insert(work_items).values(
+                    id=item_id,
+                    objective_id=row.objective_id,
+                    workspace_id=workspace.id,
+                    goal_ref=requirement_id,
+                    input_revision=row.input_revision,
+                    execution_settings=settings,
+                    settings_revision=1,
+                    priority=0,
+                    dispatch_state="registered",
+                    intent="active",
+                    management_state="managed",
+                    control_epoch=1,
+                    closure="open",
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+            await tx.connection.execute(
+                insert(requirements).values(
+                    id=requirement_id,
+                    objective_id=row.objective_id,
+                    source_input_id=row.source_input_id,
+                    input_revision=row.input_revision,
+                    expected_outcome=row.outcome,
+                    required=True,
+                    owner_item_id=item_id,
+                    participant_refs=[workspace.id],
+                    evidence_refs=[],
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+        row.work_item_id, row.workspace, row.basis, row.state = (
+            item_id,
+            workspace,
+            basis,
+            "registered",
+        )
+        return prior is None
+
+    async def change(
+        self,
+        objective_id: str,
+        resolution_id: str,
+        body: HyperTargetLookup | HyperTargetAnswer,
+        key: str,
+        version: int,
+    ) -> MutationResult:
+        path = f"/api/v1/hyperagent/objectives/{objective_id}/target-resolutions"
+        if isinstance(body, HyperTargetAnswer):
+            path += f"/{resolution_id}/answer"
+        offered: list[HyperWorkspaceSummary] = []
+
+        async def prepare() -> None:
+            if isinstance(body, HyperTargetLookup):
+                async with self.database.engine.connect() as connection:
+                    offered.extend(await lookup(connection, body.reference.strip(), search=True))
+
+        async def save(tx: Transaction) -> MutationResult:
+            result = (
+                (
+                    await tx.connection.execute(
+                        select(
+                            targets,
+                            objectives.c.intent,
+                            objectives.c.review_required,
+                            objectives.c.input_revision.label("current_revision"),
+                        )
+                        .join(objectives, objectives.c.id == targets.c.objective_id)
+                        .where(
+                            targets.c.id == resolution_id, targets.c.objective_id == objective_id
+                        )
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if result is None:
+                raise missing()
+            row = detail(result)
+            if (
+                result["intent"] != "active"
+                or result["review_required"]
+                or result["current_revision"] != row.input_revision
+            ):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "This objective no longer accepts this choice.",
+                    409,
+                )
+            if row.version != version:
+                raise ServiceError(ErrorCode.VERSION_CONFLICT, "The workspace choice changed.", 412)
+            if row.state == "registered":
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "This outcome already has a workspace.", 409
+                )
+            selected: tuple[HyperWorkspaceSummary, TargetBasis] | None
+            if isinstance(body, HyperTargetLookup):
+                await self.require_live(tx.connection, offered)
+                row.workspace_reference = body.reference.strip()
+                row.candidates = offered
+                row.state = "needs_choice" if offered else "needs_reference"
+                selected = self.policy.exact(row.workspace_reference, offered)
+                answer_text = body.reference
+            else:
+                choice = self.policy.answer(body.text, row.candidates)
+                if choice is None:
+                    raise ServiceError(
+                        ErrorCode.INVALID_REQUEST,
+                        "Choose a workspace from the offered candidates.",
+                        422,
+                    )
+                await self.require_live(tx.connection, [choice])
+                selected = (choice, "user_choice")
+                answer_text = body.text
+            added_requirement = False
+            if selected:
+                source = (
+                    (
+                        await tx.connection.execute(
+                            select(inputs).where(inputs.c.id == row.source_input_id)
+                        )
+                    )
+                    .mappings()
+                    .one()
+                )
+                added_requirement = await self.register(tx, row, *selected, source=source)
+                row.answer_text = answer_text
+            now = utc_now().isoformat()
+            row.version = await tx.update_versioned(
+                targets,
+                row.id,
+                version,
+                {
+                    **row.model_dump(
+                        mode="json",
+                        include={
+                            "workspace_reference",
+                            "state",
+                            "candidates",
+                            "workspace",
+                            "basis",
+                            "work_item_id",
+                            "answer_text",
+                        },
+                    ),
+                    "updated_at": now,
+                },
+            )
+            current = await tx.connection.scalar(
+                update(objectives)
+                .where(objectives.c.id == objective_id)
+                .values(
+                    version=objectives.c.version + 1,
+                    requirements_revision=objectives.c.requirements_revision
+                    + int(added_requirement),
+                    updated_at=now,
+                )
+                .returning(objectives.c.version)
+            )
+            await tx.append_event(
+                EventDraft(
+                    type="hyper.objective.changed",
+                    payload={"objective_id": objective_id, "version": current},
+                )
+            )
+            return MutationResult(
+                status_code=200,
+                body=row.model_dump(mode="json"),
+                headers={"ETag": f'"{row.version}"'},
+            )
+
+        return await self.database.mutate(
+            "POST",
+            path,
+            key,
+            body.model_dump(mode="json"),
+            save,
+            semantic_headers={"If-Match": f'"{version}"'},
+            expected_database_epoch=body.database_epoch,
+            prepare=prepare if isinstance(body, HyperTargetLookup) else None,
+        )
+
+    async def require_live(
+        self, connection: AsyncConnection, offered: list[HyperWorkspaceSummary]
+    ) -> None:
+        if not offered:
+            return
+        live = await candidates(connection, workspaces.c.id.in_([row.id for row in offered]))
+        if {row.id: row for row in offered} != {row.id: row for row in live}:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "The workspace changed. Look it up again.", 409
+            )

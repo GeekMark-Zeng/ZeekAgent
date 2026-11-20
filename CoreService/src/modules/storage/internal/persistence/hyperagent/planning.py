@@ -29,6 +29,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     objectives,
     transitions,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.targets import TargetJournal
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import (
@@ -166,8 +167,15 @@ def planning_receipt(row: RowMapping) -> HyperPlanningReceipt | None:
 
 
 class PlanningJournal:
-    def __init__(self, database: Database, jobs: JobService, load_models: LoadUserModels) -> None:
+    def __init__(
+        self,
+        database: Database,
+        jobs: JobService,
+        load_models: LoadUserModels,
+        targets: TargetJournal,
+    ) -> None:
         self.database, self.jobs, self.load_models = database, jobs, load_models
+        self.targets = targets
 
     async def state(self) -> HyperState:
         lookup = await self.load_models()
@@ -464,13 +472,20 @@ class PlanningJournal:
         if not decision:
             result.plan, result.reason = None, "superseded"
             return
+        added_requirement = (
+            await self.targets.from_plan(tx, decision, result.plan) if result.plan else False
+        )
         await self.record_state(
             tx, decision, "proposed" if result.plan else "blocked", result.reason
         )
         version = await tx.connection.scalar(
             update(objectives)
             .where(objectives.c.id == result.objective_id)
-            .values(version=objectives.c.version + 1, updated_at=utc_now().isoformat())
+            .values(
+                version=objectives.c.version + 1,
+                updated_at=utc_now().isoformat(),
+                requirements_revision=objectives.c.requirements_revision + int(added_requirement),
+            )
             .returning(objectives.c.version)
         )
         await tx.append_event(

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "../../i18n";
 import { record, records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
@@ -11,11 +12,17 @@ export function planStatus(value: string) {
   return "";
 }
 
-export function PlanReceipt({ receipt }: { receipt: RecordValue }) {
+export function PlanReceipt({
+  receipt,
+  children,
+}: {
+  receipt: RecordValue;
+  children?: ReactNode;
+}) {
   const t = useTranslation();
   const plan = record(receipt.plan);
   const reason = text(receipt.reason);
-  if (!plan.summary && receipt.status !== "blocked") return null;
+  if (!plan.summary && receipt.status !== "blocked") return children ?? null;
   const heading = t(
     plan.summary ? "Proposed work" : "Coordination needs attention",
   );
@@ -36,16 +43,18 @@ export function PlanReceipt({ receipt }: { receipt: RecordValue }) {
       {plan.summary ? (
         <>
           <p data-no-i18n>{text(plan.summary)}</p>
-          <ul>
-            {records(plan.proposals).map((proposal, index) => (
-              <li key={index} data-no-i18n>
-                {text(proposal.outcome)}
-                {!!text(proposal.workspace_reference) && (
-                  <small>{text(proposal.workspace_reference)}</small>
-                )}
-              </li>
-            ))}
-          </ul>
+          {children ?? (
+            <ul>
+              {records(plan.proposals).map((proposal, index) => (
+                <li key={index} data-no-i18n>
+                  {text(proposal.outcome)}
+                  {!!text(proposal.workspace_reference) && (
+                    <small>{text(proposal.workspace_reference)}</small>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       ) : (
         <p>

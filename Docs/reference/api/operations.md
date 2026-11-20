@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.107; 185 operations, 142 paths, 394 models.
+Generated from OpenAPI 1.0.0-rc.108; 188 operations, 144 paths, 398 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -21,6 +21,9 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="pausehyperobjective"></a>pauseHyperObjective | POST | `/api/v1/hyperagent/objectives/{objective_id}/pause` | HyperAgent |
 | <a id="resumehyperobjective"></a>resumeHyperObjective | POST | `/api/v1/hyperagent/objectives/{objective_id}/resume` | HyperAgent |
 | <a id="stophyperobjective"></a>stopHyperObjective | POST | `/api/v1/hyperagent/objectives/{objective_id}/stop` | HyperAgent |
+| <a id="listhypertargetresolutions"></a>listHyperTargetResolutions | GET | `/api/v1/hyperagent/objectives/{objective_id}/target-resolutions` | HyperAgent |
+| <a id="resolvehypertarget"></a>resolveHyperTarget | POST | `/api/v1/hyperagent/objectives/{objective_id}/target-resolutions` | HyperAgent |
+| <a id="answerhypertargetresolution"></a>answerHyperTargetResolution | POST | `/api/v1/hyperagent/objectives/{objective_id}/target-resolutions/{resolution_id}/answer` | HyperAgent |
 | <a id="listhyperworkspaces"></a>listHyperWorkspaces | GET | `/api/v1/hyperagent/workspaces` | HyperAgent |
 | <a id="listhyperagents"></a>listHyperAgents | GET | `/api/v1/hyperagent/agents` | HyperAgent |
 | <a id="getworkspaceavailability"></a>getWorkspaceAvailability | GET | `/api/v1/workspaces/{workspace_id}/availability` | Workspaces |

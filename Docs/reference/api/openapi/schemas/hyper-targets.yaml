@@ -1,0 +1,141 @@
+HyperTargetAnswer:
+  properties:
+    database_epoch:
+      type: string
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+    text:
+      type: string
+      minLength: 1
+      title: Text
+  additionalProperties: false
+  type: object
+  required:
+  - database_epoch
+  - text
+  title: HyperTargetAnswer
+HyperTargetLookup:
+  properties:
+    database_epoch:
+      type: string
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+    resolution_id:
+      type: string
+      minLength: 1
+      title: Resolution Id
+    reference:
+      type: string
+      minLength: 1
+      title: Reference
+  additionalProperties: false
+  type: object
+  required:
+  - database_epoch
+  - resolution_id
+  - reference
+  title: HyperTargetLookup
+HyperTargetPage:
+  properties:
+    items:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperTargetResolution
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - items
+  title: HyperTargetPage
+HyperTargetResolution:
+  properties:
+    id:
+      type: string
+      title: Id
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+    objective_id:
+      type: string
+      title: Objective Id
+    source_input_id:
+      type: string
+      title: Source Input Id
+    input_revision:
+      type: integer
+      minimum: 1.0
+      title: Input Revision
+    proposal_index:
+      type: integer
+      minimum: 0.0
+      title: Proposal Index
+    outcome:
+      type: string
+      title: Outcome
+    workspace_reference:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Workspace Reference
+    state:
+      type: string
+      enum:
+      - needs_reference
+      - needs_choice
+      - registered
+      title: State
+    candidates:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperWorkspaceSummary
+      type: array
+      title: Candidates
+    workspace:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperWorkspaceSummary
+      - type: 'null'
+    basis:
+      anyOf:
+      - type: string
+        enum:
+        - id
+        - path
+        - alias
+        - user_choice
+      - type: 'null'
+      title: Basis
+    work_item_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Work Item Id
+    answer_text:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Answer Text
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - version
+  - objective_id
+  - source_input_id
+  - input_revision
+  - proposal_index
+  - outcome
+  - workspace_reference
+  - state
+  - candidates
+  - workspace
+  - basis
+  - work_item_id
+  - answer_text
+  title: HyperTargetResolution

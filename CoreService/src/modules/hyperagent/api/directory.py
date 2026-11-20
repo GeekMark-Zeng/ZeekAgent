@@ -5,6 +5,7 @@ from zeekagent.domain.hyperagent import HyperAgentPage, HyperWorkspacePage
 from zeekagent.modules.hyperagent.ports import (
     CoordinatorSettingsPort,
     ObjectiveJournalPort,
+    TargetJournalPort,
     WorkspaceDirectoryPort,
 )
 
@@ -15,10 +16,12 @@ class HyperAgent:
         directory: WorkspaceDirectoryPort,
         objectives: ObjectiveJournalPort,
         settings: CoordinatorSettingsPort,
+        targets: TargetJournalPort,
     ) -> None:
         self._directory = directory
         self.objectives = objectives
         self.settings = settings
+        self.targets = targets
 
     async def state(self) -> HyperState:
         return await self.settings.state()

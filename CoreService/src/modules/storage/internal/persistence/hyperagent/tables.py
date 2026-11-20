@@ -316,7 +316,38 @@ notifications = Table(
 )
 Index("ix_hyper_notification_due", notifications.c.status, notifications.c.due_at)
 
-COORDINATION_TABLES = (
+target_resolutions = Table(
+    "zeek_hyper_target_resolutions",
+    metadata,
+    *resource_columns(),
+    Column("objective_id", String, ForeignKey(objectives.c.id), nullable=False),
+    Column("source_input_id", String, nullable=False),
+    Column("input_revision", Integer, nullable=False),
+    Column("proposal_index", Integer, nullable=False),
+    Column("outcome", Text, nullable=False),
+    Column("workspace_reference", Text),
+    Column("state", String, nullable=False),
+    Column("candidates", JSON, nullable=False),
+    Column("workspace", JSON),
+    Column("basis", String),
+    Column("work_item_id", String),
+    Column("answer_text", Text),
+    ForeignKeyConstraint(["objective_id", "source_input_id"], [inputs.c.objective_id, inputs.c.id]),
+    ForeignKeyConstraint(
+        ["objective_id", "work_item_id"], [work_items.c.objective_id, work_items.c.id]
+    ),
+    UniqueConstraint("objective_id", "input_revision", "proposal_index"),
+    CheckConstraint("state IN ('needs_reference','needs_choice','registered')"),
+    CheckConstraint("(state = 'registered') = (work_item_id IS NOT NULL)"),
+    CheckConstraint("input_revision > 0 AND proposal_index >= 0"),
+)
+Index(
+    "ix_hyper_target_work_item",
+    target_resolutions.c.objective_id,
+    target_resolutions.c.work_item_id,
+)
+
+INITIAL_COORDINATION_TABLES = (
     objectives,
     work_items,
     inputs,
@@ -330,3 +361,4 @@ COORDINATION_TABLES = (
     inbox,
     notifications,
 )
+COORDINATION_TABLES = (*INITIAL_COORDINATION_TABLES, target_resolutions)

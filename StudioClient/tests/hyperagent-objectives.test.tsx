@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
+import { WorkspaceTargets } from "../src/features/hyperagent/WorkspaceTargets";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
@@ -38,6 +39,213 @@ function setup() {
   return { context, view };
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
+
+it("translates the workspace question and receipt while preserving the supplied outcome and path", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "zh-CN" }),
+  );
+  render(
+    <PreferencesProvider>
+      <WorkspaceTargets
+        enabled
+        choose={() => {}}
+        rows={[
+          {
+            id: "question",
+            outcome: "Review ledger",
+            state: "needs_choice",
+            candidates: [{ id: "w", name: "Ledger", root_path: "/lab/Ledger" }],
+          },
+          {
+            id: "receipt",
+            outcome: "Open",
+            state: "registered",
+            workspace: { root_path: "/main/Ledger" },
+            answer_text: "2",
+          },
+        ]}
+      />
+    </PreferencesProvider>,
+  );
+  expect(
+    screen.getByText(
+      "\u8fd9\u9879\u5de5\u4f5c\u7531\u54ea\u4e2a\u5de5\u4f5c\u533a\u8d1f\u8d23\uff1f",
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText("\u5de5\u5355\u5df2\u767b\u8bb0")).toBeTruthy();
+  expect(screen.getByText("Open")).toBeTruthy();
+  expect(screen.getByText("/main/Ledger")).toBeTruthy();
+});
+
+it.each(["normal", "lost response", "navigate and edit", "two questions"])(
+  "keeps a workspace answer tied to its displayed question (%s)",
+  async (scenario) => {
+    const choice = {
+      id: "choice-a",
+      version: 3,
+      source_input_id: "source",
+      input_revision: 1,
+      outcome: "Reconcile totals",
+      state: "needs_choice",
+      candidates: [
+        { id: "a", name: "ledger", root_path: "/main/ledger" },
+        { id: "b", name: "ledger", root_path: "/lab/ledger" },
+      ],
+    };
+    let registered = false;
+    let releaseAnswer: (() => void) | undefined;
+    bridge.request.mockImplementation(async (op) => {
+      if (op === "getHyperAgent") return reply({ database_epoch: "epoch" });
+      if (op === "listHyperObjectives")
+        return reply({ items: [{ id: "o", title: "Check the ledger" }] });
+      if (op === "getHyperObjective")
+        return reply({
+          id: "o",
+          intent: "active",
+          version: 2,
+          input_revision: 1,
+          planning: { status: "proposed" },
+        });
+      if (op === "listHyperObjectiveInputs")
+        return reply({
+          items: [
+            { id: "source", text: "Check the ledger", input_revision: 1 },
+          ],
+        });
+      if (op === "listHyperTargetResolutions")
+        return reply({
+          items: [
+            registered
+              ? {
+                  ...choice,
+                  state: "registered",
+                  work_item_id: "item",
+                  workspace: choice.candidates[1],
+                  answer_text: "2",
+                }
+              : choice,
+            ...(scenario === "two questions"
+              ? [{ ...choice, id: "choice-b", outcome: "Check receipts" }]
+              : []),
+          ],
+        });
+      if (op === "answerHyperTargetResolution") {
+        const first = !registered;
+        registered = true;
+        if (scenario === "lost response" && first)
+          throw Error("Lost response after commit");
+        if (scenario === "navigate and edit")
+          await new Promise<void>((resolve) => {
+            releaseAnswer = resolve;
+          });
+        return reply({
+          ...choice,
+          objective_id: "o",
+          state: "registered",
+          work_item_id: "item",
+        });
+      }
+      return reply({});
+    });
+    const { context } = setup();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Objective history" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Check the ledger" }),
+    );
+    await screen.findAllByText("/lab/ledger");
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Message HyperAgent" }),
+      { target: { value: "2" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    if (scenario === "two questions") {
+      await screen.findByText("Choose which question to answer.");
+      expect(
+        bridge.request.mock.calls.some(
+          ([op]) =>
+            op === "submitHyperObjectiveInput" ||
+            op === "answerHyperTargetResolution",
+        ),
+      ).toBe(false);
+      fireEvent.click(
+        screen.getAllByRole("button", { name: "Reply to this question" })[0],
+      );
+      expect(
+        (
+          screen.getByRole("textbox", {
+            name: "Message HyperAgent",
+          }) as HTMLTextAreaElement
+        ).value,
+      ).toBe("2");
+      fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    }
+    if (scenario === "navigate and edit") {
+      await waitFor(() => expect(releaseAnswer).toBeDefined());
+      fireEvent.click(
+        screen.getByRole("button", { name: "Workspace directory" }),
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Objective conversation" }),
+      );
+      fireEvent.change(
+        await screen.findByRole("textbox", { name: "Message HyperAgent" }),
+        { target: { value: "A newer unsent message" } },
+      );
+      await act(async () => {
+        releaseAnswer?.();
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Workspace directory" }),
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Objective conversation" }),
+      );
+      expect(
+        (
+          (await screen.findByRole("textbox", {
+            name: "Message HyperAgent",
+          })) as HTMLTextAreaElement
+        ).value,
+      ).toBe("A newer unsent message");
+    }
+    if (scenario === "lost response") {
+      await screen.findByText("Lost response after commit");
+      act(() =>
+        context.api.refresh("listHyperTargetResolutions", {
+          objective_id: "o",
+        }),
+      );
+      await screen.findByText("Work item registered");
+      fireEvent.click(screen.getByRole("button", { name: "Retry submission" }));
+      await waitFor(() => {
+        const attempts = bridge.request.mock.calls.filter(
+          ([op]) => op === "answerHyperTargetResolution",
+        );
+        expect(attempts).toHaveLength(2);
+        expect(attempts[0][1]).toEqual(attempts[1][1]);
+      });
+    }
+    await waitFor(() =>
+      expect(bridge.request).toHaveBeenCalledWith(
+        "answerHyperTargetResolution",
+        {
+          path: { objective_id: "o", resolution_id: "choice-a" },
+          headers: { "If-Match": '"3"', "Idempotency-Key": expect.any(String) },
+          body: { database_epoch: "epoch", text: "2" },
+        },
+      ),
+    );
+    await screen.findByText("Work item registered");
+    expect(
+      bridge.request.mock.calls.some(
+        ([op]) => op === "submitHyperObjectiveInput",
+      ),
+    ).toBe(false);
+  },
+);
 
 it("loads user model choices on demand and saves the global choice with its revision", async () => {
   const state = {

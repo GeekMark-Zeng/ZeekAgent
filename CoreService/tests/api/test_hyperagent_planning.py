@@ -95,7 +95,7 @@ async def test_global_selection_is_versioned_persistent_and_never_uses_a_workspa
 
 
 @asynccontextmanager
-async def planner(root):
+async def planner(root, proposals=None):
     write(root, document())
     calls = []
     entered, release = asyncio.Event(), asyncio.Event()
@@ -106,7 +106,9 @@ async def planner(root):
         await release.wait()
         result = {
             "summary": "Split the delivery",
-            "proposals": [{"outcome": "Verify the local report", "workspace_reference": None}],
+            "proposals": proposals
+            if proposals is not None
+            else [{"outcome": "Verify the local report", "workspace_reference": None}],
         }
         return httpx2.Response(
             200, headers={"Content-Type": "text/event-stream"}, content=json_stream(result).encode()

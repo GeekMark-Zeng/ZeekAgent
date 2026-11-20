@@ -57,6 +57,7 @@ from zeekagent.modules.execution.api.skills import SkillService
 from zeekagent.modules.execution.api.workflow_conversion import WorkflowConversionService
 from zeekagent.modules.execution.api.workspace_files import WorkspaceFileService
 from zeekagent.modules.hyperagent.api.directory import HyperAgent
+from zeekagent.modules.hyperagent.api.targets import WorkspaceTargetSelection
 from zeekagent.modules.memory.api.memories import MemoryService
 from zeekagent.modules.memory.api.memory_extraction import MemoryExtractionService
 from zeekagent.modules.memory.api.semantic_memory import SemanticMemoryIndex
@@ -150,6 +151,7 @@ from zeekagent.modules.storage.api.event_log import EventLog
 from zeekagent.modules.storage.api.hyperagent import (
     ObjectiveJournal,
     PlanningJournal,
+    TargetJournal,
     WorkspaceDirectory,
 )
 from zeekagent.modules.storage.api.jobs import JobService
@@ -204,15 +206,18 @@ def create_app(
             )
             await app.state.providers.recover()
             app.state.jobs = JobService(connections.business)
+            targets = TargetJournal(connections.business, WorkspaceTargetSelection())
             planning = PlanningJournal(
                 connections.business,
                 app.state.jobs,
                 UserCoordinatorModels(ModelResolver(connections.business, settings)).load,
+                targets,
             )
             app.state.hyperagent = HyperAgent(
                 WorkspaceDirectory(connections.business),
                 ObjectiveJournal(connections.business, planning if start_executor else None),
                 planning,
+                targets,
             )
             assert connections.saver is not None
             app.state.lifecycle = ResourceLifecycle(

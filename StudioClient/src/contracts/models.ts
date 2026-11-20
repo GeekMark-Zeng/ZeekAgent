@@ -19,6 +19,10 @@ export interface Schemas {
   HyperObjectiveEvent: import("./models/HyperObjectiveEvent").HyperObjectiveEvent;
   HyperInputEventPayload: import("./models/HyperInputEventPayload").HyperInputEventPayload;
   HyperInputEvent: import("./models/HyperInputEvent").HyperInputEvent;
+  HyperTargetAnswer: import("./models/HyperTargetAnswer").HyperTargetAnswer;
+  HyperTargetLookup: import("./models/HyperTargetLookup").HyperTargetLookup;
+  HyperTargetPage: import("./models/HyperTargetPage").HyperTargetPage;
+  HyperTargetResolution: import("./models/HyperTargetResolution").HyperTargetResolution;
   HyperWorkspaceSummary: import("./models/HyperWorkspaceSummary").HyperWorkspaceSummary;
   HyperWorkspacePage: import("./models/HyperWorkspacePage").HyperWorkspacePage;
   HyperAgentSummary: import("./models/HyperAgentSummary").HyperAgentSummary;

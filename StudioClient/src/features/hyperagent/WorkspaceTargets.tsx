@@ -1,0 +1,134 @@
+import { Localized } from "../../i18n";
+import {
+  records,
+  text,
+  number,
+  record,
+  type RecordValue,
+} from "../../state/records";
+import { Button, Glyph } from "../../ui";
+
+export type WorkspaceReply = {
+  id: string;
+  version: number;
+  outcome: string;
+  action: "answer" | "lookup";
+};
+
+export function workspaceReply(
+  row: RecordValue,
+  action: WorkspaceReply["action"],
+): WorkspaceReply {
+  return {
+    id: text(row.id),
+    version: number(row.version),
+    outcome: text(row.outcome),
+    action,
+  };
+}
+
+export function isOfferedAnswer(value: string, row: RecordValue): boolean {
+  const answer = value.trim().toLocaleLowerCase();
+  if (!answer || row.state !== "needs_choice") return false;
+  const choices = records(row.candidates);
+  if (
+    choices.length === 2 &&
+    ["former", "latter", "\u524d\u8005", "\u540e\u8005"].includes(answer)
+  )
+    return true;
+  return choices.some((candidate, index) =>
+    [
+      String(index + 1),
+      text(candidate.id),
+      text(candidate.name),
+      text(candidate.root_path),
+    ].some((alias) => alias.toLocaleLowerCase() === answer),
+  );
+}
+
+export function WorkspaceTargets({
+  rows,
+  enabled,
+  choose,
+}: {
+  rows: RecordValue[];
+  enabled: boolean;
+  choose: (value: WorkspaceReply) => void;
+}) {
+  return (
+    <Localized>
+      <div className="hyper-targets">
+        {rows.map((row) => {
+          const registered = row.state === "registered";
+          const choices = records(row.candidates);
+          return (
+            <section className="hyper-target" key={text(row.id)}>
+              <header>
+                <Glyph name={registered ? "check" : "folder"} size={15} />
+                <strong>
+                  {registered
+                    ? "Work item registered"
+                    : "Which workspace should handle this?"}
+                </strong>
+              </header>
+              <p data-no-i18n>{text(row.outcome)}</p>
+              {registered ? (
+                <>
+                  <span className="hyper-target-path" data-no-i18n>
+                    {text(record(row.workspace).root_path)}
+                  </span>
+                  {!!row.answer_text && (
+                    <small>
+                      <span>Your answer</span> ·{" "}
+                      <span data-no-i18n>{text(row.answer_text)}</span>
+                    </small>
+                  )}
+                </>
+              ) : (
+                <>
+                  {choices.length > 0 && (
+                    <ol>
+                      {choices.map((candidate) => (
+                        <li key={text(candidate.id)}>
+                          <span data-no-i18n>{text(candidate.name)}</span>
+                          <span className="hyper-target-path" data-no-i18n>
+                            {text(candidate.root_path)}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  {choices.length === 0 && (
+                    <small>
+                      Enter a more specific name or a full workspace path.
+                    </small>
+                  )}
+                  {enabled && (
+                    <div className="hyper-target-actions">
+                      {choices.length > 0 && (
+                        <Button
+                          icon="chat"
+                          iconOnly={false}
+                          onClick={() => choose(workspaceReply(row, "answer"))}
+                        >
+                          Reply to this question
+                        </Button>
+                      )}
+                      <Button
+                        icon="search"
+                        iconOnly={false}
+                        onClick={() => choose(workspaceReply(row, "lookup"))}
+                      >
+                        Look up workspace
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </Localized>
+  );
+}

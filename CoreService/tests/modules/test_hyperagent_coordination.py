@@ -139,3 +139,13 @@ def test_frozen_candidate_answer_cannot_select_a_new_or_changed_workspace():
     assert stale.value.status_code == 409
     with pytest.raises(ServiceError):
         answer_workspace_choice("Payments main", choice.candidates, (b,))
+
+
+def test_an_ordinal_addresses_the_displayed_position_even_if_another_workspace_has_that_name():
+    from zeekagent.modules.hyperagent.api.targets import WorkspaceCandidate, answer_workspace_choice
+
+    numeric = WorkspaceCandidate("w-a", 1, "2", "/work/2")
+    other = WorkspaceCandidate("w-b", 1, "Ledger", "/work/Ledger")
+    offered = (numeric, other)
+    assert answer_workspace_choice("2", offered, offered) == other
+    assert answer_workspace_choice(numeric.root_path, offered, offered) == numeric

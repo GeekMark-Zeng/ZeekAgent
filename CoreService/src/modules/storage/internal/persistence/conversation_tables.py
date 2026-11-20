@@ -44,6 +44,17 @@ Index(
     unique=True,
     sqlite_where=workspaces.c.deleted_at.is_(None),
 )
+live_workspace_name_index = Index(
+    "ix_zeek_workspaces_live_name",
+    workspaces.c.display_name.collate("NOCASE"),
+    workspaces.c.id,
+    sqlite_where=workspaces.c.archived_at.is_(None) & workspaces.c.deleted_at.is_(None),
+)
+live_workspace_path_index = Index(
+    "ix_zeek_workspaces_live_path",
+    workspaces.c.canonical_root.collate("NOCASE"),
+    sqlite_where=workspaces.c.archived_at.is_(None) & workspaces.c.deleted_at.is_(None),
+)
 
 sessions = Table(
     "zeek_sessions",

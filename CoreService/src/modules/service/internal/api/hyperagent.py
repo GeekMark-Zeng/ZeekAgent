@@ -15,6 +15,12 @@ from zeekagent.domain.hyper_objectives import (
     HyperObjectivePage,
     HyperState,
 )
+from zeekagent.domain.hyper_targets import (
+    HyperTargetAnswer,
+    HyperTargetLookup,
+    HyperTargetPage,
+    HyperTargetResolution,
+)
 from zeekagent.domain.hyperagent import HyperAgentPage, HyperWorkspacePage
 from zeekagent.modules.hyperagent.api.directory import HyperAgent
 from zeekagent.modules.service.internal.api.dependencies import (
@@ -115,6 +121,60 @@ async def submit_input(
     objective_id: str, body: HyperInputSubmit, coordinator: Coordinator, key: IdempotencyKey
 ) -> JSONResponse:
     return mutation_response(await coordinator.objectives.submit(objective_id, body, key))
+
+
+@router.post(
+    "/objectives/{objective_id}/target-resolutions",
+    operation_id="resolveHyperTarget",
+    summary="Look up a workspace for a planned outcome",
+    response_model=HyperTargetResolution,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def resolve_target(
+    objective_id: str,
+    body: HyperTargetLookup,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await coordinator.targets.change(objective_id, body.resolution_id, body, key, version)
+    )
+
+
+@router.get(
+    "/objectives/{objective_id}/target-resolutions",
+    operation_id="listHyperTargetResolutions",
+    summary="Browse workspace choices and registered work",
+)
+async def list_targets(
+    objective_id: str,
+    coordinator: Coordinator,
+    input_revision: Annotated[int | None, Query(ge=1)] = None,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+) -> HyperTargetPage:
+    return await coordinator.targets.page(objective_id, input_revision, limit, cursor)
+
+
+@router.post(
+    "/objectives/{objective_id}/target-resolutions/{resolution_id}/answer",
+    operation_id="answerHyperTargetResolution",
+    summary="Record the user's answer to a frozen workspace choice",
+    response_model=HyperTargetResolution,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def answer_target(
+    objective_id: str,
+    resolution_id: str,
+    body: HyperTargetAnswer,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await coordinator.targets.change(objective_id, resolution_id, body, key, version)
+    )
 
 
 @router.post(

@@ -11,6 +11,9 @@ export interface Operations {
   pauseHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
   resumeHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
   stopHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
+  listHyperTargetResolutions: { path: { "objective_id": string }; query: { "input_revision"?: (number | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperTargetPage"] };
+  resolveHyperTarget: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperTargetLookup"]; response: Schemas["HyperTargetResolution"] };
+  answerHyperTargetResolution: { path: { "objective_id": string; "resolution_id": string }; query: {  }; body: Schemas["HyperTargetAnswer"]; response: Schemas["HyperTargetResolution"] };
   listHyperWorkspaces: { path: {  }; query: { "query"?: string; "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperWorkspacePage"] };
   listHyperAgents: { path: {  }; query: { "workspace_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperAgentPage"] };
   getWorkspaceAvailability: { path: { "workspace_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["WorkspaceAvailability"] };

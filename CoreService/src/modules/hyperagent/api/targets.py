@@ -1,10 +1,13 @@
 """Resolve host-observed workspace identities without inspecting project contents."""
 
 import os
+import re
 from dataclasses import dataclass
 from typing import Literal
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_targets import TargetBasis
+from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,18 +73,67 @@ def answer_workspace_choice(
 ) -> WorkspaceCandidate | None:
     """The answer applies to this frozen choice, not a fresh directory search."""
     answer = answer_text.strip()
-    match = resolve_workspace(answer, offered).selected
-    if match is None and answer:
-        named = tuple(c for c in offered if c.name.casefold() == answer.casefold())
-        if len(named) == 1:
-            match = named[0]
-        elif answer.isascii() and answer.isdecimal() and len(answer) <= len(str(len(offered))):
-            ordinal = int(answer)
-            if 1 <= ordinal <= len(offered):
-                match = offered[ordinal - 1]
+    match: WorkspaceCandidate | None
+    if answer.isascii() and answer.isdecimal():
+        if len(answer) > len(str(len(offered))):
+            return None
+        ordinal = int(answer)
+        if not 1 <= ordinal <= len(offered):
+            return None
+        match = offered[ordinal - 1]
+    else:
+        match = resolve_workspace(answer, offered).selected
+        if match is None and answer:
+            named = tuple(c for c in offered if c.name.casefold() == answer.casefold())
+            if len(named) == 1:
+                match = named[0]
     if match is None:
         return None
     live = next((c for c in current if c.id == match.id), None)
     if live is None or live != match:
         raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The workspace choice changed.", 409)
     return live
+
+
+class WorkspaceTargetSelection:
+    """Model-suggested references are hints. Only host identities can register work."""
+
+    def mentioned(self, reference: str, message: str, *, identity: bool) -> bool:
+        if os.path.isabs(reference):
+            reference, message = os.path.normcase(reference), os.path.normcase(message)
+        if not identity:
+            return reference.casefold() in message.casefold()
+        # A path or identity prefix inside a longer token does not name that workspace.
+        boundary = r"[\w./\\:\-]"
+        return (
+            re.search(
+                rf"(?<!{boundary}){re.escape(reference)}(?=$|[.,](?:\s|$)|(?!{boundary}))",
+                message,
+            )
+            is not None
+        )
+
+    @staticmethod
+    def candidates(offered: list[HyperWorkspaceSummary]) -> tuple[WorkspaceCandidate, ...]:
+        return tuple(WorkspaceCandidate(c.id, c.version, c.name, c.root_path) for c in offered)
+
+    def exact(
+        self, reference: str, offered: list[HyperWorkspaceSummary]
+    ) -> tuple[HyperWorkspaceSummary, TargetBasis] | None:
+        match = resolve_workspace(reference, self.candidates(offered))
+        selected = match.selected
+        if selected and match.reason in ("path", "id", "alias"):
+            return next(row for row in offered if row.id == selected.id), match.reason
+        return None
+
+    def answer(
+        self, text: str, offered: list[HyperWorkspaceSummary]
+    ) -> HyperWorkspaceSummary | None:
+        candidates = self.candidates(offered)
+        answer = text.strip()
+        if len(offered) == 2:
+            answer = {"former": "1", "latter": "2", "\u524d\u8005": "1", "\u540e\u8005": "2"}.get(
+                answer.casefold(), answer
+            )
+        result = answer_workspace_choice(answer, candidates, candidates)
+        return next((row for row in offered if result and row.id == result.id), None)

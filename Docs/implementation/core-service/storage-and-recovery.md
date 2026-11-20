@@ -11,7 +11,7 @@ CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store
 
 业务短查询通过 16 个连接的有界异步池复用 SQLite 连接，等待超过 15 秒返回明确容量错误；连接归还先 rollback，异常游标持有时的最终关闭回滚仍保留。原生 Saver／Store 独立连接、业务与检查点共享写锁、BEGIN 重试及不重放事务正文规则不变。连接池不等于允许多条业务写事务无序并行，容量和验证方法见[并发验收](../../verification/concurrency.md)。
 
-当前格式为 `current-12`。停止服务后，`zeekagent database --data-dir PATH upgrade` 可将框架版本兼容的 `current-11` 升至当前格式。升级在独立副本上建立协调表，校验 SQLite、外键和检查点负载，复核原库与 WAL 的文件身份后才替换。报告中的 `original_directory` 保留原文件。升级保留原事件代次，已是当前格式时返回 `changed=false`。`current-10` 通过离线 `database compact` 转换并压实检查点。两种维护共用替换日志，中断时可通过 `database recover finish` 或 `database recover rollback` 收尾。[服务指南](../../guides/core-service.md)
+当前格式为 `current-13`。停止服务后，`zeekagent database --data-dir PATH upgrade` 可将框架版本兼容的 `current-11` 或 `current-12` 升至当前格式。从 `current-12` 升级保留原有目标、输入与工单，并增加工作区选择记录。升级在独立副本上建立所需的表，校验 SQLite、外键和检查点负载，复核原库与 WAL 的文件身份后才替换。报告中的 `original_directory` 保留原文件。升级保留原事件代次，已是当前格式时返回 `changed=false`。`current-10` 通过离线 `database compact` 转换并压实检查点。两种维护共用替换日志，中断时可通过 `database recover finish` 或 `database recover rollback` 收尾。[服务指南](../../guides/core-service.md)
 
 开发库初始化、删除凭据及恢复备份是不同维护操作。历史用户授权只属于当次操作，不能从旧文档推导当前仍允许清理数据。项目文件、外部服务与系统凭据状态不能由数据库快照自动回滚。
 

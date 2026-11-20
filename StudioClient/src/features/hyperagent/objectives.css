@@ -179,6 +179,65 @@
   display: block;
   color: var(--muted);
 }
+.hyper-target {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.hyper-target:last-child {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+.hyper-target header,
+.hyper-target-actions,
+.hyper-reply-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hyper-target header svg,
+.hyper-reply-scope > svg {
+  color: var(--blue);
+  flex-shrink: 0;
+}
+.hyper-target p {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.hyper-target ol {
+  margin: 8px 0;
+  padding-inline-start: 22px;
+}
+.hyper-target li {
+  padding: 3px 0;
+}
+.hyper-target-path,
+.hyper-target small {
+  display: block;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.hyper-target-path {
+  font-family: var(--code-font, monospace);
+  font-size: 0.9em;
+}
+.hyper-target-actions {
+  flex-wrap: wrap;
+}
+.hyper-target-actions button {
+  min-height: 28px;
+}
+.hyper-reply-scope {
+  font-size: 0.9em;
+  border-bottom: 1px solid var(--line);
+  padding: 3px 0 6px;
+}
+.hyper-reply-scope strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .hyper-inspector {
   overflow: auto;
   padding: 18px clamp(14px, 2vw, 26px);
