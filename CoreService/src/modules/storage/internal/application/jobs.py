@@ -100,7 +100,7 @@ async def job_event(transaction: Transaction, job: Job) -> None:
             },
         )
     )
-    if job.status == "queued":
+    if job.status in {"queued", "cancelling"}:
         transaction.may_unblock_jobs = True
 
 
@@ -114,6 +114,24 @@ class JobService:
         if value is None:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Job not found.", 404)
         return Job.model_validate(value)
+
+    async def cancelling_ids(self, active: set[str]) -> set[str]:
+        if not active:
+            return set()
+        async with self.database.engine.connect() as connection:
+            return set(
+                await connection.scalars(
+                    select(jobs.c.id).where(jobs.c.id.in_(active), jobs.c.status == "cancelling")
+                )
+            )
+
+    async def lease_status(self, lease: JobLease) -> JobStatus | None:
+        async with self.database.engine.connect() as connection:
+            return await connection.scalar(
+                select(jobs.c.status).where(
+                    jobs.c.id == lease.job.id, jobs.c.worker_token == lease.token
+                )
+            )
 
     async def request_cancel(self, transaction: Transaction, job_id: str) -> Job:
         row = await job_row(transaction, job_id)

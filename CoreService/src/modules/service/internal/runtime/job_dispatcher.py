@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Literal
@@ -80,38 +81,40 @@ class JobDispatcher:
         self.wake.set()
 
     async def _execute(self, lease: JobLease) -> None:
-        if lease.job.kind == "session_delete":
-            await self._execute_guarded(lease)
-        else:
-            async with self.jobs.database.maintenance.use():
-                await self._execute_guarded(lease)
+        async with AsyncExitStack() as lifetime:
+            await self._execute_guarded(lease, lifetime)
 
-    async def _execute_guarded(self, lease: JobLease) -> None:
+    async def _execute_guarded(self, lease: JobLease, lifetime: AsyncExitStack) -> None:
         handler = self.handlers[lease.job.kind]
         try:
+            if lease.job.kind != "session_delete":
+                await lifetime.enter_async_context(self.jobs.database.maintenance.use())
+            status = await self.jobs.lease_status(lease)
+            if status == "cancelling":
+                raise asyncio.CancelledError
+            if status != "running":
+                return
             with tracing_context(enabled=False):
                 result = await handler.run(lease)
             await self.jobs.finish(lease, "succeeded", result=result, publish=handler.publish)
         except JobSuspended:
             return
         except asyncio.CancelledError:
-            current = await self.jobs.get(lease.job.id)
-            if current.status in {"cancelled", "recovery_required", "failed", "succeeded"}:
+            status = await self.jobs.lease_status(lease)
+            if status not in {"running", "cancelling"}:
                 return
             await self.jobs.finish(
                 lease,
                 "cancelled"
-                if current.status == "cancelling"
+                if status == "cancelling"
                 else "queued"
                 if lease.recovery_policy == "restart"
                 else "recovery_required",
                 diagnostics=[
                     Diagnostic(
-                        code="job_cancelled"
-                        if current.status == "cancelling"
-                        else "job_interrupted",
+                        code="job_cancelled" if status == "cancelling" else "job_interrupted",
                         message="The user stopped this job."
-                        if current.status == "cancelling"
+                        if status == "cancelling"
                         else "The service stopped during the job.",
                         severity="warning",
                     )
@@ -143,14 +146,14 @@ class JobDispatcher:
                     details=error.details if isinstance(error, ServiceError) else {},
                 )
             )
-            status: Literal["recovery_required", "failed"] = (
+            failure_status: Literal["recovery_required", "failed"] = (
                 "recovery_required"
                 if isinstance(error, ServiceError)
                 and error.code == ErrorCode.OPERATION_RESULT_UNKNOWN
                 else "failed"
             )
             if (
-                status == "failed"
+                failure_status == "failed"
                 and lease.job.attempts < handler.max_attempts
                 and not (isinstance(error, ServiceError) and error.status_code < 500)
             ):
@@ -163,7 +166,7 @@ class JobDispatcher:
                         message="The background task reached its configured failure limit.",
                         details={"attempts": lease.job.attempts, "cause": diagnostic.code},
                     )
-                await self.jobs.finish(lease, status, diagnostics=[diagnostic])
+                await self.jobs.finish(lease, failure_status, diagnostics=[diagnostic])
 
     async def _expire_queued(self) -> None:
         # A busy worker pool must not leave an interactive probe pending past its deadline.
@@ -186,9 +189,6 @@ class JobDispatcher:
             self.wake.clear()
             try:
                 for job_id, task in list(self.workers.items()):
-                    if not task.done() and not task.cancelling():
-                        if (await self.jobs.get(job_id)).status == "cancelling":
-                            task.cancel()
                     if task.done():
                         self.workers.pop(job_id)
                         self.worker_kinds.pop(job_id, None)
@@ -196,6 +196,9 @@ class JobDispatcher:
                             logger.error(
                                 "A job worker requires reconciliation.", extra={"job_id": job_id}
                             )
+                active = {job_id for job_id, task in self.workers.items() if not task.cancelling()}
+                for job_id in await self.jobs.cancelling_ids(active):
+                    self.workers[job_id].cancel()
                 while not self.stopping:
                     cleanup_active = "session_delete" in self.worker_kinds.values()
                     foreground = sum(

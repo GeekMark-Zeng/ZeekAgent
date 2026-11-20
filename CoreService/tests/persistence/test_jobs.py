@@ -191,8 +191,12 @@ async def test_cancelled_worker_does_not_publish_a_late_success(jobs):
 
     job_id = await enqueue(jobs)
     lease = await jobs.claim_next({"model_discovery"})
+    notification = jobs.database.job_queue_changed
+    notification.clear()
     async with jobs.database.transaction() as transaction:
         pending = await jobs.request_cancel(transaction, job_id)
+        assert not notification.is_set()
+    assert notification.is_set()
     assert pending.status == "cancelling"
     assert_design_schema("Job", pending.model_dump(mode="json"))
     publish = AsyncMock()
@@ -216,6 +220,59 @@ async def test_restart_finishes_requested_cancellation_without_restarting_the_jo
     assert await jobs.claim_next({"model_discovery"}) is None
     with pytest.raises(ServiceError):
         await jobs.finish(lease, "succeeded", result=ModelDiscoveryJobResult(provider_id="example"))
+
+
+async def test_cancelled_job_waiting_for_maintenance_settles_before_maintenance_ends(jobs):
+    executed = []
+
+    async def discover(lease):
+        executed.append(lease.job.id)
+        return ModelDiscoveryJobResult(provider_id="example")
+
+    identifier = await enqueue(jobs)
+    dispatcher = JobDispatcher(jobs, {"model_discovery": JobHandler(discover)}, max_workers=1)
+    try:
+        async with jobs.database.maintenance.reclaim():
+            await dispatcher.start()
+            await wait_job(jobs, identifier, "running")
+            async with jobs.database.transaction() as transaction:
+                cancelling = await jobs.request_cancel(transaction, identifier)
+            assert cancelling.status == "cancelling"
+            cancelled = await wait_job(jobs, identifier, "cancelled")
+            assert cancelled.result is None and not executed
+        next_id = await enqueue(jobs, "next")
+        assert (await wait_job(jobs, next_id, "succeeded")).attempts == 1
+        assert executed == [next_id]
+    finally:
+        await dispatcher.stop()
+
+
+async def test_cancel_committed_between_claim_and_start_skips_the_handler(jobs, monkeypatch):
+    called = False
+
+    async def discover(lease):
+        nonlocal called
+        called = True
+        return ModelDiscoveryJobResult(provider_id="example")
+
+    claim = jobs.claim_next
+
+    async def cancel_at_claim(*args, **kwargs):
+        lease = await claim(*args, **kwargs)
+        if lease is not None:
+            async with jobs.database.transaction() as transaction:
+                await jobs.request_cancel(transaction, lease.job.id)
+        return lease
+
+    monkeypatch.setattr(jobs, "claim_next", cancel_at_claim)
+    identifier = await enqueue(jobs)
+    dispatcher = JobDispatcher(jobs, {"model_discovery": JobHandler(discover)})
+    await dispatcher.start()
+    try:
+        assert (await wait_job(jobs, identifier, "cancelled")).result is None
+        assert not called
+    finally:
+        await dispatcher.stop()
 
 
 async def test_dispatcher_publishes_handler_result_and_leaves_unregistered_kinds_queued(jobs):
