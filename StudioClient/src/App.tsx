@@ -19,6 +19,7 @@ import {
   type SettingsCategory,
 } from "./features/settings/settings-navigation";
 import { ActivityPage } from "./features/activity/ActivityPage";
+import { HyperAgentDirectory } from "./features/hyperagent/HyperAgentDirectory";
 import { ActionDialog } from "./features/shared/ActionDialog";
 import { ConnectionDialog } from "./features/shared/ConnectionDialog";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
@@ -46,6 +47,7 @@ const resourceNav: [Page, IconName, string][] = [
 ];
 const rail: [Page, IconName, string][] = [
   ["sessions", "sessions", "Sessions"],
+  ["hyperagent", "tower", "HyperAgent"],
   ["workflows", "tree", "Workflows"],
   ["agents", "book", "Library"],
   ["activity", "activity", "Activity"],
@@ -70,6 +72,7 @@ export default function App() {
     setPreference: setTheme,
   } = useTheme();
   const settingsActive = page === "settings";
+  const coordinationActive = page === "hyperagent";
   const explorer = useResponsiveExplorer({ fixedOpen: settingsActive });
   const [settingsCategory, setSettingsCategory] =
     useState<SettingsCategory>("General");
@@ -82,13 +85,20 @@ export default function App() {
     draftKey,
     explorer.closeOverlay,
   ]);
-  const workspaces = useWorkspaceChoices(workspaceId);
-  const recentWorkspaceId = useRecentWorkspace(workspaces.rows);
+  const workspaces = useWorkspaceChoices(workspaceId, !coordinationActive);
+  const recentWorkspaceId = useRecentWorkspace(
+    workspaces.rows,
+    !coordinationActive,
+  );
   useEffect(() => {
-    if (workspaceId && resourceUnavailable(workspaces.selectedError))
+    if (
+      !coordinationActive &&
+      workspaceId &&
+      resourceUnavailable(workspaces.selectedError)
+    )
       selectWorkspace("");
-  }, [workspaceId, workspaces.selectedError]);
-  const session = useCurrentSession();
+  }, [coordinationActive, workspaceId, workspaces.selectedError]);
+  const session = useCurrentSession(page === "sessions");
   const libraryActive = resourceNav.some(([key]) => key === page);
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
@@ -130,7 +140,7 @@ export default function App() {
   );
   const explorerClass = settingsActive
     ? "settings-active"
-    : explorer.compact || !explorer.visible
+    : coordinationActive || explorer.compact || !explorer.visible
       ? "explorer-hidden"
       : "";
   return (
@@ -148,7 +158,7 @@ export default function App() {
             >
               <Glyph name="logo" size={32} />
             </button>
-            {!settingsActive && (
+            {!settingsActive && !coordinationActive && (
               <IconButton
                 icon="sidebar"
                 label="Toggle session explorer"
@@ -219,85 +229,96 @@ export default function App() {
           </div>
         </nav>
         <div className="workspace-frame">
-          {!settingsActive && explorer.overlay && (
+          {!settingsActive && !coordinationActive && explorer.overlay && (
             <button
               className="explorer-backdrop"
               aria-label="Close session explorer"
               onClick={explorer.closeOverlay}
             />
           )}
-          <ResizableExplorer
-            visible={explorer.visible}
-            overlay={explorer.overlay}
-            sizing={explorer.sizing}
-          >
-            {settingsActive ? (
-              <SettingsNavigation
-                target={settingsTarget}
-                onTargetChange={setSettingsTarget}
-                preferredWorkspace={workspaceId || recentWorkspaceId}
-                scopeLocked={settingsDirty}
-                category={settingsCategory}
-                onSelect={setSettingsCategory}
-                query={settingsQuery}
-                onQueryChange={setSettingsQuery}
-              />
-            ) : (
-              <>
-                <div className="explorer-heading">
-                  <span data-no-i18n>ZeekAgent</span>
-                  <IconButton
-                    icon="search"
-                    label="Search sessions"
-                    onClick={() => openAction({ operation: "searchMessages" })}
-                  />
-                </div>
-                <LoadMore operation="listWorkspaces" data={workspaces.data} />
-                <Button
-                  icon="newSession"
-                  iconOnly={false}
-                  className="new-session"
-                  onClick={() => startSessionDraft(recentWorkspaceId)}
-                  disabled={
-                    client.connected &&
-                    !workspaces.loaded &&
-                    !workspaces.error &&
-                    !workspaces.rows.length
-                  }
-                >
-                  New session
-                </Button>
-                {libraryActive ? (
-                  <>
-                    <div className="explorer-label">YOUR TOOLKIT</div>
-                    {resourceNav.map(([key, icon, label]) => (
-                      <button
-                        key={key}
-                        className={`explorer-nav ${page === key ? "selected" : ""}`}
-                        onClick={() => navigate(key)}
-                      >
-                        <Glyph name={icon} />
-                        {label}
-                      </button>
-                    ))}
-                    <div className="explorer-note">
-                      <Glyph name="shield" />
-                      Project definitions override user and built-in sources.
-                      Permissions still apply.
-                    </div>
-                  </>
-                ) : (
-                  <SessionNavigation workspaces={workspaces.rows} />
-                )}
-              </>
-            )}
-          </ResizableExplorer>
+          {!coordinationActive && (
+            <ResizableExplorer
+              visible={explorer.visible}
+              overlay={explorer.overlay}
+              sizing={explorer.sizing}
+            >
+              {settingsActive ? (
+                <SettingsNavigation
+                  target={settingsTarget}
+                  onTargetChange={setSettingsTarget}
+                  preferredWorkspace={workspaceId || recentWorkspaceId}
+                  scopeLocked={settingsDirty}
+                  category={settingsCategory}
+                  onSelect={setSettingsCategory}
+                  query={settingsQuery}
+                  onQueryChange={setSettingsQuery}
+                />
+              ) : (
+                <>
+                  <div className="explorer-heading">
+                    <span data-no-i18n>ZeekAgent</span>
+                    <IconButton
+                      icon="search"
+                      label="Search sessions"
+                      onClick={() =>
+                        openAction({ operation: "searchMessages" })
+                      }
+                    />
+                  </div>
+                  <LoadMore operation="listWorkspaces" data={workspaces.data} />
+                  <Button
+                    icon="newSession"
+                    iconOnly={false}
+                    className="new-session"
+                    onClick={() => startSessionDraft(recentWorkspaceId)}
+                    disabled={
+                      client.connected &&
+                      !workspaces.loaded &&
+                      !workspaces.error &&
+                      !workspaces.rows.length
+                    }
+                  >
+                    New session
+                  </Button>
+                  {libraryActive ? (
+                    <>
+                      <div className="explorer-label">YOUR TOOLKIT</div>
+                      {resourceNav.map(([key, icon, label]) => (
+                        <button
+                          key={key}
+                          className={`explorer-nav ${page === key ? "selected" : ""}`}
+                          onClick={() => navigate(key)}
+                        >
+                          <Glyph name={icon} />
+                          {label}
+                        </button>
+                      ))}
+                      <div className="explorer-note">
+                        <Glyph name="shield" />
+                        Project definitions override user and built-in sources.
+                        Permissions still apply.
+                      </div>
+                    </>
+                  ) : (
+                    <SessionNavigation workspaces={workspaces.rows} />
+                  )}
+                </>
+              )}
+            </ResizableExplorer>
+          )}
           <main className="main-shell">
             <div className="page-content">
               {page !== "sessions" && (
                 <div className="page-breadcrumb">
                   {page === "settings" ? (
                     <SettingsScopeHeading target={settingsTarget} />
+                  ) : coordinationActive ? (
+                    <div className="breadcrumb hyper-breadcrumb">
+                      <Glyph name="tower" />
+                      <strong>HyperAgent</strong>
+                      <Glyph name="chevron" size={12} />
+                      <span>Workspace agents</span>
+                    </div>
                   ) : (
                     heading
                   )}
@@ -309,6 +330,8 @@ export default function App() {
                 >
                   {page === "sessions" ? (
                     <ConversationPage heading={heading} draftKey={draftKey} />
+                  ) : page === "hyperagent" ? (
+                    <HyperAgentDirectory />
                   ) : page === "settings" ? (
                     <SettingsPage
                       target={settingsTarget}

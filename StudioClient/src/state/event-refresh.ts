@@ -7,6 +7,7 @@ const operations: Record<string, OperationId[]> = {
     "getRun",
     "getSession",
     "listSessions",
+    "listHyperAgents",
     "listTurns",
     "listTurnRuns",
   ],
@@ -14,12 +15,14 @@ const operations: Record<string, OperationId[]> = {
     "getRun",
     "getSession",
     "listSessions",
+    "listHyperAgents",
     "getSessionContextWindow",
   ],
   "run.finished": [
     "getRun",
     "getSession",
     "listSessions",
+    "listHyperAgents",
     "listTurnRuns",
     "listRunOperations",
     "listRunArtifacts",
@@ -99,9 +102,20 @@ export class EventRefresh {
     const selected = operations[event.type];
     if (selected) {
       for (const operation of selected) {
-        const key = `${operation}:${event.run_id || ""}:${event.session_id || ""}`;
-        this.pending.set(key, { operation, scope: event });
+        // Neither inventory accepts run_id or session_id. One refresh covers all visible filters.
+        if (operation === "listSessions" || operation === "listHyperAgents") {
+          this.pending.set(operation, { operation });
+        } else {
+          const key = `${operation}:${event.run_id || ""}:${event.session_id || ""}`;
+          this.pending.set(key, { operation, scope: event });
+        }
       }
+      if (
+        event.type === "job.status" &&
+        event.session_id &&
+        event.payload.status === "succeeded"
+      )
+        this.pending.set("listHyperAgents", { operation: "listHyperAgents" });
     } else this.pending.set("all", {});
     // Use a fixed window, not a trailing debounce that can starve under tool bursts.
     if (this.pending.size && !this.timer)

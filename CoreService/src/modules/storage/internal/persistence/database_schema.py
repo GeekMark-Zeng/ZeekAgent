@@ -139,6 +139,8 @@ async def initialize_schema(engine: AsyncEngine) -> None:
                 artifact_tables.snapshot_lookup_index,
                 job_tables.queued_jobs_index,
                 continuation_tables.queued_continuations_index,
+                conversation_tables.live_workspace_sessions_index,
+                run_tables.queued_session_runs_index,
             ):
                 await connection.execute(CreateIndex(index, if_not_exists=True))
             return

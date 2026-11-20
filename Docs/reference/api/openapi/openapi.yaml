@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.104
+  version: 1.0.0-rc.105
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -14,6 +14,8 @@ servers:
     port:
       default: '8765'
 tags:
+- name: HyperAgent
+  description: Global local-user coordination, separate from project execution.
 - name: Service
   description: Service resources.
 - name: Workspaces
@@ -64,6 +66,10 @@ tags:
   description: Jobs resources.
 security: []
 paths:
+  /api/v1/hyperagent/workspaces:
+    $ref: ./paths/hyperagent.yaml#/~1api~1v1~1hyperagent~1workspaces
+  /api/v1/hyperagent/agents:
+    $ref: ./paths/hyperagent.yaml#/~1api~1v1~1hyperagent~1agents
   /api/v1/workspaces/{workspace_id}/availability:
     $ref: ./paths/workspace-locations.yaml#/~1api~1v1~1workspaces~1{workspace_id}~1availability
   /api/v1/workspaces/{workspace_id}/reassociate:
@@ -332,6 +338,14 @@ paths:
     $ref: ./paths/provider-migration.yaml#/~1api~1v1~1providers~1{provider_id}~1scope
 components:
   schemas:
+    HyperWorkspaceSummary:
+      $ref: ./schemas/hyperagent.yaml#/HyperWorkspaceSummary
+    HyperWorkspacePage:
+      $ref: ./schemas/hyperagent.yaml#/HyperWorkspacePage
+    HyperAgentSummary:
+      $ref: ./schemas/hyperagent.yaml#/HyperAgentSummary
+    HyperAgentPage:
+      $ref: ./schemas/hyperagent.yaml#/HyperAgentPage
     Id:
       $ref: ./schemas/common.yaml#/Id
     Cursor:

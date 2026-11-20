@@ -1,0 +1,134 @@
+.hyper-directory {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.85fr) minmax(270px, 1.4fr);
+  height: 100%;
+  min-height: 0;
+  color: var(--text);
+}
+.hyper-directory > section {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.hyper-workspace-path {
+  direction: rtl;
+  text-align: left;
+}
+.hyper-breadcrumb {
+  color: var(--muted);
+  gap: 8px;
+}
+.hyper-breadcrumb strong {
+  color: var(--text);
+}
+.page-breadcrumb .hyper-breadcrumb > span:first-of-type {
+  display: inline;
+}
+.hyper-directory > section + section {
+  border-inline-start: 1px solid var(--line);
+}
+.hyper-section-heading {
+  min-height: 38px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border-block-end: 1px solid var(--line);
+}
+.hyper-section-heading h2 {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+.hyper-section-heading svg,
+.hyper-directory-row > svg {
+  color: var(--muted);
+  flex: none;
+}
+.hyper-directory-list {
+  overflow: auto;
+  min-height: 0;
+  padding: 4px 0;
+}
+.hyper-search {
+  display: flex;
+  gap: 6px;
+  padding: 12px 14px 8px;
+}
+.hyper-search input {
+  flex: 1;
+  width: 0;
+}
+.hyper-directory-row {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  text-align: start;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+.hyper-directory-row:hover {
+  background: var(--hover);
+}
+.hyper-directory-row[aria-pressed="true"] {
+  background: var(--blue-soft);
+  box-shadow: inset 2px 0 var(--blue);
+}
+.hyper-directory-row:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.hyper-row-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.hyper-row-copy strong,
+.hyper-row-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hyper-row-copy small,
+.hyper-empty,
+.hyper-agent-status,
+.hyper-pager {
+  color: var(--muted);
+}
+.hyper-empty {
+  padding: 12px 16px;
+  margin: 0;
+}
+.hyper-agent-status,
+.hyper-pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9em;
+}
+.hyper-pager {
+  justify-content: flex-end;
+  padding: 8px 14px;
+}
+.hyper-running {
+  color: var(--blue);
+  animation: session-running-spin 850ms linear infinite;
+}
+@media (max-width: 650px) {
+  .hyper-directory {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(130px, 40%) minmax(0, 1fr);
+  }
+  .hyper-directory > section + section {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+  }
+}

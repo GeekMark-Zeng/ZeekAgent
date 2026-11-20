@@ -1,6 +1,7 @@
 import { Localized } from "./i18n";
 import { BrandMark } from "./brand/BrandMark";
 import {
+  AirTrafficControl,
   Archive,
   ArrowUUpLeft,
   Pulse,
@@ -105,6 +106,7 @@ const NewSessionIcon = forwardRef<SVGSVGElement, IconProps>(
 );
 
 export const icons = {
+  tower: AirTrafficControl,
   archive: Archive,
   unarchive: ArrowUUpLeft,
   activity: Pulse,

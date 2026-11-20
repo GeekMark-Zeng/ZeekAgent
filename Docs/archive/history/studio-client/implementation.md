@@ -5,6 +5,10 @@ reviewed: 2026-11-20
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-20 原生 HyperAgent 目录
+
+侧栏增加全局目录入口。工作区筛选与原会话导航分开，状态使用持久化的 Run 及排队顺序。修复了排队任务显示为空闲、多个并发事件重复刷新全局列表、同地址重连后遗留旧页游标的问题。使用构建后的 Electron 和隔离 CoreService，在 1120×740 与 580×680 窗口核对分页以外的目录展示、工作区筛选、排队状态及原会话跳转。分页另外通过了组件与 HTTP 回归。[当前实现与边界](../../../implementation/core-service/hyperagent.md)
+
 ## 2026-11-20 工作区目录探测与重连
 
 两个同时挂载的控件检查同一目录，修复前产生两次宿主请求，修复后共用一次。同一端口重新连接或工作区重新关联到新目录时，旧的“目录缺失”曾覆盖新结果。回归分别验证连接代次、登记修订改变后都能得到新目录的状态。仅显示登记信息的页面不再轮询目录，按名称关联工作区的过程改为逐项查表。[宿主实现](../../../implementation/studio-client/electron-host.md)

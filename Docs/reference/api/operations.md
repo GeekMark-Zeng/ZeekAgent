@@ -5,12 +5,14 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.104; 173 operations, 133 paths, 371 models.
+Generated from OpenAPI 1.0.0-rc.105; 175 operations, 135 paths, 375 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
 | Operation | Method | Path | Group |
 |---|---|---|---|
+| <a id="listhyperworkspaces"></a>listHyperWorkspaces | GET | `/api/v1/hyperagent/workspaces` | HyperAgent |
+| <a id="listhyperagents"></a>listHyperAgents | GET | `/api/v1/hyperagent/agents` | HyperAgent |
 | <a id="getworkspaceavailability"></a>getWorkspaceAvailability | GET | `/api/v1/workspaces/{workspace_id}/availability` | Workspaces |
 | <a id="reassociateworkspace"></a>reassociateWorkspace | POST | `/api/v1/workspaces/{workspace_id}/reassociate` | Workspaces |
 | <a id="gethealth"></a>getHealth | GET | `/api/v1/health` | Service |
@@ -38,6 +40,7 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="previewfork"></a>previewFork | POST | `/api/v1/sessions/{session_id}/fork-previews` | Sessions |
 | <a id="createfork"></a>createFork | POST | `/api/v1/sessions/{session_id}/forks` | Sessions |
 | <a id="listcheckpoints"></a>listCheckpoints | GET | `/api/v1/sessions/{session_id}/checkpoints` | Sessions |
+| <a id="getcheckpointdetails"></a>getCheckpointDetails | GET | `/api/v1/sessions/{session_id}/checkpoints/{checkpoint_id}` | Sessions |
 | <a id="listmessages"></a>listMessages | GET | `/api/v1/sessions/{session_id}/messages` | Messages |
 | <a id="getmessage"></a>getMessage | GET | `/api/v1/messages/{message_id}` | Messages |
 | <a id="searchmessages"></a>searchMessages | GET | `/api/v1/messages/search` | Messages |
@@ -183,4 +186,3 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="streamworkspacefileevents"></a>streamWorkspaceFileEvents | GET | `/api/v1/workspaces/{workspace_id}/file-events` | Changes |
 | <a id="previewproviderscopemigration"></a>previewProviderScopeMigration | POST | `/api/v1/providers/{provider_id}/scope-preview` | Providers |
 | <a id="migrateproviderscope"></a>migrateProviderScope | POST | `/api/v1/providers/{provider_id}/scope` | Providers |
-| <a id="getcheckpointdetails"></a>getCheckpointDetails | GET | `/api/v1/sessions/{session_id}/checkpoints/{checkpoint_id}` | Sessions |

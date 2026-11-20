@@ -1,0 +1,107 @@
+HyperAgentPage:
+  properties:
+    items:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperAgentSummary
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - items
+  title: HyperAgentPage
+HyperAgentSummary:
+  properties:
+    session_id:
+      type: string
+      title: Session Id
+    workspace_id:
+      type: string
+      title: Workspace Id
+    workspace_name:
+      type: string
+      title: Workspace Name
+    session_title:
+      type: string
+      title: Session Title
+    updated_at:
+      type: string
+      format: date-time
+      title: Updated At
+    run_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Run Id
+    run_status:
+      anyOf:
+      - type: string
+        enum:
+        - queued
+        - running
+        - waiting_approval
+        - waiting_input
+        - paused
+        - cancelling
+        - cancelled
+        - failed
+        - succeeded
+        - recovery_required
+      - type: 'null'
+      title: Run Status
+  additionalProperties: false
+  type: object
+  required:
+  - session_id
+  - workspace_id
+  - workspace_name
+  - session_title
+  - updated_at
+  - run_id
+  - run_status
+  title: HyperAgentSummary
+HyperWorkspacePage:
+  properties:
+    items:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperWorkspaceSummary
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - items
+  title: HyperWorkspacePage
+HyperWorkspaceSummary:
+  properties:
+    id:
+      type: string
+      title: Id
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+    name:
+      type: string
+      title: Name
+    root_path:
+      type: string
+      title: Root Path
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - version
+  - name
+  - root_path
+  title: HyperWorkspaceSummary

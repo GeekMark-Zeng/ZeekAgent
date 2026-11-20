@@ -65,6 +65,12 @@ sessions = Table(
     Column("context_epoch", Integer, nullable=False, server_default="0"),
     Column("context_revision", Integer, nullable=False, server_default="0"),
 )
+live_workspace_sessions_index = Index(
+    "ix_zeek_sessions_live_workspace",
+    sessions.c.workspace_id,
+    sessions.c.id,
+    sqlite_where=sessions.c.archived_at.is_(None) & sessions.c.deleted_at.is_(None),
+)
 
 turns = Table(
     "zeek_turns",

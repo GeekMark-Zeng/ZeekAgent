@@ -57,6 +57,12 @@ runs = Table(
     ),
 )
 Index("ix_zeek_runs_queue", runs.c.status, runs.c.created_at)
+queued_session_runs_index = Index(
+    "ix_zeek_runs_queued_session",
+    runs.c.session_id,
+    runs.c.turn_id,
+    sqlite_where=runs.c.status == "queued",
+)
 Index("ix_zeek_runs_turn", runs.c.turn_id, runs.c.created_at)
 
 run_inputs = Table(

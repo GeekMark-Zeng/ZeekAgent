@@ -10,11 +10,11 @@ function timestamp(row: RecordValue) {
   return Number.isFinite(value) ? value : 0;
 }
 
-export function useRecentWorkspace(workspaces: RecordValue[]) {
+export function useRecentWorkspace(workspaces: RecordValue[], enabled = true) {
   const { endpoint, serviceConnection, selectedSessionId, workspaceId } =
     useClient();
-  const session = useCurrentSession();
-  const sessions = useQuery("listSessions", { query: {} });
+  const session = useCurrentSession(enabled);
+  const sessions = useQuery("listSessions", { query: {} }, enabled);
   const current =
     session.row.id === selectedSessionId
       ? session.row
@@ -23,7 +23,7 @@ export function useRecentWorkspace(workspaces: RecordValue[]) {
     session.row.id === selectedSessionId
       ? [...sessions.rows, session.row]
       : sessions.rows;
-  const resolved = useSessionWorkspaces(rows, workspaces);
+  const resolved = useSessionWorkspaces(enabled ? rows : [], enabled ? workspaces : []);
   const active = [...resolved.values()].filter(
     (row) => row.id && !row.archived && !row.deleted_at,
   );

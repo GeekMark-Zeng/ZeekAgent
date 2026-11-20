@@ -6,6 +6,7 @@ import type { RecordValue } from "./records";
 import type { ConnectionInfo, ConnectionMode } from "../bridge/protocol";
 export type Page =
   | "sessions"
+  | "hyperagent"
   | "workflows"
   | "agents"
   | "skills"

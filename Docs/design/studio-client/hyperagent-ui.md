@@ -9,6 +9,8 @@ HyperAgent 是跨工作区的协调者。用户在独立的协调台用自然语
 
 ## Demo 位置与打开方式
 
+正式客户端的侧栏已提供 HyperAgent 入口。目前可浏览全局目录、筛选工作区、分页查看会话，并点击一条会话返回其原工作区。近期提交、尚在排队的任务也会出现在状态列。以下 Demo 中的目标对话、派工和汇报仍是后续阶段的交互设计。[原生实现进度](../../implementation/core-service/hyperagent.md)
+
 | 想看什么 | 位置或打开方式 |
 |---|---|
 | 交互 Demo 源码 | 仓库根目录下的 `Prototypes/hyperagent-coordination/`。[打开 Demo 目录](../../../Prototypes/hyperagent-coordination/) |

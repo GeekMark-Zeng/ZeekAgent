@@ -1,0 +1,332 @@
+/api/v1/hyperagent/workspaces:
+  get:
+    tags:
+    - HyperAgent
+    summary: Browse coordination workspaces
+    description: Read active registered workspace identities. Search only the directory, not project files.
+    operationId: listHyperWorkspaces
+    parameters:
+    - name: query
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 512
+        default: ''
+        title: Query
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        maximum: 200
+        minimum: 1
+        default: 50
+        title: Limit
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+          minLength: 1
+          maxLength: 256
+        - type: 'null'
+        title: Cursor
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/HyperWorkspacePage
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Forbidden
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '404':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Not Found
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '409':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Conflict
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '410':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Gone
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '412':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Precondition Failed
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '413':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Request Entity Too Large
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '415':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Unsupported Media Type
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Precondition Required
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '429':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Too Many Requests
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+/api/v1/hyperagent/agents:
+  get:
+    tags:
+    - HyperAgent
+    summary: Browse workspace agents
+    description: Read active workspace sessions and their current Run status without adopting them.
+    operationId: listHyperAgents
+    parameters:
+    - name: workspace_id
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+          minLength: 1
+          maxLength: 256
+        - type: 'null'
+        title: Workspace Id
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        maximum: 200
+        minimum: 1
+        default: 50
+        title: Limit
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+          minLength: 1
+          maxLength: 256
+        - type: 'null'
+        title: Cursor
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/HyperAgentPage
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Forbidden
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '404':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Not Found
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '409':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Conflict
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '410':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Gone
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '412':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Precondition Failed
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '413':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Request Entity Too Large
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '415':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Unsupported Media Type
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Precondition Required
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '429':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Too Many Requests
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []

@@ -1,6 +1,8 @@
 // Generated from CoreService OpenAPI. Do not edit.
 import type { Schemas } from "./models";
 export interface Operations {
+  listHyperWorkspaces: { path: {  }; query: { "query"?: string; "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperWorkspacePage"] };
+  listHyperAgents: { path: {  }; query: { "workspace_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperAgentPage"] };
   getWorkspaceAvailability: { path: { "workspace_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["WorkspaceAvailability"] };
   reassociateWorkspace: { path: { "workspace_id": Schemas["Id"] }; query: {  }; body: Schemas["WorkspaceReassociate"]; response: Schemas["Workspace"] };
   getHealth: { path: {  }; query: {  }; body: never; response: Schemas["Health"] };
@@ -28,6 +30,7 @@ export interface Operations {
   previewFork: { path: { "session_id": Schemas["Id"] }; query: {  }; body: Schemas["ForkPreviewCreate"]; response: Schemas["ForkPreview"] };
   createFork: { path: { "session_id": Schemas["Id"] }; query: {  }; body: Schemas["ForkCreate"]; response: Schemas["JobAccepted"] };
   listCheckpoints: { path: { "session_id": Schemas["Id"] }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"] }; body: never; response: Schemas["CheckpointPage"] };
+  getCheckpointDetails: { path: { "session_id": string; "checkpoint_id": string }; query: { "run_id": string; "section": "paths" | "passed" | "blocked" | "failed"; "offset"?: number; "limit"?: number }; body: never; response: Schemas["CheckpointDetails"] };
   listMessages: { path: { "session_id": Schemas["Id"] }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"]; "role"?: "user" | "assistant" | "tool" | "system"; "invocation_id"?: Schemas["Id"] }; body: never; response: Schemas["MessagePage"] };
   getMessage: { path: { "message_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Message"] };
   searchMessages: { path: {  }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"]; "query": string; "workspace_id"?: Schemas["Id"]; "session_id"?: Schemas["Id"]; "role"?: "user" | "assistant" | "tool" | "system"; "agent_name"?: string }; body: never; response: Schemas["MessageHitPage"] };
@@ -173,6 +176,5 @@ export interface Operations {
   streamWorkspaceFileEvents: { path: { "workspace_id": string }; query: {  }; body: never; response: unknown };
   previewProviderScopeMigration: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeTarget"]; response: Schemas["ProviderScopePreview"] };
   migrateProviderScope: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeMigration"]; response: Schemas["ProviderScopeMigrationResult"] };
-  getCheckpointDetails: { path: { "session_id": string; "checkpoint_id": string }; query: { "run_id": string; "section": "paths" | "passed" | "blocked" | "failed"; "offset"?: number; "limit"?: number }; body: never; response: Schemas["CheckpointDetails"] };
 }
 export type OperationId = keyof Operations;

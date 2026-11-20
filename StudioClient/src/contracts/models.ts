@@ -1,5 +1,9 @@
 // Generated from CoreService OpenAPI. Do not edit.
 export interface Schemas {
+  HyperWorkspaceSummary: import("./models/HyperWorkspaceSummary").HyperWorkspaceSummary;
+  HyperWorkspacePage: import("./models/HyperWorkspacePage").HyperWorkspacePage;
+  HyperAgentSummary: import("./models/HyperAgentSummary").HyperAgentSummary;
+  HyperAgentPage: import("./models/HyperAgentPage").HyperAgentPage;
   Id: import("./models/Id").Id;
   Cursor: import("./models/Cursor").Cursor;
   Digest: import("./models/Digest").Digest;
@@ -93,6 +97,8 @@ export interface Schemas {
   AttemptPage: import("./models/AttemptPage").AttemptPage;
   InvocationPage: import("./models/InvocationPage").InvocationPage;
   CheckpointPage: import("./models/CheckpointPage").CheckpointPage;
+  CheckpointDetails: import("./models/CheckpointDetails").CheckpointDetails;
+  CheckpointCriterion: import("./models/CheckpointCriterion").CheckpointCriterion;
   ArtifactPage: import("./models/ArtifactPage").ArtifactPage;
   JobPage: import("./models/JobPage").JobPage;
   PhaseSummary: import("./models/PhaseSummary").PhaseSummary;
@@ -369,6 +375,4 @@ export interface Schemas {
   ProviderScopeMigration: import("./models/ProviderScopeMigration").ProviderScopeMigration;
   ProviderScopePreview: import("./models/ProviderScopePreview").ProviderScopePreview;
   ProviderScopeMigrationResult: import("./models/ProviderScopeMigrationResult").ProviderScopeMigrationResult;
-  CheckpointDetails: import("./models/CheckpointDetails").CheckpointDetails;
-  CheckpointCriterion: import("./models/CheckpointCriterion").CheckpointCriterion;
 }

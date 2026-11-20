@@ -63,3 +63,25 @@ it("refreshes a waiting parent even when its public status remains running", () 
   );
   queue.dispose();
 });
+
+it("refreshes each visible global inventory once for a burst from different sessions", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  api.watch("listSessions");
+  api.watch("listHyperAgents", { query: { limit: 50 } });
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  for (const id of ["1", "2", "3"]) {
+    queue.accept({
+      ...event("run.status", { status: "running" }),
+      run_id: "r" + id,
+      session_id: "s" + id,
+    });
+  }
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([operation]) => operation).sort()).toEqual([
+    "listHyperAgents",
+    "listSessions",
+  ]);
+  queue.dispose();
+});

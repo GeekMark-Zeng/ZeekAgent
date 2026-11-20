@@ -56,6 +56,7 @@ from zeekagent.modules.execution.api.runtime import RunConfigurationResolver, ap
 from zeekagent.modules.execution.api.skills import SkillService
 from zeekagent.modules.execution.api.workflow_conversion import WorkflowConversionService
 from zeekagent.modules.execution.api.workspace_files import WorkspaceFileService
+from zeekagent.modules.hyperagent.api.directory import HyperAgent
 from zeekagent.modules.memory.api.memories import MemoryService
 from zeekagent.modules.memory.api.memory_extraction import MemoryExtractionService
 from zeekagent.modules.memory.api.semantic_memory import SemanticMemoryIndex
@@ -77,6 +78,7 @@ from zeekagent.modules.service.internal.api.execution import router as execution
 from zeekagent.modules.service.internal.api.exports import router as exports_router
 from zeekagent.modules.service.internal.api.forks import router as forks_router
 from zeekagent.modules.service.internal.api.git_operations import router as git_operations_router
+from zeekagent.modules.service.internal.api.hyperagent import router as hyperagent_router
 from zeekagent.modules.service.internal.api.installations import router as installations_router
 from zeekagent.modules.service.internal.api.jobs import router as jobs_router
 from zeekagent.modules.service.internal.api.lifecycle import (
@@ -141,6 +143,7 @@ from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.change_documents import ChangeDocuments
 from zeekagent.modules.storage.api.connections import Connections
 from zeekagent.modules.storage.api.event_log import EventLog
+from zeekagent.modules.storage.api.hyperagent import WorkspaceDirectory
 from zeekagent.modules.storage.api.jobs import JobService
 from zeekagent.modules.storage.api.semantic_index import SemanticIndexBackend
 from zeekagent.modules.storage.api.transactions import Transaction
@@ -177,6 +180,7 @@ def create_app(
             )
             await app.state.settings_service.recover()
             app.state.artifacts = ArtifactService(connections.business, settings)
+            app.state.hyperagent = HyperAgent(WorkspaceDirectory(connections.business))
             app.state.change_documents = ChangeDocuments()
             assert connections.store is not None
             app.state.memories = MemoryService(connections.business, connections.store)
@@ -621,6 +625,7 @@ def create_app(
     app.add_middleware(LocalAccessMiddleware, settings=settings)
     app.include_router(browser_hosts_router)
     app.include_router(conversations_router)
+    app.include_router(hyperagent_router)
     app.include_router(memory_indexes_router)
     app.include_router(commands_router)
     app.include_router(forks_router)

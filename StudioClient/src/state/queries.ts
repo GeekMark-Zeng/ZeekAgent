@@ -24,11 +24,11 @@ export function useQuery(
     rows: items(state.data),
   };
 }
-export function useCurrentSession() {
+export function useCurrentSession(enabled = true) {
   const { selectedSessionId } = useClient();
   return useQuery(
     "getSession",
     { path: { session_id: selectedSessionId } },
-    !!selectedSessionId,
+    !!selectedSessionId && enabled,
   );
 }
