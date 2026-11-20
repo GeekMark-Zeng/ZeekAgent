@@ -54,15 +54,6 @@ class HistoryService:
     async def record_turn(
         self, transaction: Transaction, session_id: str, input: UserInput
     ) -> Turn:
-        session = (
-            (
-                await transaction.connection.execute(
-                    select(tables.sessions).where(tables.sessions.c.id == session_id)
-                )
-            )
-            .mappings()
-            .one_or_none()
-        )
         session = await require_session(transaction.connection, session_id)
         if session["archived_at"] is not None:
             raise ServiceError(ErrorCode.PERMISSION_DENIED, "The session is archived.", 403)
@@ -114,15 +105,6 @@ class HistoryService:
         status: Literal["streaming", "completed", "failed", "superseded"] = "completed",
         source_ids: list[str] | None = None,
     ) -> Message:
-        session = (
-            (
-                await transaction.connection.execute(
-                    select(tables.sessions).where(tables.sessions.c.id == session_id)
-                )
-            )
-            .mappings()
-            .one_or_none()
-        )
         session = await require_session(transaction.connection, session_id)
         if (
             turn_id is not None

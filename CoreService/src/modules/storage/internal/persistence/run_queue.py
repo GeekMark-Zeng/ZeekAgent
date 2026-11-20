@@ -1,0 +1,85 @@
+"""Use the same eligibility predicates for a read probe and the atomic worker claim."""
+
+from sqlalchemy import and_, bindparam, or_, select
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
+from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, turns
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
+from zeekagent.modules.storage.internal.persistence.workspace_access import workspace_has_owner
+
+_binding = working_copies.alias("session_copy")
+_older_run, _older_turn = runs.alias("older_run"), turns.alias("older_turn")
+_prior_turn_waiting = (
+    select(_older_run.c.id)
+    .join(_older_turn, _older_turn.c.id == _older_run.c.turn_id)
+    .where(
+        _older_run.c.session_id == runs.c.session_id,
+        _older_run.c.status == "queued",
+        _older_turn.c.ordinal < turns.c.ordinal,
+    )
+    .exists()
+)
+_session_queue = runs.join(sessions, sessions.c.id == runs.c.session_id).outerjoin(
+    _binding, _binding.c.session_id == sessions.c.id
+)
+_available = and_(
+    runs.c.id.not_in(bindparam("excluded", expanding=True)),
+    sessions.c.archived_at.is_(None),
+    sessions.c.deleted_at.is_(None),
+    or_(
+        sessions.c.working_copy_id.is_(None),
+        and_(
+            _binding.c.id == sessions.c.working_copy_id,
+            _binding.c.status == "ready",
+            _binding.c.capture_job_id.is_(None),
+        ),
+    ),
+)
+_queued = (
+    select(runs)
+    .select_from(_session_queue.join(turns, turns.c.id == runs.c.turn_id))
+    .where(
+        _available,
+        runs.c.status == "queued",
+        sessions.c.active_run_id.is_(None),
+        ~_prior_turn_waiting,
+        or_(
+            _binding.c.id.is_(None),
+            ~workspace_has_owner(_binding.c.workspace_id, binding_id=_binding.c.id),
+        ),
+    )
+)
+_wakeup = run_continuations.c.payload["internal_task_wakeup"].as_boolean()
+_resumable = (
+    select(runs, _wakeup.label("internal_wakeup"))
+    .select_from(_session_queue.join(run_continuations, run_continuations.c.run_id == runs.c.id))
+    .where(
+        _available,
+        run_continuations.c.status == "queued",
+        sessions.c.active_run_id == runs.c.id,
+        or_(
+            runs.c.status.in_(("paused", "recovery_required", "waiting_input", "waiting_approval")),
+            and_(
+                runs.c.status == "running",
+                runs.c.snapshot_json["awaiting_children"].as_boolean().is_(True),
+                _wakeup.is_(True),
+            ),
+        ),
+    )
+)
+
+NEXT_RUN = _queued.order_by(turns.c.created_at, turns.c.ordinal, runs.c.id).limit(1)
+NEXT_CONTINUATIONS = _resumable.order_by(runs.c.created_at, runs.c.id).limit(100)
+_HAS_WORK = select(
+    _queued.with_only_columns(runs.c.id).exists(),
+    _resumable.with_only_columns(runs.c.id).exists(),
+)
+
+
+async def pending_run_queues(
+    connection: AsyncConnection, excluded: tuple[str, ...]
+) -> tuple[bool, bool]:
+    queued, resume = (await connection.execute(_HAS_WORK, {"excluded": excluded})).one()
+    return queued, resume

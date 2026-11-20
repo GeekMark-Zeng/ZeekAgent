@@ -1,6 +1,7 @@
 """A pending workspace run becomes dispatchable when its copy commits."""
 
 import asyncio
+from contextlib import asynccontextmanager
 
 import pytest
 
@@ -14,8 +15,8 @@ from zeekagent.domain.runs import TurnCreate
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 
 
-@pytest.mark.parametrize("queue", ["runs", "jobs"])
-async def test_empty_dispatch_probe_finishes_while_another_writer_is_busy(app, queue):
+@asynccontextmanager
+async def occupied_writer(app):
     acquired, release = asyncio.Event(), asyncio.Event()
 
     async def hold_writer():
@@ -26,14 +27,44 @@ async def test_empty_dispatch_probe_finishes_while_another_writer_is_busy(app, q
     writer = asyncio.create_task(hold_writer())
     try:
         await acquired.wait()
-        async with asyncio.timeout(2):
-            if queue == "runs":
-                assert await app.state.runs.claim("idle-worker") is None
-            else:
-                assert await app.state.jobs.claim_next({"model_discovery", "session_title"}) is None
+        yield
     finally:
         release.set()
         await writer
+
+
+@pytest.mark.parametrize("queue", ["runs", "jobs"])
+async def test_empty_dispatch_probe_finishes_while_another_writer_is_busy(app, queue):
+    async with occupied_writer(app), asyncio.timeout(2):
+        if queue == "runs":
+            assert await app.state.runs.claim("idle-worker") is None
+        else:
+            assert await app.state.jobs.claim_next({"model_discovery", "session_title"}) is None
+
+
+@pytest.mark.parametrize("waiting_for", ["copy", "reservation"])
+async def test_queued_but_ineligible_run_leaves_the_writer_free(app, client, tmp_path, waiting_for):
+    project = tmp_path / "workspace"
+    project.mkdir()
+    created, _ = await create_session(client, project)
+    session = created.json()
+    if waiting_for == "reservation":
+        await finish_copy(app)
+        copy = await app.state.working_copies.get(session["working_copy_id"])
+        reserved = await client.post(
+            f"/api/v1/working-copies/{copy.id}/changesets",
+            json={},
+            headers={"If-Match": f'"{copy.version}"', "Idempotency-Key": "reserve-copy"},
+        )
+        assert reserved.status_code == 202, reserved.text
+    turn = await app.state.runs.create_turn(
+        session["id"],
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": "Wait"}]}),
+        "waiting",
+    )
+    async with occupied_writer(app), asyncio.timeout(2):
+        assert await app.state.runs.claim("idle-worker") is None
+    assert (await app.state.runs.get(turn.body["run_id"])).status == "queued"
 
 
 async def test_ready_copy_wakes_a_parked_worker_before_its_next_periodic_scan(

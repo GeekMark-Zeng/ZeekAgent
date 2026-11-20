@@ -33,6 +33,7 @@ from zeekagent.modules.storage.api.pagination import Paginator
 from zeekagent.modules.storage.api.resource_records import session_record
 from zeekagent.modules.storage.api.resource_scope import require_session
 from zeekagent.modules.storage.api.run_history import RunHistoryQueries
+from zeekagent.modules.storage.api.run_queue import NEXT_RUN
 from zeekagent.modules.storage.api.run_repository import (
     accepted,
     check_identity,
@@ -461,60 +462,15 @@ class RunService:
         if not has_run:
             return None
         async with self.database.transaction() as transaction:
-            older_run = tables.runs.alias("older_run")
-            older_turn = history.turns.alias("older_turn")
-            older_pending = (
-                select(older_run.c.id)
-                .join(older_turn, older_turn.c.id == older_run.c.turn_id)
-                .where(
-                    older_run.c.session_id == tables.runs.c.session_id,
-                    older_run.c.status == "queued",
-                    older_turn.c.ordinal < history.turns.c.ordinal,
-                )
-                .exists()
+            row = (
+                (await transaction.connection.execute(NEXT_RUN, {"excluded": excluded_run_ids}))
+                .mappings()
+                .first()
             )
-            from zeekagent.modules.storage.api.working_copy_tables import working_copies
-
-            copy_ready = (
-                select(working_copies.c.id)
-                .where(
-                    working_copies.c.id == history.sessions.c.working_copy_id,
-                    working_copies.c.status == "ready",
-                    working_copies.c.capture_job_id.is_(None),
-                )
-                .exists()
-            )
-            candidates = (
-                select(tables.runs)
-                .join(history.sessions, history.sessions.c.id == tables.runs.c.session_id)
-                .join(history.turns, history.turns.c.id == tables.runs.c.turn_id)
-                .where(
-                    tables.runs.c.status == "queued",
-                    tables.runs.c.id.not_in(excluded_run_ids),
-                    history.sessions.c.active_run_id.is_(None),
-                    history.sessions.c.archived_at.is_(None),
-                    ~older_pending,
-                    history.sessions.c.working_copy_id.is_(None) | copy_ready,
-                )
-                .order_by(history.turns.c.created_at, history.turns.c.ordinal, tables.runs.c.id)
-            )
-            from zeekagent.modules.storage.api.workspace_access import workspace_busy
-
-            for row in (await transaction.connection.execute(candidates)).mappings():
-                binding = await transaction.connection.scalar(
-                    select(working_copies.c.snapshot_json).where(
-                        working_copies.c.session_id == row["session_id"]
-                    )
-                )
-                if binding and await workspace_busy(
-                    transaction.connection, binding["workspace_id"], binding_id=binding["id"]
-                ):
-                    continue
-                await self.activate_development(transaction, row)
-                return await self._transition(
-                    transaction, row, "running", worker_owner=worker_owner
-                )
-            return None
+            if row is None:
+                return None
+            await self.activate_development(transaction, row)
+            return await self._transition(transaction, row, "running", worker_owner=worker_owner)
 
     async def activate_development(self, transaction: Transaction, row: RowMapping) -> None:
         from zeekagent.modules.storage.api.development_repository import (

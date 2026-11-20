@@ -12,12 +12,12 @@ from zeekagent.domain.run_resume import RunResume
 from zeekagent.domain.runs import Run, RunInput
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.agent.internal.application.resume_signals import resolved_signals
-from zeekagent.modules.storage.api import conversation_tables as conversation_tables
 from zeekagent.modules.storage.api import execution_tables as execution_tables
 from zeekagent.modules.storage.api.continuation_tables import run_continuations
 from zeekagent.modules.storage.api.execution_repository import get_invocation
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.restore_guard import pending_restored_runs, release_restored_run
+from zeekagent.modules.storage.api.run_queue import NEXT_CONTINUATIONS
 from zeekagent.modules.storage.api.run_repository import (
     accepted,
     check_identity,
@@ -27,9 +27,7 @@ from zeekagent.modules.storage.api.run_repository import (
     save_run,
 )
 from zeekagent.modules.storage.api.run_tables import run_inputs
-from zeekagent.modules.storage.api.run_tables import runs as run_table
 from zeekagent.modules.storage.api.transactions import MutationResult, Transaction
-from zeekagent.modules.storage.api.working_copy_tables import working_copies
 
 
 async def reject_unknown_effects(transaction: Transaction, run_id: str) -> None:
@@ -359,57 +357,14 @@ async def claim_continuation(
     service: RunService, owner: str, excluded: tuple[str, ...]
 ) -> Run | None:
     async with service.database.transaction() as transaction:
-        copy_ready = (
-            select(working_copies.c.id)
-            .where(
-                working_copies.c.id == conversation_tables.sessions.c.working_copy_id,
-                working_copies.c.status == "ready",
-                working_copies.c.capture_job_id.is_(None),
-            )
-            .exists()
-        )
         rows = (
-            (
-                await transaction.connection.execute(
-                    select(run_table)
-                    .join(run_continuations, run_continuations.c.run_id == run_table.c.id)
-                    .join(
-                        conversation_tables.sessions,
-                        conversation_tables.sessions.c.id == run_table.c.session_id,
-                    )
-                    .where(
-                        run_continuations.c.status == "queued",
-                        run_table.c.status.in_(
-                            ["paused", "recovery_required", "waiting_input", "waiting_approval"]
-                        )
-                        | (
-                            (run_table.c.status == "running")
-                            & run_table.c.snapshot_json["awaiting_children"].as_boolean().is_(True)
-                            & run_continuations.c.payload["internal_task_wakeup"]
-                            .as_boolean()
-                            .is_(True)
-                        ),
-                        run_table.c.id.not_in(excluded),
-                        conversation_tables.sessions.c.archived_at.is_(None),
-                        conversation_tables.sessions.c.active_run_id == run_table.c.id,
-                        conversation_tables.sessions.c.working_copy_id.is_(None) | copy_ready,
-                    )
-                    .order_by(run_table.c.created_at)
-                    .limit(100)
-                )
-            )
+            (await transaction.connection.execute(NEXT_CONTINUATIONS, {"excluded": excluded}))
             .mappings()
             .all()
         )
         for row in rows:
             run = run_record(row)
-            internal = bool(
-                await transaction.connection.scalar(
-                    select(run_continuations.c.payload["internal_task_wakeup"].as_boolean()).where(
-                        run_continuations.c.run_id == run.id
-                    )
-                )
-            )
+            internal = bool(row["internal_wakeup"])
             try:
                 if internal:
                     from zeekagent.modules.agent.internal.application.async_run_waits import (
