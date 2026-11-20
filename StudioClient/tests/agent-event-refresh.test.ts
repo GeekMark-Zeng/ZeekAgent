@@ -85,3 +85,34 @@ it("refreshes each visible global inventory once for a burst from different sess
   ]);
   queue.dispose();
 });
+
+it("coalesces objective changes without reading other objectives or project sessions", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  api.watch("listHyperObjectives");
+  for (const objective_id of ["one", "two"]) {
+    api.watch("getHyperObjective", { path: { objective_id } });
+    api.watch("listHyperObjectiveInputs", { path: { objective_id } });
+  }
+  api.watch("listSessions");
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  for (const name of [
+    "hyper.input.changed",
+    "hyper.objective.changed",
+    "hyper.input.changed",
+  ]) {
+    queue.accept(event(name, { objective_id: "two" }));
+  }
+  vi.advanceTimersByTime(250);
+  expect(
+    read.mock.calls
+      .map(([op, opts]) => [op, opts?.path?.objective_id ?? ""])
+      .sort(),
+  ).toEqual([
+    ["getHyperObjective", "two"],
+    ["listHyperObjectiveInputs", "two"],
+    ["listHyperObjectives", ""],
+  ]);
+  queue.dispose();
+});

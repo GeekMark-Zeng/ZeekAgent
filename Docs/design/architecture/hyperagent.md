@@ -968,7 +968,7 @@ HyperAgent 的启用状态、协调模型绑定和全局调度上限属于用户
 
 ## 13. 首版本地 API 与事件合同
 
-下表列出原生 CoreService 的目标合同。目前已接入 `listHyperWorkspaces` 与 `listHyperAgents` 的目录读取，其余入口按实施顺序开发。目录已返回的字段见[当前接口与实现进度](../../implementation/core-service/hyperagent.md)。接口变更先更新服务类型与 OpenAPI，再生成前端合同和宿主白名单。
+下表是原生 CoreService 的目标合同。已接入目录读取、全局目标登记、原话历史、意图控制和还原隔离。已实现的字段及实际生效范围见[当前接口与实现进度](../../implementation/core-service/hyperagent.md)。协调模型绑定、派工和正式交付按后续阶段实施。
 
 | 方法和路径 | 建议 operation ID | 职责 |
 |---|---|---|

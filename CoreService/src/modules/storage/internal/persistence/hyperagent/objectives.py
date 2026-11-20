@@ -1,0 +1,434 @@
+"""Atomic intake, query and control of user-owned coordination objectives."""
+
+from typing import Literal
+
+from sqlalchemy import func, insert, select, update
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_objectives import (
+    HyperEpochRequest,
+    HyperInputPage,
+    HyperInputReceipt,
+    HyperInputSubmit,
+    HyperInputSummary,
+    HyperIntent,
+    HyperObjectiveDetail,
+    HyperObjectivePage,
+    HyperObjectiveSummary,
+)
+from zeekagent.domain.mutations import MutationResult
+from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    inputs,
+    objectives,
+    requirements,
+    transitions,
+    work_items,
+)
+from zeekagent.modules.storage.internal.persistence.transactions import (
+    Database,
+    Transaction,
+    database_epoch,
+)
+
+ROOT = "/api/v1/hyperagent/objectives"
+OBJECTIVE_FIELDS = [objectives.c[name] for name in HyperObjectiveSummary.model_fields]
+CONTROL_INTENT: dict[str, HyperIntent] = {"pause": "paused", "resume": "active", "stop": "stopped"}
+
+
+def missing() -> ServiceError:
+    return ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)
+
+
+async def objective_detail(connection: AsyncConnection, identity: str) -> HyperObjectiveDetail:
+    unassigned = (
+        select(func.count())
+        .select_from(requirements)
+        .where(
+            requirements.c.objective_id == identity,
+            requirements.c.required.is_(True),
+            requirements.c.owner_item_id.is_(None),
+        )
+        .scalar_subquery()
+    )
+    count = (
+        select(func.count())
+        .select_from(work_items)
+        .where(work_items.c.objective_id == identity)
+        .scalar_subquery()
+    )
+    detail = select(
+        *OBJECTIVE_FIELDS, unassigned.label("unassigned_required"), count.label("work_item_count")
+    )
+    row = (
+        (await connection.execute(detail.where(objectives.c.id == identity)))
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        raise missing()
+    return HyperObjectiveDetail.model_validate(row)
+
+
+def receipt(objective_id: str, input_id: str, revision: int, version: int) -> MutationResult:
+    value = HyperInputReceipt(
+        objective_id=objective_id, input_id=input_id, input_revision=revision, version=version
+    )
+    return MutationResult(
+        status_code=202,
+        body=value.model_dump(mode="json"),
+        headers={"Location": f"{ROOT}/{objective_id}", "ETag": f'"{version}"'},
+    )
+
+
+class ObjectiveJournal:
+    def __init__(self, database: Database):
+        self.database = database
+
+    async def epoch(self) -> str:
+        async with self.database.engine.connect() as connection:
+            return await database_epoch(connection)
+
+    async def get(self, identity: str) -> HyperObjectiveDetail:
+        async with self.database.engine.connect() as connection:
+            return await objective_detail(connection, identity)
+
+    async def list(self, limit: int, cursor: str | None) -> HyperObjectivePage:
+        async with self.database.engine.connect() as connection:
+            scope = await DirectoryCursor.for_query(connection, "objectives", None)
+            statement = select(*OBJECTIVE_FIELDS, objectives.c.position)
+            if cursor:
+                statement = statement.where(objectives.c.position < int(scope.after(cursor)))
+            rows = (
+                (
+                    await connection.execute(
+                        statement.order_by(objectives.c.position.desc()).limit(limit + 1)
+                    )
+                )
+                .mappings()
+                .all()
+            )
+        return HyperObjectivePage(
+            items=[
+                HyperObjectiveSummary.model_validate(
+                    {name: row[name] for name in HyperObjectiveSummary.model_fields}
+                )
+                for row in rows[:limit]
+            ],
+            next_cursor=scope.encode(str(rows[limit - 1]["position"]))
+            if len(rows) > limit
+            else None,
+        )
+
+    async def history(self, identity: str, limit: int, cursor: str | None) -> HyperInputPage:
+        async with self.database.engine.connect() as connection:
+            if not await connection.scalar(
+                select(objectives.c.id).where(objectives.c.id == identity)
+            ):
+                raise missing()
+            scope = await DirectoryCursor.for_query(connection, "objective_inputs", identity)
+            statement = select(*(inputs.c[name] for name in HyperInputSummary.model_fields)).where(
+                inputs.c.objective_id == identity,
+                inputs.c.issuer_kind == "user",
+            )
+            if cursor:
+                statement = statement.where(inputs.c.input_revision < int(scope.after(cursor)))
+            rows = (
+                (
+                    await connection.execute(
+                        statement.order_by(inputs.c.input_revision.desc()).limit(limit + 1)
+                    )
+                )
+                .mappings()
+                .all()
+            )
+        items = [HyperInputSummary.model_validate(row) for row in rows[:limit]]
+        return HyperInputPage(
+            items=items,
+            next_cursor=scope.encode(str(items[-1].input_revision)) if len(rows) > limit else None,
+        )
+
+    async def submit(
+        self, identity: str | None, body: HyperInputSubmit, key: str
+    ) -> MutationResult:
+        digest = content_digest(body.text)
+        settings = (
+            body.execution_settings.model_dump(mode="json") if body.execution_settings else None
+        )
+        path = ROOT if identity is None else f"{ROOT}/{identity}/inputs"
+        title = " ".join(body.text.lstrip()[:120].split())
+
+        async def accept(tx: Transaction) -> MutationResult:
+            connection = tx.connection
+            previous = select(
+                inputs.c.objective_id,
+                inputs.c.id,
+                inputs.c.input_revision,
+                inputs.c.accepted_version,
+                inputs.c.request_epoch,
+                inputs.c.content_digest,
+                inputs.c.execution_settings,
+            ).where(
+                inputs.c.client_request_id == key,
+                inputs.c.issuer_kind == "user",
+            )
+            if identity is None:
+                previous = previous.join(
+                    objectives, objectives.c.id == inputs.c.objective_id
+                ).where(
+                    objectives.c.client_request_id == key,
+                    inputs.c.input_revision == 1,
+                )
+            else:
+                previous = previous.where(inputs.c.objective_id == identity)
+            existing = (await connection.execute(previous)).mappings().one_or_none()
+            if existing:
+                if (
+                    existing["request_epoch"] != body.database_epoch
+                    or existing["content_digest"] != digest
+                    or existing["execution_settings"] != settings
+                    or (identity is None) != (existing["input_revision"] == 1)
+                ):
+                    raise ServiceError(
+                        ErrorCode.IDEMPOTENCY_CONFLICT,
+                        "This input identity belongs to a different request.",
+                        409,
+                    )
+                return receipt(
+                    existing["objective_id"],
+                    existing["id"],
+                    existing["input_revision"],
+                    existing["accepted_version"],
+                )
+
+            now = utc_now().isoformat()
+            objective_id = identity or new_id("objective")
+            revision = version = control_epoch = 1
+            hold_reason = None
+            if identity is None:
+                await connection.execute(
+                    insert(objectives).values(
+                        id=objective_id,
+                        client_request_id=key,
+                        title=title,
+                        input_revision=1,
+                        requirements_revision=1,
+                        version=1,
+                        created_at=now,
+                        updated_at=now,
+                    )
+                )
+            else:
+                row = (
+                    (
+                        await connection.execute(
+                            select(objectives).where(objectives.c.id == identity)
+                        )
+                    )
+                    .mappings()
+                    .one_or_none()
+                )
+                if row is None:
+                    raise missing()
+                if row["intent"] == "stopped":
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT, "This objective was stopped.", 409
+                    )
+                hold_reason = (
+                    "recovery_review_required"
+                    if row["review_required"]
+                    else ("paused" if row["intent"] == "paused" else None)
+                )
+                revision = row["input_revision"] + 1
+                control_epoch = row["control_epoch"]
+                version = await tx.update_versioned(
+                    objectives,
+                    objective_id,
+                    row["version"],
+                    {"input_revision": revision, "updated_at": now},
+                )
+            input_id = new_id("hinput")
+            await connection.execute(
+                insert(inputs).values(
+                    id=input_id,
+                    objective_id=objective_id,
+                    client_request_id=key,
+                    request_epoch=body.database_epoch,
+                    accepted_version=version,
+                    input_revision=revision,
+                    issuer_kind="user",
+                    issuer_ref="local_user",
+                    text=body.text,
+                    content_digest=digest,
+                    execution_settings=settings,
+                    control_epoch=control_epoch,
+                    delivery_state="held" if hold_reason else "pending",
+                    created_at=now,
+                )
+            )
+            if identity is None:
+                await connection.execute(
+                    insert(requirements).values(
+                        id=new_id("requirement"),
+                        objective_id=objective_id,
+                        source_input_id=input_id,
+                        input_revision=revision,
+                        required=True,
+                        participant_refs=[],
+                        evidence_refs=[],
+                        created_at=now,
+                        updated_at=now,
+                    )
+                )
+            await connection.execute(
+                insert(transitions).values(
+                    id=new_id("transition"),
+                    objective_id=objective_id,
+                    scope_kind="objective",
+                    scope_id=objective_id,
+                    cause_ref=input_id,
+                    expected_version=version,
+                    input_revision=revision,
+                    database_epoch=body.database_epoch,
+                    action="coordinate_input",
+                    status="held" if hold_reason else "pending",
+                    reason=hold_reason,
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+            await tx.append_event(
+                EventDraft(
+                    type="hyper.input.changed",
+                    payload={
+                        "objective_id": objective_id,
+                        "input_id": input_id,
+                        "input_revision": revision,
+                        "version": version,
+                    },
+                )
+            )
+            await tx.append_event(
+                EventDraft(
+                    type="hyper.objective.changed",
+                    payload={"objective_id": objective_id, "version": version},
+                )
+            )
+            return receipt(objective_id, input_id, revision, version)
+
+        return await self.database.mutate(
+            "POST",
+            path,
+            key,
+            {
+                "database_epoch": body.database_epoch,
+                "content_digest": digest,
+                "execution_settings": settings,
+            },
+            accept,
+            expected_database_epoch=body.database_epoch,
+        )
+
+    async def control(
+        self,
+        identity: str,
+        action: Literal["pause", "resume", "stop"],
+        body: HyperEpochRequest,
+        key: str,
+        version: int,
+    ) -> MutationResult:
+        async def change(tx: Transaction) -> MutationResult:
+            connection = tx.connection
+            detail = await objective_detail(connection, identity)
+            if detail.version != version:
+                raise ServiceError(
+                    ErrorCode.VERSION_CONFLICT,
+                    "The objective version changed.",
+                    412,
+                    details={"expected_version": version, "current_version": detail.version},
+                )
+            desired = CONTROL_INTENT[action]
+            if action == "resume" and detail.review_required:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Review restored work before resuming.",
+                    409,
+                    details={"reason": "recovery_review_required"},
+                )
+            if detail.intent == "stopped" and action != "stop":
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "This objective was stopped.", 409
+                )
+            if detail.intent != desired:
+                now = utc_now().isoformat()
+                next_version = await tx.update_versioned(
+                    objectives,
+                    identity,
+                    version,
+                    {
+                        "intent": desired,
+                        "control_epoch": detail.control_epoch + 1,
+                        "updated_at": now,
+                    },
+                )
+                pending = transitions.c.objective_id == identity
+                if action == "resume":
+                    pending &= (transitions.c.status == "held") & (transitions.c.reason == "paused")
+                elif action == "pause":
+                    pending &= transitions.c.status == "pending"
+                else:
+                    pending &= transitions.c.status.in_(("pending", "held"))
+                delivery = {"pause": "held", "stop": "cancelled", "resume": "pending"}[action]
+                reason = {"pause": "paused", "stop": "stopped", "resume": None}[action]
+                await connection.execute(
+                    update(inputs)
+                    .where(
+                        inputs.c.objective_id == identity,
+                        inputs.c.id.in_(
+                            select(transitions.c.cause_ref).where(
+                                pending, transitions.c.action == "coordinate_input"
+                            )
+                        ),
+                    )
+                    .values(delivery_state=delivery)
+                )
+                await connection.execute(
+                    update(transitions)
+                    .where(pending)
+                    .values(
+                        status=delivery,
+                        reason=reason,
+                        expected_version=next_version,
+                        updated_at=now,
+                        version=transitions.c.version + 1,
+                    )
+                )
+                await tx.append_event(
+                    EventDraft(
+                        type="hyper.objective.changed",
+                        payload={
+                            "objective_id": identity,
+                            "version": next_version,
+                            "intent": desired,
+                        },
+                    )
+                )
+                detail = await objective_detail(connection, identity)
+            return MutationResult(
+                status_code=202,
+                body=detail.model_dump(mode="json"),
+                headers={"ETag": f'"{detail.version}"'},
+            )
+
+        return await self.database.mutate(
+            "POST",
+            f"{ROOT}/{identity}/{action}",
+            key,
+            body.model_dump(mode="json"),
+            change,
+            semantic_headers={"If-Match": f'"{version}"'},
+            expected_database_epoch=body.database_epoch,
+        )

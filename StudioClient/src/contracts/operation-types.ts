@@ -1,6 +1,15 @@
 // Generated from CoreService OpenAPI. Do not edit.
 import type { Schemas } from "./models";
 export interface Operations {
+  getHyperAgent: { path: {  }; query: {  }; body: never; response: Schemas["HyperState"] };
+  listHyperObjectives: { path: {  }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperObjectivePage"] };
+  createHyperObjective: { path: {  }; query: {  }; body: Schemas["HyperInputSubmit"]; response: Schemas["HyperInputReceipt"] };
+  getHyperObjective: { path: { "objective_id": string }; query: {  }; body: never; response: Schemas["HyperObjectiveDetail"] };
+  listHyperObjectiveInputs: { path: { "objective_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperInputPage"] };
+  submitHyperObjectiveInput: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperInputSubmit"]; response: Schemas["HyperInputReceipt"] };
+  pauseHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
+  resumeHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
+  stopHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
   listHyperWorkspaces: { path: {  }; query: { "query"?: string; "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperWorkspacePage"] };
   listHyperAgents: { path: {  }; query: { "workspace_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperAgentPage"] };
   getWorkspaceAvailability: { path: { "workspace_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["WorkspaceAvailability"] };

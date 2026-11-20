@@ -22,6 +22,10 @@ const controlOperations = new Set<ServiceRequest["operation"]>([
   "submitRunInput",
   "resumeRun",
   "resumeJob",
+  "pauseHyperObjective",
+  "stopHyperObjective",
+  "resumeHyperObjective",
+  "submitHyperObjectiveInput",
 ]);
 
 export function requestLane(

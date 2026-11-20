@@ -1,0 +1,279 @@
+.hyper-console {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  container-type: inline-size;
+  height: 100%;
+  min-height: 0;
+  color: var(--text);
+}
+.hyper-toolbar,
+.hyper-views,
+.hyper-toolbar-actions,
+.hyper-inspector header,
+.hyper-history header,
+.hyper-page-links,
+.hyper-controls,
+.hyper-message header,
+.hyper-composer footer,
+.hyper-composer footer span,
+.hyper-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hyper-toolbar {
+  justify-content: space-between;
+  gap: 4px;
+  padding-inline: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.hyper-views {
+  gap: 14px;
+}
+.hyper-views button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.hyper-views button[aria-pressed="true"] {
+  border-bottom-color: var(--blue);
+  color: var(--text);
+}
+.hyper-views button:hover {
+  color: var(--blue);
+}
+.hyper-conversation-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(220px, 1fr);
+  min-height: 0;
+}
+.hyper-dialogue {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.hyper-message-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px clamp(16px, 3vw, 40px);
+}
+.hyper-intro {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: start;
+  gap: 10px;
+}
+.hyper-intro svg {
+  color: var(--blue);
+}
+.hyper-intro h2,
+.hyper-history h2,
+.hyper-inspector h2,
+.hyper-inspector h3 {
+  margin: 0;
+}
+.hyper-intro h2 {
+  font-size: 1.55em;
+}
+.hyper-intro p,
+.hyper-muted {
+  margin: 0;
+  color: var(--muted);
+}
+.hyper-message {
+  border-bottom: 1px solid var(--line);
+  padding: 15px 0;
+}
+.hyper-message header {
+  gap: 12px;
+}
+.hyper-message header span {
+  font-size: 0.88em;
+  color: var(--muted);
+}
+.hyper-message p {
+  margin: 7px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.hyper-pending {
+  opacity: 0.8;
+}
+.hyper-composer {
+  margin: 10px clamp(14px, 2.3vw, 30px) 16px;
+  padding: 10px 12px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.hyper-composer:focus-within {
+  border-color: var(--blue);
+}
+.hyper-composer textarea {
+  display: block;
+  box-sizing: border-box;
+  resize: none;
+  width: 100%;
+  field-sizing: content;
+  min-height: 4.6em;
+  max-height: 30vh;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  padding: 1px 2px;
+}
+.hyper-composer footer {
+  justify-content: space-between;
+  color: var(--muted);
+}
+.hyper-composer footer .icon-button:not(:disabled) {
+  color: var(--blue);
+}
+.hyper-inspector {
+  overflow: auto;
+  padding: 18px clamp(14px, 2vw, 26px);
+  border-inline-start: 1px solid var(--line);
+}
+.hyper-inspector header {
+  margin-bottom: 22px;
+}
+.hyper-inspector header svg,
+.hyper-history-row svg {
+  color: var(--muted);
+}
+.hyper-history h2,
+.hyper-inspector h2 {
+  font-size: 1.03em;
+  font-weight: 600;
+}
+.hyper-inspector h3 {
+  font-size: 1.12em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.hyper-inspector dl {
+  display: block;
+  margin: 18px 0;
+}
+.hyper-inspector dl div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.hyper-inspector dt,
+.hyper-state {
+  color: var(--muted);
+}
+.hyper-dispatch-note {
+  color: var(--muted);
+  font-size: 0.92em;
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+.hyper-inspector dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.hyper-state span {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.hyper-controls,
+.hyper-page-links {
+  flex-wrap: wrap;
+}
+.hyper-controls button {
+  min-height: 30px;
+}
+.hyper-stopped {
+  padding: 0 16px 12px;
+}
+.hyper-read-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--red);
+  padding: 6px 0;
+}
+.hyper-history {
+  position: absolute;
+  top: 42px;
+  inset-inline-end: 8px;
+  z-index: 2;
+  width: min(345px, 96%);
+  max-height: 75%;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #0003;
+}
+.hyper-history header {
+  justify-content: space-between;
+  padding: 0 6px 5px;
+}
+.hyper-history-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  padding: 10px 6px;
+}
+.hyper-history-row:hover {
+  background: var(--hover);
+}
+.hyper-history-row strong {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 620px) {
+  .hyper-conversation-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(225px, 1fr) auto;
+    overflow: auto;
+  }
+  .hyper-inspector {
+    border: 0;
+    border-top: 1px solid var(--line);
+    max-height: 30vh;
+    padding: 10px 14px;
+  }
+  .hyper-inspector header {
+    margin-bottom: 8px;
+  }
+  .hyper-inspector dl {
+    margin: 8px 0;
+  }
+  .hyper-views {
+    gap: 6px;
+  }
+  .hyper-views button svg {
+    display: none;
+  }
+}

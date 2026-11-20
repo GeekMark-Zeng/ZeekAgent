@@ -5,11 +5,195 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.105; 375 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.106; 389 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
 Usage rules: [API reference](api-reference.md), [operations](operations.md), [SSE](api-events.md), [single execution policy](single-execution.md). The earlier annotated field guide is preserved as [historical evidence](../../archive/history/contracts/api-models-annotated.md).
+
+## HyperEpochRequest
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+
+## HyperExecutionPreferences
+
+Receiver preferences, independently of authorization and the coordinator model.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| model_ref | no | `(string \| null)` |  |
+| reasoning_effort | no | `(string \| null)` |  |
+| permission_level | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
+
+## HyperInputPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperInputSummary"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperInputReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| input_id | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| version | yes | `number` | minimum: 1 |
+
+## HyperInputSubmit
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| text | yes | `string` | minLength: 1 |
+| execution_settings | no | `(Schemas["HyperExecutionPreferences"] \| null)` |  |
+
+## HyperInputSummary
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| issuer_kind | yes | `"user" \| "coordinator"` |  |
+| text | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| delivery_state | yes | `string` |  |
+| execution_settings | yes | `(Schemas["HyperExecutionPreferences"] \| null)` |  |
+| created_at | yes | `string` | format: "date-time" |
+
+## HyperObjectiveDetail
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| title | yes | `string` |  |
+| intent | yes | `"active" \| "paused" \| "stopped"` |  |
+| closure | yes | `string` |  |
+| review_required | yes | `boolean` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| requirements_revision | yes | `number` | minimum: 1 |
+| context_epoch | yes | `number` | minimum: 1 |
+| control_epoch | yes | `number` | minimum: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| unassigned_required | yes | `number` | minimum: 0 |
+| work_item_count | yes | `number` | minimum: 0 |
+
+## HyperObjectivePage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperObjectiveSummary"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperObjectiveSummary
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| title | yes | `string` |  |
+| intent | yes | `"active" \| "paused" \| "stopped"` |  |
+| closure | yes | `string` |  |
+| review_required | yes | `boolean` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| requirements_revision | yes | `number` | minimum: 1 |
+| context_epoch | yes | `number` | minimum: 1 |
+| control_epoch | yes | `number` | minimum: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+
+## HyperState
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| coordinator_id | no | `"hyperagent"` | default: "hyperagent" |
+| database_epoch | yes | `string` |  |
+| dispatch_enabled | yes | `boolean` |  |
+
+## HyperObjectiveEventPayload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` | minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| intent | no | `"active" \| "paused" \| "stopped"` |  |
+
+## HyperObjectiveEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"hyper.objective.changed"` |  |
+| payload | yes | `Schemas["HyperObjectiveEventPayload"]` |  |
+
+## HyperInputEventPayload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` | minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| input_id | yes | `string` | minLength: 1 |
+| input_revision | yes | `number` | minimum: 1 |
+
+## HyperInputEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"hyper.input.changed"` |  |
+| payload | yes | `Schemas["HyperInputEventPayload"]` |  |
 
 ## HyperWorkspaceSummary
 
@@ -3657,7 +3841,7 @@ Additional properties: true. Conditional definitions: none.
 
 One JSON data object inside an SSE frame. The transport remains text/event-stream, not a JSON array.
 
-Type: `(Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"] \| Schemas["FileChangeEvent"])`.
+Type: `(Schemas["HyperObjectiveEvent"] \| Schemas["HyperInputEvent"] \| Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"] \| Schemas["FileChangeEvent"])`.
 
 ## WorkspaceImportJobResult
 

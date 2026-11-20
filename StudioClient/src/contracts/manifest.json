@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0-rc.105",
-  "sha256": "ba21285eb61a978ca23977d1efaafaaeead9a1b726ec013e852212106fcd94b8",
-  "operations": 175,
-  "paths": 135,
-  "models": 375
+  "version": "1.0.0-rc.106",
+  "sha256": "e0bc2bb923cbb438abe8811d079e971d1dada2b64ce20ee98c7bbba1de457d0b",
+  "operations": 184,
+  "paths": 142,
+  "models": 389
 }

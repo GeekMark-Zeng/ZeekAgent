@@ -3,3 +3,6 @@
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import (
     WorkspaceDirectory as WorkspaceDirectory,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.objectives import (
+    ObjectiveJournal as ObjectiveJournal,
+)

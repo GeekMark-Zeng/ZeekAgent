@@ -1,0 +1,378 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Localized, useTranslation } from "../../i18n";
+import { useClient } from "../../state/client-context";
+import { useQuery } from "../../state/queries";
+import {
+  number,
+  text,
+  versionHeaders,
+  type RecordValue,
+} from "../../state/records";
+import { serviceScope } from "../../state/service-scope";
+import { Button, Glyph, IconButton } from "../../ui";
+import { HyperAgentDirectory } from "./HyperAgentDirectory";
+import { ObjectiveConversation, QueryError } from "./ObjectiveConversation";
+import "./objectives.css";
+
+function History({
+  select,
+  close,
+}: {
+  select: (id: string) => void;
+  close: () => void;
+}) {
+  const t = useTranslation();
+  const { api } = useClient();
+  const [trail, setTrail] = useState<string[]>([]);
+  const cursor = trail.at(-1);
+  const options = { query: { limit: 30, ...(cursor && { cursor }) } };
+  const key = api.key("listHyperObjectives", options);
+  const page = useQuery("listHyperObjectives", options);
+  useEffect(() => () => api.evict("listHyperObjectives", options), [api, key]);
+  const next = text(page.row.next_cursor);
+  return (
+    <Localized>
+      <section className="hyper-history" aria-label={t("Objective history")}>
+        <header>
+          <h2>Objective history</h2>
+          <IconButton icon="close" label="Close history" onClick={close} />
+        </header>
+        {page.error ? (
+          <QueryError message={page.error.message} retry={page.reload} />
+        ) : !page.loaded ? (
+          <p className="hyper-muted">Loading…</p>
+        ) : (
+          !page.rows.length && <p className="hyper-muted">No objectives yet.</p>
+        )}
+        {page.rows.map((row) => (
+          <button
+            className="hyper-history-row"
+            key={text(row.id)}
+            onClick={() => select(text(row.id))}
+          >
+            <Glyph name="chat" size={17} />
+            <strong data-no-i18n>{text(row.title)}</strong>
+            <Glyph name="chevron" size={14} />
+          </button>
+        ))}
+        <div className="hyper-page-links">
+          {!!trail.length && (
+            <Button icon="back" onClick={() => setTrail(trail.slice(0, -1))}>
+              Previous page
+            </Button>
+          )}
+          {next && (
+            <Button icon="right" onClick={() => setTrail([...trail, next])}>
+              Next page
+            </Button>
+          )}
+        </div>
+      </section>
+    </Localized>
+  );
+}
+
+function ObjectiveStatus({
+  detail,
+  epoch,
+  dispatchEnabled,
+}: {
+  detail: RecordValue;
+  epoch: string;
+  dispatchEnabled: boolean;
+}) {
+  const { api } = useClient();
+  const [pending, setPending] = useState(false);
+  const [confirmStop, setConfirmStop] = useState(false);
+  const [error, setError] = useState("");
+  const intent = text(detail.intent);
+  type Control =
+    "pauseHyperObjective" | "stopHyperObjective" | "resumeHyperObjective";
+  const request = useRef<{
+    operation: Control;
+    version: number;
+    key: string;
+  } | null>(null);
+  async function control(operation: Control) {
+    if (pending) return;
+    const version = number(detail.version);
+    if (
+      request.current?.operation !== operation ||
+      request.current.version !== version
+    )
+      request.current = { operation, version, key: crypto.randomUUID() };
+    setPending(true);
+    setError("");
+    try {
+      await api.mutate(operation, {
+        path: { objective_id: text(detail.id) },
+        body: { database_epoch: epoch },
+        headers: {
+          ...versionHeaders(detail),
+          "Idempotency-Key": request.current.key,
+        },
+      });
+      setConfirmStop(false);
+      request.current = null;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <Localized>
+      <aside className="hyper-inspector">
+        <header>
+          <Glyph name="checklist" />
+          <h2>Objective status</h2>
+        </header>
+        {!detail.id ? (
+          <p className="hyper-muted">Submit an objective to see its status.</p>
+        ) : (
+          <>
+            <h3 data-no-i18n>{text(detail.title)}</h3>
+            <p className="hyper-state">
+              <span />
+              {detail.review_required
+                ? "Recovery review required"
+                : intent === "stopped"
+                  ? "Stopped"
+                  : intent === "paused"
+                    ? "Paused"
+                    : "Awaiting coordination"}
+            </p>
+            {intent !== "stopped" && (
+              <div className="hyper-controls">
+                {intent === "paused" && !detail.review_required ? (
+                  <Button
+                    icon="play"
+                    iconOnly={false}
+                    disabled={pending}
+                    onClick={() => void control("resumeHyperObjective")}
+                  >
+                    Resume coordination
+                  </Button>
+                ) : (
+                  intent === "active" && (
+                    <Button
+                      icon="pause"
+                      iconOnly={false}
+                      disabled={pending}
+                      onClick={() => void control("pauseHyperObjective")}
+                    >
+                      Pause coordination
+                    </Button>
+                  )
+                )}
+                <Button
+                  icon="stop"
+                  iconOnly={false}
+                  danger={confirmStop}
+                  disabled={pending}
+                  onClick={() =>
+                    confirmStop
+                      ? void control("stopHyperObjective")
+                      : setConfirmStop(true)
+                  }
+                >
+                  {confirmStop ? "Confirm stop" : "Stop objective"}
+                </Button>
+                {confirmStop && (
+                  <Button onClick={() => setConfirmStop(false)}>Cancel</Button>
+                )}
+              </div>
+            )}
+            <dl>
+              <div>
+                <dt>Work items</dt>
+                <dd>{number(detail.work_item_count)}</dd>
+              </div>
+              <div>
+                <dt>Unassigned requirements</dt>
+                <dd>{number(detail.unassigned_required)}</dd>
+              </div>
+            </dl>
+            {!dispatchEnabled && intent !== "stopped" && (
+              <p className="hyper-dispatch-note">
+                This service currently accepts objectives for review. Workspace
+                dispatch is disabled.
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="hyper-read-error">
+                {error}
+              </p>
+            )}
+          </>
+        )}
+      </aside>
+    </Localized>
+  );
+}
+
+function Coordination({
+  scope,
+  epoch,
+  dispatchEnabled,
+}: {
+  scope: string;
+  epoch: string;
+  dispatchEnabled: boolean;
+}) {
+  const t = useTranslation();
+  const { api } = useClient();
+  const selectionKey = JSON.stringify(["zeek-hyper-selection", scope, epoch]);
+  const [id, setId] = useState(() => {
+    try {
+      return localStorage.getItem(selectionKey) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [view, setView] = useState<"conversation" | "directory">(
+    "conversation",
+  );
+  const [history, setHistory] = useState(false);
+  const options = { path: { objective_id: id } };
+  const visible = !!id && view === "conversation";
+  const detail = useQuery("getHyperObjective", options, visible);
+  useEffect(() => {
+    if (visible)
+      return () =>
+        api.evict("getHyperObjective", { path: { objective_id: id } });
+  }, [api, id, visible]);
+  function select(value: string) {
+    setId(value);
+    try {
+      if (value) localStorage.setItem(selectionKey, value);
+      else localStorage.removeItem(selectionKey);
+    } catch {
+      /* The current window can still navigate without persistent storage. */
+    }
+    setView("conversation");
+    setHistory(false);
+  }
+  return (
+    <Localized>
+      <div className="hyper-console">
+        <div className="hyper-toolbar">
+          <div
+            className="hyper-views"
+            role="group"
+            aria-label={t("HyperAgent")}
+          >
+            <button
+              aria-pressed={view === "conversation"}
+              onClick={() => setView("conversation")}
+            >
+              <Glyph name="chat" />
+              Objective conversation
+            </button>
+            <button
+              aria-pressed={view === "directory"}
+              onClick={() => {
+                setView("directory");
+                setHistory(false);
+              }}
+            >
+              <Glyph name="folder" />
+              Workspace directory
+            </button>
+          </div>
+          <div className="hyper-toolbar-actions">
+            <IconButton
+              icon="history"
+              label="Objective history"
+              aria-expanded={history}
+              onClick={() => setHistory(!history)}
+            />
+            <IconButton
+              icon="plus"
+              label="New objective"
+              onClick={() => select("")}
+            />
+          </div>
+        </div>
+        {history && <History select={select} close={() => setHistory(false)} />}
+        {view === "directory" ? (
+          <HyperAgentDirectory />
+        ) : (
+          <div className="hyper-conversation-grid">
+            <ObjectiveConversation
+              key={"dialogue:" + id}
+              id={id}
+              scope={scope}
+              epoch={epoch}
+              detail={detail.row}
+              canSend={
+                !id ||
+                (detail.loaded &&
+                  !detail.error &&
+                  detail.row.intent !== "stopped")
+              }
+              select={select}
+            />
+            {detail.error && id ? (
+              <QueryError
+                message={detail.error.message}
+                retry={detail.reload}
+              />
+            ) : (
+              <ObjectiveStatus
+                key={"status:" + id}
+                epoch={epoch}
+                detail={detail.row}
+                dispatchEnabled={dispatchEnabled}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    </Localized>
+  );
+}
+
+function ConnectedCoordinator({ scope }: { scope: string }) {
+  const state = useQuery("getHyperAgent");
+  if (state.error)
+    return <QueryError message={state.error.message} retry={state.reload} />;
+  const epoch = text(state.row.database_epoch);
+  if (!epoch)
+    return (
+      <Localized>
+        <p role="status" className="hyper-empty">
+          Loading…
+        </p>
+      </Localized>
+    );
+  return (
+    <Coordination
+      key={epoch}
+      scope={scope}
+      epoch={epoch}
+      dispatchEnabled={state.row.dispatch_enabled === true}
+    />
+  );
+}
+
+export function HyperAgentPage() {
+  const client = useClient();
+  const generation = useSyncExternalStore(
+    client.api.subscribe,
+    () => client.api.connectionGeneration,
+  );
+  if (!client.connected)
+    return (
+      <Localized>
+        <p className="hyper-empty">Connect to open HyperAgent.</p>
+      </Localized>
+    );
+  const scope = serviceScope(client);
+  return (
+    <ConnectedCoordinator
+      key={JSON.stringify([scope, generation])}
+      scope={scope}
+    />
+  );
+}

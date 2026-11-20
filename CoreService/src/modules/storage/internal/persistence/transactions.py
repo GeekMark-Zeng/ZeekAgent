@@ -69,13 +69,7 @@ class Transaction:
         )
 
     async def append_event(self, draft: EventDraft) -> StoredEvent:
-        epoch = await self.connection.scalar(
-            select(tables.service_meta.c.value_json).where(
-                tables.service_meta.c.key == "event_epoch"
-            )
-        )
-        if not isinstance(epoch, str):
-            raise RuntimeError("The event epoch has not been initialized.")
+        epoch = await database_epoch(self.connection)
         timestamp = utc_now()
         event_id = new_id("evt")
         values = draft.model_dump(mode="json", exclude={"payload"})
@@ -128,6 +122,25 @@ def request_fingerprint(
         name.lower(): value.strip() for name, value in (semantic_headers or {}).items()
     }
     return sha256_hex({"body": request, "headers": normalized_headers})
+
+
+async def database_epoch(connection: AsyncConnection) -> str:
+    value = await connection.scalar(
+        select(tables.service_meta.c.value_json).where(tables.service_meta.c.key == "event_epoch")
+    )
+    if not isinstance(value, str):
+        raise RuntimeError("The database epoch is unavailable.")
+    return value
+
+
+async def _require_epoch(connection: AsyncConnection, expected: str | None) -> None:
+    if expected is not None and expected != await database_epoch(connection):
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            "The database was restored. Reload the objective before submitting a new request.",
+            409,
+            details={"reason": "database_epoch_changed"},
+        )
 
 
 _write_scopes: ContextVar[tuple[object, ...]] = ContextVar("zeek_write_scopes", default=())
@@ -237,6 +250,7 @@ class Database:
         *,
         semantic_headers: dict[str, str] | None = None,
         prepare: Preparation | None = None,
+        expected_database_epoch: str | None = None,
     ) -> MutationResult:
         if key is None or not key.strip() or len(key) > 200:
             raise ServiceError(ErrorCode.INVALID_REQUEST, "A valid Idempotency-Key is required.")
@@ -250,6 +264,7 @@ class Database:
         )
         if prepare is not None:
             async with self.engine.connect() as connection:
+                await _require_epoch(connection, expected_database_epoch)
                 cached = _replay_result(
                     (await connection.execute(select(tables.idempotency).where(identity)))
                     .mappings()
@@ -261,6 +276,7 @@ class Database:
             # Preparation is read-only and must never perform an external side effect.
             await prepare()
         async with self.transaction() as transaction:
+            await _require_epoch(transaction.connection, expected_database_epoch)
             existing = (
                 (await transaction.connection.execute(select(tables.idempotency).where(identity)))
                 .mappings()

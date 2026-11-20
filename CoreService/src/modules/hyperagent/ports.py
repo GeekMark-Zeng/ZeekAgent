@@ -1,8 +1,16 @@
 """Consumer-owned capabilities. A directory supplies summaries, never a project executor."""
 
-from typing import Protocol
+from typing import Literal, Protocol
 
+from zeekagent.domain.hyper_objectives import (
+    HyperEpochRequest,
+    HyperInputPage,
+    HyperInputSubmit,
+    HyperObjectiveDetail,
+    HyperObjectivePage,
+)
 from zeekagent.domain.hyperagent import HyperAgentPage, HyperWorkspacePage
+from zeekagent.domain.mutations import MutationResult
 
 
 class WorkspaceDirectoryPort(Protocol):
@@ -13,3 +21,21 @@ class WorkspaceDirectoryPort(Protocol):
     async def agents(
         self, *, workspace_id: str | None, limit: int, cursor: str | None
     ) -> HyperAgentPage: ...
+
+
+class ObjectiveJournalPort(Protocol):
+    async def epoch(self) -> str: ...
+    async def get(self, identity: str) -> HyperObjectiveDetail: ...
+    async def list(self, limit: int, cursor: str | None) -> HyperObjectivePage: ...
+    async def history(self, identity: str, limit: int, cursor: str | None) -> HyperInputPage: ...
+    async def submit(
+        self, identity: str | None, body: HyperInputSubmit, key: str
+    ) -> MutationResult: ...
+    async def control(
+        self,
+        identity: str,
+        action: Literal["pause", "resume", "stop"],
+        body: HyperEpochRequest,
+        key: str,
+        version: int,
+    ) -> MutationResult: ...

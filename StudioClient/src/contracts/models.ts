@@ -1,5 +1,19 @@
 // Generated from CoreService OpenAPI. Do not edit.
 export interface Schemas {
+  HyperEpochRequest: import("./models/HyperEpochRequest").HyperEpochRequest;
+  HyperExecutionPreferences: import("./models/HyperExecutionPreferences").HyperExecutionPreferences;
+  HyperInputPage: import("./models/HyperInputPage").HyperInputPage;
+  HyperInputReceipt: import("./models/HyperInputReceipt").HyperInputReceipt;
+  HyperInputSubmit: import("./models/HyperInputSubmit").HyperInputSubmit;
+  HyperInputSummary: import("./models/HyperInputSummary").HyperInputSummary;
+  HyperObjectiveDetail: import("./models/HyperObjectiveDetail").HyperObjectiveDetail;
+  HyperObjectivePage: import("./models/HyperObjectivePage").HyperObjectivePage;
+  HyperObjectiveSummary: import("./models/HyperObjectiveSummary").HyperObjectiveSummary;
+  HyperState: import("./models/HyperState").HyperState;
+  HyperObjectiveEventPayload: import("./models/HyperObjectiveEventPayload").HyperObjectiveEventPayload;
+  HyperObjectiveEvent: import("./models/HyperObjectiveEvent").HyperObjectiveEvent;
+  HyperInputEventPayload: import("./models/HyperInputEventPayload").HyperInputEventPayload;
+  HyperInputEvent: import("./models/HyperInputEvent").HyperInputEvent;
   HyperWorkspaceSummary: import("./models/HyperWorkspaceSummary").HyperWorkspaceSummary;
   HyperWorkspacePage: import("./models/HyperWorkspacePage").HyperWorkspacePage;
   HyperAgentSummary: import("./models/HyperAgentSummary").HyperAgentSummary;

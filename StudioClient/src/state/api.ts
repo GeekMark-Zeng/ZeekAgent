@@ -18,6 +18,10 @@ import {
   snapshotExpired,
 } from "./resource-errors";
 
+export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id"> & {
+  objective_id?: string;
+};
+
 export interface QueryState {
   data?: unknown;
   response?: ServiceResponse;
@@ -250,10 +254,7 @@ export class CoreApi {
       loading: false,
     });
   }
-  refresh(
-    operation?: OperationId,
-    scope?: Pick<ServiceEvent, "run_id" | "session_id">,
-  ) {
+  refresh(operation?: OperationId, scope?: RefreshScope) {
     for (const query of this.queries.values())
       if (
         (operation ||
@@ -266,7 +267,7 @@ export class CoreApi {
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
         (!scope ||
-          (["run_id", "session_id"] as const).every((key) => {
+          (["run_id", "session_id", "objective_id"] as const).every((key) => {
             const queried =
               query.options.path?.[key] || query.options.query?.[key];
             return !queried || !scope[key] || queried === scope[key];
@@ -294,7 +295,21 @@ export class CoreApi {
         this.publish(key, empty);
       }
     }
-    this.refresh();
+    if (
+      [
+        "createHyperObjective",
+        "submitHyperObjectiveInput",
+        "pauseHyperObjective",
+        "resumeHyperObjective",
+        "stopHyperObjective",
+      ].includes(operation)
+    ) {
+      const objective_id =
+        options.path?.objective_id || text(record(response.data).objective_id);
+      this.refresh("listHyperObjectives");
+      this.refresh("getHyperObjective", { objective_id });
+      this.refresh("listHyperObjectiveInputs", { objective_id });
+    } else this.refresh();
     return response;
   }
   async list(operation: OperationId, options: RequestOptions = {}) {

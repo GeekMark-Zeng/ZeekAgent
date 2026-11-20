@@ -1,0 +1,482 @@
+HyperEpochRequest:
+  properties:
+    database_epoch:
+      type: string
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+  additionalProperties: false
+  type: object
+  required:
+  - database_epoch
+  title: HyperEpochRequest
+HyperExecutionPreferences:
+  properties:
+    model_ref:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: 'null'
+      title: Model Ref
+    reasoning_effort:
+      anyOf:
+      - type: string
+        pattern: ^[a-z][a-z0-9_-]{0,31}$
+      - type: 'null'
+      title: Reasoning Effort
+    permission_level:
+      anyOf:
+      - type: string
+        enum:
+        - workspace_readonly
+        - workspace_full
+        - full
+      - type: 'null'
+      title: Permission Level
+  additionalProperties: false
+  type: object
+  title: HyperExecutionPreferences
+  description: Receiver preferences, independently of authorization and the coordinator model.
+HyperInputPage:
+  properties:
+    items:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperInputSummary
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - items
+  title: HyperInputPage
+HyperInputReceipt:
+  properties:
+    objective_id:
+      type: string
+      title: Objective Id
+    input_id:
+      type: string
+      title: Input Id
+    input_revision:
+      type: integer
+      minimum: 1.0
+      title: Input Revision
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+  additionalProperties: false
+  type: object
+  required:
+  - objective_id
+  - input_id
+  - input_revision
+  - version
+  title: HyperInputReceipt
+HyperInputSubmit:
+  properties:
+    database_epoch:
+      type: string
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+    text:
+      type: string
+      minLength: 1
+      title: Text
+    execution_settings:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperExecutionPreferences
+      - type: 'null'
+  additionalProperties: false
+  type: object
+  required:
+  - database_epoch
+  - text
+  title: HyperInputSubmit
+HyperInputSummary:
+  properties:
+    id:
+      type: string
+      title: Id
+    issuer_kind:
+      type: string
+      enum:
+      - user
+      - coordinator
+      title: Issuer Kind
+    text:
+      type: string
+      title: Text
+    input_revision:
+      type: integer
+      minimum: 1.0
+      title: Input Revision
+    delivery_state:
+      type: string
+      title: Delivery State
+    execution_settings:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperExecutionPreferences
+      - type: 'null'
+    created_at:
+      type: string
+      format: date-time
+      title: Created At
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - issuer_kind
+  - text
+  - input_revision
+  - delivery_state
+  - execution_settings
+  - created_at
+  title: HyperInputSummary
+HyperObjectiveDetail:
+  properties:
+    id:
+      type: string
+      title: Id
+    title:
+      type: string
+      title: Title
+    intent:
+      type: string
+      enum:
+      - active
+      - paused
+      - stopped
+      title: Intent
+    closure:
+      type: string
+      title: Closure
+    review_required:
+      type: boolean
+      title: Review Required
+    input_revision:
+      type: integer
+      minimum: 1.0
+      title: Input Revision
+    requirements_revision:
+      type: integer
+      minimum: 1.0
+      title: Requirements Revision
+    context_epoch:
+      type: integer
+      minimum: 1.0
+      title: Context Epoch
+    control_epoch:
+      type: integer
+      minimum: 1.0
+      title: Control Epoch
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+    created_at:
+      type: string
+      format: date-time
+      title: Created At
+    updated_at:
+      type: string
+      format: date-time
+      title: Updated At
+    unassigned_required:
+      type: integer
+      minimum: 0.0
+      title: Unassigned Required
+    work_item_count:
+      type: integer
+      minimum: 0.0
+      title: Work Item Count
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - title
+  - intent
+  - closure
+  - review_required
+  - input_revision
+  - requirements_revision
+  - context_epoch
+  - control_epoch
+  - version
+  - created_at
+  - updated_at
+  - unassigned_required
+  - work_item_count
+  title: HyperObjectiveDetail
+HyperObjectivePage:
+  properties:
+    items:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperObjectiveSummary
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - items
+  title: HyperObjectivePage
+HyperObjectiveSummary:
+  properties:
+    id:
+      type: string
+      title: Id
+    title:
+      type: string
+      title: Title
+    intent:
+      type: string
+      enum:
+      - active
+      - paused
+      - stopped
+      title: Intent
+    closure:
+      type: string
+      title: Closure
+    review_required:
+      type: boolean
+      title: Review Required
+    input_revision:
+      type: integer
+      minimum: 1.0
+      title: Input Revision
+    requirements_revision:
+      type: integer
+      minimum: 1.0
+      title: Requirements Revision
+    context_epoch:
+      type: integer
+      minimum: 1.0
+      title: Context Epoch
+    control_epoch:
+      type: integer
+      minimum: 1.0
+      title: Control Epoch
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+    created_at:
+      type: string
+      format: date-time
+      title: Created At
+    updated_at:
+      type: string
+      format: date-time
+      title: Updated At
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - title
+  - intent
+  - closure
+  - review_required
+  - input_revision
+  - requirements_revision
+  - context_epoch
+  - control_epoch
+  - version
+  - created_at
+  - updated_at
+  title: HyperObjectiveSummary
+HyperState:
+  properties:
+    coordinator_id:
+      type: string
+      const: hyperagent
+      title: Coordinator Id
+      default: hyperagent
+    database_epoch:
+      type: string
+      title: Database Epoch
+    dispatch_enabled:
+      type: boolean
+      title: Dispatch Enabled
+  additionalProperties: false
+  type: object
+  required:
+  - database_epoch
+  - dispatch_enabled
+  title: HyperState
+HyperObjectiveEventPayload:
+  type: object
+  properties:
+    objective_id:
+      type: string
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    intent:
+      enum:
+      - active
+      - paused
+      - stopped
+  required:
+  - objective_id
+  - version
+  additionalProperties: false
+HyperObjectiveEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      enum:
+      - hyper.objective.changed
+      type: string
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/HyperObjectiveEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+HyperInputEventPayload:
+  type: object
+  properties:
+    objective_id:
+      type: string
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    input_id:
+      type: string
+      minLength: 1
+    input_revision:
+      type: integer
+      minimum: 1
+  required:
+  - objective_id
+  - version
+  - input_id
+  - input_revision
+  additionalProperties: false
+HyperInputEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      enum:
+      - hyper.input.changed
+      type: string
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/HyperInputEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true

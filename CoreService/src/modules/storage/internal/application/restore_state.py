@@ -23,6 +23,7 @@ from zeekagent.modules.storage.internal.persistence.configuration_tables import 
     configuration_mutations,
 )
 from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
+from zeekagent.modules.storage.internal.persistence.hyperagent.recovery import fence_objectives
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.restore_guard import GUARD_KEY, PENDING_RUNS_KEY
@@ -224,6 +225,7 @@ async def fence_restored_state(
             event_epoch=epoch,
             held_run_ids=held_runs,
             held_job_ids=held_jobs,
+            held_objective_ids=await fence_objectives(connection, now.isoformat()),
             unknown_operation_ids=unknown,
             reopened_approval_ids=reopened,
             revoked_grants=revoked,

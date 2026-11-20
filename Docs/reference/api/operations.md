@@ -5,12 +5,21 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.105; 175 operations, 135 paths, 375 models.
+Generated from OpenAPI 1.0.0-rc.106; 184 operations, 142 paths, 389 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
 | Operation | Method | Path | Group |
 |---|---|---|---|
+| <a id="gethyperagent"></a>getHyperAgent | GET | `/api/v1/hyperagent` | HyperAgent |
+| <a id="listhyperobjectives"></a>listHyperObjectives | GET | `/api/v1/hyperagent/objectives` | HyperAgent |
+| <a id="createhyperobjective"></a>createHyperObjective | POST | `/api/v1/hyperagent/objectives` | HyperAgent |
+| <a id="gethyperobjective"></a>getHyperObjective | GET | `/api/v1/hyperagent/objectives/{objective_id}` | HyperAgent |
+| <a id="listhyperobjectiveinputs"></a>listHyperObjectiveInputs | GET | `/api/v1/hyperagent/objectives/{objective_id}/inputs` | HyperAgent |
+| <a id="submithyperobjectiveinput"></a>submitHyperObjectiveInput | POST | `/api/v1/hyperagent/objectives/{objective_id}/inputs` | HyperAgent |
+| <a id="pausehyperobjective"></a>pauseHyperObjective | POST | `/api/v1/hyperagent/objectives/{objective_id}/pause` | HyperAgent |
+| <a id="resumehyperobjective"></a>resumeHyperObjective | POST | `/api/v1/hyperagent/objectives/{objective_id}/resume` | HyperAgent |
+| <a id="stophyperobjective"></a>stopHyperObjective | POST | `/api/v1/hyperagent/objectives/{objective_id}/stop` | HyperAgent |
 | <a id="listhyperworkspaces"></a>listHyperWorkspaces | GET | `/api/v1/hyperagent/workspaces` | HyperAgent |
 | <a id="listhyperagents"></a>listHyperAgents | GET | `/api/v1/hyperagent/agents` | HyperAgent |
 | <a id="getworkspaceavailability"></a>getWorkspaceAvailability | GET | `/api/v1/workspaces/{workspace_id}/availability` | Workspaces |

@@ -2,14 +2,163 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.responses import JSONResponse
 
+from zeekagent.domain.hyper_objectives import (
+    HyperEpochRequest,
+    HyperInputPage,
+    HyperInputReceipt,
+    HyperInputSubmit,
+    HyperObjectiveDetail,
+    HyperObjectivePage,
+    HyperState,
+)
 from zeekagent.domain.hyperagent import HyperAgentPage, HyperWorkspacePage
 from zeekagent.modules.hyperagent.api.directory import HyperAgent
+from zeekagent.modules.service.internal.api.dependencies import (
+    IDEMPOTENT,
+    VERSIONED_IDEMPOTENT,
+    IdempotencyKey,
+    ResourceVersion,
+    mutation_response,
+)
 
 router = APIRouter(prefix="/api/v1/hyperagent", tags=["HyperAgent"])
 PageSize = Annotated[int, Query(ge=1, le=200)]
 Cursor = Annotated[str | None, Query(min_length=1, max_length=256)]
+
+
+def global_coordinator(request: Request) -> HyperAgent:
+    coordinator: HyperAgent = request.app.state.hyperagent
+    return coordinator
+
+
+Coordinator = Annotated[HyperAgent, Depends(global_coordinator)]
+
+
+@router.get("", operation_id="getHyperAgent", summary="Read the local coordination state")
+async def state(coordinator: Coordinator) -> HyperState:
+    return await coordinator.state()
+
+
+@router.get("/objectives", operation_id="listHyperObjectives", summary="Browse global objectives")
+async def list_objectives(
+    coordinator: Coordinator, limit: PageSize = 50, cursor: Cursor = None
+) -> HyperObjectivePage:
+    return await coordinator.objectives.list(limit, cursor)
+
+
+@router.get(
+    "/objectives/{objective_id}",
+    operation_id="getHyperObjective",
+    summary="Read the objective and outstanding work",
+)
+async def get_objective(
+    objective_id: str, coordinator: Coordinator, response: Response
+) -> HyperObjectiveDetail:
+    detail = await coordinator.objectives.get(objective_id)
+    response.headers["ETag"] = f'"{detail.version}"'
+    return detail
+
+
+@router.post(
+    "/objectives",
+    operation_id="createHyperObjective",
+    summary="Accept a new global objective",
+    status_code=202,
+    response_model=HyperInputReceipt,
+    openapi_extra=IDEMPOTENT,
+)
+async def create_objective(
+    body: HyperInputSubmit, coordinator: Coordinator, key: IdempotencyKey
+) -> JSONResponse:
+    return mutation_response(await coordinator.objectives.submit(None, body, key))
+
+
+@router.get(
+    "/objectives/{objective_id}/inputs",
+    operation_id="listHyperObjectiveInputs",
+    summary="Read original user messages",
+)
+async def list_inputs(
+    objective_id: str, coordinator: Coordinator, limit: PageSize = 50, cursor: Cursor = None
+) -> HyperInputPage:
+    return await coordinator.objectives.history(objective_id, limit, cursor)
+
+
+@router.post(
+    "/objectives/{objective_id}/inputs",
+    operation_id="submitHyperObjectiveInput",
+    summary="Accept a follow-up for this objective",
+    status_code=202,
+    response_model=HyperInputReceipt,
+    openapi_extra=IDEMPOTENT,
+)
+async def submit_input(
+    objective_id: str, body: HyperInputSubmit, coordinator: Coordinator, key: IdempotencyKey
+) -> JSONResponse:
+    return mutation_response(await coordinator.objectives.submit(objective_id, body, key))
+
+
+@router.post(
+    "/objectives/{objective_id}/pause",
+    operation_id="pauseHyperObjective",
+    summary="Pause pending coordination",
+    status_code=202,
+    response_model=HyperObjectiveDetail,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def pause(
+    objective_id: str,
+    body: HyperEpochRequest,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await coordinator.objectives.control(objective_id, "pause", body, key, version)
+    )
+
+
+@router.post(
+    "/objectives/{objective_id}/resume",
+    operation_id="resumeHyperObjective",
+    summary="Resume paused coordination",
+    status_code=202,
+    response_model=HyperObjectiveDetail,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def resume(
+    objective_id: str,
+    body: HyperEpochRequest,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await coordinator.objectives.control(objective_id, "resume", body, key, version)
+    )
+
+
+@router.post(
+    "/objectives/{objective_id}/stop",
+    operation_id="stopHyperObjective",
+    summary="Stop pending coordination",
+    status_code=202,
+    response_model=HyperObjectiveDetail,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def stop(
+    objective_id: str,
+    body: HyperEpochRequest,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await coordinator.objectives.control(objective_id, "stop", body, key, version)
+    )
 
 
 @router.get(

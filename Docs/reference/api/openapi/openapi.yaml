@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.105
+  version: 1.0.0-rc.106
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -66,6 +66,20 @@ tags:
   description: Jobs resources.
 security: []
 paths:
+  /api/v1/hyperagent:
+    $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent
+  /api/v1/hyperagent/objectives:
+    $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives
+  /api/v1/hyperagent/objectives/{objective_id}:
+    $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}
+  /api/v1/hyperagent/objectives/{objective_id}/inputs:
+    $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1inputs
+  /api/v1/hyperagent/objectives/{objective_id}/pause:
+    $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1pause
+  /api/v1/hyperagent/objectives/{objective_id}/resume:
+    $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1resume
+  /api/v1/hyperagent/objectives/{objective_id}/stop:
+    $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1stop
   /api/v1/hyperagent/workspaces:
     $ref: ./paths/hyperagent.yaml#/~1api~1v1~1hyperagent~1workspaces
   /api/v1/hyperagent/agents:
@@ -338,6 +352,34 @@ paths:
     $ref: ./paths/provider-migration.yaml#/~1api~1v1~1providers~1{provider_id}~1scope
 components:
   schemas:
+    HyperEpochRequest:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperEpochRequest
+    HyperExecutionPreferences:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperExecutionPreferences
+    HyperInputPage:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperInputPage
+    HyperInputReceipt:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperInputReceipt
+    HyperInputSubmit:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperInputSubmit
+    HyperInputSummary:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperInputSummary
+    HyperObjectiveDetail:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperObjectiveDetail
+    HyperObjectivePage:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperObjectivePage
+    HyperObjectiveSummary:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperObjectiveSummary
+    HyperState:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperState
+    HyperObjectiveEventPayload:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperObjectiveEventPayload
+    HyperObjectiveEvent:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperObjectiveEvent
+    HyperInputEventPayload:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperInputEventPayload
+    HyperInputEvent:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperInputEvent
     HyperWorkspaceSummary:
       $ref: ./schemas/hyperagent.yaml#/HyperWorkspaceSummary
     HyperWorkspacePage:

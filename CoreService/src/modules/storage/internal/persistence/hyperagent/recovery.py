@@ -1,0 +1,53 @@
+"""Hold restored work and invalidate authority in the same transaction as the epoch rotation."""
+
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    assignments,
+    handoffs,
+    inputs,
+    mandates,
+    objectives,
+    transitions,
+)
+
+
+async def fence_objectives(connection: AsyncConnection, now: str) -> list[str]:
+    held = await connection.scalars(
+        update(objectives)
+        .values(
+            review_required=True,
+            control_epoch=objectives.c.control_epoch + 1,
+            version=objectives.c.version + 1,
+            updated_at=now,
+        )
+        .returning(objectives.c.id)
+    )
+    await connection.execute(
+        update(inputs)
+        .where(inputs.c.delivery_state.in_(("pending", "held", "delivering")))
+        .values(delivery_state="held")
+    )
+    await connection.execute(
+        update(transitions)
+        .where(transitions.c.status.in_(("pending", "held", "leased")))
+        .values(
+            status="held",
+            reason="recovery_review_required",
+            lease_token=None,
+            version=transitions.c.version + 1,
+            updated_at=now,
+        )
+    )
+    for table in (mandates, assignments, handoffs):
+        await connection.execute(
+            update(table)
+            .where(table.c.status == "active")
+            .values(
+                status="review_required",
+                version=table.c.version + 1,
+                updated_at=now,
+            )
+        )
+    return sorted(held)

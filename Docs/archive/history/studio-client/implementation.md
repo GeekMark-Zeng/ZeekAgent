@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-11-20
+reviewed: 2026-11-21
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-21 HyperAgent 全局目标对话
+
+侧栏默认打开目标对话。目标历史和工作区目录各有入口，消息仅发往当前全局目标。收到服务回执后再显示已接收，响应丢失可用原键重试。修复了同地址重连未重新读取数据库代次、重新打开目标后显示过期控制按钮，以及切换目标时重复渲染输入框的问题。桌面事件按目标合并刷新，跨目标浏览按需释放消息页缓存。[原生验收记录](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md)
 
 ## 2026-11-20 原生 HyperAgent 目录
 

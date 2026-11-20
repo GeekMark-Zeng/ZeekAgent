@@ -36,6 +36,7 @@ class RestoreReport(StrictModel):
     event_epoch: str
     held_run_ids: list[str]
     held_job_ids: list[str]
+    held_objective_ids: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     unknown_operation_ids: list[str]
     reopened_approval_ids: list[str]
     revoked_grants: int

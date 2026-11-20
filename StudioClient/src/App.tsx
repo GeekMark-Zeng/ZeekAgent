@@ -19,7 +19,7 @@ import {
   type SettingsCategory,
 } from "./features/settings/settings-navigation";
 import { ActivityPage } from "./features/activity/ActivityPage";
-import { HyperAgentDirectory } from "./features/hyperagent/HyperAgentDirectory";
+import { HyperAgentPage } from "./features/hyperagent/HyperAgentPage";
 import { ActionDialog } from "./features/shared/ActionDialog";
 import { ConnectionDialog } from "./features/shared/ConnectionDialog";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
@@ -316,8 +316,6 @@ export default function App() {
                     <div className="breadcrumb hyper-breadcrumb">
                       <Glyph name="tower" />
                       <strong>HyperAgent</strong>
-                      <Glyph name="chevron" size={12} />
-                      <span>Workspace agents</span>
                     </div>
                   ) : (
                     heading
@@ -331,7 +329,7 @@ export default function App() {
                   {page === "sessions" ? (
                     <ConversationPage heading={heading} draftKey={draftKey} />
                   ) : page === "hyperagent" ? (
-                    <HyperAgentDirectory />
+                    <HyperAgentPage />
                   ) : page === "settings" ? (
                     <SettingsPage
                       target={settingsTarget}

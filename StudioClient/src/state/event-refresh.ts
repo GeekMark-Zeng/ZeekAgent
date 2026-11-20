@@ -1,8 +1,14 @@
 import type { OperationId } from "../contracts/operation-types";
 import type { ServiceEvent } from "../bridge/protocol";
-import type { CoreApi } from "./api";
+import type { CoreApi, RefreshScope } from "./api";
 
 const operations: Record<string, OperationId[]> = {
+  "hyper.objective.changed": [
+    "listHyperObjectives",
+    "getHyperObjective",
+    "listHyperObjectiveInputs",
+  ],
+  "hyper.input.changed": ["getHyperObjective", "listHyperObjectiveInputs"],
   "run.created": [
     "getRun",
     "getSession",
@@ -77,7 +83,7 @@ export class EventRefresh {
   private states = new Map<string, unknown>();
   private pending = new Map<
     string,
-    { operation?: OperationId; scope?: ServiceEvent }
+    { operation?: OperationId; scope?: RefreshScope }
   >();
   private timer: ReturnType<typeof setTimeout> | undefined;
   constructor(private readonly api: CoreApi) {}
@@ -103,8 +109,21 @@ export class EventRefresh {
     if (selected) {
       for (const operation of selected) {
         // Neither inventory accepts run_id or session_id. One refresh covers all visible filters.
-        if (operation === "listSessions" || operation === "listHyperAgents") {
+        if (
+          operation === "listSessions" ||
+          operation === "listHyperAgents" ||
+          operation === "listHyperObjectives"
+        ) {
           this.pending.set(operation, { operation });
+        } else if (
+          typeof event.payload.objective_id === "string" &&
+          event.type.startsWith("hyper.")
+        ) {
+          const objective_id = event.payload.objective_id;
+          this.pending.set(operation + ":" + objective_id, {
+            operation,
+            scope: { objective_id },
+          });
         } else {
           const key = `${operation}:${event.run_id || ""}:${event.session_id || ""}`;
           this.pending.set(key, { operation, scope: event });

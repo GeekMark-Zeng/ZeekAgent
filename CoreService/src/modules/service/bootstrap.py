@@ -143,7 +143,7 @@ from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.change_documents import ChangeDocuments
 from zeekagent.modules.storage.api.connections import Connections
 from zeekagent.modules.storage.api.event_log import EventLog
-from zeekagent.modules.storage.api.hyperagent import WorkspaceDirectory
+from zeekagent.modules.storage.api.hyperagent import ObjectiveJournal, WorkspaceDirectory
 from zeekagent.modules.storage.api.jobs import JobService
 from zeekagent.modules.storage.api.semantic_index import SemanticIndexBackend
 from zeekagent.modules.storage.api.transactions import Transaction
@@ -180,7 +180,9 @@ def create_app(
             )
             await app.state.settings_service.recover()
             app.state.artifacts = ArtifactService(connections.business, settings)
-            app.state.hyperagent = HyperAgent(WorkspaceDirectory(connections.business))
+            app.state.hyperagent = HyperAgent(
+                WorkspaceDirectory(connections.business), ObjectiveJournal(connections.business)
+            )
             app.state.change_documents = ChangeDocuments()
             assert connections.store is not None
             app.state.memories = MemoryService(connections.business, connections.store)

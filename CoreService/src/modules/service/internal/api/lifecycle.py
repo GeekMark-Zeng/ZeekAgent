@@ -68,8 +68,8 @@ class LifecycleGateMiddleware:
         if database is None:
             await self.app(scope, receive, send)
         else:
-            control = scope.get("method") in {"GET", "HEAD"} or scope.get("path", "").endswith(
-                ("/cancel", "/stop", "/inputs", "/decisions")
+            control = scope.get("method") in {"GET", "HEAD"} or path.endswith(
+                ("/cancel", "/stop", "/pause", "/inputs", "/decisions")
             )
             async with database.maintenance.use(control=control):
                 await self.app(scope, receive, send)
