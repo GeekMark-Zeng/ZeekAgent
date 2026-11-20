@@ -12,6 +12,7 @@ from zeekagent.domain.jobs import (
     ModelDiscoveryJobResult,
     ProviderTestJobResult,
     SessionDeleteJobResult,
+    SessionTitleJobResult,
 )
 from zeekagent.modules.service.internal.runtime.job_dispatcher import JobDispatcher, JobHandler
 from zeekagent.modules.storage.internal.application.jobs import JobService
@@ -32,6 +33,38 @@ async def enqueue(jobs, key="one", *, policy="restart", kind="model_discovery"):
     )
     assert_design_schema("JobAccepted", result.body)
     return result.body["job_id"]
+
+
+async def test_slow_session_titles_leave_capacity_for_an_interactive_job(jobs):
+    release, started = asyncio.Event(), asyncio.Event()
+    titles = [await enqueue(jobs, f"title-{i}", kind="session_title") for i in range(2)]
+
+    async def title(lease):
+        started.set()
+        await release.wait()
+        return SessionTitleJobResult(session_id=lease.job.id, title="Ledger")
+
+    async def discover(_lease):
+        return ModelDiscoveryJobResult(provider_id="example")
+
+    dispatcher = JobDispatcher(
+        jobs,
+        {"session_title": JobHandler(title), "model_discovery": JobHandler(discover)},
+        max_workers=2,
+    )
+    await dispatcher.start()
+    try:
+        await asyncio.wait_for(started.wait(), 1)
+        probe = await enqueue(jobs, "interactive")
+        result = await asyncio.wait_for(wait_job(jobs, probe, "succeeded"), 1)
+        assert result.result.provider_id == "example"
+        assert (await jobs.get(titles[1])).status == "queued"
+        release.set()
+        for identifier in titles:
+            assert (await wait_job(jobs, identifier, "succeeded")).result.title == "Ledger"
+    finally:
+        release.set()
+        await dispatcher.stop()
 
 
 async def wait_job(jobs, job_id, status):

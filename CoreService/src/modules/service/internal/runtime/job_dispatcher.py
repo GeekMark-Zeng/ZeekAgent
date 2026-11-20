@@ -209,6 +209,13 @@ class JobDispatcher:
                         if foreground < self.max_workers
                         else set()
                     )
+                    # Slow titles must leave a worker for interactive and prerequisite jobs.
+                    if self.max_workers > 1 and kinds - {"session_title"}:
+                        active_titles = sum(
+                            kind == "session_title" for kind in self.worker_kinds.values()
+                        )
+                        if active_titles >= self.max_workers - 1:
+                            kinds.discard("session_title")
                     # Reclamation has one bounded background slot. Waiting for idle must not
                     # consume every slot needed by the foreground work it is waiting on.
                     if "session_delete" in self.handlers and not cleanup_active:
