@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-07
+reviewed: 2026-11-20
 ---
 
 # ZeekAgent 当前文档入口
@@ -26,6 +26,7 @@ ZeekAgent 只有一种自适应执行方式。主 Agent 负责理解目标、选
 
 ## 待实施计划
 
+- HyperAgent 在本地协调各工作区 Agent。模块与执行边界见[核心服务设计](design/architecture/hyperagent.md)，协调台交互与 Demo 入口见 [UI 设计](design/studio-client/hyperagent-ui.md)。
 - [Electron Chromium 浏览器验证](implementation/core-service/browser-sdk.md)：已实现的预览、后台、人工检查、配对执行与恢复。原方案见[历史计划](archive/design/architecture/electron-chromium-browser-plan-2026-11-02.md)，实际验证范围及待验项见[实施记录](archive/verification/core-service/electron-chromium-2026-11-02.md)。
 
 历史设计、已完成的迁移计划、日期限定的测试与性能报告均移入[独立归档](archive/INDEX.md)。归档保留当时结论和限制，不混入当前索引，也不代表当前版本仍保留旧功能。原始需求与决策编号仅用于追溯。
