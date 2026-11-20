@@ -81,6 +81,7 @@ async def apply_shell_capability(
     live = await current_permissions(
         source.resolver,
         source.run.session_id,
+        source.run.id,
     )
     live.agent = agent_limit
     error = shell_access_error(

@@ -46,7 +46,7 @@ class CheckRetryDecision:
 async def recovery_context(parent: "FileToolMiddleware", task: AgentTask) -> str:
     """Hash meaningful recovery inputs, excluding run IDs, generations and event counters."""
     configuration = parent.configuration
-    live = await current_permissions(parent.resolver, parent.run.session_id)
+    live = await current_permissions(parent.resolver, parent.run.session_id, parent.run.id)
     copy = await parent.copy()
     capture_policy = None
     if copy is not None:

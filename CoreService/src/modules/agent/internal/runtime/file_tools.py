@@ -216,6 +216,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         await current_permissions(
             self.resolver,
             self.run.session_id,
+            self.run.id,
         )
         if (
             self.configuration.task_binding is not None
@@ -866,6 +867,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             live = await current_permissions(
                 self.resolver,
                 self.run.session_id,
+                self.run.id,
             )
             if name not in {tool.name for tool in self.tools} or any(
                 limit.allowed_tools is not None and name not in limit.allowed_tools
@@ -897,6 +899,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         live = await current_permissions(
             self.resolver,
             self.run.session_id,
+            self.run.id,
         )
         live.agent = agent_limit
         path = arguments.get("path", ".")

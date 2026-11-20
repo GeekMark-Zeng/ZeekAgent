@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.109; 404 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.110; 405 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -1077,6 +1077,7 @@ Additional properties: true. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| execution_limit | no | `(Schemas["RunExecutionLimit"] \| null)` |  |
 | awaiting_children | no | `boolean` | The coordinator waits for background child progress; this run remains active.; default: false |
 | id | yes | `string` | Opaque resource identifier.; minLength: 1 |
 | version | yes | `number` | minimum: 1 |
@@ -1102,6 +1103,20 @@ Additional properties: true. Conditional definitions: none.
 | retry_of_run_id | no | `(Schemas["Id"] \| null)` |  |
 | phases | yes | `Array<Schemas["PhaseSummary"]>` |  |
 | development_id | no | `(string \| null)` | default: null |
+
+## RunExecutionLimit
+
+Host-issued permission ceiling bound to a Run and its source mandate.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `Schemas["Id"]` |  |
+| work_item_id | yes | `Schemas["Id"]` |  |
+| mandate_id | yes | `Schemas["Id"]` |  |
+| mandate_revision | yes | `number` | minimum: 1 |
+| permission_level | yes | `"workspace_readonly" \| "workspace_full" \| "full"` |  |
 
 ## Invocation
 

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 
 async def review_scoped_command(tools: "FileToolMiddleware", operation: Operation) -> None:
-    live = await current_permissions(tools.resolver, tools.run.session_id)
+    live = await current_permissions(tools.resolver, tools.run.session_id, tools.run.id)
     needs_review = any(
         settings.automatic_level == "workspace_readonly"
         for settings in (

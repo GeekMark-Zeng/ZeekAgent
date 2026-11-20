@@ -24,6 +24,7 @@ from zeekagent.domain.runs import (
     TurnCreate,
 )
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.domain.tool_permissions import RunExecutionLimit
 from zeekagent.modules.execution.api.run_preparation import preparation_inputs
 from zeekagent.modules.storage.api import conversation_tables as history
 from zeekagent.modules.storage.api import run_tables as tables
@@ -275,6 +276,7 @@ class RunService:
         prepared_inputs: dict[str, Any] | None = None,
         admission: RunAdmission | None = None,
         routing: DevelopmentRouting | None = None,
+        execution_limit: RunExecutionLimit | None = None,
     ) -> MutationResult:
         """Persist one accepted turn inside the caller's business transaction."""
         if admission is not None and admission.guard is not None:
@@ -347,6 +349,20 @@ class RunService:
                         "verification_policy": target.verification_policy.model_dump(mode="json")
                     }
                 )
+        if admission is not None and admission.retry_of_run_id is not None:
+            from zeekagent.modules.storage.api.run_access import read_run_access
+
+            _, inherited = await read_run_access(
+                transaction.connection, session_id, admission.retry_of_run_id
+            )
+            if inherited is not None:
+                execution_limit = inherited.model_copy(update={"id": new_id("run_limit")})
+        if execution_limit is not None:
+            configuration = configuration.model_copy(update={"execution_limit": execution_limit})
+        elif configuration.execution_limit is not None:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "The Run permission record needs review.", 403
+            )
         digest = content_digest(configuration.model_dump(mode="json"))
         if admission is not None and admission.existing_turn is not None:
             turn = admission.existing_turn
@@ -371,6 +387,7 @@ class RunService:
         config_id = new_id("config")
         run = Run(
             id=run_id,
+            execution_limit=execution_limit,
             created_at=now,
             updated_at=now,
             turn_id=turn.id,

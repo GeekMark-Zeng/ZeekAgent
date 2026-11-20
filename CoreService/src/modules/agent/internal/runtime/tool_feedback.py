@@ -103,7 +103,7 @@ class ToolFeedback:
         if lookup_hint and names:
             names.add("search_tools")
         try:
-            live = await current_permissions(source.resolver, source.run.session_id)
+            live = await current_permissions(source.resolver, source.run.session_id, source.run.id)
             live.agent = await source.agent_policy.current_limit()
         except ServiceError as error:
             if error.code == ErrorCode.PERMISSION_DENIED:
@@ -112,9 +112,7 @@ class ToolFeedback:
         limits = (*source.frozen.limits("frozen"), *live.limits("live"))
         readonly = session_requires_readonly_tools(
             live.session.automatic_level, has_workspace=source.files is not None
-        ) or any(
-            limit.permission == "workspace_readonly" for limit in limits
-        )
+        ) or any(limit.permission == "workspace_readonly" for limit in limits)
         candidates = []
         for tool in source.tools:
             if tool.name not in names:
@@ -183,9 +181,7 @@ class ToolFeedback:
         if any(tool.name == "search_tools" for tool in tools):
             message += " If unclear, use search_tools with a relevant keyword."
         if name in ALLOWED_TOOLS and "run_browser" in names:
-            message += (
-                " Browser actions are nested calls of run_browser, not standalone tools."
-            )
+            message += " Browser actions are nested calls of run_browser, not standalone tools."
             if any(tool.name == "search_tools" for tool in tools):
                 message += (
                     " For an action's parameters query search_tools with "
@@ -209,8 +205,10 @@ class ToolFeedback:
         tools = [tool for tool in await self.available(call_id) if tool.name != "search_tools"]
         exact = next((tool for tool in tools if tool.name == query.query), None)
         if query.include_schema:
-            if exact is None and query.query.startswith("run_browser.") and any(
-                tool.name == "run_browser" for tool in tools
+            if (
+                exact is None
+                and query.query.startswith("run_browser.")
+                and any(tool.name == "run_browser" for tool in tools)
             ):
                 from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import (
                     browser_action_schema,

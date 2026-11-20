@@ -72,6 +72,7 @@ class WebTools:
         live = await current_permissions(
             self.resolver,
             self.run.session_id,
+            self.run.id,
         )
         live.agent = await self.agent_policy.current_limit(name)
         if any(

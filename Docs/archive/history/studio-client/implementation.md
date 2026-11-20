@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 工作区 Run 的授权来源
+
+桌面契约可读取受管 Run 的工单、授权修订与权限上限。旧 Run 可以省略该字段。服务与桌面共用的规范已更新到 rc.110。[运行时权限说明](../../../implementation/core-service/hyperagent.md#工作区-run-如何保留授权上限)
+
 ## 2026-11-21 HyperAgent 工单及前置交付
 
 目标状态按需读取工单详情和前置交付，可区分「上游工作区待确定」和「等待上游交付回执」。宽屏支持键盘和拖动调整栏宽，窄屏通过标题栏打开状态抽屉。工单筛选和前后翻页使用服务的目标及修订范围。[当前能力](../../../implementation/core-service/hyperagent.md) · [验证记录](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md)

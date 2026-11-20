@@ -18,6 +18,7 @@ from zeekagent.domain.resources import (
     UserInput,
     _nonnullable_schema,
 )
+from zeekagent.domain.tool_permissions import RunExecutionLimit
 from zeekagent.domain.verification_policy import VerificationPolicyTarget
 from zeekagent.domain.workflow_resources import WorkflowRunBinding, WorkflowToolBinding
 
@@ -84,6 +85,9 @@ class TurnCreate(StrictModel):
 
 
 class Run(Resource):
+    execution_limit: RunExecutionLimit | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     turn_id: NonemptyString
     session_id: NonemptyString
     development_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -189,6 +193,9 @@ class RunInput(Resource):
 
 
 class RunConfiguration(StrictModel):
+    execution_limit: RunExecutionLimit | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     verification_policy: dict[str, JsonValue] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )

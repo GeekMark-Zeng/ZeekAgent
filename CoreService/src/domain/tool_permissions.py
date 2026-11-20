@@ -2,8 +2,24 @@
 
 from pydantic import Field, field_validator
 
-from zeekagent.domain.models import StrictModel
+from zeekagent.domain.models import PositiveInt, StrictModel
+from zeekagent.domain.resources import NonemptyString
 from zeekagent.modules.contracts.api.permissions import HardLimit, PermissionLevel
+
+
+def narrower_permission(first: PermissionLevel, second: PermissionLevel) -> PermissionLevel:
+    order = ("workspace_readonly", "workspace_full", "full")
+    return min((first, second), key=order.index)
+
+
+class RunExecutionLimit(StrictModel):
+    """Host-issued workspace authority retained by the Run across changes of management."""
+
+    id: NonemptyString
+    work_item_id: NonemptyString
+    mandate_id: NonemptyString
+    mandate_revision: PositiveInt
+    permission_level: PermissionLevel
 
 
 class ToolPermissionSettings(StrictModel):
@@ -36,6 +52,9 @@ class AgentToolLimit(StrictModel):
 
 class ToolPermissionSnapshot(StrictModel):
     session: ToolPermissionSettings = Field(default_factory=ToolPermissionSettings)
+    run_ceiling: PermissionLevel | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     agent: AgentToolLimit | None = None
     parent: AgentToolLimit | None = None
     ancestors: list[AgentToolLimit] = Field(
@@ -44,6 +63,11 @@ class ToolPermissionSnapshot(StrictModel):
 
     def limits(self, prefix: str) -> tuple[HardLimit, ...]:
         return (
+            *(
+                (HardLimit("run authorization", self.run_ceiling),)
+                if self.run_ceiling is not None
+                else ()
+            ),
             *(() if prefix == "frozen" else (self.session.limit("session"),)),
             *((self.agent.limit(prefix + " agent"),) if self.agent is not None else ()),
             *((self.parent.limit(prefix + " parent"),) if self.parent is not None else ()),

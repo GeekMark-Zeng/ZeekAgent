@@ -61,6 +61,7 @@ class MemoryTools:
         live = await current_permissions(
             self.parent.resolver,
             self.parent.run.session_id,
+            self.parent.run.id,
         )
         live.agent = await self.parent.agent_policy.current_limit(TOOL_NAME)
         snapshots = (self.parent.frozen, live)

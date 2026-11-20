@@ -90,6 +90,7 @@ class ValidationTools:
         live = await current_permissions(
             tools.resolver,
             tools.run.session_id,
+            tools.run.id,
         )
         live.agent = await tools.agent_policy.current_limit(self.permission_tool)
         for limit in (*tools.frozen.limits("frozen"), *live.limits("live")):

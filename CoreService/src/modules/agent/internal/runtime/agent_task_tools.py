@@ -292,7 +292,9 @@ class TaskDelegation(TaskExecutor):
 
         assert self.task_record is not None
         binding = TaskExecutionBinding.model_validate(self.task_record.execution_binding)
-        live = await current_permissions(self.parent.resolver, self.parent.run.session_id)
+        live = await current_permissions(
+            self.parent.resolver, self.parent.run.session_id, self.parent.run.id
+        )
         for limit in (*binding.parent_permissions.limits("frozen parent"), *live.limits("live")):
             if (
                 binding.service_verification

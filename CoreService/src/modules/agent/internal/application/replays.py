@@ -282,8 +282,17 @@ class ReplayService:
                 raise ServiceError(
                     ErrorCode.VERSION_CONFLICT, "The session changed after preview.", 412
                 )
+            from zeekagent.modules.storage.api.run_access import read_run_access
+
+            _, inherited = await read_run_access(
+                transaction.connection, source.session_id, source.id
+            )
+            execution_limit = (
+                inherited.model_copy(update={"id": new_id("run_limit")}) if inherited else None
+            )
             config = configuration.model_copy(
                 update={
+                    "execution_limit": execution_limit,
                     "replay_preview_id": preview.id,
                     "context_epoch": session["context_epoch"],
                     "required_delegations": payload["required_delegations"],
@@ -316,6 +325,7 @@ class ReplayService:
             )
             run = Run(
                 id=run_id,
+                execution_limit=execution_limit,
                 created_at=now,
                 updated_at=now,
                 turn_id=turn.id,

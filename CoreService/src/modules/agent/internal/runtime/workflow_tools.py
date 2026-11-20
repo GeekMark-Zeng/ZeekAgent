@@ -173,6 +173,7 @@ class WorkflowTools(TaskExecutor):
             live = await current_permissions(
                 self.parent.resolver,
                 self.parent.run.session_id,
+                self.parent.run.id,
             )
             if any(
                 limit.permission == "workspace_readonly"

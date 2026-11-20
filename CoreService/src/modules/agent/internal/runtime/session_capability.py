@@ -38,6 +38,7 @@ async def apply_session_capability(
     live = await current_permissions(
         source.resolver,
         source.run.session_id,
+        source.run.id,
     )
     level = live.session.automatic_level
     tools = request.tools

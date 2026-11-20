@@ -136,7 +136,7 @@ def feedback_source(monkeypatch, names, *, advertised=None, allowed=None):
         tools=tools,
         observer=SimpleNamespace(calls={"owner": owner}),
         resolver=None,
-        run=SimpleNamespace(session_id="session"),
+        run=SimpleNamespace(id="run", session_id="session"),
         agent_policy=SimpleNamespace(
             current_limit=AsyncMock(
                 return_value=AgentToolLimit(

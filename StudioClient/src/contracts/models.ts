@@ -95,6 +95,7 @@ export interface Schemas {
   TurnCreate: import("./models/TurnCreate").TurnCreate;
   TurnRetry: import("./models/TurnRetry").TurnRetry;
   Run: import("./models/Run").Run;
+  RunExecutionLimit: import("./models/RunExecutionLimit").RunExecutionLimit;
   Invocation: import("./models/Invocation").Invocation;
   Attempt: import("./models/Attempt").Attempt;
   ModelOutputPerformance: import("./models/ModelOutputPerformance").ModelOutputPerformance;

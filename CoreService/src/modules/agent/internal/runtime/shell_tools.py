@@ -161,6 +161,7 @@ class ShellTools:
         live = await current_permissions(
             self.resolver,
             self.run.session_id,
+            self.run.id,
         )
         live.agent = await self.agent_policy.current_limit("run_shell")
         isolated = self.configuration.execution_mode == "isolated"
@@ -469,6 +470,7 @@ class ShellTools:
         live = await current_permissions(
             self.resolver,
             self.run.session_id,
+            self.run.id,
         )
         automatic_full = bool(live.session and live.session.automatic_level == "full")
         needs_review = (scope_review if scoped else (not isolated and not automatic_full)) or any(

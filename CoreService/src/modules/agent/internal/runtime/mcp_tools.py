@@ -92,6 +92,7 @@ class McpTools:
         live = await current_permissions(
             self.resolver,
             self.run.session_id,
+            self.run.id,
         )
         live.agent = limit
         if any(not permits(item.allowed_tools, binding.tool) for item in live.limits("live")):

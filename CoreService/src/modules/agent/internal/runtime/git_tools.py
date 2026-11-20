@@ -111,6 +111,7 @@ class GitTools:
         live = await current_permissions(
             parent.resolver,
             parent.run.session_id,
+            parent.run.id,
         )
         live.agent = await parent.agent_policy.current_limit(name)
         if any(

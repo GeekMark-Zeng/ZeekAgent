@@ -86,11 +86,12 @@ async def live_scope(
 
             configuration = await read_run_configuration(database, session.active_run_id)
             frozen = ToolPermissionSnapshot.model_validate(configuration.tool_permissions or {})
-            await current_permissions(
+            live = await current_permissions(
                 ModelResolver(database, settings),
                 session.id,
+                session.active_run_id,
             )
-            limits += frozen.limits("frozen")
+            limits = (*live.limits("live"), *frozen.limits("frozen"))
             limit = await AgentPolicy(database, settings, configuration).current_limit()
             read_only = limit is None or limit.permission == "workspace_readonly"
         else:

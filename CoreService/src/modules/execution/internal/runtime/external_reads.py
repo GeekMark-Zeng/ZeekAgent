@@ -228,6 +228,7 @@ class ExternalReads:
         live = await current_permissions(
             parent.resolver,
             parent.run.session_id,
+            parent.run.id,
         )
         live.agent = agent_limit or await parent.agent_policy.current_limit(name)
         limits = (

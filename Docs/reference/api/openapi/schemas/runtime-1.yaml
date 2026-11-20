@@ -682,9 +682,31 @@ TurnRetry:
   required:
   - retry_of_run_id
   additionalProperties: false
+RunExecutionLimit:
+  type: object
+  additionalProperties: false
+  description: Host-issued permission ceiling bound to a Run and its source mandate.
+  properties:
+    id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    work_item_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    mandate_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    mandate_revision:
+      type: integer
+      minimum: 1
+    permission_level:
+      type: string
+      enum: [workspace_readonly, workspace_full, full]
+  required: [id, work_item_id, mandate_id, mandate_revision, permission_level]
 Run:
   type: object
   properties:
+    execution_limit:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/RunExecutionLimit
+      - type: 'null'
     awaiting_children:
       type: boolean
       default: false

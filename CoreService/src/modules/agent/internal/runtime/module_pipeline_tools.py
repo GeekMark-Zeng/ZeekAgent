@@ -71,7 +71,7 @@ async def authorize_repair_dispatch(
         raise ServiceError(ErrorCode.PERMISSION_DENIED, "Module repairs require a workspace.", 403)
     paths = sorted({path for identifier in selected for path in modules[identifier].files})
     targets = tuple(tools.files.target(path) for path in paths)
-    live = await current_permissions(tools.resolver, tools.run.session_id)
+    live = await current_permissions(tools.resolver, tools.run.session_id, tools.run.id)
     live.agent = await tools.agent_policy.current_limit("repair_module_deliveries")
     limits = (*tools.frozen.limits("frozen"), *live.limits("live"))
     action = ActionFacts("repair_module_deliveries", "file_write", targets)
