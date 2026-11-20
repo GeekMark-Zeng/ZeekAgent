@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-11-19
+reviewed: 2026-11-20
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-20 工作区目录探测与重连
+
+两个同时挂载的控件检查同一目录，修复前产生两次宿主请求，修复后共用一次。在同一端口重新连接后，旧服务迟到的“目录缺失”曾覆盖新结果；回归现验证新连接的“可用”状态保留。仅显示登记信息的页面不再轮询目录，按名称关联工作区的过程改为逐项查表。[宿主实现](../../../implementation/studio-client/electron-host.md)
 
 ## 2026-11-19 托管服务重连、草稿归属与启动请求
 

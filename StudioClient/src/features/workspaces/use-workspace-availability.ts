@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { WorkspaceAvailability } from "../../contracts/models/WorkspaceAvailability";
 import { useClient } from "../../state/client-context";
 import { record, text, type RecordValue } from "../../state/records";
+import { serviceScope } from "../../state/service-scope";
 
 export type DirectoryStatus = WorkspaceAvailability["status"];
 const states: DirectoryStatus[] = [
@@ -24,7 +25,8 @@ export function directoryLabel(status: DirectoryStatus | undefined) {
 }
 
 export function useWorkspaceAvailability(rows: RecordValue[]) {
-  const { api, connected, endpoint } = useClient();
+  const client = useClient();
+  const { api, connected } = client;
   const [checking, setChecking] = useState(false);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
@@ -41,10 +43,15 @@ export function useWorkspaceAvailability(rows: RecordValue[]) {
       }))
       .sort((a, b) => a.workspace_id.localeCompare(b.workspace_id)),
   );
-  const key = `${endpoint}:${directories}`;
+  const key = JSON.stringify([
+    serviceScope(client),
+    client.endpoint,
+    api.connectionGeneration,
+    directories,
+  ]);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => {
-    if (!connected) return;
+    if (!connected || directories === "[]") return;
     const controller = new AbortController();
     const directoriesToCheck: { workspace_id: string }[] =
       JSON.parse(directories);
@@ -59,11 +66,9 @@ export function useWorkspaceAvailability(rows: RecordValue[]) {
             .map(async ({ workspace_id }) => {
               try {
                 const data = record(
-                  await api.read(
-                    "getWorkspaceAvailability",
-                    { path: { workspace_id } },
-                    true,
-                  ),
+                  await api.readFresh("getWorkspaceAvailability", {
+                    path: { workspace_id },
+                  }),
                 );
                 results[workspace_id] = states.includes(
                   data.status as DirectoryStatus,
@@ -91,7 +96,9 @@ export function useWorkspaceAvailability(rows: RecordValue[]) {
       });
     return () => controller.abort();
   }, [api, connected, key, directories, revision]);
+  const hasDirectories = directories !== "[]";
   useEffect(() => {
+    if (!connected || !hasDirectories) return;
     const visible = () => {
       if (document.visibilityState === "visible") refresh();
     };
@@ -103,10 +110,10 @@ export function useWorkspaceAvailability(rows: RecordValue[]) {
       document.removeEventListener("visibilitychange", visible);
       window.clearInterval(timer);
     };
-  }, [refresh]);
+  }, [refresh, connected, hasDirectories]);
   return {
     availability: connected && result?.key === key ? result.states : {},
     refreshAvailability: refresh,
-    checking,
+    checking: connected && hasDirectories && checking,
   };
 }

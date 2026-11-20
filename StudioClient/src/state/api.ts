@@ -169,6 +169,13 @@ export class CoreApi {
     this.queries.clear();
     for (const listener of this.listeners) listener();
   }
+  // Independent observers want the current probe. Only an invalidation needs a trailing read.
+  readFresh(operation: OperationId, options: RequestOptions = {}) {
+    return (
+      this.pending.get(this.key(operation, options)) ??
+      this.read(operation, options, true)
+    );
+  }
   async read(
     operation: OperationId,
     options: RequestOptions = {},

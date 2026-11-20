@@ -10,6 +10,7 @@ import { Localized } from "../../i18n";
 import { Field } from "../../ui";
 import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
 import { useWorkspaceChoices } from "../workspaces/use-workspace-choices";
+import { useWorkspaceAvailability } from "../workspaces/use-workspace-availability";
 import { SchemaFields } from "./SchemaFields";
 import { LoadMore } from "./LoadMore";
 import { SchemaSelect } from "./SchemaSelect";
@@ -26,6 +27,7 @@ export function SessionFields({
 }) {
   const workspaceId = text(value.workspace_id);
   const workspaces = useWorkspaceChoices(workspaceId);
+  const { availability } = useWorkspaceAvailability(workspaces.rows);
   const options = workspaceId ? { query: { workspace_id: workspaceId } } : {};
   const providers = useQuery("listProviders", options);
   const change = (key: string, next: unknown) =>
@@ -56,8 +58,8 @@ export function SessionFields({
                   disabled:
                     !!row.archived ||
                     !!row.deleted_at ||
-                    (!!workspaces.availability[text(row.id)] &&
-                      workspaces.availability[text(row.id)] !== "available"),
+                    (!!availability[text(row.id)] &&
+                      availability[text(row.id)] !== "available"),
                 })),
               ]}
             />

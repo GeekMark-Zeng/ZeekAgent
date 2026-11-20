@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-19
+reviewed: 2026-11-20
 ---
 
 # Electron 桌面宿主的实现与边界
@@ -8,6 +8,8 @@ reviewed: 2026-11-19
 本页描述当前 Electron / TypeScript 实现。历史迁移证据另见[归档验收记录](../../archive/verification/studio-client/electron-migration-2026-10-25.md)，实现存在不代表全部交付门禁已经通过。旧 Tauri 文档仅用于追溯。
 
 ## 前后端分离
+
+窗口内多个控件同时核对同一工作区的目录状态时，共享在途读取。仅用工作区名称和路径的选择器直接使用登记信息。重新聚焦窗口或显式刷新仍会检查目录。同一端口重新建立连接后重新核对，旧连接的迟到结果不会覆盖当前状态。
 
 React 组件、CSS、字体、图标、会话状态投影与工作流编辑器继续原位复用。唯一桌面边界是 `window.zeekDesktop`：沙箱 preload 暴露具名方法，TypeScript 宿主执行 HTTP/SSE、原生对话框、文件传输、SDK 操作和窗口控制。renderer 不获得 Node、任意 IPC、磁盘写入或任意 URL 请求能力。
 

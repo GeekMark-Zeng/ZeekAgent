@@ -42,6 +42,14 @@ export function useSessionWorkspaces(
   const resolved = new Map(
     workspaces.map((workspace) => [text(workspace.id), workspace]),
   );
+  const missing = JSON.stringify(
+    entries
+      .filter(({ id }) => {
+        const row = resolved.get(id);
+        return !row?.name || row.name === id;
+      })
+      .map(({ id }) => id),
+  );
   entries.forEach(({ id }, index) => {
     const fresh = record(cached[index].data);
     const supplied = resolved.get(id);
@@ -51,17 +59,6 @@ export function useSessionWorkspaces(
     )
       resolved.set(id, fresh);
   });
-  const missing = JSON.stringify(
-    entries
-      .filter(
-        ({ id }) =>
-          !workspaces.some(
-            (workspace) =>
-              workspace.id === id && workspace.name && workspace.name !== id,
-          ),
-      )
-      .map(({ id }) => id),
-  );
   useEffect(() => {
     if (!connected) return;
     const subscriptions = (JSON.parse(missing) as string[]).map((id) => {
