@@ -1094,7 +1094,7 @@
     "modules/service/internal/application/settings.py": [
       "sqlalchemy:insert,select",
       "zeekagent.modules.storage.api.conversation_tables:workspaces",
-      "zeekagent.modules.storage.api.settings_tables:settings_views",
+      "zeekagent.modules.storage.api.settings_tables:read_settings_view,settings_views",
       "zeekagent.modules.storage.api.tables:idempotency",
       "zeekagent.modules.storage.api.transactions:Database,MutationResult,Transaction,request_fingerprint"
     ],

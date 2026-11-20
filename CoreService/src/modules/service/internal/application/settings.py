@@ -6,7 +6,6 @@ from typing import Any
 
 from pydantic import BaseModel, JsonValue, ValidationError
 from sqlalchemy import insert, select
-from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.configuration import ResourceSource
@@ -32,7 +31,7 @@ from zeekagent.modules.execution.api.mutations import ConfigurationMutations
 from zeekagent.modules.execution.api.provider_catalog import ProviderCatalog
 from zeekagent.modules.storage.api.conversation_tables import workspaces
 from zeekagent.modules.storage.api.resource_records import workspace_record
-from zeekagent.modules.storage.api.settings_tables import settings_views
+from zeekagent.modules.storage.api.settings_tables import read_settings_view, settings_views
 from zeekagent.modules.storage.api.tables import idempotency
 from zeekagent.modules.storage.api.transactions import (
     Database,
@@ -212,15 +211,8 @@ class SettingsService:
             overrides=additions,
         )
 
-    @staticmethod
-    async def stored(connection: AsyncConnection, identifier: str) -> SettingsRecord | None:
-        value = await connection.scalar(
-            select(settings_views.c.snapshot_json).where(settings_views.c.id == identifier)
-        )
-        return SettingsRecord.model_validate(value) if value is not None else None
-
     async def publish(self, transaction: Transaction, record: SettingsRecord) -> SettingsRecord:
-        current = await self.stored(transaction.connection, record.id)
+        current = await read_settings_view(transaction.connection, record.id)
         if current is not None and current.config_digest == record.config_digest:
             return self.with_revision(record, current)
         if current is not None:
@@ -317,7 +309,7 @@ class SettingsService:
             user, workspace = await self.sources(scope)
             record = self.record(scope, user, workspace)
             async with self.database.engine.connect() as connection:
-                stored = await self.stored(connection, record.id)
+                stored = await read_settings_view(connection, record.id)
             if stored is not None and stored.config_digest == record.config_digest:
                 return self.response(self.with_revision(record, stored))
             async with self.database.transaction() as transaction:
