@@ -427,7 +427,9 @@ async def get_objective(
 @router.post(
     "/objectives",
     operation_id="createHyperObjective",
-    summary="Accept a new global objective",
+    summary=(
+        "Accept a global objective or continue explicitly referenced work in its original objective"
+    ),
     status_code=202,
     response_model=HyperInputReceipt,
     openapi_extra=IDEMPOTENT,

@@ -136,21 +136,23 @@ export function OriginalReport({
   );
 }
 
-function SourceLink({
+export function ResultSourceLink({
   goal,
   source,
   index,
+  onContinue,
 }: {
   goal: string;
   source: RecordValue;
-  index: number;
+  index?: number;
+  onContinue?: (source: RecordValue) => void;
 }) {
   const [open, setOpen] = useState(false);
   const client = useClient();
   const t = useTranslation();
   const delivery = source.kind === "delivery";
   return (
-    <li>
+    <>
       <button
         className="text-button"
         type="button"
@@ -172,22 +174,31 @@ function SourceLink({
           name={delivery ? "chat" : open ? "caret" : "chevron"}
           size={13}
         />
-        <span data-no-i18n>
-          [{index}] {text(source.workspace_name)}
-        </span>
-        {delivery && t("Open final reply")}
+        {index === undefined ? t(open ? "Close referenced result" : "Open referenced result") : (
+          <>
+            <span data-no-i18n>[{index}] {text(source.workspace_name)}</span>
+            {delivery && t("Open final reply")}
+          </>
+        )}
       </button>
       {open && <OriginalReport goal={goal} source={source} />}
-    </li>
+      {(open || delivery) && onContinue && (
+        <button type="button" className="text-button" onClick={() => onContinue(source)}>
+          <Glyph name="chat" size={13} />{t("Continue from this result")}
+        </button>
+      )}
+    </>
   );
 }
 
 export function InquiryResponse({
   goal,
   inquiry,
+  onContinue,
 }: {
   goal: string;
   inquiry: RecordValue;
+  onContinue?: (source: RecordValue) => void;
 }) {
   const t = useTranslation();
   const snapshot = record(inquiry.snapshot);
@@ -260,12 +271,9 @@ export function InquiryResponse({
               analysis.source_numbers.map((n) => {
                 const source = refs[number(n) - 1];
                 return source ? (
-                  <SourceLink
-                    key={text(source.id)}
-                    goal={goal}
-                    index={number(n)}
-                    source={source}
-                  />
+                  <li key={text(source.id)}>
+                    <ResultSourceLink goal={goal} index={number(n)} source={source} onContinue={onContinue} />
+                  </li>
                 ) : null;
               })}
           </ul>

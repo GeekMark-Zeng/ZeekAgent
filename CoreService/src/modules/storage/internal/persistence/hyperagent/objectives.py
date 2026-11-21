@@ -28,8 +28,15 @@ from zeekagent.domain.hyper_objectives import (
 )
 from zeekagent.domain.hyper_profile_commands import alias_command
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
+from zeekagent.domain.hyper_source_text import addressed_ranges, native_execution_reference
 from zeekagent.domain.mutations import MutationResult
-from zeekagent.domain.serialization import canonical_json, content_digest, new_id, utc_now
+from zeekagent.domain.serialization import (
+    canonical_json,
+    content_digest,
+    new_id,
+    sha256_hex,
+    utc_now,
+)
 from zeekagent.modules.contracts.api.coordinator_models import ModelLookup
 from zeekagent.modules.contracts.api.target_selection import TargetSelection
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
@@ -45,6 +52,15 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs i
     queue_recipients,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_references import (
+    ExecutionOwner,
+    execution_owner,
+    global_execution_goal,
+    original_selection,
+    record_global_route,
+    same_result,
+    unavailable,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import (
     original_rules,
     record_rules,
@@ -303,13 +319,26 @@ class ObjectiveJournal:
         )
         path = ROOT if identity is None else f"{ROOT}/{identity}/inputs"
         title = " ".join(body.text.lstrip()[:120].split())
+        chosen = body.continue_from
+        execution_refs = list(
+            dict.fromkeys(
+                ref
+                for _, _, ref in addressed_ranges(body.text)
+                if ref.startswith("hitem_") or native_execution_reference(ref)
+            )
+        )
+        if chosen and chosen.id not in execution_refs:
+            execution_refs.append(chosen.id)
+        route_marker = "hroute_" + sha256_hex(key)
         lookup: ModelLookup | None = None
         profile_command = (
-            alias_command(body.text) if settings is None and not body.file_handoffs else None
+            alias_command(body.text)
+            if settings is None and not body.file_handoffs and not chosen
+            else None
         )
         kind = (
             inquiry_kind(body.text)
-            if identity and settings is None and not body.file_handoffs
+            if identity and settings is None and not body.file_handoffs and not chosen
             else None
         )
         snapshot: HyperProgressSnapshot | None = None
@@ -352,11 +381,19 @@ class ObjectiveJournal:
                 inputs.c.request_epoch,
                 inputs.c.content_digest,
                 inputs.c.execution_settings,
+                inputs.c.delivery_state,
             ).where(
                 inputs.c.client_request_id == key,
                 inputs.c.issuer_kind == "user",
             )
+            prior_route = None
             if identity is None:
+                prior_route = await connection.scalar(
+                    select(transitions.c.cause_ref).where(transitions.c.id == route_marker)
+                )
+            if prior_route:
+                previous = previous.where(inputs.c.id == prior_route)
+            elif identity is None:
                 previous = previous.join(
                     objectives, objectives.c.id == inputs.c.objective_id
                 ).where(
@@ -367,11 +404,20 @@ class ObjectiveJournal:
                 previous = previous.where(inputs.c.objective_id == identity)
             existing = (await connection.execute(previous)).mappings().one_or_none()
             if existing:
+                recorded = (
+                    await original_selection(connection, existing.id)
+                    if existing.delivery_state == ADDRESSED
+                    else None
+                )
                 if (
                     existing["request_epoch"] != body.database_epoch
                     or existing["content_digest"] != digest
                     or existing["execution_settings"] != settings
-                    or (identity is None) != (existing["input_revision"] == 1)
+                    or bool(recorded) != bool(chosen)
+                    or recorded
+                    and chosen
+                    and not same_result(recorded, chosen)
+                    or (identity is None and not prior_route) != (existing["input_revision"] == 1)
                     or [
                         rule.model_dump(include=set(HyperFileHandoff.model_fields))
                         for rule in (await original_rules(connection, [existing["id"]])).get(
@@ -408,12 +454,34 @@ class ObjectiveJournal:
                     )
                 return receipt(identity, source, revision, version)
             now = utc_now().isoformat()
-            objective_id = identity or new_id("objective")
+            target = identity
+            resolved: dict[str, ExecutionOwner] = {}
+            if target is None and execution_refs:
+                target, resolved = await global_execution_goal(connection, execution_refs)
+                if await connection.scalar(
+                    select(inputs.c.id).where(
+                        inputs.c.objective_id == target, inputs.c.client_request_id == key
+                    )
+                ):
+                    raise ServiceError(
+                        ErrorCode.IDEMPOTENCY_CONFLICT,
+                        "This input identity is already in use.",
+                        409,
+                    )
+            objective_id = target or new_id("objective")
+            if chosen:
+                if chosen.id not in resolved:
+                    resolved[chosen.id] = await execution_owner(
+                        connection, chosen.id, objective=objective_id
+                    )
+                live = resolved[chosen.id].result
+                if not live or not same_result(live, chosen):
+                    raise unavailable()
             revision = version = control_epoch = 1
             hold_reason = None
             routed = {}
             plan_revision = 1
-            if identity is None:
+            if target is None:
                 await connection.execute(
                     insert(objectives).values(
                         id=objective_id,
@@ -439,13 +507,9 @@ class ObjectiveJournal:
                         )
                     )
                 return receipt(objective_id, source, revision, version)
-            if identity is not None:
+            if target is not None:
                 row = (
-                    (
-                        await connection.execute(
-                            select(objectives).where(objectives.c.id == identity)
-                        )
-                    )
+                    (await connection.execute(select(objectives).where(objectives.c.id == target)))
                     .mappings()
                     .one_or_none()
                 )
@@ -466,7 +530,17 @@ class ObjectiveJournal:
                 )
                 revision = max(latest or 0, plan_revision) + 1
                 if self.planning and lookup and settings is None and not body.file_handoffs:
-                    routed = await addressed_recipients(connection, row, body.text)
+                    routed = await addressed_recipients(
+                        connection, row, body.text, resolved, chosen
+                    )
+                if execution_refs and not routed:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "Identify the recipient of each requested action "
+                        "before continuing this execution.",
+                        409,
+                        details={"reason": "execution_recipient_unclear"},
+                    )
                 if not routed:
                     await supersede_rules(connection, objective_id, now)
                     await control_deliveries(connection, objective_id, "supersede", now)
@@ -540,7 +614,20 @@ class ObjectiveJournal:
                     parent_hold=hold_reason,
                     now=now,
                     routes=frozen_model(config, config_revision, lookup).routes,
+                    resolved=resolved,
+                    selected=chosen,
                 )
+                if identity is None:
+                    await record_global_route(
+                        connection,
+                        route_marker,
+                        objective_id,
+                        input_id,
+                        revision,
+                        version,
+                        body.database_epoch,
+                        now,
+                    )
                 tx.may_unblock_runs = True
             else:
                 await record_rules(connection, objective_id, input_id, body.file_handoffs, now)
@@ -594,6 +681,11 @@ class ObjectiveJournal:
                 "database_epoch": body.database_epoch,
                 "content_digest": digest,
                 "execution_settings": settings,
+                **(
+                    {"continue_from": chosen.model_dump(mode="json", exclude={"workspace_name"})}
+                    if chosen
+                    else {}
+                ),
                 **(
                     {"file_handoffs": [r.model_dump(mode="json") for r in body.file_handoffs]}
                     if body.file_handoffs

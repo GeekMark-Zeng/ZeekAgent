@@ -127,6 +127,22 @@ def registered_location() -> ColumnElement[bool]:
     )
 
 
+def newer_report_exists() -> ColumnElement[bool]:
+    p, newer = workspace_reports.c, workspace_reports.alias("later_report").c
+    return (
+        select(newer.id)
+        .where(
+            newer.work_item_id == p.work_item_id,
+            newer.run_id == p.run_id,
+            newer.generation == p.generation,
+            newer.kind == p.kind,
+            tuple_(newer.created_at, newer.id) > tuple_(p.created_at, p.id),
+        )
+        .correlate(workspace_reports)
+        .exists()
+    )
+
+
 def current_report_sources() -> Select[tuple[Any, ...]]:
     p, w, r = workspace_reports.c, work_items.c, runs.c
     return (

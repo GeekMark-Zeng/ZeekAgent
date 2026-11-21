@@ -8,6 +8,7 @@ from sqlalchemy.sql import Select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_source_text import addressed_ranges, native_execution_reference
 from zeekagent.domain.resources import ContentBlock, InputTextBlock, UserInput
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest, utc_now
@@ -19,6 +20,12 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs i
     ADDRESSED,
     DELIVER,
     followup_instruction,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_references import (
+    execution_owner,
+    result_scopes,
+    same_result,
+    unavailable,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import (
     read_settings,
@@ -174,6 +181,7 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
                 u.content_digest,
                 m.allowed_model_routes,
                 m.permission_ceiling,
+                m.scope_refs,
                 x.proposal_index,
             )
             .select_from(
@@ -259,12 +267,28 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
         for left, right in spans
         if 0 <= left < right <= len(row.text)
     )
+    scopes = result_scopes(row.scope_refs)
     if (
         not passages
-        or followup_instruction(passages) != row.instruction
+        or followup_instruction(passages, scopes) != row.instruction
         or content_digest(row.instruction) != row.command_digest
     ):
         raise changed("source_revision_changed")
+    native_refs = {
+        ref
+        for p in passages
+        for _, _, ref in addressed_ranges(p.text)
+        if native_execution_reference(ref)
+    }
+    pins = {scope.result.id: scope.result for scope in scopes}
+    for ref in native_refs | pins.keys():
+        owner = await execution_owner(conn, ref, objective=current.objective)
+        if (
+            owner.task != row.item
+            or ref in pins
+            and (not owner.result or not same_result(pins[ref], owner.result))
+        ):
+            raise unavailable()
     return DirectedInput(
         ticket,
         row.command,

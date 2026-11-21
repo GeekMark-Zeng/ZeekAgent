@@ -104,7 +104,7 @@ def bound_sources() -> Select[tuple[Any, ...]]:
 _bound = bound_sources()
 
 
-def stage_sources(*, current: bool) -> Select[tuple[Any, ...]]:
+def stage_sources(*, current: bool, allow_paused: bool = False) -> Select[tuple[Any, ...]]:
     n, m, v, w, g, r = (
         notifications.c,
         messages.c,
@@ -148,8 +148,8 @@ def stage_sources(*, current: bool) -> Select[tuple[Any, ...]]:
         ).where(
             assignments.c.status == "active",
             r.status == "succeeded",
-            w.intent == "active",
-            g.intent == "active",
+            w.intent != "stopped" if allow_paused else w.intent == "active",
+            g.intent != "stopped" if allow_paused else g.intent == "active",
             w.input_revision == g.input_revision,
             w.input_revision == n.source_refs["plan_revision"].as_integer(),
             m.status == "completed",

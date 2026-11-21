@@ -10,9 +10,18 @@ _PREFIX = (
     r"(?:(?:for|to|workspace)[^\S\r\n]+|"
     r"(?:\u7ed9|\u8ba9|\u53d1\u7ed9|\u5de5\u4f5c\u533a)[^\S\r\n]*|@)"
 )
+_EXECUTION_ID = r"(?:session|development|run|turn|hreport|msg)_[0-9a-f]{32}"
+_NATIVE_ID = re.compile(_EXECUTION_ID, re.ASCII)
+_CONTINUE = (
+    r"(?:(?:please[ \t]+)?continue[ \t]+(?:(?:session|run|task|report|turn|development)[ \t]+)?"
+    r"|(?:\u8bf7[ \t]*)?\u7ee7\u7eed[ \t]*(?:(?:\u4f1a\u8bdd|\u4efb\u52a1|\u6267\u884c|"
+    r"\u6c47\u62a5|\u62a5\u544a)[ \t]*)?)"
+    rf"[\"'`\u201c]?(?P<native>{_EXECUTION_ID})(?![a-z0-9_])[\"'`\u201d]?"
+    r"[ \t]*[,\uff0c:\uff1a]?[ \t]*"
+)
 _LABEL = (
     rf"(?:(?:{_PREFIX})?(?:[\"'`\u201c](?P<quoted>[^\"'`\u201d\r\n]+)[\"'`\u201d]"
-    r"|(?P<bare>(?:[a-z]:[\\/]|/|(?:workspace|ws|hitem)_)[^\r\n;]*?))"
+    rf"|(?P<bare>{_EXECUTION_ID}|(?:[a-z]:[\\/]|/|(?:workspace|ws|hitem)_)[^\r\n;]*?))"
     rf"|{_PREFIX}(?P<named>[\w][\w .-]{{0,199}}?))[^\S\r\n]*[:\uff1a]"
 )
 _ASK = r"(?:please[ \t]+)?(?:ask|tell)[ \t]+(?P<english>[\w][\w .-]{0,199}?)[ \t]+to(?=[ \t]+\S)"
@@ -23,14 +32,35 @@ _REQUEST = (
 )
 _ADDRESS = re.compile(
     r"(?im)(?:^|(?<=[.!?;\u3002\uff01\uff1f\uff1b]))[^\S\r\n]*"
-    rf"(?:{_LABEL}|{_ASK}|{_REQUEST})"
+    rf"(?:{_CONTINUE}|{_LABEL}|{_ASK}|{_REQUEST})"
 )
 _SENTENCE_END = re.compile(r"[!?;\u3002\uff01\uff1f\uff1b]|\.(?=\s|$)")
+_QUOTED_LINE = re.compile(r"(?m)^ {0,3}(?:(?P<fence>`{3,}|~{3,})(?P<tail>[^\n]*)|>[^\n]*)")
 
 
-def addressed_ranges(text: str, *, single_sentence: bool = False) -> Iterator[tuple[int, int, str]]:
+def native_execution_reference(label: str) -> bool:
+    return _NATIVE_ID.fullmatch(label) is not None
+
+
+def _addresses(text: str) -> Iterator[re.Match[str]]:
+    start, fence = 0, ""
+    for line in _QUOTED_LINE.finditer(text):
+        marker = line["fence"] or ""
+        if not fence:
+            yield from _ADDRESS.finditer(text, start, line.start())
+            fence = marker
+            start = line.end()
+        elif marker.startswith(fence) and not line["tail"].strip():
+            fence, start = "", line.end()
+    if not fence:
+        yield from _ADDRESS.finditer(text, start)
+
+
+def addressed_ranges(
+    text: str, *, single_sentence: bool = False, keep_execution_line: bool = False
+) -> Iterator[tuple[int, int, str]]:
     """An explicit 'For workspace: ...' on a line also covers quotes within that clause."""
-    labels = iter(_ADDRESS.finditer(text))
+    labels = _addresses(text)
     current = next(labels, None)
     while current is not None:
         following = next(labels, None)
@@ -38,10 +68,17 @@ def addressed_ranges(text: str, *, single_sentence: bool = False) -> Iterator[tu
         newline = text.find("\n", current.end(), end)
         if newline >= 0:
             end = newline
-        if single_sentence and (stop := _SENTENCE_END.search(text, current.end(), end)):
+        reference = next(value for value in current.groups() if value).strip()
+        explicit = keep_execution_line and (
+            reference.startswith("hitem_") or native_execution_reference(reference)
+        )
+        if (
+            single_sentence
+            and not explicit
+            and (stop := _SENTENCE_END.search(text, current.end(), end))
+        ):
             end = stop.end()
-        reference = next(value for value in current.groups() if value)
-        yield current.start(), end, reference.strip()
+        yield current.start(), end, reference
         current = following
 
 

@@ -3,10 +3,10 @@ import { Localized, useTranslation } from "../../i18n";
 import type { NoticeFocus } from "./NotificationInbox";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { CoordinatorModel } from "./CoordinatorModel";
-import { InquiryResponse } from "./WorkspaceReports";
+import { InquiryResponse, ResultSourceLink } from "./WorkspaceReports";
 import { DeliveryReceipt } from "./DeliveryReceipt";
 import {
   completeFiles,
@@ -29,9 +29,16 @@ type Draft = {
   question?: string;
   recipient?: WorkspaceReply;
   files?: FileDraft[];
+  fromResult?: RecordValue;
 };
 const volatileDrafts = new Map<string, Draft>();
 const selectQuestion = "Choose which question to answer.";
+
+function resultReference(source: RecordValue): RecordValue {
+  const fields = ["id", "kind", "version", "digest", "workspace_id", "workspace_name",
+    "task_id", "session_id", "run_id", "generation"];
+  return Object.fromEntries(fields.map((name) => [name, source[name]]));
+}
 
 function readDraft(slot: string): Draft {
   const active = volatileDrafts.get(slot);
@@ -59,6 +66,7 @@ function readDraft(slot: string): Draft {
           question: text(value.question) || undefined,
           recipient,
           files: fileDrafts(value.files),
+          fromResult: value.fromResult ? resultReference(record(value.fromResult)) : undefined,
         }
       : fallback;
   } catch {
@@ -67,7 +75,7 @@ function readDraft(slot: string): Draft {
 }
 
 function saveDraft(slot: string, value: Draft, persist = true) {
-  const hasContent = Boolean(value.text || value.files?.length);
+  const hasContent = Boolean(value.text || value.files?.length || value.fromResult);
   if (hasContent) volatileDrafts.set(slot, value);
   else volatileDrafts.delete(slot);
   if (!persist) return;
@@ -88,6 +96,7 @@ export function InputHistory({
   onCurrentPage,
   currentCompletion,
   focus,
+  onContinue,
 }: {
   id: string;
   epoch: string;
@@ -97,6 +106,7 @@ export function InputHistory({
   onCurrentPage?: (visible: boolean) => void;
   currentCompletion?: string;
   focus?: NoticeFocus;
+  onContinue?: (source: RecordValue) => void;
 }) {
   const [previous, setPrevious] = useState<string[]>([]);
   const cursor = previous.at(-1);
@@ -162,7 +172,7 @@ export function InputHistory({
             </header>
             <p data-no-i18n>{text(row.text)}</p>
             {!!row.profile_edit && <ProfileReceipt edit={record(row.profile_edit)} />}
-            {!!row.inquiry && <InquiryResponse goal={id} inquiry={record(row.inquiry)} />}
+            {!!row.inquiry && <InquiryResponse goal={id} inquiry={record(row.inquiry)} onContinue={onContinue} />}
             {records(row.deliveries).length > 0 && (
               <ul className="hyper-input-deliveries">
                 {records(row.deliveries).map((delivery) => (
@@ -181,6 +191,7 @@ export function InputHistory({
                       <span data-no-i18n>{text(delivery.outcome)}</span>
                     </button>
                     <small>{recipientStatus(delivery)}</small>
+                    {!!delivery.continue_from && <ResultSourceLink goal={id} source={record(delivery.continue_from)} />}
                   </li>
                 ))}
               </ul>
@@ -230,6 +241,9 @@ function deliveryLabel(state: string) {
 
 function recipientStatus(delivery: RecordValue) {
   const reason = text(delivery.reason);
+  if (reason === "awaiting_assignment") return "Waiting for the first assignment";
+  if (reason === "execution_reference_unavailable" || reason === "ambiguous_session_task")
+    return "The referenced result or execution changed";
   if (reason === "waiting_input") return "Waiting for input";
   if (reason === "waiting_approval") return "Waiting for approval";
   if (reason === "recovery_required" || reason === "recovery_review_required") return "Recovery required";
@@ -379,6 +393,12 @@ export function ObjectiveConversation({
     setDraft(value);
     saveDraft(slot, value, persist || !value.text);
   }
+  function continueResult(source: RecordValue) {
+    if (busy.current || reply || draft.files?.length) return;
+    setError("");
+    update({ ...draft, fromResult: resultReference(source), recipient: undefined, question: undefined, key: "" }, true);
+    textarea.current?.focus();
+  }
   async function submit() {
     if (
       busy.current ||
@@ -388,18 +408,14 @@ export function ObjectiveConversation({
       !completeFiles(draft.files || [])
     )
       return;
-    const recipient =
-      (!draft.files?.length && draft.recipient) ||
-      reply ||
-      (!draft.files?.length &&
-      single &&
-      question === draft.question &&
-      isOfferedAnswer(draft.text, single)
-        ? workspaceReply(single, "answer")
-        : undefined);
+    const canAnswer = !draft.fromResult && !draft.files?.length;
+    const automaticReply = canAnswer && single && question === draft.question && isOfferedAnswer(draft.text, single)
+      ? workspaceReply(single, "answer")
+      : undefined;
+    const recipient = (canAnswer && draft.recipient) || reply || automaticReply;
     if (
       !recipient &&
-      !draft.files?.length &&
+      canAnswer &&
       pendingTargets.some((row) => isOfferedAnswer(draft.text, row))
     ) {
       setError(selectQuestion);
@@ -411,6 +427,7 @@ export function ObjectiveConversation({
       question: draft.question,
       recipient,
       files: draft.files,
+      fromResult: draft.fromResult,
     };
     busy.current = true;
     update(submission, true);
@@ -463,6 +480,7 @@ export function ObjectiveConversation({
           body: {
             database_epoch: epoch,
             text: submission.text,
+            ...(submission.fromResult && { continue_from: submission.fromResult }),
             ...(submission.files?.length && {
               file_handoffs: submission.files.map((file) => ({
                 path: file.path,
@@ -521,6 +539,7 @@ export function ObjectiveConversation({
               onCurrentPage={setOnCurrentPage}
               currentCompletion={text(record(detail.completion).id)}
               focus={focus}
+              onContinue={canSend && !sending && !reply && !draft.files?.length ? continueResult : undefined}
             >
               {hasPlan && (targetPage.error || targetPage.rows.length > 0) ? (
                 targetPage.error ? (
@@ -602,11 +621,7 @@ export function ObjectiveConversation({
         >
           {error && (
             <div role="alert" className="hyper-read-error">
-              <span>
-                {error === selectQuestion
-                  ? t("Choose which question to answer.")
-                  : error}
-              </span>
+              <span>{t(error)}</span>
               {error !== selectQuestion && (
                 <Button
                   type="submit"
@@ -635,6 +650,17 @@ export function ObjectiveConversation({
               />
             </div>
           )}
+          {draft.fromResult && !reply && (
+            <div className="hyper-reply-scope">
+              <Glyph name="chat" size={14} />
+              <span>{t("Continuing from a result")}</span>
+              <strong data-no-i18n title={text(draft.fromResult.id)}>
+                {text(draft.fromResult.workspace_name)} · v{number(draft.fromResult.version)}
+              </strong>
+              <IconButton type="button" icon="close" label="Remove result reference" disabled={sending}
+                onClick={() => update({ ...draft, fromResult: undefined, key: "" }, true)} />
+            </div>
+          )}
           <textarea
             ref={textarea}
             aria-label={t("Message HyperAgent")}
@@ -654,12 +680,13 @@ export function ObjectiveConversation({
               const frozenQuestion = draft.text ? draft.question : question;
               update({
                 files: draft.files,
+                fromResult: draft.fromResult,
                 text: value,
                 key: "",
                 question: frozenQuestion,
                 recipient:
                   reply ||
-                  (single &&
+                (!draft.fromResult && single &&
                   question === frozenQuestion &&
                   isOfferedAnswer(value, single)
                     ? workspaceReply(single, "answer")
@@ -691,14 +718,14 @@ export function ObjectiveConversation({
               <Glyph name="tower" size={15} />
               HyperAgent
             </span>
-            {!reply && id && !draft.text && !draft.files?.length && (
+            {!reply && !draft.fromResult && id && !draft.text && !draft.files?.length && (
               <IconButton type="button" icon="activity" label="Analyze workspace reports" disabled={sending || !canSend}
                 onClick={() => {
                   update({text:`/review ${t("Analyze the workspace reports")}`, key:""}, true);
                   textarea.current?.focus();
                 }} />
             )}
-            {!reply && (
+            {!reply && !draft.fromResult && (
               <IconButton
                 type="button"
                 icon="file"

@@ -7,7 +7,7 @@ from pydantic import ConfigDict, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
-from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt
+from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt, HyperReportReference
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.hyper_profile_commands import HyperProfileEdit
 from zeekagent.domain.models import PositiveInt, ReasoningEffort, StrictModel
@@ -61,6 +61,7 @@ class HyperModelPatch(HyperEpochRequest):
 
 class HyperInputSubmit(HyperEpochRequest):
     text: str = Field(min_length=1)
+    continue_from: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
     execution_settings: HyperExecutionPreferences | None = None
     file_handoffs: list[HyperFileHandoff] = Field(default_factory=list, exclude_if=lambda v: not v)
 
@@ -148,6 +149,7 @@ class HyperInputDelivery(StrictModel):
     session_id: str | None
     state: Literal["pending", "held", "delivered", "cancelled", "superseded"]
     reason: str | None = None
+    continue_from: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class HyperInputSummary(StrictModel):

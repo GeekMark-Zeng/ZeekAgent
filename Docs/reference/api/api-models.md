@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.126; 461 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.127; 461 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -44,6 +44,7 @@ Additional properties: false. Conditional definitions: none.
 | session_id | yes | `(string \| null)` |  |
 | state | yes | `"pending" \| "held" \| "delivered" \| "cancelled" \| "superseded"` |  |
 | reason | no | `(string \| null)` |  |
+| continue_from | no | `(Schemas["HyperReportReference"] \| null)` |  |
 
 ## HyperInputPage
 
@@ -75,6 +76,7 @@ Additional properties: false. Conditional definitions: none.
 | database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
 | text | yes | `string` | minLength: 1 |
 | execution_settings | no | `(Schemas["HyperExecutionPreferences"] \| null)` |  |
+| continue_from | no | `(Schemas["HyperReportReference"] \| null)` |  |
 
 ## HyperFileHandoff
 

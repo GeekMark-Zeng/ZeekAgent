@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from pydantic import JsonValue
-from sqlalchemy import select, tuple_
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -17,7 +17,10 @@ from zeekagent.modules.contracts.api.coordination import (
 )
 from zeekagent.modules.contracts.api.coordinator_models import FrozenCoordinationModel
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import stage_sources
-from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import report_rows
+from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
+    newer_report_exists,
+    report_rows,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     inputs,
@@ -94,19 +97,7 @@ async def review_materials(
         material(goal, "user_input", origin.id, revision, origin.text, original.routes), []
     )
     p, a, w, r, m = workspace_reports.c, assignments.c, work_items.c, runs.c, mandates.c
-    newer = workspace_reports.alias("later_report").c
-    replacement = (
-        select(newer.id)
-        .where(
-            newer.work_item_id == p.work_item_id,
-            newer.run_id == p.run_id,
-            newer.generation == p.generation,
-            newer.kind == p.kind,
-            tuple_(newer.created_at, newer.id) > tuple_(p.created_at, p.id),
-        )
-        .correlate(workspace_reports)
-        .exists()
-    )
+    replacement = newer_report_exists()
     reports = (
         report_rows()
         .join(

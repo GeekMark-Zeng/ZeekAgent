@@ -185,7 +185,7 @@
   post:
     tags:
     - HyperAgent
-    summary: Accept a new global objective
+    summary: Accept a global objective or continue explicitly referenced work in its original objective
     operationId: createHyperObjective
     requestBody:
       required: true

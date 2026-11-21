@@ -87,6 +87,10 @@ it("shows the real recipient and delivery state of a follow-up and opens its wor
           session_id: "billing-session", state: "delivered" },
         { work_item_id: "b", workspace_id: "audit", workspace_name: "Audit", outcome: "Review evidence",
           session_id: "audit-session", state: "held", reason: "work_item_pause" },
+        { work_item_id: "c", workspace_id: "shipping", workspace_name: "Shipping", outcome: "Check manifest",
+          session_id: null, state: "pending", reason: "awaiting_assignment" },
+        { work_item_id: "d", workspace_id: "accounts", workspace_name: "Accounts", outcome: "Check report",
+          session_id: "accounts-session", state: "held", reason: "execution_reference_unavailable" },
       ],
     }] });
     return reply({ items: [] });
@@ -97,9 +101,60 @@ it("shows the real recipient and delivery state of a follow-up and opens its wor
   const billing = await screen.findByRole("button", { name: /Billing.*Review accounts/ });
   expect(billing.closest("li")?.textContent).toContain("Workspace received");
   expect(screen.getByText("Audit").closest("li")?.textContent).toContain("On hold");
+  expect(screen.getByText("Shipping").closest("li")?.textContent).toContain("Waiting for the first assignment");
+  expect(screen.getByText("Accounts").closest("li")?.textContent)
+    .toContain("The referenced result or execution changed");
   fireEvent.click(billing);
   expect(context.selectWorkspace).toHaveBeenCalledWith("billing");
   expect(context.selectSession).toHaveBeenCalledWith("billing-session");
+});
+
+it("places a cited result in the objective composer and sends only after the user submits", async () => {
+  const goal = { id: "ledger", title: "Verify the ledger", intent: "active", input_revision: 1 };
+  const source = {
+    id: "hreport_" + "a".repeat(32), kind: "result", workspace_id: "west", workspace_name: "Ledger", task_id: "task",
+    session_id: "session", run_id: "run", version: 1, generation: 1, digest: "digest",
+  };
+  let submitted = false;
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "local" });
+    if (op === "listHyperObjectives") return reply({ items: [goal] });
+    if (op === "getHyperObjective") return reply(goal);
+    if (op === "listHyperObjectiveInputs") return reply({ items: [...(submitted ? [{
+      id: "follow", input_revision: 2, text: "Check the posted total.", delivery_state: "addressed",
+      deliveries: [{ work_item_id: "task", session_id: "session", outcome: "Check totals",
+        workspace_id: "west", workspace_name: "Ledger", state: "delivered", continue_from: source }],
+    }] : []), {
+      id: "question", text: "Review the reports", input_revision: 1, delivery_state: "report_review",
+      inquiry: { kind: "review", status: "answered", sources: [source],
+        analysis: { summary: "Check the July totals.", source_numbers: [1] } },
+    }] });
+    if (op === "listHyperTaskReports") return reply({ items: [{ ...source, summary: "July is provisional." }] });
+    if (op === "submitHyperObjectiveInput") {
+      submitted = true;
+      return reply({ objective_id: goal.id, input_id: "follow" });
+    }
+    return reply({ items: [] });
+  });
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
+  fireEvent.click(await screen.findByRole("button", { name: goal.title }));
+  fireEvent.click(await screen.findByRole("button", { name: /\[1\] Ledger/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Continue from this result" }));
+  const composer = screen.getByRole("textbox", { name: "Message HyperAgent" }) as HTMLTextAreaElement;
+  expect(composer.value).toBe("");
+  expect(screen.getByText("Continuing from a result").parentElement?.textContent).toContain("Ledger");
+  expect(bridge.request.mock.calls.some(([op]) => op === "submitHyperObjectiveInput")).toBe(false);
+  const instruction = "Check the posted total.";
+  fireEvent.change(composer, { target: { value: instruction } });
+  fireEvent.submit(composer.closest("form")!);
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("submitHyperObjectiveInput",
+    expect.objectContaining({
+      path: { objective_id: goal.id }, body: { database_epoch: "local", text: instruction, continue_from: source },
+    }),
+  ));
+  fireEvent.click(await screen.findByRole("button", { name: "Open referenced result" }));
+  expect(screen.getByText("Check the posted total.").closest("article")?.textContent).toContain("July is provisional.");
 });
 
 it("keeps a previous delivery with its original input and downloads that revision's report", async () => {

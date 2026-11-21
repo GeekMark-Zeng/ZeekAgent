@@ -140,6 +140,9 @@
 .hyper-input-deliveries small {
   color: var(--muted);
 }
+.hyper-input-deliveries .hyper-report-body {
+  flex-basis: 100%;
+}
 .hyper-composer {
   margin: 10px clamp(14px, 2.3vw, 30px) 16px;
   padding: 10px 12px 8px;
@@ -149,6 +152,12 @@
 }
 .hyper-composer:focus-within {
   border-color: var(--blue);
+}
+.hyper-composer:has(> textarea:focus-visible) {
+  outline: 1px solid var(--blue);
+}
+.hyper-composer > textarea:focus-visible {
+  outline: none;
 }
 .hyper-file-handoffs {
   min-width: 0;

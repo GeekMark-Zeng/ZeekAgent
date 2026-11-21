@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-11-21
+reviewed: 2026-11-22
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-22 从已有执行与结果继续
+
+协调台可从工作区汇报分析选择具体结果，在原目标继续提问。引用与正文分别保存在草稿里，提交后可从接收回执重新打开对应版本。排队中的工单显示等待首次派工。宽窄窗口均已验收，文本输入区域统一由外层编辑框显示焦点。[原任务续接对照](../../verification/core-service/hyperagent-execution-references-2026-11-22.md)
 
 ## 2026-11-21 工作区用途建议、依据与核对时间
 

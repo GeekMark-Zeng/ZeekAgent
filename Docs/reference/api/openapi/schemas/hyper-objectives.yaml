@@ -99,6 +99,10 @@ HyperFileHandoff:
   required: [producer_workspace_id, recipient_workspace_id, path]
 HyperInputSubmit:
   properties:
+    continue_from:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperReportReference
+      - type: 'null'
     file_handoffs:
       type: array
       items:
@@ -124,6 +128,10 @@ HyperInputSubmit:
   title: HyperInputSubmit
 HyperInputDelivery:
   properties:
+    continue_from:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperReportReference
+      - type: 'null'
     work_item_id:
       type: string
       title: Work Item Id

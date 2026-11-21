@@ -10,14 +10,24 @@ from sqlalchemy.sql import ColumnElement
 from sqlalchemy.sql.selectable import ScalarSelect
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
+from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES, HyperReportReference
 from zeekagent.domain.hyper_objectives import HyperInputDelivery
-from zeekagent.domain.hyper_source_text import addressed_ranges
-from zeekagent.domain.serialization import content_digest, new_id
+from zeekagent.domain.hyper_source_text import addressed_ranges, native_execution_reference
+from zeekagent.domain.serialization import canonical_json, content_digest, new_id
 from zeekagent.domain.tool_permissions import narrower_permission
 from zeekagent.modules.contracts.api.coordination import ReceiverPassage
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_references import (
+    ExecutionOwner,
+    ResultScope,
+    execution_owner,
+    selected_result,
+    unavailable,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import (
+    read_settings,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
     acceptance_notes,
 )
@@ -61,9 +71,15 @@ class Recipient:
 
 
 async def addressed_recipients(
-    conn: AsyncConnection, objective: RowMapping, text: str
+    conn: AsyncConnection,
+    objective: RowMapping,
+    text: str,
+    resolved: dict[str, ExecutionOwner],
+    selected: HyperReportReference | None,
 ) -> dict[Recipient, list[tuple[int, int]]]:
-    labels = list(addressed_ranges(text, single_sentence=True))
+    labels = list(addressed_ranges(text, single_sentence=True, keep_execution_line=True))
+    if selected and not labels:
+        labels = [(0, len(text), selected.id)]
     if not labels:
         return {}
     # Mixed unaddressed text still requires a coordination decision.
@@ -82,6 +98,12 @@ async def addressed_recipients(
             by_id = reference.startswith("hitem_")
             if by_id:
                 criterion = w.id == reference
+            elif native_execution_reference(reference):
+                if reference not in resolved:
+                    resolved[reference] = await execution_owner(
+                        conn, reference, objective=objective.id
+                    )
+                criterion = w.id == resolved[reference].task
             else:
                 spaces = await lookup(conn, reference)
                 if len(spaces) > 1:
@@ -139,6 +161,8 @@ async def addressed_recipients(
                     )
                 return {}
             row = matches[0]
+            if selected and selected.task_id != row.id:
+                raise unavailable()
             if row.management_state != "managed" or row.intent == "stopped":
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
@@ -146,22 +170,29 @@ async def addressed_recipients(
                     409,
                 )
             if not row.session_id:
-                return {}
-            if not row.run_id:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "The workspace assignment needs review.", 409
+                if not by_id:
+                    return {}
+                target = await read_settings(conn, row.id, routes=False)
+                permission = narrower_permission(
+                    target.preferences.permission_level or target.ceiling, target.ceiling
                 )
-            session_level, limit = await read_run_access(conn, row.session_id, row.run_id)
-            if not limit or limit.work_item_id != row.id:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "The workspace permission needs review.", 409
-                )
+            else:
+                if not row.run_id:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT, "The workspace assignment needs review.", 409
+                    )
+                session_level, limit = await read_run_access(conn, row.session_id, row.run_id)
+                if not limit or limit.work_item_id != row.id:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT, "The workspace permission needs review.", 409
+                    )
+                permission = narrower_permission(limit.permission_level, session_level)
             cached[reference] = Recipient(
                 row.id,
                 row.proposal_index,
                 row.control_epoch,
                 row.intent == "paused",
-                narrower_permission(limit.permission_level, session_level),
+                permission,
             )
         while right > left and text[right - 1].isspace():
             right -= 1
@@ -171,8 +202,13 @@ async def addressed_recipients(
     return result
 
 
-def followup_instruction(passages: tuple[ReceiverPassage, ...]) -> str:
-    return "Apply the accompanying user request to this work item." + acceptance_notes(passages)
+def followup_instruction(passages: tuple[ReceiverPassage, ...], scopes: list[ResultScope]) -> str:
+    text = "Apply the accompanying user request to this work item." + acceptance_notes(passages)
+    if scopes:
+        text += "\nReferenced workspace results: " + canonical_json(
+            [s.model_dump(mode="json") for s in scopes]
+        )
+    return text
 
 
 async def queue_recipients(
@@ -189,13 +225,20 @@ async def queue_recipients(
     parent_hold: str | None,
     now: str,
     routes: dict[str, str],
+    resolved: dict[str, ExecutionOwner],
+    selected: HyperReportReference | None,
 ) -> None:
     for target, ranges in recipients.items():
         passages = tuple(
             ReceiverPassage(source, revision, start, end, text[start:end], True, False)
             for start, end in ranges
         )
-        instruction = followup_instruction(passages)
+        scopes = [
+            ResultScope(result=o.result, selected=bool(selected and selected.id == ref))
+            for ref, o in sorted(resolved.items())
+            if o.task == target.item and o.result
+        ]
+        instruction = followup_instruction(passages, scopes)
         command = new_id("hinput")
         await conn.execute(
             insert(mandates).values(
@@ -203,7 +246,7 @@ async def queue_recipients(
                 objective_id=objective,
                 work_item_id=target.item,
                 issuer_ref=source,
-                scope_refs=[source, target.item],
+                scope_refs=[source, target.item, *(s.model_dump(mode="json") for s in scopes)],
                 allowed_model_routes=routes,
                 permission_ceiling=target.permission,
                 verification_strategy="inherit",
@@ -324,9 +367,11 @@ async def delivery_rows(
             g.intent.label("parent_intent"),
             w.session_id,
             runs.c.status.label("run_state"),
+            mandates.c.scope_refs,
         )
         .select_from(
             transitions.join(inputs, i.id == t.cause_ref)
+            .outerjoin(mandates, mandates.c.id == "mandate:" + i.id)
             .join(work_items, w.id == t.scope_id)
             .join(objectives, g.id == t.objective_id)
             .join(workspaces, workspaces.c.id == w.workspace_id)
@@ -354,6 +399,8 @@ async def delivery_rows(
         state, reason = row.status, row.reason
         if state == "pending" and "paused" in (row.intent, row.parent_intent):
             state, reason = "held", "paused"
+        elif state == "pending" and row.session_id is None:
+            reason = "awaiting_assignment"
         elif state == "pending" and row.run_state in {
             "waiting_input",
             "waiting_approval",
@@ -370,6 +417,7 @@ async def delivery_rows(
                 session_id=row.session_id,
                 state=state,
                 reason=reason,
+                continue_from=selected_result(row.scope_refs),
             )
         )
     return result
