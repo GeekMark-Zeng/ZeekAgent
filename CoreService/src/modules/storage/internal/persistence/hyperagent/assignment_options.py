@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from pydantic import JsonValue
-from sqlalchemy import or_, select, tuple_
+from sqlalchemy import func, or_, select, tuple_
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -21,6 +21,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources im
     registered_location,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_evidence import (
+    current_evidence,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_source_mandate,
     source_model_routes,
@@ -58,6 +61,8 @@ class AcceptanceGap:
     joint_required: bool
     participant_indices: list[int]
     source_revision: int
+    owner_index: int | None
+    evidence_digest: str | None
 
 
 @dataclass(frozen=True)
@@ -76,6 +81,11 @@ class AssignmentOptions:
                     "id": key,
                     "text": gap.quote,
                     "joint_required": gap.joint_required,
+                    **(
+                        {"current_owner_task_id": task_ids[gap.owner_index]}
+                        if gap.owner_index is not None
+                        else {}
+                    ),
                     "previous_participants": [
                         task_ids[i] for i in sorted(gap.participant_indices) if i in task_ids
                     ],
@@ -152,6 +162,7 @@ class AssignmentOptions:
                 fact.kind != "needs_decision"
                 or fact.id not in required
                 or fact.task_id not in names
+                or self.tasks[choice.owner_task_id].proposal_index == gap.owner_index
                 or gap.joint_required
                 and len({task.workspace_id for task in participants}) < 2
                 or gap.participant_indices
@@ -175,8 +186,20 @@ async def eligible_gaps(
     revision: int,
     claims: list[dict[str, Any]],
     choices: list[ProposedAcceptanceOwner] | None,
+    reporting_tasks: set[str],
 ) -> dict[str, AcceptanceGap]:
     s, u = source_spans.c, inputs.c
+    target = target_resolutions.c
+    reporters = select(target.proposal_index).where(
+        target.objective_id == goal,
+        target.input_revision == revision,
+        target.work_item_id.in_(reporting_tasks),
+    )
+    participants = func.json_each(s.participant_indices).table_valued("value")
+    reported_joint = (
+        s.joint_required
+        & select(participants.c.value).where(participants.c.value.in_(reporters)).exists()
+    )
     query = (
         select(
             s.source_input_id,
@@ -185,6 +208,9 @@ async def eligible_gaps(
             s.end_offset,
             s.participant_indices,
             s.joint_required,
+            s.owner_index,
+            s.evidence,
+            s.plan_revision,
             u.content_digest,
         )
         .select_from(
@@ -197,8 +223,8 @@ async def eligible_gaps(
             s.source_revision <= revision,
             u.input_revision == s.source_revision,
             u.issuer_kind == "user",
-            s.owner_index.is_(None),
-            s.evidence.is_(None),
+            (s.owner_index.is_(None) & s.evidence.is_(None))
+            | (s.owner_index.is_not(None) & reported_joint),
             or_(s.plan_revision == revision, s.plan_revision.is_(None)),
         )
     )
@@ -209,9 +235,12 @@ async def eligible_gaps(
             source, start, end = choice.requirement_id.rsplit(":", 2)
             keys.append((source, int(start), int(end)))
         query = query.where(tuple_(s.source_input_id, s.start_offset, s.end_offset).in_(keys))
+    rows = (await conn.execute(query.order_by(s.source_revision, s.start_offset))).mappings().all()
+    verified = await current_evidence(conn, goal, revision, rows)
     grouped: dict[str, list[RowMapping]] = defaultdict(list)
-    for row in (await conn.execute(query.order_by(s.source_revision, s.start_offset))).mappings():
-        grouped[row.source_input_id].append(row)
+    for row in rows:
+        if (row.source_input_id, row.start_offset) not in verified:
+            grouped[row.source_input_id].append(row)
     if not grouped:
         return {}
     excluded: dict[int, list[HyperSourceAssignment]] = defaultdict(list)
@@ -256,6 +285,8 @@ async def eligible_gaps(
                     row.joint_required,
                     row.participant_indices,
                     first.source_revision,
+                    row.owner_index,
+                    content_digest(row.evidence) if row.evidence else None,
                 )
     return gaps
 
@@ -264,6 +295,7 @@ async def assignment_options(
     conn: AsyncConnection,
     goal: str,
     revision: int,
+    reporting_tasks: set[str],
     choices: list[ProposedAcceptanceOwner] | None = None,
 ) -> AssignmentOptions | None:
     g, u, t, w, a = objectives.c, inputs.c, target_resolutions.c, work_items.c, assignments.c
@@ -297,7 +329,7 @@ async def assignment_options(
     ).first()
     if not origin:
         return None
-    gaps = await eligible_gaps(conn, goal, revision, origin.claims or [], choices)
+    gaps = await eligible_gaps(conn, goal, revision, origin.claims or [], choices, reporting_tasks)
     if not gaps:
         return None
     allowed = await source_model_routes(conn, "mandate:" + origin.id)
@@ -340,10 +372,20 @@ async def assignment_options(
         registered = registered.where(
             w.id.in_({member for choice in choices for member in choice.participant_task_ids})
         )
+    elif all(gap.participant_indices for gap in gaps.values()):
+        admitted = {index for gap in gaps.values() for index in gap.participant_indices}
+        registered = registered.where(t.proposal_index.in_(admitted))
     targets = (await conn.execute(registered.order_by(t.proposal_index))).mappings()
     tasks = {row.id: row for row in targets}
+    available = {row.proposal_index for row in tasks.values()}
+    gaps = {
+        key: gap
+        for key, gap in gaps.items()
+        if set(gap.participant_indices) <= available
+        and (gap.owner_index is None or gap.owner_index in available)
+    }
     return (
         AssignmentOptions(origin.requirements_revision, origin.id, allowed, gaps, tasks)
-        if tasks
+        if tasks and gaps
         else None
     )

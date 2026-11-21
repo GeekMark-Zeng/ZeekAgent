@@ -35,7 +35,8 @@ function Outcomes({ goal }: { goal: string }) {
               const open = key === expanded;
               return (
                 <AcceptanceOwner key={key} goal={goal} task={id} label={label} title={text(person.outcome)}
-                  showRole={id === item.owner_task_id} open={open} onToggle={() => setExpanded(open ? "" : key)} />
+                  role={id === item.owner_task_id ? "Acceptance owner" : undefined}
+                  open={open} onToggle={() => setExpanded(open ? "" : key)} />
               );
             })}
           </li>

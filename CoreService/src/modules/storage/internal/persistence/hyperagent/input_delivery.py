@@ -1,6 +1,6 @@
 """Verify an addressed input at its native execution boundary and journal the receiving message."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from sqlalchemy import or_, select, update
@@ -20,6 +20,7 @@ from zeekagent.modules.storage.internal.application.history import HistoryServic
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions
 from zeekagent.modules.storage.internal.persistence.hyperagent.assigned_passages import (
     assignment_scope,
+    superseded_ranges,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import (
     ADDRESSED,
@@ -263,6 +264,18 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
     allocation = assignment_scope(row.scope_refs)
     scopes = [] if allocation else result_scopes(row.scope_refs)
     if allocation:
+        release = allocation.release_on_run
+        if release and (
+            release != (current.run, current.generation)
+            or not await conn.scalar(
+                select(runs.c.id).where(
+                    runs.c.id == current.run,
+                    runs.c.generation == current.generation,
+                    runs.c.status == "running",
+                )
+            )
+        ):
+            raise changed("acceptance_notice_expired")
         origin = (
             await conn.execute(
                 select(inputs.c.text, inputs.c.content_digest).where(
@@ -283,16 +296,30 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
             ),
             assigned_ranges={(row.source, start, end) for start, end in allocation.ranges},
         )
-        passages = tuple(p for p in accepted if p.acceptance_owner)
-        if [(p.start, p.end) for p in passages] != allocation.ranges:
+        if [(p.start, p.end) for p in accepted] != allocation.ranges:
             raise changed("source_revision_changed")
-        instruction = acceptance_instruction(passages)
+        # Authenticate the original batch before projecting only its still-current duties.
+        original = acceptance_instruction(
+            tuple(replace(p, acceptance_owner=not release) for p in accepted),
+            released=bool(release),
+        )
+        if original != row.instruction:
+            raise changed("source_revision_changed")
+        moved = await superseded_ranges(
+            conn, row.objective_id, current.input_revision, row.source, allocation
+        )
+        passages = tuple(p for p in accepted if (p.start, p.end) not in moved)
+        if not passages:
+            raise changed("acceptance_reassigned")
+        if any(p.acceptance_owner != (release is None) for p in passages):
+            raise changed("source_revision_changed")
+        instruction = acceptance_instruction(passages, released=bool(release))
     else:
         passages = await addressed_passages(conn, row)
         instruction = followup_instruction(passages, scopes)
     if (
         not passages
-        or instruction != row.instruction
+        or (not allocation and instruction != row.instruction)
         or content_digest(row.instruction) != row.command_digest
     ):
         raise changed("source_revision_changed")
@@ -324,7 +351,7 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
         current.parent_epoch,
         current.control_epoch,
         row.source_revision,
-        row.instruction,
+        instruction,
         passages,
         routes,
     )
@@ -422,11 +449,14 @@ async def input_changed(tx: Transaction, objective: str, source: str, revision: 
 
 async def hold_input(tx: Transaction, ticket: str, reason: str) -> None:
     t, i = transitions.c, inputs.c
+    state = (
+        "superseded" if reason in {"acceptance_reassigned", "acceptance_notice_expired"} else "held"
+    )
     command = await tx.connection.scalar(
         update(transitions)
         .where(t.id == ticket, t.action == DELIVER, t.status == "pending")
         .values(
-            status="held", reason=reason, version=t.version + 1, updated_at=utc_now().isoformat()
+            status=state, reason=reason, version=t.version + 1, updated_at=utc_now().isoformat()
         )
         .returning(t.cause_ref)
     )
@@ -435,7 +465,7 @@ async def hold_input(tx: Transaction, ticket: str, reason: str) -> None:
             await tx.connection.execute(
                 update(inputs)
                 .where(i.id == command)
-                .values(delivery_state="held")
+                .values(delivery_state=state)
                 .returning(i.objective_id, i.parent_input_id, i.input_revision)
             )
         ).one()

@@ -211,6 +211,7 @@ export function InquiryResponse({
   const analysis = record(inquiry.analysis);
   const refs = records(inquiry.sources);
   const assignments = records(inquiry.assignments);
+  const historicalAssignment = assignments.length > 0 && inquiry.reason === "report_sources_changed";
   const [expandedOwner, setExpandedOwner] = useState("");
   const status = text(inquiry.status);
   const progress = inquiry.kind === "status";
@@ -293,25 +294,40 @@ export function InquiryResponse({
               ? "Waiting for analysis"
               : status === "running"
                 ? "Analyzing workspace reports"
-                : reasons[text(inquiry.reason)] ||
-                  "Report analysis unavailable",
+                : historicalAssignment
+                  ? "The responsibility change below was recorded before the analysis sources changed."
+                  : reasons[text(inquiry.reason)] || "Report analysis unavailable",
           )}
         </p>
       )}
       {!progress && !!inquiry.id && <CoordinationBasis goal={goal} decision={text(inquiry.id)} />}
       {assignments.length > 0 && (
         <section className="hyper-assigned-outcomes">
-          <strong>{t("Acceptance assigned")}</strong>
+          <strong>
+            {t(assignments.some((item) => item.previous_owner) ? "Acceptance responsibilities" : "Acceptance assigned")}
+          </strong>
           <ul className="hyper-requirement-list">
-            {assignments.map((item) => (
-              <li key={text(item.requirement_id)}>
-                <p data-no-i18n>{text(item.text)}</p>
-                <AcceptanceOwner goal={goal} task={text(item.owner_task_id)}
-                  open={expandedOwner === item.requirement_id}
-                  onToggle={() => setExpandedOwner(expandedOwner === item.requirement_id ? "" : text(item.requirement_id))}
-                  label={[text(item.owner_workspace_name), text(item.owner_outcome)].filter(Boolean).join(" · ")} />
-              </li>
-            ))}
+            {assignments.map((item) => {
+              const previous = record(item.previous_owner);
+              const id = text(item.requirement_id);
+              const formerKey = id + ":previous";
+              return (
+                <li key={id}>
+                  <p data-no-i18n>{text(item.text)}</p>
+                  {!!previous.task_id && (
+                    <AcceptanceOwner goal={goal} task={text(previous.task_id)} role="Previous owner"
+                      label={[text(previous.workspace_name), text(previous.outcome)].filter(Boolean).join(" · ")}
+                      open={expandedOwner === formerKey}
+                      onToggle={() => setExpandedOwner(expandedOwner === formerKey ? "" : formerKey)} />
+                  )}
+                  <AcceptanceOwner goal={goal} task={text(item.owner_task_id)}
+                    role={previous.task_id ? "Receiving owner" : undefined}
+                    open={expandedOwner === id}
+                    onToggle={() => setExpandedOwner(expandedOwner === id ? "" : id)}
+                    label={[text(item.owner_workspace_name), text(item.owner_outcome)].filter(Boolean).join(" · ")} />
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

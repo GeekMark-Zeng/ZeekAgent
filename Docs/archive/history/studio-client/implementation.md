@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 查看共同验收责任的移交
+
+工作区待决汇报促成改派时，协调通知保留原文、原负责人和接手方。打开任意一方时才读取其工单，用户可以从展开的详情回到对应原会话。后续资料变化时，界面说明这笔分工已经登记。初次补派仍只展示承接方。同一份真实服务回执在最终构建的中文界面以 1200 和 640 像素宽度打开，双方工单均可展开，页面没有横向溢出。还补齐了协调记忆和决策上下文七个操作名的中文翻译。[已实现的改派规则](../../../implementation/core-service/hyperagent.md#改派共同验收的负责人)
+
 ## 2026-11-22 在用户设置管理协调偏好
 
 用户可直接在 HyperAgent 对话中发送明确的协调偏好，随后从用户设置的记忆页查看、纠正或遗忘。工作区设置仍使用它自身的设置范围。协调决策引用偏好时可展开当时的版本，再回到实际保存偏好的原始指令。设置页按需读取记忆，服务配置仍在加载时也可展开这个独立入口。编辑与遗忘按钮同时显示图标和文字。使用隔离的原生 Electron 客户端，在 1280 × 800 和 760 × 720 两种尺寸展开实际来源，并通过中文对话保存偏好。纠正后通过关闭按钮重启，已核对新内容、取消遗忘和确认遗忘的结果。[服务行为与恢复](../../../implementation/core-service/hyperagent.md#用户的长期协调偏好)

@@ -334,7 +334,12 @@ def acceptance_notes(passages: tuple[ReceiverPassage, ...]) -> str:
     )
 
 
-def acceptance_instruction(passages: tuple[ReceiverPassage, ...]) -> str:
+def acceptance_instruction(passages: tuple[ReceiverPassage, ...], *, released: bool = False) -> str:
+    if released:
+        return (
+            "Another participant now owns acceptance of these original outcomes. "
+            "Continue your remaining duties.\n" + canonical_json([p.text for p in passages])
+        )
     return "Verify the original outcomes newly assigned to this work item." + acceptance_notes(
         passages
     )

@@ -10,11 +10,13 @@ from zeekagent.domain.hyper_inquiries import (
     HyperReportReference,
     ProposedAcceptanceOwner,
 )
+from zeekagent.domain.hyper_requirements import HyperRequirementParticipant
 from zeekagent.domain.serialization import content_digest, utc_now
 from zeekagent.domain.tool_permissions import narrower_permission
 from zeekagent.modules.contracts.api.coordination import CoordinationInput, ReceiverPassage
 from zeekagent.modules.storage.internal.persistence.hyperagent.assigned_passages import (
     AcceptanceScope,
+    record_transfer,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_options import (
     AssignmentOptions,
@@ -37,6 +39,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     source_spans,
 )
 from zeekagent.modules.storage.internal.persistence.run_access import read_run_access
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 
 
@@ -62,7 +65,8 @@ async def apply_assignments(
         raise invalid("source_revision_changed")
     source = CoordinationInput(goal, options.source, plan, origin.text)
     receipts = []
-    duties: dict[str, list[str]] = defaultdict(list)
+    by_index = {task.proposal_index: task for task in options.tasks.values()}
+    roles: dict[str, dict[str, bool]] = defaultdict(dict)
     recipients: dict[str, set[tuple[str, int, int]]] = defaultdict(set)
     for choice in choices:
         gap = options.gaps[choice.requirement_id]
@@ -81,18 +85,38 @@ async def apply_assignments(
                 source_spans.c.source_input_id == gap.source_input_id,
                 source_spans.c.start_offset == gap.start_offset,
                 source_spans.c.end_offset == gap.end_offset,
-                source_spans.c.owner_index.is_(None),
-                source_spans.c.evidence.is_(None),
+                source_spans.c.owner_index.is_not_distinct_from(gap.owner_index),
             )
             .values(
                 plan_revision=plan,
                 owner_index=owner.proposal_index,
                 participant_indices=[options.tasks[m].proposal_index for m in members],
                 joint_required=joint,
+                evidence=None,
             )
         )
         if changed.rowcount != 1:
             raise invalid("assignment_scope_changed")
+        previous = None
+        if gap.owner_index is not None:
+            old = by_index[gap.owner_index]
+            roles[old.id][choice.requirement_id] = False
+            previous = HyperRequirementParticipant(
+                task_id=old.id,
+                workspace_id=old.workspace_id,
+                workspace_name=old.workspace_name,
+                outcome=old.outcome,
+            )
+            await record_transfer(
+                tx,
+                goal=goal,
+                requirement=choice.requirement_id,
+                review=review,
+                plan=plan,
+                version=options.manifest_revision,
+                epoch=epoch,
+                now=now,
+            )
         receipts.append(
             HyperAcceptanceAssignment(
                 requirement_id=choice.requirement_id,
@@ -102,9 +126,10 @@ async def apply_assignments(
                 owner_workspace_name=owner.workspace_name,
                 participant_task_ids=members,
                 source_report_id=refs[choice.source_number - 1].id,
+                previous_owner=previous,
             )
         )
-        duties[owner.id].append(choice.requirement_id)
+        roles[owner.id][choice.requirement_id] = True
         for member in members:
             recipients[member].add((gap.source_input_id, gap.start_offset, gap.end_offset))
 
@@ -128,7 +153,7 @@ async def apply_assignments(
         by_id = {f"{p.input_id}:{p.start}:{p.end}": p for p in admitted}
         if len(by_id) != len(ranges):
             raise invalid("source_receiver_mismatch")
-        if not duties.get(member) or not settings.session:
+        if member not in roles or not settings.session:
             # Initial dispatch includes current duties. Supporting tasks keep their executions.
             continue
         if not settings.run:
@@ -143,13 +168,29 @@ async def apply_assignments(
             False,
             narrower_permission(level, limit.permission_level),
         )
-        groups: dict[str, list[ReceiverPassage]] = defaultdict(list)
-        for key in duties[member]:
+        notify_run = None
+        if False in roles[member].values() and settings.generation:
+            # A handover notice is useful inside an existing execution, including one waiting
+            # for the user's decision. Never start another turn just to tell a former owner.
+            live = await conn.scalar(
+                select(runs.c.id).where(
+                    runs.c.id == settings.run,
+                    runs.c.generation == settings.generation,
+                    runs.c.status.in_(
+                        ("queued", "running", "waiting_input", "waiting_approval", "paused")
+                    ),
+                )
+            )
+            if live:
+                notify_run = (settings.run, settings.generation)
+        groups: dict[tuple[str, bool], list[ReceiverPassage]] = defaultdict(list)
+        for key, owns in roles[member].items():
             passage = by_id[key]
-            if not passage.acceptance_owner:
+            if passage.acceptance_owner != owns:
                 raise invalid("source_receiver_mismatch")
-            groups[passage.input_id].append(passage)
-        for identity, excerpts in groups.items():
+            if owns or notify_run:
+                groups[passage.input_id, owns].append(passage)
+        for (identity, owns), excerpts in groups.items():
             ordered = tuple(sorted(excerpts, key=lambda p: p.start))
             pinned = AcceptanceScope(
                 review_id=review,
@@ -157,7 +198,9 @@ async def apply_assignments(
                     f"{identity}:{ordered[0].start}:{ordered[0].end}"
                 ].content_digest,
                 ranges=[(p.start, p.end) for p in ordered],
+                release_on_run=None if owns else notify_run,
             )
+            purpose = "acceptance" if owns else "release-acceptance"
             await queue_delivery(
                 conn,
                 target,
@@ -168,9 +211,9 @@ async def apply_assignments(
                 version=version,
                 epoch=epoch,
                 now=now,
-                instruction=acceptance_instruction(ordered),
+                instruction=acceptance_instruction(ordered, released=not owns),
                 scope_refs=[pinned.model_dump(mode="json")],
-                request_key=f"acceptance:{review}:{member}:{identity}",
+                request_key=f"{purpose}:{review}:{member}:{identity}",
                 routes=settings.routes,
             )
     await tx.append_event(

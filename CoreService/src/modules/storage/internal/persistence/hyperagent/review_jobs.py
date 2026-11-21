@@ -288,7 +288,12 @@ class ReviewJournal:
                 row.text,
                 data,
                 required,
-                await assignment_options(conn, row.objective_id, data.goal.sources[0].version)
+                await assignment_options(
+                    conn,
+                    row.objective_id,
+                    data.goal.sources[0].version,
+                    {ref.task_id for ref, _ in data.reports if ref.id in required},
+                )
                 if required and row.input_id is None
                 else None,
                 question,
@@ -355,15 +360,19 @@ async def publish_review(
                 if current.input_id is not None:
                     raise invalid()
                 plan = int(str(lease.payload["input_revision"]))
-                options = await assignment_options(
-                    conn, current.objective_id, plan, result._assignments
-                )
                 required = set(
                     await conn.scalars(
                         select(workspace_reports.c.id).where(
                             workspace_reports.c.review_id == current.id
                         )
                     )
+                )
+                options = await assignment_options(
+                    conn,
+                    current.objective_id,
+                    plan,
+                    {ref.task_id for ref in result._references if ref.id in required},
+                    result._assignments,
                 )
                 if not options or options.source != result._assignment_source:
                     raise invalid("assignment_scope_changed")

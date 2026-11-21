@@ -293,6 +293,10 @@ HyperAcceptanceAssignment:
     source_report_id:
       type: string
       title: Source Report Id
+    previous_owner:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperRequirementParticipant'
+      - type: 'null'
   additionalProperties: false
   type: object
   required:

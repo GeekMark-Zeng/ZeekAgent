@@ -3,12 +3,12 @@ import { useTranslation } from "../../i18n";
 import { Glyph } from "../../ui";
 import { TaskDetail } from "./WorkItemQueue";
 
-export function AcceptanceOwner({ goal, task, label, title, showRole = false, open, onToggle }: {
+export function AcceptanceOwner({ goal, task, label, title, role, open, onToggle }: {
   goal: string;
   task: string;
   label: string;
   title?: string;
-  showRole?: boolean;
+  role?: "Acceptance owner" | "Previous owner" | "Receiving owner";
   open: boolean;
   onToggle: () => void;
 }) {
@@ -19,7 +19,7 @@ export function AcceptanceOwner({ goal, task, label, title, showRole = false, op
       <button type="button" aria-expanded={open} aria-controls={id} title={title} onClick={onToggle}>
         <Glyph name={open ? "caret" : "chevron"} size={12} />
         <span data-no-i18n>{label}</span>
-        {showRole && <small>{t("Acceptance owner")}</small>}
+        {role && <small>{t(role)}</small>}
       </button>
       <div id={id}>{open && <TaskDetail row={{ id: task }} goal={goal} />}</div>
     </div>

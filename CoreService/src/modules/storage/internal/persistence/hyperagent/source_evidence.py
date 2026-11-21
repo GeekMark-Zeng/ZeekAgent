@@ -20,6 +20,9 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     workspaces,
 )
 from zeekagent.modules.storage.internal.persistence.fork_tables import copy_snapshot_cursors
+from zeekagent.modules.storage.internal.persistence.hyperagent.assigned_passages import (
+    superseded_assignment,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_activity import (
     with_execution,
 )
@@ -85,6 +88,7 @@ def assignment_not_received() -> ColumnElement[bool]:
             or_(
                 scope["kind"].as_string().is_distinct_from("acceptance_assignment"),
                 matches
+                & ~superseded_assignment(scope["review_id"].as_string())
                 & (
                     (command.c.delivery_state != "delivered")
                     | (ticket.status != "delivered")

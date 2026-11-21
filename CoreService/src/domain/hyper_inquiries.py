@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 
+from zeekagent.domain.hyper_requirements import HyperRequirementParticipant
 from zeekagent.domain.models import PositiveInt, StrictModel
 
 InquiryKind = Literal["status", "review"]
@@ -60,6 +61,9 @@ class HyperAcceptanceAssignment(StrictModel):
     owner_workspace_name: str
     participant_task_ids: list[str]
     source_report_id: str
+    previous_owner: HyperRequirementParticipant | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class HyperReportReference(StrictModel):

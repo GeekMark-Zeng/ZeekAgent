@@ -114,6 +114,29 @@ it("keeps an applied acceptance decision visible after its report changes and op
   expect(context.selectSession).toHaveBeenCalledWith("page-session");
 });
 
+it("identifies both sides of an acceptance transfer and opens the selected original work item", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext();
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op !== "getHyperTask") return reply({ items: [] });
+    const id = options.path.task_id;
+    return reply({ id, objective_id: "orders", workspace_id: id, session_id: id + "-chat" });
+  });
+  render(<PreferencesProvider><ClientTestContext value={context}>
+    <InquiryResponse goal="orders" inquiry={{ kind: "review", status: "superseded", reason: "report_sources_changed",
+      assignments: [{ requirement_id: "joint", text: "Reopen the order.", owner_task_id: "reader",
+        owner_workspace_name: "Reader", owner_outcome: "Check the page",
+        previous_owner: { task_id: "ledger", workspace_name: "Ledger", outcome: "Check the API" } }] }} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(bridge.request).not.toHaveBeenCalled();
+  expect(screen.getByRole("status").textContent).toContain("The responsibility change below was recorded");
+  const previous = screen.getByRole("button", { name: /Ledger.*Previous owner/ });
+  expect(screen.getByRole("button", { name: /Reader.*Receiving owner/ })).toBeTruthy();
+  fireEvent.click(previous);
+  fireEvent.click(await screen.findByRole("button", { name: "Open workspace conversation" }));
+  expect(context.selectSession).toHaveBeenCalledWith("ledger-chat");
+});
+
 it("opens the native task picker on demand and adopts only the confirmed execution", async () => {
   const choice = {
     id: "choice", version: 4, input_revision: 1, source_input_id: "source", outcome: "Verify totals",

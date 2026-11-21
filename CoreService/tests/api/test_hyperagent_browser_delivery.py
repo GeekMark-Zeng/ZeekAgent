@@ -119,13 +119,14 @@ def formal_report(paths, evidence):
     reason="Requires the installed Electron host and native Windows validation",
 )
 @pytest.mark.parametrize(
-    ("wrong_record", "missing_owner"),
-    [(False, False), (True, False), (True, True)],
-    ids=["missing-record", "same-name", "assign-missing-owner"],
+    ("wrong_record", "initial_owner"),
+    [(False, "page"), (True, "page"), (True, "unassigned"), (True, "service")],
+    ids=["missing-record", "same-name", "assign-missing-owner", "transfer-from-service"],
 )
 async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combination(
-    tmp_path, browser_listener, wrong_record, missing_owner
+    tmp_path, browser_listener, wrong_record, initial_owner
 ):
+    needs_decision = initial_owner != "page"
     source, web = tmp_path / "producer" / "api", tmp_path / "recipient" / "web"
     local_api = f'Run the local service check in "{source}".'
     local_web = f'Run the local page check in "{web}".'
@@ -138,9 +139,9 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         for text, owner, participants in [
             (local_api, 0, [0]),
             (local_web, 1, [1]),
-            (JOINT, 1, [0, 1]),
+            (JOINT, 0 if initial_owner == "service" else 1, [0, 1]),
         ]
-        if owner != 1 or text != JOINT or not missing_owner
+        if text != JOINT or initial_owner != "unassigned"
     ]
     api_paths = ["ledger.py", "api_check.py"]
     web_paths = ["adapter.js", "index.html", "page-check.cjs", "service.py"]
@@ -161,6 +162,11 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             data = json.loads("{" + body["messages"][-1]["content"].split("\n{", 1)[1])
             options = data["assignment_options"]
             gap = next(r for r in options["outcomes"] if r["text"] == JOINT)
+            if initial_owner == "service":
+                service = next(
+                    t for t in options["work_items"] if t["outcome"] == proposals[0]["outcome"]
+                )
+                assert gap["current_owner_task_id"] == service["task_id"]
             owner = next(
                 t["task_id"]
                 for t in options["work_items"]
@@ -239,7 +245,7 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         if step == 4:
             return check("node", ["page-check.cjs"], web_paths)
         if step == 5:
-            if missing_owner and not verifying_assignment:
+            if needs_decision and not verifying_assignment:
                 results["first_local_page"] = last
                 return tool_stream(
                     [
@@ -247,7 +253,9 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
                             "report_to_coordinator",
                             {
                                 "kind": "needs_decision",
-                                "summary": "Page checks passed. Who owns the joint check?",
+                                "summary": "Page checks passed. Move joint acceptance to the page."
+                                if initial_owner == "service"
+                                else "Page checks passed. Who owns the joint check?",
                             },
                         )
                     ]
@@ -255,7 +263,7 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             results["local_before"] = last
             return tool_stream([("run_browser", scenario(grant, web_paths))])
         if step == 6:
-            if missing_owner and not verifying_assignment:
+            if needs_decision and not verifying_assignment:
                 return tool_stream(
                     [
                         (
@@ -270,7 +278,7 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             first_attempt.set()
             await continue_repair.wait()
             return tool_stream([("read_file", {"path": "adapter.js"})])
-        if missing_owner and not verifying_assignment:
+        if needs_decision and not verifying_assignment:
             return chat_stream()
         if step == 7:
             return tool_stream(
@@ -362,7 +370,7 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             )
         )
         try:
-            if missing_owner:
+            if needs_decision:
                 try:
                     await asyncio.wait_for(needs_owner.wait(), 45)
                     async with asyncio.timeout(30):
@@ -374,7 +382,9 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
                             if [r["state"] for r in earlier] == [
                                 "local_verified",
                                 "local_verified",
-                                "unassigned",
+                                "joint_evidence_required"
+                                if initial_owner == "service"
+                                else "unassigned",
                             ]:
                                 break
                             await changed.wait()
@@ -427,6 +437,12 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             "local_verified",
             "joint_verified",
         ]
+        if initial_owner == "service":
+            assert earlier[2]["owner_task_id"] == earlier[0]["owner_task_id"]
+            assert checklist[2]["owner_task_id"] == checklist[1]["owner_task_id"]
+            producer = (await client.get(f"{ROOT}/tasks/{earlier[2]['owner_task_id']}")).json()
+            history = (await client.get(f"/api/v1/sessions/{producer['session_id']}/runs")).json()
+            assert [r["id"] for r in history["items"]] == [earlier[0]["evidence"]["run_id"]]
         joint = checklist[2]["evidence"]["joint"]
         assert joint["process_id"] == results["repaired"]["process_id"]
         assert joint["source"]["receipt_id"] == results["adopted"]["receipt_id"]
@@ -499,7 +515,7 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         ).json()["items"][0]
         assert readback["inquiry"]["snapshot"]["closure"] == "completed"
         assert (await client.get(detail_url)).json()["completion"] == detail["completion"]
-        if missing_owner:
+        if needs_decision:
             async with app.state.connections.business.transaction() as tx:
                 withdrawn = await tx.connection.execute(
                     update(mandates)

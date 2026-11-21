@@ -310,7 +310,10 @@ class CoordinatorWorker:
                 "overall acceptance. You have no project tools."
                 + (
                     " You may assign an unowned outcome from assignment_options when the pending "
-                    "decision requires it. Use its exact ID, one registered owner and all actual "
+                    "decision requires it. A joint outcome with current_owner_task_id can move to "
+                    "a different existing participant if the cited report calls for a transfer. "
+                    "Keep all original participants. Omit unchanged duties. Use the exact "
+                    "outcome ID, one registered owner and all actual "
                     "participants, including the owner. Cite the triggering required source by "
                     "number. Leave coordination-only notes, ambiguous recipients and decisions "
                     "requiring user approval unassigned. An assignment requests verification "
