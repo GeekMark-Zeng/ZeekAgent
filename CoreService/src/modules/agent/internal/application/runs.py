@@ -450,6 +450,10 @@ class RunService:
                 .where(history.turns.c.id == turn.id)
                 .values(effective_run_id=run.id)
             )
+        if run.retry_of_run_id and run.execution_limit is not None:
+            from zeekagent.modules.storage.api.hyperagent import replace_assignment
+
+            await replace_assignment(transaction, run.retry_of_run_id, run)
         await run_event(transaction, run, "run.created", {"status": "queued", "version": 1})
         return accepted(run)
 

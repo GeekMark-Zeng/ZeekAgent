@@ -43,6 +43,13 @@ _unsettled_owners = union_all(
 # Inside a task-list CASE, a correlated EXISTS rescans all historical effects for every row.
 unsettled_work = runs.c.id.in_(_unsettled_owners)
 occupies_seat = or_(runs.c.status.in_(("queued", "running", "cancelling")), unsettled_work)
+# Initial dispatch already reserved a place. A user retry enters the native queue without
+# a reservation and competes for a place when claimed. Both still block final delivery.
+_holds_place = or_(
+    runs.c.status.in_(("running", "cancelling")),
+    and_(runs.c.status == "queued", runs.c.snapshot_json["retry_of_run_id"].as_string().is_(None)),
+    unsettled_work,
+)
 has_assignment = (
     select(assignments.c.id)
     .where(
@@ -67,7 +74,7 @@ _managed = (
     .where(
         assignments.c.status == "active",
         assignments.c.generation == runs.c.generation,
-        occupies_seat,
+        _holds_place,
     )
     .scalar_subquery()
 )
@@ -140,7 +147,7 @@ async def claim_filter(
     ordinary = ~_linked if new_slot else false()
     if kind == "foreground":
         return ordinary
-    retained = _current if new_slot and occupied < (window or 5) else and_(_current, occupies_seat)
+    retained = _current if new_slot and occupied < (window or 5) else and_(_current, _holds_place)
     return retained if kind == "managed" else or_(ordinary, retained)
 
 

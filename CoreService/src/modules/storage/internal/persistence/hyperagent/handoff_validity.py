@@ -95,7 +95,9 @@ local_grants = (
         assignments.c.generation == runs.c.generation,
         assignments.c.generation == publications.c.generation,
         assignments.c.work_item_id == producer.c.id,
-        assignments.c.status == "active",
+        # A new execution may start before it publishes a revision. The immutable file
+        # stays available until its authoritative publication, mandate or source is replaced.
+        assignments.c.status.in_(("active", "superseded")),
         mandates.c.status == "active",
         mandates.c.version == handoffs.c.mandate_revision,
         mandates.c.issuer_ref == inputs.c.id,

@@ -1,5 +1,8 @@
 """Storage capabilities exposed for native local coordination."""
 
+from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_revisions import (
+    replace_assignment as replace_assignment,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import (
     WorkspaceDirectory as WorkspaceDirectory,
 )

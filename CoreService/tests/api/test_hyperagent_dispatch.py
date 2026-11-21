@@ -77,7 +77,10 @@ async def dispatch_service(
                 }
             )
         elif "Classify the user's current goal" in content:
-            data = json_stream(with_steering(body, decision("question")))
+            intent = decision("question")
+            if "Also interpret explicit task action constraints" not in content:
+                intent.pop("task_constraint")
+            data = json_stream(with_steering(body, intent))
         elif "Summarize this conversation and extract durable preferences" in content:
             data = json_stream(
                 memory_reply(body)
