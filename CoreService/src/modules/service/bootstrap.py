@@ -16,7 +16,6 @@ from zeekagent import __version__
 from zeekagent.config import AppSettings
 from zeekagent.domain.approvals import Approval
 from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
-from zeekagent.domain.models import Capabilities, Diagnostic, Health
 from zeekagent.modules.agent.api.agents import AgentService
 from zeekagent.modules.agent.api.driver import RunDriver
 from zeekagent.modules.agent.api.run_continuations import RunContinuationService, prepare_review
@@ -101,6 +100,7 @@ from zeekagent.modules.service.internal.api.providers import router as providers
 from zeekagent.modules.service.internal.api.runs import router as runs_router
 from zeekagent.modules.service.internal.api.settings import router as settings_router
 from zeekagent.modules.service.internal.api.skills import router as skills_router
+from zeekagent.modules.service.internal.api.status import capabilities, health, ready
 from zeekagent.modules.service.internal.api.workflow_conversion import (
     router as workflow_conversion_router,
 )
@@ -705,6 +705,7 @@ def create_app(
     )
     app.state.browser_host = browser_host
     app.state.settings = settings
+    app.state.executor_enabled = start_executor
     app.state.connections = connections
     app.add_middleware(LifecycleGateMiddleware)
     app.add_middleware(JSONBodyMiddleware, max_bytes=settings.max_request_bytes)
@@ -764,89 +765,17 @@ def create_app(
         )
         return response
 
-    @app.get("/api/v1/health", operation_id="getHealth", tags=["Service"])
-    async def health() -> Health:
-        ready = await connections.ready()
-        configuration_diagnostics = getattr(
-            getattr(app.state, "providers", None), "diagnostics", []
-        )
-        configuration_diagnostics = [
-            *configuration_diagnostics,
-            *getattr(getattr(app.state, "agents", None), "diagnostics", []),
-            *getattr(getattr(app.state, "skills", None), "diagnostics", []),
-            *getattr(getattr(app.state, "workflows", None), "diagnostics", []),
-            *getattr(
-                getattr(getattr(app.state, "workflows", None), "catalog", None), "diagnostics", []
-            ),
-            *getattr(getattr(app.state, "mcp_servers", None), "diagnostics", []),
-            *getattr(
-                getattr(getattr(app.state, "mcp_servers", None), "catalog", None), "diagnostics", []
-            ),
-            *getattr(
-                getattr(getattr(app.state, "agents", None), "catalog", None), "diagnostics", []
-            ),
-            *getattr(getattr(app.state, "container_runtime", None), "diagnostics", []),
-            *getattr(
-                getattr(getattr(app.state, "skills", None), "catalog", None), "diagnostics", []
-            ),
-        ]
-        return Health(
-            status=("degraded" if configuration_diagnostics else "ok") if ready else "unavailable",
-            service_version=__version__,
-            storage="ready" if ready else "unavailable",
-            diagnostics=(
-                []
-                if ready
-                else [
-                    Diagnostic(
-                        code="storage_unavailable",
-                        message="Storage is unavailable.",
-                        severity="error",
-                    ),
-                ]
-            )
-            + configuration_diagnostics,
-        )
-
-    @app.get("/api/v1/capabilities", operation_id="getCapabilities", tags=["Service"])
-    async def capabilities() -> Capabilities:
-        return Capabilities(
-            workflow_node_types=["agent", "branch", "approval", "mcp_tool", "subgraph"]
-            if start_executor
-            else [],
-            execution_backends=(
-                ["trusted_local", "isolated"]
-                if getattr(getattr(app.state, "container_runtime", None), "available", False)
-                else ["trusted_local"]
-            )
-            if start_executor
-            else [],
-            limits=settings.limits,
-            implemented_operations=sorted(
-                operation["operationId"]
-                for path in app.openapi()["paths"].values()
-                for method, operation in path.items()
-                if method in {"get", "post", "patch", "put", "delete", "head", "options"}
-                and "operationId" in operation
-            ),
-            diagnostics=[
-                Diagnostic(
-                    code="implementation_in_progress",
-                    message="Only the listed operations are implemented in this release.",
-                    severity="info",
-                ),
-                *getattr(getattr(app.state, "providers", None), "diagnostics", []),
-                *getattr(getattr(app.state, "container_runtime", None), "diagnostics", []),
-            ],
-        )
-
-    @app.get("/readyz", include_in_schema=False)
-    async def ready() -> dict[str, str]:
-        if not await connections.ready():
-            raise ServiceError(
-                ErrorCode.DEPENDENCY_UNAVAILABLE, "Storage is not ready.", 503, retryable=True
-            )
-        return {"status": "ready"}
+    app.add_api_route(
+        "/api/v1/health", health, methods=["GET"], operation_id="getHealth", tags=["Service"]
+    )
+    app.add_api_route(
+        "/api/v1/capabilities",
+        capabilities,
+        methods=["GET"],
+        operation_id="getCapabilities",
+        tags=["Service"],
+    )
+    app.add_api_route("/readyz", ready, methods=["GET"], include_in_schema=False)
 
     # Match liveness and job polling before lazily resolving unrelated feature routes.
     app.include_router(jobs_router)

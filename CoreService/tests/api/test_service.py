@@ -1,5 +1,8 @@
 """Public service behavior, transport restrictions, and documented response contracts."""
 
+import gc
+import weakref
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -7,6 +10,20 @@ from pydantic import ValidationError
 from tests.api.contracts import assert_design_schema
 from zeekagent.config import AppSettings
 from zeekagent.modules.service.bootstrap import create_app
+
+
+def test_status_routes_release_the_service_instance_after_shutdown(tmp_path):
+    def run_once():
+        service = create_app(AppSettings(data_dir=tmp_path), start_executor=False)
+        with TestClient(
+            service, base_url="http://127.0.0.1:8765", client=("127.0.0.1", 50000)
+        ) as client:
+            assert client.get("/api/v1/health").json()["storage"] == "ready"
+        return weakref.ref(service), weakref.ref(service.state.connections)
+
+    app, connections = run_once()
+    gc.collect()
+    assert app() is None and connections() is None
 
 
 def test_health_checks_initialized_storage_and_matches_the_design(client: TestClient, settings):
