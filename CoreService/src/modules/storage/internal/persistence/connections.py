@@ -6,6 +6,7 @@ from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any
 
+import aiosqlite
 from filelock import FileLock, Timeout
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.store.sqlite import AsyncSqliteStore
@@ -102,12 +103,16 @@ class Connections:
                 await connection.execute(text("PRAGMA journal_mode=WAL"))
                 await connection.commit()
             await initialize_schema(self.engine)
-            self.saver = await self._stack.enter_async_context(
-                ManagedSqliteSaver.from_conn_string(str(self.database))
+            saver_connection = await self._stack.enter_async_context(
+                aiosqlite.connect(self.database, factory=TransactionClosingConnection)
             )
-            self.store = await self._stack.enter_async_context(
-                AsyncSqliteStore.from_conn_string(str(self.database))
+            store_connection = await self._stack.enter_async_context(
+                aiosqlite.connect(
+                    self.database, isolation_level=None, factory=TransactionClosingConnection
+                )
             )
+            self.saver = ManagedSqliteSaver(saver_connection)
+            self.store = AsyncSqliteStore(store_connection)
             await self.store.conn.execute("PRAGMA foreign_keys=ON")
             await self.saver.setup()
             await self.store.setup()

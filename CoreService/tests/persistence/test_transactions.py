@@ -39,6 +39,27 @@ def database(connections: Connections) -> Database:
     return connections.business
 
 
+@pytest.mark.parametrize("owner", ["business", "saver", "store"])
+async def test_shutdown_releases_the_database_even_if_a_reader_is_retained(tmp_path, owner):
+    connections = Connections(AppSettings(data_dir=tmp_path))
+    await connections.open()
+    try:
+        statement = "SELECT key FROM zeek_service_meta ORDER BY key"
+        if owner == "business":
+            async with connections.engine.connect() as connection:
+                raw = (await connection.get_raw_connection()).driver_connection
+                reader = await raw.execute(statement)
+        else:
+            native = connections.saver if owner == "saver" else connections.store
+            reader = await native.conn.execute(statement)
+        assert await reader.fetchone() is not None
+        assert (tmp_path / "zeek.db-wal").exists()
+    finally:
+        await connections.close()
+    assert not (tmp_path / "zeek.db-wal").exists()
+    (tmp_path / "zeek.db").rename(tmp_path / "closed.db")
+
+
 async def create_record(transaction: Transaction) -> MutationResult:
     await transaction.connection.execute(
         insert(tables.service_meta).values(key="sample", value_json={"value": 1})
