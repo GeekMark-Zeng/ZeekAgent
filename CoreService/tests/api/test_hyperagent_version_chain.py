@@ -3,17 +3,89 @@
 import asyncio
 import os
 import secrets
+import sqlite3
 import sys
+from contextlib import closing
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from tests.api.hyperagent_version_workspaces import VersionedWorkspaces
 from tests.api.test_hyperagent_dispatch import allow_dispatch, register, wait_status, wait_task
 from tests.api.test_hyperagent_objectives import ROOT, key
 from tests.api.test_hyperagent_planning import accepted
+from zeekagent.modules.storage.api.hyperagent import DispatchJournal
+from zeekagent.modules.storage.api.transactions import Database
+from zeekagent.modules.storage.internal.persistence.database_schema import initialize_schema
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import publish_completion
-from zeekagent.modules.storage.internal.persistence.hyperagent.tables import transitions
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    notifications,
+    transitions,
+)
+
+
+async def check_existing_database(source, target, goal, replacements, consumers):
+    # Keep the real native publications and reads. Older releases had no source-change journal.
+    with (
+        closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as live,
+        closing(sqlite3.connect(target)) as copy,
+    ):
+        live.backup(copy)
+        notices = [
+            row[0]
+            for row in copy.execute(
+                "SELECT id FROM zeek_hyper_notifications WHERE objective_id=? ORDER BY id", (goal,)
+            )
+        ]
+        copy.execute(
+            "DELETE FROM zeek_hyper_transitions "
+            "WHERE action IN ('recheck_handoff','revalidate_delivery')"
+        )
+        copy.execute("DELETE FROM zeek_service_meta WHERE key='hyper_source_history_v1'")
+        copy.commit()
+    engine = create_async_engine("sqlite+aiosqlite:///" + target.as_posix())
+    try:
+        await initialize_schema(engine)
+        database = Database(engine)
+        journal = DispatchJournal(database)
+        await journal.recover()
+        assert await journal.reconcile_source_page(page_size=1)
+        resumed = DispatchJournal(database)
+        await resumed.recover()
+        for _ in range(4):
+            if not await resumed.reconcile_source_page(page_size=1):
+                break
+        else:
+            pytest.fail(
+                "The historical source still schedules work after all consumers were recorded."
+            )
+        async with engine.connect() as conn:
+            pending = select(transitions).where(transitions.c.objective_id == goal)
+            roots = (
+                (await conn.execute(pending.where(transitions.c.action == "recheck_handoff")))
+                .mappings()
+                .all()
+            )
+            assert sorted((r.scope_id, r.cause_ref, r.status) for r in roots) == sorted(
+                (old, new, "accepted") for old, new in replacements
+            )
+            changed = (
+                (await conn.execute(pending.where(transitions.c.action == "revalidate_delivery")))
+                .mappings()
+                .all()
+            )
+            assert sorted((r.scope_id, r.status) for r in changed) == sorted(
+                (item, "pending") for item in consumers
+            )
+            current = (
+                select(notifications.c.id)
+                .where(notifications.c.objective_id == goal)
+                .order_by(notifications.c.id)
+            )
+            assert list(await conn.scalars(current)) == notices
+    finally:
+        await engine.dispose()
 
 
 async def finished(app, client, goal, model, previous=None):
@@ -183,6 +255,13 @@ async def test_three_workspaces_close_only_with_the_versions_actually_used(
         assert await claim("source-race-probe", kind="managed") is None
         assert (await client.get("/api/v1/runs/" + excluded_retry)).json()["status"] == "queued"
         page_task = first[model.names[2]]
+        await check_existing_database(
+            service_dir / "zeek.db",
+            tmp_path / "before-upgrade.db",
+            goal,
+            [(evidence["source"]["upstream"][0]["handoff_id"], edge["handoff"]["id"])],
+            [service_id, page_task["id"]],
+        )
         dependent = (await client.get(f"{ROOT}/tasks/{page_task['id']}/dependencies")).json()
         assert dependent["items"][0]["state"] == "review_required"
         current = (await client.get(path + "/requirements")).json()["items"]
@@ -250,3 +329,14 @@ async def test_three_workspaces_close_only_with_the_versions_actually_used(
         assert final["completion"]["joint_reports"][0]["process_id"] == attempts[0]["process_id"]
         history = (await client.get(path + "/inputs")).json()["items"][0]["completions"]
         assert history == [first_notice, final["completion"]]
+        before, after = (attempts[i]["source"] for i in (1, 0))
+        await check_existing_database(
+            service_dir / "zeek.db",
+            tmp_path / "settled-before-upgrade.db",
+            goal,
+            [
+                (before["handoff_id"], after["handoff_id"]),
+                (before["upstream"][0]["handoff_id"], after["upstream"][0]["handoff_id"]),
+            ],
+            [],
+        )

@@ -71,6 +71,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignment_history,
     source_progress,
     source_work,
+    superseded_handoffs,
 )
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
@@ -187,6 +188,7 @@ async def initialize_schema(engine: AsyncEngine) -> None:
                 grant_readers,
                 source_dependents,
                 source_work,
+                superseded_handoffs,
                 source_progress,
             ):
                 await connection.execute(CreateIndex(index, if_not_exists=True))

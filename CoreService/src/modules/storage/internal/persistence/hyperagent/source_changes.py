@@ -1,5 +1,7 @@
 """Persist a superseded source and page through only its actual, still-bound consumers."""
 
+from typing import Any
+
 from sqlalchemy import and_, func, literal, select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -13,16 +15,38 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables im
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
+    dependencies,
     handoffs,
     objectives,
     transitions,
     work_items,
 )
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
+from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database, database_epoch
 
 RECHECK = "recheck_handoff"
 REVALIDATE = "revalidate_delivery"
+HISTORY_KEY = "hyper_source_history_v1"
+
+
+def replacement_record(
+    goal: str, revision: int, previous: str, replacement: str, version: int, epoch: str, now: str
+) -> dict[str, Any]:
+    return dict(
+        id=new_id("hchange"),
+        objective_id=goal,
+        scope_kind="handoff",
+        scope_id=previous,
+        cause_ref=replacement,
+        expected_version=version,
+        input_revision=revision,
+        database_epoch=epoch,
+        action=RECHECK,
+        status="pending",
+        created_at=now,
+        updated_at=now,
+    )
 
 
 async def record_replacement(
@@ -38,26 +62,103 @@ async def record_replacement(
     await connection.execute(
         insert(transitions)
         .values(
-            id=new_id("hchange"),
-            objective_id=goal,
-            scope_kind="handoff",
-            scope_id=previous,
-            cause_ref=replacement,
-            expected_version=version,
-            input_revision=revision,
-            database_epoch=await database_epoch(connection),
-            action=RECHECK,
-            status="pending",
-            created_at=now,
-            updated_at=now,
+            **replacement_record(
+                goal,
+                revision,
+                previous,
+                replacement,
+                version,
+                await database_epoch(connection),
+                now,
+            )
         )
         .on_conflict_do_nothing()
     )
 
 
+async def recover_source_history(database: Database, page_size: int) -> bool:
+    """Recover replacements published by a release that did not yet journal them."""
+    marker = select(service_meta.c.value_json).where(service_meta.c.key == HISTORY_KEY)
+    async with database.engine.connect() as conn:
+        if await conn.scalar(marker) == "complete":
+            return False
+    async with database.transaction() as tx:
+        conn = tx.connection
+        position = await conn.scalar(marker)
+        if position == "complete":
+            return False
+        ids = list(
+            await conn.scalars(
+                select(handoffs.c.id)
+                .where(
+                    handoffs.c.status == "superseded",
+                    handoffs.c.id > (position or ""),
+                )
+                .order_by(handoffs.c.id)
+                .limit(page_size + 1)
+            )
+        )
+        if ids:
+            previous, current = granted_outputs, granted_outputs.alias("replacement_binding")
+            successor = handoffs.alias("replacement_grant")
+            g, t, d = objectives.c, transitions.c, dependencies.c
+            records = await conn.execute(
+                select(
+                    g.id,
+                    g.input_revision,
+                    handoffs.c.id,
+                    successor.c.id,
+                    previous.c.publication_version,
+                )
+                .select_from(
+                    handoffs.join(previous, previous.c.handoff_id == handoffs.c.id)
+                    .join(dependencies, d.id == handoffs.c.dependency_id)
+                    .join(objectives, g.id == d.objective_id)
+                    .join(successor, successor.c.id == d.result_ref)
+                    .join(current, current.c.handoff_id == successor.c.id)
+                )
+                .where(
+                    handoffs.c.id.in_(ids[:page_size]),
+                    successor.c.status == "active",
+                    successor.c.dependency_id == d.id,
+                    current.c.rule_id == previous.c.rule_id,
+                    current.c.rule_version == previous.c.rule_version,
+                    current.c.publication_id == previous.c.publication_id,
+                    current.c.publication_version > previous.c.publication_version,
+                    current.c.input_revision == g.input_revision,
+                    previous.c.input_revision == g.input_revision,
+                    ~select(t.id)
+                    .where(
+                        t.scope_kind == "handoff",
+                        t.scope_id == handoffs.c.id,
+                        t.action == RECHECK,
+                        t.input_revision == g.input_revision,
+                    )
+                    .exists(),
+                )
+            )
+            epoch, now = await database_epoch(conn), utc_now().isoformat()
+            missing = [
+                replacement_record(goal, revision, old, new, version, epoch, now)
+                for goal, revision, old, new, version in records
+            ]
+            if missing:
+                await conn.execute(insert(transitions).on_conflict_do_nothing(), missing)
+                tx.may_unblock_runs = True
+        more = len(ids) > page_size
+        cursor = ids[page_size - 1] if more else "complete"
+        await conn.execute(
+            insert(service_meta)
+            .values(key=HISTORY_KEY, value_json=cursor)
+            .on_conflict_do_update(
+                index_elements=[service_meta.c.key],
+                set_={"value_json": cursor, "version": service_meta.c.version + 1},
+            )
+        )
+        return more
+
+
 async def reconcile_source_page(database: Database, page_size: int) -> bool:
-    if page_size < 1:
-        raise ValueError("A source propagation page must have space for at least one recipient.")
     t, w, a = transitions.c, work_items.c, assignments.c
     pending = (
         select(t.id)

@@ -244,6 +244,11 @@ Index(
     sqlite_where=handoffs.c.status == "active",
 )
 Index("ix_hyper_handoff_source", handoffs.c.artifact_ref, handoffs.c.artifact_digest)
+superseded_handoffs = Index(
+    "ix_hyper_superseded_handoffs",
+    handoffs.c.id,
+    sqlite_where=handoffs.c.status == "superseded",
+)
 
 transitions = Table(
     "zeek_hyper_transitions",

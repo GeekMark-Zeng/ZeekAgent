@@ -28,6 +28,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation impo
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_changes import (
     reconcile_source_page,
+    recover_source_history,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
@@ -214,9 +215,16 @@ class DispatchReservation:
 class DispatchJournal:
     def __init__(self, database: Database) -> None:
         self.database = database
+        self.check_source_history = True
 
     async def reconcile_source_page(self, *, page_size: int = 32) -> bool:
-        return await reconcile_source_page(self.database, page_size)
+        if page_size < 1:
+            raise ValueError(
+                "A source propagation page must have space for at least one recipient."
+            )
+        if self.check_source_history:
+            self.check_source_history = await recover_source_history(self.database, page_size)
+        return await reconcile_source_page(self.database, page_size) or self.check_source_history
 
     async def next_revalidation(self, shared_limit: int) -> SourceRevalidation | None:
         async with self.database.engine.connect() as connection:
