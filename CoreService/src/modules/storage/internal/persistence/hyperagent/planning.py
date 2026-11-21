@@ -1,5 +1,6 @@
 """Atomic global model selection, coordination admission and publication fences."""
 
+from collections.abc import Sequence
 from typing import Literal
 
 from sqlalchemy import func, insert, select, update
@@ -9,6 +10,7 @@ from sqlalchemy.sql import ColumnElement, Join
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff
 from zeekagent.domain.hyper_objectives import HyperModelPatch, HyperState
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt
@@ -518,7 +520,11 @@ class PlanningJournal:
             ]
 
     async def require_current(
-        self, lease: JobLease, files: tuple[tuple[str, int], ...] | None = None
+        self,
+        lease: JobLease,
+        files: tuple[tuple[str, int], ...] | None,
+        route: CoordinationRoute,
+        memories: Sequence[HyperContextSource],
     ) -> None:
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
@@ -534,6 +540,7 @@ class PlanningJournal:
                     409,
                     details={"reason": "coordination_source_changed"},
                 )
+            await require_memories(connection, memories, route)
 
     async def record_state(
         self, tx: Transaction, decision: RowMapping, state: str, reason: str | None

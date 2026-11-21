@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from tests.api.test_hyperagent_objectives import ROOT, key
-from tests.api.test_hyperagent_planning import accepted, planner, wait_plan
+from tests.api.test_hyperagent_planning import accepted, document, planner, wait_plan, write
 from tests.api.test_hyperagent_targets import register
 from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.storage.api.hyperagent import PlanningJournal
@@ -113,8 +113,38 @@ async def test_clear_on_a_stopped_goal_keeps_its_controls_and_never_restarts_wor
         assert current["planning"] == detail["planning"] and len(calls) == 1
 
 
+async def test_disabling_the_provider_after_the_receipt_prevents_the_planning_request(
+    tmp_path, monkeypatch
+):
+    from zeekagent.modules.storage.internal.persistence.hyperagent import context_journal
+
+    ready, proceed = asyncio.Event(), asyncio.Event()
+    record = context_journal.record_context
+
+    async def hold_receipt(*args, **kwargs):
+        await record(*args, **kwargs)
+        ready.set()
+        await proceed.wait()
+
+    monkeypatch.setattr(context_journal, "record_context", hold_receipt)
+    async with planner(tmp_path) as (_, client, calls, _, release):
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        goal = await accepted(client, epoch, "Check the dispatch plan.", "route")
+        release.set()
+        try:
+            await asyncio.wait_for(ready.wait(), 8)
+            config = document()
+            config["providers"]["first"]["enabled"] = False
+            write(tmp_path, config)
+        finally:
+            proceed.set()
+        detail = await wait_plan(client, goal, ("blocked", "proposed"))
+        assert detail["planning"]["status"] == "blocked" and calls == []
+
+
 @pytest.mark.parametrize(
-    "when", ["before_send", "during_authorization", "during_request", "before_publish"]
+    "when",
+    ["before_send", "during_authorization", "after_receipt", "during_request", "before_publish"],
 )
 async def test_withdrawing_a_designated_file_invalidates_the_frozen_planning_context(
     tmp_path, monkeypatch, when
@@ -130,15 +160,18 @@ async def test_withdrawing_a_designated_file_invalidates_the_frozen_planning_con
             return result
 
         monkeypatch.setattr(PlanningJournal, "sources", freeze)
-    elif when == "during_authorization":
+    elif when in ("during_authorization", "after_receipt"):
         from zeekagent.modules.storage.internal.persistence.hyperagent import context_journal
 
         record = context_journal.record_context
 
         async def record_after_withdrawal(*args, **kwargs):
+            if when == "after_receipt":
+                await record(*args, **kwargs)
             ready.set()
             await proceed.wait()
-            return await record(*args, **kwargs)
+            if when == "during_authorization":
+                await record(*args, **kwargs)
 
         monkeypatch.setattr(context_journal, "record_context", record_after_withdrawal)
     async with planner(tmp_path) as (app, client, calls, entered, release):
@@ -197,7 +230,7 @@ async def test_withdrawing_a_designated_file_invalidates_the_frozen_planning_con
         count = 1 if when in ("during_request", "before_publish") else 0
         assert len(calls) == count
         receipts = (await client.get(route + "/context")).json()["items"]
-        assert len(receipts) == count
+        assert len(receipts) == (1 if when == "after_receipt" else count)
         if receipts:
             listed = (await client.get(f"{route}/context/{receipts[0]['id']}/sources")).json()[
                 "items"

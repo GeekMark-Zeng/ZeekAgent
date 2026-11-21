@@ -100,18 +100,14 @@ class CoordinatorWorker:
             limits=self.settings.limits.model_dump(mode="json"),
         )
 
-    async def verify_preferences(
-        self, sources: tuple[HyperContextSource, ...], route: CoordinationRoute
-    ) -> None:
-        if sources:
-            if not (await self.memory_settings()).retrieval_enabled:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "Coordination memory retrieval was disabled.",
-                    409,
-                    details={"reason": "coordination_memory_changed"},
-                )
-            await self.preferences.require_current(sources, route)
+    async def verify_retrieval_setting(self, sources: tuple[HyperContextSource, ...]) -> None:
+        if sources and not (await self.memory_settings()).retrieval_enabled:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Coordination memory retrieval was disabled.",
+                409,
+                details={"reason": "coordination_memory_changed"},
+            )
 
     async def execute(self, lease: JobLease) -> HyperCoordinationJobResult:
         identity = CoordinationJobIdentity(
@@ -155,10 +151,13 @@ class CoordinatorWorker:
                 )
                 if actual_route != route:
                     prepare_coordination_context(identity, actual_route, "coordinate", materials)
-                await self.journal.require_current(lease, result._file_versions)
-                await self.verify_preferences(memory.sources, actual_route)
                 if await recorder.record(actual, frozen, actual_route):
-                    await self.verify_preferences(memory.sources, actual_route)
+                    await self.policy.authorize_coordinator(actual)
+                await self.verify_retrieval_setting(memory.sources)
+                # Revocation may commit while the receipt is waiting for the writer.
+                await self.journal.require_current(
+                    lease, result._file_versions, actual_route, memory.sources
+                )
                 result._memory_routes[actual_route.provider_id] = actual_route.endpoint_ref
                 checked_bindings[(actual_route.provider_id, actual.profile.name)] = actual
 
@@ -205,14 +204,8 @@ class CoordinatorWorker:
             validate_source_assignments(plan, {source.revision: source.text for source in sources})
             for checked in checked_bindings.values():
                 await self.policy.authorize_coordinator(checked)
-            if memory.sources and not (await self.memory_settings()).retrieval_enabled:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "Coordination memory retrieval was disabled.",
-                    409,
-                    details={"reason": "coordination_memory_changed"},
-                )
-            await self.journal.require_current(lease, result._file_versions)
+            await self.verify_retrieval_setting(memory.sources)
+            await self.journal.require_current(lease, result._file_versions, route, memory.sources)
             result._directory_hints = await self.journal.targets.prepare_hints(
                 plan, sources[-1].text
             )
@@ -290,10 +283,15 @@ class CoordinatorWorker:
                         "The analysis route is outside its accepted binding.",
                         403,
                     )
+                await self.verify_retrieval_setting(memory.sources)
                 await self.reviews.authorize(
-                    lease, refs, signature, actual_route, result._assignment_source
+                    lease,
+                    refs,
+                    signature,
+                    actual_route,
+                    result._assignment_source,
+                    memories=memory.sources,
                 )
-                await self.verify_preferences(memory.sources, actual_route)
                 checked[(actual_route.provider_id, actual.profile.name)] = actual
                 result._checked_routes[actual_route.provider_id] = actual_route.endpoint_ref
                 return actual_route
@@ -301,10 +299,8 @@ class CoordinatorWorker:
             async def authorize(actual: ModelBinding) -> None:
                 actual_route = await check_route(actual)
                 if await recorder.record(actual, frozen, actual_route):
-                    # A source may be withdrawn while the receipt waits for the SQLite writer.
-                    await self.reviews.authorize(
-                        lease, refs, signature, actual_route, result._assignment_source
-                    )
+                    # The provider, settings and report grants can change during the receipt write.
+                    await check_route(actual)
 
             prompt = (
                 "Analyze the workspace reports for this objective. Explain the findings and "

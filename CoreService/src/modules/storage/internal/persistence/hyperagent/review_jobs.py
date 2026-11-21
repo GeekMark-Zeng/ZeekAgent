@@ -1,5 +1,6 @@
 """Admit report analyses independently from plans and publish only against still-valid sources."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -300,6 +301,8 @@ class ReviewJournal:
         signature: str,
         route: CoordinationRoute,
         assignment_source: str | None = None,
+        *,
+        memories: Sequence[HyperContextSource] = (),
     ) -> None:
         async with self.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
@@ -308,6 +311,7 @@ class ReviewJournal:
                 routes = await source_model_routes(conn, "mandate:" + assignment_source)
                 if routes.get(route.provider_id) != route.endpoint_ref:
                     raise invalid("required_source_route_denied")
+            await require_memories(conn, memories, route)
 
 
 async def publish_review(

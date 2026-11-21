@@ -19,6 +19,7 @@ from zeekagent.modules.storage.internal.persistence.memory_tables import (
     memory_mutations,
     user_identity,
 )
+from zeekagent.modules.storage.internal.persistence.settings_tables import settings_views
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 
 
@@ -83,12 +84,31 @@ def memory_origins(*, include_superseded: bool = False) -> Select[Any]:
 
 
 async def available_memories(
-    conn: AsyncConnection, sources: Sequence[HyperContextSource], route: CoordinationRoute
+    conn: AsyncConnection,
+    sources: Sequence[HyperContextSource],
+    route: CoordinationRoute,
+    *,
+    for_retrieval: bool = False,
 ) -> set[str]:
     if not sources:
         return set()
     expected = {s.resource_id: s for s in sources}
-    rows = await conn.execute(memory_origins().where(memory_catalog.c.id.in_(expected.keys())))
+    query = memory_origins().where(memory_catalog.c.id.in_(expected.keys()))
+    if for_retrieval:
+        # The settings service materializes the effective user view when recall is assembled.
+        # Keep the user's local history readable independently of automatic model retrieval.
+        settings = settings_views.c
+        query = query.where(
+            select(settings.id)
+            .where(
+                settings.id == "settings-service",
+                settings.snapshot_json[("effective", "memory", "retrieval_enabled")]
+                .as_boolean()
+                .is_(True),
+            )
+            .exists()
+        )
+    rows = await conn.execute(query)
     live = set()
     for row in rows:
         source = expected[row.id]
@@ -107,7 +127,9 @@ async def available_memories(
 async def require_memories(
     conn: AsyncConnection, sources: Sequence[HyperContextSource], route: CoordinationRoute
 ) -> None:
-    if sources and len(await available_memories(conn, sources, route)) != len(sources):
+    if sources and len(await available_memories(conn, sources, route, for_retrieval=True)) != len(
+        sources
+    ):
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
             "A recalled coordination preference changed.",

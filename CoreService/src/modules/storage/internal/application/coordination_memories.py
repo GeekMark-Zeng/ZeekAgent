@@ -15,7 +15,6 @@ from zeekagent.domain.coordination_memories import (
     CoordinationMemoryReceipt,
 )
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import canonical_json, content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
@@ -27,7 +26,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor 
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources import (
     memory_origins,
-    require_memories,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import transitions
 from zeekagent.modules.storage.internal.persistence.memory_tables import (
@@ -467,10 +465,3 @@ class CoordinationMemoryJournal:
                     break
                 position = (permitted[-1].rank, permitted[-1].id)
             return result
-
-    async def require_current(
-        self, refs: Sequence[HyperContextSource], route: CoordinationRoute
-    ) -> None:
-        if refs:
-            async with self.db.engine.connect() as conn:
-                await require_memories(conn, refs, route)

@@ -22,6 +22,16 @@ async def remember(client, epoch, preference, request_key):
     )
 
 
+async def disable_retrieval(client):
+    settings = await client.get("/api/v1/service/settings")
+    saved = await client.patch(
+        "/api/v1/service/settings",
+        headers={**key("no-recall"), "If-Match": settings.headers["etag"]},
+        json={"memory": {**settings.json()["memory"], "retrieval_enabled": False}},
+    )
+    assert saved.status_code == 200, saved.text
+
+
 async def test_correcting_an_explicit_preference_fences_the_actual_inflight_plan(tmp_path):
     async with planner(tmp_path) as (_, client, calls, entered, release):
         state = (await client.get(ROOT)).json()
@@ -139,18 +149,49 @@ async def test_an_existing_user_retrieval_setting_applies_to_new_coordination_re
         state = (await client.get(ROOT)).json()
         epoch = state["database_epoch"]
         await remember(client, epoch, preference, "remember")
-        settings = await client.get("/api/v1/service/settings")
-        saved = await client.patch(
-            "/api/v1/service/settings",
-            headers={**key("no-recall"), "If-Match": settings.headers["etag"]},
-            json={"memory": {**settings.json()["memory"], "retrieval_enabled": False}},
-        )
-        assert saved.status_code == 200, saved.text
+        await disable_retrieval(client)
         release.set()
         goal = await accepted(client, epoch, "Prepare a cargo report.", "cargo")
         await wait_plan(client, goal, "proposed")
         assert "DOCK_278" not in str(calls[-1][1]["messages"])
         assert (await client.get(ROOT + "/memories")).json()["items"][0]["content"] == preference
+
+
+async def test_disabling_recall_before_plan_commit_rebuilds_without_the_preference(
+    tmp_path, monkeypatch
+):
+    ready, proceed = asyncio.Event(), asyncio.Event()
+    async with planner(tmp_path) as (app, client, calls, _, release):
+        finish = app.state.jobs.finish
+
+        async def finish_after_setting_change(lease, status, **kwargs):
+            if (
+                lease.job.kind == "hyper_coordination"
+                and status == "succeeded"
+                and not ready.is_set()
+            ):
+                ready.set()
+                await proceed.wait()
+            return await finish(lease, status, **kwargs)
+
+        monkeypatch.setattr(app.state.jobs, "finish", finish_after_setting_change)
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        preference = "Use DOCK_457 in cargo reports."
+        await remember(client, epoch, preference, "remember")
+        release.set()
+        goal = await accepted(client, epoch, "Prepare the cargo report.", "cargo")
+        try:
+            await asyncio.wait_for(ready.wait(), 8)
+            assert preference in str(calls[0][1]["messages"])
+            stale_job = (await client.get(f"{ROOT}/objectives/{goal}")).json()["planning"]["job_id"]
+            await disable_retrieval(client)
+        finally:
+            proceed.set()
+        detail = await wait_plan(client, goal, "proposed")
+        assert detail["planning"]["job_id"] != stale_job
+        discarded = (await client.get(f"/api/v1/jobs/{stale_job}")).json()["result"]
+        assert discarded["reason"] == "coordination_memory_changed" and discarded["plan"] is None
+        assert len(calls) == 2 and preference not in str(calls[1][1]["messages"])
 
 
 async def test_interrupted_store_write_is_recovered_once_from_the_original_user_input(
@@ -241,8 +282,9 @@ async def test_common_function_words_do_not_carry_private_preferences_between_un
         assert receipt["source_count"] == 1
 
 
-async def test_forgotten_preference_restarts_only_the_report_analysis(
-    tmp_path,
+@pytest.mark.parametrize("change", ["during_request", "after_receipt", "disable_before_publish"])
+async def test_withdrawn_preference_restarts_only_the_report_analysis(
+    tmp_path, monkeypatch, change
 ):
     from tests.api.test_hyperagent_directed_inputs import send, source_record
     from tests.api.test_hyperagent_dispatch import (
@@ -266,7 +308,7 @@ async def test_forgotten_preference_restarts_only_the_report_analysis(
         prompt = str(body["messages"])
         if "Analyze the workspace reports" in prompt:
             reports.append(prompt)
-            if len(reports) == 1:
+            if change == "during_request" and len(reports) == 1:
                 started.set()
                 await release.wait()
             return json_stream(
@@ -291,16 +333,48 @@ async def test_forgotten_preference_restarts_only_the_report_analysis(
         goal = await accepted(client, epoch, f'Review the cargo manifest in "{project}".', "goal")
         (work,) = await dispatched(client, goal, 1)
         await wait_status(client, work["run_id"], "succeeded")
+        if change == "after_receipt":
+            from zeekagent.modules.storage.internal.persistence.hyperagent import context_journal
+
+            record = context_journal.record_context
+
+            async def hold_review_receipt(*args, **kwargs):
+                await record(*args, **kwargs)
+                if not started.is_set():
+                    started.set()
+                    await release.wait()
+
+            monkeypatch.setattr(context_journal, "record_context", hold_review_receipt)
+        elif change == "disable_before_publish":
+            finish = app.state.jobs.finish
+
+            async def hold_review_publication(lease, status, **kwargs):
+                if (
+                    lease.job.kind == "hyper_review"
+                    and status == "succeeded"
+                    and not started.is_set()
+                ):
+                    started.set()
+                    await release.wait()
+                return await finish(lease, status, **kwargs)
+
+            monkeypatch.setattr(app.state.jobs, "finish", hold_review_publication)
         result = await send(client, goal, epoch, "/review What needs attention?", "review")
         try:
             await asyncio.wait_for(started.wait(), 8)
-            assert private in reports[0]
-            forgotten = await client.post(
-                f"{ROOT}/memories/{memory['id']}/forget",
-                json={"database_epoch": epoch},
-                headers={**key("forget"), "If-Match": '"1"'},
-            )
-            assert forgotten.status_code == 200
+            if change == "after_receipt":
+                assert reports == []
+            else:
+                assert private in reports[0]
+            if change == "disable_before_publish":
+                await disable_retrieval(client)
+            else:
+                forgotten = await client.post(
+                    f"{ROOT}/memories/{memory['id']}/forget",
+                    json={"database_epoch": epoch},
+                    headers={**key("forget"), "If-Match": '"1"'},
+                )
+                assert forgotten.status_code == 200
         finally:
             release.set()
         async with asyncio.timeout(8):
@@ -313,7 +387,8 @@ async def test_forgotten_preference_restarts_only_the_report_analysis(
         assert (
             answer["status"] == "answered" and answer["analysis"]["summary"] == "Verified manifest"
         )
-        assert len(reports) == 2 and private not in reports[1]
+        assert len(reports) == (1 if change == "after_receipt" else 2)
+        assert private not in reports[-1]
         assert all("DOCK_029" not in prompt for prompt in native)
         assert (await client.get(f"{ROOT}/tasks/{work['id']}")).json()["run_id"] == work["run_id"]
 
