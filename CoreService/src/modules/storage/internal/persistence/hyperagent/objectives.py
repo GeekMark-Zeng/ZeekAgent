@@ -5,6 +5,7 @@ from typing import Literal
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from zeekagent.domain.coordination_memories import explicit_preference
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_context import HyperContextSources, HyperObjectiveContext
@@ -40,6 +41,9 @@ from zeekagent.domain.serialization import (
 )
 from zeekagent.modules.contracts.api.coordinator_models import ModelLookup
 from zeekagent.modules.contracts.api.target_selection import TargetSelection
+from zeekagent.modules.storage.internal.application.coordination_memories import (
+    CoordinationMemoryJournal,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
     current_completion,
     historical_completions,
@@ -180,9 +184,11 @@ class ObjectiveJournal:
         database: Database,
         target_policy: TargetSelection,
         planning: PlanningJournal | None = None,
+        preferences: CoordinationMemoryJournal | None = None,
     ):
         self.database = database
         self.planning = planning
+        self.preferences = preferences
         self.target_policy = target_policy
 
     async def epoch(self) -> str:
@@ -366,6 +372,20 @@ class ObjectiveJournal:
             if identity and settings is None and not body.file_handoffs and not chosen
             else None
         )
+        span = (
+            explicit_preference(body.text)
+            if (
+                self.preferences
+                and settings is None
+                and not body.file_handoffs
+                and not chosen
+                and not profile_command
+            )
+            else None
+        )
+        if span:
+            execution_refs = []
+            kind = None
         snapshot: HyperProgressSnapshot | None = None
         references: list[HyperReportReference] = []
 
@@ -394,7 +414,11 @@ class ObjectiveJournal:
                 and not profile_command
                 and (kind is None or kind == "review" and references)
             ):
-                lookup = await self.planning.load_models()
+                try:
+                    lookup = await self.planning.load_models()
+                except ServiceError:
+                    if not span:
+                        raise
 
         async def accept(tx: Transaction) -> MutationResult:
             connection = tx.connection
@@ -519,6 +543,36 @@ class ObjectiveJournal:
                         updated_at=now,
                     )
                 )
+            if span and self.preferences:
+                selected = None
+                if lookup:
+                    config, config_revision = await selection(connection)
+                    try:
+                        selected = frozen_model(config, config_revision, lookup)
+                    except ServiceError:
+                        # A preference saved without a model stays available to the local user.
+                        pass
+                source, revision, version = await record_local_input(
+                    tx, objective_id, body, key, "coordination_preference"
+                )
+                await self.preferences.prepare_preference(
+                    tx,
+                    goal=objective_id,
+                    source=source,
+                    revision=revision,
+                    original=body.text,
+                    span=span,
+                    epoch=body.database_epoch,
+                    model=selected,
+                )
+                if target is None:
+                    await tx.append_event(
+                        EventDraft(
+                            type="hyper.objective.changed",
+                            payload={"objective_id": objective_id, "version": version},
+                        )
+                    )
+                return receipt(objective_id, source, revision, version)
             if profile_command:
                 changed = await apply_alias(tx, objective_id, profile_command, self.target_policy)
                 source, revision, version = await record_local_input(
@@ -698,7 +752,7 @@ class ObjectiveJournal:
             )
             return receipt(objective_id, input_id, revision, version)
 
-        return await self.database.mutate(
+        result = await self.database.mutate(
             "POST",
             path,
             key,
@@ -721,6 +775,9 @@ class ObjectiveJournal:
             expected_database_epoch=body.database_epoch,
             prepare=prepare if self.planning or kind else None,
         )
+        if span and self.preferences:
+            await self.preferences.settle()
+        return result
 
     async def withdraw_file(
         self, identity: str, rule_id: str, body: HyperEpochRequest, key: str, version: int

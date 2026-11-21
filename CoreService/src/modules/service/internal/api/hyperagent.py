@@ -5,6 +5,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
+from zeekagent.domain.coordination_memories import (
+    CoordinationMemory,
+    CoordinationMemoryPage,
+    CoordinationMemoryReceipt,
+    CoordinationMemoryRevision,
+)
 from zeekagent.domain.hyper_context import (
     HyperContextClearReceipt,
     HyperContextSources,
@@ -70,6 +76,7 @@ from zeekagent.modules.service.internal.api.dependencies import (
     ResourceVersion,
     mutation_response,
 )
+from zeekagent.modules.service.internal.api.memories import Memories
 from zeekagent.modules.service.internal.application.hyper_execution_settings import (
     WorkItemSettingsService,
 )
@@ -186,6 +193,81 @@ async def list_task_reports(
     report_id: str | None = None,
 ) -> HyperWorkspaceReportPage:
     return await coordinator.tasks.reports(task_id, limit, cursor, objective_id, report_id)
+
+
+MEMORY_VERSION_HEADERS = {
+    "ETag": {
+        "description": "Revision recorded for this coordination preference.",
+        "schema": {"type": "string"},
+    }
+}
+
+
+@router.get(
+    "/memories",
+    operation_id="listHyperMemories",
+    summary="Browse the user's coordination preferences",
+)
+async def list_preferences(
+    memories: Memories, limit: PageSize = 50, cursor: Cursor = None
+) -> CoordinationMemoryPage:
+    return await memories.coordination.page(limit, cursor)
+
+
+@router.get(
+    "/memories/{memory_id}",
+    operation_id="getHyperMemory",
+    responses={200: {"headers": MEMORY_VERSION_HEADERS}},
+    summary="Read the original source of a coordination preference",
+)
+async def get_preference(
+    memory_id: str, memories: Memories, response: Response
+) -> CoordinationMemory:
+    result = await memories.coordination.get(memory_id)
+    response.headers["ETag"] = f'"{result.version}"'
+    return result
+
+
+@router.post(
+    "/memories/{memory_id}/revise",
+    operation_id="reviseHyperMemory",
+    responses={200: {"headers": MEMORY_VERSION_HEADERS}},
+    summary="Replace a coordination preference",
+    openapi_extra=VERSIONED_IDEMPOTENT,
+    response_model=CoordinationMemoryReceipt,
+)
+async def revise_preference(
+    memory_id: str,
+    body: CoordinationMemoryRevision,
+    memories: Memories,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await memories.coordination.change(
+            memory_id, version, body.database_epoch, key, body.content
+        )
+    )
+
+
+@router.post(
+    "/memories/{memory_id}/forget",
+    operation_id="forgetHyperMemory",
+    responses={200: {"headers": MEMORY_VERSION_HEADERS}},
+    summary="Forget a coordination preference",
+    openapi_extra=VERSIONED_IDEMPOTENT,
+    response_model=CoordinationMemoryReceipt,
+)
+async def forget_preference(
+    memory_id: str,
+    body: HyperEpochRequest,
+    memories: Memories,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await memories.coordination.change(memory_id, version, body.database_epoch, key, None)
+    )
 
 
 CONTEXT_VERSION_HEADERS = {

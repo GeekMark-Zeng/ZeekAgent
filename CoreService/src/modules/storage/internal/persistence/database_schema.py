@@ -77,9 +77,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     source_work,
     superseded_handoffs,
 )
+from zeekagent.modules.storage.internal.persistence.memory_tables import memory_scope_index
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-22"
+SCHEMA_REVISION = "current-23"
 UPGRADE_SOURCES = frozenset(
     {
         "current-11",
@@ -93,6 +94,7 @@ UPGRADE_SOURCES = frozenset(
         "current-19",
         "current-20",
         "current-21",
+        "current-22",
     }
 )
 schema_version = Table(
@@ -218,6 +220,7 @@ async def initialize_schema(engine: AsyncEngine) -> None:
             for index in (
                 execution_scope_index,
                 input_recipients,
+                memory_scope_index,
                 *notification_indexes,
                 pending_workspace_choices,
                 approval_tables.pending_run_reviews,

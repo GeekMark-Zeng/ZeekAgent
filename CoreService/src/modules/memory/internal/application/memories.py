@@ -26,6 +26,7 @@ from zeekagent.modules.memory.internal.application.semantic_memory import (
     index_signature,
 )
 from zeekagent.modules.storage.api.conversation_tables import sessions, workspaces
+from zeekagent.modules.storage.api.coordination_memories import CoordinationMemoryJournal
 from zeekagent.modules.storage.api.memory_facts import MemoryFactRepository
 from zeekagent.modules.storage.api.memory_journal import MemoryJournal, fingerprint
 from zeekagent.modules.storage.api.memory_tables import (
@@ -47,6 +48,7 @@ class MemoryService:
         self.paginator = Paginator(database)
         self.lock = asyncio.Lock()
         self.semantic: SemanticMemoryIndex | None = None
+        self.coordination = CoordinationMemoryJournal(database, self.journal, self.facts, self.lock)
 
     async def initialize(self) -> None:
         async with self.lock:
@@ -635,21 +637,27 @@ class MemoryService:
             await self._recover()
             async with self.database.transaction() as transaction:
                 resolved = await self._scope(transaction, scope, workspace_id) if scope else None
-                statement = select(memory_catalog.c.id).where(memory_catalog.c.deleted.is_(False))
+                statement = select(memory_catalog.c.id, memory_catalog.c.scope).where(
+                    memory_catalog.c.deleted.is_(False)
+                )
                 if resolved:
                     statement = statement.where(
                         memory_catalog.c.scope == resolved[0],
                         memory_catalog.c.scope_id == resolved[1],
                     )
-                identifiers = (await transaction.connection.execute(statement)).scalars().all()
+                identifiers = (await transaction.connection.execute(statement)).all()
             values = []
-            for identifier in identifiers:
+            for identifier, namespace in identifiers:
                 try:
-                    memory = await self._visible(identifier)
+                    memory = await self.facts.get(
+                        identifier, coordination=namespace == "coordination"
+                    )
                 except ServiceError as error:
                     if error.code == ErrorCode.RESOURCE_NOT_FOUND:
                         continue
                     raise
+                if namespace == "coordination" and memory.status != "active":
+                    continue
                 values.append({"id": identifier, "tokens": " ".join(search_tokens(memory.content))})
             async with self.database.transaction() as transaction:
                 if resolved is None:

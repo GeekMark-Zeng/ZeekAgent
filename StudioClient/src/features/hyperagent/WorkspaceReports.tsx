@@ -17,6 +17,7 @@ import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { activityLabels } from "./work-item-activity";
 
 const reasons: Record<string, string> = {
+  coordination_memory_changed: "A coordination preference changed while the model was working.",
   no_workspace_reports: "There are no workspace reports to analyze.",
   objective_not_active: "Analysis requires an active objective.",
   coordination_interrupted: "The analysis was interrupted.",

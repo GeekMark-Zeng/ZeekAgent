@@ -6,6 +6,7 @@ from typing import Any
 from langgraph.store.base import BaseStore
 from sqlalchemy import delete, false, insert, or_, select, text, update
 
+from zeekagent.domain.coordination_memories import CoordinationMemory
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.memories import Memory
 from zeekagent.domain.serialization import content_digest, new_id
@@ -23,7 +24,13 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 
 
 def namespace(scope: str, scope_id: str) -> tuple[str, str, str]:
+    if scope == "coordination":
+        return ("users", scope_id, "coordination")
     return ("users" if scope == "user" else "projects", scope_id, "memories")
+
+
+def catalog_scope(memory: Memory) -> str:
+    return "coordination" if isinstance(memory, CoordinationMemory) else memory.scope
 
 
 def fingerprint(content: str) -> str:
@@ -51,11 +58,12 @@ class MemoryJournal:
         superseded: Memory | None = None,
     ) -> str:
         identifier = new_id("memory_mutation")
+        scope = catalog_scope(memory)
         await transaction.connection.execute(
             insert(memory_mutations).values(
                 id=identifier,
                 memory_id=memory.id,
-                namespace_json=namespace(memory.scope, memory.scope_id),
+                namespace_json=namespace(scope, memory.scope_id),
                 mutation_kind="delete" if deleting else "replace" if superseded else "put",
                 payload_json=(
                     {
@@ -78,7 +86,7 @@ class MemoryJournal:
             await transaction.connection.execute(
                 insert(memory_suppressions).values(
                     id=new_id("suppression"),
-                    scope=memory.scope,
+                    scope=scope,
                     scope_id=memory.scope_id,
                     source_digest=memory.source_digest,
                     content_fingerprint=fingerprint(memory.content),
@@ -88,7 +96,7 @@ class MemoryJournal:
                 await transaction.connection.execute(
                     insert(memory_suppressions).values(
                         id=new_id("suppression"),
-                        scope=memory.scope,
+                        scope=scope,
                         scope_id=memory.scope_id,
                         source_digest=content_digest({"deleted_source": source_id}),
                         content_fingerprint=fingerprint(memory.content),
@@ -125,10 +133,12 @@ class MemoryJournal:
         if row["status"] == "completed":
             return result
         replacing = row["mutation_kind"] == "replace"
-        memory = Memory.model_validate(
+        model = CoordinationMemory if row["namespace_json"][-1] == "coordination" else Memory
+        memory = model.model_validate(
             row["payload_json"]["memory"] if replacing else row["payload_json"]
         )
-        superseded = Memory.model_validate(row["payload_json"]["superseded"]) if replacing else None
+        superseded = model.model_validate(row["payload_json"]["superseded"]) if replacing else None
+        scope = catalog_scope(memory)
         deleting = row["mutation_kind"] == "delete"
         if deleting:
             await self.store.adelete(tuple(row["namespace_json"]), memory.id)
@@ -153,7 +163,7 @@ class MemoryJournal:
                 await transaction.connection.execute(
                     insert(memory_catalog).values(
                         id=memory.id,
-                        scope=memory.scope,
+                        scope=scope,
                         scope_id=memory.scope_id,
                         version=memory.version,
                         deleted=False,
@@ -175,6 +185,7 @@ class MemoryJournal:
                     EventDraft(
                         type="memory.changed",
                         payload={
+                            **({"namespace": "coordination"} if scope == "coordination" else {}),
                             "memory_id": superseded.id,
                             "version": superseded.version,
                             "action": "updated",
@@ -190,10 +201,10 @@ class MemoryJournal:
                     {"id": memory.id, "tokens": " ".join(search_tokens(memory.content))},
                 )
                 # A new explicit write may intentionally restore a previously deleted fact.
-                if not row["request_json"].get("automatic", False):
+                if scope != "coordination" and not row["request_json"].get("automatic", False):
                     await transaction.connection.execute(
                         delete(memory_suppressions).where(
-                            memory_suppressions.c.scope == memory.scope,
+                            memory_suppressions.c.scope == scope,
                             memory_suppressions.c.scope_id == memory.scope_id,
                             or_(
                                 memory_suppressions.c.content_fingerprint
@@ -213,6 +224,7 @@ class MemoryJournal:
                 EventDraft(
                     type="memory.changed",
                     payload={
+                        **({"namespace": "coordination"} if scope == "coordination" else {}),
                         "memory_id": memory.id,
                         "version": memory.version,
                         "action": "deleted"

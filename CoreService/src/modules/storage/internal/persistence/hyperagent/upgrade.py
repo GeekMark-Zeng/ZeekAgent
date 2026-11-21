@@ -94,8 +94,16 @@ def schedule_existing_activity(target: sqlite3.Connection) -> None:
 
 
 def install_coordination_tables(target: sqlite3.Connection) -> None:
+    from zeekagent.modules.storage.internal.persistence.memory_tables import memory_scope_index
+
     pending: tuple[Table, ...]
     revision = target.execute("SELECT version_num FROM zeek_schema_version").fetchone()[0]
+    target.execute(
+        str(CreateIndex(memory_scope_index, if_not_exists=True).compile(dialect=sqlite.dialect()))
+    )
+    if revision == "current-22":
+        target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
+        return
     if revision == "current-21":
         pending = CONTEXT_TABLES
     elif revision == "current-20":

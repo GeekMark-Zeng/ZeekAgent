@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.131
+  version: 1.0.0-rc.132
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -68,6 +68,14 @@ security: []
 paths:
   /api/v1/hyperagent:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent
+  /api/v1/hyperagent/memories:
+    $ref: ./paths/coordination-memories.yaml#/~1api~1v1~1hyperagent~1memories
+  /api/v1/hyperagent/memories/{memory_id}:
+    $ref: ./paths/coordination-memories.yaml#/~1api~1v1~1hyperagent~1memories~1{memory_id}
+  /api/v1/hyperagent/memories/{memory_id}/revise:
+    $ref: ./paths/coordination-memories.yaml#/~1api~1v1~1hyperagent~1memories~1{memory_id}~1revise
+  /api/v1/hyperagent/memories/{memory_id}/forget:
+    $ref: ./paths/coordination-memories.yaml#/~1api~1v1~1hyperagent~1memories~1{memory_id}~1forget
   /api/v1/hyperagent/objectives:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives
   /api/v1/hyperagent/objectives/{objective_id}:
@@ -406,6 +414,11 @@ paths:
     $ref: ./paths/provider-migration.yaml#/~1api~1v1~1providers~1{provider_id}~1scope
 components:
   schemas:
+    CoordinationMemory: {$ref: './schemas/coordination-memories.yaml#/CoordinationMemory'}
+    CoordinationMemoryBasis: {$ref: './schemas/coordination-memories.yaml#/CoordinationMemoryBasis'}
+    CoordinationMemoryPage: {$ref: './schemas/coordination-memories.yaml#/CoordinationMemoryPage'}
+    CoordinationMemoryReceipt: {$ref: './schemas/coordination-memories.yaml#/CoordinationMemoryReceipt'}
+    CoordinationMemoryRevision: {$ref: './schemas/coordination-memories.yaml#/CoordinationMemoryRevision'}
     HyperContextSource: {$ref: './schemas/hyper-context.yaml#/HyperContextSource'}
     HyperContextDecision: {$ref: './schemas/hyper-context.yaml#/HyperContextDecision'}
     HyperObjectiveContext: {$ref: './schemas/hyper-context.yaml#/HyperObjectiveContext'}
@@ -425,30 +438,18 @@ components:
     HyperProgressSnapshot: {$ref: './schemas/hyper-inquiries.yaml#/HyperProgressSnapshot'}
     HyperReviewAdvice: {$ref: './schemas/hyper-inquiries.yaml#/HyperReviewAdvice'}
     HyperReportReference: {$ref: './schemas/hyper-inquiries.yaml#/HyperReportReference'}
-    HyperWorkspaceReport:
-      $ref: ./schemas/hyper-inquiries.yaml#/HyperWorkspaceReport
-    HyperWorkspaceReportPage:
-      $ref: ./schemas/hyper-inquiries.yaml#/HyperWorkspaceReportPage
-    HyperInquiryReceipt:
-      $ref: ./schemas/hyper-inquiries.yaml#/HyperInquiryReceipt
-    HyperAcceptanceAssignment:
-      $ref: ./schemas/hyper-inquiries.yaml#/HyperAcceptanceAssignment
-    HyperReviewJobResult:
-      $ref: ./schemas/hyper-inquiries.yaml#/HyperReviewJobResult
-    HyperInputSummary:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperInputSummary
-    HyperObjectiveDetail:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperObjectiveDetail
-    HyperObjectivePage:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperObjectivePage
-    HyperObjectiveSummary:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperObjectiveSummary
-    HyperModelPatch:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperModelPatch
-    HyperSourceAssignment:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperSourceAssignment
-    HyperRequirementParticipant:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperRequirementParticipant
+    HyperWorkspaceReport: {$ref: './schemas/hyper-inquiries.yaml#/HyperWorkspaceReport'}
+    HyperWorkspaceReportPage: {$ref: './schemas/hyper-inquiries.yaml#/HyperWorkspaceReportPage'}
+    HyperInquiryReceipt: {$ref: './schemas/hyper-inquiries.yaml#/HyperInquiryReceipt'}
+    HyperAcceptanceAssignment: {$ref: './schemas/hyper-inquiries.yaml#/HyperAcceptanceAssignment'}
+    HyperReviewJobResult: {$ref: './schemas/hyper-inquiries.yaml#/HyperReviewJobResult'}
+    HyperInputSummary: {$ref: './schemas/hyper-objectives.yaml#/HyperInputSummary'}
+    HyperObjectiveDetail: {$ref: './schemas/hyper-objectives.yaml#/HyperObjectiveDetail'}
+    HyperObjectivePage: {$ref: './schemas/hyper-objectives.yaml#/HyperObjectivePage'}
+    HyperObjectiveSummary: {$ref: './schemas/hyper-objectives.yaml#/HyperObjectiveSummary'}
+    HyperModelPatch: {$ref: './schemas/hyper-objectives.yaml#/HyperModelPatch'}
+    HyperSourceAssignment: {$ref: './schemas/hyper-objectives.yaml#/HyperSourceAssignment'}
+    HyperRequirementParticipant: {$ref: './schemas/hyper-objectives.yaml#/HyperRequirementParticipant'}
     HyperServiceVersion:
       $ref: ./schemas/hyper-objectives.yaml#/HyperServiceVersion
     HyperServiceExchange:

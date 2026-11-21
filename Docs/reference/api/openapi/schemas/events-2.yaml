@@ -230,6 +230,10 @@ MemoryEventPayload:
       - created
       - updated
       - deleted
+    namespace:
+      type: string
+      enum:
+      - coordination
   required:
   - memory_id
   - version

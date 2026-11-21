@@ -7,6 +7,7 @@ import { Button, IconButton } from "../../ui";
 
 export function useCoordinationPage(
   operation:
+    | "listHyperMemories"
     | "getHyperObjectiveContext"
     | "listHyperContextSources"
     | "listHyperWorkspaces"

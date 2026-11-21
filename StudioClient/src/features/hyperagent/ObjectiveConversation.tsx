@@ -231,6 +231,7 @@ function ProfileReceipt({ edit }: { edit: RecordValue }) {
 }
 
 function deliveryLabel(state: string) {
+  if (state === "coordination_preference") return "Coordination preference recorded";
   if (state === "workspace_profile") return "Workspace profile";
   if (state === "status_report") return "Progress inquiry";
   if (state === "report_review") return "Report inquiry";

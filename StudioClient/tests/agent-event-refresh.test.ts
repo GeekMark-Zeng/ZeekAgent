@@ -137,6 +137,26 @@ it("refreshes an active work item and its filtered queue without loading its nei
   queue.dispose();
 });
 
+it("refreshes only the coordination memory and decision sources that refer to the changed entry", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  api.watch("listHyperMemories", {});
+  api.watch("listMemories", {});
+  for (const memory_id of ["east", "west"]) {
+    api.watch("getHyperMemory", { path: { memory_id } });
+    const opts = { path: { objective_id: "goal", receipt_id: memory_id } };
+    api.watch("listHyperContextSources", opts);
+    api.set("listHyperContextSources", opts, { items: [{ kind: "memory", resource_id: memory_id }] });
+  }
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  queue.accept(event("memory.changed", {namespace:"coordination", memory_id:"west", version:2, action:"deleted"}));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op, opts]) => [op, opts?.path?.receipt_id ?? opts?.path?.memory_id ?? ""]).sort())
+    .toEqual([["getHyperMemory", "west"], ["listHyperContextSources", "west"], ["listHyperMemories", ""]]);
+  queue.dispose();
+});
+
 it("refreshes the current decision list and only the newly recorded decision histories once", () => {
   vi.useFakeTimers();
   const api = new CoreApi();

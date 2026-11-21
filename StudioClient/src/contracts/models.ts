@@ -472,4 +472,9 @@ export interface Schemas {
   HyperContextClearReceipt: import("./models/HyperContextClearReceipt").HyperContextClearReceipt;
   HyperContextEventPayload: import("./models/HyperContextEventPayload").HyperContextEventPayload;
   HyperContextEvent: import("./models/HyperContextEvent").HyperContextEvent;
+  CoordinationMemory: import("./models/CoordinationMemory").CoordinationMemory;
+  CoordinationMemoryBasis: import("./models/CoordinationMemoryBasis").CoordinationMemoryBasis;
+  CoordinationMemoryPage: import("./models/CoordinationMemoryPage").CoordinationMemoryPage;
+  CoordinationMemoryReceipt: import("./models/CoordinationMemoryReceipt").CoordinationMemoryReceipt;
+  CoordinationMemoryRevision: import("./models/CoordinationMemoryRevision").CoordinationMemoryRevision;
 }

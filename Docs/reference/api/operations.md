@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.131; 213 operations, 169 paths, 472 models.
+Generated from OpenAPI 1.0.0-rc.132; 217 operations, 173 paths, 477 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -224,3 +224,7 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="gethyperobjectivecontext"></a>getHyperObjectiveContext | GET | `/api/v1/hyperagent/objectives/{objective_id}/context` | HyperAgent |
 | <a id="listhypercontextsources"></a>listHyperContextSources | GET | `/api/v1/hyperagent/objectives/{objective_id}/context/{receipt_id}/sources` | HyperAgent |
 | <a id="clearhyperobjectivecontext"></a>clearHyperObjectiveContext | POST | `/api/v1/hyperagent/objectives/{objective_id}/context/clear` | HyperAgent |
+| <a id="listhypermemories"></a>listHyperMemories | GET | `/api/v1/hyperagent/memories` | HyperAgent |
+| <a id="gethypermemory"></a>getHyperMemory | GET | `/api/v1/hyperagent/memories/{memory_id}` | HyperAgent |
+| <a id="revisehypermemory"></a>reviseHyperMemory | POST | `/api/v1/hyperagent/memories/{memory_id}/revise` | HyperAgent |
+| <a id="forgethypermemory"></a>forgetHyperMemory | POST | `/api/v1/hyperagent/memories/{memory_id}/forget` | HyperAgent |

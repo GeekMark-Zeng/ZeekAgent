@@ -6,6 +6,7 @@ import { Glyph } from "../../ui";
 const planningReasons: Record<string, string> = {
   required_source_route_denied:
     "Earlier messages are restricted to their original model route.",
+  coordination_memory_changed: "A coordination preference changed while the model was working.",
   coordination_source_changed: "The original instruction or its designated files changed.",
   dependency_cycle: "The proposed work contains a circular dependency.",
   dependency_target_missing:

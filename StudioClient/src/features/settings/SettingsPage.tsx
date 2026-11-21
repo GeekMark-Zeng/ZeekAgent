@@ -15,6 +15,7 @@ import { record, versionHeaders, type RecordValue } from "../../state/records";
 import { ProviderSettings } from "../providers/ProviderSettings";
 import { ModelAssignments } from "./ModelAssignments";
 import { MemorySettings } from "./MemorySettings";
+import { CoordinationMemories } from "./CoordinationMemories";
 import { WorkspaceSettings } from "./WorkspaceSettings";
 import { ArchivedSessions } from "./ArchivedSessions";
 import { request } from "../../bridge/channel-client";
@@ -324,6 +325,7 @@ function SettingsContents({
                 </>
               )}
             </fieldset>
+            {tab === "Memory" && !workspaceScope && <CoordinationMemories />}
             {settings.error && (
               <p className="error-panel">{settings.error.message}</p>
             )}

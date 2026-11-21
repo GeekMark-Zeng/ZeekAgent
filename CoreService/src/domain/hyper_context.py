@@ -11,7 +11,13 @@ from zeekagent.domain.models import PositiveInt, StrictModel
 
 class HyperContextSource(StrictModel):
     kind: Literal[
-        "user_input", "workspace_report", "delivery", "file_handoff", "requirement", "work_item"
+        "user_input",
+        "workspace_report",
+        "delivery",
+        "file_handoff",
+        "requirement",
+        "work_item",
+        "memory",
     ]
     resource_id: str
     version: PositiveInt

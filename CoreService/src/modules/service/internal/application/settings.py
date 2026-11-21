@@ -303,6 +303,11 @@ class SettingsService:
             }
         )
 
+    async def coordination_memory_settings(self) -> MemorySettings:
+        result = await self.get(None)
+        assert isinstance(result, ServiceSettings)
+        return result.memory
+
     async def get(self, scope: str | None) -> ServiceSettings | EffectiveConfiguration:
         async with self.lock:
             await self.recover(scope)

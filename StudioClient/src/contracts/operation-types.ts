@@ -214,5 +214,9 @@ export interface Operations {
   getHyperObjectiveContext: { path: { "objective_id": string }; query: { "limit"?: number; "cursor"?: (string | null); "decision_id"?: (string | null) }; body: never; response: Schemas["HyperObjectiveContext"] };
   listHyperContextSources: { path: { "objective_id": string; "receipt_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperContextSources"] };
   clearHyperObjectiveContext: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperContextClearReceipt"] };
+  listHyperMemories: { path: {  }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["CoordinationMemoryPage"] };
+  getHyperMemory: { path: { "memory_id": string }; query: {  }; body: never; response: Schemas["CoordinationMemory"] };
+  reviseHyperMemory: { path: { "memory_id": string }; query: {  }; body: Schemas["CoordinationMemoryRevision"]; response: Schemas["CoordinationMemoryReceipt"] };
+  forgetHyperMemory: { path: { "memory_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["CoordinationMemoryReceipt"] };
 }
 export type OperationId = keyof Operations;

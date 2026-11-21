@@ -1,8 +1,9 @@
 """Memory locators, rebuildable search projections, and replayable Store write intents."""
 
-from sqlalchemy import JSON, Boolean, Column, Index, Integer, String, Table, text
+from sqlalchemy import JSON, Boolean, Column, Index, Integer, String, Table, func, select, text
+from sqlalchemy.sql.selectable import ScalarSelect
 
-from zeekagent.modules.storage.internal.persistence.tables import metadata
+from zeekagent.modules.storage.internal.persistence.tables import metadata, service_meta
 
 memory_catalog = Table(
     "zeek_memory_catalog",
@@ -13,6 +14,23 @@ memory_catalog = Table(
     Column("version", Integer, nullable=False),
     Column("deleted", Boolean, nullable=False, server_default="0"),
 )
+
+memory_scope_index = Index(
+    "ix_zeek_memory_owner",
+    memory_catalog.c.scope,
+    memory_catalog.c.scope_id,
+    memory_catalog.c.deleted,
+    memory_catalog.c.id,
+)
+
+
+def user_identity() -> ScalarSelect[str]:
+    return (
+        select(func.json_extract(service_meta.c.value_json, "$", type_=String()))
+        .where(service_meta.c.key == "user_id")
+        .scalar_subquery()
+    )
+
 
 memory_mutations = Table(
     "zeek_memory_mutations",

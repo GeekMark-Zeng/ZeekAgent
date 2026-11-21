@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from pydantic import Field, PrivateAttr, model_validator
 
 from zeekagent.domain.exports import ExportFormat
+from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.domain.hyper_inquiries import (
     HyperReportReference,
     HyperReviewAdvice,
@@ -74,6 +75,8 @@ class ApprovalContinuationJobResult(StrictModel):
 
 
 class HyperCoordinationJobResult(StrictModel):
+    _memory_sources: tuple[HyperContextSource, ...] = PrivateAttr(default=())
+    _memory_routes: dict[str, str] = PrivateAttr(default_factory=dict)
     _file_versions: tuple[tuple[str, int], ...] | None = PrivateAttr(default=None)
     _directory_hints: dict[str, list[HyperWorkspaceSummary]] = PrivateAttr(default_factory=dict)
     kind: Literal["hyper_coordination"] = "hyper_coordination"
@@ -94,6 +97,7 @@ class HyperReviewJobResult(StrictModel):
     reason: str | None = None
     usage: Usage = Field(default_factory=Usage)
     # Only the inquiry owns the derived text and source manifest after publication.
+    _memory_sources: tuple[HyperContextSource, ...] = PrivateAttr(default=())
     _analysis: HyperReviewAdvice | None = PrivateAttr(default=None)
     _references: list[HyperReportReference] = PrivateAttr(default_factory=list)
     _source_signature: str | None = PrivateAttr(default=None)

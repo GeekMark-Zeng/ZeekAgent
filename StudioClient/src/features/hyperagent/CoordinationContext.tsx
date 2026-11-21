@@ -7,6 +7,7 @@ import { number, record, records, text, type RecordValue } from "../../state/rec
 import { Button, Glyph } from "../../ui";
 import { AcceptanceOwner } from "./AcceptanceOwner";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
+import { CoordinationMemorySource } from "./CoordinationMemorySource";
 import { ResultSourceLink } from "./WorkspaceReports";
 import "./coordination-context.css";
 
@@ -14,6 +15,7 @@ const labels: Record<string, string> = {
   user_input: "Original instruction",
   file_handoff: "Designated file",
   requirement: "Original requirement",
+  memory: "Coordination preference",
   work_item: "Work item",
   delivery: "Final reply",
   workspace_report: "Workspace report",
@@ -72,7 +74,8 @@ function Sources({ goal, receipt }: { goal: string; receipt: string }) {
             <button type="button" className="text-button" aria-expanded={open} onClick={toggle}>
               <Glyph name={open ? "caret" : "chevron"} size={12} />{title}
             </button>
-            {open && <OriginalInput goal={goal} source={source} />}
+            {open && (source.kind === "memory" ? <CoordinationMemorySource source={source} />
+              : <OriginalInput goal={goal} source={source} />)}
           </>}
         </li>;
       })}

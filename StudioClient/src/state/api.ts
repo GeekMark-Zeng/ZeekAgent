@@ -24,6 +24,7 @@ export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id"> & {
   workspace_id?: string;
   directorySearch?: boolean;
   contextDecisions?: Set<string>;
+  memory_id?: string;
 };
 
 export interface QueryState {
@@ -162,7 +163,7 @@ export class CoreApi {
       if (!query || query.count <= 1) {
         this.queries.delete(key);
         if (operation === "listHyperTaskReports" || operation === "getHyperReportReview" ||
-          operation === "listHyperContextSources" ||
+          operation === "listHyperContextSources" || operation === "getHyperMemory" ||
           (operation === "listHyperObjectiveInputs" && options.query?.input_revision !== undefined)) {
           this.evict(operation, options);
         }
@@ -307,6 +308,11 @@ export class CoreApi {
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
         (!scope?.directorySearch || !!query.options.query?.query) &&
+        (!scope?.memory_id || (
+          (query.operation !== "getHyperMemory" || query.options.path?.memory_id === scope.memory_id) &&
+          (query.operation !== "listHyperContextSources" || this.cache.get(key)?.loading ||
+            records(record(this.cache.get(key)?.data).items).some(source =>
+              source.kind === "memory" && source.resource_id === scope.memory_id)))) &&
         (!scope?.contextDecisions || (!query.options.query?.cursor &&
           (!query.options.query?.decision_id || scope.contextDecisions.has(text(query.options.query.decision_id))))) &&
         (query.operation !== "getHyperWorkspaceProfile" || !scope?.objective_id || !!scope.workspace_id ||
@@ -344,7 +350,12 @@ export class CoreApi {
         this.publish(key, empty);
       }
     }
-    if (operation === "clearHyperObjectiveContext") {
+    if (operation === "reviseHyperMemory" || operation === "forgetHyperMemory") {
+      const memory_id = options.path?.memory_id;
+      this.refresh("listHyperMemories");
+      this.refresh("getHyperMemory", { memory_id });
+      this.refresh("listHyperContextSources", { memory_id });
+    } else if (operation === "clearHyperObjectiveContext") {
       const objective_id = options.path?.objective_id;
       this.refresh("getHyperObjectiveContext", { objective_id });
       this.refresh("getHyperObjective", { objective_id });

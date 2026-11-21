@@ -725,5 +725,20 @@
   "Task planning": "\u4efb\u52a1\u89c4\u5212",
   "Coordination context": "\u534f\u8c03\u4e0a\u4e0b\u6587",
   "Decision sources": "\u51b3\u7b56\u4f9d\u636e",
-  "The original instruction or its designated files changed.": "\u539f\u59cb\u6307\u4ee4\u6216\u6307\u5b9a\u6587\u4ef6\u5df2\u7ecf\u53d8\u66f4\u3002"
+  "The original instruction or its designated files changed.": "\u539f\u59cb\u6307\u4ee4\u6216\u6307\u5b9a\u6587\u4ef6\u5df2\u7ecf\u53d8\u66f4\u3002",
+  "Coordination memory": "\u534f\u8c03\u8bb0\u5fc6",
+  "Coordination preference": "\u534f\u8c03\u504f\u597d",
+  "Coordination preference recorded": "\u5df2\u8bb0\u5f55\u534f\u8c03\u504f\u597d",
+  "User correction": "\u7528\u6237\u5df2\u7ea0\u6b63",
+  "Explicit user preference": "\u7528\u6237\u660e\u786e\u9648\u8ff0",
+  "Preference text": "\u504f\u597d\u5185\u5bb9",
+  "Correct preference": "\u7ea0\u6b63\u504f\u597d",
+  "Save correction": "\u4fdd\u5b58\u7ea0\u6b63",
+  "Forget preference": "\u9057\u5fd8\u504f\u597d",
+  "Confirm forget": "\u786e\u8ba4\u9057\u5fd8",
+  "Forget this preference for future coordination decisions?": "\u786e\u8ba4\u9057\u5fd8\u8fd9\u6761\u504f\u597d\u5417\uff1f\u540e\u7eed\u534f\u8c03\u5c06\u4e0d\u518d\u4f7f\u7528\u5b83\u3002",
+  "No coordination preferences saved.": "\u8fd8\u6ca1\u6709\u4fdd\u5b58\u534f\u8c03\u504f\u597d\u3002",
+  "A coordination preference changed while the model was working.": "\u6a21\u578b\u5904\u7406\u671f\u95f4\uff0c\u4f5c\u4e3a\u4f9d\u636e\u7684\u534f\u8c03\u504f\u597d\u53d1\u751f\u4e86\u53d8\u66f4\u3002",
+  "To save a preference, send /remember followed by the preference in HyperAgent.": "\u5728 HyperAgent \u4e2d\u53d1\u9001 /remember \u5e76\u5199\u4e0b\u504f\u597d\uff0c\u5373\u53ef\u4fdd\u5b58\u3002",
+  "Saved locally without an authorized model route": "\u5df2\u5728\u672c\u673a\u4fdd\u5b58\uff0c\u5c1a\u672a\u6388\u6743\u6a21\u578b\u4f7f\u7528"
 }

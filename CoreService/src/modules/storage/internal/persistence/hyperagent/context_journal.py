@@ -29,6 +29,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor 
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import files_current
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import file_rules
+from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources import (
+    available_memories,
+    require_memories,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
     review_materials,
 )
@@ -93,6 +97,7 @@ async def record_context(
                     409,
                     details={"reason": "coordination_source_changed"},
                 )
+        await require_memories(conn, [s for s in sources if s.kind == "memory"], route)
         receipt = new_id("hcontext")
         stored = await conn.scalar(
             sqlite_insert(context_decisions)
@@ -239,7 +244,7 @@ async def source_page(
     ).all()
     items = [HyperContextSource.model_validate(row.reference) for row in rows[:limit]]
     # Re-resolve a page in batches. Reading the receipt never dispatches a model or a project tool.
-    originals = {item.input_id for item in items if item.input_id}
+    originals = {item.input_id for item in items if item.input_id and item.kind != "memory"}
     original_versions = (
         {
             r.id: (r.input_revision, r.content_digest)
@@ -309,8 +314,15 @@ async def source_page(
                     for s in (*data.goal.sources, *fact.sources)
                 )
             }
+    memories = await available_memories(
+        conn,
+        [s for s in items if s.kind == "memory"],
+        CoordinationRoute(owner.provider_id, owner.endpoint_ref),
+    )
     for item in items:
-        if item.report:
+        if item.kind == "memory":
+            item.available = not owner.review_required and item.resource_id in memories
+        elif item.report:
             live = visible.get(item.resource_id)
             item.available = bool(
                 live

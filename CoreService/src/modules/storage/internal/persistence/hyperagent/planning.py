@@ -16,6 +16,7 @@ from zeekagent.domain.jobs import HyperCoordinationJobResult, JobResult
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.serialization import content_digest, utc_now
+from zeekagent.modules.contracts.api.coordination import CoordinationRoute
 from zeekagent.modules.contracts.api.coordinator_models import (
     FrozenCoordinationModel,
     LoadUserModels,
@@ -28,6 +29,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules imp
     files_current,
     original_rules,
     planning_designations,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources import (
+    require_memories,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     MODEL_SETTING,
@@ -556,6 +560,17 @@ class PlanningJournal:
             and not await files_current(tx.connection, decision["cause_ref"], result._file_versions)
         ):
             result.plan, result.reason = None, "coordination_source_changed"
+        if result.plan and result._memory_sources:
+            try:
+                for provider, endpoint in result._memory_routes.items():
+                    await require_memories(
+                        tx.connection, result._memory_sources, CoordinationRoute(provider, endpoint)
+                    )
+            except ServiceError as error:
+                result.plan, result.reason = None, str(error.details["reason"])
+        if result.reason == "coordination_memory_changed":
+            await self.queue(tx, decision)
+            return
         added_requirement = (
             await self.targets.from_plan(tx, decision, result.plan, result._directory_hints)
             if result.plan

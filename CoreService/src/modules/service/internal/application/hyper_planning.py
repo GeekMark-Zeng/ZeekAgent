@@ -1,6 +1,7 @@
 """Bind the global coordinator to the native model stack with no project tools or Run."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 
 import httpx2
 from langchain_core.exceptions import OutputParserException
@@ -8,9 +9,11 @@ from pydantic import ValidationError
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.domain.hyper_inquiries import HyperDecisionReview, HyperReviewAdvice
 from zeekagent.domain.hyper_planning import HyperPlanningOutput
 from zeekagent.domain.jobs import HyperCoordinationJobResult, HyperReviewJobResult
+from zeekagent.domain.models import MemorySettings
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import canonical_json
@@ -34,10 +37,12 @@ from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.execution.api.policy import ModelTargetPolicy
 from zeekagent.modules.hyperagent.api.plans import validate_plan, validate_source_assignments
+from zeekagent.modules.memory.api.coordination import recall_preferences
 from zeekagent.modules.service.internal.application.hyper_context import (
     planning_sources,
     review_sources,
 )
+from zeekagent.modules.storage.api.coordination_memories import CoordinationMemoryJournal
 from zeekagent.modules.storage.api.hyperagent import ContextRecorder, PlanningJournal, ReviewJournal
 from zeekagent.modules.storage.api.jobs import JobLease
 
@@ -60,11 +65,15 @@ class CoordinatorWorker:
         credentials: CredentialService,
         capacity: asyncio.Semaphore,
         transport: httpx2.AsyncBaseTransport | None,
+        preferences: CoordinationMemoryJournal,
+        memory_settings: Callable[[], Awaitable[MemorySettings]],
     ) -> None:
         self.journal, self.settings = journal, settings
         self.credentials, self.capacity, self.transport = credentials, capacity, transport
         self.policy = ModelTargetPolicy(journal.database, settings)
         self.reviews = ReviewJournal(journal.database)
+        self.preferences = preferences
+        self.memory_settings = memory_settings
 
     async def binding(self, frozen: FrozenCoordinationModel) -> ModelBinding:
         lookup = await self.journal.load_models()
@@ -91,6 +100,19 @@ class CoordinatorWorker:
             limits=self.settings.limits.model_dump(mode="json"),
         )
 
+    async def verify_preferences(
+        self, sources: tuple[HyperContextSource, ...], route: CoordinationRoute
+    ) -> None:
+        if sources:
+            if not (await self.memory_settings()).retrieval_enabled:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Coordination memory retrieval was disabled.",
+                    409,
+                    details={"reason": "coordination_memory_changed"},
+                )
+            await self.preferences.require_current(sources, route)
+
     async def execute(self, lease: JobLease) -> HyperCoordinationJobResult:
         identity = CoordinationJobIdentity(
             str(lease.payload["objective_id"]),
@@ -108,11 +130,18 @@ class CoordinatorWorker:
             materials = tuple(material(identity.objective_id, source) for source in sources)
             route = CoordinationRoute(frozen.provider_id, frozen.routes[frozen.provider_id])
             context = prepare_coordination_context(identity, route, "coordinate", materials)
+            memory = await recall_preferences(
+                self.preferences,
+                "\n".join(dict.fromkeys((sources[0].text, sources[-1].text))),
+                tuple(CoordinationRoute(k, v) for k, v in frozen.routes.items()),
+                self.memory_settings,
+            )
+            result._memory_sources = memory.sources
             recorder = ContextRecorder(
                 self.journal.database,
                 lease,
                 sources[-1].input_id,
-                planning_sources(context, sources),
+                [*planning_sources(context, sources), *memory.sources],
             )
             result._file_versions = tuple(
                 (rule.id, rule.version) for rule in sources[-1].file_rules
@@ -127,7 +156,10 @@ class CoordinatorWorker:
                 if actual_route != route:
                     prepare_coordination_context(identity, actual_route, "coordinate", materials)
                 await self.journal.require_current(lease, result._file_versions)
-                await recorder.record(actual, frozen, actual_route)
+                await self.verify_preferences(memory.sources, actual_route)
+                if await recorder.record(actual, frozen, actual_route):
+                    await self.verify_preferences(memory.sources, actual_route)
+                result._memory_routes[actual_route.provider_id] = actual_route.endpoint_ref
                 checked_bindings[(actual_route.provider_id, actual.profile.name)] = actual
 
             native = StructuredJobModel(
@@ -152,7 +184,15 @@ class CoordinatorWorker:
                 "participants in a shared result and identify its acceptance owner. Use null for "
                 "an unassigned owner. Quote only user text. For repeated text specify its "
                 "one-based occurrence.\n"
-                "User messages:\n"
+                + (
+                    "Optional user preferences for coordination only. "
+                    "Follow the current goal and its permissions.\n"
+                    + canonical_json([*memory.fragments])
+                    + "\n"
+                    if memory.fragments
+                    else ""
+                )
+                + "User messages:\n"
                 + canonical_json(
                     [
                         {"input_revision": source.revision, "text": text}
@@ -165,6 +205,13 @@ class CoordinatorWorker:
             validate_source_assignments(plan, {source.revision: source.text for source in sources})
             for checked in checked_bindings.values():
                 await self.policy.authorize_coordinator(checked)
+            if memory.sources and not (await self.memory_settings()).retrieval_enabled:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Coordination memory retrieval was disabled.",
+                    409,
+                    details={"reason": "coordination_memory_changed"},
+                )
             await self.journal.require_current(lease, result._file_versions)
             result._directory_hints = await self.journal.targets.prepare_hints(
                 plan, sources[-1].text
@@ -213,7 +260,14 @@ class CoordinatorWorker:
             if options:
                 result._assignment_source = options.source
             offered = options.prompt() if options else None
-            basis = review_sources(context, refs, request.question_reference)
+            memory = await recall_preferences(
+                self.preferences,
+                request.materials.goal.text + "\n" + (request.question or ""),
+                tuple(CoordinationRoute(k, v) for k, v in frozen.routes.items()),
+                self.memory_settings,
+            )
+            result._memory_sources = memory.sources
+            basis = [*review_sources(context, refs, request.question_reference), *memory.sources]
             if options and offered:
                 basis.extend(options.context_sources(offered))
             recorder = ContextRecorder(
@@ -239,6 +293,7 @@ class CoordinatorWorker:
                 await self.reviews.authorize(
                     lease, refs, signature, actual_route, result._assignment_source
                 )
+                await self.verify_preferences(memory.sources, actual_route)
                 checked[(actual_route.provider_id, actual.profile.name)] = actual
                 result._checked_routes[actual_route.provider_id] = actual_route.endpoint_ref
                 return actual_route
@@ -272,6 +327,11 @@ class CoordinatorWorker:
                     {
                         "objective": context.fragments[0],
                         "question": request.question,
+                        **(
+                            {"optional_user_coordination_preferences": [*memory.fragments]}
+                            if memory.fragments
+                            else {}
+                        ),
                         **({"assignment_options": offered} if offered else {}),
                         "required_sources": [
                             index

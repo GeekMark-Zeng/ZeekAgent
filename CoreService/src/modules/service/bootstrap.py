@@ -223,7 +223,10 @@ def create_app(
             app.state.hyperagent = HyperAgent(
                 WorkspaceDirectory(connections.business),
                 ObjectiveJournal(
-                    connections.business, targets.policy, planning if start_executor else None
+                    connections.business,
+                    targets.policy,
+                    planning if start_executor else None,
+                    app.state.memories.coordination,
                 ),
                 planning,
                 targets,
@@ -482,7 +485,13 @@ def create_app(
                 )
                 titles = SessionTitleService(app.state.session_starts)
                 coordinator_worker = CoordinatorWorker(
-                    planning, settings, app.state.credentials, capacity, model_transport
+                    planning,
+                    settings,
+                    app.state.credentials,
+                    capacity,
+                    model_transport,
+                    app.state.memories.coordination,
+                    app.state.settings_service.coordination_memory_settings,
                 )
                 job_dispatcher = JobDispatcher(
                     app.state.jobs,
@@ -498,7 +507,7 @@ def create_app(
                         "hyper_review": JobHandler(
                             coordinator_worker.review,
                             settings.limits.tool_timeout_seconds,
-                            publish_review,
+                            partial(publish_review, jobs=app.state.jobs),
                         ),
                         "session_title": JobHandler(titles.execute, 60, titles.publish),
                         "session_delete": JobHandler(

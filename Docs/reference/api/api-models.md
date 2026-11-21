@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.131; 472 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.132; 477 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -4387,6 +4387,7 @@ Additional properties: true. Conditional definitions: none.
 | memory_id | yes | `Schemas["Id"]` |  |
 | version | yes | `number` | minimum: 1 |
 | action | yes | `"created" \| "updated" \| "deleted"` |  |
+| namespace | no | `"coordination"` |  |
 
 ## MemoryEvent
 
@@ -6123,7 +6124,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| kind | yes | `"user_input" \| "workspace_report" \| "delivery" \| "file_handoff" \| "requirement" \| "work_item"` |  |
+| kind | yes | `"user_input" \| "workspace_report" \| "delivery" \| "file_handoff" \| "requirement" \| "work_item" \| "memory"` |  |
 | resource_id | yes | `string` |  |
 | version | yes | `number` | minimum: 1 |
 | digest | yes | `string` |  |
@@ -6217,3 +6218,70 @@ Additional properties: true. Conditional definitions: none.
 | timestamp | yes | `string` | format: "date-time" |
 | type | yes | `"hyper.context.recorded"` |  |
 | payload | yes | `Schemas["HyperContextEventPayload"]` |  |
+
+## CoordinationMemory
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| version | no | `number` | default: 1; minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| scope | no | `"user"` | default: "user" |
+| scope_id | yes | `string` | minLength: 1 |
+| content | yes | `string` |  |
+| category | yes | `"preference" \| "structure" \| "decision" \| "constraint"` |  |
+| confidence | yes | `number` | minimum: 0; maximum: 1 |
+| source_ids | yes | `Array<string>` |  |
+| source_digest | no | `(string \| null)` |  |
+| never_forget | yes | `boolean` |  |
+| status | yes | `"active" \| "superseded" \| "expired"` |  |
+| supersedes | no | `(string \| null)` |  |
+| basis | yes | `Schemas["CoordinationMemoryBasis"]` |  |
+| source_available | no | `boolean` | default: true |
+
+## CoordinationMemoryBasis
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` | minLength: 1 |
+| input_id | yes | `string` | minLength: 1 |
+| input_revision | yes | `number` | minimum: 1 |
+| input_digest | yes | `string` | minLength: 1 |
+| start_offset | yes | `number` | minimum: 0 |
+| end_offset | yes | `number` | minimum: 1 |
+| strength | yes | `"user_statement" \| "user_correction"` |  |
+| policy_revision | no | `(number \| null)` |  |
+
+## CoordinationMemoryPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1 |
+| items | yes | `Array<Schemas["CoordinationMemory"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## CoordinationMemoryReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| supersedes | no | `(string \| null)` |  |
+
+## CoordinationMemoryRevision
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1 |
+| content | yes | `string` | minLength: 1 |

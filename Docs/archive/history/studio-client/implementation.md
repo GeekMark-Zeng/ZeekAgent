@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 在用户设置管理协调偏好
+
+用户可直接在 HyperAgent 对话中发送明确的协调偏好，随后从用户设置的记忆页查看、纠正或遗忘。工作区设置仍使用它自身的设置范围。协调决策引用偏好时可展开当时的版本，再回到实际保存偏好的原始指令。设置页按需读取记忆，服务配置仍在加载时也可展开这个独立入口。编辑与遗忘按钮同时显示图标和文字。使用隔离的原生 Electron 客户端，在 1280 × 800 和 760 × 720 两种尺寸展开实际来源，并通过中文对话保存偏好。纠正后通过关闭按钮重启，已核对新内容、取消遗忘和确认遗忘的结果。[服务行为与恢复](../../../implementation/core-service/hyperagent.md#用户的长期协调偏好)
+
 ## 2026-11-22 回看协调决策依据与清理当前上下文
 
 目标状态可以按模型和时间展开一次规划或汇报分析，查看原始指令、指定文件、工作区汇报、验收原文及参与工单。规划消息和汇报分析也可直接打开这次决策的历史依据。清理前显示影响并允许取消。用户确认后刷新当前列表，原决策的来源继续可查。窄窗口通过目标状态抽屉使用同一组操作。

@@ -202,3 +202,32 @@ async def test_embedding_failure_is_explicit_and_keyword_search_remains_availabl
     assert "Private upstream details" not in failed.text
     keyword = await search(client, "cats", mode="keyword")
     assert keyword.status_code == 200 and len(keyword.json()["items"]) == 1
+
+
+async def test_workspace_semantic_search_never_embeds_or_returns_coordination_knowledge(semantic):
+    from tests.api.test_hyperagent_memories import remember as remember_preference
+    from tests.api.test_memory_retrieval import workspace
+
+    app, client, calls, path, _, _ = semantic
+    epoch = (await client.get("/api/v1/hyperagent")).json()["database_epoch"]
+    _, private = await remember_preference(
+        client, epoch, "Keep PRIVATE_DOCK_657 in cargo reports.", "private"
+    )
+    space = await workspace(client, path.parent / "project", "space")
+    ordinary = await remember(client, content="Cargo manifest counts.", workspace_id=space)
+    assert ordinary.status_code == 201
+    result = await client.post(
+        "/api/v1/memory-search",
+        json={"scope": "workspace", "workspace_id": space, "query": "cargo", "mode": "semantic"},
+    )
+    assert result.status_code == 200 and [r["memory"]["id"] for r in result.json()["items"]] == [
+        ordinary.json()["id"]
+    ]
+    assert calls and "PRIVATE_DOCK_657" not in json.dumps(calls)
+    assert (await client.get(f"/api/v1/memories/{private['id']}")).status_code == 404
+    assert (
+        await client.get(f"/api/v1/hyperagent/memories/{ordinary.json()['id']}")
+    ).status_code == 404
+    assert [
+        m.id for m in await app.state.memories.relevant("cargo", space, 10, keyword_only=True)
+    ] == [ordinary.json()["id"]]

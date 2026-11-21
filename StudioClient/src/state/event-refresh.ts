@@ -149,13 +149,21 @@ export class EventRefresh {
         operation: "listHyperWorkspaces", scope: { directorySearch: true },
       });
     }
-    const selected =
-      event.type === "configuration.changed" &&
+    const coordinationMemory = event.type === "memory.changed" && event.payload.namespace === "coordination";
+    const selected = coordinationMemory
+      ? (["listHyperMemories", "getHyperMemory", "listHyperContextSources"] as const)
+      : event.type === "configuration.changed" &&
       event.payload.resource_kind === "hyperagent"
         ? ["getHyperAgent" as const]
         : profileChange || profileBatch ? [] : operations[event.type];
     if (selected) {
       for (const operation of selected) {
+        if (coordinationMemory && typeof event.payload.memory_id === "string") {
+          const memory_id = event.payload.memory_id;
+          const key = operation === "listHyperMemories" ? operation : JSON.stringify([operation, memory_id]);
+          this.pending.set(key, { operation, scope: { memory_id } });
+          continue;
+        }
         // Neither inventory accepts run_id or session_id. One refresh covers all visible filters.
         if (
           operation === "listSessions" ||

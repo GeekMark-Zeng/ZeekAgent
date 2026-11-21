@@ -1,0 +1,19 @@
+.settings-body > .coordination-memory { margin-block-start: 16px; }
+.coordination-memory button { text-align: start; }
+.coordination-memory-heading, .coordination-memory-row {
+  display: flex; width: 100%; align-items: center; gap: 8px;
+  padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: var(--text);
+}
+.coordination-memory-heading > :last-child, .coordination-memory-row > small { margin-inline-start: auto; }
+.coordination-memory-heading:hover, .coordination-memory-row:hover { color: var(--blue); }
+.coordination-memory article { border-block-start: 1px solid var(--line); }
+.coordination-memory-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.coordination-memory small { color: var(--muted); }
+.coordination-memory-detail { display: grid; gap: 7px; justify-items: start; padding: 2px 0 12px 20px; }
+.coordination-memory-detail label { display: grid; gap: 5px; width: 100%; }
+.coordination-memory-detail textarea { resize: vertical; min-height: 4em; width: 100%; }
+.coordination-memory-detail blockquote {
+  margin: 0; padding: 3px 9px; border-inline-start: 2px solid var(--blue);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.coordination-memory-actions { display: flex; flex-wrap: wrap; gap: 6px; }

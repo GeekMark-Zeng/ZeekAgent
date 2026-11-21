@@ -9,6 +9,7 @@ HyperContextSource:
       - file_handoff
       - requirement
       - work_item
+      - memory
       title: Kind
     resource_id:
       type: string
@@ -156,7 +157,7 @@ HyperObjectiveContext:
       title: Context Epoch
     items:
       items:
-        $ref: '../openapi.yaml#/components/schemas/HyperContextDecision'
+        $ref: ../openapi.yaml#/components/schemas/HyperContextDecision
       type: array
       title: Items
     next_cursor:
@@ -176,7 +177,7 @@ HyperContextSources:
   properties:
     items:
       items:
-        $ref: '../openapi.yaml#/components/schemas/HyperContextSource'
+        $ref: ../openapi.yaml#/components/schemas/HyperContextSource
       type: array
       title: Items
     next_cursor:

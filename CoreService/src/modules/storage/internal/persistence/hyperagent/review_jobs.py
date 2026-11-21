@@ -20,6 +20,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_option
     assignment_options,
     invalid,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources import (
+    require_memories,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import frozen_model
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_assignments import (
     apply_assignments,
@@ -307,7 +310,9 @@ class ReviewJournal:
                     raise invalid("required_source_route_denied")
 
 
-async def publish_review(tx: Transaction, lease: JobLease, result: JobResult) -> None:
+async def publish_review(
+    tx: Transaction, lease: JobLease, result: JobResult, *, jobs: JobService
+) -> None:
     assert isinstance(result, HyperReviewJobResult)
     q, conn = inquiries.c, tx.connection
     assigned = []
@@ -316,6 +321,7 @@ async def publish_review(tx: Transaction, lease: JobLease, result: JobResult) ->
         if result._analysis
         else ("superseded" if result.reason == "report_sources_changed" else "blocked")
     )
+    current = None
     try:
         current = await active_review(conn, lease)
         if result._analysis:
@@ -334,6 +340,9 @@ async def publish_review(tx: Transaction, lease: JobLease, result: JobResult) ->
                 if model.routes.get(provider) != endpoint:
                     raise stale()
                 permit_materials(data, CoordinationRoute(provider, endpoint))
+                await require_memories(
+                    conn, result._memory_sources, CoordinationRoute(provider, endpoint)
+                )
             if result._assignment_source:
                 routes = await source_model_routes(conn, "mandate:" + result._assignment_source)
                 if not result._checked_routes.items() <= routes.items():
@@ -377,6 +386,16 @@ async def publish_review(tx: Transaction, lease: JobLease, result: JobResult) ->
         result.reason = str(error.details.get("reason") or error.code.value)
         result._analysis = None
         state = "superseded" if result.reason == "report_sources_changed" else "blocked"
+    if current is not None and result.reason == "coordination_memory_changed":
+        replacement = await jobs.enqueue_in_transaction(
+            tx, "hyper_review", dict(lease.payload), recovery_policy="restart"
+        )
+        await conn.execute(
+            update(inquiries)
+            .where(q.id == current.id, q.job_id == lease.job.id)
+            .values(job_id=replacement.body["job_id"])
+        )
+        return
     await conn.execute(
         update(inquiries)
         .where(q.id == result.review_id, q.job_id == lease.job.id, q.status == "queued")
