@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.130
+  version: 1.0.0-rc.131
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -72,6 +72,12 @@ paths:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives
   /api/v1/hyperagent/objectives/{objective_id}:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}
+  /api/v1/hyperagent/objectives/{objective_id}/context:
+    $ref: ./paths/hyper-context.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1context
+  /api/v1/hyperagent/objectives/{objective_id}/context/{receipt_id}/sources:
+    $ref: ./paths/hyper-context.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1context~1{receipt_id}~1sources
+  /api/v1/hyperagent/objectives/{objective_id}/context/clear:
+    $ref: ./paths/hyper-context.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1context~1clear
   /api/v1/hyperagent/objectives/{objective_id}/requirements:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1requirements
   /api/v1/hyperagent/objectives/{objective_id}/inputs:
@@ -400,30 +406,25 @@ paths:
     $ref: ./paths/provider-migration.yaml#/~1api~1v1~1providers~1{provider_id}~1scope
 components:
   schemas:
-    HyperEpochRequest:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperEpochRequest
-    HyperExecutionPreferences:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperExecutionPreferences
-    HyperInputDelivery:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperInputDelivery
-    HyperInputPage:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperInputPage
-    HyperInputReceipt:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperInputReceipt
-    HyperInputSubmit:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperInputSubmit
-    HyperFileHandoff:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperFileHandoff
-    HyperFileHandoffState:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperFileHandoffState
-    HyperHandoffReference:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperHandoffReference
-    HyperProgressSnapshot:
-      $ref: ./schemas/hyper-inquiries.yaml#/HyperProgressSnapshot
-    HyperReviewAdvice:
-      $ref: ./schemas/hyper-inquiries.yaml#/HyperReviewAdvice
-    HyperReportReference:
-      $ref: ./schemas/hyper-inquiries.yaml#/HyperReportReference
+    HyperContextSource: {$ref: './schemas/hyper-context.yaml#/HyperContextSource'}
+    HyperContextDecision: {$ref: './schemas/hyper-context.yaml#/HyperContextDecision'}
+    HyperObjectiveContext: {$ref: './schemas/hyper-context.yaml#/HyperObjectiveContext'}
+    HyperContextSources: {$ref: './schemas/hyper-context.yaml#/HyperContextSources'}
+    HyperContextClearReceipt: {$ref: './schemas/hyper-context.yaml#/HyperContextClearReceipt'}
+    HyperContextEventPayload: {$ref: './schemas/hyper-context.yaml#/HyperContextEventPayload'}
+    HyperContextEvent: {$ref: './schemas/hyper-context.yaml#/HyperContextEvent'}
+    HyperEpochRequest: {$ref: './schemas/hyper-objectives.yaml#/HyperEpochRequest'}
+    HyperExecutionPreferences: {$ref: './schemas/hyper-objectives.yaml#/HyperExecutionPreferences'}
+    HyperInputDelivery: {$ref: './schemas/hyper-objectives.yaml#/HyperInputDelivery'}
+    HyperInputPage: {$ref: './schemas/hyper-objectives.yaml#/HyperInputPage'}
+    HyperInputReceipt: {$ref: './schemas/hyper-objectives.yaml#/HyperInputReceipt'}
+    HyperInputSubmit: {$ref: './schemas/hyper-objectives.yaml#/HyperInputSubmit'}
+    HyperFileHandoff: {$ref: './schemas/hyper-objectives.yaml#/HyperFileHandoff'}
+    HyperFileHandoffState: {$ref: './schemas/hyper-objectives.yaml#/HyperFileHandoffState'}
+    HyperHandoffReference: {$ref: './schemas/hyper-tasks.yaml#/HyperHandoffReference'}
+    HyperProgressSnapshot: {$ref: './schemas/hyper-inquiries.yaml#/HyperProgressSnapshot'}
+    HyperReviewAdvice: {$ref: './schemas/hyper-inquiries.yaml#/HyperReviewAdvice'}
+    HyperReportReference: {$ref: './schemas/hyper-inquiries.yaml#/HyperReportReference'}
     HyperWorkspaceReport:
       $ref: ./schemas/hyper-inquiries.yaml#/HyperWorkspaceReport
     HyperWorkspaceReportPage:

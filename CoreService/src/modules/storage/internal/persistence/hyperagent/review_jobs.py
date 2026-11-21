@@ -8,9 +8,10 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.domain.hyper_inquiries import HyperProgressSnapshot, HyperReportReference
 from zeekagent.domain.jobs import HyperReviewJobResult, JobResult
-from zeekagent.domain.serialization import new_id
+from zeekagent.domain.serialization import content_digest, new_id
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
 from zeekagent.modules.contracts.api.coordinator_models import FrozenCoordinationModel, ModelLookup
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
@@ -169,7 +170,12 @@ async def active_review(conn: AsyncConnection, lease: JobLease) -> RowMapping:
     row = (
         (
             await conn.execute(
-                select(inquiries, inputs.c.text)
+                select(
+                    inquiries,
+                    inputs.c.text,
+                    inputs.c.input_revision.label("question_revision"),
+                    inputs.c.content_digest,
+                )
                 .select_from(
                     inquiries.join(objectives, g.id == q.objective_id)
                     .join(jobs, jobs.c.id == q.job_id)
@@ -232,6 +238,7 @@ class ReviewRequest:
     materials: ReviewMaterials
     required_sources: set[str]
     options: AssignmentOptions | None
+    question_reference: HyperContextSource | None
 
 
 class ReviewJournal:
@@ -257,14 +264,30 @@ class ReviewJournal:
             )
             if not required.issubset(ref.id for ref, _ in data.reports):
                 raise stale()
+            frozen = FrozenCoordinationModel.model_validate(row.model_snapshot)
+            question = None
+            if row.input_id:
+                if row.text is None or content_digest(row.text) != row.content_digest:
+                    raise stale()
+                question = HyperContextSource(
+                    kind="user_input",
+                    resource_id=row.input_id,
+                    version=row.question_revision,
+                    digest=row.content_digest,
+                    policy_revision=frozen.config_revision,
+                    included=True,
+                    input_id=row.input_id,
+                    input_revision=row.question_revision,
+                )
             return ReviewRequest(
-                FrozenCoordinationModel.model_validate(row.model_snapshot),
+                frozen,
                 row.text,
                 data,
                 required,
                 await assignment_options(conn, row.objective_id, data.goal.sources[0].version)
                 if required and row.input_id is None
                 else None,
+                question,
             )
 
     async def authorize(

@@ -41,6 +41,55 @@ function setup() {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("inspects the sources of the selected decision and clears only the confirmed context version", async () => {
+  const goal = { id: "ledger", title: "Plan the monthly audit", intent: "paused", input_revision: 2,
+    context_epoch: 3, version: 19 };
+  const basis = { id: "receipt", decision_id: "original", kind: "planning", model_ref: "local/inspector",
+    input_revision: 1, context_epoch: 3, source_count: 1, prepared_at: "2026-11-22T10:00:00Z" };
+  let contextEpoch = 3;
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "database" });
+    if (op === "listHyperObjectives") return reply({ items: [goal] });
+    if (op === "getHyperObjective") return reply({ ...goal, context_epoch: contextEpoch });
+    if (op === "getHyperObjectiveContext") return reply({ objective_id: "ledger", database_epoch: "database",
+      context_epoch: contextEpoch, items: contextEpoch === 3 ? [basis] : [] });
+    if (op === "listHyperContextSources") return reply({ items: [{ kind: "user_input", resource_id: "original",
+      input_id: "original", input_revision: 1, version: 1, digest: "digest", included: true, available: true }] });
+    if (op === "listHyperObjectiveInputs" && options.query?.input_revision === 1)
+      return reply({ items: [{ id: "original", input_revision: 1, text: "Count the green invoices." }] });
+    if (op === "clearHyperObjectiveContext") {
+      contextEpoch++;
+      return reply({ objective_id: "ledger", context_epoch: contextEpoch, restarted_decisions: 0 });
+    }
+    return reply({ items: [] });
+  });
+  const { context } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Plan the monthly audit/ }));
+  const inspect = await screen.findByRole("button", { name: "Coordination context" });
+  expect(bridge.request.mock.calls.some(([op]) => op === "getHyperObjectiveContext")).toBe(false);
+  fireEvent.click(inspect);
+  fireEvent.click(await screen.findByRole("button", { name: /local\/inspector/ }));
+  expect(bridge.request).toHaveBeenCalledWith("listHyperContextSources", expect.objectContaining({
+    path: { objective_id: "ledger", receipt_id: "receipt" },
+  }));
+  fireEvent.click(await screen.findByRole("button", { name: /Original instruction/ }));
+  expect(await screen.findByText("Count the green invoices.")).toBeTruthy();
+  const inputKey = context.api.key("listHyperObjectiveInputs", {
+    path: { objective_id: "ledger" }, query: { input_revision: 1 },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Original instruction/ }));
+  await waitFor(() => expect(context.api.snapshot(inputKey).data).toBeUndefined());
+  fireEvent.click(screen.getByRole("button", { name: "Clear coordination context" }));
+  expect(bridge.request.mock.calls.some(([op]) => op === "clearHyperObjectiveContext")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Confirm clear" }));
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("clearHyperObjectiveContext", expect.objectContaining({
+    path: { objective_id: "ledger" }, body: { database_epoch: "database" },
+    headers: expect.objectContaining({ "If-Match": '"3"' }),
+  })));
+  expect(await screen.findByText("No recorded decisions in this context.")).toBeTruthy();
+});
+
 it("keeps an applied acceptance decision visible after its report changes and opens the actual owner", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const context = clientContext({ workspaceId: "catalog" });

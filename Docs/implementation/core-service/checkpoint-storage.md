@@ -30,7 +30,7 @@ reviewed: 2026-11-07
 
 ## 存储格式
 
-检查点分块格式在 `current-11` 引入，后续至 `current-21` 均沿用这一格式，只支持已验证的 `langgraph-checkpoint-sqlite 3.1.1`。小于 2 KiB 的序列化值直接使用原有格式；更大的值分为不超过 256 KiB 的块。MessagePack 的大字符串／二进制叶子是稳定切分边界，构造器扩展内的嵌套值同样可以分块。未知格式或无法识别的扩展作为不透明字节保留。所有内容都能按原顺序恢复，阈值只影响存储方式，不限制内容大小。
+检查点分块格式在 `current-11` 引入，后续至 `current-22` 均沿用这一格式，只支持已验证的 `langgraph-checkpoint-sqlite 3.1.1`。小于 2 KiB 的序列化值直接使用原有格式；更大的值分为不超过 256 KiB 的块。MessagePack 的大字符串／二进制叶子是稳定切分边界，构造器扩展内的嵌套值同样可以分块。未知格式或无法识别的扩展作为不透明字节保留。所有内容都能按原顺序恢复，阈值只影响存储方式，不限制内容大小。
 
 | 表 | 保存内容 |
 | --- | --- |
@@ -58,7 +58,7 @@ python -m zeekagent database --data-dir 'C:\path\to\data' compact
 ```
 
 1. 获得既有 `service.lock`；服务仍运行、未完成数据库恢复或格式／框架版本不兼容时拒绝操作。维护路径不允许符号链接、junction 或共享硬链接文件。
-2. 检查临时空间，在同一数据目录下创建独立暂存目录，使用 SQLite backup API 取得一致副本。`current-10` 至 `current-20` 都可在压实时升级，`current-21` 可直接压实。
+2. 检查临时空间，在同一数据目录下创建独立暂存目录，使用 SQLite backup API 取得一致副本。`current-10` 至 `current-21` 都可在压实时升级，`current-22` 可直接压实。
 3. 转换副本内检查点和 writes，每条转换都从实际写入的块还原，并与原字节完全比较。行数、身份、元数据、业务表和配置不变。
 4. 在副本上 `VACUUM INTO`，再做 SQLite 完整性、外键、引用计数、块摘要和全负载验证。
 5. 复核原数据库与 WAL 的文件身份、长度和修改时间，保留原数据库及 WAL／SHM 文件集合到 `rescue_<id>` 后再次复核。若另一个绕过服务锁的进程改写原库，拒绝用旧副本覆盖更新。通过既有 durable journal 安装新库；替换中断时启动被拦截，可使用 `database recover finish` 或 `database recover rollback`。

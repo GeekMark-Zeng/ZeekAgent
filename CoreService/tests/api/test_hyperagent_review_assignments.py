@@ -115,6 +115,36 @@ async def test_decision_report_assigns_the_original_joint_outcome_to_its_real_ow
                 await wait_status(client, right["run_id"], "waiting_input")
             source = (await client.get(f"{ROOT}/tasks/{left['id']}/reports")).json()["items"][0]
             url = f"{ROOT}/objectives/{goal}/reviews/{source['review_id']}"
+            if when == "waiting_for_answer":
+                ctx = f"{ROOT}/objectives/{goal}/context"
+                history = await client.get(ctx, params={"decision_id": source["review_id"]})
+                (first,) = history.json()["items"]
+                listed = await client.get(f"{ctx}/{first['id']}/sources")
+                facts = listed.json()["items"]
+                original = "\n".join([*local, joint])
+                requirement = next(
+                    f for f in facts if f["kind"] == "requirement" and f["resource_id"] == gap["id"]
+                )
+                assert original[requirement["start_offset"] : requirement["end_offset"]] == joint
+                assert requirement["available"] and requirement["included"]
+                assert {
+                    f["resource_id"] for f in facts if f["kind"] == "work_item" and f["available"]
+                } == {left["id"], right["id"]}
+                assert next(f["label"] for f in facts if f["resource_id"] == right["id"]) == (
+                    "page \u00b7 Check the page locally"
+                )
+                native = f"/api/v1/runs/{right['run_id']}/questions"
+                (before,) = (await client.get(native)).json()["items"]
+                reset = await client.post(
+                    ctx + "/clear",
+                    headers={
+                        "If-Match": history.headers["etag"],
+                        "Idempotency-Key": "clear-pending-analysis",
+                    },
+                    json={"database_epoch": epoch},
+                )
+                assert reset.status_code == 200 and reset.json()["restarted_decisions"] == 1
+                assert (await client.get(native)).json()["items"] == [before]
             release_review.set()
             async with asyncio.timeout(10):
                 while True:

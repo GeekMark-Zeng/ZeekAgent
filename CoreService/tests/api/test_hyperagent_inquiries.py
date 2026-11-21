@@ -166,6 +166,29 @@ async def test_report_review_uses_the_published_workspace_summary_and_returns_a_
             inquiry["analysis"]["source_numbers"][0] - 1
         ] == report["id"]
         assert len(reviews) == 1 and shared in reviews[0] and private not in reviews[0]
+        context = f"{ROOT}/objectives/{goal}/context"
+        decisions = await client.get(context, params={"decision_id": inquiry["id"]})
+        assert decisions.status_code == 200, decisions.text
+        (receipt,) = decisions.json()["items"]
+        assert receipt["kind"] == "report_review" and receipt["source_count"] == 3
+        source_page = f"{context}/{receipt['id']}/sources"
+        listed = await client.get(source_page)
+        original, question, cited = listed.json()["items"]
+        assert [row["kind"] for row in (original, question, cited)] == [
+            "user_input",
+            "user_input",
+            "workspace_report",
+        ]
+        assert (
+            question["input_id"] == request["input_id"]
+            and original["input_id"] != question["input_id"]
+        )
+        assert all(row["available"] and row["included"] for row in (original, question, cited))
+        assert (
+            cited["report"] == inquiry["sources"][0]
+            and private not in listed.text
+            and shared not in listed.text
+        )
         lease, arguments, committed = await asyncio.wait_for(finished, 8)
         replayed = await finish(lease, "succeeded", **arguments)
         assert replayed.model_dump(mode="json") == committed.model_dump(mode="json")
@@ -188,6 +211,9 @@ async def test_report_review_uses_the_published_workspace_summary_and_returns_a_
             assert after[field] == before[field]
         detached = await change(client, f"{ROOT}/tasks/{work['id']}", "detach", epoch, "detach")
         assert detached.status_code == 202, detached.text
+        inaccessible = (await client.get(source_page)).json()["items"][-1]
+        assert inaccessible["resource_id"] == report["id"] and not inaccessible["available"]
+        assert "report" not in inaccessible
         withdrawn = (await source_record(client, goal, request))["inquiry"]
         assert withdrawn["status"] == "superseded"
         assert not withdrawn["analysis"] and not withdrawn["sources"]

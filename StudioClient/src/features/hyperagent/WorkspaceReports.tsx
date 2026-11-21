@@ -11,6 +11,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { Glyph } from "../../ui";
+import { CoordinationBasis } from "./CoordinationContext";
 import { AcceptanceOwner } from "./AcceptanceOwner";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { activityLabels } from "./work-item-activity";
@@ -296,6 +297,7 @@ export function InquiryResponse({
           )}
         </p>
       )}
+      {!progress && !!inquiry.id && <CoordinationBasis goal={goal} decision={text(inquiry.id)} />}
       {assignments.length > 0 && (
         <section className="hyper-assigned-outcomes">
           <strong>{t("Acceptance assigned")}</strong>

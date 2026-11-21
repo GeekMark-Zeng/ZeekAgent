@@ -1,0 +1,291 @@
+HyperContextSource:
+  properties:
+    kind:
+      type: string
+      enum:
+      - user_input
+      - workspace_report
+      - delivery
+      - file_handoff
+      - requirement
+      - work_item
+      title: Kind
+    resource_id:
+      type: string
+      title: Resource Id
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+    digest:
+      type: string
+      title: Digest
+    policy_revision:
+      type: integer
+      minimum: 1.0
+      title: Policy Revision
+    included:
+      type: boolean
+      title: Included
+    available:
+      type: boolean
+      title: Available
+      default: true
+    projection_digest:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Projection Digest
+    label:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Label
+    input_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Input Id
+    input_revision:
+      anyOf:
+      - type: integer
+        minimum: 1.0
+      - type: 'null'
+      title: Input Revision
+    input_digest:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Input Digest
+    start_offset:
+      anyOf:
+      - type: integer
+        minimum: 0.0
+      - type: 'null'
+      title: Start Offset
+    end_offset:
+      anyOf:
+      - type: integer
+        minimum: 1.0
+      - type: 'null'
+      title: End Offset
+    report:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperReportReference'
+      - type: 'null'
+  additionalProperties: false
+  type: object
+  required:
+  - kind
+  - resource_id
+  - version
+  - digest
+  - policy_revision
+  - included
+  title: HyperContextSource
+HyperContextDecision:
+  properties:
+    id:
+      type: string
+      title: Id
+    decision_id:
+      type: string
+      title: Decision Id
+    job_id:
+      type: string
+      title: Job Id
+    kind:
+      type: string
+      enum:
+      - planning
+      - report_review
+      title: Kind
+    model_ref:
+      type: string
+      title: Model Ref
+    input_revision:
+      type: integer
+      minimum: 1.0
+      title: Input Revision
+    requirements_revision:
+      type: integer
+      minimum: 1.0
+      title: Requirements Revision
+    control_epoch:
+      type: integer
+      minimum: 1.0
+      title: Control Epoch
+    context_epoch:
+      type: integer
+      minimum: 1.0
+      title: Context Epoch
+    source_count:
+      type: integer
+      minimum: 0.0
+      title: Source Count
+    prepared_at:
+      type: string
+      format: date-time
+      title: Prepared At
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - decision_id
+  - job_id
+  - kind
+  - model_ref
+  - input_revision
+  - requirements_revision
+  - control_epoch
+  - context_epoch
+  - source_count
+  - prepared_at
+  title: HyperContextDecision
+HyperObjectiveContext:
+  properties:
+    objective_id:
+      type: string
+      title: Objective Id
+    database_epoch:
+      type: string
+      title: Database Epoch
+    context_epoch:
+      type: integer
+      minimum: 1.0
+      title: Context Epoch
+    items:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperContextDecision'
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - objective_id
+  - database_epoch
+  - context_epoch
+  - items
+  title: HyperObjectiveContext
+HyperContextSources:
+  properties:
+    items:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperContextSource'
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - items
+  title: HyperContextSources
+HyperContextClearReceipt:
+  properties:
+    objective_id:
+      type: string
+      title: Objective Id
+    context_epoch:
+      type: integer
+      minimum: 1.0
+      title: Context Epoch
+    restarted_decisions:
+      type: integer
+      minimum: 0.0
+      title: Restarted Decisions
+  additionalProperties: false
+  type: object
+  required:
+  - objective_id
+  - context_epoch
+  - restarted_decisions
+  title: HyperContextClearReceipt
+HyperContextEventPayload:
+  type: object
+  properties:
+    objective_id:
+      type: string
+      minLength: 1
+    decision_id:
+      type: string
+      minLength: 1
+    context_epoch:
+      type: integer
+      minimum: 1
+  required:
+  - objective_id
+  - decision_id
+  - context_epoch
+  additionalProperties: false
+HyperContextEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      enum:
+      - hyper.context.recorded
+      type: string
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/HyperContextEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true

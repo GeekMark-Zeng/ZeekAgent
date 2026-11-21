@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.130; 465 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.131; 472 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -4635,7 +4635,7 @@ Additional properties: true. Conditional definitions: none.
 
 One JSON data object inside an SSE frame. The transport remains text/event-stream, not a JSON array.
 
-Type: `(Schemas["HyperObjectiveEvent"] \| Schemas["HyperInputEvent"] \| Schemas["HyperTaskEvent"] \| Schemas["HyperNotificationEvent"] \| Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"] \| Schemas["FileChangeEvent"])`.
+Type: `(Schemas["HyperContextEvent"] \| Schemas["HyperObjectiveEvent"] \| Schemas["HyperInputEvent"] \| Schemas["HyperTaskEvent"] \| Schemas["HyperNotificationEvent"] \| Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"] \| Schemas["FileChangeEvent"])`.
 
 ## WorkspaceImportJobResult
 
@@ -6116,3 +6116,104 @@ Additional properties: false. Conditional definitions: none.
 | owner_workspace_name | yes | `string` |  |
 | participant_task_ids | yes | `Array<string>` |  |
 | source_report_id | yes | `string` |  |
+
+## HyperContextSource
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"user_input" \| "workspace_report" \| "delivery" \| "file_handoff" \| "requirement" \| "work_item"` |  |
+| resource_id | yes | `string` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| policy_revision | yes | `number` | minimum: 1 |
+| included | yes | `boolean` |  |
+| available | no | `boolean` | default: true |
+| projection_digest | no | `(string \| null)` |  |
+| label | no | `(string \| null)` |  |
+| input_id | no | `(string \| null)` |  |
+| input_revision | no | `(number \| null)` |  |
+| input_digest | no | `(string \| null)` |  |
+| start_offset | no | `(number \| null)` |  |
+| end_offset | no | `(number \| null)` |  |
+| report | no | `(Schemas["HyperReportReference"] \| null)` |  |
+
+## HyperContextDecision
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| decision_id | yes | `string` |  |
+| job_id | yes | `string` |  |
+| kind | yes | `"planning" \| "report_review"` |  |
+| model_ref | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| requirements_revision | yes | `number` | minimum: 1 |
+| control_epoch | yes | `number` | minimum: 1 |
+| context_epoch | yes | `number` | minimum: 1 |
+| source_count | yes | `number` | minimum: 0 |
+| prepared_at | yes | `string` | format: "date-time" |
+
+## HyperObjectiveContext
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| database_epoch | yes | `string` |  |
+| context_epoch | yes | `number` | minimum: 1 |
+| items | yes | `Array<Schemas["HyperContextDecision"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperContextSources
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperContextSource"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperContextClearReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| context_epoch | yes | `number` | minimum: 1 |
+| restarted_decisions | yes | `number` | minimum: 0 |
+
+## HyperContextEventPayload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` | minLength: 1 |
+| decision_id | yes | `string` | minLength: 1 |
+| context_epoch | yes | `number` | minimum: 1 |
+
+## HyperContextEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"hyper.context.recorded"` |  |
+| payload | yes | `Schemas["HyperContextEventPayload"]` |  |

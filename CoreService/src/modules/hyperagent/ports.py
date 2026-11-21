@@ -2,6 +2,7 @@
 
 from typing import Literal, Protocol
 
+from zeekagent.domain.hyper_context import HyperContextSources, HyperObjectiveContext
 from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt, HyperWorkspaceReportPage
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_notifications import (
@@ -142,6 +143,15 @@ class TargetJournalPort(Protocol):
 
 
 class ObjectiveJournalPort(Protocol):
+    async def context(
+        self, identity: str, decision: str | None, limit: int, cursor: str | None
+    ) -> HyperObjectiveContext: ...
+    async def context_sources(
+        self, identity: str, receipt: str, limit: int, cursor: str | None
+    ) -> HyperContextSources: ...
+    async def clear_context(
+        self, identity: str, body: HyperEpochRequest, key: str, version: int
+    ) -> MutationResult: ...
     async def review(self, identity: str, review_id: str) -> HyperInquiryReceipt: ...
     async def withdraw_file(
         self, identity: str, rule_id: str, body: HyperEpochRequest, key: str, version: int

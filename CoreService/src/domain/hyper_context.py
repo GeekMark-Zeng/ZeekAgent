@@ -1,0 +1,62 @@
+"""References to the material authorized for one native coordination model request."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import Field
+
+from zeekagent.domain.hyper_inquiries import HyperReportReference
+from zeekagent.domain.models import PositiveInt, StrictModel
+
+
+class HyperContextSource(StrictModel):
+    kind: Literal[
+        "user_input", "workspace_report", "delivery", "file_handoff", "requirement", "work_item"
+    ]
+    resource_id: str
+    version: PositiveInt
+    digest: str
+    policy_revision: PositiveInt
+    included: bool
+    available: bool = True
+    projection_digest: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    label: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    input_id: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    input_revision: PositiveInt | None = Field(default=None, exclude_if=lambda v: v is None)
+    input_digest: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    start_offset: int | None = Field(default=None, ge=0, exclude_if=lambda v: v is None)
+    end_offset: PositiveInt | None = Field(default=None, exclude_if=lambda v: v is None)
+    report: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
+
+
+class HyperContextDecision(StrictModel):
+    id: str
+    decision_id: str
+    job_id: str
+    kind: Literal["planning", "report_review"]
+    model_ref: str
+    input_revision: PositiveInt
+    requirements_revision: PositiveInt
+    control_epoch: PositiveInt
+    context_epoch: PositiveInt
+    source_count: int = Field(ge=0)
+    prepared_at: datetime
+
+
+class HyperObjectiveContext(StrictModel):
+    objective_id: str
+    database_epoch: str
+    context_epoch: PositiveInt
+    items: list[HyperContextDecision]
+    next_cursor: str | None = None
+
+
+class HyperContextSources(StrictModel):
+    items: list[HyperContextSource]
+    next_cursor: str | None = None
+
+
+class HyperContextClearReceipt(StrictModel):
+    objective_id: str
+    context_epoch: PositiveInt
+    restarted_decisions: int = Field(ge=0)

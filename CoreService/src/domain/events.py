@@ -41,6 +41,7 @@ EventName = Literal[
     "process.output",
     "mcp.status",
     "configuration.changed",
+    "hyper.context.recorded",
     "hyper.objective.changed",
     "hyper.input.changed",
     "hyper.task.changed",

@@ -16,6 +16,7 @@ from zeekagent.modules.storage.internal.persistence.tables import service_meta
 class DirectoryCursor:
     key: bytes
     scope: str
+    database_epoch: str
 
     @classmethod
     async def for_query(
@@ -36,7 +37,9 @@ class DirectoryCursor:
         if not isinstance(key, str) or not isinstance(epoch, str):
             raise RuntimeError("The directory cursor scope is unavailable.")
         return cls(
-            key.encode("utf-8"), canonical_json(["hyper-directory/1", epoch, resource, query])
+            key.encode("utf-8"),
+            canonical_json(["hyper-directory/1", epoch, resource, query]),
+            epoch,
         )
 
     def encode(self, identifier: str) -> str:

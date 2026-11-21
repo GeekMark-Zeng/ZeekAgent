@@ -9,6 +9,7 @@ from sqlalchemy.sql import ColumnElement, Join
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_handoffs import HyperFileHandoff
 from zeekagent.domain.hyper_objectives import HyperModelPatch, HyperState
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.jobs import HyperCoordinationJobResult, JobResult
@@ -24,7 +25,8 @@ from zeekagent.modules.contracts.api.coordinator_models import (
 )
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import (
-    designated_files,
+    files_current,
+    original_rules,
     planning_designations,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
@@ -456,6 +458,7 @@ class PlanningJournal:
 
     async def sources(self, lease: JobLease) -> tuple[FrozenCoordinationModel, list[PlanningInput]]:
         async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             decision = await self.current(connection, lease)
             if decision is None:
                 raise ServiceError(
@@ -466,6 +469,7 @@ class PlanningJournal:
                     inputs.c.id,
                     inputs.c.input_revision,
                     inputs.c.text,
+                    inputs.c.content_digest,
                     transitions.c.coordinator_binding_snapshot,
                 )
                 .select_from(inputs.join(transitions, input_decision()))
@@ -476,8 +480,22 @@ class PlanningJournal:
                 )
                 .order_by(inputs.c.input_revision)
             )
+            sources = rows.all()
+            if any(content_digest(row.text) != row.content_digest for row in sources):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The original instruction changed.",
+                    409,
+                    details={"reason": "coordination_source_changed"},
+                )
+            origin = decision["cause_ref"]
+            rules = tuple(
+                r
+                for r in (await original_rules(connection, [origin])).get(origin, [])
+                if r.status == "active"
+            )
             designations = planning_designations(
-                await designated_files(connection, decision["cause_ref"])
+                [r.model_dump(include=set(HyperFileHandoff.model_fields)) for r in rules]
             )
             return FrozenCoordinationModel.model_validate(
                 decision["coordinator_binding_snapshot"]
@@ -490,15 +508,27 @@ class PlanningJournal:
                     if r.coordinator_binding_snapshot
                     else None,
                     designations if r.id == decision["cause_ref"] else "",
+                    rules if r.id == origin else (),
                 )
-                for r in rows
+                for r in sources
             ]
 
-    async def require_current(self, lease: JobLease) -> None:
+    async def require_current(
+        self, lease: JobLease, files: tuple[tuple[str, int], ...] | None = None
+    ) -> None:
         async with self.database.engine.connect() as connection:
-            if await self.current(connection, lease) is None:
+            await connection.exec_driver_sql("BEGIN")
+            row = await self.current(connection, lease)
+            if row is None:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "The coordination decision is stale.", 409
+                )
+            if files is not None and not await files_current(connection, row["cause_ref"], files):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The authorized file selection changed.",
+                    409,
+                    details={"reason": "coordination_source_changed"},
                 )
 
     async def record_state(
@@ -520,6 +550,12 @@ class PlanningJournal:
         if not decision:
             result.plan, result.reason = None, "superseded"
             return
+        if (
+            result.plan
+            and result._file_versions is not None
+            and not await files_current(tx.connection, decision["cause_ref"], result._file_versions)
+        ):
+            result.plan, result.reason = None, "coordination_source_changed"
         added_requirement = (
             await self.targets.from_plan(tx, decision, result.plan, result._directory_hints)
             if result.plan

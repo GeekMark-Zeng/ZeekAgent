@@ -19,6 +19,7 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     resource_columns,
     workspace_aliases,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.context_tables import CONTEXT_TABLES
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import HANDOFF_TABLES
 from zeekagent.modules.storage.internal.persistence.hyperagent.purpose_tables import PROFILE_TABLES
 from zeekagent.modules.storage.internal.persistence.tables import metadata
@@ -625,4 +626,5 @@ COORDINATION_TABLES = (
     workspace_aliases,
     *PROFILE_TABLES,
     run_grants,
+    *CONTEXT_TABLES,
 )

@@ -14,6 +14,7 @@ import { Button, Glyph, IconButton } from "../../ui";
 import { ResizableInspector } from "../shared/ResizableInspector";
 import { HyperAgentDirectory } from "./HyperAgentDirectory";
 import { DispatchSettings } from "./DispatchSettings";
+import { CoordinationBasis } from "./CoordinationContext";
 import { DeliveryChecklist } from "./DeliveryChecklist";
 import { ObjectiveConversation, QueryError } from "./ObjectiveConversation";
 import {
@@ -212,6 +213,8 @@ function ObjectiveStatus({
               goal={text(detail.id)}
               revision={`${number(detail.input_revision)}:${number(detail.requirements_revision)}`}
             />
+            <CoordinationBasis key={text(detail.id) + ":context"} goal={text(detail.id)}
+              epoch={number(detail.context_epoch)} />
             {number(detail.work_item_count) > 0 && (
               <WorkItemQueue
                 goal={text(detail.id)}

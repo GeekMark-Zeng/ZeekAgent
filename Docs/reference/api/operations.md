@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.130; 210 operations, 166 paths, 465 models.
+Generated from OpenAPI 1.0.0-rc.131; 213 operations, 169 paths, 472 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -221,3 +221,6 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="decidehyperworkspacepurpose"></a>decideHyperWorkspacePurpose | POST | `/api/v1/hyperagent/workspaces/{workspace_id}/profile/suggestions/{suggestion_id}/decide` | HyperAgent |
 | <a id="listhyperadoptioncandidates"></a>listHyperAdoptionCandidates | GET | `/api/v1/hyperagent/adoption-candidates` | HyperAgent |
 | <a id="adopthypertask"></a>adoptHyperTask | POST | `/api/v1/hyperagent/objectives/{objective_id}/adoptions` | HyperAgent |
+| <a id="gethyperobjectivecontext"></a>getHyperObjectiveContext | GET | `/api/v1/hyperagent/objectives/{objective_id}/context` | HyperAgent |
+| <a id="listhypercontextsources"></a>listHyperContextSources | GET | `/api/v1/hyperagent/objectives/{objective_id}/context/{receipt_id}/sources` | HyperAgent |
+| <a id="clearhyperobjectivecontext"></a>clearHyperObjectiveContext | POST | `/api/v1/hyperagent/objectives/{objective_id}/context/clear` | HyperAgent |

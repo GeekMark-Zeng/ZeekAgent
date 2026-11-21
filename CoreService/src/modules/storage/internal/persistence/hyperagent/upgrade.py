@@ -26,6 +26,7 @@ from zeekagent.modules.storage.internal.persistence.database_schema import (
     SCHEMA_REVISION,
     require_current_database,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.context_tables import CONTEXT_TABLES
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import HANDOFF_TABLES
 from zeekagent.modules.storage.internal.persistence.hyperagent.purpose_tables import PROFILE_TABLES
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -95,14 +96,14 @@ def schedule_existing_activity(target: sqlite3.Connection) -> None:
 def install_coordination_tables(target: sqlite3.Connection) -> None:
     pending: tuple[Table, ...]
     revision = target.execute("SELECT version_num FROM zeek_schema_version").fetchone()[0]
-    if revision == "current-20":
-        target.execute(str(CreateTable(run_grants).compile(dialect=sqlite.dialect())))
-        target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
-        return
-    if revision == "current-19":
-        pending = (*PROFILE_TABLES, run_grants)
+    if revision == "current-21":
+        pending = CONTEXT_TABLES
+    elif revision == "current-20":
+        pending = (run_grants, *CONTEXT_TABLES)
+    elif revision == "current-19":
+        pending = (*PROFILE_TABLES, run_grants, *CONTEXT_TABLES)
     elif revision in {"current-16", "current-17", "current-18"}:
-        pending = (workspace_aliases, *PROFILE_TABLES, run_grants)
+        pending = (workspace_aliases, *PROFILE_TABLES, run_grants, *CONTEXT_TABLES)
         if revision != "current-18":
             pending = (*REPORT_TABLES, *pending)
         if revision == "current-16":
@@ -134,6 +135,9 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
         target.execute(str(CreateTable(table).compile(dialect=dialect)))
         for index in sorted(table.indexes, key=lambda value: str(value.name)):
             target.execute(str(CreateIndex(index).compile(dialect=dialect)))
+    if revision in {"current-20", "current-21"}:
+        target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
+        return
     for table, names in (
         (
             workspaces,

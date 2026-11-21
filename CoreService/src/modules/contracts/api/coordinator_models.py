@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import JsonValue
 
+from zeekagent.domain.hyper_handoffs import HyperFileHandoffState
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.serialization import content_digest
@@ -64,3 +65,4 @@ class PlanningInput:
     text: str
     permitted_model: FrozenCoordinationModel | None
     designations: str = ""
+    file_rules: tuple[HyperFileHandoffState, ...] = ()

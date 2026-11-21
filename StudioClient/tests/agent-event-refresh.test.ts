@@ -137,6 +137,31 @@ it("refreshes an active work item and its filtered queue without loading its nei
   queue.dispose();
 });
 
+it("refreshes the current decision list and only the newly recorded decision histories once", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  for (const objective_id of ["ledger", "other"]) {
+    for (const decision_id of ["", "plan", "review", "older"]) {
+      for (const cursor of ["", "previous-page"]) {
+        api.watch("getHyperObjectiveContext", {
+          path: { objective_id }, query: { ...(decision_id && { decision_id }), ...(cursor && { cursor }) },
+        });
+      }
+    }
+  }
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  for (const decision_id of ["review", "plan", "plan"]) {
+    queue.accept(event("hyper.context.recorded", { objective_id: "ledger", decision_id, context_epoch: 2 }));
+  }
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([, opts]) =>
+    [opts?.path?.objective_id, opts?.query?.decision_id ?? "", opts?.query?.cursor ?? ""])).toEqual([
+    ["ledger", "", ""], ["ledger", "plan", ""], ["ledger", "review", ""],
+  ]);
+  queue.dispose();
+});
+
 it("refreshes only displayed analyses and history pages that cite the changed work item", () => {
   vi.useFakeTimers();
   const api = new CoreApi();

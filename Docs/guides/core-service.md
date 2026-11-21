@@ -11,7 +11,7 @@ Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户 Agent 核心服�
 
 当前包版本为 **0.1.0rc2**；当前 API 版本与可用操作见[机器契约](../reference/api/openapi/README.md)。支持会话、通用工作 Agent、工作流、权限审批、工作区变更快照、记忆、MCP、导出和恢复。执行规则见[唯一执行体系](../design/architecture/agent-execution.md)，候选包的原始验收见[历史发布记录](../archive/history/releases/core-service/rc2.md)。
 
-当前运行时使用 `current-21`。已有 `current-11` 至 `current-20` 数据目录需先停止服务，运行 `zeekagent database --data-dir PATH upgrade`。命令在副本上安装协调表，验证成功后替换活动库，并输出原库回退目录。`current-10` 使用 `database compact` 完成检查点转换和升级。普通启动遇到旧格式会提示对应的维护命令。[存储与恢复](../implementation/core-service/storage-and-recovery.md)
+当前运行时使用 `current-22`。已有 `current-11` 至 `current-21` 数据目录需先停止服务，运行 `zeekagent database --data-dir PATH upgrade`。命令在副本上安装协调表，验证成功后替换活动库，并输出原库回退目录。`current-10` 使用 `database compact` 完成检查点转换和升级。普通启动遇到旧格式会提示对应的维护命令。[存储与恢复](../implementation/core-service/storage-and-recovery.md)
 
 ## 文档
 

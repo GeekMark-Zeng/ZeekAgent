@@ -5,6 +5,12 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 回看协调决策依据与清理当前上下文
+
+目标状态可以按模型和时间展开一次规划或汇报分析，查看原始指令、指定文件、工作区汇报、验收原文及参与工单。规划消息和汇报分析也可直接打开这次决策的历史依据。清理前显示影响并允许取消。用户确认后刷新当前列表，原决策的来源继续可查。窄窗口通过目标状态抽屉使用同一组操作。
+
+最终渲染器与真实本地服务在隔离数据库中验证了 1200 × 760 和 610 × 730 两种窗口下的来源展开、清理取消、确认以及历史回看。再通过客户端关闭按钮退出并重启，当前上下文保持已清理状态，仍能从原消息打开历史依据。客户端回归还覆盖了按需请求、按上下文版本提交、关闭原文时释放缓存。批量收到规划和分析事件时，只刷新当前入口和对应决策的首页。[服务行为](../../../implementation/core-service/hyperagent.md#查看决策依据和清理上下文)
+
 ## 2026-11-22 从待决汇报打开实际验收负责人
 
 工作区汇报分析新增「已指派验收」。每条回执展示原始要求、工作区和负责工单。展开后可查看工单并进入原会话，未展开时无需读取详情。在正式 Electron 客户端中，用已结束工单补派后的真实数据库分别验收了 1200 和 610 像素宽度，两个窗口均完整展示原文和负责人，点击后到达含有补派原文的会话。[操作说明](../../../implementation/core-service/hyperagent.md#补派遗漏的验收要求)

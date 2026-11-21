@@ -71,6 +71,21 @@ async def record_rules(
     )
 
 
+async def files_current(
+    conn: AsyncConnection, source: str, expected: tuple[tuple[str, int], ...]
+) -> bool:
+    # Rules are created with the original input and can only be withdrawn afterwards.
+    if not expected:
+        return True
+    f = file_rules.c
+    rows = await conn.execute(
+        select(f.id, f.version)
+        .where(f.input_id == source, f.status == "active")
+        .order_by(f.ordinal)
+    )
+    return tuple(rows.tuples()) == expected
+
+
 async def original_rules(
     connection: AsyncConnection, ids: Collection[str]
 ) -> dict[str, list[HyperFileHandoffState]]:

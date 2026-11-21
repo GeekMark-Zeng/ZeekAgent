@@ -465,4 +465,11 @@ export interface Schemas {
   HyperAdoptionPage: import("./models/HyperAdoptionPage").HyperAdoptionPage;
   HyperTaskAdoption: import("./models/HyperTaskAdoption").HyperTaskAdoption;
   HyperAcceptanceAssignment: import("./models/HyperAcceptanceAssignment").HyperAcceptanceAssignment;
+  HyperContextSource: import("./models/HyperContextSource").HyperContextSource;
+  HyperContextDecision: import("./models/HyperContextDecision").HyperContextDecision;
+  HyperObjectiveContext: import("./models/HyperObjectiveContext").HyperObjectiveContext;
+  HyperContextSources: import("./models/HyperContextSources").HyperContextSources;
+  HyperContextClearReceipt: import("./models/HyperContextClearReceipt").HyperContextClearReceipt;
+  HyperContextEventPayload: import("./models/HyperContextEventPayload").HyperContextEventPayload;
+  HyperContextEvent: import("./models/HyperContextEvent").HyperContextEvent;
 }

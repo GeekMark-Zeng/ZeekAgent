@@ -34,7 +34,11 @@ from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.execution.api.policy import ModelTargetPolicy
 from zeekagent.modules.hyperagent.api.plans import validate_plan, validate_source_assignments
-from zeekagent.modules.storage.api.hyperagent import PlanningJournal, ReviewJournal
+from zeekagent.modules.service.internal.application.hyper_context import (
+    planning_sources,
+    review_sources,
+)
+from zeekagent.modules.storage.api.hyperagent import ContextRecorder, PlanningJournal, ReviewJournal
 from zeekagent.modules.storage.api.jobs import JobLease
 
 
@@ -104,6 +108,15 @@ class CoordinatorWorker:
             materials = tuple(material(identity.objective_id, source) for source in sources)
             route = CoordinationRoute(frozen.provider_id, frozen.routes[frozen.provider_id])
             context = prepare_coordination_context(identity, route, "coordinate", materials)
+            recorder = ContextRecorder(
+                self.journal.database,
+                lease,
+                sources[-1].input_id,
+                planning_sources(context, sources),
+            )
+            result._file_versions = tuple(
+                (rule.id, rule.version) for rule in sources[-1].file_rules
+            )
             checked_bindings = {(frozen.provider_id, binding.profile.name): binding}
 
             async def authorize(actual: ModelBinding) -> None:
@@ -113,7 +126,8 @@ class CoordinatorWorker:
                 )
                 if actual_route != route:
                     prepare_coordination_context(identity, actual_route, "coordinate", materials)
-                await self.journal.require_current(lease)
+                await self.journal.require_current(lease, result._file_versions)
+                await recorder.record(actual, frozen, actual_route)
                 checked_bindings[(actual_route.provider_id, actual.profile.name)] = actual
 
             native = StructuredJobModel(
@@ -151,7 +165,7 @@ class CoordinatorWorker:
             validate_source_assignments(plan, {source.revision: source.text for source in sources})
             for checked in checked_bindings.values():
                 await self.policy.authorize_coordinator(checked)
-            await self.journal.require_current(lease)
+            await self.journal.require_current(lease, result._file_versions)
             result._directory_hints = await self.journal.targets.prepare_hints(
                 plan, sources[-1].text
             )
@@ -198,9 +212,20 @@ class CoordinatorWorker:
                 options = None
             if options:
                 result._assignment_source = options.source
+            offered = options.prompt() if options else None
+            basis = review_sources(context, refs, request.question_reference)
+            if options and offered:
+                basis.extend(options.context_sources(offered))
+            recorder = ContextRecorder(
+                self.journal.database,
+                lease,
+                result.review_id,
+                basis,
+                options.manifest_revision if options else None,
+            )
             checked: dict[tuple[str, str], ModelBinding] = {}
 
-            async def authorize(actual: ModelBinding) -> None:
+            async def check_route(actual: ModelBinding) -> CoordinationRoute:
                 await self.policy.authorize_coordinator(actual)
                 actual_route = CoordinationRoute(
                     actual.provider_resource_id or "", activation_digest(actual.provider, None)
@@ -216,6 +241,15 @@ class CoordinatorWorker:
                 )
                 checked[(actual_route.provider_id, actual.profile.name)] = actual
                 result._checked_routes[actual_route.provider_id] = actual_route.endpoint_ref
+                return actual_route
+
+            async def authorize(actual: ModelBinding) -> None:
+                actual_route = await check_route(actual)
+                if await recorder.record(actual, frozen, actual_route):
+                    # A source may be withdrawn while the receipt waits for the SQLite writer.
+                    await self.reviews.authorize(
+                        lease, refs, signature, actual_route, result._assignment_source
+                    )
 
             prompt = (
                 "Analyze the workspace reports for this objective. Explain the findings and "
@@ -238,7 +272,7 @@ class CoordinatorWorker:
                     {
                         "objective": context.fragments[0],
                         "question": request.question,
-                        **({"assignment_options": options.prompt()} if options else {}),
+                        **({"assignment_options": offered} if offered else {}),
                         "required_sources": [
                             index
                             for index, ref in enumerate(refs, 1)
@@ -283,7 +317,7 @@ class CoordinatorWorker:
                     details={"reason": "missing_decision_source"},
                 )
             for actual in tuple(checked.values()):
-                await authorize(actual)
+                await check_route(actual)
             if isinstance(analysis, HyperDecisionReview) and analysis.assignments:
                 if not options:
                     raise ServiceError(

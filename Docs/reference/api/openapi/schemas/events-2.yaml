@@ -890,6 +890,7 @@ ConfigurationEvent:
   additionalProperties: true
 ServerEvent:
   oneOf:
+  - $ref: ../openapi.yaml#/components/schemas/HyperContextEvent
   - $ref: ../openapi.yaml#/components/schemas/HyperObjectiveEvent
   - $ref: ../openapi.yaml#/components/schemas/HyperInputEvent
   - $ref: ../openapi.yaml#/components/schemas/HyperTaskEvent

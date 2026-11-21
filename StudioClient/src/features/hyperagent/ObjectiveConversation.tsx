@@ -6,6 +6,7 @@ import { useQuery } from "../../state/queries";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { CoordinatorModel } from "./CoordinatorModel";
+import { CoordinationBasis } from "./CoordinationContext";
 import { InquiryResponse, ResultSourceLink } from "./WorkspaceReports";
 import { DeliveryReceipt } from "./DeliveryReceipt";
 import {
@@ -202,6 +203,7 @@ export function InputHistory({
                 ? children
                 : undefined}
             </PlanReceipt>
+            {!!record(row.planning).job_id && <CoordinationBasis goal={id} decision={text(row.id)} />}
             {records(row.completions).filter(receipt => focus?.kind !== "delivery" || receipt.id === focus.id).map((receipt) =>
               <DeliveryReceipt key={text(receipt.id)} receipt={receipt} current={receipt.id === currentCompletion} />
             )}

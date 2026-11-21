@@ -74,6 +74,7 @@ class ApprovalContinuationJobResult(StrictModel):
 
 
 class HyperCoordinationJobResult(StrictModel):
+    _file_versions: tuple[tuple[str, int], ...] | None = PrivateAttr(default=None)
     _directory_hints: dict[str, list[HyperWorkspaceSummary]] = PrivateAttr(default_factory=dict)
     kind: Literal["hyper_coordination"] = "hyper_coordination"
     objective_id: NonemptyString

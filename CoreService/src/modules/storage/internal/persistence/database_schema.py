@@ -79,7 +79,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 )
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-21"
+SCHEMA_REVISION = "current-22"
 UPGRADE_SOURCES = frozenset(
     {
         "current-11",
@@ -92,6 +92,7 @@ UPGRADE_SOURCES = frozenset(
         "current-18",
         "current-19",
         "current-20",
+        "current-21",
     }
 )
 schema_version = Table(

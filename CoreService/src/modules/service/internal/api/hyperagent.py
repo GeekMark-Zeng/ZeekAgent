@@ -5,6 +5,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
+from zeekagent.domain.hyper_context import (
+    HyperContextClearReceipt,
+    HyperContextSources,
+    HyperObjectiveContext,
+)
 from zeekagent.domain.hyper_execution_settings import (
     HyperTaskSettingsPatch,
     HyperTaskSettingsReceipt,
@@ -181,6 +186,65 @@ async def list_task_reports(
     report_id: str | None = None,
 ) -> HyperWorkspaceReportPage:
     return await coordinator.tasks.reports(task_id, limit, cursor, objective_id, report_id)
+
+
+CONTEXT_VERSION_HEADERS = {
+    "ETag": {"description": "Current coordination context epoch.", "schema": {"type": "string"}}
+}
+
+
+@router.get(
+    "/objectives/{objective_id}/context",
+    responses={200: {"headers": CONTEXT_VERSION_HEADERS}},
+    operation_id="getHyperObjectiveContext",
+    summary="Inspect recorded coordination decisions in their original context",
+)
+async def get_objective_context(
+    objective_id: str,
+    coordinator: Coordinator,
+    response: Response,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+    decision_id: Annotated[str | None, Query(min_length=1, max_length=128)] = None,
+) -> HyperObjectiveContext:
+    result = await coordinator.objectives.context(objective_id, decision_id, limit, cursor)
+    response.headers["ETag"] = f'"{result.context_epoch}"'
+    return result
+
+
+@router.get(
+    "/objectives/{objective_id}/context/{receipt_id}/sources",
+    operation_id="listHyperContextSources",
+    summary="Read the versioned sources of one coordination decision",
+)
+async def context_sources(
+    objective_id: str,
+    receipt_id: str,
+    coordinator: Coordinator,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+) -> HyperContextSources:
+    return await coordinator.objectives.context_sources(objective_id, receipt_id, limit, cursor)
+
+
+@router.post(
+    "/objectives/{objective_id}/context/clear",
+    operation_id="clearHyperObjectiveContext",
+    summary="Rebuild coordination context from the objective's saved facts",
+    responses={200: {"headers": CONTEXT_VERSION_HEADERS}},
+    openapi_extra=VERSIONED_IDEMPOTENT,
+    response_model=HyperContextClearReceipt,
+)
+async def clear_objective_context(
+    objective_id: str,
+    coordinator: Coordinator,
+    body: HyperEpochRequest,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await coordinator.objectives.clear_context(objective_id, body, key, version)
+    )
 
 
 @router.get(

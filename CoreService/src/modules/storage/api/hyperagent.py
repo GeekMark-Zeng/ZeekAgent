@@ -12,6 +12,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_revisi
 from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_revisions import (
     require_control_boundary as require_control_boundary,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.context_journal import (
+    ContextRecorder as ContextRecorder,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import (
     WorkspaceDirectory as WorkspaceDirectory,
 )

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_context import HyperContextSources, HyperObjectiveContext
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
 from zeekagent.domain.hyper_inquiries import (
     READ_ONLY_STATES,
@@ -42,6 +43,11 @@ from zeekagent.modules.contracts.api.target_selection import TargetSelection
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
     current_completion,
     historical_completions,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.context_control import clear_context
+from zeekagent.modules.storage.internal.persistence.hyperagent.context_journal import (
+    context_page,
+    source_page,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import (
     ADDRESSED,
@@ -182,6 +188,25 @@ class ObjectiveJournal:
     async def epoch(self) -> str:
         async with self.database.engine.connect() as connection:
             return await database_epoch(connection)
+
+    async def context(
+        self, identity: str, decision: str | None, limit: int, cursor: str | None
+    ) -> HyperObjectiveContext:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            return await context_page(connection, identity, decision, limit, cursor)
+
+    async def context_sources(
+        self, identity: str, receipt: str, limit: int, cursor: str | None
+    ) -> HyperContextSources:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            return await source_page(connection, identity, receipt, limit, cursor)
+
+    async def clear_context(
+        self, identity: str, body: HyperEpochRequest, key: str, version: int
+    ) -> MutationResult:
+        return await clear_context(self.database, identity, body, key, version)
 
     async def get(self, identity: str) -> HyperObjectiveDetail:
         async with self.database.engine.connect() as connection:

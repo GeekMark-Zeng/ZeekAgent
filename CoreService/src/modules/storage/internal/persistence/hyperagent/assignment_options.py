@@ -10,6 +10,7 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.domain.hyper_inquiries import HyperReportReference, ProposedAcceptanceOwner
 from zeekagent.domain.hyper_planning import HyperSourceAssignment
 from zeekagent.domain.hyper_source_text import source_passages, unquoted_ranges
@@ -56,6 +57,7 @@ class AcceptanceGap:
     quote: str
     joint_required: bool
     participant_indices: list[int]
+    source_revision: int
 
 
 @dataclass(frozen=True)
@@ -85,6 +87,40 @@ class AssignmentOptions:
                 for row in self.tasks.values()
             ],
         }
+
+    def context_sources(self, offered: dict[str, Any]) -> list[HyperContextSource]:
+        sources = []
+        for outcome in offered["outcomes"]:
+            key = outcome["id"]
+            gap = self.gaps[key]
+            sources.append(
+                HyperContextSource(
+                    kind="requirement",
+                    resource_id=key,
+                    version=self.manifest_revision,
+                    digest=content_digest(outcome),
+                    policy_revision=self.manifest_revision,
+                    included=True,
+                    input_id=gap.source_input_id,
+                    input_revision=gap.source_revision,
+                    input_digest=gap.content_digest,
+                    start_offset=gap.start_offset,
+                    end_offset=gap.end_offset,
+                )
+            )
+        for task in offered["work_items"]:
+            row = self.tasks[task["task_id"]]
+            sources.append(
+                HyperContextSource(
+                    kind="work_item",
+                    resource_id=row.id,
+                    version=row.version,
+                    digest=content_digest(task),
+                    policy_revision=row.control_epoch,
+                    included=True,
+                )
+            )
+        return sources
 
     def fence(
         self,
@@ -219,6 +255,7 @@ async def eligible_gaps(
                     text[start:end],
                     row.joint_required,
                     row.participant_indices,
+                    first.source_revision,
                 )
     return gaps
 

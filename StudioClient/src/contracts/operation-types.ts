@@ -211,5 +211,8 @@ export interface Operations {
   decideHyperWorkspacePurpose: { path: { "workspace_id": string; "suggestion_id": string }; query: {  }; body: Schemas["HyperPurposeDecision"]; response: Schemas["HyperPurposeDecisionReceipt"] };
   listHyperAdoptionCandidates: { path: {  }; query: { "resolution_id"?: (string | null); "workspace_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperAdoptionPage"] };
   adoptHyperTask: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperTaskAdoption"]; response: Schemas["HyperTargetResolution"] };
+  getHyperObjectiveContext: { path: { "objective_id": string }; query: { "limit"?: number; "cursor"?: (string | null); "decision_id"?: (string | null) }; body: never; response: Schemas["HyperObjectiveContext"] };
+  listHyperContextSources: { path: { "objective_id": string; "receipt_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperContextSources"] };
+  clearHyperObjectiveContext: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperContextClearReceipt"] };
 }
 export type OperationId = keyof Operations;

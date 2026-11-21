@@ -3,9 +3,11 @@ import type { ServiceEvent } from "../bridge/protocol";
 import type { CoreApi, RefreshScope } from "./api";
 
 const operations: Record<string, OperationId[]> = {
+  "hyper.context.recorded": ["getHyperObjectiveContext"],
   "hyper.notification.published": ["listHyperNotifications"],
   "hyper.notification.changed": ["listHyperNotifications", "getHyperReportReview"],
   "hyper.objective.changed": [
+    "getHyperObjectiveContext", "listHyperContextSources",
     "listHyperObjectives",
     "getHyperObjective",
     "listHyperObjectiveInputs",
@@ -22,8 +24,9 @@ const operations: Record<string, OperationId[]> = {
     "listHyperWorkspaceActivity",
     "getHyperWorkspaceProfile",
   ],
-  "hyper.input.changed": ["getHyperObjective", "listHyperObjectiveInputs", "getHyperReportReview"],
+  "hyper.input.changed": ["getHyperObjectiveContext", "listHyperContextSources", "getHyperObjective", "listHyperObjectiveInputs", "getHyperReportReview"],
   "hyper.task.changed": [
+    "listHyperContextSources",
     "listHyperTasks", "getHyperTask", "listHyperRequirements", "listHyperJointAttempts", "listHyperTaskInstructions",
     "listHyperTaskReports", "getHyperReportReview", "listHyperObjectiveInputs",
   ],
@@ -172,10 +175,16 @@ export class EventRefresh {
             typeof event.payload.task_id === "string"
               ? event.payload.task_id
               : undefined;
-          this.pending.set(JSON.stringify([operation, objective_id, task_id]), {
-            operation,
-            scope: task_id ? { objective_id, task_id } : { objective_id },
-          });
+          const key = JSON.stringify([operation, objective_id, task_id]);
+          if (event.type === "hyper.context.recorded" && typeof event.payload.decision_id === "string") {
+            const pending = this.pending.get(key);
+            if (pending) pending.scope?.contextDecisions?.add(event.payload.decision_id);
+            else this.pending.set(key, { operation, scope: {
+              objective_id, contextDecisions: new Set([event.payload.decision_id]),
+            } });
+          } else {
+            this.pending.set(key, { operation, scope: task_id ? { objective_id, task_id } : { objective_id } });
+          }
         } else {
           const key = `${operation}:${event.run_id || ""}:${event.session_id || ""}`;
           this.pending.set(key, { operation, scope: event });

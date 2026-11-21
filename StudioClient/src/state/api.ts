@@ -23,6 +23,7 @@ export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id"> & {
   task_id?: string;
   workspace_id?: string;
   directorySearch?: boolean;
+  contextDecisions?: Set<string>;
 };
 
 export interface QueryState {
@@ -160,7 +161,11 @@ export class CoreApi {
       const query = this.queries.get(key);
       if (!query || query.count <= 1) {
         this.queries.delete(key);
-        if (operation === "listHyperTaskReports" || operation === "getHyperReportReview") this.evict(operation, options);
+        if (operation === "listHyperTaskReports" || operation === "getHyperReportReview" ||
+          operation === "listHyperContextSources" ||
+          (operation === "listHyperObjectiveInputs" && options.query?.input_revision !== undefined)) {
+          this.evict(operation, options);
+        }
       } else query.count--;
     };
   }
@@ -302,6 +307,8 @@ export class CoreApi {
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
         (!scope?.directorySearch || !!query.options.query?.query) &&
+        (!scope?.contextDecisions || (!query.options.query?.cursor &&
+          (!query.options.query?.decision_id || scope.contextDecisions.has(text(query.options.query.decision_id))))) &&
         (query.operation !== "getHyperWorkspaceProfile" || !scope?.objective_id || !!scope.workspace_id ||
           profileCitesObjective(this.cache.get(key), scope.objective_id)) &&
         (query.operation !== "listHyperWorkspaceActivity" ||
@@ -337,7 +344,12 @@ export class CoreApi {
         this.publish(key, empty);
       }
     }
-    if (
+    if (operation === "clearHyperObjectiveContext") {
+      const objective_id = options.path?.objective_id;
+      this.refresh("getHyperObjectiveContext", { objective_id });
+      this.refresh("getHyperObjective", { objective_id });
+      this.refresh("listHyperObjectives");
+    } else if (
       [
         "createHyperObjective",
         "submitHyperObjectiveInput",
@@ -356,6 +368,7 @@ export class CoreApi {
       this.refresh("getHyperObjective", { objective_id });
       this.refresh("listHyperObjectiveInputs", { objective_id });
       this.refresh("listHyperTargetResolutions", { objective_id });
+      this.refresh("listHyperContextSources", { objective_id });
       if (operation === "adoptHyperTask") this.refresh("listHyperAdoptionCandidates");
       this.refresh("listHyperRequirements", { objective_id });
       this.refresh("listHyperTasks", { objective_id });
@@ -373,6 +386,7 @@ export class CoreApi {
       const objective_id = text(record(response.data).objective_id);
       const task_id = options.path?.task_id;
       this.refresh("getHyperTask", { objective_id, task_id });
+      this.refresh("listHyperContextSources", { objective_id });
       this.refresh("listHyperTasks", { objective_id });
       this.refresh("listHyperRequirements", { objective_id });
       this.refresh("getHyperObjective", { objective_id });

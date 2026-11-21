@@ -1,0 +1,22 @@
+.hyper-basis-content { padding: 0 0 7px 12px; min-width: 0; }
+.hyper-basis-decisions, .hyper-basis-sources { list-style: none; margin: 0; padding: 0; }
+.hyper-basis-decision {
+  display: flex; align-items: baseline; gap: 7px; width: 100%; padding: 8px 2px;
+  text-align: start; border: 0; border-block-end: 1px solid var(--line); border-radius: 0;
+  background: transparent; color: var(--text); cursor: pointer;
+}
+.hyper-basis-decision > svg { flex: none; }
+.hyper-basis-decision > span { min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.hyper-basis-decision:hover strong, .hyper-basis-decision[aria-expanded="true"] strong { color: var(--blue); }
+.hyper-basis small, .hyper-basis time { color: var(--muted); font-size: .88em; }
+.hyper-basis-sources { padding-inline-start: 9px; margin-block: 6px; border-inline-start: 1px solid var(--line); }
+.hyper-basis-sources > li { padding: 4px 0; overflow-wrap: anywhere; }
+.hyper-basis-sources > li > small { display: block; }
+.hyper-basis-sources .text-button { text-align: start; }
+.hyper-basis-quote {
+  white-space: pre-wrap; margin: 4px 0 2px 12px; padding: 5px 8px;
+  border-inline-start: 2px solid var(--blue);
+}
+.hyper-basis-clear { padding-block-start: 8px; }
+.hyper-basis-clear > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.hyper-basis-clear p { margin: 0 0 8px; }
