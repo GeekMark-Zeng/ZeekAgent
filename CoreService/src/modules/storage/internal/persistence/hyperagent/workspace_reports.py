@@ -1,0 +1,144 @@
+"""Only a bound workspace's native main invocation can publish its own coordination report."""
+
+from typing import Any
+
+from sqlalchemy import insert, select
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_inquiries import (
+    HyperWorkspaceReportInput,
+)
+from zeekagent.domain.runs import Run
+from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.modules.contracts.api.coordinator_models import ModelLookup
+from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
+from zeekagent.modules.storage.internal.persistence.hyperagent.inquiries import progress_snapshot
+from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import publish_subject
+from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import live_owner
+from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs import admit_review
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    assignments,
+    work_items,
+    workspace_reports,
+)
+from zeekagent.modules.storage.internal.persistence.run_access import read_run_model_routes
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
+from zeekagent.modules.storage.internal.persistence.transactions import Database
+
+
+async def publish_workspace_report(
+    database: Database,
+    run: Run,
+    invocation: str,
+    logical_key: str,
+    report: HyperWorkspaceReportInput,
+    lookup: ModelLookup | None = None,
+) -> dict[str, Any]:
+    limit = run.execution_limit
+    if not limit:
+        raise ServiceError(ErrorCode.PERMISSION_DENIED, "A managed work item is required.", 403)
+    p, i, r = workspace_reports.c, invocations.c, runs.c
+    digest = content_digest(report.model_dump(mode="json"))
+    snapshot = None
+    if report.kind == "needs_decision":
+        async with database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            parent = await conn.scalar(
+                select(work_items.c.objective_id).where(work_items.c.id == limit.work_item_id)
+            )
+            if parent:
+                snapshot = await progress_snapshot(conn, parent)
+    async with database.transaction() as tx:
+        owned = (
+            (
+                await tx.connection.execute(
+                    live_owner()
+                    .join(invocations, i.run_id == r.id)
+                    .where(
+                        r.id == run.id,
+                        r.generation == run.generation,
+                        r.status == "running",
+                        work_items.c.id == limit.work_item_id,
+                        assignments.c.run_limit_ref == limit.id,
+                        i.id == invocation,
+                        i.generation == run.generation,
+                        i.parent_id.is_(None),
+                        i.status == "running",
+                        i.snapshot_json["kind"].as_string() == "main_agent",
+                    )
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if owned is None:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The workspace report's execution is no longer current.",
+                403,
+            )
+        existing = (
+            await tx.connection.execute(
+                select(p.id, p.content_digest).where(
+                    p.run_id == run.id,
+                    p.generation == run.generation,
+                    p.invocation_id == invocation,
+                    p.logical_key == logical_key,
+                )
+            )
+        ).one_or_none()
+        if existing:
+            if existing.content_digest != digest:
+                raise ServiceError(
+                    ErrorCode.IDEMPOTENCY_CONFLICT,
+                    "This report already has different content.",
+                    409,
+                )
+            return {"report_id": existing.id, "version": 1, "recorded": True}
+        routes = await read_run_model_routes(tx.connection, run.session_id, run.id)
+        identity, instant = new_id("hreport"), utc_now()
+        now = instant.isoformat()
+        await tx.connection.execute(
+            insert(workspace_reports).values(
+                id=identity,
+                objective_id=owned.objective_id,
+                work_item_id=owned.task_id,
+                run_id=run.id,
+                generation=run.generation,
+                invocation_id=invocation,
+                logical_key=logical_key,
+                kind=report.kind,
+                summary=report.summary,
+                content_digest=digest,
+                allowed_model_routes=routes,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        if snapshot is not None:
+            await admit_review(
+                tx, database, owned.objective_id, snapshot, lookup, report_id=identity
+            )
+            await publish_subject(
+                tx,
+                owned.objective_id,
+                "workspace_report",
+                identity,
+                1,
+                {"task_id": owned.task_id, "run_id": run.id, "generation": run.generation},
+                instant,
+            )
+        await tx.append_event(
+            EventDraft(
+                type="hyper.task.changed",
+                payload={
+                    "objective_id": owned.objective_id,
+                    "task_id": owned.task_id,
+                    "source_version": 1,
+                    "generation": run.generation,
+                    "run_status": "running",
+                },
+            )
+        )
+    return {"report_id": identity, "version": 1, "recorded": True}

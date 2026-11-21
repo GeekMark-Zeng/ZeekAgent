@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.123; 445 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.124; 452 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -131,6 +131,7 @@ Additional properties: false. Conditional definitions: none.
 | created_at | yes | `string` | format: "date-time" |
 | planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` |  |
 | deliveries | no | `Array<Schemas["HyperInputDelivery"]>` |  |
+| inquiry | no | `(Schemas["HyperInquiryReceipt"] \| null)` |  |
 
 ## HyperObjectiveDetail
 
@@ -664,7 +665,7 @@ Additional properties: false. Conditional definitions: none.
 | id | yes | `string` |  |
 | objective_id | yes | `string` |  |
 | objective_title | yes | `string` |  |
-| purpose | yes | `"approval" \| "question" \| "workspace_choice" \| "blocked" \| "stage" \| "final"` |  |
+| purpose | yes | `"approval" \| "question" \| "workspace_choice" \| "blocked" \| "stage" \| "final" \| "workspace_report"` |  |
 | subject_id | yes | `string` |  |
 | state | yes | `"pending" \| "resolved" \| "recorded" \| "unavailable" \| "review_required"` |  |
 | semantic_revision | yes | `number` | minimum: 1 |
@@ -718,7 +719,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| kind | yes | `"approval" \| "question" \| "message" \| "run" \| "target" \| "working_copy"` |  |
+| kind | yes | `"approval" \| "question" \| "message" \| "run" \| "target" \| "working_copy" \| "workspace_report"` |  |
 | id | yes | `string` |  |
 | version | yes | `number` | minimum: 1 |
 | task_id | no | `(string \| null)` |  |
@@ -1941,7 +1942,7 @@ Additional properties: true. Conditional definitions: allOf.
 | version | yes | `number` | minimum: 1 |
 | created_at | yes | `string` | format: "date-time" |
 | updated_at | yes | `string` | format: "date-time" |
-| kind | yes | `"workspace_import" \| "workspace_export" \| "fork" \| "export" \| "share" \| "installation" \| "git" \| "memory_extraction" \| "mcp_connection" \| "index_rebuild" \| "provider_test" \| "model_discovery" \| "workflow_conversion" \| "working_copy" \| "changeset" \| "approval_continuation" \| "hyper_coordination" \| "session_title" \| "session_delete"` |  |
+| kind | yes | `"workspace_import" \| "workspace_export" \| "fork" \| "export" \| "share" \| "installation" \| "git" \| "memory_extraction" \| "mcp_connection" \| "index_rebuild" \| "provider_test" \| "model_discovery" \| "workflow_conversion" \| "working_copy" \| "changeset" \| "approval_continuation" \| "hyper_coordination" \| "hyper_review" \| "session_title" \| "session_delete"` |  |
 | status | yes | `Schemas["JobStatus"]` |  |
 | run_id | no | `(Schemas["Id"] \| null)` |  |
 | attempts | yes | `number` | minimum: 0 |
@@ -4796,7 +4797,7 @@ Additional properties: false. Conditional definitions: none.
 
 ## JobResult
 
-Type: `(Schemas["ApprovalContinuationJobResult"] \| Schemas["HyperCoordinationJobResult"] \| Schemas["SessionTitleJobResult"] \| Schemas["McpConnectionJobResult"] \| Schemas["WorkspaceImportJobResult"] \| Schemas["WorkspaceExportJobResult"] \| Schemas["ForkJobResult"] \| Schemas["ExportJobResult"] \| Schemas["ShareJobResult"] \| Schemas["InstallationJobResult"] \| Schemas["GitJobResult"] \| Schemas["MemoryExtractionJobResult"] \| Schemas["IndexRebuildJobResult"] \| Schemas["ProviderTestJobResult"] \| Schemas["ModelDiscoveryJobResult"] \| Schemas["WorkflowConversionJobResult"] \| Schemas["WorkingCopyJobResult"] \| Schemas["ChangeSetJobResult"] \| Schemas["SessionDeleteJobResult"])`.
+Type: `(Schemas["ApprovalContinuationJobResult"] \| Schemas["HyperCoordinationJobResult"] \| Schemas["HyperReviewJobResult"] \| Schemas["SessionTitleJobResult"] \| Schemas["McpConnectionJobResult"] \| Schemas["WorkspaceImportJobResult"] \| Schemas["WorkspaceExportJobResult"] \| Schemas["ForkJobResult"] \| Schemas["ExportJobResult"] \| Schemas["ShareJobResult"] \| Schemas["InstallationJobResult"] \| Schemas["GitJobResult"] \| Schemas["MemoryExtractionJobResult"] \| Schemas["IndexRebuildJobResult"] \| Schemas["ProviderTestJobResult"] \| Schemas["ModelDiscoveryJobResult"] \| Schemas["WorkflowConversionJobResult"] \| Schemas["WorkingCopyJobResult"] \| Schemas["ChangeSetJobResult"] \| Schemas["SessionDeleteJobResult"])`.
 
 ## RunQuestion
 
@@ -5821,3 +5822,101 @@ Additional properties: false. Conditional definitions: none.
 | previous_provider_id | yes | `string` |  |
 | updated_session_ids | no | `Array<string>` |  |
 | copied_credential_ids | no | `Array<string>` |  |
+
+## HyperProgressSnapshot
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| captured_at | yes | `string` | format: "date-time" |
+| plan_revision | yes | `number` | minimum: 1 |
+| intent | yes | `"active" \| "paused" \| "stopped"` |  |
+| closure | yes | `"open" \| "completed"` |  |
+| review_required | yes | `boolean` |  |
+| unassigned_required | yes | `number` | minimum: 0 |
+| activities | yes | `{ [key: string]: number }` |  |
+
+## HyperReviewAdvice
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| summary | yes | `string` | minLength: 1 |
+| next_steps | yes | `Array<string>` |  |
+| source_numbers | yes | `Array<number>` | minItems: 1 |
+
+## HyperReportReference
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| kind | yes | `"progress" \| "result" \| "needs_decision" \| "delivery"` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| task_id | yes | `string` |  |
+| session_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+
+## HyperWorkspaceReport
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| kind | yes | `"progress" \| "result" \| "needs_decision" \| "delivery"` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| task_id | yes | `string` |  |
+| session_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| summary | yes | `string` |  |
+| created_at | yes | `string` | format: "date-time" |
+| review_id | no | `(string \| null)` |  |
+
+## HyperWorkspaceReportPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperWorkspaceReport"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperInquiryReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| kind | yes | `"status" \| "review"` |  |
+| snapshot | yes | `Schemas["HyperProgressSnapshot"]` |  |
+| status | yes | `"recorded" \| "queued" \| "running" \| "answered" \| "blocked" \| "superseded"` |  |
+| model_ref | no | `(string \| null)` |  |
+| reason | no | `(string \| null)` |  |
+| analysis | no | `(Schemas["HyperReviewAdvice"] \| null)` |  |
+| sources | no | `Array<Schemas["HyperReportReference"]>` |  |
+
+## HyperReviewJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | no | `"hyper_review"` | default: "hyper_review" |
+| objective_id | yes | `string` | minLength: 1 |
+| review_id | yes | `string` | minLength: 1 |
+| model_ref | no | `(string \| null)` |  |
+| reason | no | `(string \| null)` |  |
+| usage | no | `Schemas["Usage"]` |  |

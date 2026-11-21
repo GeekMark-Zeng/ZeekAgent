@@ -3,9 +3,10 @@
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, model_validator
+from pydantic import Field, PrivateAttr, model_validator
 
 from zeekagent.domain.exports import ExportFormat
+from zeekagent.domain.hyper_inquiries import HyperReportReference, HyperReviewAdvice
 from zeekagent.domain.hyper_planning import HyperPlan
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.providers import DiscoveredModel
@@ -16,6 +17,7 @@ from zeekagent.domain.workflows import WorkflowConversionResult
 JobKind = Literal[
     "approval_continuation",
     "hyper_coordination",
+    "hyper_review",
     "session_delete",
     "session_title",
     "provider_test",
@@ -75,6 +77,20 @@ class HyperCoordinationJobResult(StrictModel):
     reason: str | None = None
     source_refs: list[str] = Field(default_factory=list)
     usage: Usage = Field(default_factory=Usage)
+
+
+class HyperReviewJobResult(StrictModel):
+    kind: Literal["hyper_review"] = "hyper_review"
+    objective_id: NonemptyString
+    review_id: NonemptyString
+    model_ref: str | None = None
+    reason: str | None = None
+    usage: Usage = Field(default_factory=Usage)
+    # Only the inquiry owns the derived text and source manifest after publication.
+    _analysis: HyperReviewAdvice | None = PrivateAttr(default=None)
+    _references: list[HyperReportReference] = PrivateAttr(default_factory=list)
+    _source_signature: str | None = PrivateAttr(default=None)
+    _checked_routes: dict[str, str] = PrivateAttr(default_factory=dict)
 
 
 class SessionTitleJobResult(StrictModel):
@@ -209,6 +225,7 @@ JobResult = Annotated[
     SessionTitleJobResult
     | ApprovalContinuationJobResult
     | HyperCoordinationJobResult
+    | HyperReviewJobResult
     | SessionDeleteJobResult
     | ProviderTestJobResult
     | ModelDiscoveryJobResult

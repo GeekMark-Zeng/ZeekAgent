@@ -700,3 +700,15 @@
 }
 .hyper-outcome-owner > button:hover { color: var(--blue); }
 .hyper-outcome-owner > button small { color: var(--muted); }
+.hyper-inquiry dl { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 6px 0; }
+.hyper-inquiry dl > div { display: flex; align-items: baseline; gap: 6px; }
+.hyper-inquiry dt, .hyper-inquiry time, .hyper-instruction-list time { color: var(--muted); font-size: .88em; }
+.hyper-inquiry dd { margin: 0; font-variant-numeric: tabular-nums; }
+.hyper-inquiry .hyper-report-sources { list-style: none; padding-inline-start: 0; }
+.hyper-report-body { padding-inline-start: 10px; border-inline-start: 1px solid var(--line); overflow-wrap: anywhere; }
+.hyper-report-body p { white-space: pre-wrap; }
+.hyper-inquiry > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; }
+.hyper-inquiry > header > span { color: var(--muted); font-size: .86em; }
+.hyper-report-origin { margin: 12px 0; overflow-wrap: anywhere; }
+.hyper-report-origin h3, .hyper-report-origin p { margin: 4px 0; }
+.hyper-report-origin p { color: var(--muted); }

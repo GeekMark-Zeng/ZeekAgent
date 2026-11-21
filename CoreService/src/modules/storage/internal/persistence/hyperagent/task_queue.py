@@ -9,6 +9,7 @@ from sqlalchemy.sql import ColumnElement, Select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_handoffs import HyperHandoffReference
+from zeekagent.domain.hyper_inquiries import HyperWorkspaceReportPage
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_tasks import (
     HyperInstructionPage,
@@ -43,6 +44,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.instruction_histo
     instruction_page,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence import attempts_page
+from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import task_reports
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
@@ -234,6 +236,18 @@ def task_rows(*, details: bool = False, check_files: bool = False) -> Select[tup
 
 
 class WorkItemQueue:
+    async def reports(
+        self,
+        task_id: str,
+        limit: int,
+        cursor: str | None,
+        objective_id: str | None,
+        report_id: str | None,
+    ) -> HyperWorkspaceReportPage:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            return await task_reports(connection, task_id, limit, cursor, objective_id, report_id)
+
     def __init__(self, database: Database) -> None:
         self.database = database
 

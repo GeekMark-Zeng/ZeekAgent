@@ -11,6 +11,7 @@ import { number, record, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import "./notifications.css";
+import { OriginalReport } from "./WorkspaceReports";
 
 export type NoticeFocus =
   | { kind: "target"; id: string }
@@ -32,6 +33,7 @@ const titles: Record<string, string> = {
   blocked: "Workspace needs attention",
   stage: "Workspace results",
   final: "Delivery receipt",
+  workspace_report: "Decision requested",
 };
 const states: Record<string, string> = {
   pending: "Awaiting action",
@@ -226,6 +228,9 @@ function NoticeList({
           } else if (kind === "target") {
             open = () =>
               openObjective(goalId, { kind: "target", id: text(source.id) });
+          } else if (kind === "workspace_report") {
+            action = t("Open workspace report");
+            open = () => openStage(row);
           } else if (source.session_id) {
             open = () => openWorkspace(client, source);
           }
@@ -332,7 +337,10 @@ export function NotificationInbox({
         <h2>{t("Coordination notifications")}</h2>
       </header>
       {stage ? (
-        <StageSources stage={stage} />
+        stage.purpose === "workspace_report"
+          ? <OriginalReport key={text(stage.id)} goal={text(stage.objective_id)} goalTitle={text(stage.objective_title)}
+              source={record(stage.source)} showReview/>
+          : <StageSources stage={stage} />
       ) : (
         <>
           <div className="hyper-notice-filters">

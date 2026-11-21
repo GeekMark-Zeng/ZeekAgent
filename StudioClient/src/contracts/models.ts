@@ -445,4 +445,11 @@ export interface Schemas {
   ProviderScopeMigration: import("./models/ProviderScopeMigration").ProviderScopeMigration;
   ProviderScopePreview: import("./models/ProviderScopePreview").ProviderScopePreview;
   ProviderScopeMigrationResult: import("./models/ProviderScopeMigrationResult").ProviderScopeMigrationResult;
+  HyperProgressSnapshot: import("./models/HyperProgressSnapshot").HyperProgressSnapshot;
+  HyperReviewAdvice: import("./models/HyperReviewAdvice").HyperReviewAdvice;
+  HyperReportReference: import("./models/HyperReportReference").HyperReportReference;
+  HyperWorkspaceReport: import("./models/HyperWorkspaceReport").HyperWorkspaceReport;
+  HyperWorkspaceReportPage: import("./models/HyperWorkspaceReportPage").HyperWorkspaceReportPage;
+  HyperInquiryReceipt: import("./models/HyperInquiryReceipt").HyperInquiryReceipt;
+  HyperReviewJobResult: import("./models/HyperReviewJobResult").HyperReviewJobResult;
 }

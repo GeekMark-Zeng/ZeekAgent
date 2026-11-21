@@ -1,0 +1,212 @@
+"""Capture user-visible progress without changing plan revisions or acquiring execution capacity."""
+
+from collections.abc import Sequence
+
+from sqlalchemy import func, insert, select
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_inquiries import (
+    HyperInquiryReceipt,
+    HyperProgressSnapshot,
+    HyperReportReference,
+    InquiryKind,
+)
+from zeekagent.domain.hyper_objectives import HyperInputSubmit
+from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.modules.contracts.api.coordination import CoordinationRoute
+from zeekagent.modules.storage.internal.persistence.hyperagent.completion import current_completion
+from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import latest_input
+from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
+    review_materials,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
+    unassigned_required,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    inputs,
+    inquiries,
+    objectives,
+    work_items,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import task_rows
+from zeekagent.modules.storage.internal.persistence.job_tables import jobs
+from zeekagent.modules.storage.internal.persistence.transactions import Transaction
+
+
+async def progress_snapshot(conn: AsyncConnection, goal: str) -> HyperProgressSnapshot:
+    g = objectives.c
+    row = (
+        await conn.execute(
+            select(
+                g.input_revision,
+                g.intent,
+                g.closure,
+                g.review_required,
+                unassigned_required(goal).label("unassigned"),
+            ).where(g.id == goal)
+        )
+    ).one_or_none()
+    if row is None:
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)
+    tasks = task_rows(check_files=True).where(work_items.c.objective_id == goal).subquery()
+    states = await conn.execute(select(tasks.c.activity, func.count()).group_by(tasks.c.activity))
+    completed = row.closure == "completed" and await current_completion(conn, goal) is not None
+    return HyperProgressSnapshot(
+        captured_at=utc_now(),
+        plan_revision=row.input_revision,
+        intent=row.intent,
+        closure="completed" if completed else "open",
+        review_required=row.review_required,
+        unassigned_required=row.unassigned,
+        activities=dict(states.tuples().all()),
+    )
+
+
+async def record_inquiry(
+    tx: Transaction,
+    goal: str,
+    body: HyperInputSubmit,
+    key: str,
+    kind: InquiryKind,
+    snapshot: HyperProgressSnapshot,
+) -> tuple[str, int, int]:
+    g = objectives.c
+    current = (
+        await tx.connection.execute(
+            select(
+                g.version,
+                g.control_epoch,
+                latest_input(goal, include_inquiries=True).label("last_message"),
+            ).where(g.id == goal)
+        )
+    ).one_or_none()
+    if current is None:
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)
+    source, revision = new_id("hinput"), current.last_message + 1
+    now = utc_now().isoformat()
+    await tx.connection.execute(
+        insert(inputs).values(
+            id=source,
+            objective_id=goal,
+            client_request_id=key,
+            request_epoch=body.database_epoch,
+            accepted_version=current.version,
+            input_revision=revision,
+            issuer_kind="user",
+            issuer_ref="local_user",
+            text=body.text,
+            content_digest=content_digest(body.text),
+            control_epoch=current.control_epoch,
+            delivery_state="status_report" if kind == "status" else "report_review",
+            created_at=now,
+        )
+    )
+    await tx.connection.execute(
+        insert(inquiries).values(
+            id=source,
+            input_id=source,
+            objective_id=goal,
+            kind=kind,
+            snapshot=snapshot.model_dump(mode="json"),
+            status="recorded" if kind == "status" else "blocked",
+            reason=None if kind == "status" else "no_workspace_reports",
+        )
+    )
+    await tx.append_event(
+        EventDraft(
+            type="hyper.input.changed",
+            payload={
+                "objective_id": goal,
+                "input_id": source,
+                "input_revision": revision,
+                "version": current.version,
+            },
+        )
+    )
+    return source, revision, current.version
+
+
+async def inquiry_receipts(
+    conn: AsyncConnection, goal: str, ids: Sequence[str]
+) -> dict[str, HyperInquiryReceipt]:
+    if not ids:
+        return {}
+    rows = (
+        (
+            await conn.execute(
+                select(
+                    inquiries,
+                    jobs.c.status.label("job_status"),
+                    objectives.c.review_required,
+                    objectives.c.input_revision.label("plan_revision"),
+                )
+                .join(objectives, objectives.c.id == inquiries.c.objective_id)
+                .outerjoin(jobs, jobs.c.id == inquiries.c.job_id)
+                .where(inquiries.c.objective_id == goal, inquiries.c.id.in_(ids))
+            )
+        )
+        .mappings()
+        .all()
+    )
+    refs = {
+        item["id"]: HyperReportReference.model_validate(item)
+        for row in rows
+        if row.status == "answered"
+        and not row.review_required
+        and row.snapshot["plan_revision"] == row.plan_revision
+        for item in (row.source_manifest or [])
+    }
+    visible = {}
+    if refs:
+        try:
+            current = await review_materials(
+                conn, goal, rows[0].plan_revision, list(refs.values()), require_all=False
+            )
+        except ServiceError as error:
+            if error.details.get("reason") != "coordination_source_unavailable":
+                raise
+        else:
+            visible = {
+                ref.id: (ref, (*current.goal.sources, *fact.sources))
+                for ref, fact in current.reports
+            }
+    receipts = {}
+    for r in rows:
+        state, reason = r.status, r.reason
+        if r.kind == "review" and r.review_required:
+            state, reason = "blocked", "recovery_review_required"
+        elif state == "queued" and r.job_status == "running":
+            state = "running"
+        elif state == "queued" and r.job_status in ("failed", "cancelled", "recovery_required"):
+            state, reason = "blocked", "coordination_interrupted"
+        if state == "answered":
+            routes = [CoordinationRoute(k, v) for k, v in (r.processed_routes or {}).items()]
+            if (
+                not routes
+                or not r.source_manifest
+                or r.snapshot["plan_revision"] != r.plan_revision
+                or any(
+                    item["id"] not in visible
+                    or visible[item["id"]][0].model_dump(mode="json") != item
+                    or any(
+                        not source.policy.permits(route, "coordinate")
+                        for source in visible[item["id"]][1]
+                        for route in routes
+                    )
+                    for item in (r.source_manifest or [])
+                )
+            ):
+                state, reason = "superseded", "report_sources_changed"
+        receipts[r.id] = HyperInquiryReceipt(
+            id=r.id,
+            kind=r.kind,
+            status=state,
+            snapshot=r.snapshot,
+            reason=reason,
+            model_ref=(r.model_snapshot or {}).get("model_ref"),
+            analysis=r.analysis if state == "answered" else None,
+            sources=(r.source_manifest or []) if state == "answered" else [],
+        )
+    return receipts

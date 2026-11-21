@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 协调进度与工作区汇报
+
+协调对话可保留每次进度查询的时间、工单状态与总体验收状态。输入框可起草汇报分析问题，回复显示模型、建议和来源编号。工单详情和待决通知都能打开原汇报，交付引用可定位原会话的具体答复。[当前用法](../../../implementation/core-service/hyperagent.md#查询进度与分析工作区汇报) · [验收记录](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#查询进度与工作区汇报)
+
 ## 2026-11-21 协调通知与原记录
 
 活动栏和协调台铃铛显示未读提示。通知列表按目标和已读状态筛选，单条审批、问题、工作区选择和交付回执均可打开对应原记录。阶段汇报按需分页展示来源，历史交付直接定位原始输入修订。工作副本准备故障会显示原诊断并提供到原会话的入口。[操作说明](../../../implementation/core-service/hyperagent.md#协调通知与原记录)

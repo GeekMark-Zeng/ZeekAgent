@@ -37,6 +37,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     plan_outcomes,
     target_resolutions,
     work_items,
+    workspace_reports,
 )
 from zeekagent.modules.storage.internal.persistence.run_tables import run_questions, runs
 from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
@@ -213,7 +214,7 @@ async def resolve_sources(
                 if pending
                 else None,
             )
-    for kind in ("question", "approval", "blocked", "stage_result"):
+    for kind in ("question", "approval", "blocked", "stage_result", "workspace_report"):
         ids = identifiers.get(kind)
         if not ids:
             continue
@@ -243,6 +244,22 @@ async def resolve_sources(
                     a.request_version == n.semantic_revision,
                     ~due_reviews(utc_now()),
                 ).label("pending"),
+            )
+        elif kind == "workspace_report":
+            p = workspace_reports.c
+            query = query.join(
+                workspace_reports,
+                (p.id == n.subject_id)
+                & (p.work_item_id == work_items.c.id)
+                & (p.objective_id == g.id)
+                & (p.run_id == runs.c.id)
+                & (p.generation == runs.c.generation)
+                & (p.version == n.semantic_revision),
+            ).add_columns(
+                p.version.label("source_version"),
+                p.content_digest.label("digest"),
+                literal(None).label("label"),
+                literal(False).label("pending"),
             )
         elif kind == "blocked":
             c = working_copies.c
@@ -287,7 +304,7 @@ async def resolve_sources(
         else:
             query = stage_sources(current=False).where(n.id.in_(ids))
         for row in (await conn.execute(query)).mappings():
-            delivered = kind == "stage_result"
+            delivered = kind in {"stage_result", "workspace_report"}
             available = row.binding == "active" and "stopped" not in (
                 row.goal_intent,
                 row.item_intent,

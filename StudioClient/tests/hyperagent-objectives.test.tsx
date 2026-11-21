@@ -40,6 +40,40 @@ function setup() {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("shows captured progress and opens only the cited original workspace report", async () => {
+  const goal = {id:"review",title:"Check versions",intent:"active",input_revision:1};
+  const source = {id:"report-1", kind:"result", workspace_id:"catalog",workspace_name:"Catalog", task_id:"work",
+    run_id:"run", generation:2, session_id:"chat",version:1,digest:"v1"};
+  const snapshot = {captured_at:"2026-11-21T00:00:00Z",plan_revision:1,closure:"open",activities:{running:2}};
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperAgent") return reply({database_epoch:"local"});
+    if (op === "listHyperObjectives") return reply({items:[goal]});
+    if (op === "getHyperObjective") return reply(goal);
+    if (op === "listHyperObjectiveInputs") return reply({items:[
+      {id:"analysis",input_revision:3,text:"What do the workspace reports say?",delivery_state:"report_review",
+        inquiry:{kind:"review",status:"answered",model_ref:"vendor/model",snapshot,sources:[source],
+          analysis:{summary:"Versions differ.",next_steps:["Align the exporter."],source_numbers:[1]}}},
+      {id:"status",input_revision:2,text:"How is it going?",delivery_state:"status_report",
+        inquiry:{kind:"status",status:"recorded",snapshot}},
+    ]});
+    if (op === "listHyperTaskReports") {
+      expect(options.path.task_id).toBe("work");
+      expect(options.query).toMatchObject({report_id:"report-1",objective_id:"review"});
+      return reply({items:[{...source,summary:"The catalogue uses version seven."}]});
+    }
+    return reply({items:[]});
+  });
+  setup();
+  fireEvent.click(await screen.findByRole("button", {name:"Objective history"}));
+  fireEvent.click(await screen.findByText("Check versions"));
+  expect((await screen.findByText("How is it going?")).closest("article")?.textContent).toMatch(/Running\s*2/);
+  expect(await screen.findByText("Versions differ.")).toBeTruthy();
+  expect(screen.getByText("Align the exporter.")).toBeTruthy();
+  expect(bridge.request.mock.calls.filter(([op]) => op === "listHyperTaskReports")).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", {name:/Catalog/}));
+  expect(await screen.findByText("The catalogue uses version seven.")).toBeTruthy();
+});
+
 it("shows the real recipient and delivery state of a follow-up and opens its workspace session", async () => {
   const goal = { id: "addressed", title: "Review both ledgers", input_revision: 2, intent: "active" };
   bridge.request.mockImplementation(async (op) => {

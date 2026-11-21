@@ -2,6 +2,7 @@
 
 from typing import Literal, Protocol
 
+from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt, HyperWorkspaceReportPage
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_notifications import (
     HyperNotificationPage,
@@ -61,6 +62,14 @@ class NotificationPort(Protocol):
 
 
 class WorkItemQueuePort(Protocol):
+    async def reports(
+        self,
+        task_id: str,
+        limit: int,
+        cursor: str | None,
+        objective_id: str | None,
+        report_id: str | None,
+    ) -> HyperWorkspaceReportPage: ...
     async def control(
         self,
         task_id: str,
@@ -110,6 +119,7 @@ class TargetJournalPort(Protocol):
 
 
 class ObjectiveJournalPort(Protocol):
+    async def review(self, identity: str, review_id: str) -> HyperInquiryReceipt: ...
     async def withdraw_file(
         self, identity: str, rule_id: str, body: HyperEpochRequest, key: str, version: int
     ) -> MutationResult: ...

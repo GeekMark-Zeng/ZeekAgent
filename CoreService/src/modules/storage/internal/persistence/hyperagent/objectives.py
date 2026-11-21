@@ -8,6 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
+from zeekagent.domain.hyper_inquiries import (
+    READ_ONLY_STATES,
+    HyperInquiryReceipt,
+    HyperProgressSnapshot,
+    HyperReportReference,
+    inquiry_kind,
+)
 from zeekagent.domain.hyper_objectives import (
     HyperEpochRequest,
     HyperInputPage,
@@ -43,6 +50,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules imp
     rule_rows,
     supersede_rules,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.inquiries import (
+    inquiry_receipts,
+    progress_snapshot,
+    record_inquiry,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     PLANNING_FIELDS,
     PlanningJournal,
@@ -50,6 +62,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     input_decisions,
     latest_decision,
     planning_receipt,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs import admit_review
+from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
+    review_materials,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import record_source
@@ -183,6 +199,16 @@ class ObjectiveJournal:
             else None,
         )
 
+    async def review(self, identity: str, review_id: str) -> HyperInquiryReceipt:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            result = (await inquiry_receipts(conn, identity, [review_id])).get(review_id)
+            if not result or result.kind != "review":
+                raise ServiceError(
+                    ErrorCode.RESOURCE_NOT_FOUND, "Workspace report analysis not found.", 404
+                )
+            return result
+
     async def history(
         self, identity: str, limit: int, cursor: str | None, revision: int | None = None
     ) -> HyperInputPage:
@@ -200,7 +226,7 @@ class ObjectiveJournal:
             fields = [
                 name
                 for name in HyperInputSummary.model_fields
-                if name not in {"planning", "file_handoffs", "completions", "deliveries"}
+                if name not in {"planning", "file_handoffs", "completions", "deliveries", "inquiry"}
             ]
             statement = (
                 select(*(inputs.c[name] for name in fields), *PLANNING_FIELDS)
@@ -224,6 +250,11 @@ class ObjectiveJournal:
                 .all()
             )
             rules = await original_rules(connection, [row.id for row in rows[:limit]])
+            readbacks = await inquiry_receipts(
+                connection,
+                identity,
+                [row.id for row in rows[:limit] if row.delivery_state in READ_ONLY_STATES],
+            )
             deliveries = await delivery_rows(
                 connection,
                 identity,
@@ -240,6 +271,7 @@ class ObjectiveJournal:
                     "file_handoffs": rules.get(row.id, []),
                     "deliveries": deliveries.get(row.id, []),
                     "completions": notices.get(row.input_revision, []),
+                    "inquiry": readbacks.get(row.id),
                 }
             )
             for row in rows[:limit]
@@ -259,11 +291,36 @@ class ObjectiveJournal:
         path = ROOT if identity is None else f"{ROOT}/{identity}/inputs"
         title = " ".join(body.text.lstrip()[:120].split())
         lookup: ModelLookup | None = None
+        kind = (
+            inquiry_kind(body.text)
+            if identity and settings is None and not body.file_handoffs
+            else None
+        )
+        snapshot: HyperProgressSnapshot | None = None
+        references: list[HyperReportReference] = []
 
         async def prepare() -> None:
-            nonlocal lookup
-            assert self.planning is not None
-            lookup = await self.planning.load_models()
+            nonlocal lookup, snapshot
+            if kind and identity:
+                async with self.database.engine.connect() as connection:
+                    await connection.exec_driver_sql("BEGIN")
+                    snapshot = await progress_snapshot(connection, identity)
+                    if (
+                        kind == "review"
+                        and snapshot.intent == "active"
+                        and not snapshot.review_required
+                    ):
+                        try:
+                            selected = await review_materials(
+                                connection, identity, snapshot.plan_revision, resolve_routes=False
+                            )
+                        except ServiceError as error:
+                            if error.details.get("reason") != "coordination_source_unavailable":
+                                raise
+                        else:
+                            references.extend(ref for ref, _ in selected.reports)
+            if self.planning and (kind is None or kind == "review" and references):
+                lookup = await self.planning.load_models()
 
         async def accept(tx: Transaction) -> MutationResult:
             connection = tx.connection
@@ -315,6 +372,21 @@ class ObjectiveJournal:
                     existing["accepted_version"],
                 )
 
+            if kind and identity and snapshot:
+                source, revision, version = await record_inquiry(
+                    tx, identity, body, key, kind, snapshot
+                )
+                if kind == "review":
+                    await admit_review(
+                        tx,
+                        self.database,
+                        identity,
+                        snapshot,
+                        lookup,
+                        input_id=source,
+                        references=references,
+                    )
+                return receipt(identity, source, revision, version)
             now = utc_now().isoformat()
             objective_id = identity or new_id("objective")
             revision = version = control_epoch = 1
@@ -356,7 +428,9 @@ class ObjectiveJournal:
                     else ("paused" if row["intent"] == "paused" else None)
                 )
                 plan_revision = row["input_revision"]
-                latest = await connection.scalar(select(latest_input(objective_id)))
+                latest = await connection.scalar(
+                    select(latest_input(objective_id, include_inquiries=True))
+                )
                 revision = max(latest or 0, plan_revision) + 1
                 if self.planning and lookup and settings is None and not body.file_handoffs:
                     routed = await addressed_recipients(connection, row, body.text)
@@ -494,7 +568,7 @@ class ObjectiveJournal:
             },
             accept,
             expected_database_epoch=body.database_epoch,
-            prepare=prepare if self.planning else None,
+            prepare=prepare if self.planning or kind else None,
         )
 
     async def withdraw_file(

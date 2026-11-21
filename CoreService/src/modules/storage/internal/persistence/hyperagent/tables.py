@@ -532,6 +532,58 @@ setting_changes = Table(
     Column("created_at", String, nullable=False),
     UniqueConstraint("work_item_id", "settings_revision"),
 )
+inquiries = Table(
+    "zeek_hyper_inquiries",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("input_id", String, unique=True),
+    Column("objective_id", String, ForeignKey(objectives.c.id), nullable=False),
+    Column("kind", String, nullable=False),
+    Column("snapshot", JSON, nullable=False),
+    Column("status", String, nullable=False),
+    Column("reason", String),
+    Column("job_id", String, ForeignKey("zeek_jobs.id")),
+    Column("model_snapshot", JSON(none_as_null=True)),
+    Column("source_manifest", JSON(none_as_null=True)),
+    Column("processed_routes", JSON(none_as_null=True)),
+    Column("analysis", JSON(none_as_null=True)),
+    ForeignKeyConstraint(["objective_id", "input_id"], [inputs.c.objective_id, inputs.c.id]),
+)
+workspace_reports = Table(
+    "zeek_hyper_workspace_reports",
+    metadata,
+    *resource_columns(),
+    Column("objective_id", String, nullable=False),
+    Column("work_item_id", String, nullable=False),
+    Column("run_id", String, ForeignKey("zeek_runs.id"), nullable=False),
+    Column("generation", Integer, nullable=False),
+    Column("invocation_id", String, nullable=False),
+    Column("logical_key", String, nullable=False),
+    Column("kind", String, nullable=False),
+    Column("summary", Text, nullable=False),
+    Column("content_digest", String, nullable=False),
+    Column("allowed_model_routes", JSON, nullable=False),
+    Column("review_id", String, ForeignKey(inquiries.c.id)),
+    ForeignKeyConstraint(
+        ["objective_id", "work_item_id"], [work_items.c.objective_id, work_items.c.id]
+    ),
+    UniqueConstraint("run_id", "generation", "invocation_id", "logical_key"),
+)
+Index(
+    "ix_hyper_reports_by_task",
+    workspace_reports.c.work_item_id,
+    workspace_reports.c.created_at,
+    workspace_reports.c.id,
+)
+Index(
+    "ix_hyper_reports_by_goal",
+    workspace_reports.c.objective_id,
+    workspace_reports.c.created_at,
+    workspace_reports.c.id,
+)
+Index("ix_hyper_report_review", workspace_reports.c.review_id)
+Index("ix_hyper_inquiry_jobs", inquiries.c.objective_id, inquiries.c.status, inquiries.c.job_id)
+REPORT_TABLES = (inquiries, workspace_reports)
 COORDINATION_TABLES = (
     *INITIAL_COORDINATION_TABLES,
     target_resolutions,
@@ -539,4 +591,5 @@ COORDINATION_TABLES = (
     *HANDOFF_TABLES,
     source_spans,
     setting_changes,
+    *REPORT_TABLES,
 )

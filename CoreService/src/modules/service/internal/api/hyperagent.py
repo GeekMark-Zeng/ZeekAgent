@@ -10,6 +10,7 @@ from zeekagent.domain.hyper_execution_settings import (
     HyperTaskSettingsReceipt,
 )
 from zeekagent.domain.hyper_handoffs import HyperFileHandoffState
+from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt, HyperWorkspaceReportPage
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_notifications import (
     HyperNotificationPage,
@@ -107,6 +108,33 @@ async def mark_notification_read(
     notification_id: str, coordinator: Coordinator, body: HyperNotificationRead, key: IdempotencyKey
 ) -> JSONResponse:
     return mutation_response(await coordinator.notifications.read(notification_id, body, key))
+
+
+@router.get(
+    "/tasks/{task_id}/reports",
+    operation_id="listHyperTaskReports",
+    summary="Browse reports published by the bound workspace invocation",
+)
+async def list_task_reports(
+    task_id: str,
+    coordinator: Coordinator,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+    objective_id: str | None = None,
+    report_id: str | None = None,
+) -> HyperWorkspaceReportPage:
+    return await coordinator.tasks.reports(task_id, limit, cursor, objective_id, report_id)
+
+
+@router.get(
+    "/objectives/{objective_id}/reviews/{review_id}",
+    operation_id="getHyperReportReview",
+    summary="Read a coordination analysis and its current workspace references",
+)
+async def get_report_review(
+    objective_id: str, review_id: str, coordinator: Coordinator
+) -> HyperInquiryReceipt:
+    return await coordinator.objectives.review(objective_id, review_id)
 
 
 @router.get("/tasks", operation_id="listHyperTasks", summary="Browse coordination work items")

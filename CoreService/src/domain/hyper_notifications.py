@@ -8,12 +8,16 @@ from pydantic import Field
 from zeekagent.domain.hyper_objectives import HyperEpochRequest
 from zeekagent.domain.models import PositiveInt, StrictModel
 
-NoticePurpose = Literal["approval", "question", "workspace_choice", "blocked", "stage", "final"]
+NoticePurpose = Literal[
+    "approval", "question", "workspace_choice", "blocked", "stage", "final", "workspace_report"
+]
 NoticeState = Literal["pending", "resolved", "recorded", "unavailable", "review_required"]
 
 
 class HyperNotificationSource(StrictModel):
-    kind: Literal["approval", "question", "message", "run", "target", "working_copy"]
+    kind: Literal[
+        "approval", "question", "message", "run", "target", "working_copy", "workspace_report"
+    ]
     id: str
     version: PositiveInt
     task_id: str | None = None

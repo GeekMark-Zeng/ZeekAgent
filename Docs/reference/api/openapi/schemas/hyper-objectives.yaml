@@ -167,6 +167,10 @@ HyperInputDelivery:
   title: HyperInputDelivery
 HyperInputSummary:
   properties:
+    inquiry:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperInquiryReceipt
+      - type: 'null'
     id:
       type: string
       title: Id

@@ -57,6 +57,7 @@ def definitions() -> dict[str, AgentDefinition]:
         "run_browser",
         "submit_verification",
         "report_agent_blocked",
+        "report_to_coordinator",
         *COORDINATION_TOOLS,
     ]
     return {

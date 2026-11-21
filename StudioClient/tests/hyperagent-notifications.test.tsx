@@ -33,6 +33,25 @@ function setup(language = "en") {
   return context;
 }
 const ok = (data: unknown) => ({ status: 200, headers: {}, data });
+
+it("identifies the requesting workspace when a decision notification opens its original report", async () => {
+  const source = {kind:"workspace_report",id:"report",version:1,task_id:"work",workspace_id:"west",
+    workspace_name:"West ledger",session_id:"chat",run_id:"run",generation:2,digest:"digest"};
+  const notice = {...entry("decision"),purpose:"workspace_report",state:"recorded",source};
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return ok({database_epoch:"local"});
+    if (op === "listHyperNotifications") return ok({items:[notice],unread_count:1});
+    if (op === "markHyperNotificationRead") return ok({notification_id:"decision",read_revision:3});
+    if (op === "listHyperTaskReports") return ok({items:[{...source,summary:"Confirm the export version."}]});
+    return ok({items:[]});
+  });
+  setup();
+  fireEvent.click(await screen.findByRole("button",{name:"Coordination notifications"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Open workspace report"}));
+  expect(await screen.findByText("Confirm the export version.")).toBeTruthy();
+  expect(screen.getByRole("heading",{name:"West ledger"})).toBeTruthy();
+  expect(screen.getByText("Check both ledgers")).toBeTruthy();
+});
 const entry = (id: string) => ({
   id,
   objective_id: "goal",

@@ -321,6 +321,7 @@ JobResult:
   oneOf:
   - $ref: ../openapi.yaml#/components/schemas/ApprovalContinuationJobResult
   - $ref: ../openapi.yaml#/components/schemas/HyperCoordinationJobResult
+  - $ref: ../openapi.yaml#/components/schemas/HyperReviewJobResult
   - $ref: ../openapi.yaml#/components/schemas/SessionTitleJobResult
   - $ref: ../openapi.yaml#/components/schemas/McpConnectionJobResult
   - $ref: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
@@ -343,6 +344,7 @@ JobResult:
     mapping:
       approval_continuation: ../openapi.yaml#/components/schemas/ApprovalContinuationJobResult
       hyper_coordination: ../openapi.yaml#/components/schemas/HyperCoordinationJobResult
+      hyper_review: ../openapi.yaml#/components/schemas/HyperReviewJobResult
       session_title: ../openapi.yaml#/components/schemas/SessionTitleJobResult
       workspace_import: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
       workspace_export: ../openapi.yaml#/components/schemas/WorkspaceExportJobResult

@@ -30,7 +30,10 @@ from zeekagent.modules.storage.internal.persistence.execution_tables import (
     invocations,
     message_streams,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.job_events import planning_progress
+from zeekagent.modules.storage.internal.persistence.hyperagent.job_events import (
+    planning_progress,
+    review_progress,
+)
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
@@ -76,6 +79,8 @@ async def job_event(transaction: Transaction, job: Job) -> None:
         "recovery_required",
     }:
         await planning_progress(transaction, job)
+    if job.kind == "hyper_review" and job.status != "queued":
+        await review_progress(transaction, job)
     await sync_installation_job(transaction, job)
     from zeekagent.modules.storage.internal.persistence.git_jobs import sync_git_job
 
@@ -146,7 +151,11 @@ async def job_event(transaction: Transaction, job: Job) -> None:
             subject="approval_continuation",
             source_id=job.id,
         )
-    if job.status in {"queued", "cancelling"}:
+    if (
+        job.status in {"queued", "cancelling"}
+        or job.kind in {"hyper_coordination", "hyper_review"}
+        and job.status in {"succeeded", "failed", "cancelled", "recovery_required"}
+    ):
         transaction.may_unblock_jobs = True
     if job.kind == "approval_continuation" and job.status in {"succeeded", "cancelled"}:
         from sqlalchemy import delete
@@ -373,6 +382,21 @@ class JobService:
         created_before: datetime | None = None,
     ) -> JobLease | None:
         queued = select(jobs).where(jobs.c.status == "queued", jobs.c.kind.in_(supported))
+        coordination = ("hyper_coordination", "hyper_review")
+        if supported.intersection(coordination):
+            other = jobs.alias("active_coordinator").c
+            same_goal = (
+                select(other.id)
+                .where(
+                    other.kind.in_(coordination),
+                    other.status.in_(("running", "cancelling")),
+                    other.payload_json["objective_id"].as_string()
+                    == jobs.c.payload_json["objective_id"].as_string(),
+                )
+                .correlate(jobs)
+                .exists()
+            )
+            queued = queued.where(jobs.c.kind.not_in(coordination) | ~same_goal)
         if created_before is not None:
             queued = queued.where(jobs.c.created_at <= created_before.isoformat())
         if "session_title" in supported:
@@ -461,8 +485,12 @@ class JobService:
                     "This worker no longer owns the job attempt.",
                     409,
                 )
-            if current.status == status and current.result == result:
-                return current
+            if current.status == status:
+                # Compare the durable result. Publication may have used transient source material.
+                stored = current.result.model_dump(mode="json") if current.result else None
+                replayed = result.model_dump(mode="json") if result else None
+                if replayed == stored:
+                    return current
             if current.status not in {"running", "cancelling"}:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "The job is no longer running.", 409

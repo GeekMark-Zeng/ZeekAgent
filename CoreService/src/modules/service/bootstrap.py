@@ -44,7 +44,7 @@ from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.execution.api.mcp_connections import McpConnectionService
 from zeekagent.modules.execution.api.mcp_servers import McpServerService
 from zeekagent.modules.execution.api.model_discovery import ModelDiscovery
-from zeekagent.modules.execution.api.model_selection import ModelResolver
+from zeekagent.modules.execution.api.model_selection import ModelResolver, UserCoordinatorModels
 from zeekagent.modules.execution.api.operations import OperationService
 from zeekagent.modules.execution.api.plugins import PluginService
 from zeekagent.modules.execution.api.policy import ModelTargetPolicy
@@ -124,7 +124,6 @@ from zeekagent.modules.service.internal.application.fork_previews import ForkPre
 from zeekagent.modules.service.internal.application.forks import ForkService
 from zeekagent.modules.service.internal.application.hyper_planning import (
     CoordinatorWorker,
-    UserCoordinatorModels,
 )
 from zeekagent.modules.service.internal.application.index_rebuild import IndexRebuildService
 from zeekagent.modules.service.internal.application.installation_plans import (
@@ -156,6 +155,7 @@ from zeekagent.modules.storage.api.hyperagent import (
     WorkItemQueue,
     WorkspaceDirectory,
     publish_notifications,
+    publish_review,
 )
 from zeekagent.modules.storage.api.jobs import JobService
 from zeekagent.modules.storage.api.semantic_index import SemanticIndexBackend
@@ -488,6 +488,11 @@ def create_app(
                             coordinator_worker.execute,
                             settings.limits.tool_timeout_seconds,
                             planning.publish,
+                        ),
+                        "hyper_review": JobHandler(
+                            coordinator_worker.review,
+                            settings.limits.tool_timeout_seconds,
+                            publish_review,
                         ),
                         "session_title": JobHandler(titles.execute, 60, titles.publish),
                         "session_delete": JobHandler(

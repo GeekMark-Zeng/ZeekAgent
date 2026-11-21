@@ -31,6 +31,15 @@ export interface QueryState {
   loaded: boolean;
 }
 const empty: QueryState = { loading: false, loaded: false };
+
+function showsReportFrom(operation: OperationId, state: QueryState | undefined, taskId: string) {
+  if (operation !== "getHyperReportReview" && operation !== "listHyperObjectiveInputs") return true;
+  if (state?.loading) return true;
+  const data = record(state?.data);
+  const reviews = operation === "getHyperReportReview" ? [data] : records(data.items).map(row => record(row.inquiry));
+  return reviews.some(review => records(review.sources).some(source => source.task_id === taskId));
+}
+
 export class CoreApi {
   readonly jobs = new JobRegistry();
   readonly sessionActivity = new SessionActivityRegistry();
@@ -140,8 +149,10 @@ export class CoreApi {
     return () => {
       if (epoch !== this.epoch) return;
       const query = this.queries.get(key);
-      if (!query || query.count <= 1) this.queries.delete(key);
-      else query.count--;
+      if (!query || query.count <= 1) {
+        this.queries.delete(key);
+        if (operation === "listHyperTaskReports" || operation === "getHyperReportReview") this.evict(operation, options);
+      } else query.count--;
     };
   }
   private publish(key: string, state: QueryState) {
@@ -270,7 +281,7 @@ export class CoreApi {
     });
   }
   refresh(operation?: OperationId, scope?: RefreshScope) {
-    for (const query of this.queries.values())
+    for (const [key, query] of this.queries)
       if (
         (operation ||
           ![
@@ -281,6 +292,7 @@ export class CoreApi {
             "getRunChangeDiff",
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
+        (!scope?.task_id || showsReportFrom(query.operation, this.cache.get(key), scope.task_id)) &&
         (!scope ||
           (["run_id", "session_id", "objective_id", "task_id"] as const).every((key) => {
             const queried =

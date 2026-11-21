@@ -6,6 +6,7 @@ import { useQuery } from "../../state/queries";
 import { record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { CoordinatorModel } from "./CoordinatorModel";
+import { InquiryResponse } from "./WorkspaceReports";
 import { DeliveryReceipt } from "./DeliveryReceipt";
 import {
   completeFiles,
@@ -160,6 +161,7 @@ export function InputHistory({
               <span>{deliveryLabel(text(row.delivery_state))}</span>
             </header>
             <p data-no-i18n>{text(row.text)}</p>
+            {!!row.inquiry && <InquiryResponse goal={id} inquiry={record(row.inquiry)} />}
             {records(row.deliveries).length > 0 && (
               <ul className="hyper-input-deliveries">
                 {records(row.deliveries).map((delivery) => (
@@ -199,6 +201,8 @@ export function InputHistory({
 }
 
 function deliveryLabel(state: string) {
+  if (state === "status_report") return "Progress inquiry";
+  if (state === "report_review") return "Report inquiry";
   if (state === "addressed") return "Addressed request";
   if (state === "pending") return "Awaiting coordination";
   if (state === "held") return "On hold";
@@ -669,6 +673,13 @@ export function ObjectiveConversation({
               <Glyph name="tower" size={15} />
               HyperAgent
             </span>
+            {!reply && id && !draft.text && !draft.files?.length && (
+              <IconButton type="button" icon="activity" label="Analyze workspace reports" disabled={sending || !canSend}
+                onClick={() => {
+                  update({text:`/review ${t("Analyze the workspace reports")}`, key:""}, true);
+                  textarea.current?.focus();
+                }} />
+            )}
             {!reply && (
               <IconButton
                 type="button"

@@ -1,0 +1,306 @@
+"""Admit report analyses independently from plans and publish only against still-valid sources."""
+
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import insert, select, update
+from sqlalchemy.engine import RowMapping
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_inquiries import HyperProgressSnapshot, HyperReportReference
+from zeekagent.domain.jobs import HyperReviewJobResult, JobResult
+from zeekagent.domain.serialization import new_id
+from zeekagent.modules.contracts.api.coordination import CoordinationRoute
+from zeekagent.modules.contracts.api.coordinator_models import FrozenCoordinationModel, ModelLookup
+from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
+from zeekagent.modules.storage.internal.persistence.hyperagent.planning import frozen_model
+from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
+    ReviewMaterials,
+    review_materials,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    inputs,
+    inquiries,
+    objectives,
+    workspace_reports,
+)
+from zeekagent.modules.storage.internal.persistence.job_tables import jobs
+from zeekagent.modules.storage.internal.persistence.transactions import (
+    Database,
+    Transaction,
+    database_epoch,
+)
+
+
+def stale() -> ServiceError:
+    return ServiceError(
+        ErrorCode.DEPENDENCY_CONFLICT,
+        "This report analysis was superseded.",
+        409,
+        details={"reason": "report_sources_changed"},
+    )
+
+
+async def admit_review(
+    tx: Transaction,
+    database: Database,
+    goal: str,
+    snapshot: HyperProgressSnapshot,
+    lookup: ModelLookup | None,
+    *,
+    input_id: str | None = None,
+    report_id: str | None = None,
+    references: list[HyperReportReference] | None = None,
+) -> str:
+    conn, q, g = tx.connection, inquiries.c, objectives.c
+    parent = (
+        await conn.execute(
+            select(
+                g.input_revision, g.control_epoch, g.context_epoch, g.intent, g.review_required
+            ).where(g.id == goal)
+        )
+    ).one()
+    model: FrozenCoordinationModel | None = None
+    reason = None
+    if (
+        parent.review_required
+        or parent.intent != "active"
+        or snapshot.plan_revision != parent.input_revision
+    ):
+        reason = "objective_not_active"
+    elif references == []:
+        reason = "no_workspace_reports"
+    elif lookup:
+        try:
+            settings, revision = await selection(conn)
+            model = frozen_model(settings, revision, lookup)
+        except ServiceError as error:
+            reason = str(error.details.get("reason") or error.code.value)
+    else:
+        reason = "coordinator_unavailable"
+    epoch = await database_epoch(conn)
+    if report_id and model:
+        # Only an unstarted round with the same route and controls may collect more reports.
+        queued = await conn.scalar(
+            select(q.id)
+            .join(jobs, jobs.c.id == q.job_id)
+            .where(
+                q.objective_id == goal,
+                q.input_id.is_(None),
+                q.status == "queued",
+                jobs.c.status == "queued",
+                jobs.c.attempts == 0,
+                q.model_snapshot["binding_digest"].as_string() == model.binding_digest,
+                q.model_snapshot["provider_id"].as_string() == model.provider_id,
+                q.model_snapshot["config_revision"].as_integer() == model.config_revision,
+                jobs.c.payload_json["input_revision"].as_integer() == parent.input_revision,
+                jobs.c.payload_json["control_epoch"].as_integer() == parent.control_epoch,
+                jobs.c.payload_json["context_epoch"].as_integer() == parent.context_epoch,
+                jobs.c.payload_json["database_epoch"].as_string() == epoch,
+            )
+            .limit(1)
+        )
+        if queued:
+            await conn.execute(
+                update(workspace_reports)
+                .where(workspace_reports.c.id == report_id)
+                .values(review_id=queued)
+            )
+            return str(queued)
+    identity = input_id or new_id("hreview")
+    job_id = None
+    if model:
+        accepted = await JobService(database).enqueue_in_transaction(
+            tx,
+            "hyper_review",
+            {
+                "review_id": identity,
+                "objective_id": goal,
+                "input_revision": parent.input_revision,
+                "control_epoch": parent.control_epoch,
+                "context_epoch": parent.context_epoch,
+                "database_epoch": epoch,
+            },
+            recovery_policy="restart",
+        )
+        job_id = accepted.body["job_id"]
+    values: dict[str, Any] = {
+        "status": "queued" if model else "blocked",
+        "reason": reason,
+        "job_id": job_id,
+        "model_snapshot": model.model_dump(mode="json") if model else None,
+        "source_manifest": [r.model_dump(mode="json") for r in references] if references else None,
+    }
+    if input_id:
+        await conn.execute(update(inquiries).where(q.id == identity).values(**values))
+    else:
+        await conn.execute(
+            insert(inquiries).values(
+                id=identity,
+                objective_id=goal,
+                kind="review",
+                snapshot=snapshot.model_dump(mode="json"),
+                **values,
+            )
+        )
+        await conn.execute(
+            update(workspace_reports)
+            .where(workspace_reports.c.id == report_id)
+            .values(review_id=identity)
+        )
+    return identity
+
+
+async def active_review(conn: AsyncConnection, lease: JobLease) -> RowMapping:
+    p, q, g = lease.payload, inquiries.c, objectives.c
+    row = (
+        (
+            await conn.execute(
+                select(inquiries, inputs.c.text)
+                .select_from(
+                    inquiries.join(objectives, g.id == q.objective_id)
+                    .join(jobs, jobs.c.id == q.job_id)
+                    .outerjoin(inputs, inputs.c.id == q.input_id)
+                )
+                .where(
+                    q.id == p["review_id"],
+                    q.objective_id == p["objective_id"],
+                    q.status == "queued",
+                    q.job_id == lease.job.id,
+                    jobs.c.worker_token == lease.token,
+                    jobs.c.status == "running",
+                    g.input_revision == p["input_revision"],
+                    g.control_epoch == p["control_epoch"],
+                    g.context_epoch == p["context_epoch"],
+                    g.intent == "active",
+                    ~g.review_required,
+                )
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if row is None or await database_epoch(conn) != p["database_epoch"]:
+        raise stale()
+    return row
+
+
+def permit_materials(data: ReviewMaterials, route: CoordinationRoute) -> None:
+    for fact in (data.goal, *(fact for _, fact in data.reports)):
+        if any(not source.policy.permits(route, "coordinate") for source in fact.sources):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "A report does not allow this model route.",
+                403,
+                details={"reason": "required_source_route_denied"},
+            )
+
+
+async def recheck(
+    conn: AsyncConnection,
+    lease: JobLease,
+    refs: list[HyperReportReference],
+    signature: str,
+    route: CoordinationRoute,
+) -> None:
+    current = await active_review(conn, lease)
+    data = await review_materials(
+        conn, current.objective_id, int(str(lease.payload["input_revision"])), refs
+    )
+    if data.signature != signature:
+        raise stale()
+    permit_materials(data, route)
+
+
+@dataclass
+class ReviewRequest:
+    model: FrozenCoordinationModel
+    question: str | None
+    materials: ReviewMaterials
+    required_sources: set[str]
+
+
+class ReviewJournal:
+    def __init__(self, database: Database):
+        self.database = database
+
+    async def load(self, lease: JobLease) -> ReviewRequest:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            row = await active_review(conn, lease)
+            refs = (
+                [HyperReportReference.model_validate(r) for r in row.source_manifest]
+                if row.source_manifest
+                else None
+            )
+            data = await review_materials(
+                conn, row.objective_id, int(str(lease.payload["input_revision"])), refs, row.id
+            )
+            required = set(
+                await conn.scalars(
+                    select(workspace_reports.c.id).where(workspace_reports.c.review_id == row.id)
+                )
+            )
+            if not required.issubset(ref.id for ref, _ in data.reports):
+                raise stale()
+            return ReviewRequest(
+                FrozenCoordinationModel.model_validate(row.model_snapshot), row.text, data, required
+            )
+
+    async def authorize(
+        self,
+        lease: JobLease,
+        refs: list[HyperReportReference],
+        signature: str,
+        route: CoordinationRoute,
+    ) -> None:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            await recheck(conn, lease, refs, signature, route)
+
+
+async def publish_review(tx: Transaction, lease: JobLease, result: JobResult) -> None:
+    assert isinstance(result, HyperReviewJobResult)
+    q, conn = inquiries.c, tx.connection
+    state = (
+        "answered"
+        if result._analysis
+        else ("superseded" if result.reason == "report_sources_changed" else "blocked")
+    )
+    try:
+        current = await active_review(conn, lease)
+        if result._analysis:
+            if not result._source_signature or not result._references or not result._checked_routes:
+                raise stale()
+            model = FrozenCoordinationModel.model_validate(current.model_snapshot)
+            data = await review_materials(
+                conn,
+                current.objective_id,
+                int(str(lease.payload["input_revision"])),
+                result._references,
+            )
+            if data.signature != result._source_signature:
+                raise stale()
+            for provider, endpoint in result._checked_routes.items():
+                if model.routes.get(provider) != endpoint:
+                    raise stale()
+                permit_materials(data, CoordinationRoute(provider, endpoint))
+    except ServiceError as error:
+        result.reason = str(error.details.get("reason") or error.code.value)
+        result._analysis = None
+        state = "superseded" if result.reason == "report_sources_changed" else "blocked"
+    await conn.execute(
+        update(inquiries)
+        .where(q.id == result.review_id, q.job_id == lease.job.id, q.status == "queued")
+        .values(
+            status=state,
+            reason=result.reason,
+            analysis=result._analysis.model_dump(mode="json") if result._analysis else None,
+            source_manifest=[r.model_dump(mode="json") for r in result._references]
+            if result._analysis
+            else None,
+            processed_routes=result._checked_routes if result._analysis else None,
+        )
+    )

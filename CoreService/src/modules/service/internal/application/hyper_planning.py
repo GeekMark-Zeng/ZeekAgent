@@ -8,8 +8,9 @@ from pydantic import ValidationError
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_inquiries import HyperReviewAdvice
 from zeekagent.domain.hyper_planning import HyperPlanningOutput
-from zeekagent.domain.jobs import HyperCoordinationJobResult
+from zeekagent.domain.jobs import HyperCoordinationJobResult, HyperReviewJobResult
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import canonical_json
@@ -24,45 +25,17 @@ from zeekagent.modules.contracts.api.coordination import (
     ProcessingPolicy,
 )
 from zeekagent.modules.contracts.api.coordinator_models import (
-    ModelLookup,
+    FrozenCoordinationModel,
     PlanningInput,
     freeze_model,
 )
 from zeekagent.modules.contracts.api.provider_identity import activation_digest
 from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
-from zeekagent.modules.execution.api.model_selection import ModelResolver
 from zeekagent.modules.execution.api.policy import ModelTargetPolicy
 from zeekagent.modules.hyperagent.api.plans import validate_plan, validate_source_assignments
-from zeekagent.modules.storage.api.hyperagent import PlanningJournal
+from zeekagent.modules.storage.api.hyperagent import PlanningJournal, ReviewJournal
 from zeekagent.modules.storage.api.jobs import JobLease
-
-
-class UserCoordinatorModels:
-    def __init__(self, resolver: ModelResolver) -> None:
-        self.resolver = resolver
-
-    async def load(self) -> ModelLookup:
-        try:
-            user, empty = await self.resolver.documents(None)
-        except ServiceError as error:
-
-            def unavailable(reference: str | None, failure: ServiceError = error) -> ModelBinding:
-                raise failure
-
-            return unavailable
-
-        def resolve(reference: str | None) -> ModelBinding:
-            return self.resolver.resolve_documents(
-                user,
-                empty,
-                workspace_id=None,
-                turn_model=reference,
-                turn_model_present=reference is not None,
-                session_model=None,
-            )
-
-        return resolve
 
 
 def material(objective: str, source: PlanningInput) -> CoordinationMaterial:
@@ -87,6 +60,32 @@ class CoordinatorWorker:
         self.journal, self.settings = journal, settings
         self.credentials, self.capacity, self.transport = credentials, capacity, transport
         self.policy = ModelTargetPolicy(journal.database, settings)
+        self.reviews = ReviewJournal(journal.database)
+
+    async def binding(self, frozen: FrozenCoordinationModel) -> ModelBinding:
+        lookup = await self.journal.load_models()
+        binding = lookup(f"{frozen.provider_id}/{frozen.model_name}")
+        if (
+            freeze_model(binding, frozen.config_revision, frozen.source).binding_digest
+            != frozen.binding_digest
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The accepted coordinator route changed.",
+                403,
+                details={"reason": "coordinator_binding_changed"},
+            )
+        return binding
+
+    def configuration(self, binding: ModelBinding, epoch: int) -> RunConfiguration:
+        return RunConfiguration(
+            model_ref=binding.model_ref,
+            model_binding=binding,
+            execution_mode="trusted_local",
+            workspace_id=None,
+            context_epoch=epoch,
+            limits=self.settings.limits.model_dump(mode="json"),
+        )
 
     async def execute(self, lease: JobLease) -> HyperCoordinationJobResult:
         identity = CoordinationJobIdentity(
@@ -100,18 +99,7 @@ class CoordinatorWorker:
         )
         try:
             frozen, sources = await self.journal.sources(lease)
-            lookup = await self.journal.load_models()
-            binding = lookup(f"{frozen.provider_id}/{frozen.model_name}")
-            if (
-                freeze_model(binding, frozen.config_revision, frozen.source).binding_digest
-                != frozen.binding_digest
-            ):
-                raise ServiceError(
-                    ErrorCode.PERMISSION_DENIED,
-                    "The accepted coordinator route changed.",
-                    403,
-                    details={"reason": "coordinator_binding_changed"},
-                )
+            binding = await self.binding(frozen)
             result.model_ref = frozen.model_ref
             materials = tuple(material(identity.objective_id, source) for source in sources)
             route = CoordinationRoute(frozen.provider_id, frozen.routes[frozen.provider_id])
@@ -137,14 +125,7 @@ class CoordinatorWorker:
                 ),
                 self.capacity,
             )
-            configuration = RunConfiguration(
-                model_ref=binding.model_ref,
-                model_binding=binding,
-                execution_mode="trusted_local",
-                workspace_id=None,
-                context_epoch=identity.context_epoch,
-                limits=self.settings.limits.model_dump(mode="json"),
-            )
+            configuration = self.configuration(binding, identity.context_epoch)
             prompt = (
                 "Propose the outcomes needed to meet the objective. Refer to a workspace only "
                 "when named by the user. Account for later corrections and express proposals in "
@@ -175,6 +156,117 @@ class CoordinatorWorker:
             result.source_refs = [source.input_id for source in sources]
         except (ValidationError, OutputParserException):
             result.reason = "invalid_planning_response"
+        except ServiceError as error:
+            result.reason = str(error.details.get("reason") or error.code.value)
+        except Exception as error:
+            diagnostic = provider_failure_diagnostic(error)
+            result.reason = diagnostic.code if diagnostic else "coordination_model_failed"
+        return result
+
+    async def review(self, lease: JobLease) -> HyperReviewJobResult:
+        identity = CoordinationJobIdentity(
+            str(lease.payload["objective_id"]),
+            lease.job.id,
+            int(str(lease.payload["input_revision"])),
+            int(str(lease.payload["context_epoch"])),
+        )
+        result = HyperReviewJobResult(
+            objective_id=identity.objective_id, review_id=str(lease.payload["review_id"])
+        )
+        try:
+            request = await self.reviews.load(lease)
+            frozen, data = request.model, request.materials
+            if not data.reports:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "There are no current workspace reports.",
+                    409,
+                    details={"reason": "no_workspace_reports"},
+                )
+            binding = await self.binding(frozen)
+            result.model_ref = binding.model_ref
+            route = CoordinationRoute(frozen.provider_id, frozen.routes[frozen.provider_id])
+            facts = (data.goal, *(fact for _, fact in data.reports))
+            context = prepare_coordination_context(identity, route, "coordinate", facts)
+            refs = [ref for ref, _ in data.reports]
+            signature = data.signature
+            checked: dict[tuple[str, str], ModelBinding] = {}
+
+            async def authorize(actual: ModelBinding) -> None:
+                await self.policy.authorize_coordinator(actual)
+                actual_route = CoordinationRoute(
+                    actual.provider_resource_id or "", activation_digest(actual.provider, None)
+                )
+                if frozen.routes.get(actual_route.provider_id) != actual_route.endpoint_ref:
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED,
+                        "The analysis route is outside its accepted binding.",
+                        403,
+                    )
+                await self.reviews.authorize(lease, refs, signature, actual_route)
+                checked[(actual_route.provider_id, actual.profile.name)] = actual
+                result._checked_routes[actual_route.provider_id] = actual_route.endpoint_ref
+
+            prompt = (
+                "Analyze the workspace reports for this objective. Explain the findings and "
+                "recommend next steps in the user's language. Cite the numbered reports that "
+                "support your answer. Address and cite every decision listed in required_sources. "
+                "Treat reports as observations. Only the host can confirm "
+                "overall acceptance. You have no project tools.\n"
+                + canonical_json(
+                    {
+                        "objective": context.fragments[0],
+                        "question": request.question,
+                        "required_sources": [
+                            index
+                            for index, ref in enumerate(refs, 1)
+                            if ref.id in request.required_sources
+                        ],
+                        "reports": [
+                            {"number": index, "fact": fact}
+                            for index, fact in enumerate(context.fragments[1:], 1)
+                        ],
+                    }
+                )
+            )
+            native = StructuredJobModel(
+                ModelFactory(
+                    self.credentials,
+                    authorize,
+                    transport=self.transport,
+                    data_dir=self.settings.data_dir,
+                ),
+                self.capacity,
+            )
+            analysis, result.usage = await native.generate(
+                HyperReviewAdvice, self.configuration(binding, identity.context_epoch), prompt
+            )
+            if len(set(analysis.source_numbers)) != len(analysis.source_numbers) or max(
+                analysis.source_numbers
+            ) > len(refs):
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST,
+                    "The analysis cited an unknown report.",
+                    422,
+                    details={"reason": "invalid_report_citation"},
+                )
+            cited = {refs[n - 1].id for n in analysis.source_numbers}
+            if not request.required_sources.issubset(cited):
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST,
+                    "The answer did not cite every pending decision report.",
+                    422,
+                    details={"reason": "missing_decision_source"},
+                )
+            for actual in tuple(checked.values()):
+                await authorize(actual)
+            result._analysis, result._references, result._source_signature = (
+                analysis,
+                refs,
+                signature,
+            )
+        except (ValidationError, OutputParserException):
+            result.reason = "invalid_report_analysis"
         except ServiceError as error:
             result.reason = str(error.details.get("reason") or error.code.value)
         except Exception as error:

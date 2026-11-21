@@ -398,6 +398,19 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             }
         ]
         rule = messages[0]["file_handoffs"][0]
+        progress = await client.post(
+            detail_url + "/inputs",
+            headers=key("completed-progress"),
+            json={"database_epoch": epoch, "text": "/status"},
+        )
+        assert progress.status_code == 202, progress.text
+        readback = (
+            await client.get(
+                detail_url + "/inputs", params={"input_revision": progress.json()["input_revision"]}
+            )
+        ).json()["items"][0]
+        assert readback["inquiry"]["snapshot"]["closure"] == "completed"
+        assert (await client.get(detail_url)).json()["completion"] == detail["completion"]
         revoked = await client.post(
             detail_url + "/file-handoffs/" + rule["id"] + "/withdraw",
             headers={**key("withdraw-service"), "If-Match": f'"{rule["version"]}"'},
@@ -406,7 +419,11 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         assert revoked.status_code == 200, revoked.text
         stale = (await client.get(detail_url)).json()
         assert stale["closure"] == "open" and not stale.get("completion")
-        history = (await client.get(detail_url + "/inputs")).json()["items"]
+        history = (
+            await client.get(
+                detail_url + "/inputs", params={"input_revision": messages[0]["input_revision"]}
+            )
+        ).json()["items"]
         assert history[0]["completions"] == [detail["completion"]]
         after = (await client.get(detail_url + "/requirements")).json()["items"]
         assert after[0]["state"] == "local_verified" and after[2]["state"] == "evidence_stale"

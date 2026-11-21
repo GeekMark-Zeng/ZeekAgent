@@ -23,6 +23,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     COORDINATION_TABLES,
     INITIAL_COORDINATION_TABLES,
     PLAN_TABLES,
+    REPORT_TABLES,
     requirement_scope_index,
     setting_changes,
     target_resolutions,
@@ -43,11 +44,9 @@ def revision_of(database: Path) -> str:
 def install_coordination_tables(target: sqlite3.Connection) -> None:
     pending: tuple[Table, ...]
     revision = target.execute("SELECT version_num FROM zeek_schema_version").fetchone()[0]
-    if revision == "current-16":
-        target.execute(str(CreateTable(setting_changes).compile(dialect=sqlite.dialect())))
-        target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
-        return
-    if revision in {"current-12", "current-13", "current-14", "current-15"}:
+    if revision in {"current-16", "current-17"}:
+        pending = (setting_changes, *REPORT_TABLES) if revision == "current-16" else REPORT_TABLES
+    elif revision in {"current-12", "current-13", "current-14", "current-15"}:
         existing = {
             row[0] for row in target.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
@@ -75,6 +74,9 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
         for index in sorted(table.indexes, key=lambda value: str(value.name)):
             target.execute(str(CreateIndex(index).compile(dialect=dialect)))
     # Historical plans carry no confirmed source assignments. Recover only original user text.
+    if revision in {"current-16", "current-17"}:
+        target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
+        return
     for objective, source, version, text in target.execute(
         "SELECT objective_id,id,input_revision,text FROM zeek_hyper_inputs WHERE issuer_kind='user'"
     ):

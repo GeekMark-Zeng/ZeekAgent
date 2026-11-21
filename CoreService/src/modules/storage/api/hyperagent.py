@@ -51,6 +51,12 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation impo
 from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation import (
     record_revalidation_instruction as record_revalidation_instruction,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs import (
+    ReviewJournal as ReviewJournal,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs import (
+    publish_review as publish_review,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import (
     managed_claim_gate as managed_claim_gate,
 )

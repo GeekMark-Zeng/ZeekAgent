@@ -1,0 +1,336 @@
+import { useId, useState } from "react";
+import { useTranslation } from "../../i18n";
+import { usePreferences } from "../../preferences";
+import { useClient } from "../../state/client-context";
+import { useQuery } from "../../state/queries";
+import {
+  number,
+  record,
+  records,
+  text,
+  type RecordValue,
+} from "../../state/records";
+import { Glyph } from "../../ui";
+import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
+import { activityLabels } from "./work-item-activity";
+
+const reasons: Record<string, string> = {
+  no_workspace_reports: "There are no workspace reports to analyze.",
+  objective_not_active: "Analysis requires an active objective.",
+  coordination_interrupted: "The analysis was interrupted.",
+  coordinator_unavailable: "Coordinator model unavailable",
+  coordinator_binding_changed: "The coordinator model changed.",
+  required_source_route_denied:
+    "The source does not authorize this model route.",
+  invalid_report_citation: "The answer cited an unknown report.",
+  missing_decision_source: "The answer omitted a pending workspace decision.",
+  recovery_review_required: "Recovery review required",
+  report_sources_changed: "The underlying reports have changed.",
+};
+
+function ReportTime({ instant }: { instant: string }) {
+  const { preferences } = usePreferences();
+  if (!instant) return null;
+  return (
+    <time dateTime={instant}>
+      {new Intl.DateTimeFormat(preferences.language, {
+        dateStyle: "medium",
+        timeStyle: "medium",
+        hourCycle: "h23",
+      }).format(new Date(instant))}
+    </time>
+  );
+}
+
+function StoredAnalysis({ goal, review }: { goal: string; review: string }) {
+  const result = useQuery("getHyperReportReview", {
+    path: { objective_id: goal, review_id: review },
+  });
+  const t = useTranslation();
+  if (result.error) return <p role="alert">{result.error.message}</p>;
+  if (!result.loaded) return <p role="status">{t("Loading…")}</p>;
+  return <InquiryResponse goal={goal} inquiry={result.row} />;
+}
+
+function ReportBody({
+  goal,
+  row,
+  analysis,
+}: {
+  goal: string;
+  row: RecordValue;
+  analysis: "open" | "toggle" | "omit";
+}) {
+  const t = useTranslation();
+  const client = useClient();
+  const [analysisOpen, setAnalysisOpen] = useState(false);
+  return (
+    <div className="hyper-report-body">
+      <p data-no-i18n>{text(row.summary)}</p>
+      <button
+        type="button"
+        className="text-button"
+        onClick={() => {
+          client.selectWorkspace(text(row.workspace_id));
+          client.selectSession(text(row.session_id));
+        }}
+      >
+        <Glyph name="chat" size={13} /> {t("Open session")}
+      </button>
+      {!!row.review_id && analysis === "toggle" && (
+        <button
+          className="text-button"
+          type="button"
+          aria-expanded={analysisOpen}
+          onClick={() => setAnalysisOpen(!analysisOpen)}
+        >
+          <Glyph name={analysisOpen ? "caret" : "chevron"} size={12} />
+          {t("Show report analysis")}
+        </button>
+      )}
+      {(analysis === "open" || analysisOpen) && !!row.review_id && (
+        <StoredAnalysis goal={goal} review={text(row.review_id)} />
+      )}
+    </div>
+  );
+}
+
+export function OriginalReport({
+  goal,
+  source,
+  showReview = false,
+  goalTitle,
+}: {
+  goal: string;
+  source: RecordValue;
+  showReview?: boolean;
+  goalTitle?: string;
+}) {
+  const t = useTranslation();
+  const query = useQuery("listHyperTaskReports", {
+    path: { task_id: text(source.task_id) },
+    query: { objective_id: goal, report_id: text(source.id) },
+  });
+  if (query.error) return <p role="alert">{query.error.message}</p>;
+  if (!query.loaded) return <p role="status">{t("Loading…")}</p>;
+  const row = query.rows.find(
+    (item) =>
+      item.id === source.id &&
+      item.version === source.version &&
+      item.digest === source.digest &&
+      item.run_id === source.run_id &&
+      item.generation === source.generation,
+  );
+  return row ? (
+    <>
+      {goalTitle && <header className="hyper-report-origin">
+        <h3 data-no-i18n>{text(row.workspace_name)}</h3>
+        <p data-no-i18n>{goalTitle}</p>
+      </header>}
+      <ReportBody goal={goal} row={row} analysis={showReview ? "open" : "omit"} />
+    </>
+  ) : (
+    <p>{t("Source unavailable")}</p>
+  );
+}
+
+function SourceLink({
+  goal,
+  source,
+  index,
+}: {
+  goal: string;
+  source: RecordValue;
+  index: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const client = useClient();
+  const t = useTranslation();
+  const delivery = source.kind === "delivery";
+  return (
+    <li>
+      <button
+        className="text-button"
+        type="button"
+        aria-expanded={delivery ? undefined : open}
+        onClick={() => {
+          if (!delivery) return setOpen(!open);
+          client.selectWorkspace(text(source.workspace_id));
+          client.selectSession(text(source.session_id), {
+            kind: "message",
+            id: text(source.id),
+            version: number(source.version),
+            digest: text(source.digest),
+            runId: text(source.run_id),
+            generation: number(source.generation),
+          });
+        }}
+      >
+        <Glyph
+          name={delivery ? "chat" : open ? "caret" : "chevron"}
+          size={13}
+        />
+        <span data-no-i18n>
+          [{index}] {text(source.workspace_name)}
+        </span>
+        {delivery && t("Open final reply")}
+      </button>
+      {open && <OriginalReport goal={goal} source={source} />}
+    </li>
+  );
+}
+
+export function InquiryResponse({
+  goal,
+  inquiry,
+}: {
+  goal: string;
+  inquiry: RecordValue;
+}) {
+  const t = useTranslation();
+  const snapshot = record(inquiry.snapshot);
+  const analysis = record(inquiry.analysis);
+  const refs = records(inquiry.sources);
+  const status = text(inquiry.status);
+  const progress = inquiry.kind === "status";
+  const title = t(progress ? "Recorded progress" : "Workspace report analysis");
+  return (
+    <section className="hyper-plan hyper-inquiry" aria-label={title}>
+      <header>
+        <Glyph name="tower" size={16} />
+        <strong>{title}</strong>
+        {progress ? (
+          <ReportTime instant={text(snapshot.captured_at)} />
+        ) : (
+          <span data-no-i18n>{text(inquiry.model_ref)}</span>
+        )}
+      </header>
+      {progress ? (
+        <>
+          <p>
+            {t(
+              snapshot.review_required
+                ? "Recovery review required"
+                : snapshot.closure === "completed"
+                  ? "Objective delivered"
+                  : snapshot.intent === "stopped"
+                    ? "Stopped"
+                    : snapshot.intent === "paused"
+                      ? "Paused"
+                      : "Objective open",
+            )}
+          </p>
+          <dl>
+            {Object.entries(record(snapshot.activities)).map(
+              ([state, count]) => (
+                <div key={state}>
+                  <dt>{t(activityLabels[state] || state)}</dt>
+                  <dd>{number(count)}</dd>
+                </div>
+              ),
+            )}
+            {number(snapshot.unassigned_required) > 0 && (
+              <div>
+                <dt>{t("Unassigned requirements")}</dt>
+                <dd>{number(snapshot.unassigned_required)}</dd>
+              </div>
+            )}
+          </dl>
+        </>
+      ) : status === "answered" ? (
+        <>
+          <p data-no-i18n>{text(analysis.summary)}</p>
+          {Array.isArray(analysis.next_steps) &&
+            analysis.next_steps.length > 0 && (
+              <>
+                <strong>{t("Suggested next steps")}</strong>
+                <ul>
+                  {analysis.next_steps.map((step, i) => (
+                    <li key={i} data-no-i18n>
+                      {text(step)}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          <ul className="hyper-report-sources">
+            {Array.isArray(analysis.source_numbers) &&
+              analysis.source_numbers.map((n) => {
+                const source = refs[number(n) - 1];
+                return source ? (
+                  <SourceLink
+                    key={text(source.id)}
+                    goal={goal}
+                    index={number(n)}
+                    source={source}
+                  />
+                ) : null;
+              })}
+          </ul>
+        </>
+      ) : (
+        <p role="status">
+          {t(
+            status === "queued"
+              ? "Waiting for analysis"
+              : status === "running"
+                ? "Analyzing workspace reports"
+                : reasons[text(inquiry.reason)] ||
+                  "Report analysis unavailable",
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ReportList({ task }: { task: RecordValue }) {
+  const t = useTranslation();
+  const goal = text(task.objective_id);
+  const page = useCoordinationPage(
+    "listHyperTaskReports",
+    { objective_id: goal },
+    { task_id: text(task.id) },
+  );
+  const kinds: Record<string, string> = {
+    progress: "Progress report",
+    result: "Workspace result",
+    needs_decision: "Decision requested",
+  };
+  return (
+    <>
+      <PageMessage page={page} empty="No workspace reports." />
+      <ol className="hyper-instruction-list">
+        {page.rows.map((row) => (
+          <li key={text(row.id)}>
+            <strong>{t(kinds[text(row.kind)])}</strong>{" "}
+            <ReportTime instant={text(row.created_at)} />
+            <ReportBody goal={goal} row={row} analysis="toggle" />
+          </li>
+        ))}
+      </ol>
+      <Pager page={page} />
+    </>
+  );
+}
+
+export function TaskReports({ task }: { task: RecordValue }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const t = useTranslation();
+  return (
+    <section className="hyper-joint-history">
+      <button
+        type="button"
+        className="text-button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        <Glyph name={open ? "caret" : "chevron"} size={12} />{" "}
+        {t("Workspace reports")}
+      </button>
+      <div id={id}>{open && <ReportList task={task} />}</div>
+    </section>
+  );
+}

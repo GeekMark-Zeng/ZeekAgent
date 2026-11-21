@@ -79,9 +79,17 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 )
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-17"
+SCHEMA_REVISION = "current-18"
 UPGRADE_SOURCES = frozenset(
-    {"current-11", "current-12", "current-13", "current-14", "current-15", "current-16"}
+    {
+        "current-11",
+        "current-12",
+        "current-13",
+        "current-14",
+        "current-15",
+        "current-16",
+        "current-17",
+    }
 )
 schema_version = Table(
     "zeek_schema_version",
@@ -191,6 +199,7 @@ async def initialize_schema(engine: AsyncEngine) -> None:
                 *CLEANUP_INDEXES,
                 artifact_tables.snapshot_lookup_index,
                 job_tables.queued_jobs_index,
+                job_tables.job_state_kind_index,
                 continuation_tables.queued_continuations_index,
                 conversation_tables.live_workspace_sessions_index,
                 conversation_tables.live_workspace_name_index,

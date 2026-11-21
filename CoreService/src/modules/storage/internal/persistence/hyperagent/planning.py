@@ -37,6 +37,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_requiremen
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
+    inquiries,
     mandates,
     objectives,
     transitions,
@@ -256,6 +257,17 @@ class PlanningJournal:
         self, tx: Transaction, objective_id: str, *, supersede: bool = False
     ) -> None:
         eligible = transitions.c.status == "pending"
+        queued_reviews = await tx.connection.scalars(
+            select(inquiries.c.job_id)
+            .join(jobs, jobs.c.id == inquiries.c.job_id)
+            .where(
+                inquiries.c.objective_id == objective_id,
+                inquiries.c.status == "queued",
+                jobs.c.status.in_(("queued", "running", "waiting_approval")),
+            )
+        )
+        for review_job in queued_reviews:
+            await self.jobs.request_cancel(tx, review_job)
         if supersede:
             eligible |= (transitions.c.status == "held") & (transitions.c.reason == "paused")
         pending = (

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import type { RequestOptions } from "../src/bridge/channel-client";
 import { EventRefresh } from "../src/state/event-refresh";
 import { CoreApi } from "../src/state/api";
 import type { ServiceEvent } from "../src/bridge/protocol";
@@ -134,4 +135,40 @@ it("refreshes an active work item and its filtered queue without loading its nei
   expect(read.mock.calls.map(([op, opts]) => [op, opts?.path?.task_id || opts?.query?.objective_id]).sort())
     .toEqual([["getHyperTask", "first"], ["listHyperTasks", "goal"]]);
   queue.dispose();
+});
+
+it("refreshes only displayed analyses and history pages that cite the changed work item", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  for (const task of ["east", "west"]) {
+    const inquiry = {status:"answered",sources:[{task_id:task}]};
+    const page = {path:{objective_id:"goal"},query:{cursor:task}};
+    const review = {path:{objective_id:"goal",review_id:task}};
+    api.watch("listHyperObjectiveInputs",page);
+    api.set("listHyperObjectiveInputs",page,{items:[{inquiry}]});
+    api.watch("getHyperReportReview",review);
+    api.set("getHyperReportReview",review,inquiry);
+  }
+  const read = vi.spyOn(api,"read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  queue.accept(event("hyper.task.changed",{objective_id:"goal",task_id:"west",run_status:"succeeded"}));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op,opts]) => [op,opts?.query?.cursor || opts?.path?.review_id]).sort())
+    .toEqual([["getHyperReportReview","west"],["listHyperObjectiveInputs","west"]]);
+  queue.dispose();
+});
+
+it("discards a workspace report and its analysis when the last reader leaves", () => {
+  const api = new CoreApi();
+  for (const op of ["listHyperTaskReports","getHyperReportReview"] as const) {
+    const options: RequestOptions = op === "listHyperTaskReports"
+      ? {path:{task_id:"work"}} : {path:{objective_id:"goal",review_id:"r"}};
+    const first = api.watch(op,options);
+    const last = api.watch(op,options);
+    api.set(op,options,{summary:"A source that can be withdrawn."});
+    first();
+    expect(api.snapshot(api.key(op,options)).data).toBeDefined();
+    last();
+    expect(api.snapshot(api.key(op,options)).data).toBeUndefined();
+  }
 });

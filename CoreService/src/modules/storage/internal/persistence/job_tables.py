@@ -22,3 +22,4 @@ jobs = Table(
 queued_jobs_index = Index(
     "ix_zeek_jobs_queued_ordinal", jobs.c.ordinal, sqlite_where=jobs.c.status == "queued"
 )
+job_state_kind_index = Index("ix_zeek_jobs_status_kind", jobs.c.status, jobs.c.kind)

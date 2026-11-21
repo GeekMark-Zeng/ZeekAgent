@@ -44,6 +44,7 @@ from zeekagent.domain.task_execution import TaskExecutionBinding
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.web_tools import ReadArtifactInput, WebFetchInput, WebSearchInput
 from zeekagent.domain.working_copies import WorkingCopy
+from zeekagent.modules.agent.internal.runtime.coordination_reports import register_report_tool
 from zeekagent.modules.agent.internal.runtime.mcp_tools import McpTools
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.process_tools import process_tool
@@ -233,6 +234,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             and not self.configuration.parent_agent_binding
         ):
             handoffs = HandoffReader(self.web.artifacts, self.run, self.observer.invocation_id)
+            register_report_tool(self)
             if await handoffs.available():
 
                 async def list_handoffs(call: FileMutationCall, arguments: dict[str, Any]) -> Any:

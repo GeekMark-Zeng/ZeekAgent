@@ -18,6 +18,7 @@ HyperNotification:
       - blocked
       - stage
       - final
+      - workspace_report
       title: Purpose
     subject_id:
       type: string
@@ -158,6 +159,7 @@ HyperNotificationSource:
       - run
       - target
       - working_copy
+      - workspace_report
       title: Kind
     id:
       type: string

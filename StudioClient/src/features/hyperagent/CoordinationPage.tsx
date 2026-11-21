@@ -15,6 +15,7 @@ export function useCoordinationPage(
     | "listHyperNotifications"
     | "listHyperNotificationSources"
     | "listHyperTaskInstructions"
+    | "listHyperTaskReports"
     | "listHyperTaskDependencies",
   filters: Record<string, string | boolean>,
   path?: Record<string, string>,

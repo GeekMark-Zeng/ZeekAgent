@@ -7,6 +7,7 @@ from pydantic import ConfigDict, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
+from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.models import PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.resources import NonemptyString
@@ -162,6 +163,9 @@ class HyperInputSummary(StrictModel):
     )
     created_at: datetime
     planning: HyperPlanningReceipt | None = None
+    inquiry: HyperInquiryReceipt | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class HyperInputPage(StrictModel):

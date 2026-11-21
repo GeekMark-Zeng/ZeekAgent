@@ -159,6 +159,7 @@ Job:
       - changeset
       - approval_continuation
       - hyper_coordination
+      - hyper_review
       - session_title
       - session_delete
     status:
@@ -413,6 +414,18 @@ Job:
         result:
           anyOf:
           - $ref: ../openapi.yaml#/components/schemas/HyperCoordinationJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: hyper_review
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/HyperReviewJobResult
           - type: 'null'
   - if:
       properties:

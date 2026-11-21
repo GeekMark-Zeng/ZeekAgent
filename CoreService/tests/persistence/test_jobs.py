@@ -165,6 +165,24 @@ async def test_idempotent_job_acceptance_and_concurrent_claim_have_one_owner(job
     assert claimed[0].payload == {"provider_id": "example"}
 
 
+async def test_coordination_jobs_serialize_per_objective_and_allow_other_objectives_to_run(jobs):
+    kinds = {"hyper_coordination", "hyper_review"}
+    async with jobs.database.transaction() as tx:
+        for goal, kind in (
+            ("first", "hyper_coordination"),
+            ("first", "hyper_review"),
+            ("second", "hyper_review"),
+        ):
+            await jobs.enqueue_in_transaction(
+                tx, kind, {"objective_id": goal}, recovery_policy="restart"
+            )
+    leases = [await jobs.claim_next(kinds) for _ in range(3)]
+    assert [lease.payload["objective_id"] for lease in leases if lease] == ["first", "second"]
+    await jobs.finish(leases[0], "cancelled")
+    remaining = await jobs.claim_next(kinds)
+    assert remaining.job.kind == "hyper_review" and remaining.payload["objective_id"] == "first"
+
+
 async def test_completed_job_result_is_validated_and_published_once(jobs):
     job_id = await enqueue(jobs)
     lease = await jobs.claim_next({"model_discovery"})

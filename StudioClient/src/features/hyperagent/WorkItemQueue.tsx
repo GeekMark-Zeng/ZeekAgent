@@ -12,31 +12,8 @@ import { JointHistory } from "./JointHistory";
 import { TaskControls } from "./TaskControls";
 import { ReceivedInstructions } from "./ReceivedInstructions";
 
-const labels: Record<string, string> = {
-  ready: "Ready for dispatch",
-  dispatched: "Dispatched to workspace",
-  dispatch_blocked: "Workspace dispatch blocked",
-  waiting_dependency: "Waiting for upstream delivery",
-  awaiting_revalidation: "Waiting to verify updated inputs",
-  awaiting_plan: "Awaiting a current plan",
-  registered: "Work item registered",
-  paused: "Paused",
-  stopped: "Stopped",
-  detached: "Detached from HyperAgent",
-  review_required: "Recovery review required",
-  workspace_unavailable: "Workspace unavailable",
-  session_unavailable: "Session unavailable",
-  queued: "Queued in workspace",
-  running: "Running",
-  waiting_input: "Waiting for input",
-  waiting_approval: "Waiting for approval",
-  verifying_checkpoint: "Waiting for checkpoint verification",
-  resume_queued: "Waiting to resume",
-  run_paused: "Execution paused",
-  stopping: "Stopping",
-  execution_finished: "Execution finished",
-  execution_failed: "Execution failed",
-};
+import { activityLabels as labels } from "./work-item-activity";
+import { TaskReports } from "./WorkspaceReports";
 
 const dispatchReasons: Record<string, string> = {
   source_receiver_mismatch: "The quoted request names a different workspace. Review its recipient.",
@@ -143,7 +120,10 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
           </p>
         ) : null}
         {info.row.session_id && info.row.workspace_id ? (
-          <ReceivedInstructions task={info.row} />
+          <>
+              <ReceivedInstructions task={info.row} />
+              <TaskReports task={info.row} />
+            </>
         ) : null}
         {info.row.session_id && info.row.workspace_id ? (
           <WorkspaceExecution task={info.row} />

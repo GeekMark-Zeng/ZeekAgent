@@ -10,6 +10,7 @@ from sqlalchemy.sql import ColumnElement
 from sqlalchemy.sql.selectable import ScalarSelect
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_inquiries import READ_ONLY_STATES
 from zeekagent.domain.hyper_objectives import HyperInputDelivery
 from zeekagent.domain.hyper_source_text import addressed_ranges
 from zeekagent.domain.serialization import content_digest, new_id
@@ -38,14 +39,16 @@ DELIVER = "deliver_input"
 ADDRESSED = "addressed"
 
 
-def latest_input(objective: str | ColumnElement[str]) -> ScalarSelect[int]:
+def latest_input(
+    objective: str | ColumnElement[str], *, include_inquiries: bool = False
+) -> ScalarSelect[int]:
     source = inputs.alias("user_revision")
-    return (
-        select(func.max(source.c.input_revision))
-        .where(source.c.objective_id == objective, source.c.issuer_kind == "user")
-        .correlate_except(source)
-        .scalar_subquery()
+    statement = select(func.max(source.c.input_revision)).where(
+        source.c.objective_id == objective, source.c.issuer_kind == "user"
     )
+    if not include_inquiries:
+        statement = statement.where(source.c.delivery_state.not_in(READ_ONLY_STATES))
+    return statement.correlate_except(source).scalar_subquery()
 
 
 @dataclass(frozen=True)
