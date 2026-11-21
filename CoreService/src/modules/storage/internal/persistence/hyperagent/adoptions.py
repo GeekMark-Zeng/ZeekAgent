@@ -1,16 +1,19 @@
-"""Transfer the next turn of a settled native development using an explicit user decision."""
+"""Pin a native execution selected by the user and revalidate its identity at handover."""
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import and_, func, insert, or_, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_targets import (
     HyperAdoptionCandidate,
     HyperAdoptionPage,
     HyperTaskAdoption,
 )
+from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json, content_digest, new_id, utc_now
+from zeekagent.domain.tool_permissions import RunExecutionLimit
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     sessions,
     workspace_binding_revision,
@@ -26,16 +29,24 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor 
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     objectives,
+    run_grants,
     target_resolutions,
     transitions,
     work_items,
 )
 from zeekagent.modules.storage.internal.persistence.run_access import read_run_access
+from zeekagent.modules.storage.internal.persistence.run_repository import (
+    run_event,
+    run_record,
+    run_row,
+    save_run,
+)
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 
 ADOPT = "adopt_development"
 PREFIX = "adopt:"
+LIVE = ("queued", "running", "waiting_input", "waiting_approval", "paused")
 
 
 def changed() -> ServiceError:
@@ -70,6 +81,7 @@ _pending = (
         transitions.c.status == "pending",
         work_items.c.intent != "stopped",
         work_items.c.management_state == "managed",
+        work_items.c.dispatch_state != "dispatch_blocked",
         work_items.c.input_revision == transitions.c.input_revision,
         objectives.c.input_revision == work_items.c.input_revision,
         objectives.c.intent != "stopped",
@@ -85,6 +97,7 @@ _sources = (
         _d.id.label("development_id"),
         func.substr(_d.snapshot_json["goal"].as_string(), 1, 240).label("goal"),
         _r.id.label("run_id"),
+        _r.status.label("run_status"),
         workspace_binding_revision().label("workspace_revision"),
         _w.configuration_version,
         _s.context_epoch,
@@ -111,20 +124,42 @@ _sources = (
         _w.archived_at.is_(None),
         _s.archived_at.is_(None),
         _s.deleted_at.is_(None),
-        _s.active_run_id.is_(None),
-        _d.status == "completed",
         _s.context_epoch == config_snapshots.c.snapshot_json["context_epoch"].as_integer(),
         config_snapshots.c.digest == _r.snapshot_json["config_digest"].as_string(),
         _e.epoch == _d.snapshot_json["execution_epoch"].as_integer(),
-        _e.status == "settled",
-        _r.status == "succeeded",
+        or_(
+            and_(
+                _r.status == "succeeded",
+                _s.active_run_id.is_(None),
+                _d.status == "completed",
+                _e.status == "settled",
+            ),
+            and_(
+                _r.status.in_(LIVE),
+                _e.status.in_(("queued", "active")),
+                _d.status.in_(("open", "active", "waiting", "paused")),
+                or_(
+                    _s.active_run_id == _r.id,
+                    and_(_s.active_run_id.is_(None), _r.status == "queued"),
+                ),
+            ),
+        ),
         _r.snapshot_json["development_id"].as_string() == _d.id,
         _r.snapshot_json["execution_limit_ref"].as_string().is_(None),
         _r.snapshot_json["workflow_version_id"].as_string().is_(None),
+        config_snapshots.c.snapshot_json["task_binding"].as_string().is_(None),
+        config_snapshots.c.snapshot_json["workflow"].as_string().is_(None),
+        config_snapshots.c.snapshot_json["replay_preview_id"].as_string().is_(None),
         ~_managed,
-        ~select(_busy.c.id).where(_busy.c.session_id == _s.id, _busy.c.status == "queued").exists(),
+        ~select(_busy.c.id)
+        .where(_busy.c.session_id == _s.id, _busy.c.id != _r.id, _busy.c.status == "queued")
+        .exists(),
         ~select(_other.c.id)
-        .where(_other.c.session_id == _s.id, _other.c.status.not_in(("completed", "cancelled")))
+        .where(
+            _other.c.session_id == _s.id,
+            _other.c.id != _d.id,
+            _other.c.status.not_in(("completed", "cancelled")),
+        )
         .exists(),
     )
 )
@@ -132,9 +167,15 @@ _sources = (
 
 def candidate(row: RowMapping) -> HyperAdoptionCandidate:
     # Renaming a workspace or session does not grant permission or change the selected execution.
-    revision = content_digest(
-        [row[k] for k in row if k not in {"session_title", "workspace_name", "goal"}]
-    )
+    display = {"session_title", "workspace_name", "goal", "run_status"}
+    if row.run_status in LIVE:
+        # Native accounting, phase progress and a legitimate claim cannot invalidate a click.
+        # Still bind the Run, generation, native execution epoch and original configuration.
+        display.update(("run_version", "development_revision"))
+        revision = content_digest(["live", *[row[k] for k in row if k not in display]])
+    else:
+        # Preserve settled-task receipts written before live adoption was available.
+        revision = content_digest([row[k] for k in row if k not in display])
     return HyperAdoptionCandidate.model_validate(
         {**row, "source_version": revision}, extra="ignore"
     )
@@ -187,7 +228,8 @@ async def verify(
     _, previous_limit = await read_run_access(conn, source.session_id, run)
     if previous_limit is not None:
         raise changed()
-    await require_settled(conn, source.development_id)
+    if source.run_status not in LIVE:
+        await require_settled(conn, source.development_id)
     return source
 
 
@@ -215,6 +257,7 @@ async def same_decision(
                 t.status,
                 w.intent,
                 w.management_state,
+                w.dispatch_state,
             )
             .select_from(transitions.join(work_items, t.id == PREFIX + w.id))
             .where(w.id == item, t.action == ADOPT)
@@ -233,7 +276,11 @@ async def same_decision(
     matches = previous.scope_id == request.run_id and previous.cause_ref == decision_ref(
         item, previous.expected_version, request.source_version
     )
-    if matches and version in (previous.expected_version, current):
+    if (
+        matches
+        and previous.dispatch_state != "dispatch_blocked"
+        and version in (previous.expected_version, current)
+    ):
         return True
     if previous.status != "pending":
         raise changed()
@@ -259,9 +306,11 @@ async def record(
             updated_at=now,
             version=transitions.c.version + 1,
         )
-        .returning(transitions.c.id)
+        .returning(transitions.c.scope_id)
     )
     if previous:
+        if previous != source.run_id or source.run_status not in LIVE:
+            await clear_pending(tx, previous, item)
         await tx.connection.execute(
             update(transitions)
             .where(
@@ -299,6 +348,118 @@ async def record(
             updated_at=now,
         )
     )
+    if source.run_status in LIVE:
+        native = run_record(await run_row(tx.connection, source.run_id))
+        # verify() excluded every other current selection inside this same writer.
+        # A stopped or superseded objective can leave an obsolete marker on a waiting Run.
+        if native.pending_hyper_adoption and native.pending_hyper_adoption != item:
+            await expire_request(tx, native, "adoption_source_changed")
+        if native.pending_hyper_adoption != item:
+            await save_selection(tx, native, item)
+        tx.may_unblock_runs = True
+
+
+async def save_selection(tx: Transaction, run: Run, item: str | None) -> None:
+    selected = await save_run(tx, run.model_copy(update={"pending_hyper_adoption": item}))
+    await run_event(
+        tx, selected, "run.status", {"status": selected.status, "version": selected.version}
+    )
+
+
+async def clear_pending(tx: Transaction, run_id: str, item: str) -> None:
+    value = await tx.connection.scalar(
+        select(_r.snapshot_json).where(
+            _r.id == run_id, _r.snapshot_json["pending_hyper_adoption"].as_string() == item
+        )
+    )
+    if value is not None:
+        await save_selection(tx, Run.model_validate(value), None)
+
+
+async def issue_run_grant(tx: Transaction, run: Run, limit: RunExecutionLimit) -> Run:
+    if (
+        not run.development_id
+        or run.pending_hyper_adoption != limit.work_item_id
+        or run.execution_limit_ref
+    ):
+        raise changed()
+    await tx.connection.execute(
+        insert(run_grants).values(
+            run_id=run.id,
+            session_id=run.session_id,
+            development_id=run.development_id,
+            config_digest=run.config_digest,
+            source_generation=run.generation,
+            source_checkpoint=run.checkpoint_ref.model_dump(mode="json")
+            if run.checkpoint_ref
+            else None,
+            issued_limit=limit.model_dump(mode="json"),
+        )
+    )
+    return await save_run(
+        tx,
+        run.model_copy(
+            update={
+                "execution_limit": limit,
+                "execution_limit_ref": limit.id,
+                "pending_hyper_adoption": None,
+                # The original checkpoint remains retained and cited in the issued grant.
+                # The new responsibility captures its own baseline and checkpoint.
+                "generation": run.generation + 1,
+                "checkpoint_ref": None,
+                "checkpoint_sync": "unverified",
+            }
+        ),
+    )
+
+
+async def expire_request(tx: Transaction, run: Run, reason: str) -> Run:
+    item = run.pending_hyper_adoption
+    if not item:
+        return run
+    now = utc_now().isoformat()
+    owner = await tx.connection.scalar(
+        update(work_items)
+        .where(
+            work_items.c.id == item,
+            work_items.c.session_id.is_(None),
+            work_items.c.dispatch_state.in_(("registered", "ready", "waiting_dependency")),
+            select(transitions.c.id)
+            .where(
+                transitions.c.id == PREFIX + item,
+                transitions.c.scope_id == run.id,
+                transitions.c.action == ADOPT,
+                transitions.c.status == "pending",
+            )
+            .exists(),
+        )
+        .values(
+            dispatch_state="dispatch_blocked",
+            ready_since=None,
+            updated_at=now,
+            version=work_items.c.version + 1,
+        )
+        .returning(work_items.c.objective_id)
+    )
+    if owner:
+        await tx.connection.execute(
+            update(transitions)
+            .where(transitions.c.id == PREFIX + item, transitions.c.status == "pending")
+            .values(reason=reason, updated_at=now, version=transitions.c.version + 1)
+        )
+        version = await tx.connection.scalar(
+            update(objectives)
+            .where(objectives.c.id == owner)
+            .values(version=objectives.c.version + 1, updated_at=now)
+            .returning(objectives.c.version)
+        )
+        await tx.append_event(
+            EventDraft(
+                type="hyper.objective.changed", payload={"objective_id": owner, "version": version}
+            )
+        )
+    # The caller persists the new selection or terminal status in a single Run write.
+    return run.model_copy(update={"pending_hyper_adoption": None})
 
 
 async def for_dispatch(

@@ -48,7 +48,7 @@ it("opens the native task picker on demand and adopts only the confirmed executi
   const candidates = ["east", "west"].map((side) => ({
     workspace_id: side, workspace_name: side, session_id: "session-" + side, session_title: side + " ledger",
     development_id: "development-" + side, goal: "Recount invoices", run_id: "run-" + side,
-    source_version: "revision-" + side,
+    source_version: "revision-" + side, run_status: side === "west" ? "waiting_approval" : "succeeded",
   }));
   bridge.request.mockImplementation(async (op) => {
     if (op === "getHyperAgent") return reply({ database_epoch: "epoch" });
@@ -69,6 +69,8 @@ it("opens the native task picker on demand and adopts only the confirmed executi
   expect(bridge.request.mock.calls.some(([op]) => op === "listHyperAdoptionCandidates")).toBe(false);
   fireEvent.click(choose);
   const west = await screen.findByRole("radio", {name: /west ledger/});
+  expect(west.closest("label")?.textContent).toContain("Waiting for approval");
+  expect(screen.getByRole("radio", {name: /east ledger/}).closest("label")?.textContent).toContain("Completed");
   expect(bridge.request).toHaveBeenCalledWith("listHyperAdoptionCandidates",
     expect.objectContaining({query: {resolution_id: "choice", limit: 50}}));
   fireEvent.click(west);

@@ -85,6 +85,9 @@ class TurnCreate(StrictModel):
 
 
 class Run(Resource):
+    pending_hyper_adoption: NonemptyString | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     execution_limit_ref: NonemptyString | None = Field(
         default=None, exclude_if=lambda value: value is None
     )

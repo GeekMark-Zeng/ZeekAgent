@@ -1,5 +1,8 @@
 """Storage capabilities exposed for native local coordination."""
 
+from zeekagent.modules.storage.internal.application.native_task_admission import (
+    NativeTaskAdmission as NativeTaskAdmission,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_revisions import (
     control_boundary as control_boundary,
 )

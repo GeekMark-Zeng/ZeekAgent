@@ -20,6 +20,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     source_model_routes,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import run_grants
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
 
 
@@ -48,6 +49,25 @@ def conversation_reads(session_id: str, run_id: str) -> Select[tuple[Any]]:
 async def has_file_history(connection: AsyncConnection, session_id: str, run_id: str) -> bool:
     if not await connection.scalar(select(literal(1)).select_from(consumptions).limit(1)):
         return False
+    return await visible_file_history(connection, session_id, run_id)
+
+
+async def needs_source_routing(connection: AsyncConnection, session_id: str, run_id: str) -> bool:
+    # Most private Runs have neither source. Probe both in one trip without scanning history.
+    adopted, any_files = (
+        await connection.execute(
+            select(
+                select(run_grants.c.run_id).where(run_grants.c.run_id == run_id).exists(),
+                select(consumptions.c.id).exists(),
+            )
+        )
+    ).one()
+    return bool(
+        adopted or (any_files and await visible_file_history(connection, session_id, run_id))
+    )
+
+
+async def visible_file_history(connection: AsyncConnection, session_id: str, run_id: str) -> bool:
     direct = select(consumptions.c.id).where(consumptions.c.session_id == session_id).exists()
     if not await connection.scalar(
         select(sessions.c.id).where(

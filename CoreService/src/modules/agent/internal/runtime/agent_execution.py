@@ -152,6 +152,11 @@ def prepare_agent_execution(
 
         async with journal.database.engine.connect() as connection:
             current = run_record(await run_row(connection, run.id))
+            if current.pending_hyper_adoption and not nested:
+                from zeekagent.modules.storage.api.hyperagent import DispatchJournal
+
+                if await DispatchJournal.live_ready(connection, current):
+                    raise SteeringBoundary()
         if current.generation != run.generation or current.status not in {
             "running",
             "waiting_input",

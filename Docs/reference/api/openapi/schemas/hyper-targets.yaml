@@ -110,6 +110,7 @@ HyperTargetResolution:
         - alias
         - user_choice
         - native_task
+        - native_run
       - type: 'null'
       title: Basis
     work_item_id:
@@ -172,6 +173,17 @@ HyperAdoptionCandidate:
     run_id:
       type: string
       title: Run Id
+    run_status:
+      type: string
+      enum:
+      - queued
+      - running
+      - waiting_input
+      - waiting_approval
+      - paused
+      - succeeded
+      default: succeeded
+      title: Run Status
     source_version:
       type: string
       title: Source Version

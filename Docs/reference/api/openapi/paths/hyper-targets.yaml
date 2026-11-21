@@ -252,8 +252,8 @@
   get:
     tags:
     - HyperAgent
-    summary: Browse completed native tasks available for explicit continuation
-    description: Return settled native developments within the selected workspace or a planned outcome's workspace choices.
+    summary: Browse native tasks eligible for handover or continuation
+    description: Return active and successfully completed native tasks within the selected workspace scope.
     operationId: listHyperAdoptionCandidates
     parameters:
     - name: resolution_id

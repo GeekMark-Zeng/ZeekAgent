@@ -21,6 +21,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     mandates,
     objectives,
+    run_grants,
     work_items,
 )
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
@@ -29,6 +30,14 @@ RUN_ACCESS = (
     select(
         sessions.c.permission_level,
         config_snapshots.c.snapshot_json["execution_limit"].label("issued"),
+        run_grants.c.issued_limit.label("adopted"),
+        and_(
+            run_grants.c.session_id == runs.c.session_id,
+            run_grants.c.development_id == runs.c.snapshot_json["development_id"].as_string(),
+            run_grants.c.config_digest == config_snapshots.c.digest,
+            run_grants.c.config_digest == runs.c.snapshot_json["config_digest"].as_string(),
+            run_grants.c.source_generation < runs.c.generation,
+        ).label("adoption_verified"),
         runs.c.snapshot_json["execution_limit"].label("current"),
         runs.c.snapshot_json["execution_limit_ref"].as_string().label("limit_ref"),
         select(assignments.c.id)
@@ -40,6 +49,7 @@ RUN_ACCESS = (
     .select_from(
         runs.join(sessions, sessions.c.id == runs.c.session_id)
         .join(config_snapshots, config_snapshots.c.id == runs.c.config_snapshot_id)
+        .outerjoin(run_grants, run_grants.c.run_id == runs.c.id)
         .outerjoin(workspaces, workspaces.c.id == sessions.c.workspace_id)
     )
     .where(
@@ -103,12 +113,17 @@ async def read_run_access(
         raise ServiceError(
             ErrorCode.RESOURCE_NOT_FOUND, "The Run or its workspace is unavailable.", 404
         )
-    if row.issued is None and row.current is None:
+    issued_record = row.issued
+    if row.adopted is not None:
+        if issued_record is not None or not row.adoption_verified or row.limit_ref is None:
+            raise unverified()
+        issued_record = row.adopted
+    if issued_record is None and row.current is None:
         if row.limit_ref is not None or row.assigned:
             raise unverified()
         return row.permission_level, None
     try:
-        issued = RunExecutionLimit.model_validate(row.issued)
+        issued = RunExecutionLimit.model_validate(issued_record)
         current = RunExecutionLimit.model_validate(row.current)
     except ValidationError as error:
         raise unverified() from error

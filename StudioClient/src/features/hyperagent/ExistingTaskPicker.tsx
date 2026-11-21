@@ -9,6 +9,7 @@ import {
 } from "../../state/records";
 import { Button } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
+import { activityLabels } from "./work-item-activity";
 
 export function ExistingTaskPicker({
   target,
@@ -75,11 +76,11 @@ export function ExistingTaskPicker({
     <fieldset className="hyper-adoption-picker" disabled={pending}>
       <legend>{t("Continue an existing task")}</legend>
       <p>
-        {t("The next turn will run in the selected task's original session.")}
+        {t("Active tasks accept the instruction at a safe point. Completed tasks continue in a new turn.")}
       </p>
       <PageMessage
         page={page}
-        empty="No completed tasks available to continue."
+        empty="No eligible tasks in this workspace selection."
       />
       <div className="hyper-adoption-options">
         {page.rows.map((row) => (
@@ -96,6 +97,7 @@ export function ExistingTaskPicker({
             <span data-no-i18n>
               <strong>{text(row.goal) || text(row.session_title)}</strong>
               <small>
+                {t(activityLabels[text(row.run_status)] || "Completed")} ·{" "}
                 {text(row.workspace_name)}
                 {!!row.session_title && row.session_title !== row.goal && (
                   <> · {text(row.session_title)}</>

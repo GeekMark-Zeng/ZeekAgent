@@ -210,6 +210,12 @@ async def transition(
     elapsed = run.elapsed_ms if elapsed_ms is None else elapsed_ms
     terminal = status in TERMINAL_STATUSES
     if terminal:
+        if run.pending_hyper_adoption:
+            from zeekagent.modules.storage.internal.persistence.hyperagent.adoptions import (
+                expire_request,
+            )
+
+            run = await expire_request(transaction, run, "adoption_source_finished")
         retained_inputs = await reject_pending_inputs(
             transaction, run, preserve_steering=status == "failed"
         )

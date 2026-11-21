@@ -27,7 +27,7 @@ from zeekagent.modules.storage.api.memory_extraction_sources import (
 )
 from zeekagent.modules.storage.api.operation_tables import retention_pins
 from zeekagent.modules.storage.api.pagination import Paginator
-from zeekagent.modules.storage.api.run_access import has_file_history
+from zeekagent.modules.storage.api.run_access import has_file_history, needs_source_routing
 from zeekagent.modules.storage.api.transactions import Transaction
 
 
@@ -105,7 +105,7 @@ class MemoryExtractionService:
             )
             if not restricted:
                 async with self.jobs.database.engine.connect() as connection:
-                    restricted = await has_file_history(
+                    restricted = await needs_source_routing(
                         connection, payload.session_id, payload.run_id
                     )
             if restricted:

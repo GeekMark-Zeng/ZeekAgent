@@ -237,6 +237,8 @@ class ModelDispatchGate(AgentMiddleware[AgentState[Any], Any]):
         async with self.capacity:
             run = await self.runs.get(self.run_id)
             require_running(run, self.generation)
+            if run.pending_hyper_adoption and await self.runs.live_adoption_ready(run):
+                raise SteeringBoundary()
             if run.pending_input_ids and not self.inline_guidance:
                 if not self.workflow_guidance or not await self.runs.has_workflow_in_progress(run):
                     raise SteeringBoundary()

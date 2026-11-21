@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from sqlalchemy import delete, insert, or_, select, update
+from sqlalchemy import case, delete, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.agent_tasks import AgentTask, needs_task_acceptance
@@ -288,7 +288,9 @@ async def activate_development_execution(
     )
 
 
-async def require_settled(connection: AsyncConnection, development_id: str) -> None:
+async def require_settled(
+    connection: AsyncConnection, development_id: str, *, include_pending_children: bool = False
+) -> None:
     run_ids = select(development_executions.c.run_id).where(
         development_executions.c.development_id == development_id
     )
@@ -296,48 +298,52 @@ async def require_settled(connection: AsyncConnection, development_id: str) -> N
     invocations = select(agent_tasks.c.snapshot_json["invocation_id"].as_string()).where(
         agent_tasks.c.development_id == development_id
     )
-    unsettled_child = await connection.scalar(
+    child_states = ["running", "cancelling", "unknown"]
+    if include_pending_children:
+        child_states.extend(("queued", "blocked"))
+    child = (
         select(agent_tasks.c.id)
         .where(
             agent_tasks.c.development_id == development_id,
-            agent_tasks.c.snapshot_json["status"]
-            .as_string()
-            .in_(["running", "cancelling", "unknown"]),
+            agent_tasks.c.snapshot_json["status"].as_string().in_(child_states),
         )
-        .limit(1)
+        .exists()
     )
-    if unsettled_child is not None:
+    effects = [
+        select(table.c.id)
+        .where(
+            or_(
+                table.c.run_id.in_(run_ids),
+                table.c.run_id.in_(task_runs),
+                table.c.snapshot_json["invocation_id"].as_string().in_(invocations),
+            ),
+            table.c.status.in_(pending),
+        )
+        .exists()
+        for table, pending in (
+            (operations, ["running", "unknown"]),
+            (processes, ["starting", "running", "stopping", "recovery_required"]),
+        )
+    ]
+    lease = (
+        select(file_ownership.c.task_id)
+        .where(file_ownership.c.development_id == development_id, file_ownership.c.active.is_(True))
+        .exists()
+    )
+    reason = await connection.scalar(
+        select(case((child, "child"), (or_(*effects), "effect"), (lease, "lease")))
+    )
+    if reason == "child":
         raise conflict(
             "Reconcile active or unknown child executions before transferring execution.",
             recovery_required=True,
         )
-    for table, pending in (
-        (operations, ["running", "unknown"]),
-        (processes, ["starting", "running", "stopping", "recovery_required"]),
-    ):
-        found = await connection.scalar(
-            select(table.c.id)
-            .where(
-                or_(
-                    table.c.run_id.in_(run_ids),
-                    table.c.run_id.in_(task_runs),
-                    table.c.snapshot_json["invocation_id"].as_string().in_(invocations),
-                ),
-                table.c.status.in_(pending),
-            )
-            .limit(1)
+    if reason == "effect":
+        raise conflict(
+            "Reconcile in-flight or unknown effects before transferring execution.",
+            recovery_required=True,
         )
-        if found is not None:
-            raise conflict(
-                "Reconcile in-flight or unknown effects before transferring execution.",
-                recovery_required=True,
-            )
-    lease = await connection.scalar(
-        select(file_ownership.c.task_id)
-        .where(file_ownership.c.development_id == development_id, file_ownership.c.active.is_(True))
-        .limit(1)
-    )
-    if lease is not None:
+    if reason == "lease":
         raise conflict("Settle active developer file leases before transferring execution.")
 
 

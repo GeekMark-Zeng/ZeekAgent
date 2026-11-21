@@ -10,6 +10,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_objectives import HyperExecutionPreferences
 from zeekagent.domain.hyper_targets import HyperAdoptionCandidate
+from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.domain.tool_permissions import RunExecutionLimit, narrower_permission
 from zeekagent.modules.contracts.api.coordination import (
@@ -18,6 +19,7 @@ from zeekagent.modules.contracts.api.coordination import (
     DelegationBinding,
     ReceiverPassage,
 )
+from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     workspace_binding_revision,
     workspaces,
@@ -184,7 +186,7 @@ _by_workspace = (
 _next = (
     _eligible.outerjoin(_by_goal, _by_goal.c.objective_id == objectives.c.id)
     .outerjoin(_by_workspace, _by_workspace.c.workspace_id == work_items.c.workspace_id)
-    .where(~_reserved)
+    .where(~_reserved, _target.c.basis.is_distinct_from("native_run"))
     .order_by(
         work_items.c.priority.desc(),
         _by_goal.c.last_served,
@@ -359,7 +361,11 @@ class DispatchJournal:
             row = (
                 (
                     await tx.connection.execute(
-                        _eligible.where(work_items.c.id == candidate, ~_reserved)
+                        _eligible.where(
+                            work_items.c.id == candidate,
+                            ~_reserved,
+                            _target.c.basis.is_distinct_from("native_run"),
+                        )
                     )
                 )
                 .mappings()
@@ -367,128 +373,190 @@ class DispatchJournal:
             )
             if row is None:
                 return None
-            now, token = utc_now().isoformat(), new_id("lease")
-            receipt = dispatch_id(row["item"], row["input_revision"])
-            epoch = await database_epoch(tx.connection)
-            previous = await tx.connection.scalar(
-                select(transitions.c.status).where(transitions.c.id == receipt)
+            return await self._reserve_item(tx, row)
+
+    async def _reserve_item(self, tx: Transaction, row: RowMapping) -> DispatchReservation | None:
+        now, token = utc_now().isoformat(), new_id("lease")
+        receipt = dispatch_id(row["item"], row["input_revision"])
+        epoch = await database_epoch(tx.connection)
+        previous = await tx.connection.scalar(
+            select(transitions.c.status).where(transitions.c.id == receipt)
+        )
+        if previous is None:
+            await tx.connection.execute(
+                insert(transitions).values(
+                    id=receipt,
+                    objective_id=row["objective"],
+                    scope_kind="work_item",
+                    scope_id=row["item"],
+                    cause_ref=row["source_id"],
+                    expected_version=row["version"],
+                    input_revision=row["input_revision"],
+                    database_epoch=epoch,
+                    action="dispatch",
+                    status="leased",
+                    lease_token=token,
+                    created_at=now,
+                    updated_at=now,
+                )
             )
-            if previous is None:
-                await tx.connection.execute(
-                    insert(transitions).values(
-                        id=receipt,
-                        objective_id=row["objective"],
-                        scope_kind="work_item",
-                        scope_id=row["item"],
-                        cause_ref=row["source_id"],
-                        expected_version=row["version"],
-                        input_revision=row["input_revision"],
-                        database_epoch=epoch,
-                        action="dispatch",
-                        status="leased",
-                        lease_token=token,
-                        created_at=now,
-                        updated_at=now,
+        elif previous == "released":
+            await tx.connection.execute(
+                update(transitions)
+                .where(transitions.c.id == receipt)
+                .values(
+                    status="leased",
+                    lease_token=token,
+                    expected_version=row["version"],
+                    database_epoch=epoch,
+                    reason=None,
+                    version=transitions.c.version + 1,
+                    updated_at=now,
+                )
+            )
+        else:
+            return None
+        routes, notes = await dispatch_files(
+            tx.connection, row["item"], row["workspace_id"], row["source_id"], row["mandate"]
+        )
+        if not routes or row["chosen_version"] != row["workspace_version"]:
+            reason = (
+                "source_dispatch_not_authorized" if not routes else "workspace_selection_changed"
+            )
+            await self.settle(tx, receipt, token, "blocked", reason)
+            return None
+        source = CoordinationInput(
+            row["objective"], row["source_id"], row["input_revision"], row["text"]
+        )
+        if source.reference.content_digest != row["content_digest"]:
+            await self.settle(tx, receipt, token, "blocked", "source_revision_changed")
+            return None
+        try:
+            passages = await receiver_passages(tx.connection, row["item"], source)
+            adoption = (
+                await adoptions.for_dispatch(
+                    tx.connection,
+                    row["item"],
+                    row["objective"],
+                    row["input_revision"],
+                    epoch,
+                    row["workspace_id"],
+                )
+                if row["basis"] in ("native_task", "native_run")
+                else None
+            )
+        except ServiceError as error:
+            await self.settle(
+                tx,
+                receipt,
+                token,
+                "blocked",
+                str(error.details.get("reason") or error.code.value),
+            )
+            return None
+        binding = DelegationBinding(
+            row["objective"],
+            row["item"],
+            row["workspace_id"],
+            row["mandate"],
+            row["mandate_version"],
+            row["control_epoch"],
+            epoch,
+        )
+        preferences = HyperExecutionPreferences.model_validate(row["execution_settings"])
+        limit = RunExecutionLimit(
+            id=new_id("run_limit"),
+            work_item_id=row["item"],
+            mandate_id=row["mandate"],
+            mandate_revision=row["mandate_version"],
+            permission_level=narrower_permission(
+                preferences.permission_level or row["permission_ceiling"],
+                row["permission_ceiling"],
+            ),
+            authorized_permission=row["permission_ceiling"],
+            source_passages_verified=True,
+            allowed_model_routes=routes,
+        )
+        return DispatchReservation(
+            transition=receipt,
+            token=token,
+            source=source,
+            binding=binding,
+            workspace_version=row["workspace_version"],
+            item_version=row["version"],
+            settings_revision=row["settings_revision"],
+            item_epoch=row["item_epoch"],
+            requirements_revision=row["requirements_revision"],
+            context_epoch=row["context_epoch"],
+            outcome=row["outcome"],
+            preferences=preferences,
+            limit=limit,
+            routes=routes,
+            file_instructions=notes,
+            passages=passages,
+            adoption=adoption,
+        )
+
+    @staticmethod
+    async def _live_item(conn: AsyncConnection, run: Run) -> RowMapping | None:
+        if not run.pending_hyper_adoption or run.execution_limit_ref or run.status != "running":
+            return None
+        if run.pending_approval_ids or run.pending_input_ids or not run.development_id:
+            return None
+        config, _ = await selection(conn)
+        if not config.dispatch_enabled:
+            return None
+        current = (
+            (
+                await conn.execute(
+                    _eligible.where(
+                        work_items.c.id == run.pending_hyper_adoption,
+                        _target.c.basis == "native_run",
+                        ~_reserved,
+                        select(transitions.c.id)
+                        .where(
+                            transitions.c.id == adoptions.PREFIX + work_items.c.id,
+                            transitions.c.scope_id == run.id,
+                            transitions.c.action == adoptions.ADOPT,
+                            transitions.c.status == "pending",
+                        )
+                        .exists(),
+                        ~select(run_continuations.c.run_id)
+                        .where(
+                            run_continuations.c.run_id == run.id,
+                            run_continuations.c.status.in_(("queued", "claimed")),
+                        )
+                        .exists(),
                     )
                 )
-            elif previous == "released":
-                await tx.connection.execute(
-                    update(transitions)
-                    .where(transitions.c.id == receipt)
-                    .values(
-                        status="leased",
-                        lease_token=token,
-                        expected_version=row["version"],
-                        database_epoch=epoch,
-                        reason=None,
-                        version=transitions.c.version + 1,
-                        updated_at=now,
-                    )
-                )
-            else:
-                return None
-            routes, notes = await dispatch_files(
-                tx.connection, row["item"], row["workspace_id"], row["source_id"], row["mandate"]
             )
-            if not routes or row["chosen_version"] != row["workspace_version"]:
-                reason = (
-                    "source_dispatch_not_authorized"
-                    if not routes
-                    else "workspace_selection_changed"
-                )
-                await self.settle(tx, receipt, token, "blocked", reason)
-                return None
-            source = CoordinationInput(
-                row["objective"], row["source_id"], row["input_revision"], row["text"]
-            )
-            if source.reference.content_digest != row["content_digest"]:
-                await self.settle(tx, receipt, token, "blocked", "source_revision_changed")
-                return None
-            try:
-                passages = await receiver_passages(tx.connection, row["item"], source)
-                adoption = (
-                    await adoptions.for_dispatch(
-                        tx.connection,
-                        row["item"],
-                        row["objective"],
-                        row["input_revision"],
-                        epoch,
-                        row["workspace_id"],
-                    )
-                    if row["basis"] == "native_task"
-                    else None
-                )
-            except ServiceError as error:
-                await self.settle(
-                    tx,
-                    receipt,
-                    token,
-                    "blocked",
-                    str(error.details.get("reason") or error.code.value),
-                )
-                return None
-            binding = DelegationBinding(
-                row["objective"],
-                row["item"],
-                row["workspace_id"],
-                row["mandate"],
-                row["mandate_version"],
-                row["control_epoch"],
-                epoch,
-            )
-            preferences = HyperExecutionPreferences.model_validate(row["execution_settings"])
-            limit = RunExecutionLimit(
-                id=new_id("run_limit"),
-                work_item_id=row["item"],
-                mandate_id=row["mandate"],
-                mandate_revision=row["mandate_version"],
-                permission_level=narrower_permission(
-                    preferences.permission_level or row["permission_ceiling"],
-                    row["permission_ceiling"],
-                ),
-                authorized_permission=row["permission_ceiling"],
-                source_passages_verified=True,
-                allowed_model_routes=routes,
-            )
-            return DispatchReservation(
-                transition=receipt,
-                token=token,
-                source=source,
-                binding=binding,
-                workspace_version=row["workspace_version"],
-                item_version=row["version"],
-                settings_revision=row["settings_revision"],
-                item_epoch=row["item_epoch"],
-                requirements_revision=row["requirements_revision"],
-                context_epoch=row["context_epoch"],
-                outcome=row["outcome"],
-                preferences=preferences,
-                limit=limit,
-                routes=routes,
-                file_instructions=notes,
-                passages=passages,
-                adoption=adoption,
-            )
+            .mappings()
+            .one_or_none()
+        )
+        if current is None:
+            return None
+        from zeekagent.modules.storage.internal.persistence.development_repository import (
+            require_settled,
+        )
+        from zeekagent.modules.storage.internal.persistence.hyperagent.seats import seats
+
+        try:
+            await require_settled(conn, run.development_id, include_pending_children=True)
+        except ServiceError:
+            return None
+        managed, _ = await seats(conn)
+        # This native worker already holds a shared slot. Only the managed window grows.
+        return current if managed < config.max_active_work_items else None
+
+    @classmethod
+    async def live_ready(cls, conn: AsyncConnection, run: Run) -> bool:
+        return await cls._live_item(conn, run) is not None
+
+    async def reserve_live(self, tx: Transaction, run: Run) -> DispatchReservation | None:
+        row = await self._live_item(tx.connection, run)
+        if row is None:
+            return None
+        return await self._reserve_item(tx, row)
 
     async def validate(self, tx: Transaction, reserved: DispatchReservation) -> None:
         b = reserved.binding

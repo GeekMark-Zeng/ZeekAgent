@@ -602,6 +602,18 @@ directory_activity_indexes = (
 )
 Index("ix_hyper_inquiry_jobs", inquiries.c.objective_id, inquiries.c.status, inquiries.c.job_id)
 REPORT_TABLES = (inquiries, workspace_reports)
+run_grants = Table(
+    "zeek_hyper_run_grants",
+    metadata,
+    Column("run_id", String, ForeignKey("zeek_runs.id", ondelete="CASCADE"), primary_key=True),
+    Column("session_id", String, nullable=False),
+    Column("development_id", String, nullable=False),
+    Column("config_digest", String, nullable=False),
+    Column("source_generation", Integer, nullable=False),
+    Column("source_checkpoint", JSON(none_as_null=True)),
+    Column("issued_limit", JSON, nullable=False),
+    CheckConstraint("source_generation > 0"),
+)
 COORDINATION_TABLES = (
     *INITIAL_COORDINATION_TABLES,
     target_resolutions,
@@ -612,4 +624,5 @@ COORDINATION_TABLES = (
     *REPORT_TABLES,
     workspace_aliases,
     *PROFILE_TABLES,
+    run_grants,
 )

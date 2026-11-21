@@ -109,7 +109,10 @@ export function WorkspaceTargets({
                   <span className="hyper-target-path" data-no-i18n>
                     {text(record(row.workspace).root_path)}
                   </span>
-                  {!!row.adoption_run_id && <small>Original task selected</small>}
+                  {!!row.adoption_run_id && (
+                    <small>{row.basis === "native_run" && !row.instruction_received
+                      ? "Selected for handover" : "Original task selected"}</small>
+                  )}
                   {!!row.answer_text && !row.adoption_run_id && (
                     <small>
                       <span>Your answer</span> ·{" "}

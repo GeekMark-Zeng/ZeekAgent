@@ -124,12 +124,28 @@ class HistoryService:
                 agent_name="HyperAgent" if coordinator else None,
             )
         else:
-            for origin, group in groupby(passages, key=lambda p: p.input_id):
-                excerpts = self.passage_blocks(tuple(group))
-                await self.record_message(
-                    transaction, session_id, "user", excerpts, turn_id=turn.id, source_ids=[origin]
-                )
+            await self.record_excerpts(transaction, session_id, turn.id, passages)
         return turn
+
+    async def record_excerpts(
+        self,
+        transaction: Transaction,
+        session_id: str,
+        turn_id: str,
+        passages: tuple[ReceiverPassage, ...],
+    ) -> list[str]:
+        recorded = []
+        for origin, group in groupby(passages, key=lambda p: p.input_id):
+            message = await self.record_message(
+                transaction,
+                session_id,
+                "user",
+                self.passage_blocks(tuple(group)),
+                turn_id=turn_id,
+                source_ids=[origin],
+            )
+            recorded.append(message.id)
+        return recorded
 
     async def record_message(
         self,

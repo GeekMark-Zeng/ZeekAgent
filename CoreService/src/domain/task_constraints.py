@@ -105,7 +105,7 @@ class TaskRestriction(StrictModel):
 
 
 class ScopeInput(StrictModel):
-    kind: Literal["turn", "input"]
+    kind: Literal["turn", "input", "user_excerpt"]
     id: str
     run_id: str
 

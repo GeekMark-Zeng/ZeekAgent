@@ -7,7 +7,7 @@ from zeekagent.domain.providers import ModelBinding
 from zeekagent.modules.contracts.api.run_model_routes import require_routes
 from zeekagent.modules.storage.internal.persistence.conversation_tables import messages
 from zeekagent.modules.storage.internal.persistence.development_tables import development_executions
-from zeekagent.modules.storage.internal.persistence.hyperagent.tables import assignments
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import assignments, run_grants
 from zeekagent.modules.storage.internal.persistence.run_access import read_run_model_routes
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
 
@@ -40,6 +40,7 @@ async def routing_sources(
                 .as_string()
                 .is_not(None),
                 select(assignments.c.id).where(assignments.c.run_id == runs.c.id).exists(),
+                select(run_grants.c.run_id).where(run_grants.c.run_id == runs.c.id).exists(),
             ),
         )
     )

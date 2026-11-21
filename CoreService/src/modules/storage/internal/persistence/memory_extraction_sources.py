@@ -3,6 +3,7 @@
 from sqlalchemy import func, or_, select, true, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import MemorySettings
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import Run, RunConfiguration
@@ -17,6 +18,7 @@ from zeekagent.modules.storage.internal.persistence.execution_repository import 
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
 from zeekagent.modules.storage.internal.persistence.history_queries import message_view
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
+from zeekagent.modules.storage.internal.persistence.run_access import read_run_access
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
 
 
@@ -60,7 +62,16 @@ async def extraction_configuration(
     if row is None or not MemorySettings.model_validate(row.memory or {}).automatic_extraction:
         return None
     value = await connection.scalar(select(snapshot).where(config_snapshots.c.id == row.id))
-    return RunConfiguration.model_validate(value)
+    configuration = RunConfiguration.model_validate(value)
+    # Freeze the Run's effective ceiling for the job, including authority issued
+    # after the original configuration was recorded.
+    try:
+        _, limit = await read_run_access(connection, run.session_id, run.id)
+    except ServiceError as error:
+        if error.code == ErrorCode.PERMISSION_DENIED:
+            return None
+        raise
+    return configuration.model_copy(update={"execution_limit": limit})
 
 
 async def new_extraction_messages(

@@ -36,6 +36,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     directory_activity_indexes,
     inputs,
     requirement_scope_index,
+    run_grants,
     setting_changes,
     target_resolutions,
     work_item_workspace_page,
@@ -94,10 +95,14 @@ def schedule_existing_activity(target: sqlite3.Connection) -> None:
 def install_coordination_tables(target: sqlite3.Connection) -> None:
     pending: tuple[Table, ...]
     revision = target.execute("SELECT version_num FROM zeek_schema_version").fetchone()[0]
+    if revision == "current-20":
+        target.execute(str(CreateTable(run_grants).compile(dialect=sqlite.dialect())))
+        target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
+        return
     if revision == "current-19":
-        pending = PROFILE_TABLES
+        pending = (*PROFILE_TABLES, run_grants)
     elif revision in {"current-16", "current-17", "current-18"}:
-        pending = (workspace_aliases, *PROFILE_TABLES)
+        pending = (workspace_aliases, *PROFILE_TABLES, run_grants)
         if revision != "current-18":
             pending = (*REPORT_TABLES, *pending)
         if revision == "current-16":

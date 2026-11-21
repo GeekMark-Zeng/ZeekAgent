@@ -17,6 +17,7 @@ import { TaskReports } from "./WorkspaceReports";
 
 const dispatchReasons: Record<string, string> = {
   adoption_source_changed: "The selected execution is no longer available. Review the original task.",
+  adoption_source_finished: "The task finished before handover. Select a task to continue.",
   source_receiver_mismatch: "The quoted request names a different workspace. Review its recipient.",
   required_source_route_denied:
     "The source does not authorize this model route.",

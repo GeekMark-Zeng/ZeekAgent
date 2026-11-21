@@ -3,6 +3,9 @@
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import (
     has_file_history as has_file_history,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import (
+    needs_source_routing as needs_source_routing,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.model_history import (
     HistorySources as HistorySources,
 )

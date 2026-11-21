@@ -36,6 +36,7 @@ from zeekagent.modules.storage.api import conversation_tables as history
 from zeekagent.modules.storage.api import run_tables as tables
 from zeekagent.modules.storage.api.history import HistoryService
 from zeekagent.modules.storage.api.hyperagent import (
+    DispatchJournal,
     WorkItemSettings,
     replace_assignment,
     turn_settings,
@@ -102,9 +103,28 @@ class RunService:
         self.on_success: Callable[[Transaction, Run], Awaitable[None]] | None = None
         self.development_router_model: Any = None
         self.claim_gate: ClaimGate | None = None
+        self.adopt_at_boundary: (
+            Callable[[Transaction, Run, RunConfiguration], Awaitable[Run]] | None
+        ) = None
         self.on_managed_stop: (
             Callable[[Transaction, RunExecutionLimit, str], Awaitable[None]] | None
         ) = None
+
+    async def live_adoption_ready(self, run: Run) -> bool:
+        if not self.adopt_at_boundary or not run.pending_hyper_adoption:
+            return False
+        async with self.database.engine.connect() as connection:
+            return await DispatchJournal.live_ready(connection, run)
+
+    async def apply_live_adoption(self, run: Run, configuration: RunConfiguration) -> Run:
+        if not self.adopt_at_boundary or not run.pending_hyper_adoption or not run.development_id:
+            return run
+        from zeekagent.modules.storage.api.task_scope_admission import scope_lock
+
+        async with scope_lock(self.database, run.development_id), self.database.transaction() as tx:
+            current = run_record(await run_row(tx.connection, run.id))
+            check_identity(current, generation=run.generation)
+            return await self.adopt_at_boundary(tx, current, configuration)
 
     def _elapsed_delta(self, row: RowMapping, now_ns: int) -> int:
         if (
@@ -728,6 +748,18 @@ class RunService:
             check_identity(run, generation=generation)
             if run.status in TERMINAL_STATUSES:
                 return run
+            if (
+                status == "succeeded"
+                and self.adopt_at_boundary
+                and run.pending_hyper_adoption
+                and await DispatchJournal.live_ready(transaction.connection, run)
+            ):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "A selected mandate is ready for this Run.",
+                    409,
+                    details={"reason": "live_adoption_pending"},
+                )
             if status == "succeeded" and run.execution_limit is not None:
                 from zeekagent.modules.storage.api.hyperagent_inputs import pending_input_scope
 

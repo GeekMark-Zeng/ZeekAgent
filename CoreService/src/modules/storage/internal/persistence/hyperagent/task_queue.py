@@ -223,6 +223,18 @@ def task_rows(*, details: bool = False, check_files: bool = False) -> Select[tup
             runs.c.id.label("run_id"),
             func.coalesce(
                 failure,
+                case(
+                    (
+                        and_(state == "dispatch_blocked", targets.c.basis == "native_run"),
+                        select(transitions.c.reason)
+                        .where(
+                            transitions.c.id == "adopt:" + work_items.c.id,
+                            transitions.c.status == "pending",
+                        )
+                        .correlate(work_items)
+                        .scalar_subquery(),
+                    )
+                ),
                 case((and_(state == "ready", opted_in, ~issued), "source_dispatch_not_authorized")),
             ).label("dispatch_reason"),
             source_id.label("source_input_id"),

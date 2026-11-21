@@ -13,9 +13,17 @@ from zeekagent.domain.task_constraints import (
     TaskConstraintState,
     TaskRestriction,
 )
-from zeekagent.modules.storage.internal.persistence.conversation_tables import turns
+from zeekagent.modules.storage.internal.persistence.conversation_tables import (
+    message_versions,
+    messages,
+    turns,
+)
 from zeekagent.modules.storage.internal.persistence.history_queries import coordinator_started_turn
-from zeekagent.modules.storage.internal.persistence.run_tables import run_inputs, task_constraints
+from zeekagent.modules.storage.internal.persistence.run_tables import (
+    run_inputs,
+    runs,
+    task_constraints,
+)
 
 
 def scope_id(run: Run) -> str:
@@ -42,6 +50,10 @@ async def accept_scope_input(connection: AsyncConnection, run: Run, source: Scop
     identity = scope_id(run)
     state = await read_scope(connection, identity)
     if state is None:
+        if source.kind == "user_excerpt":
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "The native task scope is unavailable.", 409
+            )
         if source.kind != "turn":
             return
         state = TaskConstraintState(scope_id=identity)
@@ -70,6 +82,23 @@ async def input_texts(connection: AsyncConnection, state: TaskConstraintState) -
         if source.kind == "turn":
             value = await connection.scalar(
                 select(turns.c.input_json).where(turns.c.id == source.id)
+            )
+        elif source.kind == "user_excerpt":
+            snapshot = message_versions.c.snapshot_json
+            value = await connection.scalar(
+                select(snapshot)
+                .join(messages, messages.c.id == message_versions.c.message_id)
+                .join(runs, runs.c.turn_id == messages.c.turn_id)
+                .where(
+                    runs.c.id == source.run_id,
+                    runs.c.session_id == messages.c.owner_session_id,
+                    messages.c.id == source.id,
+                    messages.c.role == "user",
+                    message_versions.c.version == 1,
+                    snapshot["role"].as_string() == "user",
+                    snapshot["content_blocks"][0]["data"]["kind"].as_string()
+                    == "coordination_source_excerpt",
+                )
             )
         else:
             saved = await connection.scalar(

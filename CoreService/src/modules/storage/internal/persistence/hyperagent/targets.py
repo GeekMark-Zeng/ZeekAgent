@@ -455,7 +455,10 @@ class TargetJournal:
                     if choice is None:
                         raise adoptions.changed()
                     await self.require_live(tx.connection, [choice])
-                selected = (matches[0], "native_task")
+                selected = (
+                    matches[0],
+                    "native_run" if adoption.run_status in adoptions.LIVE else "native_task",
+                )
                 answer_text = body.run_id
             elif isinstance(body, HyperTargetLookup):
                 await self.require_live(tx.connection, offered)
@@ -547,7 +550,7 @@ class TargetJournal:
                                 work_items.c.management_state == "managed",
                                 work_items.c.dispatch_state.in_(
                                     (*UNSTARTED, "dispatch_blocked")
-                                    if row.basis == "native_task"
+                                    if row.basis in ("native_task", "native_run")
                                     else UNSTARTED
                                 ),
                             )

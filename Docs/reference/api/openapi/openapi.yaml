@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.128
+  version: 1.0.0-rc.129
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -707,9 +707,9 @@ components:
     TurnRetry:
       $ref: ./schemas/runtime-1.yaml#/TurnRetry
     Run:
-      $ref: ./schemas/runtime-1.yaml#/Run
+      $ref: ./schemas/run.yaml#/Run
     RunExecutionLimit:
-      $ref: ./schemas/runtime-1.yaml#/RunExecutionLimit
+      $ref: ./schemas/run.yaml#/RunExecutionLimit
     Invocation:
       $ref: ./schemas/runtime-1.yaml#/Invocation
     Attempt:
@@ -1330,40 +1330,13 @@ components:
       $ref: ./schemas/provider-migration.yaml#/ProviderScopeMigrationResult
   parameters:
     IfMatch:
-      name: If-Match
-      in: header
-      required: true
-      description: Strong resource ETag, for example "3". The target resource is documented on each operation.
-      schema:
-        type: string
-        pattern: ^"[1-9][0-9]*"$
-      example: '"3"'
+      $ref: ./parameters/request.yaml#/IfMatch
     IdempotencyKey:
-      name: Idempotency-Key
-      in: header
-      required: true
-      description: Stable key for one logical action. Reuse on retry with identical semantic input.
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 128
-      example: request-01
+      $ref: ./parameters/request.yaml#/IdempotencyKey
     LastEventId:
-      name: Last-Event-ID
-      in: header
-      required: false
-      description: Opaque event cursor from the last received SSE id.
-      schema:
-        $ref: '#/components/schemas/Cursor'
+      $ref: ./parameters/request.yaml#/LastEventId
     Range:
-      name: Range
-      in: header
-      required: false
-      description: One bytes range; multiple ranges are not supported.
-      schema:
-        type: string
-        pattern: ^bytes=(?:[0-9]+-[0-9]*|-[0-9]+)$
-      example: bytes=0-1023
+      $ref: ./parameters/request.yaml#/Range
   headers:
     ETag:
       description: Strong ETag matching the resource version.

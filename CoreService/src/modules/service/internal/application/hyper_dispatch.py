@@ -6,7 +6,7 @@ from contextlib import AsyncExitStack
 from functools import partial
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.resources import ContentBlock, InputTextBlock, Session, UserInput
+from zeekagent.domain.resources import InputTextBlock, Session, UserInput
 from zeekagent.domain.runs import RunAccepted, RunConfiguration, TurnCreate
 from zeekagent.domain.session_starts import SessionFromMessage
 from zeekagent.domain.tool_permissions import narrower_permission
@@ -26,6 +26,7 @@ from zeekagent.modules.service.internal.application.settings import SettingsServ
 from zeekagent.modules.storage.api.hyperagent import (
     DispatchJournal,
     DispatchReservation,
+    NativeTaskAdmission,
     SettingsRestart,
     SourceRevalidation,
     TaskCheckpointJournal,
@@ -62,6 +63,10 @@ class WorkspaceDispatch:
         self.checkpoint_retry_at = 0.0
         self.starts.runs.claim_gate = managed_claim_gate(starts.database, capacity)
         self.starts.runs.on_managed_stop = self.journal.record_stop
+        self.admission = NativeTaskAdmission(
+            self.journal, starts.runs.history, delegate_instruction
+        )
+        self.starts.runs.adopt_at_boundary = self.admission.adopt_running
         self.preparing: asyncio.Task[None] | None = None
         self.started = asyncio.Event()
         self.next_revalidation = 0.0
@@ -347,11 +352,9 @@ class WorkspaceDispatch:
             self.started.set()
             outcome, reason = "released", None
             try:
-                b = reserved.binding
                 prepared = await self._receiver(reserved)
                 configuration = prepared.configuration
                 require_configuration_routes(configuration, reserved.routes)
-                instruction = delegate_instruction(reserved.source, b, reserved.instruction_text)
                 async with self.starts.database.transaction() as tx:
                     await self.journal.validate(tx, reserved)
                     if reserved.adoption:
@@ -379,18 +382,7 @@ class WorkspaceDispatch:
                         session, run = await self.starts.admit_first(
                             tx, prepared, reserved.limit, passages=reserved.passages
                         )
-                    receipt = await self.journal.bind(
-                        tx, reserved, instruction, session.id, run.run_id
-                    )
-                    await self.starts.runs.history.record_message(
-                        tx,
-                        session.id,
-                        "coordinator",
-                        [ContentBlock(type="text", text=instruction.text)],
-                        agent_name="HyperAgent",
-                        turn_id=run.turn_id,
-                        source_ids=[reserved.source.input_id, receipt],
-                    )
+                    await self.admission.deliver(tx, reserved, session.id, run.run_id, run.turn_id)
                 outcome = "accepted"
             except ServiceError as error:
                 if error.retryable:

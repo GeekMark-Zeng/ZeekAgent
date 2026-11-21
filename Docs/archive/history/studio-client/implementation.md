@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 在原任务运行中交接
+
+接续选择器显示原任务的执行状态。用户可以区分已完成、正在执行及仍在等待答复或审批的任务。确认后先显示「已选择，等待交接」，原工作区收到指令后再显示接收回执。正式 Electron 构建在 1200 和 610 像素宽度下分别展示了待答复和已完成任务。选中待答复任务、确认并重新加载后，原问题继续等待，服务保留同一条选择，授权记录仍为空。[操作说明](../../../implementation/core-service/hyperagent.md#接续普通会话里的任务)
+
 ## 2026-11-22 在分工建议中接续普通任务
 
 用户可在一项分工下查看可接续的已完成任务，核对工作区和会话后明确选择。候选按需分页加载。桌面验收使用两个独立工作区的普通会话，在宽窗和窄窗中选中其中一项，确认后重新加载页面，选择仍指向原 Run。服务接口回归另行核对实际派工、并发争用、来源过期重选及权限继承。[操作说明](../../../implementation/core-service/hyperagent.md#接续普通会话中已完成的任务)

@@ -493,15 +493,16 @@ async def resolve_target(
 @router.get(
     "/adoption-candidates",
     operation_id="listHyperAdoptionCandidates",
-    summary="Browse completed native tasks available for explicit continuation",
+    summary="Browse native tasks eligible for handover or continuation",
 )
 async def adoption_candidates(
     coordinator: Coordinator,
-    workspace_id: str | None = None,
+    workspace_id: Annotated[str | None, Query(min_length=1, max_length=256)] = None,
     resolution_id: str | None = None,
     limit: PageSize = 50,
     cursor: Cursor = None,
 ) -> HyperAdoptionPage:
+    """Return active and successfully completed native tasks within the selected workspace scope."""
     return await coordinator.targets.adoption_candidates(workspace_id, limit, cursor, resolution_id)
 
 

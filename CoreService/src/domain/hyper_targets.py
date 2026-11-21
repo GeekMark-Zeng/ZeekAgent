@@ -9,7 +9,7 @@ from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.resources import NonemptyString
 
-TargetBasis = Literal["id", "path", "alias", "user_choice", "native_task"]
+TargetBasis = Literal["id", "path", "alias", "user_choice", "native_task", "native_run"]
 
 
 class HyperTargetResolution(StrictModel):
@@ -60,6 +60,9 @@ class HyperAdoptionCandidate(StrictModel):
     development_id: str
     goal: str
     run_id: str
+    run_status: Literal[
+        "queued", "running", "waiting_input", "waiting_approval", "paused", "succeeded"
+    ] = "succeeded"
     source_version: str
 
 

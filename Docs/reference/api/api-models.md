@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.128; 464 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.129; 464 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -571,7 +571,7 @@ Additional properties: false. Conditional definitions: none.
 | state | yes | `"needs_reference" \| "needs_choice" \| "registered"` |  |
 | candidates | yes | `Array<Schemas["HyperWorkspaceSummary"]>` |  |
 | workspace | yes | `(Schemas["HyperWorkspaceSummary"] \| null)` |  |
-| basis | yes | `("id" \| "path" \| "alias" \| "user_choice" \| "native_task" \| null)` |  |
+| basis | yes | `("id" \| "path" \| "alias" \| "user_choice" \| "native_task" \| "native_run" \| null)` |  |
 | work_item_id | yes | `(string \| null)` |  |
 | answer_text | yes | `(string \| null)` |  |
 | instruction_received | no | `boolean` | default: false |
@@ -1678,6 +1678,7 @@ Additional properties: true. Conditional definitions: none.
 | retry_of_run_id | no | `(Schemas["Id"] \| null)` |  |
 | phases | yes | `Array<Schemas["PhaseSummary"]>` |  |
 | development_id | no | `(string \| null)` | default: null |
+| pending_hyper_adoption | no | `(string \| null)` | Selected work item awaiting a native execution boundary. Selection grants no execution authority. |
 
 ## RunExecutionLimit
 
@@ -6079,6 +6080,7 @@ Additional properties: false. Conditional definitions: none.
 | goal | yes | `string` |  |
 | run_id | yes | `string` |  |
 | source_version | yes | `string` |  |
+| run_status | no | `"queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "paused" \| "succeeded"` | default: "succeeded" |
 
 ## HyperAdoptionPage
 

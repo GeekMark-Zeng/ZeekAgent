@@ -802,10 +802,10 @@ class RunDriver:
                 for limit in (claimed.execution_limit, configuration.execution_limit)
             )
             if not restricted:
-                from zeekagent.modules.storage.api.run_access import has_file_history
+                from zeekagent.modules.storage.api.run_access import needs_source_routing
 
                 async with self.runs.database.engine.connect() as connection:
-                    restricted = await has_file_history(connection, run.session_id, run.id)
+                    restricted = await needs_source_routing(connection, run.session_id, run.id)
             if restricted:
                 source_token = managed_model_source.set((run.session_id, run.id))
             if configuration.model_binding is None and configuration.workflow is None:
@@ -829,6 +829,10 @@ class RunDriver:
                     return
                 from zeekagent.modules.storage.api.workflow_activity import workflow_in_progress
 
+                if current.pending_hyper_adoption:
+                    current = await self.runs.apply_live_adoption(current, configuration)
+                    if current.execution_limit_ref and source_token is None:
+                        source_token = managed_model_source.set((current.session_id, current.id))
                 preserve = configuration.inline_workflow_guidance or (
                     configuration.tracks_workflow_guidance
                     and await workflow_in_progress(self.runs.database, current)
@@ -899,7 +903,8 @@ class RunDriver:
                     return
                 except ServiceError as error:
                     if (
-                        error.details.get("reason") != "addressed_input_pending"
+                        error.details.get("reason")
+                        not in ("addressed_input_pending", "live_adoption_pending")
                         and not (await self.runs.get(run.id)).pending_input_ids
                     ):
                         raise
