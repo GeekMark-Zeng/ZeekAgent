@@ -1,6 +1,6 @@
 import { record, records, text, type RecordValue } from "../../state/records";
 import { conversationBlocks } from "./conversation-activity";
-import { steeringReceipt } from "./steering-messages";
+import { isCoordinationExcerpt, steeringReceipt } from "./steering-messages";
 import { retryNotice } from "./retry-activity";
 
 function visibleMessage(message: RecordValue) {
@@ -172,16 +172,18 @@ export function executionSections(
         ["failed", "cancelled", "paused", "recovery_required"].includes(
           text(run.status),
         ));
-    // Accepted steering and question answers belong to this execution.
-    // Keep it visible until its own run has a confirmed, later final answer.
+    // The workspace conversation keeps the user's addressed passages beside the
+    // coordinator's instructions, including after the execution finishes.
     const steering = steeringReceipt(message);
+    const inputBlocks = records(message.content_blocks);
+    const addressed = !!steering && inputBlocks.some((block) => isCoordinationExcerpt(message, block));
     const inputWithinTask =
       !!delivery &&
       (positions.get(delivery.final_message_id) ?? -1) > index &&
-      (records(message.content_blocks).some(
+      (inputBlocks.some(
         (block) => record(block.data).kind === "question_answer",
       ) ||
-        (!!steering && steering.status !== "pending"));
+        (!!steering && !addressed && steering.status !== "pending"));
     const foldable =
       finished &&
       message.role !== "coordinator" &&

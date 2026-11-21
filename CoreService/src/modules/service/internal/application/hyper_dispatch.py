@@ -27,6 +27,11 @@ from zeekagent.modules.storage.api.hyperagent import (
     managed_claim_gate,
     next_settings_restart,
 )
+from zeekagent.modules.storage.api.hyperagent_inputs import (
+    hold_input,
+    resolve_input,
+    terminal_ticket,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +56,7 @@ class WorkspaceDispatch:
         self.started = asyncio.Event()
         self.next_revalidation = 0.0
         self.next_settings_retry = 0.0
+        self.next_input_retry = 0.0
 
     async def process_controls(self) -> None:
         if not self.starts.database.may_have_managed_work:
@@ -105,6 +111,10 @@ class WorkspaceDispatch:
             work = self._restart(restart, admission.pop_all())
         elif reserved := await self.journal.reserve(self.capacity):
             work = self._prepare(reserved, admission.pop_all())
+        elif asyncio.get_running_loop().time() >= self.next_input_retry and (
+            followup := await terminal_ticket(self.starts.database)
+        ):
+            work = self._continue_input(followup, admission.pop_all())
         else:
             if asyncio.get_running_loop().time() < self.next_revalidation:
                 return propagated or settled
@@ -116,6 +126,45 @@ class WorkspaceDispatch:
         self.preparing = asyncio.create_task(work)
         self.preparing.add_done_callback(self._finished)
         return True
+
+    async def _continue_input(self, ticket: str, admission: AsyncExitStack) -> None:
+        async with admission:
+            self.started.set()
+            db, runs = self.starts.database, self.starts.runs
+            try:
+                async with db.engine.connect() as connection:
+                    delivery = await resolve_input(connection, ticket)
+                request = TurnCreate(
+                    input=delivery.user_input(),
+                    development_action="continue",
+                    development_id=delivery.development,
+                    busy_action="reject",
+                )
+                await runs.create_turn(
+                    delivery.session,
+                    request,
+                    ticket,
+                    admission=RunAdmission(
+                        path=f"/hyperagent/work-items/{delivery.item}/inputs",
+                        semantics={"command": ticket},
+                        prepare=runs.prepare_configuration,
+                        workflow_version_id=None,
+                        graph_version=GRAPH_VERSION,
+                        directed_input=delivery,
+                    ),
+                )
+            except ServiceError as error:
+                if error.retryable or error.code.value == "session_busy":
+                    self.next_input_retry = asyncio.get_running_loop().time() + 1
+                else:
+                    async with db.transaction() as tx:
+                        await hold_input(
+                            tx, ticket, str(error.details.get("reason") or error.code.value)
+                        )
+            except Exception:
+                async with db.transaction() as tx:
+                    await hold_input(tx, ticket, "dispatch_preparation_failed")
+                raise
 
     async def _restart(self, ticket: SettingsRestart, admission: AsyncExitStack) -> None:
         async with admission:

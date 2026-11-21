@@ -137,6 +137,23 @@ it("keeps a received workspace instruction addressable in the finished conversat
   expect(node?.closest("[hidden]")).toBeNull();
 });
 
+it("keeps the original addressed user passage visible after a managed run finishes", () => {
+  const original = String.raw`Also check C:\repo\.ledger\invoice_04.txt.`;
+  const followup = {
+    ...steering,
+    source_ids: ["input_guidance", "hinput_origin"],
+    content_blocks: [{ type: "text", text: original, data: {
+      kind: "coordination_source_excerpt", input_id: "hinput_origin", revision: 2,
+      start_offset: 0, end_offset: original.length,
+    } }],
+  };
+  setup(run, [user, progress, followup, final]);
+  const node = screen.getByText(original).closest("[data-message-id]");
+  expect(node?.getAttribute("data-message-role")).toBe("user");
+  expect(node?.getAttribute("data-message-id")).toBe("steering");
+  expect(node?.closest("[hidden]")).toBeNull();
+});
+
 it("keeps retry records inside the completed process while leaving only the final answer outside", () => {
   const retry = {
     ...progress,

@@ -1,5 +1,12 @@
 import { record, records, text, type RecordValue } from "../../state/records";
 
+export function isCoordinationExcerpt(message: RecordValue, block: RecordValue): boolean {
+  const origin = record(block.data);
+  return message.role === "user" && block.type === "text" &&
+    origin.kind === "coordination_source_excerpt" && typeof origin.input_id === "string" &&
+    Array.isArray(message.source_ids) && message.source_ids.includes(origin.input_id);
+}
+
 export function steeringReceipt(message: RecordValue): RecordValue | undefined {
   if (message.role !== "user") return undefined;
   if (

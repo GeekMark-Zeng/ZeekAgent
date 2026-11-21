@@ -30,6 +30,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence import accepted_joint
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    active_input_mandate,
     active_source_mandate,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import original_texts
@@ -121,6 +122,7 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
     if not limit or run.status != "succeeded":
         return
     targets, spans = target_resolutions.c, source_spans.c
+    received = inputs.alias("received_followup")
     claimed = (
         await tx.connection.execute(
             select(
@@ -152,6 +154,17 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
                 work_items.c.management_state == "managed",
                 objectives.c.intent == "active",
                 objectives.c.review_required.is_(False),
+                or_(
+                    spans.source_revision <= spans.plan_revision,
+                    select(received.c.id)
+                    .where(
+                        received.c.parent_input_id == spans.source_input_id,
+                        received.c.objective_id == spans.objective_id,
+                        received.c.work_item_id == limit.work_item_id,
+                        received.c.delivery_state == "delivered",
+                    )
+                    .exists(),
+                ),
             )
         )
     ).all()
@@ -289,15 +302,32 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
         .correlate(runs)
         .exists()
     )
+    command = inputs.alias("accepted_work_item_input")
+    withdrawn_input = (
+        select(command.c.id)
+        .where(
+            command.c.work_item_id == work_items.c.id,
+            command.c.parent_input_id == inputs.c.id,
+            command.c.objective_id == inputs.c.objective_id,
+            command.c.delivery_state == "delivered",
+            ~select(mandates.c.id).where(active_input_mandate(command)).correlate(command).exists(),
+        )
+        .correlate(inputs, work_items)
+        .exists()
+    )
     withdrawn = (
         select(inputs.c.id)
         .where(
             inputs.c.objective_id == bindparam("source_objective"),
             inputs.c.issuer_kind == "user",
-            inputs.c.input_revision <= bindparam("source_revision"),
-            ~select(mandates.c.id).where(active_source_mandate).correlate(inputs).exists(),
+            or_(
+                (inputs.c.delivery_state != "addressed")
+                & (inputs.c.input_revision <= bindparam("source_revision"))
+                & ~select(mandates.c.id).where(active_source_mandate).correlate(inputs).exists(),
+                (inputs.c.delivery_state == "addressed") & withdrawn_input,
+            ),
         )
-        .correlate(None)
+        .correlate(work_items)
         .exists()
     )
     return (

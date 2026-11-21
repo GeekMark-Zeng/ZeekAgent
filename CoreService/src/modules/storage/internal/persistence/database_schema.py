@@ -70,6 +70,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     COORDINATION_TABLES,
     assignment_history,
     execution_scope_index,
+    input_recipients,
     source_progress,
     source_work,
     superseded_handoffs,
@@ -180,6 +181,7 @@ async def initialize_schema(engine: AsyncEngine) -> None:
             # Existing databases get them once; subsequent starts only inspect index metadata.
             for index in (
                 execution_scope_index,
+                input_recipients,
                 *CLEANUP_INDEXES,
                 artifact_tables.snapshot_lookup_index,
                 job_tables.queued_jobs_index,

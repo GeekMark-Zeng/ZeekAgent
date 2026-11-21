@@ -864,8 +864,11 @@ class RunDriver:
                 try:
                     await self.runs.finish(run.id, run.generation, "succeeded")
                     return
-                except ServiceError:
-                    if not (await self.runs.get(run.id)).pending_input_ids:
+                except ServiceError as error:
+                    if (
+                        error.details.get("reason") != "addressed_input_pending"
+                        and not (await self.runs.get(run.id)).pending_input_ids
+                    ):
                         raise
         except asyncio.CancelledError:
             current = await self.runs.get(run.id)

@@ -40,6 +40,34 @@ function setup() {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("shows the real recipient and delivery state of a follow-up and opens its workspace session", async () => {
+  const goal = { id: "addressed", title: "Review both ledgers", input_revision: 2, intent: "active" };
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "followup" });
+    if (op === "listHyperObjectives") return reply({ items: [goal] });
+    if (op === "getHyperObjective") return reply(goal);
+    if (op === "listHyperObjectiveInputs") return reply({ items: [{
+      id: "second", text: "Check the balance in billing.", input_revision: 2, delivery_state: "addressed",
+      deliveries: [
+        { work_item_id: "a", workspace_id: "billing", workspace_name: "Billing", outcome: "Review accounts",
+          session_id: "billing-session", state: "delivered" },
+        { work_item_id: "b", workspace_id: "audit", workspace_name: "Audit", outcome: "Review evidence",
+          session_id: "audit-session", state: "held", reason: "work_item_pause" },
+      ],
+    }] });
+    return reply({ items: [] });
+  });
+  const { context } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
+  fireEvent.click(await screen.findByRole("button", { name: goal.title }));
+  const billing = await screen.findByRole("button", { name: /Billing.*Review accounts/ });
+  expect(billing.closest("li")?.textContent).toContain("Workspace received");
+  expect(screen.getByText("Audit").closest("li")?.textContent).toContain("On hold");
+  fireEvent.click(billing);
+  expect(context.selectWorkspace).toHaveBeenCalledWith("billing");
+  expect(context.selectSession).toHaveBeenCalledWith("billing-session");
+});
+
 it("keeps a previous delivery with its original input and downloads that revision's report", async () => {
   const goal = { id: "history", title: "Ledger history", input_revision: 2, intent: "active" };
   const completed = (revision: number) => ({

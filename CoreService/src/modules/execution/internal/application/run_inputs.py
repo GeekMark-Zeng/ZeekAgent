@@ -7,6 +7,7 @@ from pydantic import JsonValue
 from sqlalchemy import insert, select, update
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.resources import UserInput
 from zeekagent.domain.runs import Run, RunConfiguration, RunInput, RunInputCreate
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.domain.skills import Skill
@@ -37,6 +38,85 @@ from zeekagent.modules.storage.api.transactions import Database, MutationResult,
 class Boundary:
     run: Run
     applied_inputs: tuple[RunInput, ...]
+
+
+def validate_steer(configuration: RunConfiguration, value: UserInput) -> None:
+    validate_skill_selection(
+        value.selected_skill_ids,
+        [Skill.model_validate(value) for value in configuration.skills],
+        configuration.agent_binding,
+    )
+
+    targets = requested_templates(
+        value,
+        configuration.agent_binding.definition.delegation.template_refs
+        if configuration.agent_binding
+        else [],
+    )
+    if targets and (
+        configuration.tool_permissions is None
+        or any(
+            limit.allowed_tools is not None and "start_agent_task" not in limit.allowed_tools
+            for limit in ToolPermissionSnapshot.model_validate(
+                configuration.tool_permissions
+            ).limits("frozen")
+        )
+    ):
+        raise ServiceError(ErrorCode.PERMISSION_DENIED, "This run does not permit delegation.", 403)
+
+
+async def accept_input(transaction: Transaction, run: Run, item: RunInput) -> Run:
+    await transaction.connection.execute(
+        insert(tables.run_inputs).values(
+            id=item.id,
+            version=1,
+            created_at=item.created_at.isoformat(),
+            updated_at=item.created_at.isoformat(),
+            run_id=run.id,
+            status="pending",
+            expected_generation=run.generation,
+            snapshot_json=item.model_dump(mode="json"),
+        )
+    )
+    if item.kind == "answer":
+        await transaction.connection.execute(
+            update(tables.run_questions)
+            .where(tables.run_questions.c.id == item.question_id)
+            .values(
+                status="answer_received",
+                input_id=item.id,
+                version=tables.run_questions.c.version + 1,
+                updated_at=item.created_at.isoformat(),
+            )
+        )
+    from zeekagent.domain.task_constraints import ScopeInput
+    from zeekagent.modules.storage.api.task_constraints import accept_scope_input
+
+    await accept_scope_input(
+        transaction.connection,
+        run,
+        ScopeInput(kind="input", id=item.id, run_id=run.id),
+    )
+    updated = await save_run(
+        transaction,
+        run.model_copy(
+            update={
+                "pending_input_ids": [*run.pending_input_ids, item.id],
+            }
+        ),
+    )
+    await run_event(
+        transaction,
+        updated,
+        "input.accepted",
+        {
+            "input_id": item.id,
+            "status": "pending",
+            "applied_generation": None,
+        },
+        activity_subject=item.question_id if item.kind == "answer" else None,
+    )
+    return updated
 
 
 class RunInputService:
@@ -79,31 +159,7 @@ class RunInputService:
                 )
             )
             if request.kind == "steer":
-                validate_skill_selection(
-                    request.input.selected_skill_ids,
-                    [Skill.model_validate(value) for value in configuration.skills],
-                    configuration.agent_binding,
-                )
-
-                targets = requested_templates(
-                    request.input,
-                    configuration.agent_binding.definition.delegation.template_refs
-                    if configuration.agent_binding
-                    else [],
-                )
-                if targets and (
-                    configuration.tool_permissions is None
-                    or any(
-                        limit.allowed_tools is not None
-                        and "start_agent_task" not in limit.allowed_tools
-                        for limit in ToolPermissionSnapshot.model_validate(
-                            configuration.tool_permissions
-                        ).limits("frozen")
-                    )
-                ):
-                    raise ServiceError(
-                        ErrorCode.PERMISSION_DENIED, "This run does not permit delegation.", 403
-                    )
+                validate_steer(configuration, request.input)
             now = utc_now()
             item = RunInput(
                 id=new_id("input"),
@@ -150,56 +206,7 @@ class RunInputService:
                     mcp_answer(question["input_schema"], request.input)
                 if question["reason"] == "workflow":
                     workflow_answer(question["input_schema"], request.input)
-            await transaction.connection.execute(
-                insert(tables.run_inputs).values(
-                    id=item.id,
-                    version=1,
-                    created_at=now.isoformat(),
-                    updated_at=now.isoformat(),
-                    run_id=run_id,
-                    status="pending",
-                    expected_generation=run.generation,
-                    snapshot_json=item.model_dump(mode="json"),
-                )
-            )
-            if request.kind == "answer":
-                await transaction.connection.execute(
-                    update(tables.run_questions)
-                    .where(tables.run_questions.c.id == request.question_id)
-                    .values(
-                        status="answer_received",
-                        input_id=item.id,
-                        version=tables.run_questions.c.version + 1,
-                        updated_at=now.isoformat(),
-                    )
-                )
-            from zeekagent.domain.task_constraints import ScopeInput
-            from zeekagent.modules.storage.api.task_constraints import accept_scope_input
-
-            await accept_scope_input(
-                transaction.connection,
-                run,
-                ScopeInput(kind="input", id=item.id, run_id=run.id),
-            )
-            updated = await save_run(
-                transaction,
-                run.model_copy(
-                    update={
-                        "pending_input_ids": [*run.pending_input_ids, item.id],
-                    }
-                ),
-            )
-            await run_event(
-                transaction,
-                updated,
-                "input.accepted",
-                {
-                    "input_id": item.id,
-                    "status": "pending",
-                    "applied_generation": None,
-                },
-                activity_subject=item.question_id if item.kind == "answer" else None,
-            )
+            await accept_input(transaction, run, item)
             return MutationResult(
                 status_code=202,
                 body=item.model_dump(mode="json"),
@@ -301,6 +308,28 @@ class RunInputService:
     async def boundary(
         self, run_id: str, generation: int, *, preserve_generation: bool = False
     ) -> Boundary:
+        from zeekagent.modules.storage.api.task_scope_admission import scope_lock
+
+        result = await self._boundary(run_id, generation, preserve_generation)
+        if isinstance(result, Boundary):
+            return result
+        # File effects take this lock before entering the writer. Release the read transaction
+        # first, then recheck the assignment, grant and control state under that same lock.
+        async with scope_lock(self.database, result):
+            boundary = await self._boundary(
+                run_id, generation, preserve_generation, locked_scope=result
+            )
+        assert isinstance(boundary, Boundary)
+        return boundary
+
+    async def _boundary(
+        self,
+        run_id: str,
+        generation: int,
+        preserve_generation: bool,
+        *,
+        locked_scope: str | None = None,
+    ) -> Boundary | str:
         async with self.database.transaction() as transaction:
             run = run_record(await run_row(transaction.connection, run_id))
             check_identity(run, generation=generation)
@@ -311,6 +340,59 @@ class RunInputService:
                     409,
                     details={"status": run.status},
                 )
+            deliveries = {}
+            if run.execution_limit is not None and run.development_id and locked_scope is None:
+                from zeekagent.modules.storage.api.hyperagent_inputs import pending_input_scope
+
+                if await pending_input_scope(transaction.connection, run_id):
+                    return run.development_id
+            if locked_scope is not None and locked_scope == run.development_id:
+                from zeekagent.modules.contracts.api.run_model_routes import (
+                    require_configuration_routes,
+                )
+                from zeekagent.modules.storage.api.hyperagent_inputs import (
+                    hold_input,
+                    pending_run_tickets,
+                    resolve_input,
+                )
+
+                tickets = await pending_run_tickets(transaction.connection, run_id)
+                if tickets:
+                    configuration = RunConfiguration.model_validate(
+                        await transaction.connection.scalar(
+                            select(tables.config_snapshots.c.snapshot_json)
+                            .join(
+                                tables.runs,
+                                tables.runs.c.config_snapshot_id == tables.config_snapshots.c.id,
+                            )
+                            .where(tables.runs.c.id == run_id)
+                        )
+                    )
+                for ticket in tickets:
+                    try:
+                        routed = await resolve_input(transaction.connection, ticket)
+                        require_configuration_routes(configuration, routed.routes)
+                        value = routed.user_input()
+                        validate_steer(configuration, value)
+                    except ServiceError as error:
+                        await hold_input(
+                            transaction,
+                            ticket,
+                            str(error.details.get("reason") or error.code.value),
+                        )
+                        continue
+                    now = utc_now()
+                    item = RunInput(
+                        id=new_id("input"),
+                        created_at=now,
+                        updated_at=now,
+                        run_id=run_id,
+                        kind="steer",
+                        input=value,
+                        expected_generation=generation,
+                    )
+                    run = await accept_input(transaction, run, item)
+                    deliveries[item.id] = routed
             pending = [
                 RunInput.model_validate(value)
                 for value in (
@@ -363,7 +445,12 @@ class RunInputService:
                     },
                 )
                 if valid:
-                    blocks = self.history.input_blocks(item.input)
+                    delivery = deliveries.get(item.id)
+                    blocks = (
+                        self.history.passage_blocks(delivery.passages)
+                        if delivery
+                        else self.history.input_blocks(item.input)
+                    )
                     if item.question_id is not None:
                         question = (
                             (
@@ -392,7 +479,7 @@ class RunInputService:
                         "user",
                         blocks,
                         turn_id=run.turn_id,
-                        source_ids=[item.id],
+                        source_ids=[item.id, delivery.source] if delivery else [item.id],
                     )
                     await run_event(
                         transaction,
@@ -404,6 +491,10 @@ class RunInputService:
                             "message_url": f"/api/v1/messages/{message.id}",
                         },
                     )
+                    if delivery:
+                        from zeekagent.modules.storage.api.hyperagent_inputs import record_delivery
+
+                        await record_delivery(transaction, delivery, run, self.history, item.id)
                     applied.append(updated_item)
                 if item.question_id is not None:
                     await transaction.connection.execute(
@@ -424,6 +515,7 @@ class RunInputService:
                         "status": updated_item.status,
                         "applied_generation": updated_item.applied_generation,
                     },
+                    activity_subject=deliveries[item.id].command if item.id in deliveries else None,
                 )
             if next_generation != generation:
                 await supersede_approvals(transaction, run_id=run_id)

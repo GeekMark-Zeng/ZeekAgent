@@ -117,6 +117,29 @@
 .hyper-pending {
   opacity: 0.8;
 }
+.hyper-input-deliveries {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+.hyper-input-deliveries li,
+.hyper-input-deliveries button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.hyper-input-deliveries li {
+  flex-wrap: wrap;
+  padding-block: 3px;
+}
+.hyper-input-deliveries button span {
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.hyper-input-deliveries small {
+  color: var(--muted);
+}
 .hyper-composer {
   margin: 10px clamp(14px, 2.3vw, 30px) 16px;
   padding: 10px 12px 8px;

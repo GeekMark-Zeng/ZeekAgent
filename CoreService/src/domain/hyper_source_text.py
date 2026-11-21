@@ -6,15 +6,28 @@ from itertools import pairwise
 
 from zeekagent.domain.hyper_planning import HyperSourceAssignment
 
+_PREFIX = (
+    r"(?:(?:for|to|workspace)[^\S\r\n]+|"
+    r"(?:\u7ed9|\u8ba9|\u53d1\u7ed9|\u5de5\u4f5c\u533a)[^\S\r\n]*|@)"
+)
+_LABEL = (
+    rf"(?:(?:{_PREFIX})?(?:[\"'`\u201c](?P<quoted>[^\"'`\u201d\r\n]+)[\"'`\u201d]"
+    r"|(?P<bare>(?:[a-z]:[\\/]|/|(?:workspace|ws|hitem)_)[^\r\n;]*?))"
+    rf"|{_PREFIX}(?P<named>[\w][\w .-]{{0,199}}?))[^\S\r\n]*[:\uff1a]"
+)
+_ASK = r"(?:please[ \t]+)?(?:ask|tell)[ \t]+(?P<english>[\w][\w .-]{0,199}?)[ \t]+to(?=[ \t]+\S)"
+_REQUEST = (
+    r"(?:\u8bf7\s*)?(?:\u8ba9|\u8bf7|\u9ebb\u70e6)[ \t]*(?P<chinese>[\w][\w .-]{0,199}?)[ \t]*"
+    r"(?=\u6838\u5bf9|\u68c0\u67e5|\u590d\u6838|\u9a8c\u8bc1|\u4fee\u590d|\u8865\u5145|\u786e\u8ba4)"
+)
 _ADDRESS = re.compile(
     r"(?im)(?:^|(?<=[.!?;\u3002\uff01\uff1f\uff1b]))[^\S\r\n]*"
-    r"(?:(?:for|to|workspace)\s+|(?:\u7ed9|\u8ba9|\u53d1\u7ed9|\u5de5\u4f5c\u533a)\s*)?"
-    r"(?:[\"'`\u201c](?P<quoted>[^\"'`\u201d\r\n]+)[\"'`\u201d]"
-    r"|(?P<bare>(?:[a-z]:[\\/]|/|(?:workspace|ws)_)[^\r\n;]*?))[^\S\r\n]*[:\uff1a]"
+    rf"(?:{_LABEL}|{_ASK}|{_REQUEST})"
 )
+_SENTENCE_END = re.compile(r"[!?;\u3002\uff01\uff1f\uff1b]|\.(?=\s|$)")
 
 
-def addressed_ranges(text: str) -> Iterator[tuple[int, int, str]]:
+def addressed_ranges(text: str, *, single_sentence: bool = False) -> Iterator[tuple[int, int, str]]:
     """An explicit 'For workspace: ...' on a line also covers quotes within that clause."""
     labels = iter(_ADDRESS.finditer(text))
     current = next(labels, None)
@@ -22,11 +35,12 @@ def addressed_ranges(text: str) -> Iterator[tuple[int, int, str]]:
         following = next(labels, None)
         end = following.start() if following else len(text)
         newline = text.find("\n", current.end(), end)
-        yield (
-            current.start(),
-            newline if newline >= 0 else end,
-            (current.group("quoted") or current.group("bare")).strip(),
-        )
+        if newline >= 0:
+            end = newline
+        if single_sentence and (stop := _SENTENCE_END.search(text, current.end(), end)):
+            end = stop.end()
+        reference = next(value for value in current.groups() if value)
+        yield current.start(), end, reference.strip()
         current = following
 
 

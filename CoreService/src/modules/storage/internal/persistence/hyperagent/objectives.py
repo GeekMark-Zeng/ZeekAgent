@@ -27,6 +27,14 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.completion import
     current_completion,
     historical_completions,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import (
+    ADDRESSED,
+    addressed_recipients,
+    control_deliveries,
+    delivery_rows,
+    latest_input,
+    queue_recipients,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import (
     original_rules,
@@ -38,10 +46,12 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules imp
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     PLANNING_FIELDS,
     PlanningJournal,
+    frozen_model,
     input_decisions,
     latest_decision,
     planning_receipt,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import record_source
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
     requirement_page,
@@ -60,7 +70,12 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 )
 
 ROOT = "/api/v1/hyperagent/objectives"
-OBJECTIVE_FIELDS = [objectives.c[name] for name in HyperObjectiveSummary.model_fields]
+OBJECTIVE_FIELDS = [
+    func.coalesce(latest_input(objectives.c.id), objectives.c.input_revision).label(name)
+    if name == "input_revision"
+    else objectives.c[name]
+    for name in HyperObjectiveSummary.model_fields
+]
 CONTROL_INTENT: dict[str, HyperIntent] = {"pause": "paused", "resume": "active", "stop": "stopped"}
 
 
@@ -179,7 +194,7 @@ class ObjectiveJournal:
             fields = [
                 name
                 for name in HyperInputSummary.model_fields
-                if name not in {"planning", "file_handoffs", "completions"}
+                if name not in {"planning", "file_handoffs", "completions", "deliveries"}
             ]
             statement = (
                 select(*(inputs.c[name] for name in fields), *PLANNING_FIELDS)
@@ -201,6 +216,11 @@ class ObjectiveJournal:
                 .all()
             )
             rules = await original_rules(connection, [row.id for row in rows[:limit]])
+            deliveries = await delivery_rows(
+                connection,
+                identity,
+                [row.id for row in rows[:limit] if row.delivery_state == ADDRESSED],
+            )
             notices = await historical_completions(
                 connection, identity, [row.input_revision for row in rows[:limit]]
             )
@@ -210,6 +230,7 @@ class ObjectiveJournal:
                     **{name: row[name] for name in fields},
                     "planning": planning_receipt(row),
                     "file_handoffs": rules.get(row.id, []),
+                    "deliveries": deliveries.get(row.id, []),
                     "completions": notices.get(row.input_revision, []),
                 }
             )
@@ -290,6 +311,8 @@ class ObjectiveJournal:
             objective_id = identity or new_id("objective")
             revision = version = control_epoch = 1
             hold_reason = None
+            routed = {}
+            plan_revision = 1
             if identity is None:
                 await connection.execute(
                     insert(objectives).values(
@@ -324,30 +347,41 @@ class ObjectiveJournal:
                     if row["review_required"]
                     else ("paused" if row["intent"] == "paused" else None)
                 )
-                revision = row["input_revision"] + 1
-                await supersede_rules(connection, objective_id, now)
-                await connection.execute(
-                    update(transitions)
-                    .where(
-                        transitions.c.objective_id == objective_id,
-                        transitions.c.action == "restart_with_settings",
-                        transitions.c.status == "pending",
+                plan_revision = row["input_revision"]
+                latest = await connection.scalar(select(latest_input(objective_id)))
+                revision = max(latest or 0, plan_revision) + 1
+                if self.planning and lookup and settings is None and not body.file_handoffs:
+                    routed = await addressed_recipients(connection, row, body.text)
+                if not routed:
+                    await supersede_rules(connection, objective_id, now)
+                    await control_deliveries(connection, objective_id, "supersede", now)
+                    await connection.execute(
+                        update(transitions)
+                        .where(
+                            transitions.c.objective_id == objective_id,
+                            transitions.c.action == "restart_with_settings",
+                            transitions.c.status == "pending",
+                        )
+                        .values(
+                            status="held",
+                            reason="source_revision_changed",
+                            updated_at=now,
+                            version=transitions.c.version + 1,
+                        )
                     )
-                    .values(
-                        status="held",
-                        reason="source_revision_changed",
-                        updated_at=now,
-                        version=transitions.c.version + 1,
-                    )
-                )
                 control_epoch = row["control_epoch"]
                 version = await tx.update_versioned(
                     objectives,
                     objective_id,
                     row["version"],
-                    {"input_revision": revision, "closure": "open", "updated_at": now},
+                    {
+                        "input_revision": plan_revision if routed else revision,
+                        "closure": "open",
+                        "updated_at": now,
+                        "requirements_revision": row["requirements_revision"] + int(bool(routed)),
+                    },
                 )
-                if self.planning and not row["review_required"]:
+                if self.planning and not row["review_required"] and not routed:
                     await self.planning.cancel_pending(tx, objective_id, supersede=True)
             input_id = new_id("hinput")
             await connection.execute(
@@ -364,32 +398,59 @@ class ObjectiveJournal:
                     content_digest=digest,
                     execution_settings=settings,
                     control_epoch=control_epoch,
-                    delivery_state="held" if hold_reason else "pending",
+                    delivery_state=ADDRESSED if routed else ("held" if hold_reason else "pending"),
                     created_at=now,
                 )
             )
-            await record_rules(connection, objective_id, input_id, body.file_handoffs, now)
-            await record_source(connection, objective_id, input_id, revision, body.text)
-            transition_id = new_id("transition")
-            await connection.execute(
-                insert(transitions).values(
-                    id=transition_id,
-                    objective_id=objective_id,
-                    scope_kind="objective",
-                    scope_id=objective_id,
-                    cause_ref=input_id,
-                    expected_version=version,
-                    input_revision=revision,
-                    database_epoch=body.database_epoch,
-                    action="coordinate_input",
-                    status="held" if hold_reason else "pending",
-                    reason=hold_reason,
-                    created_at=now,
-                    updated_at=now,
+            if routed:
+                assert self.planning and lookup
+                config, config_revision = await selection(connection)
+                if not config.dispatch_enabled or hold_reason == "recovery_review_required":
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "Review the objective and enable dispatch before addressing a work item.",
+                        409,
+                    )
+                await queue_recipients(
+                    connection,
+                    routed,
+                    objective=objective_id,
+                    source=input_id,
+                    revision=revision,
+                    plan_revision=plan_revision,
+                    version=version,
+                    text=body.text,
+                    epoch=body.database_epoch,
+                    parent_hold=hold_reason,
+                    now=now,
+                    routes=frozen_model(config, config_revision, lookup).routes,
                 )
-            )
-            if self.planning and lookup and hold_reason != "recovery_review_required":
-                await self.planning.admit(tx, transition_id, lookup, held=hold_reason is not None)
+                tx.may_unblock_runs = True
+            else:
+                await record_rules(connection, objective_id, input_id, body.file_handoffs, now)
+                await record_source(connection, objective_id, input_id, revision, body.text)
+                transition_id = new_id("transition")
+                await connection.execute(
+                    insert(transitions).values(
+                        id=transition_id,
+                        objective_id=objective_id,
+                        scope_kind="objective",
+                        scope_id=objective_id,
+                        cause_ref=input_id,
+                        expected_version=version,
+                        input_revision=revision,
+                        database_epoch=body.database_epoch,
+                        action="coordinate_input",
+                        status="held" if hold_reason else "pending",
+                        reason=hold_reason,
+                        created_at=now,
+                        updated_at=now,
+                    )
+                )
+                if self.planning and lookup and hold_reason != "recovery_review_required":
+                    await self.planning.admit(
+                        tx, transition_id, lookup, held=hold_reason is not None
+                    )
             await tx.append_event(
                 EventDraft(
                     type="hyper.input.changed",
@@ -561,6 +622,7 @@ class ObjectiveJournal:
                 )
                 if self.planning and action in {"pause", "stop"}:
                     await self.planning.cancel_pending(tx, identity)
+                await control_deliveries(connection, identity, action, now)
                 if action in {"pause", "stop"}:
                     await connection.execute(
                         update(transitions)
@@ -614,7 +676,12 @@ class ObjectiveJournal:
                 )
                 if self.planning and action == "resume":
                     assert lookup is not None
-                    await self.planning.resume_latest(tx, identity, detail.input_revision, lookup)
+                    plan_revision = (
+                        await connection.execute(
+                            select(objectives.c.input_revision).where(objectives.c.id == identity)
+                        )
+                    ).scalar_one()
+                    await self.planning.resume_latest(tx, identity, plan_revision, lookup)
                 await tx.append_event(
                     EventDraft(
                         type="hyper.objective.changed",

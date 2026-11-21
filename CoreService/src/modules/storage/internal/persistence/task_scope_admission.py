@@ -91,6 +91,13 @@ async def file_admission(
     async with scope_lock(database, scope_id(run)):
         async with database.engine.connect() as connection:
             state = await read_scope(connection, scope_id(run))
+            if run.execution_limit and state:
+                from zeekagent.modules.storage.internal.persistence.hyperagent import input_delivery
+
+                if await input_delivery.pending_input_scope(connection, run.id):
+                    raise TaskScopeDenied(
+                        "Resolve the new work-item input before changing files.", state
+                    )
         for path, operation, recursive in effects:
             check_file(state, root, path, operation, recursive=recursive)
         yield

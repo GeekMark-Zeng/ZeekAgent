@@ -120,6 +120,12 @@ inputs = Table(
         "AND mandate_revision IS NOT NULL)"
     ),
 )
+input_recipients = Index(
+    "ix_hyper_input_recipients",
+    inputs.c.objective_id,
+    inputs.c.parent_input_id,
+    sqlite_where=inputs.c.parent_input_id.is_not(None),
+)
 Index(
     "uq_hyper_user_input_revision",
     inputs.c.objective_id,

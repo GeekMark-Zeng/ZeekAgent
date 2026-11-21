@@ -1,0 +1,372 @@
+"""Route explicitly addressed user passages to existing work without replacing its plan."""
+
+from collections import defaultdict
+from dataclasses import dataclass
+
+from sqlalchemy import func, insert, select, update
+from sqlalchemy.engine import RowMapping
+from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement
+from sqlalchemy.sql.selectable import ScalarSelect
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_objectives import HyperInputDelivery
+from zeekagent.domain.hyper_source_text import addressed_ranges
+from zeekagent.domain.serialization import content_digest, new_id
+from zeekagent.domain.tool_permissions import narrower_permission
+from zeekagent.modules.contracts.api.coordination import ReceiverPassage
+from zeekagent.modules.contracts.api.permissions import PermissionLevel
+from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
+    acceptance_notes,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    assignments,
+    inputs,
+    mandates,
+    objectives,
+    source_spans,
+    target_resolutions,
+    transitions,
+    work_items,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory import lookup
+from zeekagent.modules.storage.internal.persistence.run_access import read_run_access
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
+
+DELIVER = "deliver_input"
+ADDRESSED = "addressed"
+
+
+def latest_input(objective: str | ColumnElement[str]) -> ScalarSelect[int]:
+    source = inputs.alias("user_revision")
+    return (
+        select(func.max(source.c.input_revision))
+        .where(source.c.objective_id == objective, source.c.issuer_kind == "user")
+        .correlate_except(source)
+        .scalar_subquery()
+    )
+
+
+@dataclass(frozen=True)
+class Recipient:
+    item: str
+    index: int
+    item_epoch: int
+    paused: bool
+    permission: PermissionLevel
+
+
+async def addressed_recipients(
+    conn: AsyncConnection, objective: RowMapping, text: str
+) -> dict[Recipient, list[tuple[int, int]]]:
+    labels = list(addressed_ranges(text, single_sentence=True))
+    if not labels:
+        return {}
+    # Mixed unaddressed text still requires a coordination decision.
+    end = 0
+    for left, right, _ in labels:
+        if text[end:left].strip():
+            return {}
+        end = right
+    if text[end:].strip():
+        return {}
+    result: dict[Recipient, list[tuple[int, int]]] = defaultdict(list)
+    cached: dict[str, Recipient] = {}
+    w, t = work_items.c, target_resolutions.c
+    for left, right, reference in labels:
+        if reference not in cached:
+            by_id = reference.startswith("hitem_")
+            if by_id:
+                criterion = w.id == reference
+            else:
+                spaces = await lookup(conn, reference)
+                if len(spaces) > 1:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "Several workspaces have this name. Supply the full path or work item ID.",
+                        409,
+                        details={"reason": "ambiguous_workspace"},
+                    )
+                criterion = t.outcome == reference
+                if spaces:
+                    criterion = (w.workspace_id == spaces[0].id) | criterion
+            matches = (
+                await conn.execute(
+                    select(
+                        w.id,
+                        t.proposal_index,
+                        w.control_epoch,
+                        w.intent,
+                        w.management_state,
+                        w.session_id,
+                        assignments.c.run_id,
+                    )
+                    .select_from(
+                        work_items.join(
+                            target_resolutions,
+                            (t.work_item_id == w.id)
+                            & (t.objective_id == w.objective_id)
+                            & (t.input_revision == w.input_revision),
+                        ).outerjoin(
+                            assignments,
+                            (assignments.c.work_item_id == w.id)
+                            & (assignments.c.status == "active"),
+                        )
+                    )
+                    .where(
+                        w.objective_id == objective.id,
+                        w.input_revision == objective.input_revision,
+                        criterion,
+                    )
+                    .limit(2)
+                )
+            ).all()
+            if len(matches) > 1:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Several work items match. Use the exact work item title or ID.",
+                    409,
+                    details={"reason": "ambiguous_work_item"},
+                )
+            if not matches:
+                if by_id:
+                    raise ServiceError(
+                        ErrorCode.RESOURCE_NOT_FOUND, "The addressed work item is unavailable.", 404
+                    )
+                return {}
+            row = matches[0]
+            if row.management_state != "managed" or row.intent == "stopped":
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The addressed work item is no longer managed.",
+                    409,
+                )
+            if not row.session_id:
+                return {}
+            if not row.run_id:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "The workspace assignment needs review.", 409
+                )
+            session_level, limit = await read_run_access(conn, row.session_id, row.run_id)
+            if not limit or limit.work_item_id != row.id:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "The workspace permission needs review.", 409
+                )
+            cached[reference] = Recipient(
+                row.id,
+                row.proposal_index,
+                row.control_epoch,
+                row.intent == "paused",
+                narrower_permission(limit.permission_level, session_level),
+            )
+        while right > left and text[right - 1].isspace():
+            right -= 1
+        while left < right and text[left].isspace():
+            left += 1
+        result[cached[reference]].append((left, right))
+    return result
+
+
+def followup_instruction(passages: tuple[ReceiverPassage, ...]) -> str:
+    return "Apply the accompanying user request to this work item." + acceptance_notes(passages)
+
+
+async def queue_recipients(
+    conn: AsyncConnection,
+    recipients: dict[Recipient, list[tuple[int, int]]],
+    *,
+    objective: str,
+    source: str,
+    revision: int,
+    plan_revision: int,
+    version: int,
+    text: str,
+    epoch: str,
+    parent_hold: str | None,
+    now: str,
+    routes: dict[str, str],
+) -> None:
+    for target, ranges in recipients.items():
+        passages = tuple(
+            ReceiverPassage(source, revision, start, end, text[start:end], True, False)
+            for start, end in ranges
+        )
+        instruction = followup_instruction(passages)
+        command = new_id("hinput")
+        await conn.execute(
+            insert(mandates).values(
+                id="mandate:" + command,
+                objective_id=objective,
+                work_item_id=target.item,
+                issuer_ref=source,
+                scope_refs=[source, target.item],
+                allowed_model_routes=routes,
+                permission_ceiling=target.permission,
+                verification_strategy="inherit",
+                revocation_epoch=target.item_epoch,
+                status="active",
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        reason = parent_hold or ("work_item_pause" if target.paused else None)
+        state = "held" if reason else "pending"
+        await conn.execute(
+            insert(inputs).values(
+                id=command,
+                objective_id=objective,
+                work_item_id=target.item,
+                parent_input_id=source,
+                client_request_id="deliver:" + source + ":" + target.item,
+                request_epoch=epoch,
+                accepted_version=version,
+                input_revision=revision,
+                issuer_kind="coordinator",
+                issuer_ref="hyperagent",
+                text=instruction,
+                content_digest=content_digest(instruction),
+                mandate_revision=1,
+                control_epoch=target.item_epoch,
+                delivery_state=state,
+                created_at=now,
+            )
+        )
+        await conn.execute(
+            insert(transitions).values(
+                id=new_id("hdelivery"),
+                objective_id=objective,
+                scope_kind="work_item",
+                scope_id=target.item,
+                cause_ref=command,
+                expected_version=target.item_epoch,
+                input_revision=plan_revision,
+                database_epoch=epoch,
+                action=DELIVER,
+                status=state,
+                reason=reason,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        await conn.execute(
+            insert(source_spans),
+            [
+                dict(
+                    objective_id=objective,
+                    source_input_id=source,
+                    source_revision=revision,
+                    start_offset=p.start,
+                    end_offset=p.end,
+                    plan_revision=plan_revision,
+                    owner_index=target.index,
+                    participant_indices=[target.index],
+                    joint_required=False,
+                )
+                for p in passages
+            ],
+        )
+
+
+async def control_deliveries(
+    conn: AsyncConnection, objective: str, action: str, now: str, *, item: str | None = None
+) -> None:
+    t = transitions.c
+    match: ColumnElement[bool]
+    if action == "resume":
+        match = (t.status == "held") & (t.reason == "paused")
+        state, reason = "pending", None
+    elif action == "pause":
+        match = t.status == "pending"
+        state, reason = "held", "paused"
+    else:
+        match = t.status.in_(("pending", "held"))
+        state, reason = (
+            ("cancelled", "stopped")
+            if action == "stop"
+            else ("superseded", "source_revision_changed")
+        )
+    affected = [t.objective_id == objective, t.action == DELIVER, match]
+    if item:
+        affected.extend((t.scope_kind == "work_item", t.scope_id == item))
+    await conn.execute(
+        update(inputs)
+        .where(inputs.c.id.in_(select(t.cause_ref).where(*affected)))
+        .values(delivery_state=state)
+    )
+    await conn.execute(
+        update(transitions)
+        .where(*affected)
+        .values(status=state, reason=reason, updated_at=now, version=t.version + 1)
+    )
+
+
+async def delivery_rows(
+    conn: AsyncConnection, objective: str, sources: list[str]
+) -> dict[str, list[HyperInputDelivery]]:
+    result: dict[str, list[HyperInputDelivery]] = defaultdict(list)
+    if not sources:
+        return result
+    t, i, w, g = transitions.c, inputs.c, work_items.c, objectives.c
+    rows = await conn.execute(
+        select(
+            i.parent_input_id,
+            w.id,
+            w.workspace_id,
+            target_resolutions.c.outcome,
+            workspaces.c.display_name,
+            t.status,
+            t.reason,
+            w.intent,
+            g.intent.label("parent_intent"),
+            w.session_id,
+            runs.c.status.label("run_state"),
+        )
+        .select_from(
+            transitions.join(inputs, i.id == t.cause_ref)
+            .join(work_items, w.id == t.scope_id)
+            .join(objectives, g.id == t.objective_id)
+            .join(workspaces, workspaces.c.id == w.workspace_id)
+            .join(
+                target_resolutions,
+                (target_resolutions.c.input_revision == t.input_revision)
+                & (target_resolutions.c.work_item_id == w.id)
+                & (target_resolutions.c.objective_id == w.objective_id),
+            )
+            .outerjoin(
+                assignments,
+                (assignments.c.work_item_id == w.id) & (assignments.c.status == "active"),
+            )
+            .outerjoin(runs, runs.c.id == assignments.c.run_id)
+        )
+        .where(
+            t.objective_id == objective,
+            i.objective_id == objective,
+            t.action == DELIVER,
+            i.parent_input_id.in_(sources),
+        )
+        .order_by(workspaces.c.display_name, w.id)
+    )
+    for row in rows:
+        state, reason = row.status, row.reason
+        if state == "pending" and "paused" in (row.intent, row.parent_intent):
+            state, reason = "held", "paused"
+        elif state == "pending" and row.run_state in {
+            "waiting_input",
+            "waiting_approval",
+            "paused",
+            "recovery_required",
+        }:
+            reason = row.run_state
+        result[row.parent_input_id].append(
+            HyperInputDelivery(
+                work_item_id=row.id,
+                workspace_id=row.workspace_id,
+                workspace_name=row.display_name,
+                outcome=row.outcome,
+                session_id=row.session_id,
+                state=state,
+                reason=reason,
+            )
+        )
+    return result

@@ -435,4 +435,5 @@ export interface Schemas {
   ProviderScopeMigrationResult: import("./models/ProviderScopeMigrationResult").ProviderScopeMigrationResult;
   HyperInstructionReceipt: import("./models/HyperInstructionReceipt").HyperInstructionReceipt;
   HyperInstructionPage: import("./models/HyperInstructionPage").HyperInstructionPage;
+  HyperInputDelivery: import("./models/HyperInputDelivery").HyperInputDelivery;
 }

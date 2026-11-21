@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.121; 435 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.122; 436 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -116,6 +116,7 @@ Additional properties: false. Conditional definitions: none.
 | file_handoffs | no | `Array<Schemas["HyperFileHandoffState"]>` |  |
 | created_at | yes | `string` | format: "date-time" |
 | planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` |  |
+| deliveries | no | `Array<Schemas["HyperInputDelivery"]>` |  |
 
 ## HyperObjectiveDetail
 
@@ -5692,3 +5693,17 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | items | yes | `Array<Schemas["HyperInstructionReceipt"]>` |  |
 | next_cursor | no | `(string \| null)` |  |
+
+## HyperInputDelivery
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| work_item_id | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| outcome | yes | `string` |  |
+| session_id | yes | `(string \| null)` |  |
+| state | yes | `"pending" \| "held" \| "delivered" \| "cancelled" \| "superseded"` |  |
+| reason | no | `(string \| null)` |  |

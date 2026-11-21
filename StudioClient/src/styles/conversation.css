@@ -59,6 +59,11 @@
 .message.user .markdown-body > :last-child {
   margin-bottom: 0;
 }
+.message-source-excerpt {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .composer-retry-note {
   margin: 8px 12px;
   color: var(--muted);

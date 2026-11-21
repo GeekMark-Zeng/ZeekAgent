@@ -60,6 +60,7 @@ from zeekagent.modules.storage.api.transactions import Database, MutationResult,
 
 if TYPE_CHECKING:
     from zeekagent.modules.storage.api.hyperagent import SourceRevalidation
+    from zeekagent.modules.storage.api.hyperagent_inputs import DirectedInput
 
 GRAPH_VERSION = "zeek-agent-v2"
 RunPreparer = Callable[[Session, TurnCreate], Awaitable[RunConfiguration]]
@@ -77,6 +78,7 @@ class RunAdmission:
     guard: Callable[[Transaction], Awaitable[None]] | None = None
     source_revalidation: "SourceRevalidation | None" = None
     settings_decision: str | None = None
+    directed_input: "DirectedInput | None" = None
 
 
 class RunService:
@@ -354,6 +356,22 @@ class RunService:
             limits=self.settings.limits.model_dump(mode="json"),
         )
         recheck = admission.source_revalidation if admission else None
+        directed = admission.directed_input if admission else None
+        if directed:
+            from zeekagent.modules.storage.api.hyperagent_inputs import validate_turn
+
+            if (
+                session_id != directed.session
+                or request.development_id != directed.development
+                or request.development_action != "continue"
+                or request.input != directed.user_input()
+            ):
+                raise ValueError(
+                    "An addressed turn must retain its verified user input and development."
+                )
+            await validate_turn(transaction, directed)
+            require_configuration_routes(configuration, directed.routes)
+            passages = directed.passages
         if recheck is not None:
             from zeekagent.modules.storage.api.hyperagent import begin_revalidation
 
@@ -560,6 +578,16 @@ class RunService:
             )
         if previous and run.execution_limit is not None:
             await replace_assignment(transaction, previous, run, fresh_inputs=recheck is not None)
+        if directed:
+            from zeekagent.modules.storage.api.hyperagent_inputs import record_delivery
+
+            if (
+                previous != directed.previous_run
+                or not run.execution_limit
+                or run.execution_limit.work_item_id != directed.item
+            ):
+                raise ValueError("The addressed turn requires the current managed assignment.")
+            await record_delivery(transaction, directed, run, self.history)
         if recheck is not None:
             from zeekagent.modules.storage.api.hyperagent import record_revalidation_instruction
 
@@ -700,6 +728,16 @@ class RunService:
             check_identity(run, generation=generation)
             if run.status in TERMINAL_STATUSES:
                 return run
+            if status == "succeeded" and run.execution_limit is not None:
+                from zeekagent.modules.storage.api.hyperagent_inputs import pending_input_scope
+
+                if await pending_input_scope(transaction.connection, run_id):
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "The work item has a new addressed input.",
+                        409,
+                        details={"reason": "addressed_input_pending"},
+                    )
             if status == "succeeded" and (run.pending_input_ids or run.pending_approval_ids):
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,

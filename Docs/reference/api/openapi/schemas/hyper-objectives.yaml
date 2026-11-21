@@ -122,6 +122,49 @@ HyperInputSubmit:
   - database_epoch
   - text
   title: HyperInputSubmit
+HyperInputDelivery:
+  properties:
+    work_item_id:
+      type: string
+      title: Work Item Id
+    workspace_id:
+      type: string
+      title: Workspace Id
+    workspace_name:
+      type: string
+      title: Workspace Name
+    outcome:
+      type: string
+      title: Outcome
+    session_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Session Id
+    state:
+      type: string
+      enum:
+      - pending
+      - held
+      - delivered
+      - cancelled
+      - superseded
+      title: State
+    reason:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Reason
+  additionalProperties: false
+  type: object
+  required:
+  - work_item_id
+  - workspace_id
+  - workspace_name
+  - outcome
+  - session_id
+  - state
+  title: HyperInputDelivery
 HyperInputSummary:
   properties:
     id:
@@ -143,6 +186,11 @@ HyperInputSummary:
     delivery_state:
       type: string
       title: Delivery State
+    deliveries:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperInputDelivery'
+      type: array
+      title: Deliveries
     completions:
       items:
         $ref: '../openapi.yaml#/components/schemas/HyperFinalNotice'

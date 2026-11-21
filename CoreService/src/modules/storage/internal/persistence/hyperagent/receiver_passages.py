@@ -103,6 +103,7 @@ async def receiver_passages(
             )
             .where(
                 *this_plan,
+                s.source_revision <= source.revision,
                 select(participants.c.value)
                 .where(participants.c.value == target.proposal_index)
                 .exists(),
@@ -203,10 +204,15 @@ async def receiver_passages(
         )
     own = target.workspace or {}
     for reference in mentioned:
-        if not (
-            os.path.isabs(reference) or re.fullmatch(r"(?:workspace|ws)_[0-9a-f]{32}", reference)
-        ):
+        if reference == item:
             continue
+        if re.fullmatch(r"hitem_[0-9a-f]{32}", reference):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "The passage addresses another work item.",
+                409,
+                details={"reason": "source_receiver_mismatch"},
+            )
         if reference == own.get("id") or os.path.normcase(reference) == os.path.normcase(
             own.get("root_path", "")
         ):

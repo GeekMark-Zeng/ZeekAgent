@@ -39,6 +39,23 @@ class HistoryService:
         self.paginator = Paginator(database)
 
     @staticmethod
+    def passage_blocks(passages: tuple[ReceiverPassage, ...]) -> list[ContentBlock]:
+        return [
+            ContentBlock(
+                type="text",
+                text=p.text,
+                data={
+                    "kind": "coordination_source_excerpt",
+                    "input_id": p.input_id,
+                    "revision": p.revision,
+                    "start_offset": p.start,
+                    "end_offset": p.end,
+                },
+            )
+            for p in passages
+        ]
+
+    @staticmethod
     def input_blocks(input: UserInput) -> list[ContentBlock]:
         blocks = [
             ContentBlock(type="text", text=block.text)
@@ -108,20 +125,7 @@ class HistoryService:
             )
         else:
             for origin, group in groupby(passages, key=lambda p: p.input_id):
-                excerpts = [
-                    ContentBlock(
-                        type="text",
-                        text=p.text,
-                        data={
-                            "kind": "coordination_source_excerpt",
-                            "input_id": origin,
-                            "revision": p.revision,
-                            "start_offset": p.start,
-                            "end_offset": p.end,
-                        },
-                    )
-                    for p in group
-                ]
+                excerpts = self.passage_blocks(tuple(group))
                 await self.record_message(
                     transaction, session_id, "user", excerpts, turn_id=turn.id, source_ids=[origin]
                 )

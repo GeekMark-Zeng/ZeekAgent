@@ -13,6 +13,7 @@ from zeekagent.domain.hyper_tasks import HyperTaskDetail
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.fork_tables import copy_snapshot_cursors
+from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import latest_input
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report import (
     execution_report,
 )
@@ -100,7 +101,14 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
     rows = (
         (
             await connection.execute(
-                select(s.source_input_id, s.start_offset, s.end_offset, s.plan_revision, s.evidence)
+                select(
+                    s.source_input_id,
+                    s.source_revision,
+                    s.start_offset,
+                    s.end_offset,
+                    s.plan_revision,
+                    s.evidence,
+                )
                 .where(s.objective_id == goal)
                 .order_by(s.source_revision, s.start_offset)
             )
@@ -222,7 +230,7 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
                 }
             )
     return {
-        "input_revision": revision,
+        "input_revision": max(row.source_revision for row in rows),
         "requirements_revision": requirements_revision,
         "outcomes": refs,
         "supporting": supporting,
@@ -271,7 +279,7 @@ async def publish_completion(tx: Transaction, work_item: str) -> None:
         update(objectives)
         .where(
             objectives.c.id == goal,
-            objectives.c.input_revision == revision,
+            latest_input(objectives.c.id) == revision,
             true() if published is not None else objectives.c.closure != "completed",
         )
         .values(closure="completed", version=objectives.c.version + 1, updated_at=now)

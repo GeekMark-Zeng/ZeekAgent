@@ -138,12 +138,23 @@ class HyperObjectiveDetail(HyperObjectiveSummary):
     planning: HyperPlanningReceipt | None = None
 
 
+class HyperInputDelivery(StrictModel):
+    work_item_id: str
+    workspace_id: str
+    workspace_name: str
+    outcome: str
+    session_id: str | None
+    state: Literal["pending", "held", "delivered", "cancelled", "superseded"]
+    reason: str | None = None
+
+
 class HyperInputSummary(StrictModel):
     id: str
     issuer_kind: Literal["user", "coordinator"]
     text: str
     input_revision: PositiveInt
     delivery_state: str
+    deliveries: list[HyperInputDelivery] = Field(default_factory=list, exclude_if=lambda v: not v)
     completions: list[HyperFinalNotice] = Field(default_factory=list, exclude_if=lambda v: not v)
     execution_settings: HyperExecutionPreferences | None
     file_handoffs: list[HyperFileHandoffState] = Field(

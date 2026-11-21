@@ -222,6 +222,17 @@ async def pending_controls(
             version=t.version + 1,
         )
     )
+    if action == "resume":
+        await tx.connection.execute(
+            update(transitions)
+            .where(
+                owned,
+                t.action == "deliver_input",
+                t.input_revision == item.revision,
+                t.status.in_(("pending", "held")),
+            )
+            .values(expected_version=item.control_epoch + 1)
+        )
 
 
 async def control_task(

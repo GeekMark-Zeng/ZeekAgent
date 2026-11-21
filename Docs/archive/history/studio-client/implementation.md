@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 从全局对话追加要求到原工单
+
+定向消息在原话下列出每个接收工作区、工单标题和状态。打开接收行会进入对应会话。已有任务可以接收引导或在原开发任务下开启下一轮，分工方案与后来追加的输入各自保留修订。用户在一个工作区查看消息时，仍可在全局对话明确给另一个工作区发出要求。[操作说明](../../../implementation/core-service/hyperagent.md#向已有工单追加要求) · [服务与桌面验收](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#向已有工单追加要求)
+
 ## 2026-11-21 工单接收回执与原会话定位
 
 目标消息根据已提交的派工回执区分「工单已登记」和「工作区已接收」。工单详情按需读取接收历史，显示实际指令、时间及原会话入口。打开旧指令时核对所属会话、发出者、版本和摘要。已确认的原话按接收工单分别进入工作区，复验与回放继承相应的来源边界。[操作说明](../../../implementation/core-service/hyperagent.md#工作区实际收到了什么) · [本轮验收](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#按工单投递原话与接收回执)

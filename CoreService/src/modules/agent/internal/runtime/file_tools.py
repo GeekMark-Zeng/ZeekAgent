@@ -1004,8 +1004,13 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
     async def check_generation(self) -> None:
         async with self.journal.database.engine.connect() as connection:
             current = run_record(await run_row(connection, self.run.id))
+            addressed = False
+            if current.execution_limit is not None and not current.pending_input_ids:
+                from zeekagent.modules.storage.api.hyperagent_inputs import pending_input_scope
+
+                addressed = bool(await pending_input_scope(connection, current.id))
         require_running(current, self.run.generation)
-        if current.pending_input_ids:
+        if current.pending_input_ids or addressed:
             if self.configuration.delegation_task_id is not None:
                 from zeekagent.modules.agent.internal.runtime.task_scope_guard import (
                     current_scope,
@@ -1018,6 +1023,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     suspend_child(
                         TaskScopeDenied("The parent is resolving new user scope.", constraint)
                     )
+            if addressed:
+                raise SteeringBoundary()
             active = self.active_call.get()
             workflow_active = self.configuration.tracks_workflow_guidance and (
                 await workflow_in_progress(self.journal.database, self.run)

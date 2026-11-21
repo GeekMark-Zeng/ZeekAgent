@@ -1,9 +1,14 @@
 """Resolve the model routes shared by all original inputs that contributed to a plan."""
 
-from sqlalchemy import and_, bindparam, select
+from sqlalchemy import and_, bindparam, select, union_all
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement, FromClause
 
-from zeekagent.modules.storage.internal.persistence.hyperagent.tables import inputs, mandates
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    inputs,
+    mandates,
+    transitions,
+)
 
 _origin = inputs.alias("dispatch_input")
 _issued = mandates.alias("dispatch_mandate")
@@ -30,6 +35,7 @@ _contributing_routes = (
                 inputs.c.objective_id == _origin.c.objective_id,
                 inputs.c.input_revision <= _origin.c.input_revision,
                 inputs.c.issuer_kind == "user",
+                inputs.c.delivery_state != "addressed",
             ),
         )
         .outerjoin(mandates, active_source_mandate)
@@ -42,8 +48,47 @@ _contributing_routes = (
 )
 
 
-async def source_model_routes(connection: AsyncConnection, mandate: str) -> dict[str, str]:
-    grants = await connection.scalars(_contributing_routes, {"mandate": mandate})
+def active_input_mandate(command: FromClause) -> ColumnElement[bool]:
+    c, m = command.c, mandates.c
+    return and_(
+        m.id == "mandate:" + c.id,
+        m.objective_id == c.objective_id,
+        m.work_item_id == c.work_item_id,
+        m.issuer_ref == c.parent_input_id,
+        m.version == c.mandate_revision,
+        m.revocation_epoch == c.control_epoch,
+        m.status == "active",
+    )
+
+
+_command = inputs.alias("received_command")
+_received_routes = (
+    select(mandates.c.allowed_model_routes)
+    .select_from(
+        transitions.join(_command, _command.c.id == transitions.c.cause_ref)
+        .join(inputs, inputs.c.id == _command.c.parent_input_id)
+        .outerjoin(mandates, active_input_mandate(_command))
+    )
+    .where(
+        transitions.c.scope_kind == "work_item",
+        transitions.c.scope_id == bindparam("item"),
+        transitions.c.action == "deliver_input",
+        transitions.c.status == "delivered",
+        _command.c.work_item_id == transitions.c.scope_id,
+        inputs.c.issuer_kind == "user",
+        inputs.c.objective_id == transitions.c.objective_id,
+        _contributing_routes.correlate(None).exists(),
+    )
+)
+
+
+async def source_model_routes(
+    connection: AsyncConnection, mandate: str, *, work_item: str | None = None
+) -> dict[str, str]:
+    sources = (
+        union_all(_contributing_routes, _received_routes) if work_item else _contributing_routes
+    )
+    grants = await connection.scalars(sources, {"mandate": mandate, "item": work_item})
     common: dict[str, str] | None = None
     for allowed in grants:
         if not allowed:

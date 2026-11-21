@@ -299,6 +299,11 @@ class DispatchJournal:
             .returning(work_items.c.objective_id)
         )
         if objective:
+            from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import (
+                control_deliveries,
+            )
+
+            await control_deliveries(tx.connection, objective, "stop", now, item=limit.work_item_id)
             version = await tx.connection.scalar(
                 update(objectives)
                 .where(objectives.c.id == objective)

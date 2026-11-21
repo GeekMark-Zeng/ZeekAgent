@@ -174,7 +174,7 @@ async def read_run_model_routes(
     _, limit = await read_run_access(connection, session_id, run_id)
     allowed = None
     if limit is not None and limit.allowed_model_routes is not None:
-        live = await source_model_routes(connection, limit.mandate_id)
+        live = await source_model_routes(connection, limit.mandate_id, work_item=limit.work_item_id)
         allowed = {
             key: value
             for key, value in limit.allowed_model_routes.items()

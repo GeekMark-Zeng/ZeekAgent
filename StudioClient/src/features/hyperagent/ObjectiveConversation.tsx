@@ -96,7 +96,7 @@ export function InputHistory({
 }) {
   const [previous, setPrevious] = useState<string[]>([]);
   const cursor = previous.at(-1);
-  const { api } = useClient();
+  const { api, selectWorkspace, selectSession } = useClient();
   const options = {
     path: { objective_id: id },
     query: { limit: 30, ...(cursor && { cursor }) },
@@ -155,6 +155,28 @@ export function InputHistory({
               <span>{deliveryLabel(text(row.delivery_state))}</span>
             </header>
             <p data-no-i18n>{text(row.text)}</p>
+            {records(row.deliveries).length > 0 && (
+              <ul className="hyper-input-deliveries">
+                {records(row.deliveries).map((delivery) => (
+                  <li key={text(delivery.work_item_id)}>
+                    <button
+                      type="button"
+                      className="text-button"
+                      disabled={!delivery.session_id}
+                      onClick={() => {
+                        selectWorkspace(text(delivery.workspace_id));
+                        selectSession(text(delivery.session_id));
+                      }}
+                    >
+                      <Glyph name="chat" size={13} />
+                      <span data-no-i18n>{text(delivery.workspace_name)}</span>
+                      <span data-no-i18n>{text(delivery.outcome)}</span>
+                    </button>
+                    <small>{recipientStatus(delivery)}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
             <RecordedFiles value={row.file_handoffs} goal={id} epoch={epoch} />
             <PlanReceipt receipt={record(row.planning)}>
               {revision && row.input_revision === revision
@@ -172,10 +194,24 @@ export function InputHistory({
 }
 
 function deliveryLabel(state: string) {
+  if (state === "addressed") return "Addressed request";
   if (state === "pending") return "Awaiting coordination";
   if (state === "held") return "On hold";
   if (state === "cancelled") return "Cancelled";
   return planStatus(state) || state;
+}
+
+function recipientStatus(delivery: RecordValue) {
+  const reason = text(delivery.reason);
+  if (reason === "waiting_input") return "Waiting for input";
+  if (reason === "waiting_approval") return "Waiting for approval";
+  if (reason === "recovery_required" || reason === "recovery_review_required") return "Recovery required";
+  if (reason === "required_source_route_denied") return "The source does not authorize this model route.";
+  if (reason === "source_dispatch_not_authorized") return "The original permission record needs review.";
+  if (delivery.state === "delivered") return "Workspace received";
+  if (delivery.state === "superseded") return "Superseded";
+  if (delivery.state === "pending") return reason === "paused" ? "Execution paused" : "Awaiting workspace delivery";
+  return deliveryLabel(text(delivery.state));
 }
 
 export function QueryError({
@@ -230,7 +266,7 @@ export function ObjectiveConversation({
     busy = useRef(false);
   const log = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const revision = Number(detail.input_revision) || 0;
+  const revision = Number(record(detail.planning).input_revision) || Number(detail.input_revision) || 0;
   const hasPlan = Boolean(
     id && revision && record(detail.planning).status === "proposed",
   );

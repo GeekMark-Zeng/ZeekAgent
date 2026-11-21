@@ -131,6 +131,7 @@ def input_decisions() -> Join:
 
 
 PLANNING_FIELDS = (
+    transitions.c.input_revision.label("planning_revision"),
     transitions.c.status,
     transitions.c.reason,
     transitions.c.job_id,
@@ -152,7 +153,7 @@ def planning_receipt(row: RowMapping) -> HyperPlanningReceipt | None:
         else:
             status = "planning" if row["job_status"] == "running" else "queued"
     return HyperPlanningReceipt(
-        input_revision=row["input_revision"],
+        input_revision=row["planning_revision"],
         status=status,
         reason=reason,
         job_id=row["job_id"],

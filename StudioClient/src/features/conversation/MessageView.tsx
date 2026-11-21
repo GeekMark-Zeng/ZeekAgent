@@ -12,6 +12,7 @@ import { MessageFooter } from "./MessageFooter";
 import { conversationBlocks } from "./conversation-activity";
 import { QuestionAnswer } from "./QuestionAnswer";
 import { WorkspaceInstruction } from "../shared/WorkspaceInstruction";
+import { isCoordinationExcerpt } from "./steering-messages";
 const noTools: ServiceEvent[] = [];
 export const MessageView = memo(function MessageView({
   message,
@@ -41,6 +42,8 @@ export const MessageView = memo(function MessageView({
           message.role === "user" &&
           record(block.data).kind === "question_answer" ? (
             <QuestionAnswer block={block} />
+          ) : isCoordinationExcerpt(message, block) ? (
+            <p className="message-source-excerpt" data-no-i18n>{text(block.text)}</p>
           ) : block.type === "text" &&
             record(block.data).kind === "agent_task_answer" &&
             record(block.data).source === "recorded_result" ? (

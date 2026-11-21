@@ -157,7 +157,13 @@ class CoordinatorWorker:
                 "participants in a shared result and identify its acceptance owner. Use null for "
                 "an unassigned owner. Quote only user text. For repeated text specify its "
                 "one-based occurrence.\n"
-                "User messages:\n" + canonical_json(list(context.fragments))
+                "User messages:\n"
+                + canonical_json(
+                    [
+                        {"input_revision": source.revision, "text": text}
+                        for source, text in zip(sources, context.fragments, strict=True)
+                    ]
+                )
             )
             plan, result.usage = await native.generate(HyperPlanningOutput, configuration, prompt)
             validate_plan(plan)
