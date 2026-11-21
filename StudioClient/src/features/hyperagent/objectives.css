@@ -127,6 +127,57 @@
 .hyper-composer:focus-within {
   border-color: var(--blue);
 }
+.hyper-file-handoffs {
+  min-width: 0;
+  max-height: 28vh;
+  overflow-y: auto;
+  margin: 6px 0;
+  padding: 6px 0;
+  border: 0;
+  border-block-start: 1px solid var(--line);
+}
+.hyper-file-handoffs legend,
+.hyper-file-direction,
+.hyper-recorded-files small {
+  color: var(--muted);
+}
+.hyper-file-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.hyper-file-rule + .hyper-file-rule {
+  margin-block-start: 8px;
+}
+.hyper-file-rule input,
+.hyper-file-rule .menu-select-trigger {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.hyper-file-rule > input:first-of-type { grid-column: 1; }
+.hyper-file-rule > input:last-of-type { grid-column: 3; }
+.hyper-recorded-files {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+}
+.hyper-recorded-files li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-block-start: 1px solid var(--line);
+  padding: 6px 0;
+}
+.hyper-recorded-files li > div {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .hyper-composer textarea {
   display: block;
   box-sizing: border-box;

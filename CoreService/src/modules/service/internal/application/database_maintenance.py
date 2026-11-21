@@ -19,6 +19,7 @@ from zeekagent.domain.serialization import canonical_json, new_id, utc_now
 from zeekagent.modules.storage.api.backups import create_backup
 from zeekagent.modules.storage.api.checkpoint_compaction import compact_copy
 from zeekagent.modules.storage.api.connections import Connections
+from zeekagent.modules.storage.api.database_schema import UPGRADE_SOURCES
 from zeekagent.modules.storage.api.database_upgrade import (
     SCHEMA_REVISION,
     require_current_database,
@@ -202,7 +203,7 @@ class DatabaseMaintenance:
                     != "sha256:" + manifest.database_sha256
                 ):
                     raise ValueError("The backup changed after validation.")
-                if manifest.application_revision in {"current-11", "current-12", "current-13"}:
+                if manifest.application_revision in UPGRADE_SOURCES:
                     upgrade_staged(stage / "zeek.db")
                 envelope = asyncio.run(
                     self._prepare(

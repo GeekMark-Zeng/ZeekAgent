@@ -23,6 +23,10 @@ from zeekagent.modules.contracts.api.coordinator_models import (
     freeze_model,
 )
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import (
+    designated_files,
+    planning_designations,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     MODEL_SETTING,
     CoordinationSettings,
@@ -456,13 +460,16 @@ class PlanningJournal:
                 )
                 .order_by(inputs.c.input_revision)
             )
+            designations = planning_designations(
+                await designated_files(connection, decision["cause_ref"])
+            )
             return FrozenCoordinationModel.model_validate(
                 decision["coordinator_binding_snapshot"]
             ), [
                 PlanningInput(
                     r.id,
                     r.input_revision,
-                    r.text,
+                    r.text + (designations if r.id == decision["cause_ref"] else ""),
                     FrozenCoordinationModel.model_validate(r.coordinator_binding_snapshot)
                     if r.coordinator_binding_snapshot
                     else None,

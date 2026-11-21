@@ -17,15 +17,17 @@ from zeekagent.modules.contracts.api.coordination import (
     DelegationBinding,
 )
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
-from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
-from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
-    source_model_routes,
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import dispatch_files
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
+    unmet_prerequisite,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     inputs,
     mandates,
     objectives,
+    plan_edges,
     plan_outcomes,
     target_resolutions,
     transitions,
@@ -101,6 +103,7 @@ _eligible = (
     )
     .where(
         work_items.c.dispatch_state == "ready",
+        ~unmet_prerequisite(plan_outcomes.alias(), plan_edges, work_items),
         work_items.c.session_id.is_(None),
         work_items.c.intent == "active",
         work_items.c.management_state == "managed",
@@ -198,6 +201,7 @@ class DispatchReservation:
     preferences: HyperExecutionPreferences
     limit: RunExecutionLimit
     routes: dict[str, str]
+    file_instructions: str
 
 
 class DispatchJournal:
@@ -266,6 +270,12 @@ class DispatchJournal:
             config, _ = await selection(connection)
             if not config.dispatch_enabled:
                 return None
+            # A settled coordinator usually wakes to an empty ready queue. Probe its
+            # covering index before aggregating reservations or historical assignments.
+            if not await connection.scalar(
+                select(work_items.c.id).where(work_items.c.dispatch_state == "ready").limit(1)
+            ):
+                return None
             occupied, foreground = await seats(connection)
             if occupied >= config.max_active_work_items or occupied + foreground >= shared_limit:
                 return None
@@ -330,7 +340,9 @@ class DispatchJournal:
                 )
             else:
                 return None
-            routes = await source_model_routes(tx.connection, row["mandate"])
+            routes, notes = await dispatch_files(
+                tx.connection, row["item"], row["workspace_id"], row["source_id"], row["mandate"]
+            )
             if not routes or row["chosen_version"] != row["workspace_version"]:
                 reason = (
                     "source_dispatch_not_authorized"
@@ -377,6 +389,7 @@ class DispatchJournal:
                 preferences=HyperExecutionPreferences.model_validate(row["execution_settings"]),
                 limit=limit,
                 routes=routes,
+                file_instructions=notes,
             )
 
     async def validate(self, tx: Transaction, reserved: DispatchReservation) -> None:
@@ -415,7 +428,14 @@ class DispatchJournal:
             current is None
             or current["text"] != reserved.source.text
             or current["content_digest"] != reserved.source.reference.content_digest
-            or await source_model_routes(tx.connection, current["mandate"]) != reserved.routes
+            or await dispatch_files(
+                tx.connection,
+                b.work_item_id,
+                b.workspace_id,
+                reserved.source.input_id,
+                current["mandate"],
+            )
+            != (reserved.routes, reserved.file_instructions)
         ):
             raise stale()
 

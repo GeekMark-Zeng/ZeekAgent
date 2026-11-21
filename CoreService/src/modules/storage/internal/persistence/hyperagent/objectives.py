@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
 from zeekagent.domain.hyper_objectives import (
     HyperEpochRequest,
     HyperInputPage,
@@ -22,6 +23,13 @@ from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordinator_models import ModelLookup
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import (
+    original_rules,
+    record_rules,
+    release_file_pins,
+    rule_rows,
+    supersede_rules,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     PLANNING_FIELDS,
     PlanningJournal,
@@ -142,12 +150,17 @@ class ObjectiveJournal:
 
     async def history(self, identity: str, limit: int, cursor: str | None) -> HyperInputPage:
         async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             if not await connection.scalar(
                 select(objectives.c.id).where(objectives.c.id == identity)
             ):
                 raise missing()
             scope = await DirectoryCursor.for_query(connection, "objective_inputs", identity)
-            fields = [name for name in HyperInputSummary.model_fields if name != "planning"]
+            fields = [
+                name
+                for name in HyperInputSummary.model_fields
+                if name not in {"planning", "file_handoffs"}
+            ]
             statement = (
                 select(*(inputs.c[name] for name in fields), *PLANNING_FIELDS)
                 .select_from(input_decisions())
@@ -167,9 +180,14 @@ class ObjectiveJournal:
                 .mappings()
                 .all()
             )
+            rules = await original_rules(connection, [row.id for row in rows[:limit]])
         items = [
             HyperInputSummary.model_validate(
-                {**{name: row[name] for name in fields}, "planning": planning_receipt(row)}
+                {
+                    **{name: row[name] for name in fields},
+                    "planning": planning_receipt(row),
+                    "file_handoffs": rules.get(row.id, []),
+                }
             )
             for row in rows[:limit]
         ]
@@ -224,6 +242,13 @@ class ObjectiveJournal:
                     or existing["content_digest"] != digest
                     or existing["execution_settings"] != settings
                     or (identity is None) != (existing["input_revision"] == 1)
+                    or [
+                        rule.model_dump(include=set(HyperFileHandoff.model_fields))
+                        for rule in (await original_rules(connection, [existing["id"]])).get(
+                            existing["id"], []
+                        )
+                    ]
+                    != [rule.model_dump() for rule in body.file_handoffs]
                 ):
                     raise ServiceError(
                         ErrorCode.IDEMPOTENCY_CONFLICT,
@@ -276,6 +301,7 @@ class ObjectiveJournal:
                     else ("paused" if row["intent"] == "paused" else None)
                 )
                 revision = row["input_revision"] + 1
+                await supersede_rules(connection, objective_id, now)
                 control_epoch = row["control_epoch"]
                 version = await tx.update_versioned(
                     objectives,
@@ -304,6 +330,7 @@ class ObjectiveJournal:
                     created_at=now,
                 )
             )
+            await record_rules(connection, objective_id, input_id, body.file_handoffs, now)
             if identity is None:
                 await connection.execute(
                     insert(requirements).values(
@@ -365,10 +392,97 @@ class ObjectiveJournal:
                 "database_epoch": body.database_epoch,
                 "content_digest": digest,
                 "execution_settings": settings,
+                **(
+                    {"file_handoffs": [r.model_dump(mode="json") for r in body.file_handoffs]}
+                    if body.file_handoffs
+                    else {}
+                ),
             },
             accept,
             expected_database_epoch=body.database_epoch,
             prepare=prepare if self.planning else None,
+        )
+
+    async def withdraw_file(
+        self, identity: str, rule_id: str, body: HyperEpochRequest, key: str, version: int
+    ) -> MutationResult:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import (
+            file_rules,
+            granted_outputs,
+        )
+        from zeekagent.modules.storage.internal.persistence.hyperagent.tables import handoffs
+        from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import (
+            refresh_readiness,
+        )
+
+        async def withdraw(tx: Transaction) -> MutationResult:
+            row = (
+                (
+                    await tx.connection.execute(
+                        rule_rows.where(
+                            file_rules.c.objective_id == identity, file_rules.c.id == rule_id
+                        )
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if row is None:
+                raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "File designation not found.", 404)
+            if row.version != version:
+                raise ServiceError(ErrorCode.VERSION_CONFLICT, "The file designation changed.", 412)
+            state = HyperFileHandoffState.model_validate(
+                {k: row[k] for k in HyperFileHandoffState.model_fields}
+            )
+            if state.status != "revoked":
+                now = utc_now().isoformat()
+                state.version = await tx.update_versioned(
+                    file_rules, rule_id, version, {"status": "revoked", "updated_at": now}
+                )
+                state.status = "revoked"
+                await release_file_pins(tx.connection, [rule_id])
+                await tx.connection.execute(
+                    update(handoffs)
+                    .where(
+                        handoffs.c.status == "active",
+                        handoffs.c.id.in_(
+                            select(granted_outputs.c.handoff_id).where(
+                                granted_outputs.c.rule_id == rule_id
+                            )
+                        ),
+                    )
+                    .values(status="revoked", updated_at=now, version=handoffs.c.version + 1)
+                )
+                changed = (
+                    await tx.connection.execute(
+                        update(objectives)
+                        .where(objectives.c.id == identity)
+                        .values(updated_at=now, closure="open", version=objectives.c.version + 1)
+                        .returning(objectives.c.input_revision, objectives.c.version)
+                    )
+                ).one()
+                await refresh_readiness(tx.connection, identity, changed.input_revision)
+                await tx.append_event(
+                    EventDraft(
+                        type="hyper.objective.changed",
+                        payload={"objective_id": identity, "version": changed.version},
+                    )
+                )
+                tx.may_unblock_runs = True
+            return MutationResult(
+                status_code=200,
+                body=state.model_dump(mode="json"),
+                headers={"ETag": f'"{state.version}"'},
+            )
+
+        return await self.database.mutate(
+            "POST",
+            f"{ROOT}/{identity}/file-handoffs/{rule_id}/withdraw",
+            key,
+            body.model_dump(mode="json"),
+            withdraw,
+            semantic_headers={"If-Match": f'"{version}"'},
+            expected_database_epoch=body.database_epoch,
         )
 
     async def control(

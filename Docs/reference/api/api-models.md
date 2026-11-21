@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.113; 412 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.114; 415 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -57,9 +57,48 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| file_handoffs | no | `Array<Schemas["HyperFileHandoff"]>` |  |
 | database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
 | text | yes | `string` | minLength: 1 |
 | execution_settings | no | `(Schemas["HyperExecutionPreferences"] \| null)` |  |
+
+## HyperFileHandoff
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| producer_workspace_id | yes | `string` | minLength: 1 |
+| recipient_workspace_id | yes | `string` | minLength: 1 |
+| path | yes | `string` | minLength: 1 |
+| required_result | no | `(string \| null)` |  |
+
+## HyperFileHandoffState
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| producer_workspace_id | yes | `string` | minLength: 1 |
+| recipient_workspace_id | yes | `string` | minLength: 1 |
+| path | yes | `string` | minLength: 1 |
+| required_result | no | `(string \| null)` | default: null |
+| id | yes | `string` | minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| status | yes | `"active" \| "revoked" \| "review_required" \| "superseded"` |  |
+| producer_name | yes | `string` |  |
+| recipient_name | yes | `string` |  |
+
+## HyperHandoffReference
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| path | yes | `string` | minLength: 1 |
+| digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| publication_version | yes | `number` | minimum: 1 |
 
 ## HyperInputSummary
 
@@ -67,6 +106,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| file_handoffs | no | `Array<Schemas["HyperFileHandoffState"]>` |  |
 | id | yes | `string` |  |
 | issuer_kind | yes | `"user" \| "coordinator"` |  |
 | text | yes | `string` |  |
@@ -346,7 +386,8 @@ Additional properties: false. Conditional definitions: none.
 | upstream_outcome | yes | `string` |  |
 | upstream_task_id | yes | `(string \| null)` |  |
 | required_result | yes | `string` |  |
-| state | yes | `"awaiting_workspace" \| "awaiting_delivery"` |  |
+| state | yes | `"awaiting_workspace" \| "awaiting_delivery" \| "available" \| "read" \| "review_required"` |  |
+| handoff | no | `(Schemas["HyperHandoffReference"] \| null)` |  |
 
 ## HyperPrerequisitePage
 

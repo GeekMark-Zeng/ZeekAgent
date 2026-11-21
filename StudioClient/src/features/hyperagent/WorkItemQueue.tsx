@@ -66,9 +66,21 @@ function Dependencies({ id, goal }: { id: string; goal: string }) {
               <span>
                 {edge.state === "awaiting_workspace"
                   ? "Upstream workspace not chosen"
-                  : "Awaiting its delivery receipt"}
+                  : edge.state === "available"
+                    ? "File ready to read"
+                    : edge.state === "read"
+                      ? "File read by recipient"
+                      : edge.state === "review_required"
+                        ? "File access requires review"
+                        : "Awaiting its delivery receipt"}
               </span>
             </small>
+            {record(edge.handoff).path ? (
+              <code data-no-i18n title={text(record(edge.handoff).digest)}>
+                {text(record(edge.handoff).path)} · v
+                {number(record(edge.handoff).publication_version)}
+              </code>
+            ) : null}
           </div>
         ))}
         <Pager page={page} />

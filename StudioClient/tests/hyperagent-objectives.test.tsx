@@ -40,6 +40,73 @@ function setup() {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("submits only the designated file and both chosen workspace identities", async () => {
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "file-intake" });
+    if (op === "listHyperWorkspaces")
+      return options.query.query === "Ledger App"
+        ? reply({
+            items: [{ id: "app", name: "Ledger App", root_path: "C:/app" }],
+          })
+        : reply({
+            items: [{ id: "api", name: "Ledger API", root_path: "C:/api" }],
+            next_cursor: "another-page",
+          });
+    if (op === "createHyperObjective")
+      return reply({ objective_id: "accepted", input_id: "input" });
+    return reply({ items: [] });
+  });
+  setup();
+  const add = await screen.findByRole("button", {
+    name: "Designate a file to deliver",
+  });
+  expect(
+    bridge.request.mock.calls.filter(([op]) => op === "listHyperWorkspaces"),
+  ).toHaveLength(0);
+  fireEvent.click(add);
+  fireEvent.change(
+    screen.getByRole("textbox", { name: "Message HyperAgent" }),
+    { target: { value: "Deliver the ledger." } },
+  );
+  expect(
+    (screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Source workspace" }));
+  fireEvent.click(await screen.findByRole("option", { name: /Ledger API/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Receiving workspace" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Search workspaces" }), {
+    target: { value: "Ledger App" },
+  });
+  fireEvent.click(await screen.findByRole("option", { name: /Ledger App/ }));
+  expect(
+    bridge.request.mock.calls.some(
+      ([op, options]) => op === "listHyperWorkspaces" && options.query.cursor,
+    ),
+  ).toBe(false);
+  fireEvent.change(
+    screen.getByRole("textbox", { name: "Relative file path" }),
+    { target: { value: "formats/ledger.txt" } },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith("createHyperObjective", {
+      headers: { "Idempotency-Key": expect.any(String) },
+      body: {
+        database_epoch: "file-intake",
+        text: "Deliver the ledger.",
+        file_handoffs: [
+          {
+            producer_workspace_id: "api",
+            recipient_workspace_id: "app",
+            path: "formats/ledger.txt",
+          },
+        ],
+      },
+    }),
+  );
+});
+
 it("opens the versioned reply and exact checkpoint from the workspace's execution report", async () => {
   const item = {
     id: "assigned",

@@ -40,22 +40,22 @@ def revision_of(database: Path) -> str:
 def install_coordination_tables(target: sqlite3.Connection) -> None:
     pending: tuple[Table, ...]
     revision = target.execute("SELECT version_num FROM zeek_schema_version").fetchone()[0]
-    if revision in {"current-12", "current-13"}:
+    if revision in {"current-12", "current-13", "current-14"}:
         existing = {
             row[0] for row in target.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
-        prior = (
-            (*INITIAL_COORDINATION_TABLES, target_resolutions)
-            if revision == "current-13"
-            else INITIAL_COORDINATION_TABLES
-        )
+        prior: tuple[Table, ...] = INITIAL_COORDINATION_TABLES
+        if revision != "current-12":
+            prior = (*prior, target_resolutions)
+        if revision == "current-14":
+            prior = (*prior, *PLAN_TABLES)
         if any(table.name not in existing for table in prior):
             raise ValueError("The source coordination schema is incomplete.")
         for index in (requirement_scope_index, work_item_workspace_page):
             target.execute(
                 str(CreateIndex(index, if_not_exists=True).compile(dialect=sqlite.dialect()))
             )
-        pending = PLAN_TABLES if revision == "current-13" else (target_resolutions, *PLAN_TABLES)
+        pending = tuple(table for table in COORDINATION_TABLES if table not in prior)
     elif revision in {"current-10", "current-11"}:
         pending = COORDINATION_TABLES
     else:

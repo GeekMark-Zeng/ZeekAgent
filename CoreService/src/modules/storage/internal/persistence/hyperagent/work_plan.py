@@ -8,6 +8,9 @@ from zeekagent.domain.hyper_planning import HyperPlanDependency
 from zeekagent.domain.hyper_targets import HyperTargetResolution
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
+    unmet_prerequisite,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
     plan_edges,
@@ -198,6 +201,12 @@ async def bind_dependencies(
             .values(dependency_id=bindparam("materialized")),
             bindings,
         )
+        if touched is not None:
+            from zeekagent.modules.storage.internal.persistence.hyperagent import (
+                handoff_publication,
+            )
+
+            await handoff_publication.attach_publications(connection, objective, revision)
 
 
 async def refresh_readiness(
@@ -209,13 +218,7 @@ async def refresh_readiness(
         & (plan_outcomes.c.requirement_id == work_items.c.goal_ref)
     )
     known = select(literal(1)).select_from(plan_outcomes).where(node).exists()
-    prerequisite = (
-        select(literal(1))
-        .select_from(plan_outcomes.join(plan_edges, node_at(plan_outcomes, "downstream_index")))
-        .where(node)
-        .exists()
-    )
-    # Binding the upstream task does not constitute a receipt for its delivered result.
+    prerequisite = unmet_prerequisite(plan_outcomes, plan_edges, work_items)
     state = case((prerequisite, "waiting_dependency"), else_="ready")
     now = utc_now().isoformat()
     change = (

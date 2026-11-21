@@ -764,10 +764,16 @@ class RunDriver:
         source_token = None
         try:
             configuration = await self.runs.configuration(run.id)
-            if any(
+            restricted = any(
                 limit is not None and limit.allowed_model_routes is not None
                 for limit in (claimed.execution_limit, configuration.execution_limit)
-            ):
+            )
+            if not restricted:
+                from zeekagent.modules.storage.api.run_access import has_file_history
+
+                async with self.runs.database.engine.connect() as connection:
+                    restricted = await has_file_history(connection, run.session_id, run.id)
+            if restricted:
                 source_token = managed_model_source.set((run.session_id, run.id))
             if configuration.model_binding is None and configuration.workflow is None:
                 raise ServiceError(

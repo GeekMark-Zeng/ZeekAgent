@@ -6,6 +6,7 @@ from typing import Annotated, Literal, Self
 from pydantic import ConfigDict, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
+from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.models import PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.resources import NonemptyString
@@ -59,6 +60,24 @@ class HyperModelPatch(HyperEpochRequest):
 class HyperInputSubmit(HyperEpochRequest):
     text: str = Field(min_length=1)
     execution_settings: HyperExecutionPreferences | None = None
+    file_handoffs: list[HyperFileHandoff] = Field(default_factory=list, exclude_if=lambda v: not v)
+
+    @field_validator("file_handoffs")
+    @classmethod
+    def unique_destinations(cls, rules: list[HyperFileHandoff]) -> list[HyperFileHandoff]:
+        pairs: dict[tuple[str, str], set[str | None]] = {}
+        for rule in rules:
+            used = pairs.setdefault(
+                (rule.producer_workspace_id, rule.recipient_workspace_id), set()
+            )
+            if (
+                rule.required_result in used
+                or None in used
+                or (used and rule.required_result is None)
+            ):
+                raise ValueError("Give each file for a workspace pair a distinct delivery purpose.")
+            used.add(rule.required_result)
+        return rules
 
     @field_validator("text")
     @classmethod
@@ -108,6 +127,9 @@ class HyperInputSummary(StrictModel):
     input_revision: PositiveInt
     delivery_state: str
     execution_settings: HyperExecutionPreferences | None
+    file_handoffs: list[HyperFileHandoffState] = Field(
+        default_factory=list, exclude_if=lambda v: not v
+    )
     created_at: datetime
     planning: HyperPlanningReceipt | None = None
 

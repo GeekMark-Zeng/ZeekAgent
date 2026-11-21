@@ -15,6 +15,8 @@ READ_TOOLS = [
     "web_search",
     "web_fetch",
     "read_artifact",
+    "list_handoffs",
+    "read_handoff",
 ]
 COORDINATION_TOOLS = [
     "start_agent_task",

@@ -39,6 +39,7 @@ async def dispatch_service(
     proposals,
     *,
     capacity=5,
+    dependencies=(),
     hold_execution=False,
     main_reply=None,
     memory=False,
@@ -61,7 +62,11 @@ async def dispatch_service(
         seen.append(content)
         if "Propose the outcomes" in content:
             data = json_stream(
-                {"summary": "Assign local work", "proposals": proposals, "dependencies": []}
+                {
+                    "summary": "Assign local work",
+                    "proposals": proposals,
+                    "dependencies": list(dependencies),
+                }
             )
         elif "Classify the user's current goal" in content:
             data = json_stream(with_steering(body, decision("question")))

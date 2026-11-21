@@ -64,7 +64,7 @@ async def extraction_configuration(
 
 
 async def new_extraction_messages(
-    connection: AsyncConnection, session: str, epoch: int
+    connection: AsyncConnection, session: str, epoch: int, *, user_authored_only: bool = False
 ) -> list[Message]:
     source = func.json_each(jobs.c.payload_json, "$.sources").table_valued("value")
     reference = tuple(
@@ -98,4 +98,8 @@ async def new_extraction_messages(
             snapshot["content_digest"].as_string(),
         ).not_in(covered),
     )
+    if user_authored_only:
+        # A file designation authorizes the receiving work item, not promotion of its
+        # tool results or derived replies into reusable memory.
+        query = query.where(messages.c.role == "user")
     return [Message.model_validate(value) for value in await connection.scalars(query)]

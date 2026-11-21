@@ -95,7 +95,9 @@ class WorkspaceDispatch:
                     if model is not None:
                         require_routes(model, reserved.routes)
                 prepared.session.title = " ".join(reserved.outcome.split())[:80]
-                instruction = delegate_instruction(reserved.source, b, reserved.outcome)
+                instruction = delegate_instruction(
+                    reserved.source, b, reserved.outcome + reserved.file_instructions
+                )
                 async with self.starts.database.transaction() as tx:
                     await self.journal.validate(tx, reserved)
                     session, run = await self.starts.admit_first(tx, prepared, reserved.limit)

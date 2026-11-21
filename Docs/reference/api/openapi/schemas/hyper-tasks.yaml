@@ -19,6 +19,23 @@ HyperPlanDependency:
   - downstream_index
   - required_result
   title: HyperPlanDependency
+HyperHandoffReference:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      minLength: 1
+    path:
+      type: string
+      minLength: 1
+    digest:
+      type: string
+      pattern: '^sha256:[a-f0-9]{64}$'
+    publication_version:
+      type: integer
+      minimum: 1
+  required: [id, path, digest, publication_version]
 HyperPrerequisite:
   properties:
     id:
@@ -40,7 +57,14 @@ HyperPrerequisite:
       enum:
       - awaiting_workspace
       - awaiting_delivery
+      - available
+      - read
+      - review_required
       title: State
+    handoff:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperHandoffReference
+      - type: 'null'
   additionalProperties: false
   type: object
   required:

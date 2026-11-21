@@ -303,6 +303,7 @@ export class CoreApi {
         "pauseHyperObjective",
         "resumeHyperObjective",
         "stopHyperObjective",
+        "withdrawHyperFileHandoff",
         "resolveHyperTarget",
         "answerHyperTargetResolution",
       ].includes(operation)

@@ -31,6 +31,7 @@ export function MenuSelect({
   options,
   onChange,
   onOpen,
+  onSearchChange,
   triggerRef,
   icon,
   searchLabel,
@@ -51,6 +52,7 @@ export function MenuSelect({
   options: MenuOption[];
   onChange: (value: string) => void;
   onOpen?: () => void;
+  onSearchChange?: (query: string) => void;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   icon: IconName;
   searchLabel?: string;
@@ -90,14 +92,16 @@ export function MenuSelect({
   );
   const filtered = useMemo(
     () =>
-      options.filter((option) =>
-        [option.label, option.description, option.group]
-          .filter(Boolean)
-          .join(" ")
-          .toLocaleLowerCase()
-          .includes(query.trim().toLocaleLowerCase()),
-      ),
-    [options, query],
+      onSearchChange
+        ? options
+        : options.filter((option) =>
+            [option.label, option.description, option.group]
+              .filter(Boolean)
+              .join(" ")
+              .toLocaleLowerCase()
+              .includes(query.trim().toLocaleLowerCase()),
+          ),
+    [options, query, onSearchChange],
   );
   const close = (restoreFocus = false) => {
     setOpen(false);
@@ -299,7 +303,10 @@ export function MenuSelect({
                   aria-label={t(searchLabel)}
                   placeholder={t(searchLabel)}
                   value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    onSearchChange?.(event.target.value);
+                  }}
                   autoComplete="off"
                   spellCheck={false}
                 />

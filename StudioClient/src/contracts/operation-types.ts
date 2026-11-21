@@ -9,6 +9,7 @@ export interface Operations {
   listHyperObjectiveInputs: { path: { "objective_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperInputPage"] };
   submitHyperObjectiveInput: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperInputSubmit"]; response: Schemas["HyperInputReceipt"] };
   pauseHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
+  withdrawHyperFileHandoff: { path: { "objective_id": string; "rule_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperFileHandoffState"] };
   resumeHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
   stopHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
   listHyperTargetResolutions: { path: { "objective_id": string }; query: { "input_revision"?: (number | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperTargetPage"] };

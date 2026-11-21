@@ -27,6 +27,7 @@ from zeekagent.modules.storage.api.memory_extraction_sources import (
 )
 from zeekagent.modules.storage.api.operation_tables import retention_pins
 from zeekagent.modules.storage.api.pagination import Paginator
+from zeekagent.modules.storage.api.run_access import has_file_history
 from zeekagent.modules.storage.api.transactions import Transaction
 
 
@@ -41,7 +42,12 @@ class MemoryExtractionService:
         if config is None:
             return
         records = await new_extraction_messages(
-            transaction.connection, run.session_id, config.context_epoch
+            transaction.connection,
+            run.session_id,
+            config.context_epoch,
+            user_authored_only=await has_file_history(
+                transaction.connection, run.session_id, run.id
+            ),
         )
         if not records:
             return
@@ -93,7 +99,16 @@ class MemoryExtractionService:
         records = {item.id: item for item in payload.messages}
         if not payload.preparation_complete:
             token = None
-            if config.execution_limit and config.execution_limit.allowed_model_routes is not None:
+            restricted = (
+                config.execution_limit is not None
+                and config.execution_limit.allowed_model_routes is not None
+            )
+            if not restricted:
+                async with self.jobs.database.engine.connect() as connection:
+                    restricted = await has_file_history(
+                        connection, payload.session_id, payload.run_id
+                    )
+            if restricted:
                 token = managed_model_source.set((payload.session_id, payload.run_id))
             try:
                 await self.prepare(lease, payload, config)

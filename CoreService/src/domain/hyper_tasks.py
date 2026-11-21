@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import Field
 
 from zeekagent.domain.developments import DevelopmentStatus
+from zeekagent.domain.hyper_handoffs import HyperHandoffReference
 from zeekagent.domain.hyper_objectives import HyperExecutionPreferences
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.runs import RunStatus
@@ -110,7 +111,10 @@ class HyperPrerequisite(StrictModel):
     upstream_outcome: str
     upstream_task_id: str | None
     required_result: str
-    state: Literal["awaiting_workspace", "awaiting_delivery"]
+    state: Literal[
+        "awaiting_workspace", "awaiting_delivery", "available", "read", "review_required"
+    ]
+    handoff: HyperHandoffReference | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class HyperPrerequisitePage(StrictModel):

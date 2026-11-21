@@ -19,6 +19,7 @@ const controlOperations = new Set<ServiceRequest["operation"]>([
   "cancelMemoryIndexJob",
   "decideApproval",
   "revokeGrant",
+  "withdrawHyperFileHandoff",
   "submitRunInput",
   "resumeRun",
   "resumeJob",

@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.113; 191 operations, 147 paths, 412 models.
+Generated from OpenAPI 1.0.0-rc.114; 192 operations, 148 paths, 415 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -19,6 +19,7 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="listhyperobjectiveinputs"></a>listHyperObjectiveInputs | GET | `/api/v1/hyperagent/objectives/{objective_id}/inputs` | HyperAgent |
 | <a id="submithyperobjectiveinput"></a>submitHyperObjectiveInput | POST | `/api/v1/hyperagent/objectives/{objective_id}/inputs` | HyperAgent |
 | <a id="pausehyperobjective"></a>pauseHyperObjective | POST | `/api/v1/hyperagent/objectives/{objective_id}/pause` | HyperAgent |
+| <a id="withdrawhyperfilehandoff"></a>withdrawHyperFileHandoff | POST | `/api/v1/hyperagent/objectives/{objective_id}/file-handoffs/{rule_id}/withdraw` | HyperAgent |
 | <a id="resumehyperobjective"></a>resumeHyperObjective | POST | `/api/v1/hyperagent/objectives/{objective_id}/resume` | HyperAgent |
 | <a id="stophyperobjective"></a>stopHyperObjective | POST | `/api/v1/hyperagent/objectives/{objective_id}/stop` | HyperAgent |
 | <a id="listhypertargetresolutions"></a>listHyperTargetResolutions | GET | `/api/v1/hyperagent/objectives/{objective_id}/target-resolutions` | HyperAgent |

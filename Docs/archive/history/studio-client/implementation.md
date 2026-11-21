@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 定向文件交接
+
+输入框支持按工作区和文件路径指定交付，草稿保留选择与请求键。接收方的工单列出文件版本及是否已读取，原用户可以从原消息撤回单项授权。对话页在用户打开文件选择时才读取工作区目录。[操作说明](../../../implementation/core-service/hyperagent.md#在工作区之间交接文件) · [桌面交互测试](../../../../StudioClient/tests/hyperagent-objectives.test.tsx)
+
 ## 2026-11-21 审批版本与续办状态
 
 修复原生审批卡片把资源版本误作动作请求版本的问题。批准一次、拒绝、编辑及授权范围入口均按两种版本的实际含义提交。工作区会话显示已记录的决定，并使用其对应的后台作业说明正在核验、已经入队或需要核对。显示入队前会核对作业类型、Run、代次和原决定修订。[审批接口](../../../reference/api/api-events.md#其他公开信息) · [客户端交互回归](../../../../StudioClient/tests/conversation-actions.test.tsx)

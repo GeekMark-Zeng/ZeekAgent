@@ -16,6 +16,7 @@ from sqlalchemy import (
 )
 
 from zeekagent.modules.storage.internal.persistence.conversation_tables import resource_columns
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import HANDOFF_TABLES
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
 objectives = Table(
@@ -427,4 +428,9 @@ INITIAL_COORDINATION_TABLES = (
     notifications,
 )
 PLAN_TABLES = (plan_outcomes, plan_edges)
-COORDINATION_TABLES = (*INITIAL_COORDINATION_TABLES, target_resolutions, *PLAN_TABLES)
+COORDINATION_TABLES = (
+    *INITIAL_COORDINATION_TABLES,
+    target_resolutions,
+    *PLAN_TABLES,
+    *HANDOFF_TABLES,
+)

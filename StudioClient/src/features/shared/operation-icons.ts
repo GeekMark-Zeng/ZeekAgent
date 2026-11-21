@@ -18,6 +18,7 @@ export const operationIconPlans = {
   pauseHyperObjective: ["coordinationObjectives", "pause"],
   resumeHyperObjective: ["coordinationObjectives", "resume"],
   stopHyperObjective: ["coordinationObjectives", "stop"],
+  withdrawHyperFileHandoff: ["coordinationTasks", "revoke"],
   submitHyperObjectiveInput: ["coordinationInputs", "submit"],
   listHyperObjectiveInputs: ["coordinationInputs", "list"],
   listHyperTargetResolutions: ["coordinationTargets", "list"],

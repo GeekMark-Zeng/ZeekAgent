@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
+from zeekagent.domain.hyper_handoffs import HyperFileHandoffState
 from zeekagent.domain.hyper_objectives import (
     HyperEpochRequest,
     HyperInputPage,
@@ -106,6 +107,26 @@ async def configure(
     body: HyperModelPatch, coordinator: Coordinator, key: IdempotencyKey, version: ResourceVersion
 ) -> JSONResponse:
     return mutation_response(await coordinator.settings.configure(body, key, version))
+
+
+@router.post(
+    "/objectives/{objective_id}/file-handoffs/{rule_id}/withdraw",
+    operation_id="withdrawHyperFileHandoff",
+    summary="Withdraw a directed file designation",
+    response_model=HyperFileHandoffState,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def withdraw_file(
+    objective_id: str,
+    rule_id: str,
+    body: HyperEpochRequest,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await coordinator.objectives.withdraw_file(objective_id, rule_id, body, key, version)
+    )
 
 
 @router.get("/objectives", operation_id="listHyperObjectives", summary="Browse global objectives")

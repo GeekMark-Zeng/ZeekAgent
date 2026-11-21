@@ -22,6 +22,7 @@ from zeekagent.domain.serialization import canonical_json, new_id, utc_now
 from zeekagent.modules.contracts.api.target_selection import TargetSelection
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import designated_files
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     objectives,
@@ -108,15 +109,25 @@ class TargetJournal:
         if plan.dependencies is None:
             raise ValueError("An admitted plan must declare its prerequisites.")
         requirement_ids = []
+        designated = {
+            rule[key]
+            for rule in await designated_files(tx.connection, source["id"])
+            for key in ("producer_workspace_id", "recipient_workspace_id")
+        }
         for index, proposal in enumerate(plan.proposals):
             reference = (proposal.workspace_reference or "").strip()
             if reference not in cache:
                 offered: list[HyperWorkspaceSummary] = []
-                if reference and self.policy.mentioned(reference, source["text"], identity=False):
+                if reference and (
+                    reference in designated
+                    or self.policy.mentioned(reference, source["text"], identity=False)
+                ):
                     offered = await lookup(tx.connection, reference)
                 selection = self.policy.exact(reference, offered)
-                if selection and not self.policy.mentioned(
-                    reference, source["text"], identity=True
+                if (
+                    selection
+                    and reference not in designated
+                    and not self.policy.mentioned(reference, source["text"], identity=True)
                 ):
                     offered, selection = [], None
                 cache[reference] = offered, selection
@@ -376,9 +387,7 @@ class TargetJournal:
                 await bind_dependencies(
                     tx.connection, objective_id, row.input_revision, touched=row.proposal_index
                 )
-                await refresh_readiness(
-                    tx.connection, objective_id, row.input_revision, item=row.work_item_id
-                )
+                await refresh_readiness(tx.connection, objective_id, row.input_revision)
                 tx.may_unblock_runs = True
             current = await tx.connection.scalar(
                 update(objectives)

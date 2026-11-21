@@ -5,6 +5,9 @@ export interface Schemas {
   HyperInputPage: import("./models/HyperInputPage").HyperInputPage;
   HyperInputReceipt: import("./models/HyperInputReceipt").HyperInputReceipt;
   HyperInputSubmit: import("./models/HyperInputSubmit").HyperInputSubmit;
+  HyperFileHandoff: import("./models/HyperFileHandoff").HyperFileHandoff;
+  HyperFileHandoffState: import("./models/HyperFileHandoffState").HyperFileHandoffState;
+  HyperHandoffReference: import("./models/HyperHandoffReference").HyperHandoffReference;
   HyperInputSummary: import("./models/HyperInputSummary").HyperInputSummary;
   HyperObjectiveDetail: import("./models/HyperObjectiveDetail").HyperObjectiveDetail;
   HyperObjectivePage: import("./models/HyperObjectivePage").HyperObjectivePage;

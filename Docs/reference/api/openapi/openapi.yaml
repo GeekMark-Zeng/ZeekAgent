@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.113
+  version: 1.0.0-rc.114
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -76,6 +76,8 @@ paths:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1inputs
   /api/v1/hyperagent/objectives/{objective_id}/pause:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1pause
+  /api/v1/hyperagent/objectives/{objective_id}/file-handoffs/{rule_id}/withdraw:
+    $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1file-handoffs~1{rule_id}~1withdraw
   /api/v1/hyperagent/objectives/{objective_id}/resume:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1resume
   /api/v1/hyperagent/objectives/{objective_id}/stop:
@@ -372,6 +374,12 @@ components:
       $ref: ./schemas/hyper-objectives.yaml#/HyperInputReceipt
     HyperInputSubmit:
       $ref: ./schemas/hyper-objectives.yaml#/HyperInputSubmit
+    HyperFileHandoff:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperFileHandoff
+    HyperFileHandoffState:
+      $ref: ./schemas/hyper-objectives.yaml#/HyperFileHandoffState
+    HyperHandoffReference:
+      $ref: ./schemas/hyper-tasks.yaml#/HyperHandoffReference
     HyperInputSummary:
       $ref: ./schemas/hyper-objectives.yaml#/HyperInputSummary
     HyperObjectiveDetail:

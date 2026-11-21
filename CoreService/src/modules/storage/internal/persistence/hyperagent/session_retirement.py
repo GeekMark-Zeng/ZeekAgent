@@ -1,15 +1,24 @@
 """Detach private execution from its durable global responsibility on native session deletion."""
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import and_, delete, or_, select, update
 
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.storage.internal.persistence.cleanup_references import identities
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import (
+    release_file_pins,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import (
+    file_rules,
+    granted_outputs,
+    publications,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     dependencies,
     handoffs,
+    inputs,
     mandates,
     objectives,
     plan_outcomes,
@@ -99,6 +108,44 @@ async def retire_session_bindings(tx: Transaction, session_ids: list[str]) -> No
     if not rows:
         return
     owned = identities([row.id for row in rows])
+    retired_grants = (
+        select(granted_outputs.c.rule_id)
+        .join(handoffs, handoffs.c.id == granted_outputs.c.handoff_id)
+        .where(or_(handoffs.c.producer_item_id.in_(owned), handoffs.c.recipient_item_id.in_(owned)))
+    )
+    pending_files = (
+        select(file_rules.c.id)
+        .select_from(
+            publications.join(work_items, work_items.c.id == publications.c.work_item_id)
+            .join(
+                inputs,
+                and_(
+                    inputs.c.objective_id == work_items.c.objective_id,
+                    inputs.c.input_revision == publications.c.input_revision,
+                    inputs.c.issuer_kind == "user",
+                ),
+            )
+            .join(
+                file_rules,
+                and_(
+                    file_rules.c.input_id == inputs.c.id,
+                    file_rules.c.path == publications.c.path,
+                    file_rules.c.producer_workspace_id == work_items.c.workspace_id,
+                ),
+            )
+        )
+        .where(publications.c.work_item_id.in_(owned))
+    )
+    retired_rules = await tx.connection.scalars(
+        update(file_rules)
+        .where(
+            file_rules.c.id.in_(retired_grants.union(pending_files)),
+            file_rules.c.status == "active",
+        )
+        .values(status="revoked", version=file_rules.c.version + 1, updated_at=now)
+        .returning(file_rules.c.id)
+    )
+    await release_file_pins(tx.connection, retired_rules.all())
     # Accepted instructions and the dispatch journal stay in the objective. The assignment
     # is a live foreign key to a private Run which the native cleanup is about to remove.
     await tx.connection.execute(delete(assignments).where(assignments.c.work_item_id.in_(owned)))

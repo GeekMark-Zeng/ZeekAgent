@@ -30,6 +30,7 @@ from zeekagent.domain.file_tools import (
     DeleteFileInput,
 )
 from zeekagent.domain.git_tools import GIT_READ_TOOLS, GitDiffInput, GitLogInput, GitStatusInput
+from zeekagent.domain.hyper_handoffs import ListHandoffsInput, ReadHandoffInput
 from zeekagent.domain.models import Diagnostic, Limits, StrictModel
 from zeekagent.domain.processes import (
     GetProcessInput,
@@ -104,6 +105,7 @@ from zeekagent.modules.storage.api.execution import require_running
 from zeekagent.modules.storage.api.execution_repository import execution_event, get_invocation
 from zeekagent.modules.storage.api.file_snapshots import SnapshotContentStore
 from zeekagent.modules.storage.api.fork_tables import copy_snapshot_cursors
+from zeekagent.modules.storage.api.handoff_reads import HandoffReader
 from zeekagent.modules.storage.api.history import HistoryService
 from zeekagent.modules.storage.api.run_repository import run_record, run_row
 from zeekagent.modules.storage.api.workflow_activity import workflow_in_progress
@@ -225,6 +227,49 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             # A sealed text-only assignment has no workspace, skill or external tools to prepare.
             return
         self.feedback.register()
+        if (
+            self.run.execution_limit
+            and not self.configuration.task_binding
+            and not self.configuration.parent_agent_binding
+        ):
+            handoffs = HandoffReader(self.web.artifacts, self.run, self.observer.invocation_id)
+            if await handoffs.available():
+
+                async def list_handoffs(call: FileMutationCall, arguments: dict[str, Any]) -> Any:
+                    return await handoffs.listing(ListHandoffsInput.model_validate(arguments))
+
+                async def read_handoff(call: FileMutationCall, arguments: dict[str, Any]) -> Any:
+                    return await handoffs.read(ReadHandoffInput.model_validate(arguments))
+
+                for name, handler, handoff_schema, help_text in (
+                    (
+                        "list_handoffs",
+                        list_handoffs,
+                        ListHandoffsInput,
+                        "List immutable files delivered to this work item. "
+                        "Pass next_cursor as after to read the next page.",
+                    ),
+                    (
+                        "read_handoff",
+                        read_handoff,
+                        ReadHandoffInput,
+                        "Read a delivered file by its handoff ID. "
+                        "UTF-8 offsets count characters. Base64 offsets count bytes.",
+                    ),
+                ):
+                    if all(
+                        bound.allowed_tools is None or name in bound.allowed_tools
+                        for bound in self.frozen.limits("frozen")
+                    ):
+                        self.external[name] = handler
+                        self.tools.append(
+                            create_runtime_tool(
+                                coroutine=self.executor(name),
+                                name=name,
+                                description=help_text,
+                                args_schema=handoff_schema,
+                            )
+                        )
         if self.mcp is not None:
             for binding in self.mcp_bindings.values():
                 if self.mcp.eligible(binding):

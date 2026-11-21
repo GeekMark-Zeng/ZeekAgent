@@ -8,6 +8,9 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.tool_permissions import RunExecutionLimit, narrower_permission
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import (
+    routes_for_files,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     source_model_routes,
 )
@@ -145,16 +148,20 @@ async def read_run_access(
 
 
 async def read_run_model_routes(
-    connection: AsyncConnection, session_id: str, run_id: str
+    connection: AsyncConnection, session_id: str, run_id: str, *, handoff_id: str | None = None
 ) -> dict[str, str]:
     _, limit = await read_run_access(connection, session_id, run_id)
-    if limit is None or limit.allowed_model_routes is None:
+    allowed = None
+    if limit is not None and limit.allowed_model_routes is not None:
+        live = await source_model_routes(connection, limit.mandate_id)
+        allowed = {
+            key: value
+            for key, value in limit.allowed_model_routes.items()
+            if live.get(key) == value
+        }
+    scoped = await routes_for_files(connection, session_id, run_id, allowed, handoff_id)
+    if scoped is None:
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "The source model grant is unavailable.", 403
         )
-    live = await source_model_routes(connection, limit.mandate_id)
-    return {
-        provider: digest
-        for provider, digest in limit.allowed_model_routes.items()
-        if live.get(provider) == digest
-    }
+    return scoped

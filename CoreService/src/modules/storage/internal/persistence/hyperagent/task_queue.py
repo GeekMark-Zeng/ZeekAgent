@@ -4,9 +4,11 @@ from typing import Any
 
 from pydantic import JsonValue
 from sqlalchemy import and_, case, func, select
+from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, Select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_handoffs import HyperHandoffReference
 from zeekagent.domain.hyper_tasks import (
     HyperPrerequisite,
     HyperPrerequisitePage,
@@ -26,8 +28,13 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_activit
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report import (
     execution_report,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
+    unmet_prerequisite,
+    valid_grants,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    dependencies,
     mandates,
     objectives,
     plan_edges,
@@ -47,7 +54,32 @@ def missing() -> ServiceError:
     return ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination work item not found.", 404)
 
 
-def task_state() -> ColumnElement[str]:
+async def has_ready_dependents(connection: AsyncConnection, *filters: ColumnElement[bool]) -> bool:
+    linked = (
+        select(dependencies.c.id).where(dependencies.c.downstream_id == work_items.c.id).exists()
+    )
+    return bool(
+        await connection.scalar(
+            select(work_items.c.id)
+            .where(work_items.c.dispatch_state == "ready", linked, *filters)
+            .limit(1)
+        )
+    )
+
+
+def task_state(check_files: bool = False) -> ColumnElement[str]:
+    dispatch: ColumnElement[str] = work_items.c.dispatch_state
+    if check_files:
+        dispatch = case(
+            (
+                and_(
+                    dispatch == "ready",
+                    unmet_prerequisite(plan_outcomes.alias(), plan_edges, work_items),
+                ),
+                "waiting_dependency",
+            ),
+            else_=dispatch,
+        )
     return case(
         ((objectives.c.intent == "stopped") | (work_items.c.intent == "stopped"), "stopped"),
         (objectives.c.review_required.is_(True), "review_required"),
@@ -58,11 +90,11 @@ def task_state() -> ColumnElement[str]:
         ),
         (objectives.c.input_revision != work_items.c.input_revision, "awaiting_plan"),
         (plan_outcomes.c.requirement_id.is_(None), "registered"),
-        else_=work_items.c.dispatch_state,
+        else_=dispatch,
     )
 
 
-def task_rows(*, details: bool = False) -> Select[tuple[Any, ...]]:
+def task_rows(*, details: bool = False, check_files: bool = False) -> Select[tuple[Any, ...]]:
     node = and_(
         plan_outcomes.c.objective_id == work_items.c.objective_id,
         plan_outcomes.c.input_revision == work_items.c.input_revision,
@@ -87,7 +119,7 @@ def task_rows(*, details: bool = False) -> Select[tuple[Any, ...]]:
         .correlate(plan_outcomes)
         .scalar_subquery()
     )
-    state = task_state()
+    state = task_state(check_files)
     statement = select(
         work_items.c.id,
         work_items.c.objective_id,
@@ -169,22 +201,31 @@ class WorkItemQueue:
         if activity_filter is not None:
             filters.append(activity_filter)
         async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             scope = await DirectoryCursor.for_query(
                 connection,
                 "hyper_tasks",
                 canonical_json(filters),
             )
-            statement = task_rows().where(work_items.c.id > scope.after(cursor))
+            criteria = [work_items.c.id > scope.after(cursor)]
             if objective_id is not None:
-                statement = statement.where(work_items.c.objective_id == objective_id)
+                criteria.append(work_items.c.objective_id == objective_id)
             if workspace_id is not None:
-                statement = statement.where(work_items.c.workspace_id == workspace_id)
+                criteria.append(work_items.c.workspace_id == workspace_id)
+            # Only a projected ready item with an upstream edge can have lost a
+            # previously granted file. Use the same snapshot for the probe and page.
+            check_files = await has_ready_dependents(connection, *criteria)
+            statement = task_rows(check_files=check_files).where(*criteria)
             if state is not None:
-                if state in {"ready", "waiting_dependency"}:
+                if state == "ready":
                     statement = statement.where(work_items.c.dispatch_state == state)
-                statement = statement.where(task_state() == state)
+                elif state == "waiting_dependency":
+                    statement = statement.where(
+                        work_items.c.dispatch_state.in_(("ready", "waiting_dependency"))
+                    )
+                statement = statement.where(task_state(check_files) == state)
             if activity_filter is not None:
-                statement = statement.where(activity(task_state()) == activity_filter)
+                statement = statement.where(activity(task_state(check_files)) == activity_filter)
             rows = (
                 (await connection.execute(statement.order_by(work_items.c.id).limit(limit + 1)))
                 .mappings()
@@ -196,11 +237,13 @@ class WorkItemQueue:
         )
 
     async def get(self, task_id: str, objective_id: str | None) -> HyperTaskDetail:
-        stmt = task_rows(details=True).where(work_items.c.id == task_id)
-        if objective_id is not None:
-            stmt = stmt.where(work_items.c.objective_id == objective_id)
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
+            criteria = [work_items.c.id == task_id]
+            if objective_id is not None:
+                criteria.append(work_items.c.objective_id == objective_id)
+            check_files = await has_ready_dependents(connection, *criteria)
+            stmt = task_rows(details=True, check_files=check_files).where(*criteria)
             row = (await connection.execute(stmt)).mappings().one_or_none()
             if row is None:
                 raise missing()
@@ -213,6 +256,7 @@ class WorkItemQueue:
         self, task_id: str, objective_id: str | None, limit: int, cursor: str | None
     ) -> HyperPrerequisitePage:
         async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             task = (
                 await connection.execute(
                     select(
@@ -236,15 +280,22 @@ class WorkItemQueue:
                             upstream.c.outcome.label("upstream_outcome"),
                             upstream.c.work_item_id.label("upstream_task_id"),
                             plan_edges.c.required_result,
+                            dependencies.c.result_ref,
                             case(
                                 (upstream.c.work_item_id.is_(None), "awaiting_workspace"),
+                                (dependencies.c.result_ref.is_not(None), "review_required"),
                                 else_="awaiting_delivery",
                             ).label("state"),
                         )
                         .select_from(
                             plan_outcomes.join(
                                 plan_edges, node_at(plan_outcomes, "downstream_index")
-                            ).join(upstream, node_at(upstream, "upstream_index"))
+                            )
+                            .join(upstream, node_at(upstream, "upstream_index"))
+                            .outerjoin(
+                                dependencies,
+                                dependencies.c.id == plan_edges.c.dependency_id,
+                            )
                         )
                         .where(
                             plan_outcomes.c.objective_id == task.objective_id,
@@ -259,7 +310,36 @@ class WorkItemQueue:
                 .mappings()
                 .all()
             )
+            references = [r.result_ref for r in rows[:limit] if r.result_ref]
+            current = {}
+            if references:
+                grants = await connection.execute(
+                    select(valid_grants).where(
+                        valid_grants.c.id.in_(references),
+                        valid_grants.c.recipient_item_id == task_id,
+                    )
+                )
+                current = {r.id: r for r in grants}
+        items = []
+        for row in rows[:limit]:
+            edge = HyperPrerequisite(
+                id=row.id,
+                upstream_outcome=row.upstream_outcome,
+                upstream_task_id=row.upstream_task_id,
+                required_result=row.required_result,
+                state=row.state,
+            )
+            grant = current.get(row.result_ref)
+            if grant:
+                edge.state = "read" if grant.consumption_receipt_ref else "available"
+                edge.handoff = HyperHandoffReference(
+                    id=grant.id,
+                    path=grant.path,
+                    digest=grant.digest,
+                    publication_version=grant.publication_version,
+                )
+            items.append(edge)
         return HyperPrerequisitePage(
-            items=[HyperPrerequisite.model_validate(r) for r in rows[:limit]],
+            items=items,
             next_cursor=scope.encode(rows[limit - 1]["id"]) if len(rows) > limit else None,
         )

@@ -114,6 +114,8 @@ BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
         {"artifact_id": "artifact_example"},
         {"artifact_id": "artifact_example", "offset": 16000, "max_chars": 2000},
     ],
+    "list_handoffs": [{}],
+    "read_handoff": [{"handoff_id": "hgrant_example", "offset": 0, "length": 1024}],
     "web_fetch": [{"url": "https://example.com/"}],
     "web_search": [{"query": "Python pathlib documentation", "max_results": 3}],
     "ask_user": [{"prompt": "Which output format is required?", "options": ["JSON", "CSV"]}],

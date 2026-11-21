@@ -5,6 +5,13 @@ import { useQuery } from "../../state/queries";
 import { record, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { CoordinatorModel } from "./CoordinatorModel";
+import {
+  completeFiles,
+  FileHandoffEditor,
+  fileDrafts,
+  RecordedFiles,
+  type FileDraft,
+} from "./FileHandoffs";
 import { PlanReceipt, planStatus } from "./PlanReceipt";
 import {
   WorkspaceTargets,
@@ -18,6 +25,7 @@ type Draft = {
   key: string;
   question?: string;
   recipient?: WorkspaceReply;
+  files?: FileDraft[];
 };
 const volatileDrafts = new Map<string, Draft>();
 const selectQuestion = "Choose which question to answer.";
@@ -47,6 +55,7 @@ function readDraft(slot: string): Draft {
           key: value.key,
           question: text(value.question) || undefined,
           recipient,
+          files: fileDrafts(value.files),
         }
       : fallback;
   } catch {
@@ -55,11 +64,12 @@ function readDraft(slot: string): Draft {
 }
 
 function saveDraft(slot: string, value: Draft, persist = true) {
-  if (value.text) volatileDrafts.set(slot, value);
+  const hasContent = Boolean(value.text || value.files?.length);
+  if (hasContent) volatileDrafts.set(slot, value);
   else volatileDrafts.delete(slot);
   if (!persist) return;
   try {
-    if (value.text) localStorage.setItem(slot, JSON.stringify(value));
+    if (hasContent) localStorage.setItem(slot, JSON.stringify(value));
     else localStorage.removeItem(slot);
   } catch {
     /* Window storage may be unavailable. Keep the active draft in memory. */
@@ -68,12 +78,14 @@ function saveDraft(slot: string, value: Draft, persist = true) {
 
 export function InputHistory({
   id,
+  epoch,
   onLatest,
   children,
   revision,
   onCurrentPage,
 }: {
   id: string;
+  epoch: string;
   onLatest: number;
   children?: ReactNode;
   revision?: number;
@@ -140,6 +152,7 @@ export function InputHistory({
               <span>{deliveryLabel(text(row.delivery_state))}</span>
             </header>
             <p data-no-i18n>{text(row.text)}</p>
+            <RecordedFiles value={row.file_handoffs} goal={id} epoch={epoch} />
             <PlanReceipt receipt={record(row.planning)}>
               {revision && row.input_revision === revision
                 ? children
@@ -293,17 +306,26 @@ export function ObjectiveConversation({
     saveDraft(slot, value, persist || !value.text);
   }
   async function submit() {
-    if (busy.current || !canSend || savingModel || !draft.text.trim()) return;
+    if (
+      busy.current ||
+      !canSend ||
+      savingModel ||
+      !draft.text.trim() ||
+      !completeFiles(draft.files || [])
+    )
+      return;
     const recipient =
-      draft.recipient ||
+      (!draft.files?.length && draft.recipient) ||
       reply ||
-      (single &&
+      (!draft.files?.length &&
+      single &&
       question === draft.question &&
       isOfferedAnswer(draft.text, single)
         ? workspaceReply(single, "answer")
         : undefined);
     if (
       !recipient &&
+      !draft.files?.length &&
       pendingTargets.some((row) => isOfferedAnswer(draft.text, row))
     ) {
       setError(selectQuestion);
@@ -314,6 +336,7 @@ export function ObjectiveConversation({
       key: draft.key || crypto.randomUUID(),
       question: draft.question,
       recipient,
+      files: draft.files,
     };
     busy.current = true;
     update(submission, true);
@@ -363,7 +386,20 @@ export function ObjectiveConversation({
         {
           ...(id && { path: { objective_id: id } }),
           headers: { "Idempotency-Key": submission.key },
-          body: { database_epoch: epoch, text: submission.text },
+          body: {
+            database_epoch: epoch,
+            text: submission.text,
+            ...(submission.files?.length && {
+              file_handoffs: submission.files.map((file) => ({
+                path: file.path,
+                producer_workspace_id: file.producer_workspace_id,
+                recipient_workspace_id: file.recipient_workspace_id,
+                ...(file.required_result?.trim() && {
+                  required_result: file.required_result.trim(),
+                }),
+              })),
+            }),
+          },
         },
       );
       const accepted = record(response.data);
@@ -400,6 +436,7 @@ export function ObjectiveConversation({
           {id ? (
             <InputHistory
               id={id}
+              epoch={epoch}
               onLatest={latest}
               revision={revision}
               onCurrentPage={setOnCurrentPage}
@@ -535,6 +572,7 @@ export function ObjectiveConversation({
               const value = e.target.value;
               const frozenQuestion = draft.text ? draft.question : question;
               update({
+                files: draft.files,
                 text: value,
                 key: "",
                 question: frozenQuestion,
@@ -558,18 +596,58 @@ export function ObjectiveConversation({
               }
             }}
           />
+          {!!draft.files?.length && !reply && (
+            <FileHandoffEditor
+              files={draft.files}
+              disabled={sending || !canSend}
+              change={(files) =>
+                update({ ...draft, files, recipient: undefined, key: "" }, true)
+              }
+            />
+          )}
           <footer>
             <span>
               <Glyph name="tower" size={15} />
               HyperAgent
             </span>
+            {!reply && (
+              <IconButton
+                type="button"
+                icon="file"
+                label="Designate a file to deliver"
+                disabled={sending || !canSend}
+                onClick={() =>
+                  update(
+                    {
+                      ...draft,
+                      key: "",
+                      recipient: undefined,
+                      files: [
+                        ...(draft.files || []),
+                        {
+                          key: crypto.randomUUID(),
+                          producer_workspace_id: "",
+                          recipient_workspace_id: "",
+                          path: "",
+                        },
+                      ],
+                    },
+                    true,
+                  )
+                }
+              />
+            )}
             <CoordinatorModel onSaving={setSavingModel} />
             <IconButton
               type="submit"
               icon="send"
               label="Send message"
               disabled={
-                !canSend || sending || savingModel || !draft.text.trim()
+                !canSend ||
+                sending ||
+                savingModel ||
+                !draft.text.trim() ||
+                !completeFiles(draft.files || [])
               }
             />
           </footer>

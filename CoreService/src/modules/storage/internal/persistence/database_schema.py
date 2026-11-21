@@ -65,7 +65,8 @@ from zeekagent.modules.storage.internal.persistence.cleanup_indexes import CLEAN
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import COORDINATION_TABLES
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-14"
+SCHEMA_REVISION = "current-15"
+UPGRADE_SOURCES = frozenset({"current-11", "current-12", "current-13", "current-14"})
 schema_version = Table(
     "zeek_schema_version",
     metadata,
@@ -114,16 +115,10 @@ def require_current_database(
         )
         accepted = {(SCHEMA_REVISION,)}
         if allow_upgrade_source or allow_compaction_source:
-            accepted.update({("current-11",), ("current-12",), ("current-13",)})
+            accepted.update((source,) for source in UPGRADE_SOURCES)
         if allow_compaction_source:
             accepted.add(("current-10",))
-        if revision in {
-            (SCHEMA_REVISION,),
-            ("current-13",),
-            ("current-12",),
-            ("current-11",),
-            ("current-10",),
-        }:
+        if revision and revision[0] in UPGRADE_SOURCES | {SCHEMA_REVISION, "current-10"}:
             if "zeek_service_meta" not in tables:
                 raise DatabaseFormatError(
                     "The database metadata is incomplete. Restore a verified copy."
@@ -137,7 +132,7 @@ def require_current_database(
                     "Use a compatible runtime or a verified compatible backup."
                 )
         if revision not in accepted:
-            if revision in {("current-11",), ("current-12",), ("current-13",)}:
+            if revision and revision[0] in UPGRADE_SOURCES:
                 raise DatabaseFormatError(
                     "Stop the service and run 'database upgrade' on this data directory "
                     "to install the coordination schema and preserve the original database.",

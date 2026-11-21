@@ -8,10 +8,15 @@ from sqlalchemy.sql import ColumnElement
 
 from zeekagent.modules.storage.internal.persistence.agent_task_lease_tables import agent_task_leases
 from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
+    unmet_prerequisite,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     objectives,
+    plan_edges,
+    plan_outcomes,
     transitions,
     work_items,
 )
@@ -107,6 +112,7 @@ _current = (
         objectives.c.review_required.is_(False),
         work_items.c.intent != "stopped",
         work_items.c.management_state == "managed",
+        ~unmet_prerequisite(plan_outcomes, plan_edges, work_items),
     )
     .exists()
 )

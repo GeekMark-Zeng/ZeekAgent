@@ -3,6 +3,7 @@
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import file_rules
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     handoffs,
@@ -40,7 +41,7 @@ async def fence_objectives(connection: AsyncConnection, now: str) -> list[str]:
             updated_at=now,
         )
     )
-    for table in (mandates, assignments, handoffs):
+    for table in (mandates, assignments, handoffs, file_rules):
         await connection.execute(
             update(table)
             .where(table.c.status == "active")

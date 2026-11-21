@@ -27,6 +27,7 @@ from zeekagent.domain.git_tools import (
     GitPushInput,
     GitStatusInput,
 )
+from zeekagent.domain.hyper_handoffs import ListHandoffsInput, ReadHandoffInput
 from zeekagent.domain.memory_tools import RememberMemoryInput
 from zeekagent.domain.processes import GetProcessInput, ScopedShellInput, StopProcessInput
 from zeekagent.domain.tool_discovery import SearchToolsInput
@@ -85,6 +86,8 @@ NATIVE = {
     "get_process": GetProcessInput,
     "stop_process": StopProcessInput,
     "read_artifact": ReadArtifactInput,
+    "list_handoffs": ListHandoffsInput,
+    "read_handoff": ReadHandoffInput,
     "web_fetch": WebFetchInput,
     "web_search": WebSearchInput,
     "ask_user": AskUserInput,

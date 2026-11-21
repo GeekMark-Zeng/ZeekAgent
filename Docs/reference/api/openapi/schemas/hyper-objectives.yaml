@@ -78,8 +78,31 @@ HyperInputReceipt:
   - input_revision
   - version
   title: HyperInputReceipt
+HyperFileHandoff:
+  type: object
+  additionalProperties: false
+  properties:
+    producer_workspace_id:
+      type: string
+      minLength: 1
+    recipient_workspace_id:
+      type: string
+      minLength: 1
+    path:
+      type: string
+      minLength: 1
+    required_result:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: 'null'
+  required: [producer_workspace_id, recipient_workspace_id, path]
 HyperInputSubmit:
   properties:
+    file_handoffs:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperFileHandoff
     database_epoch:
       type: string
       maxLength: 256
@@ -101,6 +124,10 @@ HyperInputSubmit:
   title: HyperInputSubmit
 HyperInputSummary:
   properties:
+    file_handoffs:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperFileHandoffState
     id:
       type: string
       title: Id
@@ -693,3 +720,58 @@ HyperCoordinationJobResult:
   - objective_id
   - input_revision
   title: HyperCoordinationJobResult
+HyperFileHandoffState:
+  additionalProperties: false
+  properties:
+    producer_workspace_id:
+      minLength: 1
+      title: Producer Workspace Id
+      type: string
+    recipient_workspace_id:
+      minLength: 1
+      title: Recipient Workspace Id
+      type: string
+    path:
+      minLength: 1
+      title: Path
+      type: string
+    required_result:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Required Result
+    id:
+      minLength: 1
+      title: Id
+      type: string
+    version:
+      minimum: 1
+      title: Version
+      type: integer
+    status:
+      enum:
+      - active
+      - revoked
+      - review_required
+      - superseded
+      title: Status
+      type: string
+    producer_name:
+      title: Producer Name
+      type: string
+    recipient_name:
+      title: Recipient Name
+      type: string
+  required:
+  - producer_workspace_id
+  - recipient_workspace_id
+  - path
+  - id
+  - version
+  - status
+  - producer_name
+  - recipient_name
+  title: HyperFileHandoffState
+  type: object
