@@ -18,15 +18,12 @@ from zeekagent.modules.contracts.api.coordination import (
 from zeekagent.modules.contracts.api.coordinator_models import FrozenCoordinationModel
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import stage_sources
 from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
+    current_report_sources,
     newer_report_exists,
-    report_rows,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
-    assignments,
     inputs,
-    mandates,
     notifications,
-    objectives,
     transitions,
     work_items,
     workspace_reports,
@@ -96,24 +93,19 @@ async def review_materials(
     result = ReviewMaterials(
         material(goal, "user_input", origin.id, revision, origin.text, original.routes), []
     )
-    p, a, w, r, m = workspace_reports.c, assignments.c, work_items.c, runs.c, mandates.c
+    p, w, r = workspace_reports.c, work_items.c, runs.c
     replacement = newer_report_exists()
     reports = (
-        report_rows()
-        .join(
-            mandates,
-            (m.id == r.snapshot_json["execution_limit"]["mandate_id"].as_string())
-            & (m.objective_id == objectives.c.id),
+        current_report_sources()
+        .add_columns(
+            p.id,
+            p.version,
+            p.content_digest.label("digest"),
+            p.kind,
+            p.summary,
+            p.allowed_model_routes,
         )
-        .add_columns(p.allowed_model_routes)
-        .where(
-            p.objective_id == goal,
-            a.status == "active",
-            m.status == "active",
-            m.version == a.mandate_revision,
-            w.input_revision == revision,
-            w.intent != "stopped",
-        )
+        .where(p.objective_id == goal, w.input_revision == revision)
     )
     if frozen_refs is None:
         selected = ~replacement

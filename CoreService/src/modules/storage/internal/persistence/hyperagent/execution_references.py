@@ -114,14 +114,10 @@ async def execution_owner(
         source_fields = [p.kind, p.version, p.content_digest.label("digest")]
     elif kind == "msg":
         n = notifications.c
-        query = (
-            stage_sources(current=True, allow_paused=True)
-            .join(target_resolutions, registered_location())
-            .where(
-                n.purpose == "stage_result",
-                n.subject_id == reference,
-                n.status.in_(("staged", "included")),
-            )
+        query = stage_sources(current=True, allow_paused=True).where(
+            n.purpose == "stage_result",
+            n.subject_id == reference,
+            n.status.in_(("staged", "included")),
         )
         source_fields = [
             literal("delivery").label("kind"),

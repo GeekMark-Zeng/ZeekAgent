@@ -381,6 +381,69 @@ async def test_review_of_native_delivery_uses_only_its_receipt_and_validates_the
             )
 
 
+@pytest.mark.parametrize("kind", ["result", "delivery"])
+async def test_reassociation_retires_previous_directory_evidence_from_reviews(tmp_path, kind):
+    root = tmp_path / "ledger"
+    reviews = []
+    reported = False
+
+    async def respond(body):
+        nonlocal reported
+        prompt = json.dumps(body["messages"])
+        if "Analyze the workspace reports" in prompt:
+            reviews.append(prompt)
+            return json_stream(
+                {"summary": "Ledger checked.", "next_steps": [], "source_numbers": [1]}
+            )
+        if kind == "result" and not reported:
+            reported = True
+            return tool_stream(
+                [
+                    (
+                        "report_to_coordinator",
+                        {"kind": "result", "summary": "First ledger reconciled."},
+                    )
+                ]
+            )
+        return chat_stream()
+
+    plan = [{"outcome": "Check ledger", "workspace_reference": str(root)}]
+    async with dispatch_service(tmp_path, plan, main_reply=respond) as (app, client, *_):
+        ws = await register(client, root)
+        epoch = await allow_dispatch(client)
+        goal = await accepted(client, epoch, f'Check ledger in "{root}".', "ledger")
+        (task,) = await dispatched(client, goal, 1)
+        await wait_status(client, task["run_id"], "succeeded")
+        base = f"{ROOT}/objectives/{goal}/reviews/"
+        first = await send(client, goal, epoch, "/review Check the ledger.", "before")
+        initial = await finished_review(app, client, base + first["input_id"])
+        assert initial["status"] == "answered" and [s["kind"] for s in initial["sources"]] == [kind]
+        target = tmp_path / "replacement"
+        target.mkdir()
+        ws_url = "/api/v1/workspaces/" + ws["id"]
+        version = (await client.get(ws_url)).headers["etag"]
+        moved = await client.post(
+            ws_url + "/reassociate",
+            json={"root_path": str(target)},
+            headers={"If-Match": version, "Idempotency-Key": "new-location"},
+        )
+        assert moved.status_code == 200, moved.text
+        prior = (await client.get(base + first["input_id"])).json()
+        again = await send(client, goal, epoch, "/review What is current?", "after")
+        following = await finished_review(app, client, base + again["input_id"])
+        assert prior["status"] == "superseded" and prior["analysis"] is None
+        assert following["reason"] == "no_workspace_reports" and not following["sources"]
+        assert len(reviews) == 1
+        (source,) = initial["sources"]
+        history_url = (
+            f"{ROOT}/tasks/{task['id']}/reports"
+            if kind == "result"
+            else f"/api/v1/sessions/{task['session_id']}/messages"
+        )
+        history = (await client.get(history_url)).json()["items"]
+        assert any(entry["id"] == source["id"] for entry in history)
+
+
 @pytest.mark.parametrize("withdraw_when", ["waiting_for_capacity", "answer_in_flight"])
 async def test_withdrawing_a_workspace_source_prevents_sending_or_publishing_its_review(
     tmp_path, withdraw_when

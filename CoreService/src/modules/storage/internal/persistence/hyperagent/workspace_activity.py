@@ -17,7 +17,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor 
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import stage_sources
 from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
     current_report_sources,
-    registered_location,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     notifications,
@@ -70,7 +69,6 @@ def recent_activity(
     )
     deliveries = (
         stage_sources(current=True)
-        .join(target_resolutions, registered_location())
         .where(
             n.purpose == "stage_result",
             n.status.in_(("staged", "included")),

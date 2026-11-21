@@ -27,6 +27,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     stale_execution_input,
     unmet_prerequisite,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
+    registered_location,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
@@ -142,24 +145,29 @@ def stage_sources(*, current: bool, allow_paused: bool = False) -> Select[tuple[
     )
     if current:
         limit = r.snapshot_json["execution_limit"]
-        query = query.join(
-            mandates,
-            (mandates.c.id == limit["mandate_id"].as_string()) & (mandates.c.objective_id == g.id),
-        ).where(
-            assignments.c.status == "active",
-            r.status == "succeeded",
-            w.intent != "stopped" if allow_paused else w.intent == "active",
-            g.intent != "stopped" if allow_paused else g.intent == "active",
-            w.input_revision == g.input_revision,
-            w.input_revision == n.source_refs["plan_revision"].as_integer(),
-            m.status == "completed",
-            m.version == v.version,
-            m.content_digest == digest,
-            ~unsettled_work,
-            mandates.c.status == "active",
-            mandates.c.version == limit["mandate_revision"].as_integer(),
-            ~stale_execution_input(),
-            ~unmet_prerequisite(plan_outcomes, plan_edges, work_items),
+        query = (
+            query.join(target_resolutions, registered_location())
+            .join(
+                mandates,
+                (mandates.c.id == limit["mandate_id"].as_string())
+                & (mandates.c.objective_id == g.id),
+            )
+            .where(
+                assignments.c.status == "active",
+                r.status == "succeeded",
+                w.intent != "stopped" if allow_paused else w.intent == "active",
+                g.intent != "stopped" if allow_paused else g.intent == "active",
+                w.input_revision == g.input_revision,
+                w.input_revision == n.source_refs["plan_revision"].as_integer(),
+                m.status == "completed",
+                m.version == v.version,
+                m.content_digest == digest,
+                ~unsettled_work,
+                mandates.c.status == "active",
+                mandates.c.version == limit["mandate_revision"].as_integer(),
+                ~stale_execution_input(),
+                ~unmet_prerequisite(plan_outcomes, plan_edges, work_items),
+            )
         )
     return query
 
