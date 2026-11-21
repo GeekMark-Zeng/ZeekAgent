@@ -1,31 +1,33 @@
 """Bind observed HTTP exchanges to an actual adopted file, browser step and execution lease."""
 
 import asyncio
-import hashlib
 import json
 from collections.abc import Awaitable, Callable
 from typing import Any
-from urllib.parse import parse_qsl
 from uuid import UUID
 
 from pydantic import JsonValue
 
 from zeekagent.domain.browser_tools import BrowserCall, BrowserScenario
+from zeekagent.modules.capabilities.browser.internal.integrations.record_evidence import (
+    RecordObservation,
+    digest,
+    observe_record,
+)
 from zeekagent.modules.capabilities.browser.internal.integrations.snapshot_application import (
     ApplicationResponse,
     SnapshotApplication,
 )
 
 
-def digest(data: bytes) -> str:
-    return "sha256:" + hashlib.sha256(data).hexdigest()
-
-
 def expected_values(call: BrowserCall) -> set[str]:
     args = call.arguments
     if call.tool == "browser_verify_form_values":
-        values = set()
-        for field in args.get("fields", []):
+        values: set[str] = set()
+        fields = args.get("fields")
+        if not isinstance(fields, list):
+            return values
+        for field in fields:
             value = field.get("value") if isinstance(field, dict) else None
             if isinstance(value, str) and value:
                 values.add(value)
@@ -36,37 +38,6 @@ def expected_values(call: BrowserCall) -> set[str]:
         return set()
     value = args.get("text") if call.tool == "browser_verify_text_visible" else args.get("value")
     return {value} if isinstance(value, str) and value else set()
-
-
-def matching_values(body: bytes, media: str, wanted: set[str]) -> set[str]:
-    if not body or not wanted:
-        return set()
-    kind = media.partition(";")[0].strip().lower()
-    try:
-        if kind == "application/json" or kind.endswith("+json"):
-            nodes = [json.loads(body)]
-        elif kind == "application/x-www-form-urlencoded":
-            nodes = [
-                v for _, v in parse_qsl(body.decode(), keep_blank_values=True, max_num_fields=8192)
-            ]
-        elif kind == "text/plain":
-            nodes = [body.decode()]
-        else:
-            return set()
-    except (ValueError, UnicodeError, RecursionError):
-        return set()
-    found: set[str] = set()
-    while nodes and found != wanted:
-        node = nodes.pop()
-        if isinstance(node, dict):
-            nodes.extend(node.values())
-        elif isinstance(node, list):
-            nodes.extend(node)
-        elif isinstance(node, (str, int, float, bool)) and node is not None:
-            value = node if isinstance(node, str) else json.dumps(node)
-            if value in wanted:
-                found.add(value)
-    return found
 
 
 class MountedApplication:
@@ -85,7 +56,7 @@ class MountedApplication:
         self.exchanges: list[dict[str, Any]] = []
         self.checks: list[dict[str, Any]] = []
         self.wanted: set[str] = set()
-        self.values: dict[int, tuple[set[str], set[str]]] = {}
+        self.records: dict[int, RecordObservation] = {}
 
     async def open(self, scenario: BrowserScenario | None = None) -> None:
         await self.authorize()
@@ -131,14 +102,19 @@ class MountedApplication:
             response = await self.application.request(
                 method, path, media, body, port=port, before_send=before_send
             )
-            sent, received = await asyncio.to_thread(
-                lambda: (
-                    matching_values(body, media, self.wanted),
-                    matching_values(response.body, response.content_type, self.wanted),
-                )
+            observation = await asyncio.to_thread(
+                observe_record,
+                method,
+                path,
+                body,
+                media,
+                response.body,
+                response.content_type,
+                response.location,
+                self.wanted,
             )
             await self.require_active()
-            self.values[response.sequence] = (sent, received)
+            self.records[response.sequence] = observation
             self.exchanges.append(
                 {
                     "sequence": response.sequence,
@@ -160,9 +136,9 @@ class MountedApplication:
         if not self.active:
             raise PermissionError("The browser service lease has ended.")
 
-    def observe_step(self, scenario: BrowserScenario, index: int, status: str) -> None:
+    def observe_step(self, scenario: BrowserScenario, index: int, status: str) -> str | None:
         if index == 0 or not self.active or self.entry_digest is None:
-            return
+            return None
         calls = scenario.calls[:index]
         assertion = calls[-1]
         if (
@@ -172,8 +148,6 @@ class MountedApplication:
                 "browser_verify_text_visible",
                 "browser_verify_value",
                 "browser_verify_form_values",
-                "browser_verify_element_visible",
-                "browser_verify_list_visible",
             }
             or any(
                 c.tool
@@ -181,12 +155,13 @@ class MountedApplication:
                 for c in calls
             )
         ):
-            return
+            return None
         # Anchor each assertion when the paired renderer acknowledges it. Later traffic
         # cannot qualify an earlier observation. A static mock or a fetched-but-unused file
         # cannot produce the service write, navigation and subsequent read.
         write = None
         read = None
+        addressed = None
         navigations = [
             i
             for i, call in enumerate(calls, start=1)
@@ -202,21 +177,26 @@ class MountedApplication:
             if exchange["method"] in {"POST", "PUT", "PATCH"} and any(
                 i <= exchange["started_step"] for i in actions
             ):
-                write, read = exchange, None
+                write, read, addressed = exchange, None, None
             elif (
                 write
                 and exchange["method"] == "GET"
                 and any(write["settled_step"] < i <= exchange["started_step"] for i in navigations)
             ):
                 read = exchange
+                if self.records[write["sequence"]].expected_resource == exchange["path_digest"]:
+                    addressed = exchange
+        # A background poll for a different resource cannot replace the last read of this record.
+        read = addressed or read
         if write and read:
             expected = expected_values(assertion)
-            confirmed = bool(expected) and expected <= (
-                self.values[write["sequence"]][0] & self.values[read["sequence"]][1]
-            )
+            saved, reopened = self.records[write["sequence"]], self.records[read["sequence"]]
+            confirmed = bool(expected) and expected <= (saved.sent & reopened.received)
+            same_record = saved.matches(reopened, read["path_digest"])
             passed = (
                 status == "success"
                 and confirmed
+                and same_record
                 and all(200 <= e["status"] < 300 for e in (write, read))
             )
             self.checks.append(
@@ -225,10 +205,24 @@ class MountedApplication:
                     "browser_step": index - 1,
                     "status": "passed" if passed else "failed",
                     "value_confirmed": confirmed,
+                    "resource_confirmed": same_record,
                     "write": write,
                     "read": read,
                 }
             )
+            if status == "success" and not passed:
+                if not all(200 <= e["status"] < 300 for e in (write, read)):
+                    return (
+                        f"The saved record could not be reopened "
+                        f"(HTTP {write['status']} / {read['status']})."
+                    )
+                if not same_record:
+                    return (
+                        "The page did not reopen the resource identified by the service "
+                        "when it was saved."
+                    )
+                return "The saved and returned data do not confirm the visible assertion."
+        return None
 
     def receipt(self) -> dict[str, Any]:
         return {

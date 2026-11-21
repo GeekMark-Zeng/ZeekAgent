@@ -258,6 +258,7 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
         )
         .where(
             valid_grants.c.id == joint["handoff_id"].as_string(),
+            proof["joint"]["check"]["resource_confirmed"].as_boolean().is_(True),
             valid_grants.c.recipient_item_id == proof["task_id"].as_string(),
             valid_grants.c.producer_item_id == joint["producer_task_id"].as_string(),
             valid_grants.c.publication_id == joint["publication_id"].as_string(),

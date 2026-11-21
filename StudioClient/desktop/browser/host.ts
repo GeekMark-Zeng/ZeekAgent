@@ -400,21 +400,31 @@ export class BrowserHost {
         output,
         claimed.scenario.entry_path,
         (url, method) => preview.resource(url, method, readResource),
-        claimed.scenario.service ? {
-          mount: claimed.scenario.service.mount,
-          exchange: async (request) => {
-            const response = await this.post(`/browser-executions/${id}/application`, {
-              id: request.id, method: request.method, path: request.path, port: request.port,
-              content_type: request.contentType, body: Buffer.from(request.body).toString("base64"),
-            });
-            return {
-              status: response.status,
-              headers: { "Content-Type": response.content_type, "Cache-Control": "no-store",
-                "X-Content-Type-Options": "nosniff" },
-              body: Buffer.from(response.body, "base64"),
-            };
-          },
-        } : undefined,
+        claimed.scenario.service
+          ? {
+              mount: claimed.scenario.service.mount,
+              exchange: async (request) => {
+                const response = await this.post(`/browser-executions/${id}/application`, {
+                  id: request.id,
+                  method: request.method,
+                  path: request.path,
+                  port: request.port,
+                  content_type: request.contentType,
+                  body: Buffer.from(request.body).toString("base64"),
+                });
+                return {
+                  status: response.status,
+                  headers: {
+                    "Content-Type": response.content_type,
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    ...(response.location && { Location: response.location }),
+                  },
+                  body: Buffer.from(response.body, "base64"),
+                };
+              },
+            }
+          : undefined,
       );
       allows = site.allows;
       connection = await require("./electron.cjs").connect({
@@ -483,7 +493,8 @@ export class BrowserHost {
           this.notify();
           if (kind === "step")
             for (const file of payload.step.files) await uploadFile(file);
-          await report(kind, payload);
+          const acknowledged = await report(kind, payload);
+          if (acknowledged.assertion_error) return acknowledged;
           if (kind === "step" && execution.control === "requested") {
             await report("takeover", { index: payload.index });
             execution.control = "manual";

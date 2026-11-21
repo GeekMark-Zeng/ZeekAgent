@@ -80,12 +80,12 @@ it("shows both joint attempts and the HTTP result for each tested page version",
       participants: [{ task_id: "web", workspace_name: "Ledger Web" }],
     }] });
     if (op === "getHyperTask") return reply({ id: "web", dependency_count: 1 });
-    if (op === "listHyperJointAttempts") return reply({ items: ["passed", "failed"].map((status, index) => ({
+    if (op === "listHyperJointAttempts") return reply({ items: ["passed", "failed", "passed"].map((status, index) => ({
       process_id: "p" + index, report_artifact_id: "report" + index,
       snapshot_digest: "sha256:" + (index ? "b" : "a").repeat(64),
       source: { path: "ledger.py", publication_version: 1 },
-      check: { status, requirement: outcome, write: { method: "POST", status: 201 },
-        read: { method: "GET", status: index ? 404 : 200 } },
+      check: { status, requirement: outcome, value_confirmed: status === "passed", resource_confirmed: index === 0,
+        write: { method: "POST", status: 201 }, read: { method: "GET", status: index === 1 ? 404 : 200 } },
     })) });
     return reply({ items: [] });
   });
@@ -98,8 +98,10 @@ it("shows both joint attempts and the HTTP result for each tested page version",
   expect(bridge.request.mock.calls.some(([op]) => op === "listHyperJointAttempts")).toBe(false);
   fireEvent.click(await screen.findByRole("button", { name: "Joint verification history" }));
   expect(await screen.findByText("GET 404")).toBeTruthy();
-  expect(screen.getByText("GET 200")).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: "Download verification report" })).toHaveLength(2);
+  expect(screen.getAllByText("GET 200")).toHaveLength(2);
+  const earlier = screen.getByText("Earlier verification").closest("li");
+  expect(earlier?.textContent).toContain("The read could not be matched to the saved record.");
+  expect(screen.getAllByRole("button", { name: "Download verification report" })).toHaveLength(3);
 });
 
 it("opens the original delivery checklist and distinguishes an unassigned result from missing joint evidence", async () => {

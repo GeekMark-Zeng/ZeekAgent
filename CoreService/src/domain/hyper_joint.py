@@ -31,6 +31,7 @@ class HyperServiceExchange(StrictModel):
 
 class HyperJointCheck(StrictModel):
     value_confirmed: bool = False
+    resource_confirmed: bool = False
     requirement: str
     browser_step: Annotated[int, Field(strict=True, ge=0)]
     status: Literal["passed", "failed"]

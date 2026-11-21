@@ -14,8 +14,8 @@ from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_ru
 )
 from zeekagent.modules.capabilities.browser.internal.integrations.mounted_application import (
     MountedApplication,
-    digest,
 )
+from zeekagent.modules.capabilities.browser.internal.integrations.record_evidence import digest
 from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
 

@@ -73,6 +73,7 @@ def main() -> None:
                 "sequence": request["sequence"],
                 "status": int(str(fields["Status"]).split()[0]),
                 "content_type": str(fields.get("Content-Type", "application/octet-stream")),
+                "location": str(fields.get("Location", "")),
                 "body": base64.b64encode(payload).decode("ascii"),
             }
             writer.write(json.dumps(response).encode("ascii") + b"\n")

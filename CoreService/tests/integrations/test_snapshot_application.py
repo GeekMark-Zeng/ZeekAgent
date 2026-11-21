@@ -121,7 +121,64 @@ async def test_queued_request_rechecks_permission_and_a_lost_receipt_cannot_repe
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Native snapshot isolation requires Windows")
-async def test_a_visible_label_cannot_prove_the_wrong_record_was_returned_by_the_service(tmp_path):
+@pytest.mark.parametrize(
+    ("method", "read_path", "item", "location", "created", "expected"),
+    [
+        ("POST", "/api/records/7", {"name": "different record"}, "", {"record_id": "7"}, "failed"),
+        (
+            "POST",
+            "/api/records/8",
+            {"id": "8", "name": "original record"},
+            "",
+            {"id": "7"},
+            "failed",
+        ),
+        (
+            "POST",
+            "/api/records/7",
+            {"id": "8", "name": "original record"},
+            "",
+            {"id": "7"},
+            "failed",
+        ),
+        (
+            "POST",
+            "/api/records/7",
+            {"id": "7", "name": "original record"},
+            "",
+            {"id": "7"},
+            "passed",
+        ),
+        (
+            "POST",
+            "/api/archive/by-key?key=7",
+            {"name": "original record"},
+            "/api/archive/by-key?key=7",
+            {},
+            "passed",
+        ),
+        ("POST", "/api/records/7", {"name": "original record"}, "/outside/7", {}, "failed"),
+        ("PUT", "/api/records/7", {"id": "8", "name": "original record"}, "", {}, "failed"),
+        ("PATCH", "/api/records/7", {"id": "7", "name": "original record"}, "", {}, "passed"),
+        (
+            "PATCH",
+            "/api/records/7",
+            {"id": "8", "name": "original record"},
+            "",
+            {"id": "8"},
+            "failed",
+        ),
+    ],
+)
+async def test_a_joint_receipt_requires_the_saved_record_and_its_visible_value(
+    tmp_path,
+    method,
+    read_path,
+    item,
+    location,
+    created,
+    expected,
+):
     from zeekagent.domain.browser_tools import BrowserScenario
     from zeekagent.modules.capabilities.browser.api.snapshot_application import (
         MountedApplication,
@@ -132,8 +189,12 @@ async def test_a_visible_label_cannot_prove_the_wrong_record_was_returned_by_the
     root.mkdir()
     (root / "ledger.py").write_text(
         "def application(env, start_response):\n"
+        "    if env['REQUEST_METHOD'] != 'GET':\n"
+        f"        headers = [('Content-Type', 'application/json'), ('Location', {location!r})]\n"
+        "        start_response('201 Created', headers)\n"
+        f"        return [{json.dumps(created).encode()!r}]\n"
         "    start_response('200 OK', [('Content-Type', 'application/json')])\n"
-        '    return [b\'{"name":"different record"}\']\n',
+        f"    return [{json.dumps(item).encode()!r}]\n",
         encoding="utf-8",
     )
 
@@ -164,17 +225,21 @@ async def test_a_visible_label_cannot_prove_the_wrong_record_was_returned_by_the
     try:
         mount.entry_digest = "sha256:" + "a" * 64
         mount.step = 1
-        await mount.exchange(
+        response = await mount.exchange(
             str(uuid4()),
-            "POST",
-            "/api/records",
+            method,
+            "/api/records" if method == "POST" else "/api/records/7",
             "application/json",
-            b'{"name":"original record"}',
+            b'{"id":"7","name":"original record"}',
             80,
         )
+        assert response.location == (location if location.startswith("/api/") else None)
         mount.step = 2
-        await mount.exchange(str(uuid4()), "GET", "/api/records/7", "", b"", 80)
+        await mount.exchange(str(uuid4()), "GET", read_path, "", b"", 80)
+        if expected == "passed":
+            await mount.exchange(str(uuid4()), "GET", "/api/poll", "", b"", 80)
         mount.observe_step(scenario, 3, "success")
-        assert mount.receipt()["checks"][0]["status"] == "failed"
+        check = mount.receipt()["checks"][0]
+        assert check["status"] == expected and check["read"]["sequence"] == 2
     finally:
         await mount.close()

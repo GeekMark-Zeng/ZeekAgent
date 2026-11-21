@@ -1084,6 +1084,10 @@ HyperJointCheck:
       type: boolean
       title: Value Confirmed
       default: false
+    resource_confirmed:
+      type: boolean
+      title: Resource Confirmed
+      default: false
     requirement:
       type: string
       title: Requirement

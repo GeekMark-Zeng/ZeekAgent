@@ -142,6 +142,7 @@ async def application(execution_id: str, request: Request, host: PairedHost) -> 
         return {
             "status": reply.status,
             "content_type": reply.content_type,
+            **({"location": reply.location} if reply.location else {}),
             "body": base64.b64encode(reply.body).decode("ascii"),
         }
     except PermissionError as error:

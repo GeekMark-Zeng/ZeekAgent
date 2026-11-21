@@ -23,7 +23,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import not
 
 JOINT = "Save a record through the actual service and reopen it from the page."
 SERVICE = """import json
-records = {}
+records = {"neighbor": {"id": "neighbor", "name": "Dock ledger 73"}}
 def application(environ, start_response):
     identifier = environ["PATH_INFO"].split("/")[-1]
     if environ["REQUEST_METHOD"] == "POST":
@@ -62,6 +62,7 @@ document.querySelector('#reopen').onclick = async () => {
 };
 </script>"""
 WRONG = "globalThis.recordNumber = record => record.id;\n"
+NEIGHBOR = "globalThis.recordNumber = record => record.id ?? 'neighbor';\n"
 FIXED = "globalThis.recordNumber = record => record.record_id ?? record.id;\n"
 WEB_CHECK = """require('./adapter.js');
 require('node:assert/strict').equal(globalThis.recordNumber({id:'7'}), '7');
@@ -117,8 +118,9 @@ def formal_report(paths, evidence):
     sys.platform != "win32" or os.environ.get("STUDIO_LIVE_RUNTIME") != "1",
     reason="Requires the installed Electron host and native Windows validation",
 )
+@pytest.mark.parametrize("wrong_record", [False, True], ids=["missing-record", "same-name"])
 async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combination(
-    tmp_path, browser_listener
+    tmp_path, browser_listener, wrong_record
 ):
     source, web = tmp_path / "producer" / "api", tmp_path / "recipient" / "web"
     local_api = f'Run the local service check in "{source}".'
@@ -259,7 +261,7 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         (source / "api_check.py").write_text(API_CHECK, encoding="utf-8")
         for path, content in [
             ("index.html", PAGE),
-            ("adapter.js", WRONG),
+            ("adapter.js", NEIGHBOR if wrong_record else WRONG),
             ("page-check.cjs", WEB_CHECK),
         ]:
             (web / path).write_text(content, encoding="utf-8")
@@ -293,6 +295,10 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         )
         try:
             await asyncio.wait_for(first_attempt.wait(), 45)
+            assert results["broken"].get("exit_code") == 1, results["broken"]
+            assert results["broken"]["failed_call_index"] == 4
+            if wrong_record:
+                assert "did not reopen the resource" in json.dumps(results["broken"]["browser"])
             partial = (await client.get(f"{ROOT}/objectives/{goal}")).json()
             assert partial["closure"] == "open" and not partial.get("completion")
             async with app.state.connections.engine.connect() as connection:
@@ -319,8 +325,6 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
                     break
                 await changed.wait()
         assert results["api"]["exit_code"] == results["local_before"]["exit_code"] == 0
-        assert results["broken"].get("exit_code") == 1, results["broken"]
-        assert results["broken"]["failed_call_index"] == 4
         assert results["repaired"].get("exit_code") == results["local_after"]["exit_code"] == 0, (
             results["repaired"]
         )
@@ -349,14 +353,20 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             (a["check"]["write"]["status"], a["check"]["read"]["status"])
             for a in [earlier[0], joint]
         ] == [
-            (201, 404),
+            (201, 200 if wrong_record else 404),
             (201, 200),
         ]
         assert (
             earlier[0]["source"] == joint["source"]
             and earlier[0]["snapshot_digest"] != joint["snapshot_digest"]
         )
-        assert joint["check"]["value_confirmed"] and not earlier[0]["check"]["value_confirmed"]
+        assert (
+            joint["check"]["value_confirmed"]
+            and earlier[0]["check"]["value_confirmed"] == wrong_record
+        )
+        assert (
+            joint["check"]["resource_confirmed"] and not earlier[0]["check"]["resource_confirmed"]
+        )
         detail_url = ROOT + "/objectives/" + goal
         detail = (await client.get(detail_url)).json()
         assert detail["closure"] == "completed" and detail["completion"]["outcome_count"] == 3

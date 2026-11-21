@@ -86,7 +86,11 @@ exports.runScenario = async function runScenario({
         step.status = "error";
         step.text = error.message.slice(0, 8000);
       }
-      await checkpoint("step", { index, step });
+      const acknowledged = await checkpoint("step", { index, step });
+      if (acknowledged?.assertion_error) {
+        step.status = "error";
+        step.text = acknowledged.assertion_error;
+      }
       steps.push(step);
       if (step.status === "error") break;
     }

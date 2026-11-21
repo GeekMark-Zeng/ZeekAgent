@@ -136,6 +136,7 @@ async def accepted_joint(
         result.process_id not in process_ids
         or result.check.status != "passed"
         or not result.check.value_confirmed
+        or not result.check.resource_confirmed
     ):
         return None
     return result

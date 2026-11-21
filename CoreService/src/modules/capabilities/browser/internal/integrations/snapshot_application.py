@@ -15,6 +15,9 @@ from typing import Self
 from urllib.parse import urlsplit
 
 from zeekagent.domain.file_snapshots import validate_snapshot_path
+from zeekagent.modules.capabilities.browser.internal.integrations.record_evidence import (
+    mounted_location,
+)
 from zeekagent.modules.capabilities.processes.api.native_stdio import (
     NativeStdioChannel,
     NativeStdioSpec,
@@ -39,6 +42,7 @@ class ApplicationResponse:
     content_type: str
     body: bytes
     sequence: int
+    location: str | None = None
 
 
 class SnapshotApplication:
@@ -119,14 +123,17 @@ class SnapshotApplication:
                     await asyncio.to_thread(
                         channel.write, json.dumps(envelope).encode("ascii") + b"\n"
                     )
-                    return await asyncio.to_thread(self._response, channel, self.sequence)
+                    return await asyncio.to_thread(
+                        self._response, channel, self.sequence, path, port
+                    )
             except BaseException:
                 # The write may have reached the application. Discard the uncertain stream.
                 await channel.close()
                 raise
 
-    @staticmethod
-    def _response(channel: NativeStdioChannel, sequence: int) -> ApplicationResponse:
+    def _response(
+        self, channel: NativeStdioChannel, sequence: int, path: str, port: int
+    ) -> ApplicationResponse:
         output = bytearray()
         while not output.endswith(b"\n"):
             frame = channel.read_frame()
@@ -153,4 +160,10 @@ class SnapshotApplication:
                 raise ValueError
         except (ValueError, KeyError, TypeError, binascii.Error) as error:
             raise OSError("The snapshot application returned an invalid response.") from error
-        return ApplicationResponse(status, content_type, body, sequence)
+        location = reply.get("location")
+        target = (
+            mounted_location(location, path, port, self.mount)
+            if isinstance(location, str)
+            else None
+        )
+        return ApplicationResponse(status, content_type, body, sequence, target)

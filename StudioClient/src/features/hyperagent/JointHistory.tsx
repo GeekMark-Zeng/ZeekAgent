@@ -21,10 +21,11 @@ function Attempts({ goal, task }: { goal: string; task: string }) {
             source = record(row.source);
           const snapshot = text(row.snapshot_digest).replace(/^sha256:/, "");
           const passed = check.status === "passed";
+          const historical = passed && check.resource_confirmed === false;
           return (
             <li key={text(row.process_id) + ":" + number(check.browser_step)}>
-              <strong data-status={text(check.status)}>
-                {t(passed ? "Passed" : "Failed")}
+              <strong data-status={historical ? "historical" : text(check.status)}>
+                {t(historical ? "Earlier verification" : passed ? "Passed" : "Failed")}
               </strong>
               <span data-no-i18n>{text(check.requirement)}</span>
               <code data-no-i18n title={text(source.digest)}>
@@ -54,6 +55,9 @@ function Attempts({ goal, task }: { goal: string; task: string }) {
                     )}
                   </small>
                 )}
+              {check.resource_confirmed === false && check.value_confirmed === true && (
+                <small>{t("The read could not be matched to the saved record.")}</small>
+              )}
               <ReportDownload
                 artifact={text(row.report_artifact_id)}
                 process={text(row.process_id)}

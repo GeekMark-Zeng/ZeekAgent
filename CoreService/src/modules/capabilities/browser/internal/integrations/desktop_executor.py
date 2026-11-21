@@ -93,6 +93,7 @@ class DesktopBrowserExecutor:
                         )
                     report, reply = item
                     kind, data = report["kind"], report["payload"]
+                    assertion_error = None
                     if not isinstance(data, dict):
                         raise ValueError("Browser report payload must be an object.")
                     if kind == "ready":
@@ -208,7 +209,11 @@ class DesktopBrowserExecutor:
                         step.update(artifacts=refs, snapshots=snapshots)
                         steps.append(step)
                         if self.application:
-                            self.application.observe_step(scenario, expected_index, step["status"])
+                            assertion_error = self.application.observe_step(
+                                scenario, expected_index, step["status"]
+                            )
+                            if assertion_error:
+                                step.update(status="error", text=assertion_error)
                         expected_index += 1
                         pending = False
                     elif kind == "takeover":
@@ -266,6 +271,7 @@ class DesktopBrowserExecutor:
                         reply.set_result(
                             {
                                 "continue": stop is None or not stop.is_set(),
+                                **({"assertion_error": assertion_error} if assertion_error else {}),
                                 **({"artifact": artifact} if kind == "artifact" else {}),
                             }
                         )

@@ -181,7 +181,8 @@ class _BrowserScenario(StrictModel):
         exclude_if=lambda value: value is None,
         description="For joint HTTP verification, mount the exact WSGI service file previously "
         "read via the recipient Run's file handoff. Requires Chromium, HTTP, and "
-        "run_validation permission.",
+        "run_validation permission. Reopening must read the resource identified by Location, "
+        "the returned record_id or id, or the same PUT/PATCH resource.",
     )
     entry_mode: Literal["preview", "file", "http"] = Field(
         default="preview",

@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.116; 428 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.117; 428 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -240,6 +240,7 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | value_confirmed | no | `boolean` | default: false |
+| resource_confirmed | no | `boolean` | default: false |
 | requirement | yes | `string` |  |
 | browser_step | yes | `number` | minimum: 0 |
 | status | yes | `"passed" \| "failed"` |  |
