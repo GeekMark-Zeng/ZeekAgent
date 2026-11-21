@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -35,10 +36,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function show(overridden = false) {
+function show(overridden = false, directoryReady = true) {
   const client = clientContext({
     page: "settings",
-    workspaceId: "w1",
+    workspaceId: directoryReady ? "w1" : "",
     connected: false,
   });
   const workspace = { id: "w1", name: "Project A", root_path: "C:/project-a" };
@@ -55,7 +56,7 @@ function show(overridden = false) {
     overrides: overridden ? { memory: { top_k: 3 } } : {},
   };
   client.api.set("getServiceSettings", {}, user);
-  client.api.set("listWorkspaces", {}, { items: [workspace] });
+  if (directoryReady) client.api.set("listWorkspaces", {}, { items: [workspace] });
   client.api.set("getWorkspace", { path: { workspace_id: "w1" } }, workspace);
   client.api.set(
     "getWorkspaceConfiguration",
@@ -99,6 +100,22 @@ it("defaults settings to user scope even when a session workspace is selected", 
   ).toBe("true");
   expect(screen.getByText("Workspace settings")).toBeTruthy();
   expect(screen.getAllByText("Project A").length).toBeGreaterThan(0);
+});
+
+it("selects the first active workspace when the directory arrives after opening workspace settings", async () => {
+  const client = show(false, false);
+  const scope = within(screen.getByRole("group", { name: "Settings scope" }));
+  fireEvent.click(scope.getByRole("button", { name: "Workspace" }));
+  expect(document.querySelector(".breadcrumb")?.textContent).toContain("Select workspace");
+  act(() => client.api.set("listWorkspaces", {}, {
+    items: [
+      { id: "archived", name: "Old project", archived: true },
+      { id: "w1", name: "Project A", root_path: "C:/project-a" },
+    ],
+  }));
+  await waitFor(() =>
+    expect(document.querySelector(".breadcrumb")?.textContent).toBe("Project A/Workspace settings"),
+  );
 });
 
 it("translates the active breadcrumb after switching to a named workspace", async () => {

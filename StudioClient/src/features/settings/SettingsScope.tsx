@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
 import { nameOf, text, type RecordValue } from "../../state/records";
@@ -45,6 +46,11 @@ export function SettingsScope({
       description: text(row.root_path),
       icon: "folder" as const,
     }));
+  const defaultWorkspace = preferredWorkspace || text(options[0]?.value);
+  useEffect(() => {
+    if (target.kind === "workspace" && !target.workspaceId && !locked && defaultWorkspace)
+      onChange({ kind: "workspace", workspaceId: defaultWorkspace });
+  }, [target.kind, target.workspaceId, locked, defaultWorkspace, onChange]);
   return (
     <Localized>
       <div
@@ -75,10 +81,7 @@ export function SettingsScope({
             onClick={() =>
               onChange({
                 kind: "workspace",
-                workspaceId:
-                  target.workspaceId ||
-                  preferredWorkspace ||
-                  text(options[0]?.value),
+                workspaceId: target.workspaceId || defaultWorkspace,
               })
             }
           >
