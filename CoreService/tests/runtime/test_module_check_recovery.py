@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import insert
 
+from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from zeekagent.domain.agent_tasks import AgentTaskContract
@@ -30,6 +31,7 @@ from zeekagent.modules.storage.internal.application.history import HistoryServic
 from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.process_tables import processes
+from zeekagent.modules.storage.internal.persistence.run_repository import save_run
 
 
 @pytest.fixture
@@ -212,9 +214,15 @@ async def test_unchanged_blocker_cannot_repeat_validation(recovery):
     assert "No changed" in result.reason
 
 
-async def test_fresh_run_or_generation_alone_does_not_unlock_recovery(recovery):
+async def use_later_run(parent, runs):
+    later = await accept(runs, parent.run.session_id, "recovery-continuation")
+    async with runs.database.transaction() as transaction:
+        parent.run = await save_run(transaction, later.model_copy(update={"generation": 99}))
+
+
+async def test_fresh_run_or_generation_alone_does_not_unlock_recovery(recovery, execution):
     previous = recovery.record.recovery_context_digest
-    recovery.parent.run = recovery.parent.run.model_copy(update={"id": "new-run", "generation": 99})
+    await use_later_run(recovery.parent, execution[0])
     assert await recovery_context(recovery.parent, recovery.task) == previous
     assert not (await retryable_check(recovery.parent, recovery.record, recovery.task)).allowed
 
@@ -230,13 +238,15 @@ async def test_actual_live_permission_change_allows_bounded_retry(recovery):
     assert result.context_digest != recovery.record.recovery_context_digest
 
 
-async def test_runtime_change_in_old_invocation_blocker_allows_retry(recovery, monkeypatch):
+async def test_runtime_change_in_old_invocation_blocker_allows_retry(
+    recovery, execution, monkeypatch
+):
     await record_blocker(recovery)
     monkeypatch.setattr(
         "zeekagent.modules.agent.internal.runtime.module_check_recovery.environment_digest",
         lambda argv: "changed-runtime",
     )
-    recovery.parent.run = recovery.parent.run.model_copy(update={"id": "new-run", "generation": 99})
+    await use_later_run(recovery.parent, execution[0])
     result = await retryable_check(recovery.parent, recovery.record, recovery.task)
     assert result.allowed
     assert result.context_digest != recovery.record.recovery_context_digest
