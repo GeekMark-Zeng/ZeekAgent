@@ -25,9 +25,12 @@ def absolute_key(root: str | Path, path: str = ".") -> str:
 
 async def reap_run_reservations(connection: AsyncConnection) -> None:
     owner = development_file_reservations.c.development_id
+    run_owned = owner.op("GLOB")("run:*")
+    if await connection.scalar(select(owner).where(run_owned).limit(1)) is None:
+        return
     reserved = (
         select(owner.label("owner"), func.substr(owner, 5).label("run_id"))
-        .where(owner.op("GLOB")("run:*"))
+        .where(run_owned)
         .distinct()
         .subquery()
     )
