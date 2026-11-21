@@ -2,6 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import {
   mkdtemp,
   readFile,
+  realpath,
   rm,
   mkdir,
   writeFile,
@@ -32,7 +33,7 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
 });
 async function directory() {
-  const root = await mkdtemp(join(tmpdir(), "studio-boundary-"));
+  const root = await realpath(await mkdtemp(join(tmpdir(), "studio-boundary-")));
   roots.push(root);
   return root;
 }
