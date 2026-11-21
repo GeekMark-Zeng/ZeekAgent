@@ -3,6 +3,7 @@
 import base64
 from typing import Any
 
+from pydantic import JsonValue
 from sqlalchemy import select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.engine import RowMapping
@@ -122,6 +123,31 @@ class HandoffReader:
             ),
         )
         return row
+
+    async def adopted(self, identifier: str) -> dict[str, JsonValue]:
+        """Return the service-owned identity of a current file already read by this Run."""
+        async with self.artifacts.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            grant = await self.authorized(connection, identifier)
+            receipt = await connection.scalar(
+                select(consumptions.c.id).where(
+                    consumptions.c.run_id == self.run.id,
+                    consumptions.c.generation == self.run.generation,
+                    consumptions.c.session_id == self.run.session_id,
+                    consumptions.c.handoff_id == identifier,
+                )
+            )
+            if not receipt:
+                raise unavailable()
+            return {
+                "receipt_id": receipt,
+                "handoff_id": identifier,
+                "producer_task_id": grant.producer_item_id,
+                "publication_id": grant.publication_id,
+                "publication_version": grant.publication_version,
+                "digest": grant.digest,
+                "path": grant.path,
+            }
 
     async def read(self, request: ReadHandoffInput) -> dict[str, Any]:
         async with self.artifacts.database.engine.connect() as connection:

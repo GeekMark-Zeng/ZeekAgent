@@ -60,7 +60,7 @@ class DirectoryCursor:
     def after(self, cursor: str | None) -> str:
         if cursor is None:
             return ""
-        identifier = cursor.partition(".")[0]
+        identifier = cursor.rpartition(".")[0]
         try:
             if (
                 not identifier

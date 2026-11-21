@@ -176,7 +176,8 @@ async def test_objective_and_followups_reopen_after_service_restart(tmp_path):
 
 def open_local(application):
     return httpx.AsyncClient(
-        transport=httpx.ASGITransport(application), base_url="http://127.0.0.1:8765"
+        transport=httpx.ASGITransport(application),
+        base_url=f"http://127.0.0.1:{application.state.settings.port}",
     )
 
 

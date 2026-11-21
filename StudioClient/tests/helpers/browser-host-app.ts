@@ -60,7 +60,7 @@ void app
       }
       if (active?.step === "browser_evaluate" && !inspecting) {
         const [width, height] = window.getContentSize();
-        host.display("test-session", active.id, {
+        host.display(active.session_id, active.id, {
           x: 10,
           y: 40,
           width: width - 20,
@@ -69,19 +69,19 @@ void app
         if (!retiredExecution)
           throw new Error("No prior execution was observed.");
         // A late cleanup from an ended tab must not hide the current page.
-        host.display("test-session", retiredExecution);
-        host.control("test-session", active.id, false);
+        host.display(active.session_id, retiredExecution);
+        host.control(active.session_id, active.id, false);
         inspecting = true;
       }
       if (active?.control === "manual" && !inspectionEnded) {
         inspectionEnded = true;
-        host.control("test-session", active.id, true);
+        host.control(active.session_id, active.id, true);
       }
       if (active && !shown) {
         // The first scenario starts hidden; the second shows the very same owned page.
         const [width, height] = window.getContentSize();
         if (active.step === "browser_reload") {
-          host.display("test-session", active.id, {
+          host.display(active.session_id, active.id, {
             x: 10,
             y: 40,
             width: width - 20,

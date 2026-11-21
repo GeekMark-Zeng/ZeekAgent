@@ -23,6 +23,10 @@ from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordinator_models import ModelLookup
+from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
+    current_completion,
+    historical_completions,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import (
     original_rules,
@@ -84,9 +88,16 @@ async def objective_detail(connection: AsyncConnection, identity: str) -> HyperO
     )
     if row is None:
         raise missing()
+    notice = (
+        await current_completion(connection, identity) if row["closure"] == "completed" else None
+    )
     return HyperObjectiveDetail.model_validate(
         {
-            **{name: row[name] for name in HyperObjectiveDetail.model_fields if name != "planning"},
+            **{name: row[name] for name in HyperObjectiveSummary.model_fields},
+            "unassigned_required": row["unassigned_required"],
+            "work_item_count": row["work_item_count"],
+            "completion": notice,
+            "closure": "open" if row["closure"] == "completed" and not notice else row["closure"],
             "planning": planning_receipt(row),
         }
     )
@@ -114,6 +125,7 @@ class ObjectiveJournal:
 
     async def get(self, identity: str) -> HyperObjectiveDetail:
         async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             return await objective_detail(connection, identity)
 
     async def source_requirements(
@@ -125,6 +137,7 @@ class ObjectiveJournal:
 
     async def list(self, limit: int, cursor: str | None) -> HyperObjectivePage:
         async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             scope = await DirectoryCursor.for_query(connection, "objectives", None)
             statement = select(*OBJECTIVE_FIELDS, objectives.c.position)
             if cursor:
@@ -138,13 +151,18 @@ class ObjectiveJournal:
                 .mappings()
                 .all()
             )
-        return HyperObjectivePage(
-            items=[
-                HyperObjectiveSummary.model_validate(
+            items = []
+            for row in rows[:limit]:
+                item = HyperObjectiveSummary.model_validate(
                     {name: row[name] for name in HyperObjectiveSummary.model_fields}
                 )
-                for row in rows[:limit]
-            ],
+                if item.closure == "completed" and not await current_completion(
+                    connection, item.id
+                ):
+                    item.closure = "open"
+                items.append(item)
+        return HyperObjectivePage(
+            items=items,
             next_cursor=scope.encode(str(rows[limit - 1]["position"]))
             if len(rows) > limit
             else None,
@@ -161,7 +179,7 @@ class ObjectiveJournal:
             fields = [
                 name
                 for name in HyperInputSummary.model_fields
-                if name not in {"planning", "file_handoffs"}
+                if name not in {"planning", "file_handoffs", "completions"}
             ]
             statement = (
                 select(*(inputs.c[name] for name in fields), *PLANNING_FIELDS)
@@ -183,12 +201,16 @@ class ObjectiveJournal:
                 .all()
             )
             rules = await original_rules(connection, [row.id for row in rows[:limit]])
+            notices = await historical_completions(
+                connection, identity, [row.input_revision for row in rows[:limit]]
+            )
         items = [
             HyperInputSummary.model_validate(
                 {
                     **{name: row[name] for name in fields},
                     "planning": planning_receipt(row),
                     "file_handoffs": rules.get(row.id, []),
+                    "completions": notices.get(row.input_revision, []),
                 }
             )
             for row in rows[:limit]
@@ -309,7 +331,7 @@ class ObjectiveJournal:
                     objectives,
                     objective_id,
                     row["version"],
-                    {"input_revision": revision, "updated_at": now},
+                    {"input_revision": revision, "closure": "open", "updated_at": now},
                 )
                 if self.planning and not row["review_required"]:
                     await self.planning.cancel_pending(tx, objective_id, supersede=True)

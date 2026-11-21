@@ -18,6 +18,24 @@ exports.connect = async function connect({
   );
   const children = new Set();
   const dialogs = bindDialogs(contents);
+  let viewport, deviceScale = 1;
+  async function captureViewport(params) {
+    const clip = params.clip;
+    if (params.format !== "png" || params.captureBeyondViewport || !viewport || !clip ||
+        clip.scale !== 1 || deviceScale !== 1 || viewport.scale !== 1 ||
+        clip.x !== viewport.pageX || clip.y !== viewport.pageY ||
+        clip.width !== viewport.clientWidth || clip.height !== viewport.clientHeight)
+      return undefined;
+    // Chromium can wait indefinitely for damage on a static surface occluded by Studio.
+    // Electron requests a frame of this WebContents alone. Keep the original pixels and
+    // use CDP for screenshots requiring any different geometry, scaling or encoding.
+    const image = await contents.capturePage({ x: 0, y: 0, width: clip.width, height: clip.height });
+    if (image.isEmpty()) return undefined;
+    const png = image.toPNG({ scaleFactor: 1 });
+    if (png.length < 24 || png.readUInt32BE(16) !== clip.width || png.readUInt32BE(20) !== clip.height)
+      return undefined;
+    return { data: png.toString("base64") };
+  }
   const transport = {
     async send(message) {
       try {
@@ -71,16 +89,20 @@ exports.connect = async function connect({
             throw new Error(
               "The requested target does not belong to this execution.",
             );
-          result = await contents.debugger.sendCommand(
-            message.method,
-            message.method === "Emulation.setDeviceMetricsOverride"
-              ? {
-                  ...message.params,
-                  deviceScaleFactor: message.params.deviceScaleFactor || 1,
-                }
-              : message.params,
-            message.sessionId === "owned-page" ? undefined : message.sessionId,
-          );
+          const owned = message.sessionId === "owned-page";
+          if (owned && message.method === "Page.captureScreenshot")
+            result = await captureViewport(message.params);
+          if (!result) {
+            result = await contents.debugger.sendCommand(
+              message.method,
+              message.method === "Emulation.setDeviceMetricsOverride"
+                ? { ...message.params, deviceScaleFactor: message.params.deviceScaleFactor || 1 }
+                : message.params,
+              owned ? undefined : message.sessionId,
+            );
+          }
+          if (owned && message.method === "Page.getLayoutMetrics") viewport = result.cssVisualViewport;
+          if (owned && message.method === "Emulation.setDeviceMetricsOverride") deviceScale = message.params.deviceScaleFactor || 1;
           if (message.method === "Page.handleJavaScriptDialog")
             dialogs.answer(message.params);
         }

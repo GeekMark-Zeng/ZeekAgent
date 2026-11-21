@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 联合验收记录和原消息交付通知
+
+接收方工单现在按需加载实际联调记录。每次记录保留来源版本、页面快照、保存与读取结果及原报告。目标对话在对应用户消息下显示当前或历史交付。修复了后台静止页面在截图时等待合成帧导致超时的问题，真实 Electron 测试同时核对后台 PNG 的尺寸和指定位置的像素。[操作说明](../../../implementation/core-service/hyperagent.md#核对服务和页面的真实组合) · [后台截图回归](../../../../StudioClient/tests/browser-host-live.test.ts)
+
 ## 2026-11-21 会话列表并发刷新与完成提示
 
 六个运行中的会话各有一笔未返回的状态请求，此时刷新列表。修复前一共发出 12 笔状态请求，修复后为 6 笔。在另一种顺序下，首次快照尚未返回，工作区列表已经显示任务不再活动。此时客户端保留一次后续查询，取得已完成的真实版本并标记后台未读。共享状态层、会话活动和事件刷新等 38 项回归通过。[当前行为](../../../implementation/studio-client/workspace-composer-entry.md#输入与执行边界) · [并发复现](../../../../StudioClient/tests/api-invalidation.test.ts)

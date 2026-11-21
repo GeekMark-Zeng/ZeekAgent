@@ -124,10 +124,6 @@ HyperInputSubmit:
   title: HyperInputSubmit
 HyperInputSummary:
   properties:
-    file_handoffs:
-      type: array
-      items:
-        $ref: ../openapi.yaml#/components/schemas/HyperFileHandoffState
     id:
       type: string
       title: Id
@@ -147,17 +143,27 @@ HyperInputSummary:
     delivery_state:
       type: string
       title: Delivery State
+    completions:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperFinalNotice'
+      type: array
+      title: Completions
     execution_settings:
       anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/HyperExecutionPreferences
+      - $ref: '../openapi.yaml#/components/schemas/HyperExecutionPreferences'
       - type: 'null'
+    file_handoffs:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperFileHandoffState'
+      type: array
+      title: File Handoffs
     created_at:
       type: string
       format: date-time
       title: Created At
     planning:
       anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/HyperPlanningReceipt
+      - $ref: '../openapi.yaml#/components/schemas/HyperPlanningReceipt'
       - type: 'null'
   additionalProperties: false
   type: object
@@ -219,6 +225,10 @@ HyperObjectiveDetail:
       type: string
       format: date-time
       title: Updated At
+    completion:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperFinalNotice'
+      - type: 'null'
     unassigned_required:
       type: integer
       minimum: 0.0
@@ -229,7 +239,7 @@ HyperObjectiveDetail:
       title: Work Item Count
     planning:
       anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/HyperPlanningReceipt
+      - $ref: '../openapi.yaml#/components/schemas/HyperPlanningReceipt'
       - type: 'null'
   additionalProperties: false
   type: object
@@ -888,6 +898,7 @@ HyperRequirement:
       - awaiting_evidence
       - joint_evidence_required
       - local_verified
+      - joint_verified
       - evidence_stale
       - review_required
       title: State
@@ -928,6 +939,10 @@ HyperRequirementPage:
   title: HyperRequirementPage
 HyperRequirementEvidence:
   properties:
+    joint:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperJointAttempt'
+      - type: 'null'
     task_id:
       type: string
       title: Task Id
@@ -976,3 +991,269 @@ HyperRequirementEvidence:
   - check
   - process_ids
   title: HyperRequirementEvidence
+HyperServiceVersion:
+  properties:
+    receipt_id:
+      type: string
+      title: Receipt Id
+    handoff_id:
+      type: string
+      title: Handoff Id
+    producer_task_id:
+      type: string
+      title: Producer Task Id
+    publication_id:
+      type: string
+      title: Publication Id
+    publication_version:
+      type: integer
+      minimum: 1.0
+      title: Publication Version
+    digest:
+      type: string
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Digest
+    path:
+      type: string
+      title: Path
+  additionalProperties: false
+  type: object
+  required:
+  - receipt_id
+  - handoff_id
+  - producer_task_id
+  - publication_id
+  - publication_version
+  - digest
+  - path
+  title: HyperServiceVersion
+HyperServiceExchange:
+  properties:
+    sequence:
+      type: integer
+      minimum: 1.0
+      title: Sequence
+    method:
+      type: string
+      enum:
+      - GET
+      - POST
+      - PUT
+      - PATCH
+      title: Method
+    path_digest:
+      type: string
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Path Digest
+    request_digest:
+      type: string
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Request Digest
+    response_digest:
+      type: string
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Response Digest
+    status:
+      type: integer
+      maximum: 599.0
+      minimum: 200.0
+      title: Status
+    started_step:
+      type: integer
+      minimum: 0.0
+      title: Started Step
+    settled_step:
+      type: integer
+      minimum: 0.0
+      title: Settled Step
+  additionalProperties: false
+  type: object
+  required:
+  - sequence
+  - method
+  - path_digest
+  - request_digest
+  - response_digest
+  - status
+  - started_step
+  - settled_step
+  title: HyperServiceExchange
+HyperJointCheck:
+  properties:
+    value_confirmed:
+      type: boolean
+      title: Value Confirmed
+      default: false
+    requirement:
+      type: string
+      title: Requirement
+    browser_step:
+      type: integer
+      minimum: 0.0
+      title: Browser Step
+    status:
+      type: string
+      enum:
+      - passed
+      - failed
+      title: Status
+    write:
+      $ref: '../openapi.yaml#/components/schemas/HyperServiceExchange'
+    read:
+      $ref: '../openapi.yaml#/components/schemas/HyperServiceExchange'
+  additionalProperties: false
+  type: object
+  required:
+  - requirement
+  - browser_step
+  - status
+  - write
+  - read
+  title: HyperJointCheck
+HyperBrowserObservation:
+  properties:
+    source:
+      $ref: '../openapi.yaml#/components/schemas/HyperServiceVersion'
+    service_entry:
+      type: string
+      title: Service Entry
+    page_digest:
+      anyOf:
+      - type: string
+        pattern: ^sha256:[a-f0-9]{64}$
+      - type: 'null'
+      title: Page Digest
+    mount:
+      type: string
+      title: Mount
+    checks:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperJointCheck'
+      type: array
+      title: Checks
+  additionalProperties: false
+  type: object
+  required:
+  - source
+  - service_entry
+  - page_digest
+  - mount
+  - checks
+  title: HyperBrowserObservation
+HyperJointAttempt:
+  properties:
+    run_id:
+      type: string
+      title: Run Id
+    generation:
+      type: integer
+      minimum: 1.0
+      title: Generation
+    process_id:
+      type: string
+      title: Process Id
+    operation_id:
+      type: string
+      title: Operation Id
+    snapshot_id:
+      type: string
+      title: Snapshot Id
+    snapshot_digest:
+      type: string
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Snapshot Digest
+    report_artifact_id:
+      type: string
+      title: Report Artifact Id
+    page_digest:
+      type: string
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Page Digest
+    source:
+      $ref: '../openapi.yaml#/components/schemas/HyperServiceVersion'
+    check:
+      $ref: '../openapi.yaml#/components/schemas/HyperJointCheck'
+  additionalProperties: false
+  type: object
+  required:
+  - run_id
+  - generation
+  - process_id
+  - operation_id
+  - snapshot_id
+  - snapshot_digest
+  - report_artifact_id
+  - page_digest
+  - source
+  - check
+  title: HyperJointAttempt
+HyperJointAttemptPage:
+  properties:
+    items:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperJointAttempt'
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - items
+  title: HyperJointAttemptPage
+HyperFinalReport:
+  properties:
+    task_id:
+      type: string
+      title: Task Id
+    process_id:
+      type: string
+      title: Process Id
+    artifact_id:
+      type: string
+      title: Artifact Id
+  additionalProperties: false
+  type: object
+  required:
+  - task_id
+  - process_id
+  - artifact_id
+  title: HyperFinalReport
+HyperFinalNotice:
+  properties:
+    id:
+      type: string
+      title: Id
+    input_revision:
+      type: integer
+      minimum: 1.0
+      title: Input Revision
+    requirements_revision:
+      type: integer
+      minimum: 1.0
+      title: Requirements Revision
+    outcome_count:
+      type: integer
+      minimum: 1.0
+      title: Outcome Count
+    published_at:
+      type: string
+      format: date-time
+      title: Published At
+    joint_reports:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperFinalReport'
+      type: array
+      title: Joint Reports
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - input_revision
+  - requirements_revision
+  - outcome_count
+  - published_at
+  title: HyperFinalNotice

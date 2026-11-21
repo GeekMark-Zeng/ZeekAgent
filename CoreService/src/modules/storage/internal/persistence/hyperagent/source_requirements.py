@@ -272,10 +272,10 @@ async def requirement_page(
                 item.state = "joint_evidence_required"
             else:
                 item.state = "awaiting_evidence"
-        if row.evidence and current and not row.joint_required:
+        if row.evidence and current:
             if (row.source_input_id, row.start_offset) in live:
                 item.evidence = HyperRequirementEvidence.model_validate(row.evidence)
-                item.state = "local_verified"
+                item.state = "joint_verified" if row.joint_required else "local_verified"
             else:
                 item.state = "evidence_stale"
         if review_required:

@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from zeekagent.domain.hyper_joint import HyperJointAttempt
 from zeekagent.domain.models import PositiveInt, StrictModel
 
 
@@ -15,6 +16,7 @@ class HyperRequirementParticipant(StrictModel):
 
 
 class HyperRequirementEvidence(StrictModel):
+    joint: HyperJointAttempt | None = Field(default=None, exclude_if=lambda value: value is None)
     task_id: str
     run_id: str
     generation: PositiveInt
@@ -42,6 +44,7 @@ class HyperRequirement(StrictModel):
         "awaiting_evidence",
         "joint_evidence_required",
         "local_verified",
+        "joint_verified",
         "evidence_stale",
         "review_required",
     ]

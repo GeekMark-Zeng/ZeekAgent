@@ -30,9 +30,15 @@ from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import (
     browser_arguments,
 )
 from zeekagent.modules.capabilities.browser.api.desktop_executor import DesktopBrowserExecutor
+from zeekagent.modules.capabilities.browser.api.snapshot_application import (
+    MountedApplication,
+    SnapshotApplication,
+    snapshot_application_args,
+)
 from zeekagent.modules.execution.api.browser_evidence import project_browser_report
 from zeekagent.modules.execution.api.tool_artifacts import publish_tool_artifact
 from zeekagent.modules.storage.api.artifacts import ArtifactService
+from zeekagent.modules.storage.api.handoff_reads import HandoffReader
 from zeekagent.modules.storage.api.operation_tables import retention_pins
 
 if TYPE_CHECKING:
@@ -46,7 +52,11 @@ BROWSER_DESCRIPTION = (
     "input_paths covering every dependency; subtrees also capture unrelated files that invalidate "
     "receipts when changed. entry_mode='preview' uses isolated HTTPS; Chromium also supports "
     "actual 'file' protocol and owned loopback 'http', all from snapshot bytes. Use the "
-    "documented entry; promised server commands need separate execution evidence. Initial "
+    "documented entry; promised server commands need separate execution evidence. For a joint "
+    "page/service check read the designated WSGI handoff, put its exact bytes in your snapshot, "
+    "and use service={handoff_id,entry_path,mount:'/api'} with HTTP. The page calls the real "
+    "isolated Python application. Use native actions and tag the final visible assertion with "
+    "the assigned original outcome. Initial "
     "navigation records the actual URL. Each calls item is "
     "{tool:'browser_click',arguments:{target:'#start'},requirement:'Start'}. Up to 128 actions "
     "are prevalidated; execution stops on first error. Batch one coherent journey; calls=[] "
@@ -116,9 +126,47 @@ class BrowserValidation(ValidationTools):
     ) -> None:
         super().__init__(tools)
         self.browser_request = request
+        self.service_source: dict[str, JsonValue] | None = None
+
+    async def authorize(self, arguments: dict[str, Any]) -> None:
+        await super().authorize(arguments)
+        request = self.browser_request
+        if request is None or request.service is None:
+            return
+        mount = request.service
+        await ValidationTools(self.tools).authorize(
+            {
+                "program": "python",
+                "argv": list(await snapshot_application_args(mount.entry_path, mount.mount)),
+                "cwd": ".",
+                "input_paths": request.input_paths,
+            }
+        )
+        reader = HandoffReader(
+            self.service.artifacts, self.tools.run, self.tools.observer.invocation_id
+        )
+        live = await reader.adopted(mount.handoff_id)
+        if self.service_source is not None and self.service_source != live:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "The adopted service version changed.", 409
+            )
+        self.service_source = live
 
     def check_snapshot(self, manifest: FileManifest, arguments: dict[str, Any]) -> None:
-        entry = BrowserScenario.model_validate_json(arguments["argv"][-1]).entry_path
+        scenario = BrowserScenario.model_validate_json(arguments["argv"][-1])
+        entry = scenario.entry_path
+        if scenario.service and (
+            self.service_source is None
+            or not any(
+                f.path == scenario.service.entry_path and f.digest == self.service_source["digest"]
+                for f in manifest.files
+            )
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "The service entry must match the exact adopted handoff bytes.",
+                409,
+            )
         if not any(item.path == entry for item in manifest.files):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,
@@ -206,7 +254,38 @@ class BrowserValidation(ValidationTools):
                     "invocation_id": self.tools.observer.invocation_id,
                 }
 
-            return DesktopBrowserExecutor(root, self.service.browser_host, owner, publish)
+            mount = self.browser_request.service
+            application = None
+            if mount:
+                if not self.service_source:
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED, "The service source is unavailable.", 403
+                    )
+
+                async def authorize_service() -> None:
+                    if call is None or call.operation is None:
+                        raise ServiceError(
+                            ErrorCode.PERMISSION_DENIED,
+                            "The browser operation is unavailable.",
+                            403,
+                        )
+                    arguments = call.operation.normalized_action.get("arguments")
+                    if not isinstance(arguments, dict):
+                        raise ServiceError(
+                            ErrorCode.PERMISSION_DENIED, "The browser inputs are unavailable.", 403
+                        )
+                    await self.authorize(arguments)
+
+                application = MountedApplication(
+                    SnapshotApplication(
+                        root, data_dir, mount.entry_path, mount.mount, options["denied_paths"]
+                    ),
+                    self.service_source,
+                    authorize_service,
+                )
+            return DesktopBrowserExecutor(
+                root, self.service.browser_host, owner, publish, application
+            )
         return BrowserSdkExecutor(root, data_dir, publish=publish, **options)
 
     def action_details(self, arguments: dict[str, Any]) -> dict[str, JsonValue]:
@@ -216,6 +295,7 @@ class BrowserValidation(ValidationTools):
             "browser_engine": scenario.engine,
             "browser_assertions": sum(call.tool in ASSERTION_TOOLS for call in scenario.calls),
             "browser_scenario": scenario.model_dump(mode="json"),
+            **({"service_source": self.service_source} if self.service_source else {}),
             **(
                 {
                     "browser_request_digest": content_digest(

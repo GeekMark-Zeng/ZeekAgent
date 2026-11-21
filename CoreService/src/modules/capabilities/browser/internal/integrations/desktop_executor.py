@@ -12,6 +12,9 @@ from zeekagent.domain.browser_tools import ASSERTION_TOOLS, BrowserScenario
 from zeekagent.modules.capabilities.browser.internal.integrations.desktop_host import (
     DesktopBrowserHost,
 )
+from zeekagent.modules.capabilities.browser.internal.integrations.mounted_application import (
+    MountedApplication,
+)
 from zeekagent.modules.capabilities.processes.api.native_process import (
     ProcessResult,
     TerminationReason,
@@ -25,8 +28,10 @@ class DesktopBrowserExecutor:
         host: DesktopBrowserHost,
         owner: Callable[[], dict[str, Any]],
         publish: Any,
+        application: MountedApplication | None = None,
     ):
         self.root, self.host, self.owner, self.publish = root, host, owner, publish
+        self.application = application
 
     async def preflight(self, argv: list[str], cwd: Path, *, timeout_seconds: float) -> None:
         if cwd != self.root or timeout_seconds <= 0:
@@ -46,7 +51,11 @@ class DesktopBrowserExecutor:
     ) -> ProcessResult:
         await self.preflight(argv, cwd, timeout_seconds=timeout_seconds)
         scenario = BrowserScenario.model_validate_json(argv[-1])
-        job = self.host.submit(self.root, scenario.model_dump(mode="json"), self.owner())
+        if bool(scenario.service) != bool(self.application):
+            raise PermissionError("The browser service has no verified execution binding.")
+        job = self.host.submit(
+            self.root, scenario.model_dump(mode="json"), self.owner(), self.application
+        )
         steps: list[dict[str, Any]] = []
         artifacts: dict[str, dict[str, Any]] = {}
         reason: TerminationReason = "completed"
@@ -61,6 +70,8 @@ class DesktopBrowserExecutor:
                 # ProcessService records logical execution start; this is not a browser PID claim.
                 await started(0)
             async with asyncio.timeout(timeout_seconds):
+                if self.application:
+                    await self.application.open(scenario)
                 while True:
                     if stop is not None and stop.is_set():
                         raise OSError(
@@ -155,6 +166,8 @@ class DesktopBrowserExecutor:
                         if data.get("tool") != call["tool"]:
                             raise ValueError("Browser step does not match its frozen scenario.")
                         pending = True
+                        if self.application:
+                            self.application.step = expected_index
                     elif kind == "step":
                         if not pending or data.get("index") != expected_index:
                             raise ValueError("Browser step result has no matching intent.")
@@ -194,6 +207,8 @@ class DesktopBrowserExecutor:
                                 )
                         step.update(artifacts=refs, snapshots=snapshots)
                         steps.append(step)
+                        if self.application:
+                            self.application.observe_step(scenario, expected_index, step["status"])
                         expected_index += 1
                         pending = False
                     elif kind == "takeover":
@@ -202,6 +217,8 @@ class DesktopBrowserExecutor:
                                 "Manual inspection requires a confirmed step boundary."
                             )
                         manual = True
+                        if self.application:
+                            self.application.active = False
                     elif kind == "intervened":
                         if not manual or pending:
                             raise ValueError("This page was not released for manual inspection.")
@@ -218,6 +235,7 @@ class DesktopBrowserExecutor:
                             manual
                             or pending
                             or buffers
+                            or (self.application and self.application.in_flight)
                             or not steps
                             or (
                                 steps[-1]["status"] == "success"
@@ -259,6 +277,8 @@ class DesktopBrowserExecutor:
             ) from failure
         finally:
             self.host.close(job)
+            if self.application:
+                await self.application.close()
         passed = not error and bool(steps) and all(s["status"] == "success" for s in steps)
         if not passed and steps and not error:
             failed = next(step for step in steps if step["status"] == "error")
@@ -284,6 +304,16 @@ class DesktopBrowserExecutor:
             "completed_calls": len(steps),
             "steps": steps,
             "logs": logs,
+            **(
+                {
+                    "snapshot_application": {
+                        **self.application.receipt(),
+                        "exchanges": self.application.exchanges,
+                    }
+                }
+                if self.application
+                else {}
+            ),
         }
         output = json.dumps(report).encode()
         if len(output) > max_output_bytes:

@@ -12,6 +12,10 @@ from zeekagent.modules.capabilities.browser.internal.integrations.browser_sdk_ru
     SDK_VERSION,
     shared_assets_digest,
 )
+from zeekagent.modules.capabilities.browser.internal.integrations.mounted_application import (
+    MountedApplication,
+    digest,
+)
 from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
 
@@ -29,6 +33,7 @@ class HostExecution:
     closed: bool = False
     sequence: int = 0
     last_kind: str = ""
+    application: MountedApplication | None = None
 
 
 class DesktopBrowserHost:
@@ -83,9 +88,17 @@ class DesktopBrowserHost:
         if not self.epoch or not secrets.compare_digest(self.epoch, epoch):
             raise PermissionError("The browser host epoch is stale.")
 
-    def submit(self, root: Path, scenario: dict[str, Any], owner: dict[str, Any]) -> HostExecution:
+    def submit(
+        self,
+        root: Path,
+        scenario: dict[str, Any],
+        owner: dict[str, Any],
+        application: MountedApplication | None = None,
+    ) -> HostExecution:
         self.available()
-        job = HostExecution(secrets.token_hex(24), self.epoch, root, scenario, owner)
+        job = HostExecution(
+            secrets.token_hex(24), self.epoch, root, scenario, owner, application=application
+        )
         if self.events.full():
             raise OSError("Browser host dispatch is full; no page was started.")
         self.events.put_nowait({"kind": "available", "execution_id": job.id, **owner})
@@ -113,7 +126,10 @@ class DesktopBrowserHost:
         if not job.claimed:
             raise PermissionError("Claim the browser execution before reading its resources.")
         files = await asyncio.to_thread(ReadOnlyFiles, job.root, max_file_bytes=16 * 1024 * 1024)
-        return await asyncio.to_thread(files.bytes, path, CaptureControl(5))
+        data = await asyncio.to_thread(files.bytes, path, CaptureControl(5))
+        if job.application and path == job.scenario["entry_path"]:
+            job.application.entry_digest = digest(data)
+        return data
 
     async def report(self, identifier: str, epoch: str, report: dict[str, Any]) -> Any:
         self.check_epoch(epoch)

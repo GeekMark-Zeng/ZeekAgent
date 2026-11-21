@@ -9,6 +9,7 @@ from sqlalchemy.sql import ColumnElement, Select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_handoffs import HyperHandoffReference
+from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_tasks import (
     HyperPrerequisite,
     HyperPrerequisitePage,
@@ -32,6 +33,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     unmet_prerequisite,
     valid_grants,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence import attempts_page
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
@@ -251,6 +253,13 @@ class WorkItemQueue:
             if detail.run_id is not None:
                 detail.execution = await execution_report(connection, detail)
             return detail
+
+    async def joint_attempts(
+        self, task_id: str, objective_id: str | None, limit: int, cursor: str | None
+    ) -> HyperJointAttemptPage:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            return await attempts_page(connection, task_id, objective_id, limit, cursor)
 
     async def prerequisites(
         self, task_id: str, objective_id: str | None, limit: int, cursor: str | None

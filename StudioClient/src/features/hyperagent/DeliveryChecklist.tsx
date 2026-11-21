@@ -11,6 +11,7 @@ const labels: Record<string, string> = {
   awaiting_evidence: "Awaiting verification evidence",
   joint_evidence_required: "Joint verification needed",
   local_verified: "Local verification passed",
+  joint_verified: "Joint verification passed",
   evidence_stale: "Evidence needs rechecking",
   review_required: "Recovery review required",
 };

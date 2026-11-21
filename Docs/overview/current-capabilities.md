@@ -11,7 +11,7 @@ CoreService 是 Python 3.12 的本机单用户服务，以 HTTP/SSE 提供工作
 |---|---|
 | Agent 执行 | `create_zeek_agent` 封装 LangGraph 图，会话和 workflow 共用执行、验证、交付及恢复机制；不引入 Deep Agents SDK |
 | 动态协作 | 主 Agent 根据并行收益选择直接执行或通用工作 Agent，运行时声明角色、任务、读写范围和能力；不强制子 Agent 数量 |
-| 全局协调 | HyperAgent 可登记目标、分派工作区任务，按用户指定的文件和接收方交付经核验的版本。目标页可查看读取回执、撤回文件授权并跳转到原会话。[原生实现进度](../implementation/core-service/hyperagent.md) |
+| 全局协调 | HyperAgent 可分派工作区任务、交接指定文件，并核验服务与页面的保存和重开流程。目标页展示局部与联合验收、原始报告和交付通知，支持撤回授权并追溯历史版本。[原生实现进度](../implementation/core-service/hyperagent.md) |
 | 权限与归属 | 有效权限受父级及当前授权限制，任务合同不能自授权限；候选修改按文件归属和版本受控接收 |
 | 工具 | 文件、搜索、命令、固定快照验证、浏览器、记忆、通用 MCP 等按工具合同校验和准入 |
 | 浏览器 | 固定 Playwright SDK；默认配对的 Electron Chromium，显式 WebKit 保留；固定快照、独立 Session、renderer sandbox、同页面预览与后台执行，不共享用户浏览器状态 |

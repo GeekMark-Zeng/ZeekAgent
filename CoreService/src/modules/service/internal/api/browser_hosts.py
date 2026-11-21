@@ -1,14 +1,17 @@
 """Paired desktop-only browser control, excluded from the model and renderer catalogs."""
 
 import asyncio
+import base64
 import json
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response, StreamingResponse
+from pydantic import Field
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.models import StrictModel
 from zeekagent.modules.capabilities.browser.api.desktop_host import DesktopBrowserHost
 
 router = APIRouter(prefix="/api/v1", include_in_schema=False)
@@ -103,3 +106,55 @@ async def report(execution_id: str, request: Request, host: PairedHost) -> Any:
         return await host.report(execution_id, epoch(request, host), await request.json())
     except (PermissionError, ValueError) as error:
         raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, str(error), 409) from error
+
+
+class ApplicationRequest(StrictModel):
+    id: str = Field(max_length=36)
+    method: str = Field(max_length=6)
+    path: str = Field(max_length=4096)
+    port: int = Field(strict=True, ge=1, le=65535)
+    content_type: str = Field(max_length=256)
+    body: str = Field(max_length=1398104)
+
+
+@router.post("/browser-executions/{execution_id}/application")
+async def application(execution_id: str, request: Request, host: PairedHost) -> dict[str, Any]:
+    current = epoch(request, host)
+    try:
+        job = host.get(execution_id, current)
+        if not job.claimed or job.application is None:
+            raise PermissionError("The execution has no claimed service mount.")
+        raw = bytearray()
+        async for chunk in request.stream():
+            if len(raw) + len(chunk) > 2 * 1024 * 1024:
+                raise ValueError("The service request exceeds its transport boundary.")
+            raw.extend(chunk)
+        value = ApplicationRequest.model_validate_json(raw)
+        reply = await job.application.exchange(
+            value.id,
+            value.method,
+            value.path,
+            value.content_type,
+            base64.b64decode(value.body, validate=True),
+            value.port,
+        )
+        host.get(execution_id, current)
+        return {
+            "status": reply.status,
+            "content_type": reply.content_type,
+            "body": base64.b64encode(reply.body).decode("ascii"),
+        }
+    except PermissionError as error:
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED, "The browser service lease is unavailable.", 403
+        ) from error
+    except ValueError as error:
+        raise ServiceError(
+            ErrorCode.INVALID_REQUEST, "The mounted service request is invalid.", 422
+        ) from error
+    except OSError as error:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE,
+            "The isolated application did not return a confirmed response.",
+            503,
+        ) from error

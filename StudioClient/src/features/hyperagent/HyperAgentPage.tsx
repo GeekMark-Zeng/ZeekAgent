@@ -148,7 +148,9 @@ function ObjectiveStatus({
                 ? "Recovery review required"
                 : intent === "stopped"
                   ? "Stopped"
-                  : intent === "paused"
+                  : detail.closure === "completed"
+                    ? "Objective delivered"
+                    : intent === "paused"
                     ? "Paused"
                     : planStatus(text(record(detail.planning).status)) ||
                       "Awaiting coordination"}

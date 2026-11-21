@@ -2,6 +2,7 @@
 
 from typing import Literal, Protocol
 
+from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_objectives import (
     HyperEpochRequest,
     HyperInputPage,
@@ -50,6 +51,9 @@ class WorkItemQueuePort(Protocol):
         activity_filter: HyperTaskActivity | None = None,
     ) -> HyperTaskPage: ...
     async def get(self, task_id: str, objective_id: str | None) -> HyperTaskDetail: ...
+    async def joint_attempts(
+        self, task_id: str, objective_id: str | None, limit: int, cursor: str | None
+    ) -> HyperJointAttemptPage: ...
     async def prerequisites(
         self, task_id: str, objective_id: str | None, limit: int, cursor: str | None
     ) -> HyperPrerequisitePage: ...

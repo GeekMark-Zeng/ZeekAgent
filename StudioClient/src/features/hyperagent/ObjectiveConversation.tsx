@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { CoordinatorModel } from "./CoordinatorModel";
+import { DeliveryReceipt } from "./DeliveryReceipt";
 import {
   completeFiles,
   FileHandoffEditor,
@@ -83,6 +84,7 @@ export function InputHistory({
   children,
   revision,
   onCurrentPage,
+  currentCompletion,
 }: {
   id: string;
   epoch: string;
@@ -90,6 +92,7 @@ export function InputHistory({
   children?: ReactNode;
   revision?: number;
   onCurrentPage?: (visible: boolean) => void;
+  currentCompletion?: string;
 }) {
   const [previous, setPrevious] = useState<string[]>([]);
   const cursor = previous.at(-1);
@@ -158,6 +161,9 @@ export function InputHistory({
                 ? children
                 : undefined}
             </PlanReceipt>
+            {records(row.completions).map((receipt) =>
+              <DeliveryReceipt key={text(receipt.id)} receipt={receipt} current={receipt.id === currentCompletion} />
+            )}
           </article>
         ))}
       </>
@@ -440,6 +446,7 @@ export function ObjectiveConversation({
               onLatest={latest}
               revision={revision}
               onCurrentPage={setOnCurrentPage}
+              currentCompletion={text(record(detail.completion).id)}
             >
               {hasPlan && (targetPage.error || targetPage.rows.length > 0) ? (
                 targetPage.error ? (

@@ -33,6 +33,7 @@ local_grants = (
         handoffs.c.id,
         handoffs.c.dependency_id,
         handoffs.c.recipient_item_id,
+        handoffs.c.producer_item_id,
         handoffs.c.artifact_ref,
         handoffs.c.artifact_digest.label("digest"),
         handoffs.c.consumption_receipt_ref,

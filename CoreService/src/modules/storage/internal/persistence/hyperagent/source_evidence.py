@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from functools import cache
 from typing import Any, cast
 
-from sqlalchemy import and_, bindparam, select, tuple_, update
+from sqlalchemy import and_, bindparam, or_, select, tuple_, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, Select
@@ -27,6 +27,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report 
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import consumptions
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import valid_grants
+from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence import accepted_joint
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_source_mandate,
@@ -115,14 +116,22 @@ def verified_items(run: Run, snapshot_id: str) -> dict[str, tuple[str, str, list
     return {text: proof for text, proof in qualified.items() if text not in rejected}
 
 
-async def publish_local_evidence(tx: Transaction, run: Run) -> None:
+async def publish_evidence(tx: Transaction, run: Run) -> None:
     limit = run.execution_limit
     if not limit or run.status != "succeeded":
         return
     targets, spans = target_resolutions.c, source_spans.c
     claimed = (
         await tx.connection.execute(
-            select(spans.objective_id, spans.source_input_id, spans.start_offset, spans.end_offset)
+            select(
+                spans.objective_id,
+                spans.source_input_id,
+                spans.start_offset,
+                spans.end_offset,
+                spans.plan_revision,
+                spans.joint_required,
+                spans.participant_indices,
+            )
             .select_from(
                 work_items.join(objectives, objectives.c.id == work_items.c.objective_id)
                 .join(
@@ -143,7 +152,6 @@ async def publish_local_evidence(tx: Transaction, run: Run) -> None:
                 work_items.c.management_state == "managed",
                 objectives.c.intent == "active",
                 objectives.c.review_required.is_(False),
-                spans.joint_required.is_(False),
             )
         )
     ).all()
@@ -190,7 +198,23 @@ async def publish_local_evidence(tx: Transaction, run: Run) -> None:
         if occurrences[text] != 1 or text not in matches:
             continue
         check, digest, processes = matches[text]
+        joint = None
+        if row.joint_required:
+            joint = await accepted_joint(
+                tx.connection,
+                row.objective_id,
+                row.plan_revision,
+                row.participant_indices,
+                task.id,
+                run.id,
+                run.generation,
+                text,
+                processes,
+            )
+            if joint is None:
+                continue
         evidence = HyperRequirementEvidence(
+            joint=joint,
             task_id=task.id,
             run_id=run.id,
             generation=run.generation,
@@ -222,10 +246,30 @@ async def publish_local_evidence(tx: Transaction, run: Run) -> None:
 
 
 @cache
-def live_evidence_query() -> Select[tuple[Any, ...]]:
+def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
     """Cache the query structure. Every read evaluates its authority in the caller's snapshot."""
     spans, t, cursor = source_spans.c, target_resolutions.c, copy_snapshot_cursors.c
     proof = spans.evidence
+    joint = proof["joint"]["source"]
+    current_joint = (
+        select(valid_grants.c.id)
+        .select_from(
+            valid_grants.join(consumptions, consumptions.c.handoff_id == valid_grants.c.id)
+        )
+        .where(
+            valid_grants.c.id == joint["handoff_id"].as_string(),
+            valid_grants.c.recipient_item_id == proof["task_id"].as_string(),
+            valid_grants.c.producer_item_id == joint["producer_task_id"].as_string(),
+            valid_grants.c.publication_id == joint["publication_id"].as_string(),
+            valid_grants.c.publication_version == joint["publication_version"].as_integer(),
+            valid_grants.c.digest == joint["digest"].as_string(),
+            consumptions.c.id == joint["receipt_id"].as_string(),
+            consumptions.c.run_id == proof["run_id"].as_string(),
+            consumptions.c.generation == proof["generation"].as_integer(),
+        )
+        .correlate(source_spans)
+        .exists()
+    )
     owned = (
         source_spans.join(target_resolutions, owner_matches())
         .join(work_items, work_items.c.id == t.work_item_id)
@@ -293,6 +337,7 @@ def live_evidence_query() -> Select[tuple[Any, ...]]:
             ~unsettled_work,
             ~lost,
             ~withdrawn,
+            or_(~spans.joint_required, current_joint) if check_joint else ~spans.joint_required,
         )
     )
 
@@ -308,7 +353,7 @@ async def current_evidence(
     if not keys:
         return set()
     result = await connection.execute(
-        live_evidence_query(),
+        live_evidence_query(check_joint=any(r.evidence and r.evidence.get("joint") for r in rows)),
         {"source_objective": objective, "source_revision": revision, "span_keys": keys},
     )
     return {(source, offset) for source, offset in result}

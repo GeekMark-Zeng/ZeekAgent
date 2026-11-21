@@ -160,14 +160,36 @@ class BrowserCall(StrictModel):
         return arguments
 
 
+class BrowserServiceMount(StrictModel):
+    handoff_id: Annotated[str, Field(min_length=1, max_length=200)]
+    entry_path: Annotated[str, Field(min_length=1, max_length=4096)] = Field(
+        description="Local snapshot copy of the adopted Python WSGI file exporting application."
+    )
+    mount: Annotated[str, Field(pattern=r"^(?:/[A-Za-z0-9_-]+)+$", max_length=160)] = "/api"
+
+    @field_validator("entry_path")
+    @classmethod
+    def service_entry(cls, value: str) -> str:
+        if not value.endswith(".py"):
+            raise ValueError("The service entry must export a Python WSGI application.")
+        return validate_snapshot_path(value)
+
+
 class _BrowserScenario(StrictModel):
+    service: BrowserServiceMount | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="For joint HTTP verification, mount the exact WSGI service file previously "
+        "read via the recipient Run's file handoff. Requires Chromium, HTTP, and "
+        "run_validation permission.",
+    )
     entry_mode: Literal["preview", "file", "http"] = Field(
         default="preview",
         exclude_if=lambda value: value == "preview",
         description="Chromium entry transport: preview is isolated HTTPS; file uses the real "
-        "file protocol over owned snapshot bytes; http uses an owned loopback static server. "
-        "No mode admits arbitrary host paths, servers or network. HTTP checks static serving, "
-        "not execution of a project's server command. Navigation records the actual URL.",
+        "file protocol over owned snapshot bytes; http uses an owned loopback server. A declared "
+        "service mounts the exact adopted WSGI application. Other HTTP paths serve snapshot files. "
+        "Arbitrary host paths and servers remain inaccessible. Navigation records the actual URL.",
     )
     entry_path: Annotated[str, Field(min_length=1, max_length=4096)] = Field(
         description="Workspace-root-relative entry file, in the same namespace as input_paths.",
@@ -242,6 +264,19 @@ class BrowserScenario(_BrowserScenario):
 
     @model_validator(mode="after")
     def admitted_entry_transport(self) -> Self:
+        if self.service:
+            if self.engine != "chromium" or self.entry_mode != "http":
+                raise ValueError("A mounted service requires the paired Chromium HTTP entry.")
+            if not any(
+                path == "."
+                or self.service.entry_path == path
+                or self.service.entry_path.startswith(path + "/")
+                for path in self.input_paths
+            ):
+                raise ValueError("Include the exact adopted service file in input_paths.")
+            entry_url = "/" + self.entry_path
+            if entry_url == self.service.mount or entry_url.startswith(self.service.mount + "/"):
+                raise ValueError("The page entry must be outside the service URL mount.")
         if self.engine != "chromium" and self.entry_mode != "preview":
             raise ValueError("File and HTTP snapshot entries require paired Chromium.")
         if self.engine != "chromium" and any(

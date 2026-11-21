@@ -8,6 +8,7 @@ from pydantic import Field, field_validator, model_validator
 from zeekagent.domain.container_network import NetworkTarget, validate_targets
 from zeekagent.domain.events import SnapshotPage
 from zeekagent.domain.file_snapshots import validate_snapshot_path
+from zeekagent.domain.hyper_joint import HyperBrowserObservation
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.operations import ExecutionContext
 
@@ -16,6 +17,9 @@ TerminationReason = Literal["completed", "cancelled", "timeout", "budget", "erro
 
 
 class Process(StrictModel):
+    joint_browser: HyperBrowserObservation | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     id: str
     version: PositiveInt = 1
     created_at: datetime

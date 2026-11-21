@@ -45,6 +45,8 @@ async def dispatch_service(
     main_reply=None,
     memory=False,
     memory_reply=None,
+    browser_host_secret=None,
+    port=8765,
 ):
     config = document()
     if memory:
@@ -92,8 +94,9 @@ async def dispatch_service(
         )
 
     app = create_app(
-        AppSettings(data_dir=tmp_path, limits={"concurrent_runs": capacity}),
+        AppSettings(data_dir=tmp_path, port=port, limits={"concurrent_runs": capacity}),
         model_transport=httpx2.MockTransport(respond),
+        browser_host_secret=browser_host_secret,
     )
     async with app.router.lifespan_context(app), open_local(app) as client:
         try:

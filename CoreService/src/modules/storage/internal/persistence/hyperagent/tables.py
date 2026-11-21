@@ -191,6 +191,7 @@ Index(
     unique=True,
     sqlite_where=assignments.c.status == "active",
 )
+assignment_history = Index("ix_hyper_assignment_history", assignments.c.work_item_id)
 
 dependencies = Table(
     "zeek_hyper_dependencies",

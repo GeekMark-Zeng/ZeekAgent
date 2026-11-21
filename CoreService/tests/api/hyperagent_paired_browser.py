@@ -1,0 +1,73 @@
+"""Pair the real Electron browser host with this test's already-running service."""
+
+import asyncio
+import json
+import os
+import socket
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import pytest
+import uvicorn
+
+REPOSITORY = Path(__file__).resolve().parents[3]
+
+
+@pytest.fixture
+def browser_listener():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        yield listener
+
+
+@asynccontextmanager
+async def paired_browser(app, root, secret, listener):
+    studio = REPOSITORY / "StudioClient"
+    root.mkdir()
+    helper = root / "browser.cjs"
+    build = await asyncio.create_subprocess_exec(
+        str(studio / "node_modules/@esbuild/win32-x64/esbuild.exe"),
+        "tests/helpers/browser-host-app.ts",
+        "--bundle",
+        "--platform=node",
+        "--format=cjs",
+        "--external:electron",
+        f"--outfile={helper}",
+        cwd=studio,
+    )
+    assert await build.wait() == 0
+    (root / "endpoint.json").write_text(json.dumps(listener.getsockname()[1]))
+    server = uvicorn.Server(
+        uvicorn.Config(app, lifespan="off", access_log=False, timeout_graceful_shutdown=2)
+    )
+    serving = asyncio.create_task(server.serve(sockets=[listener]))
+    environment = dict(os.environ)
+    environment.pop("ELECTRON_RUN_AS_NODE", None)
+    browser = await asyncio.create_subprocess_exec(
+        str(studio / "node_modules/electron/dist/electron.exe"),
+        str(helper),
+        str(root),
+        str(REPOSITORY / "CoreService/src/builtin/browser_sdk"),
+        secret,
+        env=environment,
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        async with asyncio.timeout(15):
+            while not app.state.browser_host.epoch:
+                assert browser.returncode is None, (root / "app-error.txt").read_text()
+                await asyncio.sleep(0.05)
+        yield
+    finally:
+        (root / "result.json").write_text("[]")
+        try:
+            await asyncio.wait_for(browser.wait(), 12)
+        except TimeoutError:
+            browser.terminate()
+            await browser.wait()
+        finally:
+            server.should_exit = True
+            await serving
+            listener.close()

@@ -1,0 +1,90 @@
+import { useId, useState } from "react";
+import { Localized, useTranslation } from "../../i18n";
+import { number, record, text } from "../../state/records";
+import { Glyph } from "../../ui";
+import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
+import { ReportDownload } from "./DeliveryReceipt";
+
+function Attempts({ goal, task }: { goal: string; task: string }) {
+  const page = useCoordinationPage(
+    "listHyperJointAttempts",
+    { objective_id: goal },
+    { task_id: task },
+  );
+  const t = useTranslation();
+  return (
+    <>
+      <PageMessage page={page} empty="No joint verification attempts." />
+      <ol className="hyper-joint-attempts">
+        {page.rows.map((row) => {
+          const check = record(row.check),
+            source = record(row.source);
+          const snapshot = text(row.snapshot_digest).replace(/^sha256:/, "");
+          const passed = check.status === "passed";
+          return (
+            <li key={text(row.process_id) + ":" + number(check.browser_step)}>
+              <strong data-status={text(check.status)}>
+                {t(passed ? "Passed" : "Failed")}
+              </strong>
+              <span data-no-i18n>{text(check.requirement)}</span>
+              <code data-no-i18n title={text(source.digest)}>
+                {text(source.path)} · v{number(source.publication_version)}
+              </code>
+              <small title={text(row.snapshot_digest)}>
+                {t("Page snapshot")} ·{" "}
+                <code data-no-i18n>{snapshot.slice(0, 12)}</code>
+              </small>
+              <div className="hyper-exchanges">
+                {[record(check.write), record(check.read)].map(
+                  (exchange, index) => (
+                    <code key={index} data-no-i18n>
+                      {text(exchange.method)} {number(exchange.status)}
+                    </code>
+                  ),
+                )}
+              </div>
+              {check.value_confirmed === false &&
+                [check.write, check.read].every((exchange) => {
+                  const status = number(record(exchange).status);
+                  return status >= 200 && status < 300;
+                }) && (
+                  <small>
+                    {t(
+                      "The saved value was not confirmed by the service response.",
+                    )}
+                  </small>
+                )}
+              <ReportDownload
+                artifact={text(row.report_artifact_id)}
+                process={text(row.process_id)}
+              />
+            </li>
+          );
+        })}
+      </ol>
+      <Pager page={page} />
+    </>
+  );
+}
+
+export function JointHistory({ goal, task }: { goal: string; task: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <Localized>
+      <section className="hyper-joint-history">
+        <button
+          className="text-button"
+          type="button"
+          aria-controls={id}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Glyph name={open ? "caret" : "chevron"} size={12} /> Joint
+          verification history
+        </button>
+        <div id={id}>{open && <Attempts goal={goal} task={task} />}</div>
+      </section>
+    </Localized>
+  );
+}

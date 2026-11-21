@@ -114,7 +114,25 @@ class HyperObjectivePage(StrictModel):
     next_cursor: str | None = None
 
 
+class HyperFinalReport(StrictModel):
+    task_id: str
+    process_id: str
+    artifact_id: str
+
+
+class HyperFinalNotice(StrictModel):
+    id: str
+    input_revision: PositiveInt
+    requirements_revision: PositiveInt
+    outcome_count: PositiveInt
+    published_at: datetime
+    joint_reports: list[HyperFinalReport] = Field(default_factory=list, exclude_if=lambda v: not v)
+
+
 class HyperObjectiveDetail(HyperObjectiveSummary):
+    completion: HyperFinalNotice | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     unassigned_required: int = Field(ge=0)
     work_item_count: int = Field(ge=0)
     planning: HyperPlanningReceipt | None = None
@@ -126,6 +144,7 @@ class HyperInputSummary(StrictModel):
     text: str
     input_revision: PositiveInt
     delivery_state: str
+    completions: list[HyperFinalNotice] = Field(default_factory=list, exclude_if=lambda v: not v)
     execution_settings: HyperExecutionPreferences | None
     file_handoffs: list[HyperFileHandoffState] = Field(
         default_factory=list, exclude_if=lambda v: not v

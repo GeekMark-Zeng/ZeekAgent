@@ -1,6 +1,6 @@
 import type { Session } from "electron";
-import { createServer, type Server } from "node:http";
-import { randomBytes } from "node:crypto";
+import { createServer, type IncomingMessage, type Server } from "node:http";
+import { randomBytes, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 
@@ -13,6 +13,38 @@ type Resource = (
   body: Uint8Array;
 }>;
 const previewOrigin = "https://preview.zeek.invalid/";
+const serviceMethods = new Set([
+  "GET",
+  "HEAD",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+]);
+const maxBodyBytes = 1024 * 1024;
+interface MountedApplication {
+  mount: string;
+  exchange(request: {
+    id: string;
+    method: string;
+    path: string;
+    port: number;
+    contentType: string;
+    body: Uint8Array;
+  }): ReturnType<Resource>;
+}
+
+async function requestBody(request: IncomingMessage) {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > maxBodyBytes)
+      throw new Error("The service request is too large.");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, size);
+}
 
 // The page sees its real file/HTTP origin, but bytes still come only from its immutable snapshot.
 export async function snapshotSite(
@@ -21,7 +53,19 @@ export async function snapshotSite(
   scratch: string,
   entry: string,
   resource: Resource,
+  application?: MountedApplication,
 ) {
+  if (
+    application &&
+    (mode !== "http" || !/^(?:\/[A-Za-z0-9_-]+)+$/.test(application.mount))
+  )
+    throw new Error(
+      "A snapshot application requires a named mount on the owned HTTP site.",
+    );
+  const mounted = (url: URL) =>
+    application &&
+    (url.pathname === application.mount ||
+      url.pathname.startsWith(application.mount + "/"));
   let server: Server | undefined;
   let base = previewOrigin;
   const key = randomBytes(32).toString("hex");
@@ -47,10 +91,29 @@ export async function snapshotSite(
             response.writeHead(403).end("Snapshot origin required");
             return;
           }
-          const result = await resource(
-            previewOrigin + url.pathname.slice(1) + url.search,
-            request.method || "GET",
-          );
+          const method = request.method || "GET";
+          const service = mounted(url) ? application : undefined;
+          if (
+            service
+              ? !serviceMethods.has(method)
+              : !["GET", "HEAD"].includes(method)
+          ) {
+            response.writeHead(403).end("Method outside the owned snapshot");
+            return;
+          }
+          const result = service
+            ? await service.exchange({
+                id: randomUUID(),
+                method,
+                path: url.pathname + url.search,
+                port: Number(url.port),
+                contentType: request.headers["content-type"] || "",
+                body: await requestBody(request),
+              })
+            : await resource(
+                previewOrigin + url.pathname.slice(1) + url.search,
+                method,
+              );
           response.writeHead(result.status, result.headers).end(result.body);
         } catch {
           response.writeHead(502).end("Snapshot resource unavailable");
@@ -71,17 +134,29 @@ export async function snapshotSite(
       ses.protocol.handle(scheme, async (request) => {
         if (
           !request.url.startsWith(base) ||
-          !["GET", "HEAD"].includes(request.method)
+          !(mounted(new URL(request.url))
+            ? serviceMethods.has(request.method)
+            : ["GET", "HEAD"].includes(request.method))
         )
           return new Response("Outside the owned snapshot", { status: 403 });
         if (mode === "http") {
           // Only this trusted bridge knows the lease; other local clients cannot read the snapshot.
-          return fetch(request.url, {
+          const options: RequestInit & { duplex?: "half" } = {
             method: request.method,
-            headers: { "x-zeek-snapshot": key },
+            headers: {
+              "x-zeek-snapshot": key,
+              ...(request.headers.has("Content-Type") && {
+                "Content-Type": request.headers.get("Content-Type")!,
+              }),
+            },
             redirect: "error",
             signal: AbortSignal.timeout(10000),
-          });
+          };
+          if (request.body) {
+            options.body = request.body;
+            options.duplex = "half";
+          }
+          return fetch(request.url, options);
         }
         const result = await resource(
           previewOrigin + request.url.slice(base.length),

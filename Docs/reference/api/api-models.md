@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.115; 420 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.116; 428 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -106,13 +106,14 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| file_handoffs | no | `Array<Schemas["HyperFileHandoffState"]>` |  |
 | id | yes | `string` |  |
 | issuer_kind | yes | `"user" \| "coordinator"` |  |
 | text | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
 | delivery_state | yes | `string` |  |
+| completions | no | `Array<Schemas["HyperFinalNotice"]>` |  |
 | execution_settings | yes | `(Schemas["HyperExecutionPreferences"] \| null)` |  |
+| file_handoffs | no | `Array<Schemas["HyperFileHandoffState"]>` |  |
 | created_at | yes | `string` | format: "date-time" |
 | planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` |  |
 
@@ -134,6 +135,7 @@ Additional properties: false. Conditional definitions: none.
 | version | yes | `number` | minimum: 1 |
 | created_at | yes | `string` | format: "date-time" |
 | updated_at | yes | `string` | format: "date-time" |
+| completion | no | `(Schemas["HyperFinalNotice"] \| null)` |  |
 | unassigned_required | yes | `number` | minimum: 0 |
 | work_item_count | yes | `number` | minimum: 0 |
 | planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` |  |
@@ -202,6 +204,109 @@ Additional properties: false. Conditional definitions: none.
 | workspace_id | yes | `(string \| null)` |  |
 | workspace_name | yes | `(string \| null)` |  |
 
+## HyperServiceVersion
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| receipt_id | yes | `string` |  |
+| handoff_id | yes | `string` |  |
+| producer_task_id | yes | `string` |  |
+| publication_id | yes | `string` |  |
+| publication_version | yes | `number` | minimum: 1 |
+| digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| path | yes | `string` |  |
+
+## HyperServiceExchange
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| sequence | yes | `number` | minimum: 1 |
+| method | yes | `"GET" \| "POST" \| "PUT" \| "PATCH"` |  |
+| path_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| request_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| response_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| status | yes | `number` | minimum: 200; maximum: 599 |
+| started_step | yes | `number` | minimum: 0 |
+| settled_step | yes | `number` | minimum: 0 |
+
+## HyperJointCheck
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| value_confirmed | no | `boolean` | default: false |
+| requirement | yes | `string` |  |
+| browser_step | yes | `number` | minimum: 0 |
+| status | yes | `"passed" \| "failed"` |  |
+| write | yes | `Schemas["HyperServiceExchange"]` |  |
+| read | yes | `Schemas["HyperServiceExchange"]` |  |
+
+## HyperBrowserObservation
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| source | yes | `Schemas["HyperServiceVersion"]` |  |
+| service_entry | yes | `string` |  |
+| page_digest | yes | `(string \| null)` |  |
+| mount | yes | `string` |  |
+| checks | yes | `Array<Schemas["HyperJointCheck"]>` |  |
+
+## HyperJointAttempt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| process_id | yes | `string` |  |
+| operation_id | yes | `string` |  |
+| snapshot_id | yes | `string` |  |
+| snapshot_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| report_artifact_id | yes | `string` |  |
+| page_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| source | yes | `Schemas["HyperServiceVersion"]` |  |
+| check | yes | `Schemas["HyperJointCheck"]` |  |
+
+## HyperJointAttemptPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperJointAttempt"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperFinalReport
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| task_id | yes | `string` |  |
+| process_id | yes | `string` |  |
+| artifact_id | yes | `string` |  |
+
+## HyperFinalNotice
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| requirements_revision | yes | `number` | minimum: 1 |
+| outcome_count | yes | `number` | minimum: 1 |
+| published_at | yes | `string` | format: "date-time" |
+| joint_reports | no | `Array<Schemas["HyperFinalReport"]>` |  |
+
 ## HyperRequirement
 
 Additional properties: false. Conditional definitions: none.
@@ -216,7 +321,7 @@ Additional properties: false. Conditional definitions: none.
 | text | yes | `string` |  |
 | owner_task_id | yes | `(string \| null)` |  |
 | participants | yes | `Array<Schemas["HyperRequirementParticipant"]>` |  |
-| state | yes | `"unassigned" \| "awaiting_workspace" \| "awaiting_evidence" \| "joint_evidence_required" \| "local_verified" \| "evidence_stale" \| "review_required"` |  |
+| state | yes | `"unassigned" \| "awaiting_workspace" \| "awaiting_evidence" \| "joint_evidence_required" \| "local_verified" \| "joint_verified" \| "evidence_stale" \| "review_required"` |  |
 | evidence | no | `(Schemas["HyperRequirementEvidence"] \| null)` |  |
 
 ## HyperRequirementPage
@@ -234,6 +339,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| joint | no | `(Schemas["HyperJointAttempt"] \| null)` |  |
 | task_id | yes | `string` |  |
 | run_id | yes | `string` |  |
 | generation | yes | `number` | minimum: 1 |
@@ -2001,6 +2107,7 @@ Additional properties: true. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| joint_browser | no | `(Schemas["HyperBrowserObservation"] \| null)` |  |
 | id | yes | `string` | Opaque resource identifier.; minLength: 1 |
 | version | yes | `number` | minimum: 1 |
 | created_at | yes | `string` | format: "date-time" |

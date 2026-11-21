@@ -617,7 +617,21 @@
 .hyper-requirement-list li { padding: 8px 0; border-block-start: 1px solid var(--line); }
 .hyper-requirement-list li > p { margin: 0 0 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .hyper-requirement-list li > small { color: var(--muted); }
-.hyper-requirement-list small[data-status="local_verified"] { color: var(--green); }
+.hyper-requirement-list small[data-status="local_verified"],
+.hyper-requirement-list small[data-status="joint_verified"],
+.hyper-joint-attempts strong[data-status="passed"] { color: var(--green); }
+.hyper-joint-attempts strong[data-status="failed"] { color: var(--amber); }
+.hyper-joint-attempts { list-style: none; padding: 0; margin: 0; }
+.hyper-joint-attempts li { display: grid; gap: 4px; padding-block: 9px; border-block-start: 1px solid var(--line); }
+.hyper-joint-attempts li > code, .hyper-joint-attempts li > small { color: var(--muted); overflow-wrap: anywhere; }
+.hyper-exchanges { display: flex; flex-wrap: wrap; gap: 10px; }
+.hyper-joint-history button { justify-self: start; }
+.hyper-delivery-receipt { border-inline-start: 2px solid var(--line); margin-block-start: 14px; padding-inline-start: 12px; }
+.hyper-delivery-receipt[data-current="true"] { border-color: var(--green); }
+.hyper-delivery-receipt header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px; }
+.hyper-delivery-receipt[data-current="true"] header > svg { color: var(--green); }
+.hyper-delivery-receipt p, .hyper-delivery-receipt time { font-size: var(--font-size-sm, 12px); color: var(--muted); }
+.hyper-delivery-receipt p { margin: 4px 0; }
 .hyper-requirement-list small[data-status="unassigned"],
 .hyper-requirement-list small[data-status="evidence_stale"],
 .hyper-requirement-list small[data-status="review_required"],

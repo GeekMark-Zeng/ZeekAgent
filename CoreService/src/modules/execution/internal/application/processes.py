@@ -11,10 +11,12 @@ from pydantic import JsonValue
 from sqlalchemy import func, insert, select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_joint import HyperBrowserObservation
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process, ProcessPage, ProcessSettings, ProcessStop
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.modules.capabilities.browser.api.desktop_executor import DesktopBrowserExecutor
 from zeekagent.modules.capabilities.browser.api.desktop_host import DesktopBrowserHost
 from zeekagent.modules.capabilities.processes.api.native_process import NativeExecutor, StreamName
 from zeekagent.modules.capabilities.processes.api.process_protocol import ProcessExecutor
@@ -42,8 +44,6 @@ class ActiveProcess:
     run_id: str
     stop: asyncio.Event
     task: asyncio.Task[Process]
-
-
 
 
 class ProcessService:
@@ -515,6 +515,13 @@ class ProcessService:
                 **extra,
             }
             await self.operations.record_result(lease, "succeeded", receipt)
+            observation = None
+            if (
+                isinstance(executor, DesktopBrowserExecutor)
+                and executor.application
+                and run.execution_limit
+            ):
+                observation = HyperBrowserObservation.model_validate(executor.application.receipt())
             return await self._finish(
                 process.id,
                 run,
@@ -525,6 +532,7 @@ class ProcessService:
                     "termination_reason": result.reason,
                     "stdout_artifact_id": stdout,
                     "stderr_artifact_id": stderr,
+                    **({"joint_browser": observation} if observation else {}),
                 },
             )
         except BaseException:

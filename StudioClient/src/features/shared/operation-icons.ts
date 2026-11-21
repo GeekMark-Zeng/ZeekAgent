@@ -28,6 +28,7 @@ export const operationIconPlans = {
   listHyperTasks: ["coordinationTasks", "list"],
   getHyperTask: ["coordinationTasks", "read"],
   listHyperTaskDependencies: ["coordinationTasks", "plan"],
+  listHyperJointAttempts: ["coordinationTasks", "validate"],
   createWorkspace: ["workspaces", "create"],
   getWorkspace: ["workspaces", "read"],
   getWorkspaceAvailability: ["workspaces", "test"],

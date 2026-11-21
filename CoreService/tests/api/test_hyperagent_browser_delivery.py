@@ -1,0 +1,389 @@
+"""Run both workspace agents, their versioned handoff and the real paired Chromium host."""
+
+import asyncio
+import json
+import os
+import secrets
+import sys
+
+import pytest
+from sqlalchemy import func, select
+
+from tests.api.hyperagent_paired_browser import browser_listener as browser_listener
+from tests.api.hyperagent_paired_browser import paired_browser
+from tests.api.test_hyperagent_dependencies import link
+from tests.api.test_hyperagent_dispatch import allow_dispatch, dispatch_service, register
+from tests.api.test_hyperagent_objectives import ROOT, key
+from tests.integrations.test_models import chat_stream
+from tests.runtime.test_adaptive_verification import submission
+from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_verification_pipeline import schema_name
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import notifications
+
+JOINT = "Save a record through the actual service and reopen it from the page."
+SERVICE = """import json
+records = {}
+def application(environ, start_response):
+    identifier = environ["PATH_INFO"].split("/")[-1]
+    if environ["REQUEST_METHOD"] == "POST":
+        records["7"] = json.load(environ["wsgi.input"])
+        status, data = "201 Created", {"record_id": "7"}
+    elif identifier in records:
+        status, data = "200 OK", records[identifier]
+    else:
+        status, data = "404 Not Found", {}
+    start_response(status, [("Content-Type", "application/json")])
+    return [json.dumps(data).encode()]
+"""
+API_CHECK = """import io, json
+from ledger import application
+def call(method, path, value=None):
+    env = {"PATH_INFO": path, "REQUEST_METHOD": method,
+           "wsgi.input": io.BytesIO(json.dumps(value).encode())}
+    return json.loads(b"".join(application(env, lambda status, headers: None)))
+saved = call("POST", "/records", {"name": "dock"})
+assert call("GET", "/records/" + saved["record_id"])["name"] == "dock"
+"""
+PAGE = """<!doctype html><meta charset="utf-8"><title>Ledger</title>
+<button id="save">Save record</button><button id="reopen">Reopen record</button><p id="result"></p>
+<script src="adapter.js"></script><script>
+const output = document.querySelector('#result');
+document.querySelector('#save').onclick = async () => {
+  const response = await fetch('/api/records', {
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:'Dock ledger 73'})});
+  sessionStorage.record = recordNumber(await response.json());
+  output.textContent = 'Saved';
+};
+document.querySelector('#reopen').onclick = async () => {
+  const response = await fetch('/api/records/' + sessionStorage.record);
+  output.textContent = (await response.json()).name || 'Record unavailable';
+};
+</script>"""
+WRONG = "globalThis.recordNumber = record => record.id;\n"
+FIXED = "globalThis.recordNumber = record => record.record_id ?? record.id;\n"
+WEB_CHECK = """require('./adapter.js');
+require('node:assert/strict').equal(globalThis.recordNumber({id:'7'}), '7');
+"""
+
+
+def scenario(grant, inputs):
+    return {
+        "entry_mode": "http",
+        "entry_path": "index.html",
+        "input_paths": inputs,
+        "service": {"handoff_id": grant, "entry_path": "service.py", "mount": "/api"},
+        "calls": [
+            {"tool": "browser_click", "arguments": {"target": "#save"}},
+            {"tool": "browser_verify_text_visible", "arguments": {"text": "Saved"}},
+            {"tool": "browser_reload", "arguments": {}},
+            {"tool": "browser_click", "arguments": {"target": "#reopen"}},
+            {
+                "tool": "browser_verify_text_visible",
+                "arguments": {"text": "Dock ledger 73"},
+                "requirement": JOINT,
+            },
+            {
+                "tool": "browser_take_screenshot",
+                "arguments": {"type": "png", "filename": "reopened.png"},
+            },
+        ],
+    }
+
+
+def check(program, argv, paths):
+    return tool_stream(
+        [("run_validation", {"program": program, "argv": argv, "input_paths": paths})]
+    )
+
+
+def formal_report(paths, evidence):
+    receipt = submission(paths=paths, scope="localized", process_ids=list(evidence.values()))
+    receipt["report"]["acceptance_items"] = [
+        {
+            "requirement": text,
+            "evidence": "Observed through the declared native entry point.",
+            "status": "passed",
+            "dependency_paths": paths,
+            "process_ids": [process],
+        }
+        for text, process in evidence.items()
+    ]
+    return receipt
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or os.environ.get("STUDIO_LIVE_RUNTIME") != "1",
+    reason="Requires the installed Electron host and native Windows validation",
+)
+async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combination(
+    tmp_path, browser_listener
+):
+    source, web = tmp_path / "producer" / "api", tmp_path / "recipient" / "web"
+    local_api = f'Run the local service check in "{source}".'
+    local_web = f'Run the local page check in "{web}".'
+    proposals = [
+        {"outcome": "Publish the WSGI ledger", "workspace_reference": str(source)},
+        {"outcome": "Integrate the ledger page", "workspace_reference": str(web)},
+    ]
+    claims = [
+        dict(input_revision=1, quote=text, owner_index=owner, participant_indices=participants)
+        for text, owner, participants in [
+            (local_api, 0, [0]),
+            (local_web, 1, [1]),
+            (JOINT, 1, [0, 1]),
+        ]
+    ]
+    api_paths = ["ledger.py", "api_check.py"]
+    web_paths = ["adapter.js", "index.html", "page-check.cjs", "service.py"]
+    stage = [0, 0]
+    results = {}
+    fixture_errors = []
+    first_attempt, continue_repair = asyncio.Event(), asyncio.Event()
+    grant = ""
+
+    async def reply(body):
+        nonlocal grant
+        if schema_name(body) == "VerificationReport":
+            in_web = "repaired" in results
+            if not any(m["role"] == "tool" for m in body["messages"]):
+                return tool_stream(
+                    [("read_file", {"path": "adapter.js" if in_web else "ledger.py"})]
+                )
+            proof = (
+                {
+                    local_web: results["local_after"]["process_id"],
+                    JOINT: results["repaired"]["process_id"],
+                }
+                if in_web
+                else {local_api: results["api"]["process_id"]}
+            )
+            return json_stream(formal_report(web_paths if in_web else api_paths, proof)["report"])
+        side = int("Integrate the ledger page" in json.dumps(body["messages"]))
+        stage[side] += 1
+        step = stage[side]
+        tools = [m["content"] for m in body["messages"] if m["role"] == "tool"]
+        value = tools[-1] if tools else "{}"
+        if isinstance(value, list):
+            value = next(block["text"] for block in value if block.get("type") == "text")
+        last = json.JSONDecoder().raw_decode(value)[0] if value.startswith("{") else {}
+        if not side:
+            if step == 1:
+                return tool_stream([("write_file", {"path": "ledger.py", "content": SERVICE})])
+            if step == 2:
+                return check("python", ["api_check.py"], api_paths)
+            if step == 3:
+                results["api"] = last
+                return tool_stream(
+                    [
+                        (
+                            "submit_verification",
+                            formal_report(api_paths, {local_api: last["process_id"]}),
+                        )
+                    ]
+                )
+            return chat_stream()
+        if step == 1:
+            return tool_stream([("list_handoffs", {})])
+        if step == 2:
+            grant = last["items"][0]["id"]
+            return tool_stream([("read_handoff", {"handoff_id": grant})])
+        if step == 3:
+            results["adopted"] = last
+            return tool_stream([("write_file", {"path": "service.py", "content": last["text"]})])
+        if step == 4:
+            return check("node", ["page-check.cjs"], web_paths)
+        if step == 5:
+            results["local_before"] = last
+            return tool_stream([("run_browser", scenario(grant, web_paths))])
+        if step == 6:
+            results["broken"] = last
+            first_attempt.set()
+            await continue_repair.wait()
+            return tool_stream([("read_file", {"path": "adapter.js"})])
+        if step == 7:
+            return tool_stream(
+                [
+                    (
+                        "write_file",
+                        {"path": "adapter.js", "content": FIXED, "expected_digest": last["digest"]},
+                    )
+                ]
+            )
+        if step == 8:
+            return check("node", ["page-check.cjs"], web_paths)
+        if step == 9:
+            results["local_after"] = last
+            return tool_stream([("run_browser", scenario(grant, web_paths))])
+        if step == 10:
+            results["repaired"] = last
+            return tool_stream(
+                [
+                    (
+                        "submit_verification",
+                        formal_report(
+                            web_paths,
+                            {
+                                local_web: results["local_after"]["process_id"],
+                                JOINT: last["process_id"],
+                            },
+                        ),
+                    )
+                ]
+            )
+        return chat_stream()
+
+    async def checked_reply(body):
+        try:
+            return await reply(body)
+        except Exception as error:
+            fixture_errors.append((stage.copy(), type(error).__name__, str(error)))
+            raise
+
+    secret = secrets.token_hex(32)
+    async with (
+        dispatch_service(
+            tmp_path,
+            proposals,
+            dependencies=[link(0, 1, "Versioned ledger service")],
+            source_assignments=claims,
+            main_reply=checked_reply,
+            browser_host_secret=secret,
+            port=browser_listener.getsockname()[1],
+        ) as (app, client, *_),
+        paired_browser(app, tmp_path / "paired", secret, browser_listener),
+    ):
+        first = await register(client, source, "API")
+        second = await register(client, web, "Web")
+        (source / "api_check.py").write_text(API_CHECK, encoding="utf-8")
+        for path, content in [
+            ("index.html", PAGE),
+            ("adapter.js", WRONG),
+            ("page-check.cjs", WEB_CHECK),
+        ]:
+            (web / path).write_text(content, encoding="utf-8")
+        epoch = await allow_dispatch(client)
+        created = await client.post(
+            ROOT + "/objectives",
+            headers=key("integration"),
+            json={
+                "database_epoch": epoch,
+                "text": "\n".join([local_api, local_web, JOINT]),
+                "execution_settings": {"permission_level": "workspace_full"},
+                "file_handoffs": [
+                    {
+                        "producer_workspace_id": first["id"],
+                        "recipient_workspace_id": second["id"],
+                        "path": "ledger.py",
+                        "required_result": "Versioned ledger service",
+                    }
+                ],
+            },
+        )
+        assert created.status_code == 202, created.text
+        goal = created.json()["objective_id"]
+        notice_count = (
+            select(func.count())
+            .select_from(notifications)
+            .where(
+                notifications.c.objective_id == goal,
+                notifications.c.purpose == "final",
+            )
+        )
+        try:
+            await asyncio.wait_for(first_attempt.wait(), 45)
+            partial = (await client.get(f"{ROOT}/objectives/{goal}")).json()
+            assert partial["closure"] == "open" and not partial.get("completion")
+            async with app.state.connections.engine.connect() as connection:
+                assert await connection.scalar(notice_count) == 0
+        finally:
+            continue_repair.set()
+        async with asyncio.timeout(80):
+            while True:
+                changed = app.state.connections.business.events_committed
+                rows = (await client.get(ROOT + "/tasks", params={"objective_id": goal})).json()[
+                    "items"
+                ]
+                assert not fixture_errors, fixture_errors
+                assert not any(
+                    row["activity"] in {"execution_failed", "review_required"} for row in rows
+                ), (rows, stage, results)
+                for row in rows:
+                    if row["activity"] == "execution_finished":
+                        detail = (await client.get(ROOT + "/tasks/" + row["id"])).json()
+                        assert (
+                            detail["execution"]["delivery"]["verification_status"] == "completed"
+                        ), detail["execution"]
+                if len(rows) == 2 and all(row["activity"] == "execution_finished" for row in rows):
+                    break
+                await changed.wait()
+        assert results["api"]["exit_code"] == results["local_before"]["exit_code"] == 0
+        assert results["broken"].get("exit_code") == 1, results["broken"]
+        assert results["broken"]["failed_call_index"] == 4
+        assert results["repaired"].get("exit_code") == results["local_after"]["exit_code"] == 0, (
+            results["repaired"]
+        )
+        assert (
+            results["broken"]["validation_snapshot_digest"]
+            != results["repaired"]["validation_snapshot_digest"]
+        )
+        assert results["adopted"]["text"] == SERVICE and results["adopted"]["receipt_id"]
+        checklist = (await client.get(f"{ROOT}/objectives/{goal}/requirements")).json()["items"]
+        assert [item["state"] for item in checklist] == [
+            "local_verified",
+            "local_verified",
+            "joint_verified",
+        ]
+        joint = checklist[2]["evidence"]["joint"]
+        assert joint["process_id"] == results["repaired"]["process_id"]
+        assert joint["source"]["receipt_id"] == results["adopted"]["receipt_id"]
+        history_url = ROOT + "/tasks/" + checklist[2]["owner_task_id"] + "/joint-attempts"
+        page = (await client.get(history_url, params={"limit": 1, "objective_id": goal})).json()
+        assert page["items"] == [joint] and page["next_cursor"]
+        older = await client.get(history_url, params={"cursor": page["next_cursor"]})
+        assert older.status_code == 200, older.text
+        earlier = older.json()["items"]
+        assert len(earlier) == 1 and earlier[0]["process_id"] == results["broken"]["process_id"]
+        assert [
+            (a["check"]["write"]["status"], a["check"]["read"]["status"])
+            for a in [earlier[0], joint]
+        ] == [
+            (201, 404),
+            (201, 200),
+        ]
+        assert (
+            earlier[0]["source"] == joint["source"]
+            and earlier[0]["snapshot_digest"] != joint["snapshot_digest"]
+        )
+        assert joint["check"]["value_confirmed"] and not earlier[0]["check"]["value_confirmed"]
+        detail_url = ROOT + "/objectives/" + goal
+        detail = (await client.get(detail_url)).json()
+        assert detail["closure"] == "completed" and detail["completion"]["outcome_count"] == 3
+        assert (await client.get(detail_url)).json()["completion"]["id"] == detail["completion"][
+            "id"
+        ]
+        messages = (await client.get(detail_url + "/inputs")).json()["items"]
+        assert messages[0]["completions"] == [detail["completion"]]
+        assert detail["completion"]["joint_reports"] == [
+            {
+                "task_id": checklist[2]["owner_task_id"],
+                "process_id": joint["process_id"],
+                "artifact_id": joint["report_artifact_id"],
+            }
+        ]
+        rule = messages[0]["file_handoffs"][0]
+        revoked = await client.post(
+            detail_url + "/file-handoffs/" + rule["id"] + "/withdraw",
+            headers={**key("withdraw-service"), "If-Match": f'"{rule["version"]}"'},
+            json={"database_epoch": epoch},
+        )
+        assert revoked.status_code == 200, revoked.text
+        stale = (await client.get(detail_url)).json()
+        assert stale["closure"] == "open" and not stale.get("completion")
+        history = (await client.get(detail_url + "/inputs")).json()["items"]
+        assert history[0]["completions"] == [detail["completion"]]
+        after = (await client.get(detail_url + "/requirements")).json()["items"]
+        assert after[0]["state"] == "local_verified" and after[2]["state"] == "evidence_stale"
+        async with app.state.connections.engine.connect() as connection:
+            assert await connection.scalar(notice_count) == 1

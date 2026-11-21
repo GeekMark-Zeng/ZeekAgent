@@ -62,7 +62,10 @@ from zeekagent.modules.storage.internal.persistence import (
     working_copy_tables as working_copy_tables,
 )
 from zeekagent.modules.storage.internal.persistence.cleanup_indexes import CLEANUP_INDEXES
-from zeekagent.modules.storage.internal.persistence.hyperagent.tables import COORDINATION_TABLES
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    COORDINATION_TABLES,
+    assignment_history,
+)
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
 SCHEMA_REVISION = "current-16"
@@ -174,6 +177,7 @@ async def initialize_schema(engine: AsyncEngine) -> None:
                 conversation_tables.live_workspace_name_index,
                 conversation_tables.live_workspace_path_index,
                 run_tables.queued_session_runs_index,
+                assignment_history,
             ):
                 await connection.execute(CreateIndex(index, if_not_exists=True))
             return

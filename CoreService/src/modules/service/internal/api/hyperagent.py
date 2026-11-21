@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from zeekagent.domain.hyper_handoffs import HyperFileHandoffState
+from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_objectives import (
     HyperEpochRequest,
     HyperInputPage,
@@ -88,6 +89,21 @@ async def task_dependencies(
     cursor: Cursor = None,
 ) -> HyperPrerequisitePage:
     return await coordinator.tasks.prerequisites(task_id, objective_id, limit, cursor)
+
+
+@router.get(
+    "/tasks/{task_id}/joint-attempts",
+    operation_id="listHyperJointAttempts",
+    summary="Read observed joint verification attempts",
+)
+async def joint_attempts(
+    task_id: str,
+    coordinator: Coordinator,
+    objective_id: str | None = None,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+) -> HyperJointAttemptPage:
+    return await coordinator.tasks.joint_attempts(task_id, objective_id, limit, cursor)
 
 
 @router.get("", operation_id="getHyperAgent", summary="Read the local coordination state")

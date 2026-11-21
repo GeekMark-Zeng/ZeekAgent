@@ -1,0 +1,66 @@
+import { downloadFile } from "../../bridge/channel-client";
+import { useTranslation } from "../../i18n";
+import { useClient } from "../../state/client-context";
+import { number, records, text, type RecordValue } from "../../state/records";
+import { Glyph } from "../../ui";
+
+export function ReportDownload({
+  artifact,
+  process,
+}: {
+  artifact: string;
+  process: string;
+}) {
+  const t = useTranslation();
+  const { notice } = useClient();
+  const label = t("Download verification report");
+  return (
+    <button
+      type="button"
+      className="text-button"
+      aria-label={label}
+      onClick={() =>
+        void downloadFile(artifact, `verification-${process}.json`).catch(
+          (error) => notice(String(error.message || error)),
+        )
+      }
+    >
+      <Glyph name="download" size={13} /> {label}
+    </button>
+  );
+}
+
+export function DeliveryReceipt({
+  receipt,
+  current,
+}: {
+  receipt: RecordValue;
+  current: boolean;
+}) {
+  const t = useTranslation();
+  const published = text(receipt.published_at);
+  return (
+    <section className="hyper-delivery-receipt" data-current={current}>
+      <header>
+        <Glyph name={current ? "check" : "history"} size={15} />
+        <strong>
+          {t(current ? "Objective delivered" : "Previously delivered")}
+        </strong>
+        <time dateTime={published}>{new Date(published).toLocaleString()}</time>
+      </header>
+      <p>
+        {t("{count} verified outcomes").replace(
+          "{count}",
+          String(number(receipt.outcome_count)),
+        )}
+      </p>
+      {records(receipt.joint_reports).map((report) => (
+        <ReportDownload
+          key={text(report.artifact_id)}
+          artifact={text(report.artifact_id)}
+          process={text(report.process_id)}
+        />
+      ))}
+    </section>
+  );
+}

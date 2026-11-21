@@ -13,6 +13,7 @@ import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
 import { createSocket } from "node:dgram";
 import { build } from "esbuild";
+import { PNG } from "pngjs";
 import { it, expect } from "vitest";
 
 it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
@@ -43,6 +44,7 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       await writeFile(
         join(root, "snapshot/index.html"),
         `<button id="start">Start</button><canvas></canvas>
+<div style="position:fixed;top:0;right:0;width:20px;height:20px;background:#196c91"></div>
 <button id="corner" style="position:fixed;right:0;bottom:0" onclick="this.textContent='Corner clicked'">Corner</button>
 <button id="export" onclick="exportData()">Export</button>
 <input id="restore" type="file" onchange="importLedger(this)">
@@ -142,7 +144,10 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
               },
             ],
           },
-          { ...entry, calls: [check("() => localStorage.saved===undefined")] },
+          { ...entry, calls: [
+            check("() => localStorage.saved===undefined"),
+            { tool: "browser_take_screenshot", arguments: { type: "png", filename: "background.png" } },
+          ] },
           {
             ...entry,
             calls: [
@@ -367,6 +372,12 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
         );
       const png = await readFile(join(root, image.filename));
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([390, 844]);
+      const background = reports[1].steps.flatMap((step: { artifacts: { filename: string }[] }) => step.artifacts)
+        .find((file: { filename: string }) => file.filename.endsWith("background.png"));
+      const capture = PNG.sync.read(await readFile(join(root, background.filename)));
+      expect([capture.width, capture.height]).toEqual([1280, 720]);
+      const marker = 4 * (capture.width * 5 + capture.width - 5);
+      expect([...capture.data.subarray(marker, marker + 4)]).toEqual([25, 108, 145, 255]);
       expect(
         reports
           .slice(0, 3)

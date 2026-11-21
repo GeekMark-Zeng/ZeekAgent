@@ -13,7 +13,7 @@ import { WorkspaceTargets } from "../src/features/hyperagent/WorkspaceTargets";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
-const bridge = vi.hoisted(() => ({ request: vi.fn() }));
+const bridge = vi.hoisted(() => ({ request: vi.fn(), downloadFile: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 afterEach(() => {
   cleanup();
@@ -39,6 +39,68 @@ function setup() {
   return { context, view };
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
+
+it("keeps a previous delivery with its original input and downloads that revision's report", async () => {
+  const goal = { id: "history", title: "Ledger history", input_revision: 2, intent: "active" };
+  const completed = (revision: number) => ({
+    id: "notice-" + revision, input_revision: revision, requirements_revision: revision,
+    outcome_count: 3, published_at: "2026-11-21T00:00:00Z",
+    joint_reports: [{ task_id: "web", process_id: "process-" + revision, artifact_id: "report-" + revision }],
+  });
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "delivery" });
+    if (op === "listHyperObjectives") return reply({ items: [goal] });
+    if (op === "getHyperObjective") return reply({ ...goal, closure: "completed", completion: completed(2) });
+    if (op === "listHyperObjectiveInputs") return reply({ items: [2, 1].map((revision) => ({
+      id: "input-" + revision, text: "Ledger request " + revision, input_revision: revision,
+      delivery_state: "proposed", completions: [completed(revision)],
+    })) });
+    return reply({ items: [] });
+  });
+  bridge.downloadFile.mockResolvedValue(undefined);
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
+  fireEvent.click(await screen.findByText(goal.title));
+  const previous = (await screen.findByText("Previously delivered")).closest("article")!;
+  expect(previous.textContent).toContain("Ledger request 1");
+  expect((await screen.findByText("Ledger request 2")).closest("article")?.textContent).toContain("Objective delivered");
+  fireEvent.click(previous.querySelector("button[aria-label='Download verification report']")!);
+  expect(bridge.downloadFile).toHaveBeenCalledWith("report-1", "verification-process-1.json");
+});
+
+it("shows both joint attempts and the HTTP result for each tested page version", async () => {
+  const goal = { id: "paired", title: "Save through the service", input_revision: 1, intent: "active" };
+  const outcome = "Reopen the record from the page.";
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "joint-history" });
+    if (op === "listHyperObjectives") return reply({ items: [goal] });
+    if (op === "getHyperObjective") return reply(goal);
+    if (op === "listHyperRequirements") return reply({ items: [{
+      id: "source:0:31", state: "joint_verified", text: outcome, owner_task_id: "web",
+      participants: [{ task_id: "web", workspace_name: "Ledger Web" }],
+    }] });
+    if (op === "getHyperTask") return reply({ id: "web", dependency_count: 1 });
+    if (op === "listHyperJointAttempts") return reply({ items: ["passed", "failed"].map((status, index) => ({
+      process_id: "p" + index, report_artifact_id: "report" + index,
+      snapshot_digest: "sha256:" + (index ? "b" : "a").repeat(64),
+      source: { path: "ledger.py", publication_version: 1 },
+      check: { status, requirement: outcome, write: { method: "POST", status: 201 },
+        read: { method: "GET", status: index ? 404 : 200 } },
+    })) });
+    return reply({ items: [] });
+  });
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
+  fireEvent.click(await screen.findByText(goal.title));
+  fireEvent.click(await screen.findByRole("button", { name: "Delivery checklist" }));
+  expect(await screen.findByText("Joint verification passed")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Ledger Web/ }));
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperJointAttempts")).toBe(false);
+  fireEvent.click(await screen.findByRole("button", { name: "Joint verification history" }));
+  expect(await screen.findByText("GET 404")).toBeTruthy();
+  expect(screen.getByText("GET 200")).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "Download verification report" })).toHaveLength(2);
+});
 
 it("opens the original delivery checklist and distinguishes an unassigned result from missing joint evidence", async () => {
   const goal = { id: "ledger", title: "Review the ledger", input_revision: 1, intent: "active", unassigned_required: 1 };

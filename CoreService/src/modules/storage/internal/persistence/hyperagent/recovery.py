@@ -19,6 +19,7 @@ async def fence_objectives(connection: AsyncConnection, now: str) -> list[str]:
         update(objectives)
         .values(
             review_required=True,
+            closure="open",
             control_epoch=objectives.c.control_epoch + 1,
             version=objectives.c.version + 1,
             updated_at=now,

@@ -73,3 +73,31 @@ it("maps only the owned file namespace and never reads arbitrary host files", as
     await site.close();
   }
 });
+
+it("delivers an HTTP write only to the scenario's mounted application", async () => {
+  const { ses, handlers } = sessionFixture();
+  const requests: string[] = [];
+  const site = await snapshotSite(ses, "http", "C:/owned/scratch", "index.html",
+    async () => ({ status: 200, body: new TextEncoder().encode("page") }), {
+      mount: "/api",
+      async exchange(request) {
+        requests.push([request.method, request.path, request.contentType, new TextDecoder().decode(request.body)].join(" "));
+        return { status: 201, headers: { "Content-Type": "application/json" },
+          body: new TextEncoder().encode('{"record_id":"7"}') };
+      },
+    },
+  );
+  const send = (path: string) => handlers.get("http")!(new Request(new URL(path, site.entryUrl), {
+    method: "POST", body: "{}", headers: { "Content-Type": "application/json" },
+  }));
+  try {
+    const saved = await send("/api/records?draft=1");
+    expect(saved.status).toBe(201);
+    expect(await saved.json()).toEqual({ record_id: "7" });
+    expect((await send("/api-other/records")).status).toBe(403);
+    expect((await fetch(new URL("/api/records", site.entryUrl), { method: "POST" })).status).toBe(403);
+    expect(requests).toEqual(["POST /api/records?draft=1 application/json {}"]);
+  } finally {
+    await site.close();
+  }
+});

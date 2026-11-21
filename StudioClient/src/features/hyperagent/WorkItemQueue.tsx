@@ -8,6 +8,7 @@ import { MenuSelect } from "../shared/MenuSelect";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { QueryError } from "./ObjectiveConversation";
 import { WorkspaceExecution } from "./WorkspaceExecution";
+import { JointHistory } from "./JointHistory";
 
 const labels: Record<string, string> = {
   ready: "Ready for dispatch",
@@ -147,11 +148,11 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
           </button>
         ) : null}
         {number(info.row.dependency_count ?? row.dependency_count) > 0 && (
-          <Dependencies
+          <><Dependencies
             key={String(info.row.input_revision)}
             id={id}
             goal={goal}
-          />
+          /><JointHistory goal={goal} task={id} /></>
         )}
       </div>
     </Localized>

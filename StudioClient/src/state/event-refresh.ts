@@ -12,9 +12,10 @@ const operations: Record<string, OperationId[]> = {
     "listHyperTasks",
     "getHyperTask",
     "listHyperTaskDependencies",
+    "listHyperJointAttempts",
   ],
   "hyper.input.changed": ["getHyperObjective", "listHyperObjectiveInputs"],
-  "hyper.task.changed": ["listHyperTasks", "getHyperTask", "listHyperRequirements"],
+  "hyper.task.changed": ["listHyperTasks", "getHyperTask", "listHyperRequirements", "listHyperJointAttempts"],
   "run.created": [
     "getRun",
     "getSession",
@@ -131,7 +132,7 @@ export class EventRefresh {
         ) {
           const objective_id = event.payload.objective_id;
           const task_id =
-            operation === "getHyperTask" &&
+            (operation === "getHyperTask" || operation === "listHyperJointAttempts") &&
             typeof event.payload.task_id === "string"
               ? event.payload.task_id
               : undefined;

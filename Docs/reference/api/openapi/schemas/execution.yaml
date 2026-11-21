@@ -407,6 +407,10 @@ Grant:
 Process:
   type: object
   properties:
+    joint_browser:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperBrowserObservation'
+      - type: 'null'
     id:
       type: string
       description: Opaque resource identifier.

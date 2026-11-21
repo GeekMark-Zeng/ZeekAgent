@@ -11,6 +11,7 @@ export function useCoordinationPage(
     | "listHyperAgents"
     | "listHyperTasks"
     | "listHyperRequirements"
+    | "listHyperJointAttempts"
     | "listHyperTaskDependencies",
   filters: Record<string, string>,
   path?: Record<string, string>,

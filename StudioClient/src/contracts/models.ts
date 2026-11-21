@@ -15,6 +15,14 @@ export interface Schemas {
   HyperModelPatch: import("./models/HyperModelPatch").HyperModelPatch;
   HyperSourceAssignment: import("./models/HyperSourceAssignment").HyperSourceAssignment;
   HyperRequirementParticipant: import("./models/HyperRequirementParticipant").HyperRequirementParticipant;
+  HyperServiceVersion: import("./models/HyperServiceVersion").HyperServiceVersion;
+  HyperServiceExchange: import("./models/HyperServiceExchange").HyperServiceExchange;
+  HyperJointCheck: import("./models/HyperJointCheck").HyperJointCheck;
+  HyperBrowserObservation: import("./models/HyperBrowserObservation").HyperBrowserObservation;
+  HyperJointAttempt: import("./models/HyperJointAttempt").HyperJointAttempt;
+  HyperJointAttemptPage: import("./models/HyperJointAttemptPage").HyperJointAttemptPage;
+  HyperFinalReport: import("./models/HyperFinalReport").HyperFinalReport;
+  HyperFinalNotice: import("./models/HyperFinalNotice").HyperFinalNotice;
   HyperRequirement: import("./models/HyperRequirement").HyperRequirement;
   HyperRequirementPage: import("./models/HyperRequirementPage").HyperRequirementPage;
   HyperRequirementEvidence: import("./models/HyperRequirementEvidence").HyperRequirementEvidence;
