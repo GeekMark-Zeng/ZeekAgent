@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.118; 429 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.119; 431 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -671,6 +671,30 @@ Additional properties: true. Conditional definitions: none.
 | type | yes | `"hyper.task.changed"` |  |
 | payload | yes | `Schemas["HyperTaskEventPayload"]` |  |
 
+## HyperTaskControlRequest
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| objective_id | no | `(string \| null)` |  |
+| session_id | no | `(string \| null)` |  |
+| run_id | no | `(string \| null)` |  |
+
+## HyperTaskControlReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| task_id | yes | `string` |  |
+| management_state | yes | `"managed" \| "detached" \| "source_retired"` |  |
+| intent | yes | `"active" \| "paused" \| "stopped"` |  |
+| control_epoch | yes | `number` | minimum: 1 |
+| version | yes | `number` | minimum: 1 |
+
 ## HyperTaskDetail
 
 Additional properties: false. Conditional definitions: none.
@@ -683,7 +707,7 @@ Additional properties: false. Conditional definitions: none.
 | workspace_name | yes | `string` |  |
 | outcome | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
-| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable"` |  |
+| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable"` |  |
 | ready_since | yes | `(string \| null)` |  |
 | dependency_count | yes | `number` | minimum: 0 |
 | version | yes | `number` | minimum: 1 |
@@ -695,8 +719,13 @@ Additional properties: false. Conditional definitions: none.
 | closure | yes | `string` |  |
 | run_id | no | `(string \| null)` |  |
 | dispatch_reason | no | `(string \| null)` |  |
-| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
+| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 | execution | no | `(Schemas["HyperTaskExecution"] \| null)` | default: null |
+| intent | yes | `"active" \| "paused" \| "stopped"` |  |
+| objective_intent | yes | `"active" \| "paused" \| "stopped"` |  |
+| management_state | yes | `"managed" \| "detached" \| "source_retired"` |  |
+| control_epoch | yes | `number` | minimum: 1 |
+| run_permission | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
 
 ## HyperTaskPage
 
@@ -719,11 +748,11 @@ Additional properties: false. Conditional definitions: none.
 | workspace_name | yes | `string` |  |
 | outcome | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
-| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable"` |  |
+| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable"` |  |
 | ready_since | yes | `(string \| null)` |  |
 | dependency_count | yes | `number` | minimum: 0 |
 | version | yes | `number` | minimum: 1 |
-| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
+| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 
 ## HyperWorkspaceSummary
 
@@ -1412,6 +1441,7 @@ Additional properties: true. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| execution_limit_ref | no | `(string \| null)` |  |
 | execution_limit | no | `(Schemas["RunExecutionLimit"] \| null)` |  |
 | awaiting_children | no | `boolean` | The coordinator waits for background child progress; this run remains active.; default: false |
 | id | yes | `string` | Opaque resource identifier.; minLength: 1 |

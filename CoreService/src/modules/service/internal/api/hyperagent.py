@@ -27,6 +27,8 @@ from zeekagent.domain.hyper_targets import (
 from zeekagent.domain.hyper_tasks import (
     HyperPrerequisitePage,
     HyperTaskActivity,
+    HyperTaskControlReceipt,
+    HyperTaskControlRequest,
     HyperTaskDetail,
     HyperTaskPage,
     HyperTaskState,
@@ -71,9 +73,83 @@ async def list_tasks(
     "/tasks/{task_id}", operation_id="getHyperTask", summary="Read one coordination work item"
 )
 async def get_task(
-    task_id: str, coordinator: Coordinator, objective_id: str | None = None
+    task_id: str, coordinator: Coordinator, response: Response, objective_id: str | None = None
 ) -> HyperTaskDetail:
-    return await coordinator.tasks.get(task_id, objective_id)
+    detail = await coordinator.tasks.get(task_id, objective_id)
+    response.headers["ETag"] = f'"{detail.version}"'
+    return detail
+
+
+@router.post(
+    "/tasks/{task_id}/pause",
+    operation_id="pauseHyperTask",
+    summary="Pause new coordination for one work item",
+    status_code=202,
+    response_model=HyperTaskControlReceipt,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def pause_task(
+    task_id: str,
+    body: HyperTaskControlRequest,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(await coordinator.tasks.control(task_id, "pause", body, key, version))
+
+
+@router.post(
+    "/tasks/{task_id}/resume",
+    operation_id="resumeHyperTask",
+    summary="Resume coordination for one work item",
+    status_code=202,
+    response_model=HyperTaskControlReceipt,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def resume_task(
+    task_id: str,
+    body: HyperTaskControlRequest,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(await coordinator.tasks.control(task_id, "resume", body, key, version))
+
+
+@router.post(
+    "/tasks/{task_id}/stop",
+    operation_id="stopHyperTask",
+    summary="Stop one managed work item",
+    status_code=202,
+    response_model=HyperTaskControlReceipt,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def stop_task(
+    task_id: str,
+    body: HyperTaskControlRequest,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(await coordinator.tasks.control(task_id, "stop", body, key, version))
+
+
+@router.post(
+    "/tasks/{task_id}/detach",
+    operation_id="detachHyperTask",
+    summary="Release a work item from coordination",
+    status_code=202,
+    response_model=HyperTaskControlReceipt,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def detach_task(
+    task_id: str,
+    body: HyperTaskControlRequest,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(await coordinator.tasks.control(task_id, "detach", body, key, version))
 
 
 @router.get(

@@ -1,15 +1,46 @@
 """Public work-item and prerequisite views; queue readiness is separate from execution."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from zeekagent.domain.developments import DevelopmentStatus
 from zeekagent.domain.hyper_handoffs import HyperHandoffReference
-from zeekagent.domain.hyper_objectives import HyperExecutionPreferences
+from zeekagent.domain.hyper_objectives import (
+    HyperEpochRequest,
+    HyperExecutionPreferences,
+    HyperIntent,
+)
 from zeekagent.domain.models import PositiveInt, StrictModel
+from zeekagent.domain.resources import NonemptyString
 from zeekagent.domain.runs import RunStatus
+from zeekagent.modules.contracts.api.permissions import PermissionLevel
+
+TaskControl = Literal["pause", "resume", "stop", "detach"]
+TaskManagement = Literal["managed", "detached", "source_retired"]
+
+
+class HyperTaskControlRequest(HyperEpochRequest):
+    objective_id: NonemptyString | None = None
+    session_id: NonemptyString | None = None
+    run_id: NonemptyString | None = None
+
+    @model_validator(mode="after")
+    def complete_run_scope(self) -> Self:
+        if (self.session_id is None) != (self.run_id is None):
+            raise ValueError("A workspace control must identify both its session and its Run.")
+        return self
+
+
+class HyperTaskControlReceipt(StrictModel):
+    objective_id: str
+    task_id: str
+    management_state: TaskManagement
+    intent: HyperIntent
+    control_epoch: PositiveInt
+    version: PositiveInt
+
 
 HyperTaskState = Literal[
     "registered",
@@ -21,6 +52,7 @@ HyperTaskState = Literal[
     "awaiting_plan",
     "paused",
     "stopped",
+    "detached",
     "review_required",
     "workspace_unavailable",
 ]
@@ -91,6 +123,13 @@ class HyperTaskSummary(StrictModel):
 
 
 class HyperTaskDetail(HyperTaskSummary):
+    intent: HyperIntent
+    objective_intent: HyperIntent
+    management_state: TaskManagement
+    control_epoch: PositiveInt
+    run_permission: PermissionLevel | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     source_input_id: str
     requirement_id: str
     requested_settings: HyperExecutionPreferences

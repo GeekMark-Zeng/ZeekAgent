@@ -17,9 +17,11 @@ from zeekagent.domain.hyper_targets import HyperTargetAnswer, HyperTargetLookup,
 from zeekagent.domain.hyper_tasks import (
     HyperPrerequisitePage,
     HyperTaskActivity,
+    HyperTaskControlRequest,
     HyperTaskDetail,
     HyperTaskPage,
     HyperTaskState,
+    TaskControl,
 )
 from zeekagent.domain.hyperagent import HyperAgentPage, HyperWorkspacePage
 from zeekagent.domain.mutations import MutationResult
@@ -41,6 +43,14 @@ class CoordinatorSettingsPort(Protocol):
 
 
 class WorkItemQueuePort(Protocol):
+    async def control(
+        self,
+        task_id: str,
+        action: TaskControl,
+        body: HyperTaskControlRequest,
+        key: str,
+        version: int,
+    ) -> MutationResult: ...
     async def page(
         self,
         objective_id: str | None,

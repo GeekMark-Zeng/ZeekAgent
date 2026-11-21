@@ -14,12 +14,16 @@ from zeekagent.domain.hyper_tasks import (
     HyperPrerequisite,
     HyperPrerequisitePage,
     HyperTaskActivity,
+    HyperTaskControlRequest,
     HyperTaskDetail,
     HyperTaskPage,
     HyperTaskState,
     HyperTaskSummary,
+    TaskControl,
 )
+from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.domain.tool_permissions import narrower_permission
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_activity import (
@@ -46,7 +50,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     transitions,
     work_items,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.task_continuations import CONTINUE
 from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import node_at
+from zeekagent.modules.storage.internal.persistence.run_access import read_run_access
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
@@ -83,6 +89,7 @@ def task_state(check_files: bool = False) -> ColumnElement[str]:
             else_=dispatch,
         )
     return case(
+        (work_items.c.management_state == "detached", "detached"),
         ((objectives.c.intent == "stopped") | (work_items.c.intent == "stopped"), "stopped"),
         (objectives.c.review_required.is_(True), "review_required"),
         ((objectives.c.intent == "paused") | (work_items.c.intent == "paused"), "paused"),
@@ -167,7 +174,7 @@ def task_rows(*, details: bool = False, check_files: bool = False) -> Select[tup
                 transitions.c.input_revision == work_items.c.input_revision,
                 ((transitions.c.action == "dispatch") & (transitions.c.status == "blocked"))
                 | (
-                    (transitions.c.action == "revalidate_delivery")
+                    transitions.c.action.in_(("revalidate_delivery", CONTINUE))
                     & (transitions.c.status == "held")
                 ),
             )
@@ -176,6 +183,10 @@ def task_rows(*, details: bool = False, check_files: bool = False) -> Select[tup
             .scalar_subquery()
         )
         statement = statement.add_columns(
+            work_items.c.intent,
+            objectives.c.intent.label("objective_intent"),
+            work_items.c.management_state,
+            work_items.c.control_epoch,
             runs.c.id.label("run_id"),
             func.coalesce(
                 failure,
@@ -194,6 +205,20 @@ def task_rows(*, details: bool = False, check_files: bool = False) -> Select[tup
 class WorkItemQueue:
     def __init__(self, database: Database) -> None:
         self.database = database
+
+    async def control(
+        self,
+        task_id: str,
+        action: TaskControl,
+        body: HyperTaskControlRequest,
+        key: str,
+        version: int,
+    ) -> MutationResult:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.task_controls import (
+            control_task,
+        )
+
+        return await control_task(self.database, task_id, action, body, key, version)
 
     async def page(
         self,
@@ -255,7 +280,18 @@ class WorkItemQueue:
             if row is None:
                 raise missing()
             detail = HyperTaskDetail.model_validate(row)
-            if detail.run_id is not None:
+            if detail.run_id is not None and detail.session_id is not None:
+                try:
+                    session_permission, ceiling = await read_run_access(
+                        connection, detail.session_id, detail.run_id
+                    )
+                    if ceiling:
+                        detail.run_permission = narrower_permission(
+                            session_permission, ceiling.permission_level
+                        )
+                except ServiceError as error:
+                    if error.code != ErrorCode.PERMISSION_DENIED:
+                        raise
                 detail.execution = await execution_report(connection, detail)
             return detail
 

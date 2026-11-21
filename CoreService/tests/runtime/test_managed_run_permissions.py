@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
@@ -17,6 +17,7 @@ from zeekagent.modules.agent.internal.application.run_retries import RunRetrySer
 from zeekagent.modules.execution.api.model_selection import ModelResolver
 from zeekagent.modules.execution.api.resources import ResourceService
 from zeekagent.modules.execution.api.session_permissions import current_permissions
+from zeekagent.modules.storage.api.run_tables import config_snapshots
 from zeekagent.modules.storage.api.run_tables import runs as run_table
 
 
@@ -105,7 +106,7 @@ async def test_new_execution_inherits_the_current_limit_and_can_still_read(
     assert (await ResourceService(runs.database).get_session(session)).permission_level == "full"
 
 
-@pytest.mark.parametrize("damage", ["missing", "other_grant", "widened"])
+@pytest.mark.parametrize("damage", ["missing", "both_missing", "other_grant", "widened"])
 async def test_a_missing_or_mismatched_run_ceiling_cannot_fall_back_to_the_session(
     execution, tmp_path, damage
 ):
@@ -113,13 +114,28 @@ async def test_a_missing_or_mismatched_run_ceiling_cannot_fall_back_to_the_sessi
     session = await workspace_session(execution, tmp_path / "project")
     run = await admit(execution, session, "workspace_readonly")
     value = run.model_dump(mode="json")
-    if damage == "missing":
+    if damage in {"missing", "both_missing"}:
         del value["execution_limit"]
     elif damage == "other_grant":
         value["execution_limit"]["mandate_id"] = "other"
     else:
         value["execution_limit"]["permission_level"] = "full"
     async with runs.database.transaction() as tx:
+        if damage == "both_missing":
+            configuration = (
+                await tx.connection.execute(
+                    select(config_snapshots.c.id, config_snapshots.c.snapshot_json)
+                    .join(run_table, run_table.c.config_snapshot_id == config_snapshots.c.id)
+                    .where(run_table.c.id == run.id)
+                )
+            ).one()
+            snapshot = dict(configuration.snapshot_json)
+            del snapshot["execution_limit"]
+            await tx.connection.execute(
+                update(config_snapshots)
+                .where(config_snapshots.c.id == configuration.id)
+                .values(snapshot_json=snapshot)
+            )
         await tx.connection.execute(
             update(run_table).where(run_table.c.id == run.id).values(snapshot_json=value)
         )

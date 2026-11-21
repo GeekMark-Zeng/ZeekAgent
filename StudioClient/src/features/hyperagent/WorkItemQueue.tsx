@@ -9,6 +9,7 @@ import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { QueryError } from "./ObjectiveConversation";
 import { WorkspaceExecution } from "./WorkspaceExecution";
 import { JointHistory } from "./JointHistory";
+import { TaskControls } from "./TaskControls";
 
 const labels: Record<string, string> = {
   ready: "Ready for dispatch",
@@ -20,6 +21,7 @@ const labels: Record<string, string> = {
   registered: "Work item registered",
   paused: "Paused",
   stopped: "Stopped",
+  detached: "Detached from HyperAgent",
   review_required: "Recovery review required",
   workspace_unavailable: "Workspace unavailable",
   session_unavailable: "Session unavailable",
@@ -46,6 +48,10 @@ const dispatchReasons: Record<string, string> = {
     "The original instruction no longer matches its recorded revision.",
   dispatch_preparation_failed:
     "The workspace could not be prepared for this task.",
+  continuation_files_changed: "Workspace files changed after the checkpoint. Review the changes before continuing.",
+  control_changed: "The work item changed while the checkpoint was being checked.",
+  checkpoint_unavailable: "This execution has no confirmed checkpoint available for continuation.",
+  run_limit_unverified: "The original permission record needs review.",
 };
 
 function Dependencies({ id, goal }: { id: string; goal: string }) {
@@ -111,6 +117,7 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
   return (
     <Localized>
       <div className="hyper-task-detail">
+        {!!info.row.management_state && <TaskControls key={id} task={info.row} />}
         <div>
           <span>Source revision</span>
           <b>{number(info.row.input_revision)}</b>

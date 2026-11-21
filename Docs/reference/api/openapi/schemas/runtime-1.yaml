@@ -710,6 +710,12 @@ RunExecutionLimit:
 Run:
   type: object
   properties:
+    execution_limit_ref:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: 'null'
+      title: Execution Limit Ref
     execution_limit:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/RunExecutionLimit

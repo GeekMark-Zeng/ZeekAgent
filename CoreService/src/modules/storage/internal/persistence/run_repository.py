@@ -162,15 +162,9 @@ async def run_event(
             source_id=activity_subject,
         )
         if event_type == "run.finished" and run.status == "succeeded":
-            from zeekagent.modules.storage.internal.persistence.hyperagent import (
-                completion,
-                handoff_publication,
-                source_evidence,
-            )
+            from zeekagent.modules.storage.internal.persistence.hyperagent import workspace_delivery
 
-            await handoff_publication.publish_outputs(transaction, run)
-            await source_evidence.publish_evidence(transaction, run)
-            await completion.publish_completion(transaction, run.execution_limit.work_item_id)
+            await workspace_delivery.publish_workspace_delivery(transaction, run)
 
 
 def accepted(run: Run) -> MutationResult:

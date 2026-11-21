@@ -1,11 +1,13 @@
 """Transfer a current work item to its next native execution without changing its mandate."""
 
 from sqlalchemy import insert, select, true, update
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.runs import Run
-from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     stale_execution_input,
@@ -17,10 +19,94 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     objectives,
     plan_edges,
     plan_outcomes,
+    transitions,
     work_items,
 )
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
-from zeekagent.modules.storage.internal.persistence.transactions import Transaction
+from zeekagent.modules.storage.internal.persistence.transactions import Transaction, database_epoch
+
+
+async def control_boundary(connection: AsyncConnection, run: Run) -> str | None:
+    limit = run.execution_limit
+    if limit is None or limit.allowed_model_routes is None:
+        return None
+    a, w, g = assignments.c, work_items.c, objectives.c
+    row = (
+        await connection.execute(
+            select(
+                w.control_epoch,
+                w.management_state,
+                w.input_revision,
+                w.settings_revision,
+                g.control_epoch.label("parent_epoch"),
+                g.input_revision.label("parent_revision"),
+                g.review_required,
+                a.id,
+                a.status,
+            )
+            .select_from(
+                work_items.join(objectives, g.id == w.objective_id).outerjoin(
+                    assignments, (a.work_item_id == w.id) & (a.run_id == run.id)
+                )
+            )
+            .where(w.id == limit.work_item_id, w.session_id == run.session_id)
+        )
+    ).one_or_none()
+    if row is None:
+        raise changed_control()
+    # Private continuations keep their recorded ceiling independently of later objective edits.
+    identity = (
+        [row.control_epoch, row.management_state]
+        if row.management_state == "detached"
+        else list(row)
+    )
+    return content_digest([await database_epoch(connection), run.id, limit.id, *identity])
+
+
+def changed_control() -> ServiceError:
+    return ServiceError(
+        ErrorCode.DEPENDENCY_CONFLICT,
+        "The management decision changed. Review the current task.",
+        409,
+        details={"reason": "managed_control_changed"},
+    )
+
+
+async def require_control_boundary(
+    connection: AsyncConnection, run: Run, expected: str | None
+) -> None:
+    if await control_boundary(connection, run) != expected:
+        raise changed_control()
+
+
+async def retain_detached_run(
+    tx: Transaction,
+    run_id: str,
+    item: str,
+    goal: str,
+    version: int,
+    revision: int,
+    epoch: str,
+    now: str,
+) -> None:
+    await tx.connection.execute(
+        sqlite_insert(transitions)
+        .values(
+            id=new_id("hcontrol"),
+            objective_id=goal,
+            scope_kind="work_item",
+            scope_id=item,
+            cause_ref=run_id,
+            expected_version=version,
+            input_revision=revision,
+            database_epoch=epoch,
+            action="detached_execution",
+            status="accepted",
+            created_at=now,
+            updated_at=now,
+        )
+        .on_conflict_do_nothing()
+    )
 
 
 async def replace_assignment(
@@ -75,7 +161,43 @@ async def replace_assignment(
             )
         )
     ).one_or_none()
-    if not row:
+    if row is None and not fresh_inputs:
+        # A user's private retry inherits the recorded ceiling. It may only descend from an
+        # execution actually released by the user, never an older, more permissive assignment.
+        epoch = await database_epoch(tx.connection)
+        detached = (
+            await tx.connection.execute(
+                select(w.objective_id, w.version, w.input_revision)
+                .join(transitions, transitions.c.scope_id == w.id)
+                .join(runs, runs.c.id == transitions.c.cause_ref)
+                .where(
+                    w.id == limit.work_item_id,
+                    w.management_state == "detached",
+                    w.session_id == run.session_id,
+                    w.development_id == run.development_id,
+                    runs.c.id == previous,
+                    runs.c.session_id == run.session_id,
+                    transitions.c.scope_kind == "work_item",
+                    transitions.c.objective_id == w.objective_id,
+                    transitions.c.action == "detached_execution",
+                    transitions.c.status == "accepted",
+                    transitions.c.database_epoch == epoch,
+                )
+            )
+        ).one_or_none()
+        if detached:
+            await retain_detached_run(
+                tx,
+                run.id,
+                limit.work_item_id,
+                detached.objective_id,
+                detached.version,
+                detached.input_revision,
+                epoch,
+                utc_now().isoformat(),
+            )
+            return
+    if row is None:
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
             "The current work item or its required delivery changed before the new execution.",

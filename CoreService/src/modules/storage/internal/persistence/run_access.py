@@ -27,6 +27,12 @@ RUN_ACCESS = (
         sessions.c.permission_level,
         config_snapshots.c.snapshot_json["execution_limit"].label("issued"),
         runs.c.snapshot_json["execution_limit"].label("current"),
+        runs.c.snapshot_json["execution_limit_ref"].as_string().label("limit_ref"),
+        select(assignments.c.id)
+        .where(assignments.c.run_id == runs.c.id)
+        .correlate(runs)
+        .exists()
+        .label("assigned"),
     )
     .select_from(
         runs.join(sessions, sessions.c.id == runs.c.session_id)
@@ -95,6 +101,8 @@ async def read_run_access(
             ErrorCode.RESOURCE_NOT_FOUND, "The Run or its workspace is unavailable.", 404
         )
     if row.issued is None and row.current is None:
+        if row.limit_ref is not None or row.assigned:
+            raise unverified()
         return row.permission_level, None
     try:
         issued = RunExecutionLimit.model_validate(row.issued)
@@ -102,7 +110,8 @@ async def read_run_access(
     except ValidationError as error:
         raise unverified() from error
     if (
-        (current.id, current.work_item_id, current.mandate_id)
+        (row.limit_ref is not None and row.limit_ref != current.id)
+        or (current.id, current.work_item_id, current.mandate_id)
         != (issued.id, issued.work_item_id, issued.mandate_id)
         or current.mandate_revision < issued.mandate_revision
         or narrower_permission(issued.permission_level, current.permission_level)

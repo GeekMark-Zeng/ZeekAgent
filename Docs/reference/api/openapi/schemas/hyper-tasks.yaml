@@ -124,6 +124,7 @@ HyperTaskDetail:
       - awaiting_plan
       - paused
       - stopped
+      - detached
       - review_required
       - workspace_unavailable
       title: State
@@ -181,6 +182,7 @@ HyperTaskDetail:
       - awaiting_plan
       - paused
       - stopped
+      - detached
       - review_required
       - workspace_unavailable
       - queued
@@ -201,6 +203,40 @@ HyperTaskDetail:
       - $ref: ../openapi.yaml#/components/schemas/HyperTaskExecution
       - type: 'null'
       default: null
+    intent:
+      type: string
+      enum:
+      - active
+      - paused
+      - stopped
+      title: Intent
+    objective_intent:
+      type: string
+      enum:
+      - active
+      - paused
+      - stopped
+      title: Objective Intent
+    management_state:
+      type: string
+      enum:
+      - managed
+      - detached
+      - source_retired
+      title: Management State
+    control_epoch:
+      type: integer
+      minimum: 1.0
+      title: Control Epoch
+    run_permission:
+      anyOf:
+      - type: string
+        enum:
+        - workspace_readonly
+        - workspace_full
+        - full
+      - type: 'null'
+      title: Run Permission
   additionalProperties: false
   type: object
   required:
@@ -221,6 +257,10 @@ HyperTaskDetail:
   - development_id
   - closure
   - activity
+  - intent
+  - objective_intent
+  - management_state
+  - control_epoch
   title: HyperTaskDetail
 HyperTaskPage:
   properties:
@@ -272,6 +312,7 @@ HyperTaskSummary:
       - awaiting_plan
       - paused
       - stopped
+      - detached
       - review_required
       - workspace_unavailable
       title: State
@@ -300,6 +341,7 @@ HyperTaskSummary:
       - awaiting_plan
       - paused
       - stopped
+      - detached
       - review_required
       - workspace_unavailable
       - queued
@@ -587,3 +629,73 @@ HyperTaskEvent:
   - type
   - payload
   additionalProperties: true
+HyperTaskControlRequest:
+  properties:
+    database_epoch:
+      type: string
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+    objective_id:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: 'null'
+      title: Objective Id
+    session_id:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: 'null'
+      title: Session Id
+    run_id:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: 'null'
+      title: Run Id
+  additionalProperties: false
+  type: object
+  required:
+  - database_epoch
+  title: HyperTaskControlRequest
+HyperTaskControlReceipt:
+  properties:
+    objective_id:
+      type: string
+      title: Objective Id
+    task_id:
+      type: string
+      title: Task Id
+    management_state:
+      type: string
+      enum:
+      - managed
+      - detached
+      - source_retired
+      title: Management State
+    intent:
+      type: string
+      enum:
+      - active
+      - paused
+      - stopped
+      title: Intent
+    control_epoch:
+      type: integer
+      minimum: 1.0
+      title: Control Epoch
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+  additionalProperties: false
+  type: object
+  required:
+  - objective_id
+  - task_id
+  - management_state
+  - intent
+  - control_epoch
+  - version
+  title: HyperTaskControlReceipt

@@ -14,6 +14,7 @@ import { useSessionTitleJob } from "../../state/use-session-title-job";
 import { record, text, number, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
+import { WorkspaceCoordination } from "../hyperagent/TaskControls";
 import { Localized, useTranslation } from "../../i18n";
 import { Composer } from "./Composer";
 import { ConversationTranscript } from "./ConversationTranscript";
@@ -426,6 +427,9 @@ function SessionConversation({
               <Localized>
                 {" "}
                 <section className="chat-pane" aria-label="Session">
+                  {(!!record(run.execution_limit).work_item_id || !!run.execution_limit_ref) && (
+                    <WorkspaceCoordination key={text(run.id)} run={run} />
+                  )}
                   <ConversationViewport
                     messages={history}
                     source={source?.kind === "checkpoint" ? undefined : source}

@@ -1,7 +1,13 @@
 """Storage capabilities exposed for native local coordination."""
 
 from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_revisions import (
+    control_boundary as control_boundary,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_revisions import (
     replace_assignment as replace_assignment,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_revisions import (
+    require_control_boundary as require_control_boundary,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import (
     WorkspaceDirectory as WorkspaceDirectory,
@@ -41,6 +47,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.session_retiremen
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.targets import (
     TargetJournal as TargetJournal,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.task_continuations import (
+    TaskCheckpointJournal as TaskCheckpointJournal,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import (
     WorkItemQueue as WorkItemQueue,

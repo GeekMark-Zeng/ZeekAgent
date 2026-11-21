@@ -44,11 +44,42 @@ _unsettled_owners = union_all(
 # Inside a task-list CASE, a correlated EXISTS rescans all historical effects for every row.
 unsettled_work = runs.c.id.in_(_unsettled_owners)
 occupies_seat = or_(runs.c.status.in_(("queued", "running", "cancelling")), unsettled_work)
+_initial_reservation = (
+    select(assignments.c.id)
+    .select_from(
+        assignments.join(work_items, work_items.c.id == assignments.c.work_item_id).join(
+            objectives, objectives.c.id == work_items.c.objective_id
+        )
+    )
+    .where(
+        assignments.c.run_id == runs.c.id,
+        assignments.c.generation == runs.c.generation,
+        assignments.c.status == "active",
+        work_items.c.intent == "active",
+        objectives.c.intent == "active",
+        assignments.c.control_epoch == objectives.c.control_epoch,
+        ~select(transitions.c.id)
+        .where(
+            transitions.c.scope_kind == "run",
+            transitions.c.scope_id == runs.c.id,
+            transitions.c.action == "release_dispatch_slot",
+        )
+        .correlate(runs)
+        .exists(),
+    )
+    .correlate(runs)
+    .exists()
+)
 # Initial dispatch already reserved a place. A user retry enters the native queue without
 # a reservation and competes for a place when claimed. Both still block final delivery.
 _holds_place = or_(
     runs.c.status.in_(("running", "cancelling")),
-    and_(runs.c.status == "queued", runs.c.snapshot_json["retry_of_run_id"].as_string().is_(None)),
+    and_(
+        runs.c.status == "queued",
+        runs.c.snapshot_json["retry_of_run_id"].as_string().is_(None),
+        runs.c.snapshot_json["origin_run_id"].as_string().is_(None),
+        _initial_reservation,
+    ),
     unsettled_work,
 )
 has_assignment = (
@@ -120,6 +151,10 @@ _current = (
         objectives.c.review_required.is_(False),
         work_items.c.intent != "stopped",
         work_items.c.management_state == "managed",
+        or_(
+            runs.c.status != "queued",
+            and_(work_items.c.intent == "active", objectives.c.intent == "active"),
+        ),
         ~unmet_prerequisite(plan_outcomes, plan_edges, work_items),
         ~stale_execution_input(),
     )

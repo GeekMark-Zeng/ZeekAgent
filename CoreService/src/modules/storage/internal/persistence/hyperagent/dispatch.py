@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from sqlalchemy import and_, func, insert, or_, select, update
+from sqlalchemy import and_, func, insert, null, or_, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -40,6 +40,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     target_resolutions,
     transitions,
     work_items,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.task_continuations import (
+    NEXT_CHECKPOINT,
 )
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.transactions import (
@@ -230,6 +233,13 @@ class DispatchJournal:
         async with self.database.engine.connect() as connection:
             return await candidate(connection, shared_limit=shared_limit)
 
+    async def settle_resumed_delivery(self) -> bool:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.workspace_delivery import (
+            settle_resumed_delivery,
+        )
+
+        return await settle_resumed_delivery(self.database)
+
     async def scheduling_enabled(self) -> bool:
         if not self.database.may_have_managed_work:
             return False
@@ -237,8 +247,15 @@ class DispatchJournal:
             config, _ = await selection(connection)
             return config.dispatch_enabled
 
-    async def has_stopped_runs(self, connection: AsyncConnection) -> bool:
-        return bool(await connection.scalar(select(_stopped.with_only_columns(runs.c.id).exists())))
+    async def pending_controls(self, *, check_checkpoint: bool) -> tuple[bool, str | None]:
+        stopped = _stopped.with_only_columns(runs.c.id).exists()
+        async with self.database.engine.connect() as connection:
+            any_stopped, ticket = (
+                await connection.execute(
+                    select(stopped, NEXT_CHECKPOINT if check_checkpoint else null())
+                )
+            ).one()
+        return bool(any_stopped), ticket
 
     async def stopped_runs(self, connection: AsyncConnection) -> list[RowMapping]:
         return list((await connection.execute(_stopped)).mappings())

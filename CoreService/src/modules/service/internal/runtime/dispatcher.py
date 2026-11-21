@@ -139,7 +139,7 @@ class RunDispatcher:
                                 "Run worker requires reconciliation.", extra={"run_id": run_id}
                             )
                 if self.managed is not None:
-                    await self.managed.cancel_stopped()
+                    await self.managed.process_controls()
                 await self._cancel_without_worker()
                 while not self.stopping and len(self.workers) < self.max_workers:
                     if not await self._launch_next():

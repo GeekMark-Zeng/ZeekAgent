@@ -586,7 +586,10 @@ def create_app(
                     driver,
                     max_workers=shared_limit,
                     managed=WorkspaceDispatch(
-                        app.state.session_starts, app.state.settings_service, shared_limit
+                        app.state.session_starts,
+                        app.state.settings_service,
+                        shared_limit,
+                        run_continuations,
                     ),
                 )
                 await dispatcher.start()

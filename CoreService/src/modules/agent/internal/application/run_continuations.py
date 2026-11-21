@@ -1,5 +1,6 @@
 """Admit and claim exact retained checkpoints without replaying an entire turn."""
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -21,6 +22,7 @@ from zeekagent.modules.storage.api.continuation_tables import run_continuations
 from zeekagent.modules.storage.api.execution_repository import get_invocation
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.restore_guard import pending_restored_runs, release_restored_run
+from zeekagent.modules.storage.api.run_access import read_run_access
 from zeekagent.modules.storage.api.run_queue import NEXT_CONTINUATIONS, ClaimClass
 from zeekagent.modules.storage.api.run_repository import (
     accepted,
@@ -62,6 +64,7 @@ class RunContinuationService:
         key: str,
         *,
         explicit: bool = True,
+        guard: Callable[[Transaction], Awaitable[None]] | None = None,
     ) -> MutationResult:
         if request.expected_version != version:
             raise ServiceError(
@@ -105,6 +108,8 @@ class RunContinuationService:
             terminal_boundary = await inspect_terminal_files(self.runs, current)
 
         async def resume(transaction: Transaction) -> MutationResult:
+            if guard is not None:
+                await guard(transaction)
             return await self.admit(
                 transaction, identifier, request, version, saved, explicit, terminal_boundary
             )
@@ -139,6 +144,8 @@ class RunContinuationService:
         row = await run_row(transaction.connection, identifier)
         run = run_record(row)
         check_identity(run, version=version, generation=request.expected_generation)
+        if run.execution_limit or run.execution_limit_ref:
+            await read_run_access(transaction.connection, run.session_id, identifier)
         if not explicit and identifier in await pending_restored_runs(transaction.connection):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,

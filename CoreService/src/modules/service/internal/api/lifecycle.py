@@ -68,8 +68,12 @@ class LifecycleGateMiddleware:
         if database is None:
             await self.app(scope, receive, send)
         else:
-            control = scope.get("method") in {"GET", "HEAD"} or path.endswith(
-                ("/cancel", "/stop", "/pause", "/inputs", "/decisions")
+            control = (
+                scope.get("method") in {"GET", "HEAD"}
+                or path.endswith(("/cancel", "/stop", "/pause", "/inputs", "/decisions"))
+                or (
+                    path.startswith("/api/v1/hyperagent/") and path.endswith(("/detach", "/resume"))
+                )
             )
             async with database.maintenance.use(control=control):
                 await self.app(scope, receive, send)

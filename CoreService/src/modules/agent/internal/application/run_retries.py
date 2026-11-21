@@ -6,9 +6,10 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import TERMINAL_STATUSES, TurnCreate, TurnRetry
 from zeekagent.domain.workflow_resources import WorkflowRunCreate
 from zeekagent.modules.agent.api.runs import GRAPH_VERSION, RunAdmission, RunService
-from zeekagent.modules.agent.internal.application.replays import replay_guard
 from zeekagent.modules.agent.internal.application.workflow_runs import WorkflowRunService
 from zeekagent.modules.agent.internal.runtime.workflow_kernel import COMPILER_VERSION
+from zeekagent.modules.storage.api.hyperagent import control_boundary, require_control_boundary
+from zeekagent.modules.storage.api.replay_eligibility import replay_guard
 from zeekagent.modules.storage.api.run_repository import run_record, run_row
 from zeekagent.modules.storage.api.transactions import MutationResult, Transaction
 
@@ -32,6 +33,11 @@ class RunRetryService:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "Only terminal runs can be retried.", 409
             )
+        boundary = None
+        if source.execution_limit:
+            async with self.runs.database.engine.connect() as connection:
+                await connection.exec_driver_sql("BEGIN")
+                boundary = await control_boundary(connection, source)
         turn = await self.runs.history.get_turn(turn_id)
         old = await self.runs.configuration(source.id)
         parameters: dict[str, JsonValue] = {
@@ -61,7 +67,8 @@ class RunRetryService:
 
         async def guard(transaction: Transaction) -> None:
             current = run_record(await run_row(transaction.connection, source.id))
-            await replay_guard(transaction, current)
+            await require_control_boundary(transaction.connection, current, boundary)
+            await replay_guard(transaction.connection, current)
 
         admission = RunAdmission(
             path=path,

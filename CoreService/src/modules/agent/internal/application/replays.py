@@ -1,7 +1,6 @@
 """Admit explicit historical branches as new runs while retaining the original thread."""
 
 from datetime import timedelta
-from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.dialects.sqlite import insert
@@ -10,7 +9,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.replays import PreparedReplayRequest, ResumePreview
 from zeekagent.domain.resources import UserInput
 from zeekagent.domain.run_resume import RunResume
-from zeekagent.domain.runs import TERMINAL_STATUSES, Run
+from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.agent.internal.application.checkpoints import (
@@ -23,7 +22,13 @@ from zeekagent.modules.execution.api.working_copies import WorkingCopyService
 from zeekagent.modules.storage.api import conversation_tables as history
 from zeekagent.modules.storage.api import run_tables as tables
 from zeekagent.modules.storage.api.checkpoint_retention import require_checkpoint
+from zeekagent.modules.storage.api.hyperagent import (
+    control_boundary,
+    replace_assignment,
+    require_control_boundary,
+)
 from zeekagent.modules.storage.api.operation_tables import operations, retention_pins
+from zeekagent.modules.storage.api.replay_eligibility import replay_guard
 from zeekagent.modules.storage.api.replay_tables import replay_previews
 from zeekagent.modules.storage.api.run_repository import (
     accepted,
@@ -33,49 +38,6 @@ from zeekagent.modules.storage.api.run_repository import (
     run_row,
 )
 from zeekagent.modules.storage.api.transactions import MutationResult, Transaction
-
-
-async def replay_guard(transaction: Transaction, run: Run) -> dict[str, Any]:
-    connection = transaction.connection
-    session = (
-        (
-            await connection.execute(
-                select(history.sessions).where(history.sessions.c.id == run.session_id)
-            )
-        )
-        .mappings()
-        .one()
-    )
-    if session["archived_at"] is not None:
-        raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The session is archived.", 409)
-    if run.status not in TERMINAL_STATUSES or session["active_run_id"] is not None:
-        raise ServiceError(
-            ErrorCode.SESSION_BUSY, "Finish or cancel active work before historical replay.", 409
-        )
-    queued = await connection.scalar(
-        select(tables.runs.c.id)
-        .where(tables.runs.c.session_id == run.session_id, tables.runs.c.status == "queued")
-        .limit(1)
-    )
-    if queued is not None:
-        raise ServiceError(ErrorCode.SESSION_BUSY, "The session has queued work.", 409)
-    unresolved = await connection.scalar(
-        select(operations.c.id)
-        .join(tables.runs, tables.runs.c.id == operations.c.run_id)
-        .where(
-            tables.runs.c.session_id == run.session_id,
-            operations.c.status.in_(["running", "unknown"]),
-        )
-        .limit(1)
-    )
-    if unresolved is not None:
-        raise ServiceError(
-            ErrorCode.OPERATION_RESULT_UNKNOWN,
-            "Reconcile pending session effects before replay.",
-            409,
-            details={"operation_id": unresolved},
-        )
-    return dict(session)
 
 
 class ReplayService:
@@ -97,18 +59,20 @@ class ReplayService:
         check_identity(
             run, version=request.expected_version, generation=request.expected_generation
         )
-        saved = await self.checkpoints.owned(run, request.checkpoint_ref)
-        async with self.database.transaction() as transaction:
-            session = await replay_guard(transaction, run)
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            boundary = await control_boundary(connection, run)
+            session = await replay_guard(connection, run)
             prior = list(
                 (
-                    await transaction.connection.scalars(
+                    await connection.scalars(
                         select(operations.c.snapshot_json)
                         .where(operations.c.run_id == run.id)
                         .order_by(operations.c.id)
                     )
                 ).all()
             )
+        saved = await self.checkpoints.owned(run, request.checkpoint_ref)
         configuration = await self.runs.configuration(run.id)
         payload = await freeze_replay_input(
             self.database, self.copies.artifacts, run, configuration, saved
@@ -121,6 +85,8 @@ class ReplayService:
         payload.update(
             {"files": files, "baseline": baseline, "session_version": session["version"]}
         )
+        if boundary is not None:
+            payload["management_boundary"] = boundary
         public = ResumePreview(
             id=identifier,
             preview_id=identifier,
@@ -156,7 +122,8 @@ class ReplayService:
             await require_checkpoint(transaction.connection, public.checkpoint_ref)
             current = run_record(await run_row(transaction.connection, run.id))
             check_identity(current, version=run.version, generation=run.generation)
-            current_session = await replay_guard(transaction, current)
+            await require_control_boundary(transaction.connection, current, boundary)
+            current_session = await replay_guard(transaction.connection, current)
             if current_session["version"] != session["version"]:
                 raise ServiceError(
                     ErrorCode.VERSION_CONFLICT, "The session changed during preview.", 412
@@ -274,7 +241,10 @@ class ReplayService:
         async def admit(transaction: Transaction) -> MutationResult:
             current = run_record(await run_row(transaction.connection, source.id))
             check_identity(current, version=version, generation=request.expected_generation)
-            session = await replay_guard(transaction, current)
+            await require_control_boundary(
+                transaction.connection, current, payload.get("management_boundary")
+            )
+            session = await replay_guard(transaction.connection, current)
             if (
                 session["version"] != payload["session_version"]
                 or session["working_copy_id"] != preview.working_copy_id
@@ -326,6 +296,7 @@ class ReplayService:
             run = Run(
                 id=run_id,
                 execution_limit=execution_limit,
+                execution_limit_ref=execution_limit.id if execution_limit else None,
                 created_at=now,
                 updated_at=now,
                 turn_id=turn.id,
@@ -384,6 +355,8 @@ class ReplayService:
                     reason="Accepted replay input survives preview expiry",
                 )
             )
+            if execution_limit is not None:
+                await replace_assignment(transaction, source.id, run)
             await run_event(transaction, run, "run.created", {"status": "queued", "version": 1})
             return accepted(run)
 

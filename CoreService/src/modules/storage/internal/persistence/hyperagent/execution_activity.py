@@ -13,6 +13,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     transitions,
     work_items,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.task_continuations import CONTINUE
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 
@@ -41,7 +42,24 @@ def with_execution(source: FromClause) -> FromClause:
     binding = case(
         (
             work_items.c.session_id.is_not(None),
-            func.coalesce(active, case((objectives.c.review_required.is_(True), held))),
+            func.coalesce(
+                active,
+                case(
+                    (
+                        work_items.c.management_state == "detached",
+                        select(assignments.c.id)
+                        .where(
+                            assignments.c.work_item_id == work_items.c.id,
+                            assignments.c.status == "detached",
+                        )
+                        .order_by(assignments.c.created_at.desc(), assignments.c.id.desc())
+                        .limit(1)
+                        .correlate(work_items)
+                        .scalar_subquery(),
+                    ),
+                    (objectives.c.review_required.is_(True), held),
+                ),
+            ),
         )
     )
     return (
@@ -125,6 +143,7 @@ def activity(dispatch_state: ColumnElement[str]) -> ColumnElement[str]:
         .scalar_subquery()
     )
     return case(
+        (work_items.c.management_state == "detached", "detached"),
         (workspaces.c.deleted_at.is_not(None), "workspace_unavailable"),
         (
             and_(work_items.c.session_id.is_not(None), sessions.c.id.is_(None)),
@@ -143,6 +162,34 @@ def activity(dispatch_state: ColumnElement[str]) -> ColumnElement[str]:
         (status == "recovery_required", "review_required"),
         (and_(stop, or_(status.not_in(TERMINAL_STATUSES), unsettled_work, leased)), "stopping"),
         (stop, "stopped"),
+        (
+            and_(
+                status.in_(("failed", "cancelled", "paused")),
+                select(transitions.c.id)
+                .where(
+                    transitions.c.scope_kind == "work_item",
+                    transitions.c.scope_id == work_items.c.id,
+                    transitions.c.action == CONTINUE,
+                    transitions.c.status == "pending",
+                )
+                .exists(),
+            ),
+            "verifying_checkpoint",
+        ),
+        (
+            and_(
+                status.in_(("failed", "cancelled", "paused")),
+                select(transitions.c.id)
+                .where(
+                    transitions.c.scope_kind == "work_item",
+                    transitions.c.scope_id == work_items.c.id,
+                    transitions.c.action == CONTINUE,
+                    transitions.c.status == "held",
+                )
+                .exists(),
+            ),
+            "review_required",
+        ),
         (status == "cancelling", "stopping"),
         (and_(status.in_(TERMINAL_STATUSES), unsettled_work), "review_required"),
         (status == "succeeded", "execution_finished"),

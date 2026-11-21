@@ -3,11 +3,13 @@
 import asyncio
 import logging
 from contextlib import AsyncExitStack
+from functools import partial
 
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import ContentBlock, Session
 from zeekagent.domain.runs import RunConfiguration, TurnCreate
 from zeekagent.domain.session_starts import SessionFromMessage
+from zeekagent.modules.agent.api.run_continuations import RunContinuationService
 from zeekagent.modules.agent.api.runs import GRAPH_VERSION, RunAdmission
 from zeekagent.modules.contracts.api.run_model_routes import require_routes
 from zeekagent.modules.hyperagent.api.instructions import delegate_instruction
@@ -17,6 +19,7 @@ from zeekagent.modules.storage.api.hyperagent import (
     DispatchJournal,
     DispatchReservation,
     SourceRevalidation,
+    TaskCheckpointJournal,
     hold_revalidation,
     managed_claim_gate,
 )
@@ -41,40 +44,77 @@ def require_configuration_routes(configuration: RunConfiguration, routes: dict[s
 
 class WorkspaceDispatch:
     def __init__(
-        self, starts: SessionStartService, settings: SettingsService, capacity: int
+        self,
+        starts: SessionStartService,
+        settings: SettingsService,
+        capacity: int,
+        continuations: RunContinuationService,
     ) -> None:
         self.starts, self.settings, self.capacity = starts, settings, capacity
         self.journal = DispatchJournal(starts.database)
+        self.checkpoints = TaskCheckpointJournal(starts.database)
+        self.continuations = continuations
+        self.checking: asyncio.Task[None] | None = None
+        self.checkpoint_retry_at = 0.0
         self.starts.runs.claim_gate = managed_claim_gate(starts.database, capacity)
         self.starts.runs.on_managed_stop = self.journal.record_stop
         self.preparing: asyncio.Task[None] | None = None
         self.started = asyncio.Event()
         self.next_revalidation = 0.0
 
-    async def cancel_stopped(self) -> None:
+    async def process_controls(self) -> None:
         if not self.starts.database.may_have_managed_work:
             return
-        async with self.starts.database.engine.connect() as connection:
-            if not await self.journal.has_stopped_runs(connection):
-                return
-        async with self.starts.database.transaction() as tx:
-            for row in await self.journal.stopped_runs(tx.connection):
-                await self.starts.runs.request_cancel(tx, row, "The managed task was stopped.")
-            tx.may_unblock_runs = True
+        check = (self.checking is None or self.checking.done()) and (
+            asyncio.get_running_loop().time() >= self.checkpoint_retry_at
+        )
+        stopped, ticket = await self.journal.pending_controls(check_checkpoint=check)
+        if stopped:
+            async with self.starts.database.transaction() as tx:
+                for row in await self.journal.stopped_runs(tx.connection):
+                    await self.starts.runs.request_cancel(tx, row, "The managed task was stopped.")
+                tx.may_unblock_runs = True
+        if ticket:
+            self.checking = asyncio.create_task(self._check_checkpoint(ticket))
+            self.checking.add_done_callback(self._finished)
+
+    async def _check_checkpoint(self, ticket: str) -> None:
+        db = self.starts.database
+        async with db.maintenance.use():
+            try:
+                async with db.engine.connect() as conn:
+                    current = await self.checkpoints.resolve(conn, ticket)
+                await self.continuations.resume(
+                    current.run,
+                    current.request,
+                    current.request.expected_version,
+                    ticket,
+                    guard=partial(self.checkpoints.accept, ticket=ticket),
+                )
+            except ServiceError as error:
+                if error.retryable:
+                    self.checkpoint_retry_at = asyncio.get_running_loop().time() + 1
+                    return
+                await self.checkpoints.hold(
+                    ticket, str(error.details.get("reason") or error.code.value)
+                )
+            except (OSError, ValueError):
+                await self.checkpoints.hold(ticket, "checkpoint_unavailable")
 
     async def try_prepare(self, admission: AsyncExitStack) -> bool:
         if self.preparing is not None and not self.preparing.done():
             return False
         propagated = await self.journal.reconcile_source_page()
+        settled = await self.journal.settle_resumed_delivery()
         reserved = await self.journal.reserve(self.capacity)
         if reserved:
             work = self._prepare(reserved, admission.pop_all())
         else:
             if asyncio.get_running_loop().time() < self.next_revalidation:
-                return propagated
+                return propagated or settled
             ticket = await self.journal.next_revalidation(self.capacity)
             if ticket is None:
-                return propagated
+                return propagated or settled
             work = self._revalidate(ticket, admission.pop_all())
         self.started.clear()
         self.preparing = asyncio.create_task(work)
@@ -83,6 +123,8 @@ class WorkspaceDispatch:
 
     def _finished(self, task: asyncio.Task[None]) -> None:
         if not task.cancelled() and task.exception() is not None:
+            if task is self.checking:
+                self.checkpoint_retry_at = asyncio.get_running_loop().time() + 1
             logger.error(
                 "Workspace dispatch requires reconciliation (%s).", type(task.exception()).__name__
             )
@@ -200,6 +242,9 @@ class WorkspaceDispatch:
                         )
 
     async def close(self) -> None:
+        if self.checking is not None and not self.checking.done():
+            self.checking.cancel()
+            await asyncio.gather(self.checking, return_exceptions=True)
         if self.preparing is not None and not self.preparing.done():
             await self.started.wait()
             self.preparing.cancel()

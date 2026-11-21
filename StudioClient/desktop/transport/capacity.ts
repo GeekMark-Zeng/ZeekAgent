@@ -26,6 +26,10 @@ const controlOperations = new Set<ServiceRequest["operation"]>([
   "pauseHyperObjective",
   "stopHyperObjective",
   "resumeHyperObjective",
+  "pauseHyperTask",
+  "resumeHyperTask",
+  "stopHyperTask",
+  "detachHyperTask",
   "submitHyperObjectiveInput",
 ]);
 

@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 从目标和原会话控制单个受管工单
+
+目标状态和原会话共用同一组工单控制。用户可以查看原生执行的有效权限，暂停或恢复跟进，确认停止或解除托管。确认框绑定用户当时看到的工单版本和执行。解除托管后，原会话保留权限说明，用户重新进入时仍能查看。已使用最终 Electron 主窗口和窄屏抽屉操作实际测试库。[使用说明](../../../implementation/core-service/hyperagent.md#从工单或原会话控制执行) · [验收记录](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#单个工单的控制权限与检查点恢复)
+
 ## 2026-11-21 三个工作区的交付版本
 
 工单列表区分等待新版输入复验和等待恢复核对。联合验收记录可展开查看实际采用的上游文件和版本，悬停文件可读完整摘要。用户可以从原消息区分当前交付和此前已发布的交付，并打开各自的报告。[当前操作说明](../../../implementation/core-service/hyperagent.md#指定文件和接收者) · [端到端复验](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#三个工作区换版与中途重启)

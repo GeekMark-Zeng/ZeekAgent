@@ -428,6 +428,7 @@ class RunService:
         run = Run(
             id=run_id,
             execution_limit=execution_limit,
+            execution_limit_ref=execution_limit.id if execution_limit else None,
             created_at=now,
             updated_at=now,
             turn_id=turn.id,
