@@ -28,7 +28,7 @@ from zeekagent.modules.agent.api.workflow_versions import WorkflowVersionService
 from zeekagent.modules.agent.api.workflows import WorkflowService
 from zeekagent.modules.capabilities.browser.api.desktop_host import DesktopBrowserHost
 from zeekagent.modules.capabilities.models.api.embeddings import EmbeddingFactory
-from zeekagent.modules.capabilities.models.api.models import ModelFactory
+from zeekagent.modules.capabilities.models.api.models import ModelFactory, NativeAdapterImports
 from zeekagent.modules.capabilities.web.api.gists import GistClient
 from zeekagent.modules.context.api.manual_compression import ManualCompressionService
 from zeekagent.modules.execution.api.approvals import ApprovalService
@@ -189,6 +189,7 @@ def create_app(
         dispatcher: RunDispatcher | None = None
         job_dispatcher: JobDispatcher | None = None
         driver: RunDriver | None = None
+        native_imports = NativeAdapterImports()
         try:
             assert connections.business is not None
             app.state.settings_service = SettingsService(
@@ -337,6 +338,7 @@ def create_app(
                 if start_executor
                 else None,
                 prepare_workspace=app.state.working_copies.prepare_session,
+                prepare_model_import=native_imports.prepare if start_executor else None,
             )
             app.state.workflow_runs = WorkflowRunService(
                 app.state.runs, app.state.workflow_versions
@@ -672,7 +674,10 @@ def create_app(
                                 with suppress(asyncio.CancelledError):
                                     await maintenance
                         finally:
-                            await connections.close()
+                            try:
+                                await native_imports.close()
+                            finally:
+                                await connections.close()
 
     from zeekagent.modules.service.internal.api.openapi import CoreServiceAPI
 

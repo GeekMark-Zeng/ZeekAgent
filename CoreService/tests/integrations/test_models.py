@@ -463,3 +463,18 @@ async def test_anthropic_final_input_usage_overrides_initial_usage_without_doubl
         result = await model.ainvoke("Hello")
     assert result.usage_metadata["input_tokens"] == 6
     assert result.usage_metadata["total_tokens"] == 7
+
+
+async def test_native_preparation_leaves_isolated_provider_imports_in_their_worker(monkeypatch):
+    from unittest.mock import Mock
+
+    from zeekagent.modules.capabilities.models.api.models import NativeAdapterImports
+
+    model = binding("openai_chat")
+    external = model.provider.model_copy(update={"sdk_runtime_ref": "isolated-provider"})
+    imports = NativeAdapterImports()
+    load = Mock(side_effect=AssertionError("Isolated providers use their own worker"))
+    monkeypatch.setattr("importlib.import_module", load)
+    imports.prepare(model.model_copy(update={"provider": external}))
+    await imports.close()
+    load.assert_not_called()

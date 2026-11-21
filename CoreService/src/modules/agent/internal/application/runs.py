@@ -13,6 +13,7 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.developments import DevelopmentRouting
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import SnapshotPage
+from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.resources import ContentBlock, Session, Turn
 from zeekagent.domain.runs import (
     TERMINAL_STATUSES,
@@ -91,6 +92,7 @@ class RunService:
         clock_ns: Callable[[], int] = monotonic_ns,
         prepare_configuration: RunPreparer | None = None,
         prepare_workspace: Callable[[Session], Awaitable[None]] | None = None,
+        prepare_model_import: Callable[[ModelBinding], None] | None = None,
     ) -> None:
         self.database = database
         self.settings = settings
@@ -100,6 +102,7 @@ class RunService:
         self.clock_epoch = new_id("clock")
         self.prepare_configuration = prepare_configuration
         self.prepare_workspace = prepare_workspace
+        self.prepare_model_import = prepare_model_import
         self.on_success: Callable[[Transaction, Run], Awaitable[None]] | None = None
         self.development_router_model: Any = None
         self.claim_gate: ClaimGate | None = None
@@ -327,7 +330,7 @@ class RunService:
                 managed=managed,
             )
 
-        return await self.database.mutate(
+        accepted = await self.database.mutate(
             "POST",
             admission.path if admission else f"/api/v1/sessions/{session_id}/turns",
             key,
@@ -337,6 +340,9 @@ class RunService:
             create,
             prepare=prepare if preparer is not None or self.prepare_workspace is not None else None,
         )
+        if self.prepare_model_import and prepared and prepared.model_binding:
+            self.prepare_model_import(prepared.model_binding)
+        return accepted
 
     async def admit_turn(
         self,

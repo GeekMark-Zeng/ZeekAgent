@@ -10,6 +10,9 @@ from zeekagent.modules.capabilities.models.internal.integrations.models import (
     ModelFactory as ModelFactory,
 )
 from zeekagent.modules.capabilities.models.internal.integrations.models import (
+    NativeAdapterImports as NativeAdapterImports,
+)
+from zeekagent.modules.capabilities.models.internal.integrations.models import (
     model_retry_middleware as model_retry_middleware,
 )
 from zeekagent.modules.capabilities.models.internal.integrations.models import (

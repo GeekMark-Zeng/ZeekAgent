@@ -1,7 +1,9 @@
 """Configuration changes respect admission snapshots across native pauses and restarts."""
 
 import asyncio
+import importlib
 import json
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -90,6 +92,52 @@ async def terminal(client, run_id):
     run = await wait_status(client, run_id, {"succeeded", "failed", "paused", "recovery_required"})
     assert run["status"] == "succeeded", run
     return run
+
+
+async def test_queued_turn_loads_its_native_adapter_once_without_starting_a_model_request(
+    tmp_path, monkeypatch
+):
+    configure(tmp_path)
+    probe = ModelProbe()
+    started = asyncio.Event()
+    release = threading.Event()
+    loop = asyncio.get_running_loop()
+    imports = []
+    native_import = importlib.import_module
+
+    def observe(name, package=None):
+        if name == "langchain_openai":
+            imports.append((name, threading.current_thread() is threading.main_thread()))
+            loop.call_soon_threadsafe(started.set)
+            assert release.wait(5)
+        return native_import(name, package)
+
+    async def parked(*args, **kwargs):
+        return None
+
+    async with service(tmp_path, probe) as (app, client):
+        monkeypatch.setattr(app.state.runs, "claim", parked)
+        monkeypatch.setattr(importlib, "import_module", observe)
+        project = tmp_path / "project"
+        project.mkdir()
+        session, _ = await create_session(client, project)
+        assert not started.is_set()
+        try:
+            first = await create_turn(
+                client, session.json()["id"], "warm-first", text="Inspect totals."
+            )
+            assert first.status_code == 202, first.text
+            await asyncio.wait_for(started.wait(), 2)
+            second = await create_turn(
+                client, session.json()["id"], "warm-second", text="Inspect counts."
+            )
+            assert second.status_code == 202, second.text
+            for accepted in (first, second):
+                run = (await client.get("/api/v1/runs/" + accepted.json()["run_id"])).json()
+                assert run["status"] == "queued"
+            assert imports == [("langchain_openai", False)] and not probe.requests
+        finally:
+            release.set()
 
 
 @pytest.mark.parametrize("restart", [False, True])

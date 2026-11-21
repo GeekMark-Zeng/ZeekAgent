@@ -1,8 +1,11 @@
 """Native chat adapters with scoped transport, live credentials, and owned clients."""
 
+import asyncio
+import importlib
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import httpx2
@@ -34,6 +37,34 @@ from zeekagent.modules.contracts.api.credentials import CredentialReader, Creden
 from zeekagent.modules.contracts.api.threads import joined_thread
 
 ModelAuthorizer = Callable[[ModelBinding], Awaitable[None]]
+
+
+class NativeAdapterImports:
+    """Overlap local imports with an accepted turn's wait for its workspace or execution slot."""
+
+    def __init__(self) -> None:
+        self.imports: dict[str, asyncio.Task[ModuleType]] = {}
+
+    def prepare(self, binding: ModelBinding) -> None:
+        provider = binding.provider
+        if provider.sdk_runtime_ref is not None:
+            return
+        if provider.protocol in {"openai_chat", "openai_responses"}:
+            module = "langchain_openai"
+        elif provider.protocol == "anthropic_messages":
+            module = "zeekagent.modules.capabilities.models.internal.integrations.anthropic_model"
+        else:
+            return
+        if module not in self.imports:
+            self.imports[module] = asyncio.create_task(
+                joined_thread(importlib.import_module, module)
+            )
+
+    async def close(self) -> None:
+        # The normal provider path reports import errors against the actual Run.
+        if self.imports:
+            await asyncio.gather(*self.imports.values(), return_exceptions=True)
+            self.imports.clear()
 
 
 def transient_model_error(error: Exception) -> bool:
