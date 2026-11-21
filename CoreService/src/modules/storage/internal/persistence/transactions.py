@@ -36,6 +36,7 @@ class Transaction:
         self.connection = connection
         self.has_events = False
         self.may_unblock_runs = False
+        self.may_enable_managed_work = False
         self.may_unblock_jobs = False
 
     async def update_versioned(
@@ -157,6 +158,7 @@ class Database:
         self._write_lock = asyncio.Lock()
         self.task_scope_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         self._writer_token: object | None = None
+        self.may_have_managed_work = True
 
     @asynccontextmanager
     async def native_checkpoint_write(self) -> AsyncIterator[None]:
@@ -215,6 +217,8 @@ class Database:
             except BaseException:
                 await connection.rollback()
                 raise
+            if transaction.may_enable_managed_work:
+                self.may_have_managed_work = True
             if transaction.may_unblock_runs:
                 # A worker woken before commit could scan the old state and go back to sleep.
                 self.run_queue_changed.set()

@@ -1,6 +1,7 @@
 """Atomically admit a first run and schedule its independent title job."""
 
 import asyncio
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from weakref import WeakValueDictionary
@@ -10,13 +11,14 @@ from sqlalchemy import select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import Job
-from zeekagent.domain.resources import SessionCreate
+from zeekagent.domain.resources import Session, SessionCreate
 from zeekagent.domain.runs import RunAccepted, RunConfiguration, TurnCreate
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.session_starts import (
     SessionFromMessage,
     SessionStarted,
 )
+from zeekagent.domain.tool_permissions import RunExecutionLimit
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.execution.api.resources import ResourceService
@@ -29,6 +31,14 @@ from zeekagent.modules.storage.api.resource_scope import require_workspace
 from zeekagent.modules.storage.api.transactions import MutationResult, Transaction
 
 PATH = "/api/v1/sessions"
+
+
+@dataclass(frozen=True)
+class PreparedFirstTurn:
+    session: Session
+    turn: TurnCreate
+    configuration: RunConfiguration
+    workspace_version: int | None
 
 
 class SessionStartService:
@@ -105,6 +115,58 @@ class SessionStartService:
         )
         return prompt, images, configuration
 
+    async def prepare_first(self, request: SessionFromMessage) -> PreparedFirstTurn:
+        workspace_version = None
+        if request.workspace_id is not None:
+            async with self.database.engine.connect() as connection:
+                workspace = await require_workspace(connection, request.workspace_id)
+            await verify_workspace_identity(
+                Path(workspace["canonical_root"]), workspace["root_identity"]
+            )
+            workspace_version = workspace["version"]
+        seed_values = request.model_dump(exclude={"input", "verification_strategy"})
+        seed = SessionCreate.model_validate(seed_values)
+        session = await self.resources.prepare_session(seed)
+        turn = TurnCreate(
+            input=request.input,
+            busy_action="reject",
+            verification_strategy=request.verification_strategy,
+        )
+        configuration = await self.resolver.prepare(session, turn)
+        text = " ".join(
+            block.text for block in request.input.content_blocks if block.type == "text"
+        )
+        session.title = " ".join(text.split())[:80] or "Image or attachment conversation"
+
+        return PreparedFirstTurn(session, turn, configuration, workspace_version)
+
+    async def admit_first(
+        self,
+        transaction: Transaction,
+        prepared: PreparedFirstTurn,
+        limit: RunExecutionLimit | None = None,
+    ) -> tuple[Session, RunAccepted]:
+        session = prepared.session
+        if session.workspace_id is not None:
+            current = await require_workspace(
+                transaction.connection, session.workspace_id, writable=True
+            )
+            if current["version"] != prepared.workspace_version:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The workspace changed while preparing this session. Please retry.",
+                    409,
+                )
+        saved = await self.resources.insert_session(transaction, session)
+        accepted = await self.runs.admit_turn(
+            transaction,
+            saved.id,
+            prepared.turn,
+            prepared=prepared.configuration,
+            execution_limit=limit,
+        )
+        return saved, RunAccepted.model_validate(accepted.body)
+
     async def create(self, request: SessionFromMessage, key: str) -> MutationResult:
         semantics = request.model_dump(mode="json", exclude_unset=True)
         lock = self._locks.get(key)
@@ -115,58 +177,24 @@ class SessionStartService:
             replay = await self.database.replay("POST", PATH, key, semantics)
             if replay is not None:
                 return replay
-            workspace_version = None
-            if request.workspace_id is not None:
-                async with self.database.engine.connect() as connection:
-                    workspace = await require_workspace(connection, request.workspace_id)
-                await verify_workspace_identity(
-                    Path(workspace["canonical_root"]), workspace["root_identity"]
-                )
-                workspace_version = workspace["version"]
-            seed_values = request.model_dump(exclude={"input", "verification_strategy"})
-            seed = SessionCreate.model_validate(seed_values)
-            session = await self.resources.prepare_session(seed)
-            turn = TurnCreate(
-                input=request.input,
-                busy_action="reject",
-                verification_strategy=request.verification_strategy,
-            )
-            configuration = await self.resolver.prepare(session, turn)
-            text = " ".join(
-                block.text for block in request.input.content_blocks if block.type == "text"
-            )
-            session.title = " ".join(text.split())[:80] or "Image or attachment conversation"
+            prepared = await self.prepare_first(request)
 
             async def save(transaction: Transaction) -> MutationResult:
-                if request.workspace_id is not None:
-                    current = await require_workspace(transaction.connection, request.workspace_id)
-                    if current["version"] != workspace_version:
-                        raise ServiceError(
-                            ErrorCode.DEPENDENCY_CONFLICT,
-                            "The workspace changed while preparing this session. Please retry.",
-                            409,
-                        )
-                saved = await self.resources.insert_session(transaction, session)
-                accepted = await self.runs.admit_turn(
-                    transaction,
-                    saved.id,
-                    turn,
-                    prepared=configuration,
-                )
+                saved, accepted = await self.admit_first(transaction, prepared)
                 title_job = await JobService(self.database).enqueue_in_transaction(
                     transaction,
                     "session_title",
                     {
                         "request": request.model_dump(mode="json"),
                         "session_id": saved.id,
-                        "configuration": configuration.model_dump(mode="json"),
+                        "configuration": prepared.configuration.model_dump(mode="json"),
                     },
                     recovery_policy="restart",
-                    run_id=str(accepted.body["run_id"]),
+                    run_id=accepted.run_id,
                 )
                 result = SessionStarted(
                     session=saved,
-                    run=RunAccepted.model_validate(accepted.body),
+                    run=accepted,
                     title_job_id=str(title_job.body["job_id"]),
                 )
                 return MutationResult(

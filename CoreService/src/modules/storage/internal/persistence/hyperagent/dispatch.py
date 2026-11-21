@@ -1,0 +1,579 @@
+"""Reserve a ready responsibility and bind its first native execution atomically."""
+
+from dataclasses import dataclass
+
+from sqlalchemy import and_, func, insert, or_, select, update
+from sqlalchemy.engine import RowMapping
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_objectives import HyperExecutionPreferences
+from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.domain.tool_permissions import RunExecutionLimit
+from zeekagent.modules.contracts.api.coordination import (
+    CoordinationInput,
+    DelegatedInstruction,
+    DelegationBinding,
+)
+from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    source_model_routes,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    assignments,
+    inputs,
+    mandates,
+    objectives,
+    plan_outcomes,
+    target_resolutions,
+    transitions,
+    work_items,
+)
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
+from zeekagent.modules.storage.internal.persistence.transactions import (
+    Database,
+    Transaction,
+    database_epoch,
+)
+
+
+def dispatch_id(item: str, revision: int) -> str:
+    return f"dispatch:{item}:{revision}"
+
+
+def stale() -> ServiceError:
+    return ServiceError(
+        ErrorCode.DEPENDENCY_CONFLICT,
+        "The work item changed before admission.",
+        409,
+        retryable=True,
+    )
+
+
+_target = target_resolutions
+_eligible = (
+    select(
+        work_items.c.id.label("item"),
+        work_items.c.version,
+        work_items.c.workspace_id,
+        work_items.c.settings_revision,
+        work_items.c.execution_settings,
+        work_items.c.control_epoch.label("item_epoch"),
+        objectives.c.id.label("objective"),
+        objectives.c.control_epoch,
+        objectives.c.input_revision,
+        objectives.c.requirements_revision,
+        objectives.c.context_epoch,
+        workspaces.c.version.label("workspace_version"),
+        _target.c.workspace["version"].as_integer().label("chosen_version"),
+        _target.c.outcome,
+        inputs.c.id.label("source_id"),
+        inputs.c.text,
+        inputs.c.content_digest,
+        mandates.c.id.label("mandate"),
+        mandates.c.version.label("mandate_version"),
+        mandates.c.permission_ceiling,
+    )
+    .select_from(
+        work_items.join(objectives, objectives.c.id == work_items.c.objective_id)
+        .join(workspaces, workspaces.c.id == work_items.c.workspace_id)
+        .join(
+            plan_outcomes,
+            and_(
+                plan_outcomes.c.objective_id == work_items.c.objective_id,
+                plan_outcomes.c.input_revision == work_items.c.input_revision,
+                plan_outcomes.c.requirement_id == work_items.c.goal_ref,
+            ),
+        )
+        .join(
+            _target,
+            and_(
+                _target.c.objective_id == plan_outcomes.c.objective_id,
+                _target.c.input_revision == plan_outcomes.c.input_revision,
+                _target.c.proposal_index == plan_outcomes.c.proposal_index,
+                _target.c.work_item_id == work_items.c.id,
+            ),
+        )
+        .join(inputs, inputs.c.id == _target.c.source_input_id)
+        .join(mandates, mandates.c.id == "mandate:" + inputs.c.id)
+    )
+    .where(
+        work_items.c.dispatch_state == "ready",
+        work_items.c.session_id.is_(None),
+        work_items.c.intent == "active",
+        work_items.c.management_state == "managed",
+        work_items.c.closure == "open",
+        objectives.c.intent == "active",
+        objectives.c.review_required.is_(False),
+        objectives.c.input_revision == work_items.c.input_revision,
+        workspaces.c.deleted_at.is_(None),
+        workspaces.c.archived_at.is_(None),
+        _target.c.state == "registered",
+        inputs.c.issuer_kind == "user",
+        inputs.c.objective_id == objectives.c.id,
+        inputs.c.input_revision == work_items.c.input_revision,
+        mandates.c.objective_id == objectives.c.id,
+        mandates.c.issuer_ref == inputs.c.id,
+        mandates.c.status == "active",
+        mandates.c.revocation_epoch == inputs.c.control_epoch,
+    )
+)
+_reserved = (
+    select(transitions.c.id)
+    .where(
+        transitions.c.action == "dispatch",
+        transitions.c.scope_id == work_items.c.id,
+        transitions.c.input_revision == work_items.c.input_revision,
+        or_(
+            transitions.c.status != "released",
+            and_(
+                transitions.c.reason == "temporary_preparation_failure",
+                func.julianday(transitions.c.updated_at) > func.julianday("now", "-1 second"),
+            ),
+        ),
+    )
+    .exists()
+)
+_last = work_items.alias("previous")
+_served = assignments.join(_last, _last.c.id == assignments.c.work_item_id)
+_by_goal = (
+    select(_last.c.objective_id, func.max(assignments.c.created_at).label("last_served"))
+    .select_from(_served)
+    .group_by(_last.c.objective_id)
+    .subquery()
+)
+_by_workspace = (
+    select(_last.c.workspace_id, func.max(assignments.c.created_at).label("last_served"))
+    .select_from(_served)
+    .group_by(_last.c.workspace_id)
+    .subquery()
+)
+_next = (
+    _eligible.outerjoin(_by_goal, _by_goal.c.objective_id == objectives.c.id)
+    .outerjoin(_by_workspace, _by_workspace.c.workspace_id == work_items.c.workspace_id)
+    .where(~_reserved)
+    .order_by(
+        work_items.c.priority.desc(),
+        _by_goal.c.last_served,
+        _by_workspace.c.last_served,
+        work_items.c.ready_since,
+        work_items.c.id,
+    )
+    .limit(1)
+)
+
+_stopped = (
+    select(runs)
+    .select_from(
+        assignments.join(runs, runs.c.id == assignments.c.run_id)
+        .join(work_items, work_items.c.id == assignments.c.work_item_id)
+        .join(objectives, objectives.c.id == work_items.c.objective_id)
+    )
+    .where(
+        assignments.c.status == "active",
+        assignments.c.generation == runs.c.generation,
+        work_items.c.management_state == "managed",
+        or_(objectives.c.intent == "stopped", work_items.c.intent == "stopped"),
+        runs.c.status.not_in(("succeeded", "failed", "cancelled", "cancelling")),
+    )
+    .limit(16)
+)
+
+
+@dataclass(frozen=True)
+class DispatchReservation:
+    transition: str
+    token: str
+    source: CoordinationInput
+    binding: DelegationBinding
+    workspace_version: int
+    item_version: int
+    settings_revision: int
+    item_epoch: int
+    requirements_revision: int
+    context_epoch: int
+    outcome: str
+    preferences: HyperExecutionPreferences
+    limit: RunExecutionLimit
+    routes: dict[str, str]
+
+
+class DispatchJournal:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    async def scheduling_enabled(self) -> bool:
+        if not self.database.may_have_managed_work:
+            return False
+        async with self.database.engine.connect() as connection:
+            config, _ = await selection(connection)
+            return config.dispatch_enabled
+
+    async def has_stopped_runs(self, connection: AsyncConnection) -> bool:
+        return bool(await connection.scalar(select(_stopped.with_only_columns(runs.c.id).exists())))
+
+    async def stopped_runs(self, connection: AsyncConnection) -> list[RowMapping]:
+        return list((await connection.execute(_stopped)).mappings())
+
+    async def record_stop(self, tx: Transaction, limit: RunExecutionLimit, run_id: str) -> None:
+        matching = (
+            select(assignments.c.id)
+            .where(
+                assignments.c.work_item_id == limit.work_item_id,
+                assignments.c.run_id == run_id,
+                assignments.c.run_limit_ref == limit.id,
+                assignments.c.status == "active",
+            )
+            .exists()
+        )
+        now = utc_now().isoformat()
+        objective = await tx.connection.scalar(
+            update(work_items)
+            .where(
+                work_items.c.id == limit.work_item_id,
+                work_items.c.intent != "stopped",
+                work_items.c.management_state == "managed",
+                matching,
+            )
+            .values(
+                intent="stopped",
+                control_epoch=work_items.c.control_epoch + 1,
+                version=work_items.c.version + 1,
+                updated_at=now,
+            )
+            .returning(work_items.c.objective_id)
+        )
+        if objective:
+            version = await tx.connection.scalar(
+                update(objectives)
+                .where(objectives.c.id == objective)
+                .values(version=objectives.c.version + 1, updated_at=now)
+                .returning(objectives.c.version)
+            )
+            await tx.append_event(
+                EventDraft(
+                    type="hyper.objective.changed",
+                    payload={"objective_id": objective, "version": version},
+                )
+            )
+
+    async def reserve(self, shared_limit: int) -> DispatchReservation | None:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.seats import seats
+
+        async with self.database.engine.connect() as connection:
+            config, _ = await selection(connection)
+            if not config.dispatch_enabled:
+                return None
+            occupied, foreground = await seats(connection)
+            if occupied >= config.max_active_work_items or occupied + foreground >= shared_limit:
+                return None
+            candidate = await connection.scalar(_next.with_only_columns(work_items.c.id))
+            if candidate is None:
+                return None
+        async with self.database.transaction() as tx:
+            config, _ = await selection(tx.connection)
+            if not config.dispatch_enabled:
+                return None
+            occupied, foreground = await seats(tx.connection)
+            if occupied >= config.max_active_work_items or occupied + foreground >= shared_limit:
+                return None
+            row = (
+                (
+                    await tx.connection.execute(
+                        _eligible.where(work_items.c.id == candidate, ~_reserved)
+                    )
+                )
+                .mappings()
+                .first()
+            )
+            if row is None:
+                return None
+            now, token = utc_now().isoformat(), new_id("lease")
+            receipt = dispatch_id(row["item"], row["input_revision"])
+            epoch = await database_epoch(tx.connection)
+            previous = await tx.connection.scalar(
+                select(transitions.c.status).where(transitions.c.id == receipt)
+            )
+            if previous is None:
+                await tx.connection.execute(
+                    insert(transitions).values(
+                        id=receipt,
+                        objective_id=row["objective"],
+                        scope_kind="work_item",
+                        scope_id=row["item"],
+                        cause_ref=row["source_id"],
+                        expected_version=row["version"],
+                        input_revision=row["input_revision"],
+                        database_epoch=epoch,
+                        action="dispatch",
+                        status="leased",
+                        lease_token=token,
+                        created_at=now,
+                        updated_at=now,
+                    )
+                )
+            elif previous == "released":
+                await tx.connection.execute(
+                    update(transitions)
+                    .where(transitions.c.id == receipt)
+                    .values(
+                        status="leased",
+                        lease_token=token,
+                        expected_version=row["version"],
+                        database_epoch=epoch,
+                        reason=None,
+                        version=transitions.c.version + 1,
+                        updated_at=now,
+                    )
+                )
+            else:
+                return None
+            routes = await source_model_routes(tx.connection, row["mandate"])
+            if not routes or row["chosen_version"] != row["workspace_version"]:
+                reason = (
+                    "source_dispatch_not_authorized"
+                    if not routes
+                    else "workspace_selection_changed"
+                )
+                await self.settle(tx, receipt, token, "blocked", reason)
+                return None
+            source = CoordinationInput(
+                row["objective"], row["source_id"], row["input_revision"], row["text"]
+            )
+            if source.reference.content_digest != row["content_digest"]:
+                await self.settle(tx, receipt, token, "blocked", "source_revision_changed")
+                return None
+            binding = DelegationBinding(
+                row["objective"],
+                row["item"],
+                row["workspace_id"],
+                row["mandate"],
+                row["mandate_version"],
+                row["control_epoch"],
+                epoch,
+            )
+            limit = RunExecutionLimit(
+                id=new_id("run_limit"),
+                work_item_id=row["item"],
+                mandate_id=row["mandate"],
+                mandate_revision=row["mandate_version"],
+                permission_level=row["permission_ceiling"],
+                allowed_model_routes=routes,
+            )
+            return DispatchReservation(
+                transition=receipt,
+                token=token,
+                source=source,
+                binding=binding,
+                workspace_version=row["workspace_version"],
+                item_version=row["version"],
+                settings_revision=row["settings_revision"],
+                item_epoch=row["item_epoch"],
+                requirements_revision=row["requirements_revision"],
+                context_epoch=row["context_epoch"],
+                outcome=row["outcome"],
+                preferences=HyperExecutionPreferences.model_validate(row["execution_settings"]),
+                limit=limit,
+                routes=routes,
+            )
+
+    async def validate(self, tx: Transaction, reserved: DispatchReservation) -> None:
+        b = reserved.binding
+        config, _ = await selection(tx.connection)
+        if not config.dispatch_enabled or await database_epoch(tx.connection) != b.database_epoch:
+            raise stale()
+        current = (
+            (
+                await tx.connection.execute(
+                    _eligible.where(
+                        work_items.c.id == b.work_item_id,
+                        work_items.c.version == reserved.item_version,
+                        work_items.c.control_epoch == reserved.item_epoch,
+                        work_items.c.settings_revision == reserved.settings_revision,
+                        objectives.c.input_revision == reserved.source.revision,
+                        objectives.c.control_epoch == b.control_epoch,
+                        objectives.c.requirements_revision == reserved.requirements_revision,
+                        objectives.c.context_epoch == reserved.context_epoch,
+                        workspaces.c.version == reserved.workspace_version,
+                        mandates.c.version == b.mandate_revision,
+                        select(transitions.c.id)
+                        .where(
+                            transitions.c.id == reserved.transition,
+                            transitions.c.status == "leased",
+                            transitions.c.lease_token == reserved.token,
+                        )
+                        .exists(),
+                    )
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if (
+            current is None
+            or current["text"] != reserved.source.text
+            or current["content_digest"] != reserved.source.reference.content_digest
+            or await source_model_routes(tx.connection, current["mandate"]) != reserved.routes
+        ):
+            raise stale()
+
+    async def settle(
+        self, tx: Transaction, receipt: str, token: str, state: str, reason: str | None = None
+    ) -> None:
+        now = utc_now().isoformat()
+        row = (
+            await tx.connection.execute(
+                update(transitions)
+                .where(
+                    transitions.c.id == receipt,
+                    transitions.c.status == "leased",
+                    transitions.c.lease_token == token,
+                )
+                .values(
+                    status=state,
+                    reason=reason,
+                    lease_token=None,
+                    updated_at=now,
+                    version=transitions.c.version + 1,
+                )
+                .returning(
+                    transitions.c.objective_id,
+                    transitions.c.scope_id,
+                    transitions.c.expected_version,
+                )
+            )
+        ).first()
+        if row is None:
+            return
+        if state == "blocked":
+            await tx.connection.execute(
+                update(work_items)
+                .where(
+                    work_items.c.id == row.scope_id,
+                    work_items.c.version == row.expected_version,
+                    work_items.c.session_id.is_(None),
+                )
+                .values(
+                    dispatch_state="dispatch_blocked",
+                    ready_since=None,
+                    updated_at=now,
+                    version=work_items.c.version + 1,
+                )
+            )
+        tx.may_unblock_runs = True
+        if state in {"blocked", "accepted"}:
+            version = await tx.connection.scalar(
+                update(objectives)
+                .where(objectives.c.id == row.objective_id)
+                .values(version=objectives.c.version + 1, updated_at=now)
+                .returning(objectives.c.version)
+            )
+            await tx.append_event(
+                EventDraft(
+                    type="hyper.objective.changed",
+                    payload={"objective_id": row.objective_id, "version": version},
+                )
+            )
+
+    async def bind(
+        self,
+        tx: Transaction,
+        reserved: DispatchReservation,
+        instruction: DelegatedInstruction,
+        session: str,
+        run_id: str,
+    ) -> str:
+        b, now = reserved.binding, utc_now().isoformat()
+        run = (
+            await tx.connection.execute(
+                select(
+                    runs.c.generation,
+                    runs.c.snapshot_json["development_id"].as_string().label("development"),
+                    runs.c.snapshot_json["config_digest"].as_string().label("digest"),
+                ).where(runs.c.id == run_id, runs.c.session_id == session)
+            )
+        ).one()
+        instruction_id = new_id("hinput")
+        await tx.connection.execute(
+            insert(inputs).values(
+                id=instruction_id,
+                objective_id=b.objective_id,
+                work_item_id=b.work_item_id,
+                parent_input_id=reserved.source.input_id,
+                client_request_id=instruction.logical_key,
+                request_epoch=b.database_epoch,
+                accepted_version=reserved.item_version + 1,
+                input_revision=reserved.source.revision,
+                issuer_kind="coordinator",
+                issuer_ref="hyperagent",
+                text=instruction.text,
+                content_digest=instruction.payload_digest,
+                mandate_revision=b.mandate_revision,
+                control_epoch=b.control_epoch,
+                delivery_state="delivered",
+                created_at=now,
+            )
+        )
+        await tx.connection.execute(
+            insert(assignments).values(
+                id=new_id("assignment"),
+                work_item_id=b.work_item_id,
+                run_id=run_id,
+                generation=run.generation,
+                input_revision=reserved.source.revision,
+                settings_revision=reserved.settings_revision,
+                config_digest=run.digest,
+                run_limit_ref=reserved.limit.id,
+                mandate_revision=b.mandate_revision,
+                control_epoch=b.control_epoch,
+                status="active",
+                dispatch_key=instruction.logical_key,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        await tx.connection.execute(
+            update(work_items)
+            .where(work_items.c.id == b.work_item_id)
+            .values(
+                session_id=session,
+                development_id=run.development,
+                dispatch_state="dispatched",
+                ready_since=None,
+                updated_at=now,
+                version=work_items.c.version + 1,
+            )
+        )
+        await self.settle(tx, reserved.transition, reserved.token, "accepted")
+        return instruction_id
+
+    async def recover(self) -> None:
+        leased = and_(transitions.c.action == "dispatch", transitions.c.status == "leased")
+        async with self.database.engine.connect() as connection:
+            config, _ = await selection(connection)
+            # Only enable the fast path from the startup snapshot, before serving requests.
+            self.database.may_have_managed_work = config.dispatch_enabled or bool(
+                await connection.scalar(
+                    select(
+                        select(assignments.c.id)
+                        .where(assignments.c.status.in_(("active", "review_required")))
+                        .exists()
+                    )
+                )
+            )
+            if not await connection.scalar(select(select(transitions.c.id).where(leased).exists())):
+                return
+        async with self.database.transaction() as tx:
+            await tx.connection.execute(
+                update(transitions)
+                .where(leased)
+                .values(
+                    status="released",
+                    lease_token=None,
+                    version=transitions.c.version + 1,
+                    updated_at=utc_now().isoformat(),
+                )
+            )
+            tx.may_unblock_runs = True

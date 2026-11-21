@@ -10,6 +10,8 @@ import { QueryError } from "./ObjectiveConversation";
 
 const labels: Record<string, string> = {
   ready: "Ready for dispatch",
+  dispatched: "Dispatched to workspace",
+  dispatch_blocked: "Workspace dispatch blocked",
   waiting_dependency: "Waiting for upstream delivery",
   awaiting_plan: "Awaiting a current plan",
   registered: "Work item registered",
@@ -17,6 +19,19 @@ const labels: Record<string, string> = {
   stopped: "Stopped",
   review_required: "Recovery review required",
   workspace_unavailable: "Workspace unavailable",
+};
+
+const dispatchReasons: Record<string, string> = {
+  required_source_route_denied:
+    "The source does not authorize this model route.",
+  source_dispatch_not_authorized:
+    "These instructions were accepted for planning only. Start a new objective with dispatch enabled to run the task.",
+  workspace_selection_changed:
+    "The selected workspace changed. Confirm its identity in a new plan.",
+  source_revision_changed:
+    "The original instruction no longer matches its recorded revision.",
+  dispatch_preparation_failed:
+    "The workspace could not be prepared for this task.",
 };
 
 function Dependencies({ id, goal }: { id: string; goal: string }) {
@@ -51,7 +66,8 @@ function Dependencies({ id, goal }: { id: string; goal: string }) {
 }
 
 function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
-  const { api } = useClient();
+  const client = useClient();
+  const { api } = client;
   const id = text(row.id);
   const options = { path: { task_id: id }, query: { objective_id: goal } };
   const info = useQuery("getHyperTask", options);
@@ -84,6 +100,24 @@ function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
             <span>Requested permission</span>
             <b>{text(preferences.permission_level)}</b>
           </div>
+        ) : null}
+        {info.row.dispatch_reason ? (
+          <p title={text(info.row.dispatch_reason)}>
+            {dispatchReasons[text(info.row.dispatch_reason)] ??
+              text(info.row.dispatch_reason)}
+          </p>
+        ) : null}
+        {info.row.session_id && info.row.workspace_id ? (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              client.selectWorkspace(text(info.row.workspace_id));
+              client.selectSession(text(info.row.session_id));
+            }}
+          >
+            Open workspace conversation
+          </button>
         ) : null}
         {number(row.dependency_count) > 0 && (
           <Dependencies

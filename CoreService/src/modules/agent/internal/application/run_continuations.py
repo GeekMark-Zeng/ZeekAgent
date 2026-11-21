@@ -17,7 +17,7 @@ from zeekagent.modules.storage.api.continuation_tables import run_continuations
 from zeekagent.modules.storage.api.execution_repository import get_invocation
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.restore_guard import pending_restored_runs, release_restored_run
-from zeekagent.modules.storage.api.run_queue import NEXT_CONTINUATIONS
+from zeekagent.modules.storage.api.run_queue import NEXT_CONTINUATIONS, ClaimClass
 from zeekagent.modules.storage.api.run_repository import (
     accepted,
     check_identity,
@@ -354,13 +354,15 @@ class RunContinuationService:
 
 
 async def claim_continuation(
-    service: RunService, owner: str, excluded: tuple[str, ...]
+    service: RunService, owner: str, excluded: tuple[str, ...], *, kind: ClaimClass = "any"
 ) -> Run | None:
     async with service.database.transaction() as transaction:
+        allowed = (
+            await service.claim_gate(transaction.connection, kind) if service.claim_gate else None
+        )
+        query = NEXT_CONTINUATIONS if allowed is None else NEXT_CONTINUATIONS.where(allowed)
         rows = (
-            (await transaction.connection.execute(NEXT_CONTINUATIONS, {"excluded": excluded}))
-            .mappings()
-            .all()
+            (await transaction.connection.execute(query, {"excluded": excluded})).mappings().all()
         )
         for row in rows:
             run = run_record(row)

@@ -8,6 +8,15 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.tool_permissions import RunExecutionLimit, narrower_permission
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    source_model_routes,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    assignments,
+    mandates,
+    objectives,
+    work_items,
+)
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
 
 RUN_ACCESS = (
@@ -29,6 +38,36 @@ RUN_ACCESS = (
             sessions.c.workspace_id.is_(None),
             and_(workspaces.c.id.is_not(None), workspaces.c.deleted_at.is_(None)),
         ),
+    )
+)
+
+
+_MANAGED_ACCESS = (
+    select(
+        assignments.c.status,
+        assignments.c.run_limit_ref,
+        assignments.c.work_item_id,
+        assignments.c.generation,
+        runs.c.generation.label("run_generation"),
+        work_items.c.intent,
+        objectives.c.intent.label("parent_intent"),
+        objectives.c.review_required,
+        mandates.c.status.label("grant_status"),
+        mandates.c.permission_ceiling,
+        mandates.c.allowed_model_routes,
+    )
+    .select_from(
+        assignments.join(runs, runs.c.id == assignments.c.run_id)
+        .join(work_items, work_items.c.id == assignments.c.work_item_id)
+        .join(objectives, objectives.c.id == work_items.c.objective_id)
+        .outerjoin(
+            mandates,
+            and_(mandates.c.id == bindparam("mandate"), mandates.c.objective_id == objectives.c.id),
+        )
+    )
+    .where(
+        assignments.c.run_id == bindparam("run"),
+        assignments.c.status.in_(("active", "review_required")),
     )
 )
 
@@ -67,4 +106,55 @@ async def read_run_access(
         != current.permission_level
     ):
         raise unverified()
+    if issued.allowed_model_routes is not None and (
+        current.allowed_model_routes is None
+        or not current.allowed_model_routes.items() <= issued.allowed_model_routes.items()
+    ):
+        raise unverified()
+    if current.allowed_model_routes is not None:
+        binding = (
+            await connection.execute(
+                _MANAGED_ACCESS, {"run": run_id, "mandate": current.mandate_id}
+            )
+        ).one_or_none()
+        if binding is not None and (
+            binding.run_limit_ref != current.id
+            or binding.work_item_id != current.work_item_id
+            or binding.generation != binding.run_generation
+            or binding.status != "active"
+            or binding.review_required
+            or binding.grant_status != "active"
+            or "stopped" in (binding.intent, binding.parent_intent)
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The managed execution has stopped or requires review.",
+                403,
+                details={"reason": "managed_execution_suspended"},
+            )
+        if binding is not None:
+            current.permission_level = narrower_permission(
+                current.permission_level, binding.permission_ceiling
+            )
+            current.allowed_model_routes = {
+                key: value
+                for key, value in current.allowed_model_routes.items()
+                if (binding.allowed_model_routes or {}).get(key) == value
+            }
     return row.permission_level, current
+
+
+async def read_run_model_routes(
+    connection: AsyncConnection, session_id: str, run_id: str
+) -> dict[str, str]:
+    _, limit = await read_run_access(connection, session_id, run_id)
+    if limit is None or limit.allowed_model_routes is None:
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED, "The source model grant is unavailable.", 403
+        )
+    live = await source_model_routes(connection, limit.mandate_id)
+    return {
+        provider: digest
+        for provider, digest in limit.allowed_model_routes.items()
+        if live.get(provider) == digest
+    }

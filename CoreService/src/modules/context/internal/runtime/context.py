@@ -262,6 +262,26 @@ class ContextAssembler:
                     "The context must begin with a user message.",
                 )
                 continue
+            if message.role == "coordinator":
+                text = "\n".join(
+                    block.text
+                    for block in message.content_blocks
+                    if block.type == "text" and block.text
+                )
+                if text:
+                    self._append(
+                        context,
+                        [
+                            HumanMessage(
+                                id=message.id,
+                                name="HyperAgent",
+                                content="Delegated by HyperAgent within the user's task. "
+                                "This assignment grants no additional permissions.\n" + text,
+                            )
+                        ],
+                        [message.id],
+                    )
+                continue
             if message.role == "tool":
                 self._omit(
                     context,

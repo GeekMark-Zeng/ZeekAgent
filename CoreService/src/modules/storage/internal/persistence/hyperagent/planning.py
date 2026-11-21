@@ -2,7 +2,6 @@
 
 from typing import Literal
 
-from pydantic import JsonValue
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -24,8 +23,14 @@ from zeekagent.modules.contracts.api.coordinator_models import (
     freeze_model,
 )
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    MODEL_SETTING,
+    CoordinationSettings,
+    selection,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
+    mandates,
     objectives,
     transitions,
 )
@@ -37,23 +42,6 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
     Transaction,
     database_epoch,
 )
-
-MODEL_SETTING = "hyperagent.coordinator_model"
-
-
-async def selection(connection: AsyncConnection) -> tuple[str | None, int, str | None]:
-    row = (
-        await connection.execute(
-            select(service_meta.c.value_json, service_meta.c.version).where(
-                service_meta.c.key == MODEL_SETTING
-            )
-        )
-    ).first()
-    return (
-        (row.value_json["model_ref"], row.version, row.value_json.get("provider_id"))
-        if row
-        else (None, 1, None)
-    )
 
 
 def resolve_pinned(ref: str | None, provider: str | None, lookup: ModelLookup) -> ModelBinding:
@@ -68,24 +56,25 @@ def resolve_pinned(ref: str | None, provider: str | None, lookup: ModelLookup) -
     return binding
 
 
-async def selected_model(
-    connection: AsyncConnection, lookup: ModelLookup
+def frozen_model(
+    config: CoordinationSettings, revision: int, lookup: ModelLookup
 ) -> FrozenCoordinationModel:
-    reference, revision, provider = await selection(connection)
     return freeze_model(
-        resolve_pinned(reference, provider, lookup),
+        resolve_pinned(config.model_ref, config.provider_id, lookup),
         revision,
-        "explicit" if reference else "user_default",
+        "explicit" if config.model_ref else "user_default",
     )
 
 
 def state_for(
-    epoch: str, ref: str | None, version: int, provider: str | None, lookup: ModelLookup
+    epoch: str, config: CoordinationSettings, version: int, lookup: ModelLookup
 ) -> HyperState:
+    ref, provider = config.model_ref, config.provider_id
     source: Literal["explicit", "user_default"] = "explicit" if ref else "user_default"
     state = HyperState(
         database_epoch=epoch,
-        dispatch_enabled=False,
+        dispatch_enabled=config.dispatch_enabled,
+        max_active_work_items=config.max_active_work_items,
         config_revision=version,
         coordinator_model_ref=ref,
         effective_model_ref=None,
@@ -180,9 +169,9 @@ class PlanningJournal:
     async def state(self) -> HyperState:
         lookup = await self.load_models()
         async with self.database.engine.connect() as connection:
-            reference, revision, provider = await selection(connection)
+            config, revision = await selection(connection)
             epoch = await database_epoch(connection)
-        return state_for(epoch, reference, revision, provider, lookup)
+        return state_for(epoch, config, revision, lookup)
 
     async def configure(self, body: HyperModelPatch, key: str, version: int) -> MutationResult:
         lookup: ModelLookup
@@ -195,14 +184,20 @@ class PlanningJournal:
                 new_provider = lookup(body.coordinator_model_ref).provider_resource_id
 
         async def save(tx: Transaction) -> MutationResult:
-            ref, current, provider = await selection(tx.connection)
+            config, current = await selection(tx.connection)
             if current != version:
                 raise ServiceError(
                     ErrorCode.VERSION_CONFLICT, "The coordinator setting changed.", 412
                 )
-            if (ref, provider) != (body.coordinator_model_ref, new_provider):
-                ref = body.coordinator_model_ref
-                value: dict[str, JsonValue] = {"model_ref": ref, "provider_id": new_provider}
+            changed = config.model_copy()
+            if "coordinator_model_ref" in body.model_fields_set:
+                changed.model_ref, changed.provider_id = body.coordinator_model_ref, new_provider
+            if body.dispatch_enabled is not None:
+                changed.dispatch_enabled = body.dispatch_enabled
+            if body.max_active_work_items is not None:
+                changed.max_active_work_items = body.max_active_work_items
+            if config != changed:
+                value = changed.model_dump(mode="json")
                 if current == 1:
                     current = 2
                     await tx.connection.execute(
@@ -229,7 +224,9 @@ class PlanningJournal:
                         },
                     )
                 )
-            state = state_for(body.database_epoch, ref, current, new_provider, lookup)
+                tx.may_unblock_runs = True
+                tx.may_enable_managed_work = changed.dispatch_enabled
+            state = state_for(body.database_epoch, changed, current, lookup)
             return MutationResult(
                 status_code=200,
                 body=state.model_dump(mode="json"),
@@ -240,7 +237,7 @@ class PlanningJournal:
             "PATCH",
             "/api/v1/hyperagent",
             key,
-            body.model_dump(mode="json"),
+            body.model_dump(mode="json", exclude_unset=True),
             save,
             semantic_headers={"If-Match": f'"{version}"'},
             prepare=prepare,
@@ -288,7 +285,8 @@ class PlanningJournal:
             .one()
         )
         try:
-            frozen = await selected_model(tx.connection, lookup)
+            config, revision = await selection(tx.connection)
+            frozen = frozen_model(config, revision, lookup)
         except ServiceError as error:
             if not held:
                 await self.record_state(tx, decision, "blocked", error.code.value)
@@ -298,6 +296,31 @@ class PlanningJournal:
             .where(transitions.c.id == transition_id)
             .values(coordinator_binding_snapshot=frozen.model_dump(mode="json"))
         )
+        if config.dispatch_enabled:
+            source = (
+                await tx.connection.execute(
+                    select(inputs.c.execution_settings, inputs.c.control_epoch).where(
+                        inputs.c.id == decision["cause_ref"], inputs.c.issuer_kind == "user"
+                    )
+                )
+            ).one()
+            preferences = source.execution_settings or {}
+            now = utc_now().isoformat()
+            await tx.connection.execute(
+                insert(mandates).values(
+                    id="mandate:" + decision["cause_ref"],
+                    objective_id=decision["objective_id"],
+                    issuer_ref=decision["cause_ref"],
+                    scope_refs=[decision["cause_ref"]],
+                    allowed_model_routes=frozen.routes,
+                    permission_ceiling=preferences.get("permission_level") or "workspace_readonly",
+                    verification_strategy="inherit",
+                    revocation_epoch=source.control_epoch,
+                    status="active",
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
         if not held:
             await self.queue(tx, decision)
 
@@ -357,7 +380,8 @@ class PlanningJournal:
                 decision["coordinator_binding_snapshot"]
             )
             try:
-                candidate = await selected_model(tx.connection, lookup)
+                config, version = await selection(tx.connection)
+                candidate = frozen_model(config, version, lookup)
             except ServiceError as error:
                 await self.record_state(
                     tx, decision, "blocked", str(error.details.get("reason") or error.code.value)
@@ -478,6 +502,8 @@ class PlanningJournal:
         await self.record_state(
             tx, decision, "proposed" if result.plan else "blocked", result.reason
         )
+        if result.plan:
+            tx.may_unblock_runs = True
         version = await tx.connection.scalar(
             update(objectives)
             .where(objectives.c.id == result.objective_id)

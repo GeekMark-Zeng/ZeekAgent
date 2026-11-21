@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.110; 405 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.111; 405 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -132,8 +132,10 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| dispatch_enabled | no | `boolean` |  |
+| max_active_work_items | no | `number` | minimum: 1 |
 | database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
-| coordinator_model_ref | yes | `(string \| null)` |  |
+| coordinator_model_ref | no | `(string \| null)` |  |
 
 ## HyperPlan
 
@@ -192,6 +194,7 @@ Additional properties: false. Conditional definitions: none.
 | coordinator_id | no | `"hyperagent"` | default: "hyperagent" |
 | database_epoch | yes | `string` |  |
 | dispatch_enabled | yes | `boolean` |  |
+| max_active_work_items | no | `number` | default: 5; minimum: 1 |
 | config_revision | yes | `number` | minimum: 1 |
 | coordinator_model_ref | yes | `(string \| null)` |  |
 | effective_model_ref | yes | `(string \| null)` |  |
@@ -353,7 +356,7 @@ Additional properties: false. Conditional definitions: none.
 | workspace_name | yes | `string` |  |
 | outcome | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
-| state | yes | `"registered" \| "ready" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable"` |  |
+| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable"` |  |
 | ready_since | yes | `(string \| null)` |  |
 | dependency_count | yes | `number` | minimum: 0 |
 | version | yes | `number` | minimum: 1 |
@@ -363,6 +366,8 @@ Additional properties: false. Conditional definitions: none.
 | session_id | yes | `(string \| null)` |  |
 | development_id | yes | `(string \| null)` |  |
 | closure | yes | `string` |  |
+| run_id | no | `(string \| null)` |  |
+| dispatch_reason | no | `(string \| null)` |  |
 
 ## HyperTaskPage
 
@@ -385,7 +390,7 @@ Additional properties: false. Conditional definitions: none.
 | workspace_name | yes | `string` |  |
 | outcome | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
-| state | yes | `"registered" \| "ready" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable"` |  |
+| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable"` |  |
 | ready_since | yes | `(string \| null)` |  |
 | dependency_count | yes | `number` | minimum: 0 |
 | version | yes | `number` | minimum: 1 |
@@ -1015,7 +1020,7 @@ Additional properties: true. Conditional definitions: none.
 | turn_id | no | `(Schemas["Id"] \| null)` |  |
 | invocation_id | no | `(Schemas["Id"] \| null)` |  |
 | attempt_id | no | `(Schemas["Id"] \| null)` |  |
-| role | yes | `"user" \| "assistant" \| "tool" \| "system"` |  |
+| role | yes | `"user" \| "assistant" \| "tool" \| "system" \| "coordinator"` |  |
 | agent_name | no | `(string \| null)` |  |
 | content_blocks | yes | `Array<Schemas["ContentBlock"]>` |  |
 | status | yes | `"streaming" \| "completed" \| "failed" \| "superseded"` |  |
@@ -1112,6 +1117,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| allowed_model_routes | no | `({ [key: string]: string } \| null)` |  |
 | id | yes | `Schemas["Id"]` |  |
 | work_item_id | yes | `Schemas["Id"]` |  |
 | mandate_id | yes | `Schemas["Id"]` |  |

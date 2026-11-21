@@ -17,15 +17,20 @@ from zeekagent.domain.hyper_tasks import (
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    assignments,
+    mandates,
     objectives,
     plan_edges,
     plan_outcomes,
     requirements,
     target_resolutions,
+    transitions,
     work_items,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import node_at
+from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
@@ -96,10 +101,43 @@ def task_rows(*, details: bool = False) -> Select[tuple[Any, ...]]:
                 targets.c.proposal_index == plan_outcomes.c.proposal_index,
             ),
         )
+        source_id = func.coalesce(targets.c.source_input_id, requirements.c.source_input_id)
+        opted_in = (
+            select(service_meta.c.key)
+            .where(
+                service_meta.c.key == MODEL_SETTING,
+                service_meta.c.value_json["dispatch_enabled"].as_boolean().is_(True),
+            )
+            .exists()
+        )
+        issued = (
+            select(mandates.c.id)
+            .where(mandates.c.id == "mandate:" + source_id)
+            .correlate_except(mandates)
+            .exists()
+        )
+        failure = (
+            select(transitions.c.reason)
+            .where(
+                transitions.c.action == "dispatch",
+                transitions.c.scope_id == work_items.c.id,
+                transitions.c.input_revision == work_items.c.input_revision,
+                transitions.c.status == "blocked",
+            )
+            .scalar_subquery()
+        )
         statement = statement.add_columns(
-            func.coalesce(targets.c.source_input_id, requirements.c.source_input_id).label(
-                "source_input_id"
-            ),
+            select(assignments.c.run_id)
+            .where(assignments.c.work_item_id == work_items.c.id)
+            .order_by(assignments.c.created_at.desc(), assignments.c.id.desc())
+            .limit(1)
+            .scalar_subquery()
+            .label("run_id"),
+            func.coalesce(
+                failure,
+                case((and_(state == "ready", opted_in, ~issued), "source_dispatch_not_authorized")),
+            ).label("dispatch_reason"),
+            source_id.label("source_input_id"),
             requirements.c.id.label("requirement_id"),
             work_items.c.execution_settings.label("requested_settings"),
             work_items.c.session_id,

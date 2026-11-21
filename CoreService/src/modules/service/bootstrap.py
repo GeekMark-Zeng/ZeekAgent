@@ -573,8 +573,18 @@ def create_app(
                         data_dir=settings.data_dir,
                     ),
                 )
+                from zeekagent.modules.service.internal.application.hyper_dispatch import (
+                    WorkspaceDispatch,
+                )
+
+                shared_limit = settings.limits.concurrent_runs
                 dispatcher = RunDispatcher(
-                    app.state.runs, driver, max_workers=settings.limits.concurrent_runs
+                    app.state.runs,
+                    driver,
+                    max_workers=shared_limit,
+                    managed=WorkspaceDispatch(
+                        app.state.session_starts, app.state.settings_service, shared_limit
+                    ),
                 )
                 await dispatcher.start()
             app.state.dispatcher = dispatcher

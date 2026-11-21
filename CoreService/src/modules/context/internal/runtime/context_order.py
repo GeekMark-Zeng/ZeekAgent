@@ -36,7 +36,7 @@ def order_context_messages(records: list[Message]) -> list[Message]:
         cursor = index
         while cursor < len(ordered):
             candidate = ordered[cursor]
-            if candidate.role not in {"user", "tool"}:
+            if candidate.role not in {"user", "coordinator", "tool"}:
                 break
             if candidate.role == "tool":
                 if (candidate.turn_id, candidate.invocation_id) != (
@@ -49,6 +49,6 @@ def order_context_messages(records: list[Message]) -> list[Message]:
         if last_tool >= index:
             between = ordered[index : last_tool + 1]
             result.extend(message for message in between if message.role == "tool")
-            result.extend(message for message in between if message.role == "user")
+            result.extend(message for message in between if message.role != "tool")
             index = last_tool + 1
     return result

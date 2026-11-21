@@ -20,6 +20,9 @@ class RunExecutionLimit(StrictModel):
     mandate_id: NonemptyString
     mandate_revision: PositiveInt
     permission_level: PermissionLevel
+    allowed_model_routes: dict[str, str] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class ToolPermissionSettings(StrictModel):

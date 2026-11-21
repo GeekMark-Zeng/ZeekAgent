@@ -40,6 +40,52 @@ function setup() {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("saves the global dispatch window without replacing the coordinator model", async () => {
+  bridge.request.mockImplementation(async (operation) => {
+    if (operation === "getHyperAgent")
+      return reply({
+        database_epoch: "dispatch-epoch",
+        config_revision: 4,
+        dispatch_enabled: false,
+        max_active_work_items: 5,
+        coordinator_model_ref: "service/model",
+      });
+    return reply({ items: [] });
+  });
+  setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Dispatch settings" }),
+  );
+  fireEvent.click(
+    screen.getByRole("switch", { name: "Automatically start workspace tasks" }),
+  );
+  const limit = screen.getByRole("textbox", {
+    name: "Maximum active work items",
+  });
+  fireEvent.change(limit, { target: { value: "0" } });
+  expect(
+    (screen.getByRole("button", { name: "Save" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.change(limit, { target: { value: "3" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith("updateHyperAgent", {
+      body: {
+        database_epoch: "dispatch-epoch",
+        dispatch_enabled: true,
+        max_active_work_items: 3,
+      },
+      headers: { "If-Match": '"4"', "Idempotency-Key": expect.any(String) },
+    }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("dialog", { name: "Dispatch settings" }),
+    ).toBeNull(),
+  );
+});
+
 it("keeps the narrow conversation usable and returns keyboard focus when status closes", async () => {
   bridge.request.mockImplementation(async (operation) =>
     reply(

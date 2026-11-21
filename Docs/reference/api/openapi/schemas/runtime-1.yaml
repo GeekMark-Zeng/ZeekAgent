@@ -525,6 +525,7 @@ Message:
       - assistant
       - tool
       - system
+      - coordinator
     agent_name:
       anyOf:
       - type: string
@@ -687,6 +688,12 @@ RunExecutionLimit:
   additionalProperties: false
   description: Host-issued permission ceiling bound to a Run and its source mandate.
   properties:
+    allowed_model_routes:
+      anyOf:
+      - type: object
+        additionalProperties:
+          type: string
+      - type: 'null'
     id:
       $ref: ../openapi.yaml#/components/schemas/Id
     work_item_id:

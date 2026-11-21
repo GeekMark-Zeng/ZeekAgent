@@ -84,6 +84,7 @@ from zeekagent.modules.execution.api.policy import (
     ModelDispatchGate,
     ModelTargetPolicy,
     SteeringBoundary,
+    managed_model_source,
 )
 from zeekagent.modules.execution.api.processes import ProcessService
 from zeekagent.modules.execution.api.run_inputs import RunInputService
@@ -760,8 +761,14 @@ class RunDriver:
 
     async def execute(self, claimed: Run) -> None:
         run = claimed
+        source_token = None
         try:
             configuration = await self.runs.configuration(run.id)
+            if any(
+                limit is not None and limit.allowed_model_routes is not None
+                for limit in (claimed.execution_limit, configuration.execution_limit)
+            ):
+                source_token = managed_model_source.set((run.session_id, run.id))
             if configuration.model_binding is None and configuration.workflow is None:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_UNAVAILABLE,
@@ -912,3 +919,5 @@ class RunDriver:
                     )
         finally:
             self.controls.pop(run.id, None)
+            if source_token is not None:
+                managed_model_source.reset(source_token)

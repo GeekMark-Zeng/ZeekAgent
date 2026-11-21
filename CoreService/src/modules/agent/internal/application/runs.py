@@ -33,7 +33,7 @@ from zeekagent.modules.storage.api.pagination import Paginator
 from zeekagent.modules.storage.api.resource_records import session_record
 from zeekagent.modules.storage.api.resource_scope import require_session
 from zeekagent.modules.storage.api.run_history import RunHistoryQueries
-from zeekagent.modules.storage.api.run_queue import NEXT_RUN
+from zeekagent.modules.storage.api.run_queue import NEXT_RUN, ClaimClass, ClaimGate
 from zeekagent.modules.storage.api.run_repository import (
     accepted,
     check_identity,
@@ -83,6 +83,10 @@ class RunService:
         self.prepare_workspace = prepare_workspace
         self.on_success: Callable[[Transaction, Run], Awaitable[None]] | None = None
         self.development_router_model: Any = None
+        self.claim_gate: ClaimGate | None = None
+        self.on_managed_stop: (
+            Callable[[Transaction, RunExecutionLimit, str], Awaitable[None]] | None
+        ) = None
 
     def _elapsed_delta(self, row: RowMapping, now_ns: int) -> int:
         if (
@@ -449,21 +453,28 @@ class RunService:
         await run_event(transaction, run, "run.created", {"status": "queued", "version": 1})
         return accepted(run)
 
-    async def claim(self, worker_owner: str, excluded_run_ids: tuple[str, ...] = ()) -> Run | None:
+    async def claim(
+        self, worker_owner: str, excluded_run_ids: tuple[str, ...] = (), *, kind: ClaimClass = "any"
+    ) -> Run | None:
         from zeekagent.modules.agent.api.run_continuations import claim_continuation
 
         # Idle scans share a read connection. Only the transaction below can grant a lease.
         async with self.database.engine.connect() as connection:
-            has_run, has_resume = await pending_run_queues(connection, excluded_run_ids)
+            allowed = await self.claim_gate(connection, kind) if self.claim_gate else None
+            has_run, has_resume = await pending_run_queues(connection, excluded_run_ids, allowed)
         if has_resume:
-            resumed = await claim_continuation(self, worker_owner, excluded_run_ids)
+            resumed = await claim_continuation(self, worker_owner, excluded_run_ids, kind=kind)
             if resumed is not None:
                 return resumed
         if not has_run:
             return None
         async with self.database.transaction() as transaction:
+            allowed = (
+                await self.claim_gate(transaction.connection, kind) if self.claim_gate else None
+            )
+            query = NEXT_RUN if allowed is None else NEXT_RUN.where(allowed)
             row = (
-                (await transaction.connection.execute(NEXT_RUN, {"excluded": excluded_run_ids}))
+                (await transaction.connection.execute(query, {"excluded": excluded_run_ids}))
                 .mappings()
                 .first()
             )
@@ -534,6 +545,8 @@ class RunService:
         run = run_record(row)
         if run.status in TERMINAL_STATUSES or run.status == "cancelling":
             return run
+        if run.execution_limit is not None and self.on_managed_stop is not None:
+            await self.on_managed_stop(transaction, run.execution_limit, run.id)
         return await self._transition(
             transaction, row, "cancelling", reason, worker_owner=row["worker_owner"]
         )

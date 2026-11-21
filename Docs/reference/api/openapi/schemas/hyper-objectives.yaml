@@ -317,6 +317,10 @@ HyperState:
     dispatch_enabled:
       type: boolean
       title: Dispatch Enabled
+    max_active_work_items:
+      type: integer
+      minimum: 1
+      default: 5
     config_revision:
       type: integer
       minimum: 1.0
@@ -531,7 +535,13 @@ HyperInputEvent:
   - payload
   additionalProperties: true
 HyperModelPatch:
+  minProperties: 2
   properties:
+    dispatch_enabled:
+      type: boolean
+    max_active_work_items:
+      type: integer
+      minimum: 1
     database_epoch:
       type: string
       maxLength: 256
@@ -547,7 +557,6 @@ HyperModelPatch:
   type: object
   required:
   - database_epoch
-  - coordinator_model_ref
   title: HyperModelPatch
 HyperPlan:
   properties:

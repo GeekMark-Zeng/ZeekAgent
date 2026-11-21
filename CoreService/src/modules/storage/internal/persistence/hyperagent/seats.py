@@ -1,0 +1,161 @@
+"""A reservation and its accepted Run occupy one managed place, including unfinished effects."""
+
+from typing import Literal
+
+from sqlalchemy import and_, false, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement
+
+from zeekagent.modules.storage.internal.persistence.agent_task_lease_tables import agent_task_leases
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    assignments,
+    objectives,
+    transitions,
+    work_items,
+)
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
+from zeekagent.modules.storage.internal.persistence.process_tables import processes
+from zeekagent.modules.storage.internal.persistence.run_queue import ClaimClass, ClaimGate
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
+from zeekagent.modules.storage.internal.persistence.tables import service_meta
+from zeekagent.modules.storage.internal.persistence.transactions import Database
+
+_live_child = (
+    select(agent_tasks.c.id)
+    .select_from(
+        agent_tasks.join(
+            agent_task_leases,
+            agent_task_leases.c.task_id == agent_tasks.c.id,
+        )
+    )
+    .where(agent_tasks.c.run_id == runs.c.id, agent_task_leases.c.owner.is_not(None))
+    .exists()
+)
+_live_effect = (
+    select(operations.c.id)
+    .where(operations.c.run_id == runs.c.id, operations.c.status.in_(("running", "unknown")))
+    .exists()
+)
+_live_process = (
+    select(processes.c.id)
+    .where(
+        processes.c.run_id == runs.c.id,
+        processes.c.status.in_(("starting", "running", "stopping", "recovery_required")),
+    )
+    .exists()
+)
+occupies_seat = or_(
+    runs.c.status.in_(("queued", "running", "cancelling")),
+    _live_child,
+    _live_effect,
+    _live_process,
+)
+has_assignment = (
+    select(assignments.c.id)
+    .where(
+        assignments.c.run_id == runs.c.id,
+        assignments.c.generation == runs.c.generation,
+        assignments.c.status == "active",
+    )
+    .exists()
+)
+_reserved = (
+    select(func.count())
+    .select_from(transitions)
+    .where(
+        transitions.c.action == "dispatch",
+        transitions.c.status == "leased",
+    )
+    .scalar_subquery()
+)
+_managed = (
+    select(func.count())
+    .select_from(assignments.join(runs, runs.c.id == assignments.c.run_id))
+    .where(
+        assignments.c.status == "active",
+        assignments.c.generation == runs.c.generation,
+        occupies_seat,
+    )
+    .scalar_subquery()
+)
+_foreground = (
+    select(func.count())
+    .select_from(runs)
+    .where(
+        runs.c.status.in_(("running", "cancelling")),
+        runs.c.worker_owner.is_not(None),
+        ~has_assignment,
+    )
+    .scalar_subquery()
+)
+_count = select(_reserved + _managed, _foreground)
+
+
+async def seats(connection: AsyncConnection) -> tuple[int, int]:
+    managed, foreground = (await connection.execute(_count)).one()
+    return managed, foreground
+
+
+_linked = (
+    select(assignments.c.id)
+    .where(
+        assignments.c.run_id == runs.c.id,
+        assignments.c.status.in_(("active", "review_required")),
+    )
+    .exists()
+)
+_current = (
+    select(assignments.c.id)
+    .select_from(
+        assignments.join(work_items, work_items.c.id == assignments.c.work_item_id).join(
+            objectives, objectives.c.id == work_items.c.objective_id
+        )
+    )
+    .where(
+        assignments.c.run_id == runs.c.id,
+        assignments.c.status == "active",
+        assignments.c.generation == runs.c.generation,
+        objectives.c.intent != "stopped",
+        objectives.c.review_required.is_(False),
+        work_items.c.intent != "stopped",
+        work_items.c.management_state == "managed",
+    )
+    .exists()
+)
+_window = (
+    select(service_meta.c.value_json["max_active_work_items"].as_integer())
+    .where(service_meta.c.key == MODEL_SETTING)
+    .scalar_subquery()
+)
+_policy = select(
+    _window,
+    select(assignments.c.id)
+    .where(assignments.c.status.in_(("active", "review_required")))
+    .exists(),
+)
+
+
+async def claim_filter(
+    connection: AsyncConnection, kind: Literal["any", "foreground", "managed"], shared_limit: int
+) -> ColumnElement[bool] | None:
+    window, has_managed = (await connection.execute(_policy)).one()
+    if window is None and not has_managed:
+        return false() if kind == "managed" else None
+    occupied, foreground = await seats(connection)
+    new_slot = occupied + foreground < shared_limit
+    ordinary = ~_linked if new_slot else false()
+    if kind == "foreground":
+        return ordinary
+    retained = _current if new_slot and occupied < (window or 5) else and_(_current, occupies_seat)
+    return retained if kind == "managed" else or_(ordinary, retained)
+
+
+def managed_claim_gate(database: Database, capacity: int) -> ClaimGate:
+    async def current(connection: AsyncConnection, kind: ClaimClass) -> ColumnElement[bool] | None:
+        if not database.may_have_managed_work:
+            return false() if kind == "managed" else None
+        return await claim_filter(connection, kind, capacity)
+
+    return current

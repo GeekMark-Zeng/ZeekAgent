@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 派工设置与实际工作区会话
+
+全局工具栏可开启自动派工、保存受管工单上限。修改时使用当前配置版本与数据库代次，单独修改开关或上限会保留协调模型选择。已派工的工单可跳到原工作区会话，分工消息以「由 HyperAgent 分派」标明来源。[服务与入口](../../../implementation/core-service/hyperagent.md#启用派工与查看执行) · [桌面交互回归](../../../../StudioClient/tests/hyperagent-objectives.test.tsx)
+
 ## 2026-11-21 工作区 Run 的授权来源
 
 桌面契约可读取受管 Run 的工单、授权修订与权限上限。旧 Run 可以省略该字段。服务与桌面共用的规范已更新到 rc.110。[运行时权限说明](../../../implementation/core-service/hyperagent.md#工作区-run-如何保留授权上限)

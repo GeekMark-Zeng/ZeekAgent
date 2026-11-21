@@ -13,18 +13,28 @@ from zeekagent.modules.agent.api.driver import RunDriver
 from zeekagent.modules.agent.api.run_continuations import RunContinuationService
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.service.internal.application.execution_recovery import ExecutionRecovery
+from zeekagent.modules.service.internal.application.hyper_dispatch import WorkspaceDispatch
 from zeekagent.modules.storage.api import run_tables as run_tables
 
 logger = logging.getLogger(__name__)
 
 
 class RunDispatcher:
-    def __init__(self, runs: RunService, driver: RunDriver, *, max_workers: int) -> None:
+    def __init__(
+        self,
+        runs: RunService,
+        driver: RunDriver,
+        *,
+        max_workers: int,
+        managed: WorkspaceDispatch | None = None,
+    ) -> None:
         if max_workers < 1:
             raise ValueError("At least one run worker is required.")
         self.runs = runs
         self.driver = driver
         self.max_workers = max_workers
+        self.managed = managed
+        self.prefer_managed = False
         self.owner = new_id("worker")
         self.wake = runs.database.run_queue_changed
         self.stopping = False
@@ -35,6 +45,8 @@ class RunDispatcher:
         if self.loop_task is not None:
             raise RuntimeError("Run dispatch is already started.")
         await self.runs.recover_interrupted()
+        if self.managed is not None:
+            await self.managed.journal.recover()
         await ExecutionRecovery(self.runs, self.driver.connections.saver).reconcile()
         await self.driver.task_scheduler.recover()
         if self.driver.connections.saver is not None:
@@ -93,7 +105,21 @@ class RunDispatcher:
                 self.runs.database.maintenance.try_use(self.wake)
             ):
                 return False
-            run = await self.runs.claim(self.owner, tuple(self.workers))
+            excluded = tuple(self.workers)
+            if self.managed is None or not await self.managed.journal.scheduling_enabled():
+                run = await self.runs.claim(self.owner, excluded)
+            else:
+                run = None
+                for managed_turn in (self.prefer_managed, not self.prefer_managed):
+                    run = await self.runs.claim(
+                        self.owner, excluded, kind="managed" if managed_turn else "foreground"
+                    )
+                    if run is not None:
+                        self.prefer_managed = not managed_turn
+                        break
+                    if managed_turn and await self.managed.try_prepare(admission):
+                        self.prefer_managed = False
+                        return True
             if run is None:
                 return False
             worker = asyncio.create_task(self._execute(run, admission.pop_all()))
@@ -112,6 +138,8 @@ class RunDispatcher:
                             logger.error(
                                 "Run worker requires reconciliation.", extra={"run_id": run_id}
                             )
+                if self.managed is not None:
+                    await self.managed.cancel_stopped()
                 await self._cancel_without_worker()
                 while not self.stopping and len(self.workers) < self.max_workers:
                     if not await self._launch_next():
@@ -129,6 +157,8 @@ class RunDispatcher:
         self.notify()
         if self.loop_task is not None:
             await self.loop_task
+        if self.managed is not None:
+            await self.managed.close()
         controlled = dict(self.driver.controls)
         for control in controlled.values():
             await control.stop("shutdown")

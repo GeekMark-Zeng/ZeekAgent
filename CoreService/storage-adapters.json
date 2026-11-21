@@ -927,10 +927,9 @@
     "modules/memory/internal/application/memory_extraction.py": [
       "sqlalchemy.dialects.sqlite:insert",
       "sqlalchemy:select,update",
-      "zeekagent.modules.storage.api.conversation_tables:session_messages,sessions",
+      "zeekagent.modules.storage.api.conversation_tables:sessions",
       "zeekagent.modules.storage.api.job_tables:jobs",
       "zeekagent.modules.storage.api.operation_tables:retention_pins",
-      "zeekagent.modules.storage.api.run_tables:config_snapshots,runs",
       "zeekagent.modules.storage.api.transactions:Transaction"
     ],
     "modules/service/internal/api/agent_task_routes.py": [

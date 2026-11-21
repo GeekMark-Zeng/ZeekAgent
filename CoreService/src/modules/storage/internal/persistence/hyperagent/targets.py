@@ -379,6 +379,7 @@ class TargetJournal:
                 await refresh_readiness(
                     tx.connection, objective_id, row.input_revision, item=row.work_item_id
                 )
+                tx.may_unblock_runs = True
             current = await tx.connection.scalar(
                 update(objectives)
                 .where(objectives.c.id == objective_id)

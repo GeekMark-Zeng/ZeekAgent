@@ -13,7 +13,7 @@ from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 NonemptyString = Annotated[str, Field(min_length=1)]
 ExecutionMode = Literal["trusted_local", "isolated"]
-MessageRole = Literal["user", "assistant", "tool", "system"]
+MessageRole = Literal["user", "assistant", "tool", "system", "coordinator"]
 
 
 def _nonnullable_schema(value: JsonSchemaValue) -> None:

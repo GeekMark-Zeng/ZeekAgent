@@ -11,6 +11,8 @@ from zeekagent.domain.models import PositiveInt, StrictModel
 HyperTaskState = Literal[
     "registered",
     "ready",
+    "dispatched",
+    "dispatch_blocked",
     "waiting_dependency",
     "awaiting_plan",
     "paused",
@@ -39,6 +41,8 @@ class HyperTaskDetail(HyperTaskSummary):
     requested_settings: HyperExecutionPreferences
     session_id: str | None
     development_id: str | None
+    run_id: str | None = None
+    dispatch_reason: str | None = None
     closure: str
 
 

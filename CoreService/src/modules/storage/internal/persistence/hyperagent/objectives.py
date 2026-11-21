@@ -422,7 +422,10 @@ class ObjectiveJournal:
                 )
                 if self.planning and action in {"pause", "stop"}:
                     await self.planning.cancel_pending(tx, identity)
-                pending = transitions.c.objective_id == identity
+                pending = (transitions.c.objective_id == identity) & (
+                    transitions.c.action == "coordinate_input"
+                )
+                tx.may_unblock_runs = True
                 if action == "resume":
                     pending &= (transitions.c.status == "held") & (transitions.c.reason == "paused")
                 elif action == "pause":

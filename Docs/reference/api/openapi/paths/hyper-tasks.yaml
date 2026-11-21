@@ -29,6 +29,8 @@
         - enum:
           - registered
           - ready
+          - dispatched
+          - dispatch_blocked
           - waiting_dependency
           - awaiting_plan
           - paused

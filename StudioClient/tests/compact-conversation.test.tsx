@@ -92,6 +92,20 @@ function transcript(messages: RecordValue[], status = "running") {
   );
 }
 
+it("shows a delegated workspace instruction with its coordinator attribution", () => {
+  render(
+    transcript([
+      message("assigned", [{ type: "text", text: "Review the ledger." }], {
+        role: "coordinator",
+      }),
+    ]),
+  );
+  const attribution = screen.getByText("Assigned by HyperAgent");
+  expect(
+    within(attribution.closest("article")!).getByText("Review the ledger."),
+  ).toBeTruthy();
+});
+
 it("shows one tool directly and opens its details without an extra group", () => {
   render(transcript([call("a"), result("a")]));
   expect(screen.queryByText("Output for a")).toBeNull();

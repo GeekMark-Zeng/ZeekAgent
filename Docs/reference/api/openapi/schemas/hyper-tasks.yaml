@@ -93,6 +93,8 @@ HyperTaskDetail:
       enum:
       - registered
       - ready
+      - dispatched
+      - dispatch_blocked
       - waiting_dependency
       - awaiting_plan
       - paused
@@ -135,6 +137,14 @@ HyperTaskDetail:
     closure:
       type: string
       title: Closure
+    run_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+    dispatch_reason:
+      anyOf:
+      - type: string
+      - type: 'null'
   additionalProperties: false
   type: object
   required:
@@ -198,6 +208,8 @@ HyperTaskSummary:
       enum:
       - registered
       - ready
+      - dispatched
+      - dispatch_blocked
       - waiting_dependency
       - awaiting_plan
       - paused

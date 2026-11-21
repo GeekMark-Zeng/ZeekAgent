@@ -458,3 +458,19 @@
   top: 11px;
   inset-inline-end: 10px;
 }
+.modal.hyper-dispatch-settings {
+  width: min(440px, calc(100vw - 32px));
+}
+.hyper-dispatch-toggle,
+.hyper-dispatch-window {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.hyper-dispatch-window {
+  margin-top: 1rem;
+}
+.hyper-dispatch-window input {
+  width: 5.25rem;
+}

@@ -3,11 +3,20 @@
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import (
     WorkspaceDirectory as WorkspaceDirectory,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch import (
+    DispatchJournal as DispatchJournal,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch import (
+    DispatchReservation as DispatchReservation,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.objectives import (
     ObjectiveJournal as ObjectiveJournal,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     PlanningJournal as PlanningJournal,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.seats import (
+    managed_claim_gate as managed_claim_gate,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.targets import (
     TargetJournal as TargetJournal,

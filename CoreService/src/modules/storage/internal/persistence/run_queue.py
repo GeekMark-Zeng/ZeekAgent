@@ -1,13 +1,20 @@
 """Use the same eligibility predicates for a read probe and the atomic worker claim."""
 
+from collections.abc import Awaitable, Callable
+from typing import Literal
+
 from sqlalchemy import and_, bindparam, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement
 
 from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, turns
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
 from zeekagent.modules.storage.internal.persistence.workspace_access import workspace_has_owner
+
+ClaimClass = Literal["any", "foreground", "managed"]
+ClaimGate = Callable[[AsyncConnection, ClaimClass], Awaitable[ColumnElement[bool] | None]]
 
 _binding = working_copies.alias("session_copy")
 _older_run, _older_turn = runs.alias("older_run"), turns.alias("older_turn")
@@ -79,7 +86,17 @@ _HAS_WORK = select(
 
 
 async def pending_run_queues(
-    connection: AsyncConnection, excluded: tuple[str, ...]
+    connection: AsyncConnection,
+    excluded: tuple[str, ...],
+    allowed: ColumnElement[bool] | None = None,
 ) -> tuple[bool, bool]:
-    queued, resume = (await connection.execute(_HAS_WORK, {"excluded": excluded})).one()
+    query = (
+        _HAS_WORK
+        if allowed is None
+        else select(
+            _queued.with_only_columns(runs.c.id).where(allowed).exists(),
+            _resumable.with_only_columns(runs.c.id).where(allowed).exists(),
+        )
+    )
+    queued, resume = (await connection.execute(query, {"excluded": excluded})).one()
     return queued, resume

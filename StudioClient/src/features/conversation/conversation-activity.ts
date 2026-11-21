@@ -95,6 +95,7 @@ export function conversationEntries(
     );
     const protectedMessage =
       message.role === "user" ||
+      message.role === "coordinator" ||
       (visible.length > 0 &&
         ["failed", "superseded"].includes(text(message.status))) ||
       visible.some(

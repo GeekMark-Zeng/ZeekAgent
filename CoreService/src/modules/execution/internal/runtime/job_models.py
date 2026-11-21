@@ -85,6 +85,12 @@ class StructuredJobModel:
         output_policy: OutputBudgetPolicy | None = None,
     ) -> tuple[T, Usage]:
         assert configuration.model_binding is not None
+        limit = configuration.execution_limit
+        if limit is not None and limit.allowed_model_routes is not None:
+            from zeekagent.modules.contracts.api.run_model_routes import require_routes
+
+            for binding in [configuration.model_binding, *configuration.fallback_bindings]:
+                require_routes(binding, limit.allowed_model_routes)
         native = all(
             item.profile.structured_output or item.profile.tool_calling
             for item in [configuration.model_binding, *configuration.fallback_bindings]

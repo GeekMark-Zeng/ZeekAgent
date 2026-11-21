@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from typing import Any, Literal
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
@@ -11,6 +12,7 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ModelBinding, Provider, ProviderDefinition
 from zeekagent.modules.contracts.api.provider_identity import activation_digest, provider_id
+from zeekagent.modules.contracts.api.run_model_routes import require_routes
 from zeekagent.modules.execution.internal.configuration.model_selection import (
     ModelResolver,
     select_provider,
@@ -20,6 +22,7 @@ from zeekagent.modules.execution.ports import RunReader
 from zeekagent.modules.storage.api.configuration_tables import configuration_mutations
 from zeekagent.modules.storage.api.execution import require_running
 from zeekagent.modules.storage.api.provider_tables import providers
+from zeekagent.modules.storage.api.run_access import read_run_model_routes
 from zeekagent.modules.storage.api.transactions import Database
 
 
@@ -32,6 +35,11 @@ class SteeringBoundary(ServiceError):
         )
 
 
+managed_model_source: ContextVar[tuple[str, str] | None] = ContextVar(
+    "managed_model_source", default=None
+)
+
+
 class ModelTargetPolicy:
     def __init__(self, database: Database, settings: AppSettings) -> None:
         self.resolver = ModelResolver(database, settings)
@@ -39,12 +47,22 @@ class ModelTargetPolicy:
         self.catalog = ProviderCatalog(database, settings)
 
     async def authorize(self, binding: ModelBinding) -> None:
+        source = managed_model_source.get()
+        if source is not None:
+            await self.authorize_run_source(binding, *source)
         await self._authorize(
             binding.provider_resource_id or binding.model_ref.partition("/")[0],
             binding.provider,
             binding.workspace_id,
             binding.provider_scope,
         )
+
+    async def authorize_run_source(
+        self, binding: ModelBinding, session_id: str, run_id: str
+    ) -> None:
+        async with self.database.engine.connect() as connection:
+            allowed = await read_run_model_routes(connection, session_id, run_id)
+        require_routes(binding, allowed)
 
     async def authorize_coordinator(self, binding: ModelBinding) -> None:
         if (

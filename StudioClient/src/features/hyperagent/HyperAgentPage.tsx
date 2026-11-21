@@ -13,6 +13,7 @@ import { serviceScope } from "../../state/service-scope";
 import { Button, Glyph, IconButton } from "../../ui";
 import { ResizableInspector } from "../shared/ResizableInspector";
 import { HyperAgentDirectory } from "./HyperAgentDirectory";
+import { DispatchSettings } from "./DispatchSettings";
 import { ObjectiveConversation, QueryError } from "./ObjectiveConversation";
 import {
   ObjectiveStatusDrawer,
@@ -248,6 +249,7 @@ function Coordination({
     "conversation",
   );
   const [history, setHistory] = useState(false);
+  const [dispatchSettings, setDispatchSettings] = useState(false);
   const { ref, compact } = useObjectiveLayout();
   const [drawer, setDrawer] = useState(false);
   useEffect(() => {
@@ -312,6 +314,15 @@ function Coordination({
             </button>
           </div>
           <div className="hyper-toolbar-actions">
+            <IconButton
+              icon="settings"
+              label="Dispatch settings"
+              aria-haspopup="dialog"
+              onClick={() => setDispatchSettings(true)}
+            />
+            {dispatchSettings && (
+              <DispatchSettings close={() => setDispatchSettings(false)} />
+            )}
             {compact && view === "conversation" && (
               <IconButton
                 icon="checklist"

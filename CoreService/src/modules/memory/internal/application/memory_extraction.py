@@ -9,22 +9,24 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import Job, JobStatus, MemoryExtractionJobResult
 from zeekagent.domain.memory_extraction import ExtractedMemories, MemoryExtractionPayload
 from zeekagent.domain.model_budgets import OutputBudgetPolicy
-from zeekagent.domain.models import Diagnostic, MemorySettings
-from zeekagent.domain.resources import Message, Page
+from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.resources import Page
 from zeekagent.domain.runs import Run, RunConfiguration, Usage
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.modules.contracts.api.summary_chunks import SummaryChunk, summary_chunks
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
+from zeekagent.modules.execution.api.policy import managed_model_source
 from zeekagent.modules.memory.internal.application.extraction_candidates import candidates, describe
 from zeekagent.modules.memory.internal.application.memories import MemoryService
-from zeekagent.modules.storage.api.conversation_tables import session_messages, sessions
-from zeekagent.modules.storage.api.execution_repository import nested_invocation_ids
-from zeekagent.modules.storage.api.history_queries import message_view
+from zeekagent.modules.storage.api.conversation_tables import sessions
 from zeekagent.modules.storage.api.job_tables import jobs
 from zeekagent.modules.storage.api.jobs import JobLease, JobService
+from zeekagent.modules.storage.api.memory_extraction_sources import (
+    extraction_configuration,
+    new_extraction_messages,
+)
 from zeekagent.modules.storage.api.operation_tables import retention_pins
 from zeekagent.modules.storage.api.pagination import Paginator
-from zeekagent.modules.storage.api.run_tables import config_snapshots, runs
 from zeekagent.modules.storage.api.transactions import Transaction
 
 
@@ -35,54 +37,12 @@ class MemoryExtractionService:
         self.jobs, self.memories, self.model = jobs, memories, model
 
     async def accept_finished(self, transaction: Transaction, run: Run) -> None:
-        value = await transaction.connection.scalar(
-            select(config_snapshots.c.snapshot_json)
-            .join(runs, runs.c.config_snapshot_id == config_snapshots.c.id)
-            .where(runs.c.id == run.id)
-        )
-        config = RunConfiguration.model_validate(value)
-        if (
-            not MemorySettings.model_validate(config.memory).automatic_extraction
-            or config.extraction_binding is None
-        ):
+        config = await extraction_configuration(transaction.connection, run)
+        if config is None:
             return
-        queued = await transaction.connection.scalar(
-            select(runs.c.id).where(runs.c.session_id == run.session_id, runs.c.status == "queued")
+        records = await new_extraction_messages(
+            transaction.connection, run.session_id, config.context_epoch
         )
-        if queued is not None:
-            return
-        prior = list(
-            await transaction.connection.scalars(
-                select(jobs.c.payload_json).where(
-                    jobs.c.kind == "memory_extraction",
-                    jobs.c.status.not_in(["failed", "cancelled"]),
-                    jobs.c.payload_json["session_id"].as_string() == run.session_id,
-                )
-            )
-        )
-        if any(item.get("run_id") == run.id for item in prior):
-            return
-        covered = {
-            (source["id"], source["version"], source["digest"])
-            for item in prior
-            for source in item.get("sources", [])
-        }
-        child_ids = set(await transaction.connection.scalars(nested_invocation_ids()))
-        records = [
-            Message.model_validate(item)
-            for item in await transaction.connection.scalars(
-                message_view(run.session_id).where(
-                    session_messages.c.context_epoch == config.context_epoch
-                )
-            )
-        ]
-        records = [
-            item
-            for item in records
-            if item.status == "completed"
-            and item.invocation_id not in child_ids
-            and (item.id, item.version, item.content_digest) not in covered
-        ]
         if not records:
             return
         sources = [
@@ -99,11 +59,6 @@ class MemoryExtractionService:
             configuration=config,
             replacement_enabled=True,
         )
-        existing = await transaction.connection.scalar(
-            select(jobs.c.id).where(jobs.c.kind == "memory_extraction", jobs.c.run_id == run.id)
-        )
-        if existing is not None:
-            return
         accepted = await self.jobs.enqueue_in_transaction(
             transaction,
             "memory_extraction",
@@ -111,18 +66,19 @@ class MemoryExtractionService:
             recovery_policy="restart",
             run_id=run.id,
         )
-        for source in sources:
-            await transaction.connection.execute(
-                insert(retention_pins)
-                .values(
-                    target_kind="message",
-                    target_id=source.id,
-                    owner_kind="job",
-                    owner_id=accepted.body["job_id"],
-                    reason="Frozen automatic extraction source",
-                )
-                .on_conflict_do_nothing()
-            )
+        await transaction.connection.execute(
+            insert(retention_pins).on_conflict_do_nothing(),
+            [
+                {
+                    "target_kind": "message",
+                    "target_id": source.id,
+                    "owner_kind": "job",
+                    "owner_id": accepted.body["job_id"],
+                    "reason": "Frozen automatic extraction source",
+                }
+                for source in sources
+            ],
+        )
 
     async def execute(self, lease: JobLease) -> MemoryExtractionJobResult:
         payload = MemoryExtractionPayload.model_validate(lease.payload)
@@ -136,10 +92,32 @@ class MemoryExtractionService:
         )
         records = {item.id: item for item in payload.messages}
         if not payload.preparation_complete:
-            await self.prepare(lease, payload, config)
+            token = None
+            if config.execution_limit and config.execution_limit.allowed_model_routes is not None:
+                token = managed_model_source.set((payload.session_id, payload.run_id))
+            try:
+                await self.prepare(lease, payload, config)
+            finally:
+                if token is not None:
+                    managed_model_source.reset(token)
         memory_ids = []
         diagnostics = []
-        for fact in (fact for result in payload.prepared_result for fact in result.facts):
+        facts = [fact for result in payload.prepared_result for fact in result.facts]
+        if config.execution_limit:
+            authentic_users = {item.id for item in payload.messages if item.role == "user"}
+            if any(
+                fact.scope == "user"
+                and fact.category == "preference"
+                and authentic_users.isdisjoint(fact.source_ids)
+                for fact in facts
+            ):
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST,
+                    "A lasting user preference from managed work must cite a user message.",
+                    422,
+                    details={"reason": "missing_user_preference_source"},
+                )
+        for fact in facts:
             sources = list(
                 dict.fromkeys(
                     [

@@ -258,6 +258,14 @@ class ObservedAgentInvocation:
 
             async def authorize(binding: Any) -> None:
                 await self.authorize_parent()
+                from zeekagent.modules.execution.api.policy import managed_model_source
+
+                if (
+                    run.execution_limit
+                    and run.execution_limit.allowed_model_routes is not None
+                    and managed_model_source.get() != (run.session_id, run.id)
+                ):
+                    await self.driver.policy.authorize_run_source(binding, run.session_id, run.id)
                 await self.driver.policy.authorize(binding)
                 await policy.current_limit()
 

@@ -82,6 +82,9 @@ export const MessageView = memo(function MessageView({
         data-message-id={text(message.id)}
       >
         <div className="message-content">
+          {message.role === "coordinator" && (
+            <header className="muted small">Assigned by HyperAgent</header>
+          )}
           {!toolDetails &&
             message.role !== "user" &&
             ["failed", "superseded"].includes(text(message.status)) && (

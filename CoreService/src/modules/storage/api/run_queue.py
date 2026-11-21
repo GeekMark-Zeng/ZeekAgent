@@ -6,3 +6,9 @@ from zeekagent.modules.storage.internal.persistence.run_queue import (
 from zeekagent.modules.storage.internal.persistence.run_queue import (
     NEXT_RUN as NEXT_RUN,
 )
+from zeekagent.modules.storage.internal.persistence.run_queue import (
+    ClaimClass as ClaimClass,
+)
+from zeekagent.modules.storage.internal.persistence.run_queue import (
+    ClaimGate as ClaimGate,
+)
