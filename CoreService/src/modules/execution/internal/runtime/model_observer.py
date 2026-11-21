@@ -21,6 +21,7 @@ from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import CheckpointRef, Usage
 from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.capabilities.models.api.provider_failures import provider_failure_diagnostic
+from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.contracts.api.context_limits import ContextInputLimit, estimate_input
 from zeekagent.modules.contracts.api.message_markers import (
     observed_markers,
@@ -251,28 +252,34 @@ class ModelObserver(AsyncCallbackHandler):
         if limit is not None and any(tokens > limit for tokens in estimate.per_request):
             assert isinstance(model_ref, str)
             raise ContextInputLimit(model_ref, max(estimate.per_request), limit)
-        attempt = await self.journal.begin_attempt(
-            self.invocation_id,
-            "model:" + str(run_id),
-            kind="model",
-            parent_attempt_id=self.parent_attempt_id,
-            model_ref=(kwargs.get("metadata") or {}).get("zeek_model_ref"),
-        )
-        call = ObservedModelCall(
-            attempt.id,
-            model_ref=model_ref,
-            estimated_input=estimate.total,
-            image_inputs=estimate.image_inputs,
-            image_adjustment=estimate.image_adjustment,
-            calibration_revision=revision,
-            output_budget_tokens=output_budget,
-            structured_output=contract is not None,
-            tool_names=estimate.tool_names,
-            sealed=not self.stream_outputs,
-            measurement=measurements.start(attempt.id, self.invocation_id, started),
-            workflow_stage=current_model_stage.get() if self.stream_outputs else None,
-        )
-        self.calls[str(run_id)] = call
+
+        async def register_call() -> ObservedModelCall:
+            attempt = await self.journal.begin_attempt(
+                self.invocation_id,
+                "model:" + str(run_id),
+                kind="model",
+                parent_attempt_id=self.parent_attempt_id,
+                model_ref=model_ref,
+            )
+            call = ObservedModelCall(
+                attempt.id,
+                model_ref=model_ref,
+                estimated_input=estimate.total,
+                image_inputs=estimate.image_inputs,
+                image_adjustment=estimate.image_adjustment,
+                calibration_revision=revision,
+                output_budget_tokens=output_budget,
+                structured_output=contract is not None,
+                tool_names=estimate.tool_names,
+                sealed=not self.stream_outputs,
+                measurement=measurements.start(attempt.id, self.invocation_id, started),
+                workflow_stage=current_model_stage.get() if self.stream_outputs else None,
+            )
+            self.calls[str(run_id)] = call
+            return call
+
+        # Cancellation must not strand a committed attempt outside the finalizer's registry.
+        call = await complete_cleanup(register_call())
         injection = current_memory.get()
         memory_sources = injection.sources if injection is not None else []
         native_ids = {
@@ -300,7 +307,7 @@ class ModelObserver(AsyncCallbackHandler):
         initial = self.first_request() if self.first_request is not None else None
         self.first_request = None
         await self.contexts.capture(
-            attempt.id,
+            call.attempt_id,
             output_budget_tokens=output_budget,
             model_profile=self.model_profiles.get(model_ref)
             if isinstance(model_ref, str)
@@ -369,7 +376,7 @@ class ModelObserver(AsyncCallbackHandler):
             dict.fromkeys(source.id for source in [*message_sources, *memory_sources])
         )
         if self.stream_outputs:
-            message = await self.streams.open(attempt.id, source_ids=source_ids)
+            message = await self.streams.open(call.attempt_id, source_ids=source_ids)
             call.message_id = message.id
 
     async def on_stream_event(self, event: Any, *, run_id: UUID, **kwargs: Any) -> None:
