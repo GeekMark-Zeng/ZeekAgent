@@ -4,7 +4,18 @@ import asyncio
 from pathlib import Path
 
 import pytest
-from sqlalchemy import func, insert, select, text
+from sqlalchemy import (
+    Column,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Integer,
+    String,
+    Table,
+    func,
+    insert,
+    select,
+    text,
+)
 
 from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
@@ -15,6 +26,7 @@ from tests.api.test_working_copies import create_session, finish_copy
 from tests.session_seeds import seed_session
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.serialization import utc_now
+from zeekagent.modules.storage.api.tables import metadata
 from zeekagent.modules.storage.internal.application.history import HistoryService
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     message_versions,
@@ -56,6 +68,42 @@ async def finish_delete(app):
     return await app.state.jobs.finish(
         lease, "succeeded", result=result, publish=app.state.lifecycle.publish
     )
+
+
+async def test_session_cleanup_matches_the_whole_owner_key_when_sequences_overlap(app, client):
+    first, second = (await seed(client, "first"))["id"], (await seed(client, "second"))["id"]
+    parent = Table(
+        "test_scoped_sequences",
+        metadata,
+        Column("session_id", String, ForeignKey("zeek_sessions.id"), primary_key=True),
+        Column("sequence", Integer, primary_key=True),
+    )
+    child = Table(
+        "test_scoped_samples",
+        metadata,
+        Column("sample", String, primary_key=True),
+        Column("owner", String),
+        Column("sequence", Integer),
+        ForeignKeyConstraint(["owner", "sequence"], [parent.c.session_id, parent.c.sequence]),
+    )
+    db = app.state.connections.business
+    try:
+        async with db.transaction() as tx:
+            await tx.connection.run_sync(parent.create)
+            await tx.connection.run_sync(child.create)
+            for owner in (first, second):
+                await tx.connection.execute(insert(parent).values(session_id=owner, sequence=1))
+                await tx.connection.execute(
+                    insert(child).values(sample=owner, owner=owner, sequence=1)
+                )
+        await remove(client, first)
+        assert (await finish_delete(app)).status == "succeeded"
+        async with db.engine.connect() as connection:
+            assert list(await connection.scalars(select(child.c.sample))) == [second]
+            assert list(await connection.scalars(select(parent.c.session_id))) == [second]
+    finally:
+        metadata.remove(child)
+        metadata.remove(parent)
 
 
 async def test_workspace_archive_restores_and_blocks_new_work(app, client, tmp_path):

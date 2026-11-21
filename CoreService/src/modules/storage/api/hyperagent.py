@@ -18,6 +18,12 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import (
     managed_claim_gate as managed_claim_gate,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.session_retirement import (
+    hold_incomplete_dispatch_history as hold_incomplete_dispatch_history,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.session_retirement import (
+    retire_session_bindings as retire_session_bindings,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.targets import (
     TargetJournal as TargetJournal,
 )

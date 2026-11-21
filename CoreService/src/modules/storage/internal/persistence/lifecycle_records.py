@@ -11,6 +11,7 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import s
 from zeekagent.modules.storage.internal.persistence.development_processes import (
     reap_run_reservations,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import COORDINATION_TABLES
 from zeekagent.modules.storage.internal.persistence.tables import (
     list_snapshot_items,
     list_snapshots,
@@ -20,7 +21,9 @@ from zeekagent.modules.storage.internal.persistence.tables import (
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 
 Rows = dict[str, list[dict[str, Any]]]
+COORDINATION_TABLE_NAMES = frozenset(table.name for table in COORDINATION_TABLES)
 EXCLUDED = {
+    *COORDINATION_TABLE_NAMES,
     "zeek_workspaces",
     "zeek_sessions",
     "zeek_artifacts",
@@ -54,12 +57,11 @@ async def owned_records(
     if reap:
         await reap_run_reservations(transaction.connection)
     records: Rows = {sessions.name: [{"id": value} for value in session_ids]}
+    private_tables = [table for table in metadata.sorted_tables if table.name not in EXCLUDED]
     changed = True
     while changed:
         changed = False
-        for table in metadata.sorted_tables:
-            if table.name in EXCLUDED:
-                continue
+        for table in private_tables:
             conditions: list[ColumnElement[bool]] = []
             for column in table.c:
                 if column.name in {"session_id", "source_session_id"}:
@@ -68,11 +70,21 @@ async def owned_records(
                     developments = {row["id"] for row in records.get("zeek_developments", [])}
                     developments.update("run:" + row["id"] for row in records.get("zeek_runs", []))
                     conditions.append(column.in_(developments))
-                for fk in column.foreign_keys:
-                    parents = records.get(fk.column.table.name, [])
-                    values = {row[fk.column.name] for row in parents if fk.column.name in row}
-                    if values and fk.column.table.name != sessions.name:
-                        conditions.append(column.in_(values))
+            for constraint in table.foreign_key_constraints:
+                if constraint.referred_table is sessions:
+                    continue
+                parents = records.get(constraint.referred_table.name, [])
+                elements = constraint.elements
+                values = {
+                    tuple(row[fk.column.name] for fk in elements)
+                    for row in parents
+                    if all(fk.column.name in row for fk in elements)
+                }
+                if values:
+                    if len(elements) == 1:
+                        conditions.append(elements[0].parent.in_([key[0] for key in values]))
+                    else:
+                        conditions.append(tuple_(*(fk.parent for fk in elements)).in_(values))
             if table.name == "zeek_jobs":
                 tree = func.json_tree(table.c.payload_json).table_valued("key", "value")
                 conditions.append(

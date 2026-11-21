@@ -9,6 +9,7 @@ from zeekagent.domain.jobs import JobResult, SessionDeleteJobResult
 from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.conversation_tables import sessions, workspaces
+from zeekagent.modules.storage.api.hyperagent import retire_session_bindings
 from zeekagent.modules.storage.api.jobs import JobLease, JobService
 from zeekagent.modules.storage.api.lifecycle_admission import admit_deletion
 from zeekagent.modules.storage.api.lifecycle_records import (
@@ -65,6 +66,7 @@ class ResourceLifecycle:
                     deleted_at=now, archived_at=now, updated_at=now, version=sessions.c.version + 1
                 )
             )
+            await retire_session_bindings(transaction, ids)
             await invalidate_pages(transaction)
             await retire_replays(transaction, {identifier, *ids})
             changed_row = (
@@ -131,6 +133,7 @@ class ResourceLifecycle:
                     "deletion_job_id": result.body["job_id"],
                 },
             )
+            await retire_session_bindings(transaction, [identifier])
             await invalidate_pages(transaction)
             await retire_replays(transaction, {identifier})
             saved = (

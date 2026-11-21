@@ -1,6 +1,9 @@
 """Public exports for persistence.lifecycle_records."""
 
 from zeekagent.modules.storage.internal.persistence.lifecycle_records import (
+    COORDINATION_TABLE_NAMES as COORDINATION_TABLE_NAMES,
+)
+from zeekagent.modules.storage.internal.persistence.lifecycle_records import (
     Rows as Rows,
 )
 from zeekagent.modules.storage.internal.persistence.lifecycle_records import (

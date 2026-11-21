@@ -9,10 +9,19 @@ from sqlalchemy.sql.elements import ColumnElement
 from zeekagent.domain.jobs import SessionDeleteJobResult
 from zeekagent.modules.storage.api import conversation_tables as history
 from zeekagent.modules.storage.api.cleanup_references import catalog_candidates, identities
+from zeekagent.modules.storage.api.hyperagent import (
+    hold_incomplete_dispatch_history,
+    retire_session_bindings,
+)
 from zeekagent.modules.storage.api.job_tables import jobs
 from zeekagent.modules.storage.api.jobs import JobLease
 from zeekagent.modules.storage.api.lifecycle_admission import deletion_records
-from zeekagent.modules.storage.api.lifecycle_records import owned_records, require_idle, strings
+from zeekagent.modules.storage.api.lifecycle_records import (
+    COORDINATION_TABLE_NAMES,
+    owned_records,
+    require_idle,
+    strings,
+)
 from zeekagent.modules.storage.api.tables import events, metadata
 from zeekagent.modules.storage.api.transactions import Transaction
 
@@ -49,7 +58,35 @@ async def save_progress(transaction: Transaction, job_id: str, progress: dict[st
     )
 
 
+def includes_coordination(inventory: dict[str, Any]) -> bool:
+    return any(spec["name"] in COORDINATION_TABLE_NAMES for spec in inventory["tables"])
+
+
+def proven_private_owners(legacy: dict[str, Any]) -> set[str]:
+    # Native tables have no foreign keys to the global coordinator. Keep their exact
+    # identities even when a previous cleanup batch already removed the native row.
+    owners = {legacy["session_id"], *legacy["turn_ids"]}
+    for spec in legacy["tables"]:
+        if spec["name"] in COORDINATION_TABLE_NAMES:
+            continue
+        table = metadata.tables[spec["name"]]
+        if list(table.primary_key.columns.keys()) == ["id"]:
+            ids = {key[0] for key in spec.get("keys", []) if isinstance(key[0], str)}
+            owners.update(ids)
+            if table.name == "zeek_runs":
+                owners.update("run:" + identifier for identifier in ids)
+        owners.update(spec.get("scope", {}).get("development_id", []))
+    return owners
+
+
 async def discover_inventory(service: "ResourceLifecycle", lease: JobLease) -> dict[str, Any]:
+    while True:
+        inventory = await capture_inventory(service, lease)
+        if inventory is not None:
+            return inventory
+
+
+async def capture_inventory(service: "ResourceLifecycle", lease: JobLease) -> dict[str, Any] | None:
     identifier = str(lease.payload["session_id"])
     async with (
         service.database.maintenance.use(control=True),
@@ -59,18 +96,19 @@ async def discover_inventory(service: "ResourceLifecycle", lease: JobLease) -> d
             select(jobs.c.payload_json).where(jobs.c.id == lease.job.id)
         )
         assert isinstance(payload, dict)
-        if payload.get("cleanup_inventory") is not None:
-            return dict(payload["cleanup_inventory"])
+        legacy = payload.get("cleanup_inventory")
+        if legacy is not None and not includes_coordination(legacy):
+            return dict(legacy)
         # Deletion admission has already fenced this session against new execution and input.
         records = await owned_records(Transaction(connection), [identifier], reap=False)
         require_idle(records, excluded_job=lease.job.id)
         records[jobs.name] = [
             row for row in records.get(jobs.name, []) if row["id"] != lease.job.id
         ]
-        owners = {identifier}
+        owners = proven_private_owners(legacy) if legacy else {identifier}
         for rows in records.values():
             owners.update(row["id"] for row in rows if "id" in row)
-            owners.update(row["development_id"] for row in rows if "development_id" in row)
+            owners.update(row["development_id"] for row in rows if row.get("development_id"))
         references = strings(records)
         message_ids = set(
             await connection.scalars(
@@ -114,7 +152,12 @@ async def discover_inventory(service: "ResourceLifecycle", lease: JobLease) -> d
             rows = records.get(table.name, [])
             if not rows:
                 continue
-            if "id" in table.c or not any(column.foreign_keys for column in table.c):
+            constraints = table.foreign_key_constraints
+            if (
+                "id" in table.c
+                or not constraints
+                or any(len(fk.elements) > 1 for fk in constraints)
+            ):
                 tables.append(
                     {
                         "name": table.name,
@@ -146,7 +189,7 @@ async def discover_inventory(service: "ResourceLifecycle", lease: JobLease) -> d
                 raise RuntimeError(f"Cleanup has no ownership predicate for {table.name}.")
             tables.append({"name": table.name, "scope": scope})
         inventory = {
-            "version": 2,
+            "version": 3,
             "session_id": identifier,
             "owners": sorted(owners),
             "tables": tables,
@@ -175,6 +218,26 @@ async def discover_inventory(service: "ResourceLifecycle", lease: JobLease) -> d
                 ).model_dump(mode="json"),
             },
         }
+        if legacy:
+            # Keep committed batch counts and native cleanup targets. Recompute catalog
+            # candidates and pin/replay owners from private sources only.
+            original = legacy["tables"]
+            cursor = legacy["progress"]["table"]
+            inventory["tables"] = [s for s in original if s["name"] not in COORDINATION_TABLE_NAMES]
+            inventory["progress"] = {
+                **legacy["progress"],
+                "table": sum(s["name"] not in COORDINATION_TABLE_NAMES for s in original[:cursor]),
+                "replay": 0,
+            }
+            for key in (
+                "turn_ids",
+                "config_ids",
+                "threads",
+                "event_ids",
+                "message_ids",
+                "task_caches",
+            ):
+                inventory[key] = legacy[key]
     async with (
         service.database.maintenance.reclaim_when_idle(),
         service.database.transaction() as transaction,
@@ -187,8 +250,14 @@ async def discover_inventory(service: "ResourceLifecycle", lease: JobLease) -> d
             select(jobs.c.payload_json).where(jobs.c.id == lease.job.id)
         )
         assert isinstance(current, dict)
-        if current.get("cleanup_inventory") is not None:
-            return dict(current["cleanup_inventory"])
+        if current.get("cleanup_inventory") != legacy:
+            return None
+        if legacy and legacy["progress"]["phase"] not in {"pins", "events", "replays"}:
+            attempted = legacy["tables"][: legacy["progress"]["table"] + 1]
+            if any(spec["name"] in COORDINATION_TABLE_NAMES for spec in attempted):
+                await hold_incomplete_dispatch_history(transaction)
+        # Handles tombstones accepted by earlier releases before this retirement step existed.
+        await retire_session_bindings(transaction, [identifier])
         await transaction.connection.execute(
             update(jobs)
             .where(jobs.c.id == lease.job.id)
