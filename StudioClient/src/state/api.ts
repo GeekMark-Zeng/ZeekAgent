@@ -332,13 +332,21 @@ export class CoreApi {
       this.refresh("listHyperTasks", { objective_id });
       this.refresh("getHyperTask", { objective_id });
       this.refresh("listHyperTaskDependencies", { objective_id });
-    } else if (["pauseHyperTask", "resumeHyperTask", "stopHyperTask", "detachHyperTask"].includes(operation)) {
+    } else if (
+      [
+        "pauseHyperTask",
+        "resumeHyperTask",
+        "stopHyperTask",
+        "detachHyperTask",
+        "updateHyperTaskExecutionSettings",
+      ].includes(operation)
+    ) {
       const objective_id = text(record(response.data).objective_id);
       const task_id = options.path?.task_id;
-      this.refresh("getHyperTask", {objective_id, task_id});
-      this.refresh("listHyperTasks", {objective_id});
-      this.refresh("listHyperRequirements", {objective_id});
-      this.refresh("getHyperObjective", {objective_id});
+      this.refresh("getHyperTask", { objective_id, task_id });
+      this.refresh("listHyperTasks", { objective_id });
+      this.refresh("listHyperRequirements", { objective_id });
+      this.refresh("getHyperObjective", { objective_id });
       this.refresh("listHyperObjectives");
     } else if (operation === "updateHyperAgent") this.refresh("getHyperAgent");
     else this.refresh();

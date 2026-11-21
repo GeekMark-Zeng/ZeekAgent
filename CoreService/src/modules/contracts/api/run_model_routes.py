@@ -2,6 +2,7 @@
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ModelBinding
+from zeekagent.domain.runs import RunConfiguration
 from zeekagent.modules.contracts.api.provider_identity import activation_digest
 
 
@@ -18,3 +19,37 @@ def require_routes(binding: ModelBinding, allowed: dict[str, str]) -> None:
         )
     for child in binding.dependencies.values():
         require_routes(child, allowed)
+
+
+def require_configuration_routes(configuration: RunConfiguration, routes: dict[str, str]) -> None:
+    for binding in (
+        configuration.model_binding,
+        *configuration.fallback_bindings,
+        configuration.intent_binding,
+        *configuration.intent_fallback_bindings,
+        configuration.summary_binding,
+        *configuration.summary_fallback_bindings,
+        configuration.extraction_binding,
+        *configuration.extraction_fallback_bindings,
+    ):
+        if binding is not None:
+            require_routes(binding, routes)
+
+
+def require_receiver_capabilities(
+    configuration: RunConfiguration, *, tools: bool, vision: bool
+) -> None:
+    for binding in (configuration.model_binding, *configuration.fallback_bindings):
+        if binding is None:
+            continue
+        for name, required, supported in (
+            ("tool_calling", tools, binding.profile.tool_calling),
+            ("vision", vision, binding.profile.vision),
+        ):
+            if required and not supported:
+                raise ServiceError(
+                    ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                    "The selected receiver lacks a capability required by this work item.",
+                    422,
+                    details={"capability": name, "model_ref": binding.model_ref},
+                )

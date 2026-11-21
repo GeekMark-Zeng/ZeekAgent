@@ -25,10 +25,20 @@ from zeekagent.domain.runs import (
 )
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.domain.tool_permissions import RunExecutionLimit
+from zeekagent.modules.agent.internal.application.managed_turns import prepare_receiver
+from zeekagent.modules.contracts.api.run_model_routes import (
+    require_configuration_routes,
+    require_receiver_capabilities,
+)
 from zeekagent.modules.execution.api.run_preparation import preparation_inputs
 from zeekagent.modules.storage.api import conversation_tables as history
 from zeekagent.modules.storage.api import run_tables as tables
 from zeekagent.modules.storage.api.history import HistoryService
+from zeekagent.modules.storage.api.hyperagent import (
+    WorkItemSettings,
+    replace_assignment,
+    turn_settings,
+)
 from zeekagent.modules.storage.api.pagination import Paginator
 from zeekagent.modules.storage.api.resource_records import session_record
 from zeekagent.modules.storage.api.resource_scope import require_session
@@ -65,6 +75,7 @@ class RunAdmission:
     retry_of_run_id: str | None = None
     guard: Callable[[Transaction], Awaitable[None]] | None = None
     source_revalidation: "SourceRevalidation | None" = None
+    settings_decision: str | None = None
 
 
 class RunService:
@@ -237,21 +248,49 @@ class RunService:
         prepared_inputs: dict[str, Any] | None = None
         routing: DevelopmentRouting | None = None
         preparer = admission.prepare if admission else self.prepare_configuration
+        managed: WorkItemSettings | None = None
+        check_managed = (
+            self.database.may_have_managed_work
+            and request.development_action != "new"
+            and not (admission and (admission.source_revalidation or admission.workflow_version_id))
+        )
 
         async def prepare() -> None:
-            nonlocal prepared, prepared_inputs, routing
+            nonlocal prepared, prepared_inputs, routing, managed
             async with self.database.engine.connect() as connection:
                 row = await require_session(connection, session_id)
                 prepared_inputs = await preparation_inputs(connection, row, request)
                 session = session_record(row)
+                if check_managed:
+                    managed = await turn_settings(
+                        connection,
+                        session_id,
+                        request.development_id,
+                        unfinished=request.development_action == "auto",
+                    )
             if self.prepare_workspace is not None:
                 await self.prepare_workspace(session)
             if preparer is not None:
-                prepared = await preparer(session, request)
+                prepared = (
+                    await prepare_receiver(
+                        preparer, session, request, managed.preferences, managed.routes
+                    )
+                    if managed
+                    else await preparer(session, request)
+                )
                 if prepared.task_scope_required:
                     from zeekagent.modules.agent.api.development_routing import route_development
 
                     routing = await route_development(self, session, request, prepared)
+                    if check_managed and routing and routing.relation == "continue" and not managed:
+                        async with self.database.engine.connect() as connection:
+                            managed = await turn_settings(
+                                connection, session_id, routing.development_id
+                            )
+                        if managed:
+                            prepared = await prepare_receiver(
+                                preparer, session, request, managed.preferences, managed.routes
+                            )
 
         async def create(transaction: Transaction) -> MutationResult:
             return await self.admit_turn(
@@ -262,6 +301,7 @@ class RunService:
                 prepared_inputs=prepared_inputs,
                 admission=admission,
                 routing=routing,
+                managed=managed,
             )
 
         return await self.database.mutate(
@@ -286,6 +326,7 @@ class RunService:
         admission: RunAdmission | None = None,
         routing: DevelopmentRouting | None = None,
         execution_limit: RunExecutionLimit | None = None,
+        managed: WorkItemSettings | None = None,
     ) -> MutationResult:
         """Persist one accepted turn inside the caller's business transaction."""
         if admission is not None and admission.guard is not None:
@@ -329,11 +370,11 @@ class RunService:
             if recheck.queued_retry:
                 # The ticket was rechecked under this writer. No worker or effect owns this
                 # retry. Retire its old turn without interpreting supersession as a user stop.
-                previous = await run_row(transaction.connection, recheck.previous_run)
+                queued_source = await run_row(transaction.connection, recheck.previous_run)
                 reason = "The queued retry was replaced after its upstream input changed."
-                await self._transition(transaction, previous, "cancelling", reason)
-                previous = await run_row(transaction.connection, recheck.previous_run)
-                await self._transition(transaction, previous, "cancelled", reason)
+                await self._transition(transaction, queued_source, "cancelling", reason)
+                queued_source = await run_row(transaction.connection, recheck.previous_run)
+                await self._transition(transaction, queued_source, "cancelled", reason)
         if request.busy_action == "reject":
             queued = await transaction.connection.scalar(
                 select(tables.runs.c.id)
@@ -382,12 +423,34 @@ class RunService:
                         "verification_policy": target.verification_policy.model_dump(mode="json")
                     }
                 )
-        if admission is not None and admission.retry_of_run_id is not None:
+        previous = admission.retry_of_run_id if admission else None
+        if (
+            self.database.may_have_managed_work
+            and execution_limit is None
+            and recheck is None
+            and configuration.development_id
+            and configuration.workflow is None
+        ):
+            latest = await turn_settings(
+                transaction.connection, session_id, configuration.development_id
+            )
+            if latest != managed:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The work-item settings changed during turn admission.",
+                    409,
+                    details={"reason": "managed_control_changed"},
+                )
+            if latest:
+                require_configuration_routes(configuration, latest.routes)
+                require_receiver_capabilities(
+                    configuration, tools=latest.needs_tools, vision=latest.needs_vision
+                )
+                previous = previous or latest.run
+        if previous is not None:
             from zeekagent.modules.storage.api.run_access import read_run_access
 
-            _, inherited = await read_run_access(
-                transaction.connection, session_id, admission.retry_of_run_id
-            )
+            _, inherited = await read_run_access(transaction.connection, session_id, previous)
             if inherited is not None:
                 execution_limit = inherited.model_copy(update={"id": new_id("run_limit")})
                 if recheck is not None:
@@ -417,11 +480,14 @@ class RunService:
                 source_ids=[admission.retry_of_run_id] if admission.retry_of_run_id else [],
             )
         else:
+            source = (
+                recheck.source if recheck else admission.settings_decision if admission else None
+            )
             turn = await self.history.record_turn(
                 transaction,
                 session_id,
                 request.input,
-                source_ids=[recheck.source] if recheck else None,
+                source_ids=[source] if source else None,
             )
         now = utc_now()
         config_id = new_id("config")
@@ -486,12 +552,8 @@ class RunService:
                 .where(history.turns.c.id == turn.id)
                 .values(effective_run_id=run.id)
             )
-        if run.retry_of_run_id and run.execution_limit is not None:
-            from zeekagent.modules.storage.api.hyperagent import replace_assignment
-
-            await replace_assignment(
-                transaction, run.retry_of_run_id, run, fresh_inputs=recheck is not None
-            )
+        if previous and run.execution_limit is not None:
+            await replace_assignment(transaction, previous, run, fresh_inputs=recheck is not None)
         if recheck is not None:
             from zeekagent.modules.storage.api.hyperagent import record_revalidation_instruction
 
@@ -596,12 +658,25 @@ class RunService:
             semantic_headers={"If-Match": f'"{version}"'},
         )
 
-    async def request_cancel(self, transaction: Transaction, row: RowMapping, reason: str) -> Run:
+    async def request_cancel(
+        self,
+        transaction: Transaction,
+        row: RowMapping,
+        reason: str,
+        *,
+        settings_change: bool = False,
+    ) -> Run:
         run = run_record(row)
-        if run.status in TERMINAL_STATUSES or run.status == "cancelling":
+        if run.status in TERMINAL_STATUSES:
             return run
-        if run.execution_limit is not None and self.on_managed_stop is not None:
+        if (
+            not settings_change
+            and run.execution_limit is not None
+            and self.on_managed_stop is not None
+        ):
             await self.on_managed_stop(transaction, run.execution_limit, run.id)
+        if run.status == "cancelling":
+            return run
         return await self._transition(
             transaction, row, "cancelling", reason, worker_owner=row["worker_owner"]
         )

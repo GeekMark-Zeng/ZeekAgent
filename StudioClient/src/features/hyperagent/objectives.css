@@ -469,6 +469,14 @@
 .hyper-task-controls [role="group"] > p { flex-basis: 100%; }
 .hyper-task-controls b { color: var(--text); font-weight: 500; }
 .hyper-task-controls button { min-height: 25px; }
+.hyper-execution-settings { min-width: 0; margin-block: 4px; }
+.hyper-execution-settings dl { margin: 0 0 5px; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; }
+.hyper-execution-settings dt, .hyper-setting-editor > small { color: var(--muted); }
+.hyper-execution-settings dd { margin: 0; overflow-wrap: anywhere; }
+.hyper-setting-editor { display: grid; justify-items: start; gap: 7px; max-width: 100%; }
+.hyper-setting-editor .menu-select { max-width: 100%; }
+.hyper-setting-now, .hyper-setting-actions { display: flex; align-items: center; gap: 6px; }
+.hyper-setting-editor [role="alert"] { color: var(--red); }
 .workspace-coordination { flex: none; padding: 4px 14px; border-bottom: 1px solid var(--line); }
 .workspace-coordination summary { color: var(--muted); cursor: pointer; width: fit-content; }
 .workspace-coordination summary > span { color: var(--text); margin-inline-end: 10px; }

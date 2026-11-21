@@ -92,7 +92,7 @@ async def current_checkpoint(conn: AsyncConnection, item: str, epoch: str) -> Ta
                 w.input_revision == g.input_revision,
                 a.status == "active",
                 a.input_revision == w.input_revision,
-                a.settings_revision == w.settings_revision,
+                a.settings_revision <= w.settings_revision,
                 a.generation == r.generation,
                 a.config_digest == r.snapshot_json["config_digest"].as_string(),
                 w.session_id == r.session_id,

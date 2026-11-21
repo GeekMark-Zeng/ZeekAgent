@@ -18,6 +18,15 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch import (
     DispatchReservation as DispatchReservation,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import (
+    WorkItemSettings as WorkItemSettings,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import (
+    patch_execution_settings as patch_execution_settings,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import (
+    turn_settings as turn_settings,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.objectives import (
     ObjectiveJournal as ObjectiveJournal,
 )
@@ -44,6 +53,18 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.session_retiremen
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.session_retirement import (
     retire_session_bindings as retire_session_bindings,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings_restart import (
+    SettingsRestart as SettingsRestart,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings_restart import (
+    accept_settings_restart as accept_settings_restart,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings_restart import (
+    hold_settings_restart as hold_settings_restart,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings_restart import (
+    next_settings_restart as next_settings_restart,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.targets import (
     TargetJournal as TargetJournal,

@@ -19,6 +19,7 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import s
 from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_revisions import (
     retain_detached_run,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import RESTART
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_source_mandate,
@@ -132,7 +133,12 @@ async def detach_execution(tx: Transaction, item: RowMapping, bound: RowMapping,
             "execution_needs_review",
             "The original execution identity no longer matches the work item.",
         )
-    limit.permission_level = narrower_permission(limit.permission_level, session_level)
+    effective = narrower_permission(limit.permission_level, session_level)
+    if effective != limit.permission_level:
+        limit.permission_epoch += 1
+    limit.permission_level = effective
+    if limit.authorized_permission is not None:
+        limit.authorized_permission = limit.permission_level
     if bound.limit_ref != limit.id or bound.saved_limit != limit.model_dump(mode="json"):
         live = run_record(await run_row(tx.connection, bound.id))
         frozen = await save_run(
@@ -161,7 +167,7 @@ async def pending_controls(
     )
     await tx.connection.execute(
         update(transitions)
-        .where(owned, t.action == CONTINUE, t.status.in_(("pending", "held")))
+        .where(owned, t.action.in_((CONTINUE, RESTART)), t.status.in_(("pending", "held")))
         .values(
             status="cancelled", reason="work_item_" + action, updated_at=now, version=t.version + 1
         )

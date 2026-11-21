@@ -52,6 +52,8 @@ export interface Schemas {
   HyperTaskEvent: import("./models/HyperTaskEvent").HyperTaskEvent;
   HyperTaskControlRequest: import("./models/HyperTaskControlRequest").HyperTaskControlRequest;
   HyperTaskControlReceipt: import("./models/HyperTaskControlReceipt").HyperTaskControlReceipt;
+  HyperTaskSettingsPatch: import("./models/HyperTaskSettingsPatch").HyperTaskSettingsPatch;
+  HyperTaskSettingsReceipt: import("./models/HyperTaskSettingsReceipt").HyperTaskSettingsReceipt;
   HyperTaskDetail: import("./models/HyperTaskDetail").HyperTaskDetail;
   HyperTaskPage: import("./models/HyperTaskPage").HyperTaskPage;
   HyperTaskSummary: import("./models/HyperTaskSummary").HyperTaskSummary;

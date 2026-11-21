@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.119; 431 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.120; 433 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -695,6 +695,35 @@ Additional properties: false. Conditional definitions: none.
 | control_epoch | yes | `number` | minimum: 1 |
 | version | yes | `number` | minimum: 1 |
 
+## HyperTaskSettingsPatch
+
+Additional properties: false. Conditional definitions: allOf, anyOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| control_epoch | yes | `number` | minimum: 1 |
+| objective_control_epoch | yes | `number` | minimum: 1 |
+| expected_run_id | no | `(string \| null)` |  |
+| model_ref | no | `(string \| null)` |  |
+| reasoning_effort | no | `(string \| null)` |  |
+| permission_level | no | `"workspace_readonly" \| "workspace_full" \| "full"` |  |
+| apply_mode | no | `"next_turn" \| "stop_then_restart"` | default: "next_turn" |
+
+## HyperTaskSettingsReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| task_id | yes | `string` |  |
+| objective_id | yes | `string` |  |
+| settings_revision | yes | `number` | minimum: 1 |
+| requested_settings | yes | `Schemas["HyperExecutionPreferences"]` |  |
+| model_effect | yes | `"next_turn" \| "pending_restart" \| "unchanged"` |  |
+| permission_effect | yes | `"next_tool" \| "next_run" \| "unchanged"` |  |
+| run_id | no | `(string \| null)` |  |
+
 ## HyperTaskDetail
 
 Additional properties: false. Conditional definitions: none.
@@ -726,6 +755,13 @@ Additional properties: false. Conditional definitions: none.
 | management_state | yes | `"managed" \| "detached" \| "source_retired"` |  |
 | control_epoch | yes | `number` | minimum: 1 |
 | run_permission | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
+| settings_revision | yes | `number` | minimum: 1 |
+| objective_control_epoch | yes | `number` | minimum: 1 |
+| current_model_ref | no | `(string \| null)` |  |
+| current_reasoning_effort | no | `(string \| null)` |  |
+| settings_source | no | `"original_instruction" \| "work_item"` | default: "original_instruction" |
+| model_change_status | no | `("pending" \| "held" \| null)` |  |
+| permission_ceiling | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
 
 ## HyperTaskPage
 
@@ -1483,6 +1519,8 @@ Additional properties: false. Conditional definitions: none.
 | mandate_id | yes | `Schemas["Id"]` |  |
 | mandate_revision | yes | `number` | minimum: 1 |
 | permission_level | yes | `"workspace_readonly" \| "workspace_full" \| "full"` |  |
+| authorized_permission | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
+| permission_epoch | no | `number` | default: 0; minimum: 0 |
 
 ## Invocation
 
@@ -2060,6 +2098,7 @@ Additional properties: true. Conditional definitions: oneOf.
 | status | yes | `"not_started" \| "running" \| "succeeded" \| "failed" \| "unknown"` |  |
 | result | no | `Schemas["JsonValue"]` |  |
 | edited_from_approval_id | no | `string \| null` | The superseded approval whose edited arguments produced this operation. |
+| permission_epoch | no | `number` | default: 0; minimum: 0 |
 
 ## OperationResolution
 

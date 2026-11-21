@@ -31,6 +31,7 @@ export const operationIconPlans = {
   resumeHyperTask: ["coordinationTasks", "resume"],
   stopHyperTask: ["coordinationTasks", "stop"],
   detachHyperTask: ["coordinationTasks", "revoke"],
+  updateHyperTaskExecutionSettings: ["coordinationTasks", "edit"],
   listHyperTaskDependencies: ["coordinationTasks", "plan"],
   listHyperJointAttempts: ["coordinationTasks", "validate"],
   createWorkspace: ["workspaces", "create"],

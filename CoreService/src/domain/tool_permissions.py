@@ -2,6 +2,7 @@
 
 from pydantic import Field, field_validator
 
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.resources import NonemptyString
 from zeekagent.modules.contracts.api.permissions import HardLimit, PermissionLevel
@@ -20,9 +21,23 @@ class RunExecutionLimit(StrictModel):
     mandate_id: NonemptyString
     mandate_revision: PositiveInt
     permission_level: PermissionLevel
+    permission_epoch: int = Field(default=0, ge=0, strict=True, exclude_if=lambda value: value == 0)
+    authorized_permission: PermissionLevel | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     allowed_model_routes: dict[str, str] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+
+
+def require_permission_epoch(prepared: int, current: int) -> None:
+    if prepared != current:
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED,
+            "The work-item permission changed after this action was prepared.",
+            403,
+            details={"reason": "work_item_permission_changed"},
+        )
 
 
 class ToolPermissionSettings(StrictModel):

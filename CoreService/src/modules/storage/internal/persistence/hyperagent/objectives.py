@@ -326,6 +326,20 @@ class ObjectiveJournal:
                 )
                 revision = row["input_revision"] + 1
                 await supersede_rules(connection, objective_id, now)
+                await connection.execute(
+                    update(transitions)
+                    .where(
+                        transitions.c.objective_id == objective_id,
+                        transitions.c.action == "restart_with_settings",
+                        transitions.c.status == "pending",
+                    )
+                    .values(
+                        status="held",
+                        reason="source_revision_changed",
+                        updated_at=now,
+                        version=transitions.c.version + 1,
+                    )
+                )
                 control_epoch = row["control_epoch"]
                 version = await tx.update_versioned(
                     objectives,
@@ -547,6 +561,22 @@ class ObjectiveJournal:
                 )
                 if self.planning and action in {"pause", "stop"}:
                     await self.planning.cancel_pending(tx, identity)
+                if action in {"pause", "stop"}:
+                    await connection.execute(
+                        update(transitions)
+                        .where(
+                            transitions.c.objective_id == identity,
+                            transitions.c.action == "restart_with_settings",
+                            transitions.c.status == "pending",
+                        )
+                        .values(
+                            status="held",
+                            reason="parent_control_changed",
+                            lease_token=None,
+                            updated_at=now,
+                            version=transitions.c.version + 1,
+                        )
+                    )
                 pending = (transitions.c.objective_id == identity) & (
                     transitions.c.action == "coordinate_input"
                 )

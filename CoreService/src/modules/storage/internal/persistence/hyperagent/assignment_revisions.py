@@ -13,6 +13,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     stale_execution_input,
     unmet_prerequisite,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     mandates,
@@ -121,7 +122,7 @@ async def replace_assignment(
             select(
                 a.id,
                 a.input_revision,
-                a.settings_revision,
+                w.settings_revision,
                 g.id.label("objective"),
                 g.control_epoch,
             )
@@ -138,8 +139,20 @@ async def replace_assignment(
                 a.work_item_id == limit.work_item_id,
                 a.status == "active",
                 a.generation == runs.c.generation,
+                runs.c.status.in_(("succeeded", "failed", "cancelled")),
+                ~unsettled_work,
+                ~select(transitions.c.id)
+                .where(
+                    transitions.c.scope_kind == "work_item",
+                    transitions.c.scope_id == w.id,
+                    transitions.c.action == "restart_with_settings",
+                    transitions.c.input_revision == w.input_revision,
+                    transitions.c.status == "pending",
+                    transitions.c.expected_version == w.settings_revision,
+                )
+                .exists(),
                 a.input_revision == g.input_revision,
-                a.settings_revision == w.settings_revision,
+                a.settings_revision <= w.settings_revision,
                 w.input_revision == g.input_revision,
                 w.session_id == run.session_id,
                 runs.c.session_id == run.session_id,

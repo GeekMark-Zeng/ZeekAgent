@@ -147,7 +147,9 @@ async def wait_status(client, run_id, status):
             if actual["status"] == status:
                 return actual
             if actual["status"] in {"succeeded", "failed", "cancelled", "recovery_required"}:
-                pytest.fail(f"Expected {status}, received {actual['status']}: {actual['reason']}")
+                pytest.fail(
+                    f"Expected {status}, received {actual['status']}: {actual.get('reason')}"
+                )
             await asyncio.sleep(0.03)
 
 

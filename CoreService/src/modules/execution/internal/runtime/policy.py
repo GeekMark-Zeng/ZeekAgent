@@ -22,7 +22,11 @@ from zeekagent.modules.execution.ports import RunReader
 from zeekagent.modules.storage.api.configuration_tables import configuration_mutations
 from zeekagent.modules.storage.api.execution import require_running
 from zeekagent.modules.storage.api.provider_tables import providers
-from zeekagent.modules.storage.api.run_access import read_run_model_routes
+from zeekagent.modules.storage.api.run_access import (
+    HistorySources,
+    read_run_model_routes,
+    require_history_routes,
+)
 from zeekagent.modules.storage.api.transactions import Database
 
 
@@ -38,6 +42,7 @@ class SteeringBoundary(ServiceError):
 managed_model_source: ContextVar[tuple[str, str] | None] = ContextVar(
     "managed_model_source", default=None
 )
+model_history_sources: ContextVar[HistorySources] = ContextVar("model_history_sources", default=())
 
 
 class ModelTargetPolicy:
@@ -47,6 +52,10 @@ class ModelTargetPolicy:
         self.catalog = ProviderCatalog(database, settings)
 
     async def authorize(self, binding: ModelBinding) -> None:
+        if sources := model_history_sources.get():
+            async with self.database.engine.connect() as conn:
+                await conn.exec_driver_sql("BEGIN")
+                await require_history_routes(conn, binding, sources)
         source = managed_model_source.get()
         if source is not None:
             await self.authorize_run_source(binding, *source)

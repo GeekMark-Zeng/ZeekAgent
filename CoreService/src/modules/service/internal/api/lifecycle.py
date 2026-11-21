@@ -72,7 +72,8 @@ class LifecycleGateMiddleware:
                 scope.get("method") in {"GET", "HEAD"}
                 or path.endswith(("/cancel", "/stop", "/pause", "/inputs", "/decisions"))
                 or (
-                    path.startswith("/api/v1/hyperagent/") and path.endswith(("/detach", "/resume"))
+                    path.startswith("/api/v1/hyperagent/")
+                    and path.endswith(("/detach", "/resume", "/execution-settings"))
                 )
             )
             async with database.maintenance.use(control=control):

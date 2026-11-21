@@ -69,14 +69,17 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables im
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     COORDINATION_TABLES,
     assignment_history,
+    execution_scope_index,
     source_progress,
     source_work,
     superseded_handoffs,
 )
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-16"
-UPGRADE_SOURCES = frozenset({"current-11", "current-12", "current-13", "current-14", "current-15"})
+SCHEMA_REVISION = "current-17"
+UPGRADE_SOURCES = frozenset(
+    {"current-11", "current-12", "current-13", "current-14", "current-15", "current-16"}
+)
 schema_version = Table(
     "zeek_schema_version",
     metadata,
@@ -176,6 +179,7 @@ async def initialize_schema(engine: AsyncEngine) -> None:
             # Optional indexes preserve the current format, data and foreign-key enforcement.
             # Existing databases get them once; subsequent starts only inspect index metadata.
             for index in (
+                execution_scope_index,
                 *CLEANUP_INDEXES,
                 artifact_tables.snapshot_lookup_index,
                 job_tables.queued_jobs_index,

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_objectives import HyperExecutionPreferences
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.storage.internal.persistence.context_revisions import next_context_revision
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
@@ -63,6 +64,7 @@ class SourceRevalidation:
     mandate_revision: int
     instruction: str
     routes: dict[str, str]
+    preferences: HyperExecutionPreferences
 
 
 t, w, a, g = transitions.c, work_items.c, assignments.c, objectives.c
@@ -91,6 +93,7 @@ _eligible = (
         inputs.c.content_digest,
         w.input_revision,
         w.settings_revision,
+        w.execution_settings,
         g.control_epoch,
         w.control_epoch.label("item_epoch"),
         w.version.label("item_version"),
@@ -126,7 +129,7 @@ _eligible = (
         a.status == "active",
         a.generation == runs.c.generation,
         a.input_revision == w.input_revision,
-        a.settings_revision == w.settings_revision,
+        a.settings_revision <= w.settings_revision,
         runs.c.status.in_(("succeeded", "failed"))
         | (
             (runs.c.status == "queued")
@@ -207,6 +210,7 @@ async def candidate(
         + "\nRevalidate this delivery using the current designated inputs."
         + notes,
         routes=restrict_routes(limit.allowed_model_routes, routes),
+        preferences=HyperExecutionPreferences.model_validate(row.execution_settings),
     )
 
 

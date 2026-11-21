@@ -55,6 +55,7 @@ _initial_reservation = (
         assignments.c.run_id == runs.c.id,
         assignments.c.generation == runs.c.generation,
         assignments.c.status == "active",
+        ~assignments.c.dispatch_key.startswith("execution:"),
         work_items.c.intent == "active",
         objectives.c.intent == "active",
         assignments.c.control_epoch == objectives.c.control_epoch,

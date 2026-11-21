@@ -33,6 +33,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_activit
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report import (
     execution_report,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import RESTART
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     unmet_prerequisite,
     valid_grants,
@@ -53,7 +54,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.task_continuations import CONTINUE
 from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import node_at
 from zeekagent.modules.storage.internal.persistence.run_access import read_run_access
-from zeekagent.modules.storage.internal.persistence.run_tables import runs
+from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
@@ -174,7 +175,7 @@ def task_rows(*, details: bool = False, check_files: bool = False) -> Select[tup
                 transitions.c.input_revision == work_items.c.input_revision,
                 ((transitions.c.action == "dispatch") & (transitions.c.status == "blocked"))
                 | (
-                    transitions.c.action.in_(("revalidate_delivery", CONTINUE))
+                    transitions.c.action.in_(("revalidate_delivery", CONTINUE, RESTART))
                     & (transitions.c.status == "held")
                 ),
             )
@@ -183,6 +184,32 @@ def task_rows(*, details: bool = False, check_files: bool = False) -> Select[tup
             .scalar_subquery()
         )
         statement = statement.add_columns(
+            select(mandates.c.permission_ceiling)
+            .where(
+                mandates.c.id == "mandate:" + source_id,
+                mandates.c.objective_id == work_items.c.objective_id,
+                mandates.c.status == "active",
+            )
+            .correlate_except(mandates)
+            .scalar_subquery()
+            .label("permission_ceiling"),
+            select(transitions.c.status)
+            .where(
+                transitions.c.scope_kind == "work_item",
+                transitions.c.scope_id == work_items.c.id,
+                transitions.c.action == RESTART,
+                transitions.c.expected_version == work_items.c.settings_revision,
+                transitions.c.status.in_(("pending", "held")),
+            )
+            .order_by(transitions.c.created_at.desc())
+            .limit(1)
+            .scalar_subquery()
+            .label("model_change_status"),
+            work_items.c.settings_revision,
+            objectives.c.control_epoch.label("objective_control_epoch"),
+            case(
+                (work_items.c.settings_revision > 1, "work_item"), else_="original_instruction"
+            ).label("settings_source"),
             work_items.c.intent,
             objectives.c.intent.label("objective_intent"),
             work_items.c.management_state,
@@ -281,6 +308,20 @@ class WorkItemQueue:
                 raise missing()
             detail = HyperTaskDetail.model_validate(row)
             if detail.run_id is not None and detail.session_id is not None:
+                frozen = (
+                    await connection.execute(
+                        select(
+                            config_snapshots.c.snapshot_json["model_ref"].as_string(),
+                            config_snapshots.c.snapshot_json["model_binding"]["profile"][
+                                "reasoning_effort"
+                            ].as_string(),
+                        )
+                        .join(runs, runs.c.config_snapshot_id == config_snapshots.c.id)
+                        .where(runs.c.id == detail.run_id)
+                    )
+                ).one_or_none()
+                if frozen:
+                    detail.current_model_ref, detail.current_reasoning_effort = frozen
                 try:
                     session_permission, ceiling = await read_run_access(
                         connection, detail.session_id, detail.run_id

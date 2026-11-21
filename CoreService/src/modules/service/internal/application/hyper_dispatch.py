@@ -10,36 +10,25 @@ from zeekagent.domain.resources import ContentBlock, Session
 from zeekagent.domain.runs import RunConfiguration, TurnCreate
 from zeekagent.domain.session_starts import SessionFromMessage
 from zeekagent.modules.agent.api.run_continuations import RunContinuationService
-from zeekagent.modules.agent.api.runs import GRAPH_VERSION, RunAdmission
-from zeekagent.modules.contracts.api.run_model_routes import require_routes
+from zeekagent.modules.agent.api.runs import GRAPH_VERSION, RunAdmission, prepare_receiver
+from zeekagent.modules.contracts.api.run_model_routes import require_configuration_routes
 from zeekagent.modules.hyperagent.api.instructions import delegate_instruction
 from zeekagent.modules.service.internal.application.session_starts import SessionStartService
 from zeekagent.modules.service.internal.application.settings import SettingsService
 from zeekagent.modules.storage.api.hyperagent import (
     DispatchJournal,
     DispatchReservation,
+    SettingsRestart,
     SourceRevalidation,
     TaskCheckpointJournal,
+    accept_settings_restart,
     hold_revalidation,
+    hold_settings_restart,
     managed_claim_gate,
+    next_settings_restart,
 )
 
 logger = logging.getLogger(__name__)
-
-
-def require_configuration_routes(configuration: RunConfiguration, routes: dict[str, str]) -> None:
-    for model in (
-        configuration.model_binding,
-        *configuration.fallback_bindings,
-        configuration.intent_binding,
-        *configuration.intent_fallback_bindings,
-        configuration.summary_binding,
-        *configuration.summary_fallback_bindings,
-        configuration.extraction_binding,
-        *configuration.extraction_fallback_bindings,
-    ):
-        if model is not None:
-            require_routes(model, routes)
 
 
 class WorkspaceDispatch:
@@ -61,6 +50,7 @@ class WorkspaceDispatch:
         self.preparing: asyncio.Task[None] | None = None
         self.started = asyncio.Event()
         self.next_revalidation = 0.0
+        self.next_settings_retry = 0.0
 
     async def process_controls(self) -> None:
         if not self.starts.database.may_have_managed_work:
@@ -106,8 +96,14 @@ class WorkspaceDispatch:
             return False
         propagated = await self.journal.reconcile_source_page()
         settled = await self.journal.settle_resumed_delivery()
-        reserved = await self.journal.reserve(self.capacity)
-        if reserved:
+        restart = (
+            await next_settings_restart(self.starts.database)
+            if asyncio.get_running_loop().time() >= self.next_settings_retry
+            else None
+        )
+        if restart:
+            work = self._restart(restart, admission.pop_all())
+        elif reserved := await self.journal.reserve(self.capacity):
             work = self._prepare(reserved, admission.pop_all())
         else:
             if asyncio.get_running_loop().time() < self.next_revalidation:
@@ -120,6 +116,52 @@ class WorkspaceDispatch:
         self.preparing = asyncio.create_task(work)
         self.preparing.add_done_callback(self._finished)
         return True
+
+    async def _restart(self, ticket: SettingsRestart, admission: AsyncExitStack) -> None:
+        async with admission:
+            self.started.set()
+            runs = self.starts.runs
+            request = TurnCreate.model_validate(
+                {
+                    "input": {
+                        "content_blocks": [
+                            {
+                                "type": "text",
+                                "text": "Continue this task with the updated model "
+                                "from its saved results and outstanding work.",
+                            }
+                        ]
+                    },
+                    "development_action": "continue",
+                    "development_id": ticket.development,
+                    "busy_action": "reject",
+                }
+            )
+            try:
+                await runs.create_turn(
+                    ticket.session,
+                    request,
+                    ticket.ticket,
+                    admission=RunAdmission(
+                        path=f"/hyperagent/work-items/{ticket.decision}/replace-run",
+                        semantics={"decision": ticket.decision},
+                        prepare=runs.prepare_configuration,
+                        workflow_version_id=None,
+                        graph_version=GRAPH_VERSION,
+                        settings_decision=ticket.decision,
+                        guard=partial(accept_settings_restart, restart=ticket),
+                    ),
+                )
+            except ServiceError as error:
+                if error.retryable:
+                    self.next_settings_retry = asyncio.get_running_loop().time() + 1
+                else:
+                    await hold_settings_restart(
+                        runs.database, ticket, str(error.details.get("reason") or error.code.value)
+                    )
+            except Exception:
+                await hold_settings_restart(runs.database, ticket, "replacement_preparation_failed")
+                raise
 
     def _finished(self, task: asyncio.Task[None]) -> None:
         if not task.cancelled() and task.exception() is not None:
@@ -142,14 +184,18 @@ class WorkspaceDispatch:
                         "busy_action": "reject",
                         "development_action": "continue",
                         "development_id": ticket.development,
-                        "model_ref": prior.model_ref,
+                        **({"model_ref": prior.model_ref} if ticket.settings_revision == 1 else {}),
                     }
                 )
 
                 async def prepare(session: Session, turn: TurnCreate) -> RunConfiguration:
-                    configuration = await self.starts.resolver.prepare(session, turn)
-                    require_configuration_routes(configuration, ticket.routes)
-                    return configuration
+                    return await prepare_receiver(
+                        self.starts.resolver.prepare,
+                        session,
+                        turn,
+                        ticket.preferences,
+                        ticket.routes,
+                    )
 
                 await runs.create_turn(
                     ticket.session,

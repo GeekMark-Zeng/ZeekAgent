@@ -10,7 +10,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_objectives import HyperExecutionPreferences
 from zeekagent.domain.serialization import new_id, utc_now
-from zeekagent.domain.tool_permissions import RunExecutionLimit
+from zeekagent.domain.tool_permissions import RunExecutionLimit, narrower_permission
 from zeekagent.modules.contracts.api.coordination import (
     CoordinationInput,
     DelegatedInstruction,
@@ -405,12 +405,17 @@ class DispatchJournal:
                 row["control_epoch"],
                 epoch,
             )
+            preferences = HyperExecutionPreferences.model_validate(row["execution_settings"])
             limit = RunExecutionLimit(
                 id=new_id("run_limit"),
                 work_item_id=row["item"],
                 mandate_id=row["mandate"],
                 mandate_revision=row["mandate_version"],
-                permission_level=row["permission_ceiling"],
+                permission_level=narrower_permission(
+                    preferences.permission_level or row["permission_ceiling"],
+                    row["permission_ceiling"],
+                ),
+                authorized_permission=row["permission_ceiling"],
                 allowed_model_routes=routes,
             )
             return DispatchReservation(
@@ -425,7 +430,7 @@ class DispatchJournal:
                 requirements_revision=row["requirements_revision"],
                 context_epoch=row["context_epoch"],
                 outcome=row["outcome"],
-                preferences=HyperExecutionPreferences.model_validate(row["execution_settings"]),
+                preferences=preferences,
                 limit=limit,
                 routes=routes,
                 file_instructions=notes,

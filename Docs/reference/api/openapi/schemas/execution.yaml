@@ -54,6 +54,11 @@ Operation:
       - string
       - 'null'
       description: The superseded approval whose edited arguments produced this operation.
+    permission_epoch:
+      type: integer
+      minimum: 0.0
+      title: Permission Epoch
+      default: 0
   required:
   - id
   - version

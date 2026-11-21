@@ -705,8 +705,30 @@ RunExecutionLimit:
       minimum: 1
     permission_level:
       type: string
-      enum: [workspace_readonly, workspace_full, full]
-  required: [id, work_item_id, mandate_id, mandate_revision, permission_level]
+      enum:
+      - workspace_readonly
+      - workspace_full
+      - full
+    authorized_permission:
+      anyOf:
+      - type: string
+        enum:
+        - workspace_readonly
+        - workspace_full
+        - full
+      - type: 'null'
+      title: Authorized Permission
+    permission_epoch:
+      type: integer
+      minimum: 0.0
+      title: Permission Epoch
+      default: 0
+  required:
+  - id
+  - work_item_id
+  - mandate_id
+  - mandate_revision
+  - permission_level
 Run:
   type: object
   properties:

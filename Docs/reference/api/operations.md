@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.119; 198 operations, 154 paths, 431 models.
+Generated from OpenAPI 1.0.0-rc.120; 199 operations, 155 paths, 433 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -33,6 +33,7 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="resumehypertask"></a>resumeHyperTask | POST | `/api/v1/hyperagent/tasks/{task_id}/resume` | HyperAgent |
 | <a id="stophypertask"></a>stopHyperTask | POST | `/api/v1/hyperagent/tasks/{task_id}/stop` | HyperAgent |
 | <a id="detachhypertask"></a>detachHyperTask | POST | `/api/v1/hyperagent/tasks/{task_id}/detach` | HyperAgent |
+| <a id="updatehypertaskexecutionsettings"></a>updateHyperTaskExecutionSettings | PATCH | `/api/v1/hyperagent/tasks/{task_id}/execution-settings` | HyperAgent |
 | <a id="listhypertaskdependencies"></a>listHyperTaskDependencies | GET | `/api/v1/hyperagent/tasks/{task_id}/dependencies` | HyperAgent |
 | <a id="listhyperworkspaces"></a>listHyperWorkspaces | GET | `/api/v1/hyperagent/workspaces` | HyperAgent |
 | <a id="listhyperagents"></a>listHyperAgents | GET | `/api/v1/hyperagent/agents` | HyperAgent |

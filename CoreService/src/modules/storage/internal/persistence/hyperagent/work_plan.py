@@ -1,6 +1,6 @@
 """Versioned delivery requirements and prerequisite edges, including as-yet unassigned outcomes."""
 
-from sqlalchemy import and_, bindparam, case, func, insert, literal, or_, select, update
+from sqlalchemy import JSON, and_, bindparam, case, func, insert, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, FromClause
 
@@ -13,6 +13,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
+    inputs,
     plan_edges,
     plan_outcomes,
     requirements,
@@ -54,10 +55,26 @@ async def reusable_requirement(
         available,
     )
     if workspace:
+        same_source_settings = (
+            inputs.c.execution_settings == settings
+            if settings
+            else or_(
+                inputs.c.execution_settings.is_(None),
+                inputs.c.execution_settings == JSON.NULL,
+                inputs.c.execution_settings == {},
+            )
+        )
         owned = (
             await connection.execute(
                 matching.add_columns(work_items.c.id)
                 .join(work_items, work_items.c.id == requirements.c.owner_item_id)
+                .join(
+                    inputs,
+                    and_(
+                        inputs.c.id == requirements.c.source_input_id,
+                        inputs.c.objective_id == requirements.c.objective_id,
+                    ),
+                )
                 .where(
                     work_items.c.workspace_id == workspace.id,
                     work_items.c.input_revision < row.input_revision,
@@ -65,7 +82,7 @@ async def reusable_requirement(
                     work_items.c.management_state == "managed",
                     work_items.c.session_id.is_(None),
                     work_items.c.dispatch_state.in_(UNSTARTED),
-                    work_items.c.execution_settings == settings,
+                    same_source_settings,
                 )
                 .order_by(work_items.c.input_revision.desc(), work_items.c.id)
                 .limit(1)

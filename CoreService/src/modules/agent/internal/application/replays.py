@@ -9,15 +9,20 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.replays import PreparedReplayRequest, ResumePreview
 from zeekagent.domain.resources import UserInput
 from zeekagent.domain.run_resume import RunResume
-from zeekagent.domain.runs import Run
+from zeekagent.domain.runs import Run, TurnCreate
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.agent.internal.application.checkpoints import (
     CheckpointService,
     checkpoint_key,
 )
+from zeekagent.modules.agent.internal.application.managed_turns import prepare_receiver
 from zeekagent.modules.agent.internal.application.replay_files import capture_replay_files
 from zeekagent.modules.agent.internal.application.replay_inputs import freeze_replay_input
+from zeekagent.modules.contracts.api.run_model_routes import (
+    require_configuration_routes,
+    require_receiver_capabilities,
+)
 from zeekagent.modules.execution.api.working_copies import WorkingCopyService
 from zeekagent.modules.storage.api import conversation_tables as history
 from zeekagent.modules.storage.api import run_tables as tables
@@ -26,10 +31,13 @@ from zeekagent.modules.storage.api.hyperagent import (
     control_boundary,
     replace_assignment,
     require_control_boundary,
+    turn_settings,
 )
 from zeekagent.modules.storage.api.operation_tables import operations, retention_pins
 from zeekagent.modules.storage.api.replay_eligibility import replay_guard
 from zeekagent.modules.storage.api.replay_tables import replay_previews
+from zeekagent.modules.storage.api.resource_records import session_record
+from zeekagent.modules.storage.api.resource_scope import require_session
 from zeekagent.modules.storage.api.run_repository import (
     accepted,
     check_identity,
@@ -237,6 +245,35 @@ class ReplayService:
                 409,
             )
         configuration = await self.runs.configuration(source.id)
+        if source.execution_limit and source.development_id:
+            async with self.database.engine.connect() as conn:
+                await conn.exec_driver_sql("BEGIN")
+                target = await turn_settings(conn, source.session_id, source.development_id)
+                resource = session_record(await require_session(conn, source.session_id))
+            if target and target.revision > 1:
+                if self.runs.prepare_configuration is None:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_UNAVAILABLE, "The work-item model is unavailable.", 503
+                    )
+                original = await self.runs.history.get_turn(source.turn_id)
+                resolved = await prepare_receiver(
+                    self.runs.prepare_configuration,
+                    resource,
+                    TurnCreate(input=original.input),
+                    target.preferences,
+                    target.routes,
+                )
+                configuration = configuration.model_copy(
+                    update={
+                        "model_ref": resolved.model_ref,
+                        "model_binding": resolved.model_binding,
+                        "fallback_bindings": resolved.fallback_bindings,
+                    }
+                )
+                require_configuration_routes(configuration, target.routes)
+                require_receiver_capabilities(
+                    configuration, tools=target.needs_tools, vision=target.needs_vision
+                )
 
         async def admit(transaction: Transaction) -> MutationResult:
             current = run_record(await run_row(transaction.connection, source.id))

@@ -5,6 +5,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
+from zeekagent.domain.hyper_execution_settings import (
+    HyperTaskSettingsPatch,
+    HyperTaskSettingsReceipt,
+)
 from zeekagent.domain.hyper_handoffs import HyperFileHandoffState
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_objectives import (
@@ -42,6 +46,9 @@ from zeekagent.modules.service.internal.api.dependencies import (
     ResourceVersion,
     mutation_response,
 )
+from zeekagent.modules.service.internal.application.hyper_execution_settings import (
+    WorkItemSettingsService,
+)
 
 router = APIRouter(prefix="/api/v1/hyperagent", tags=["HyperAgent"])
 PageSize = Annotated[int, Query(ge=1, le=200)]
@@ -78,6 +85,26 @@ async def get_task(
     detail = await coordinator.tasks.get(task_id, objective_id)
     response.headers["ETag"] = f'"{detail.version}"'
     return detail
+
+
+@router.patch(
+    "/tasks/{task_id}/execution-settings",
+    operation_id="updateHyperTaskExecutionSettings",
+    summary="Update the model or permissions of one work item",
+    response_model=HyperTaskSettingsReceipt,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def update_task_settings(
+    task_id: str,
+    body: HyperTaskSettingsPatch,
+    request: Request,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    service = WorkItemSettingsService(
+        request.app.state.session_starts, request.app.state.settings_service
+    )
+    return mutation_response(await service.patch(task_id, body, key, version))
 
 
 @router.post(

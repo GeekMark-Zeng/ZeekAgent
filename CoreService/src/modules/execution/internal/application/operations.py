@@ -17,6 +17,7 @@ from zeekagent.domain.operations import (
     OperationResolution,
 )
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.domain.tool_permissions import require_permission_epoch
 from zeekagent.modules.execution.internal.application.approval_editing import editable_review
 from zeekagent.modules.execution.internal.application.file_change_notifications import (
     notify_file_change,
@@ -36,6 +37,7 @@ from zeekagent.modules.storage.api.operation_tables import (
     retention_pins,
 )
 from zeekagent.modules.storage.api.pagination import Paginator
+from zeekagent.modules.storage.api.run_access import read_run_access
 from zeekagent.modules.storage.api.run_repository import (
     TRANSITIONS,
     check_identity,
@@ -113,7 +115,7 @@ class OperationService:
                 operation = await save_operation(transaction, operation, status="unknown")
             await self._recover_owner(transaction, operation)
 
-    async def _owner(self, transaction: Transaction, operation: Operation) -> None:
+    async def _owner(self, transaction: Transaction, operation: Operation) -> int:
         if operation.run_id is not None:
             run = run_record(await run_row(transaction.connection, operation.run_id))
             check_identity(run, generation=operation.generation)
@@ -134,6 +136,10 @@ class OperationService:
                 raise ServiceError(
                     ErrorCode.INVALID_REQUEST, "The invocation does not belong to this run.", 422
                 )
+            if run.execution_limit is not None or run.execution_limit_ref:
+                _, authority = await read_run_access(transaction.connection, run.session_id, run.id)
+                if authority:
+                    return authority.permission_epoch
         else:
             status = await transaction.connection.scalar(
                 select(jobs.c.status).where(jobs.c.id == operation.job_id)
@@ -144,6 +150,7 @@ class OperationService:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "The operation job is not running.", 409
                 )
+        return 0
 
     async def register(
         self,
@@ -204,7 +211,7 @@ class OperationService:
                         409,
                     )
                 return operation
-            await self._owner(transaction, candidate)
+            candidate.permission_epoch = await self._owner(transaction, candidate)
             await transaction.connection.execute(
                 insert(operations).values(
                     id=candidate.id,
@@ -239,7 +246,9 @@ class OperationService:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "The operation cannot be dispatched again.", 409
                 )
-            await self._owner(transaction, current)
+            require_permission_epoch(
+                current.permission_epoch, await self._owner(transaction, current)
+            )
             token = new_id("effect_attempt")
             await invalidate_snapshot(transaction, current)
             return OperationLease(

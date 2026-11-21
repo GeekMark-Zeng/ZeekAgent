@@ -114,7 +114,15 @@ async def read_run_access(
         or (current.id, current.work_item_id, current.mandate_id)
         != (issued.id, issued.work_item_id, issued.mandate_id)
         or current.mandate_revision < issued.mandate_revision
-        or narrower_permission(issued.permission_level, current.permission_level)
+        or current.permission_epoch < issued.permission_epoch
+        or narrower_permission(
+            issued.authorized_permission or issued.permission_level,
+            current.authorized_permission or current.permission_level,
+        )
+        != (current.authorized_permission or current.permission_level)
+        or narrower_permission(
+            current.authorized_permission or issued.permission_level, current.permission_level
+        )
         != current.permission_level
     ):
         raise unverified()

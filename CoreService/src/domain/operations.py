@@ -19,6 +19,7 @@ class ExecutionContext(StrictModel):
 
 
 class Operation(Resource):
+    permission_epoch: int = Field(default=0, ge=0, strict=True, exclude_if=lambda value: value == 0)
     run_id: str | None
     job_id: str | None
     invocation_id: str | None = None

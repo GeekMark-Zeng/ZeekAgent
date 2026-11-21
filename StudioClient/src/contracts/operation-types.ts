@@ -23,6 +23,7 @@ export interface Operations {
   resumeHyperTask: { path: { "task_id": string }; query: {  }; body: Schemas["HyperTaskControlRequest"]; response: Schemas["HyperTaskControlReceipt"] };
   stopHyperTask: { path: { "task_id": string }; query: {  }; body: Schemas["HyperTaskControlRequest"]; response: Schemas["HyperTaskControlReceipt"] };
   detachHyperTask: { path: { "task_id": string }; query: {  }; body: Schemas["HyperTaskControlRequest"]; response: Schemas["HyperTaskControlReceipt"] };
+  updateHyperTaskExecutionSettings: { path: { "task_id": string }; query: {  }; body: Schemas["HyperTaskSettingsPatch"]; response: Schemas["HyperTaskSettingsReceipt"] };
   listHyperTaskDependencies: { path: { "task_id": string }; query: { "objective_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperPrerequisitePage"] };
   listHyperWorkspaces: { path: {  }; query: { "query"?: string; "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperWorkspacePage"] };
   listHyperAgents: { path: {  }; query: { "workspace_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperAgentPage"] };

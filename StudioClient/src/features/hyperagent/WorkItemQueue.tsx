@@ -122,13 +122,13 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
           <span>Source revision</span>
           <b>{number(info.row.input_revision)}</b>
         </div>
-        {preferences.model_ref ? (
+        {!info.row.settings_revision && preferences.model_ref ? (
           <div>
             <span>Requested model</span>
             <b data-no-i18n>{text(preferences.model_ref)}</b>
           </div>
         ) : null}
-        {preferences.permission_level ? (
+        {!info.row.settings_revision && preferences.permission_level ? (
           <div>
             <span>Requested permission</span>
             <b>{text(preferences.permission_level)}</b>

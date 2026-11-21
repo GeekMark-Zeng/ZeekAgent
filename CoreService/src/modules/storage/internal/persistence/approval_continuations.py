@@ -11,13 +11,17 @@ from zeekagent.domain.jobs import ApprovalContinuationJobResult
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.runs import CheckpointRef
+from zeekagent.domain.tool_permissions import require_permission_epoch
 from zeekagent.modules.contracts.api.run_model_routes import require_routes
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService, job_row
 from zeekagent.modules.storage.internal.persistence.approval_tables import approvals
 from zeekagent.modules.storage.internal.persistence.checkpoint_retention import require_checkpoint
 from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
-from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
+from zeekagent.modules.storage.internal.persistence.operation_tables import (
+    operations,
+    retention_pins,
+)
 from zeekagent.modules.storage.internal.persistence.run_access import (
     read_run_access,
     read_run_model_routes,
@@ -181,6 +185,14 @@ async def validate_review(tx: Transaction, lease: JobLease, boundary: ReviewBoun
         )
     _, authority = await read_run_access(tx.connection, run.session_id, run.id)
     if authority is not None and authority.allowed_model_routes is not None:
+        prepared = (
+            await tx.connection.execute(
+                select(operations.c.snapshot_json["permission_epoch"].as_integer())
+                .join(approvals, approvals.c.operation_id == operations.c.id)
+                .where(approvals.c.id == boundary.approval_id, operations.c.run_id == run.id)
+            )
+        ).one()
+        require_permission_epoch(prepared[0] or 0, authority.permission_epoch)
         raw_binding = await tx.connection.scalar(
             select(config_snapshots.c.snapshot_json["model_binding"]).where(
                 config_snapshots.c.id == owner["config_snapshot_id"],

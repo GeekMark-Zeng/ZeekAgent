@@ -16,10 +16,12 @@ from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.modules.agent.internal.application.development_candidates import candidate_goals
 from zeekagent.modules.capabilities.models.api.provider_failures import provider_failure_diagnostic
 from zeekagent.modules.context.api.retrieval_text import excerpt
+from zeekagent.modules.execution.api.policy import model_history_sources
 from zeekagent.modules.storage.api import conversation_tables as history
 from zeekagent.modules.storage.api.development_repository import list_developments
 from zeekagent.modules.storage.api.execution_repository import nested_invocation_ids
 from zeekagent.modules.storage.api.history_queries import message_view
+from zeekagent.modules.storage.api.run_access import require_history_routes, routing_sources
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.api.runs import RunService
@@ -73,6 +75,7 @@ async def route_development(
             .limit(4)
         )
         conversation: list[JsonValue] = []
+        message_ids: list[str] = []
         for value in reversed(list(recent)):
             message = Message.model_validate(value)
             text = "\n".join(
@@ -80,11 +83,15 @@ async def route_development(
             )[:1000]
             if text:
                 conversation.append({"role": message.role, "text": text})
+                message_ids.append(message.id)
         query = "\n".join(
             block.text for block in request.input.content_blocks if block.type == "text"
         )
         total = len(candidates)
         candidates, matches = await candidate_goals(connection, session, candidates, query)
+        for passages in matches.values():
+            message_ids.extend(str(p["message_id"]) for p in passages)
+        sources = await routing_sources(connection, [item.id for item in candidates], message_ids)
     model: StructuredJobModel | None = getattr(runs, "development_router_model", None)
     binding = configuration.intent_binding or configuration.model_binding
     if model is None or binding is None:
@@ -98,6 +105,10 @@ async def route_development(
             "fallback_bindings": [],
         }
     )
+    if sources:
+        async with runs.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            await require_history_routes(conn, binding, sources)
     data: dict[str, JsonValue] = {
         "request": "\n".join(
             block.text for block in request.input.content_blocks if block.type == "text"
@@ -188,7 +199,11 @@ async def route_development(
                 )
             return decision
 
-        pending = cache[key] = asyncio.create_task(classify())
+        token = model_history_sources.set(sources)
+        try:
+            pending = cache[key] = asyncio.create_task(classify())
+        finally:
+            model_history_sources.reset(token)
 
         def evict_failed(task: asyncio.Task[DevelopmentRouting]) -> None:
             if (task.cancelled() or task.exception() is not None) and cache.get(key) is task:

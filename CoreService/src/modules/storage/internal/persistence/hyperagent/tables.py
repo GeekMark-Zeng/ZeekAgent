@@ -70,6 +70,12 @@ Index(
     work_items.c.ready_since,
     work_items.c.id,
 )
+execution_scope_index = Index(
+    "ix_hyper_items_execution_scope",
+    work_items.c.session_id,
+    work_items.c.development_id,
+    sqlite_where=work_items.c.session_id.is_not(None),
+)
 Index(
     "ix_hyper_items_objective",
     work_items.c.objective_id,
@@ -478,10 +484,21 @@ Index(
     source_spans.c.plan_revision,
     source_spans.c.owner_index,
 )
+setting_changes = Table(
+    "zeek_hyper_setting_changes",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("work_item_id", String, ForeignKey(work_items.c.id), nullable=False),
+    Column("settings_revision", Integer, nullable=False),
+    Column("decision", JSON, nullable=False),
+    Column("created_at", String, nullable=False),
+    UniqueConstraint("work_item_id", "settings_revision"),
+)
 COORDINATION_TABLES = (
     *INITIAL_COORDINATION_TABLES,
     target_resolutions,
     *PLAN_TABLES,
     *HANDOFF_TABLES,
     source_spans,
+    setting_changes,
 )

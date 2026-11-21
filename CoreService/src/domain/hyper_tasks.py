@@ -123,6 +123,13 @@ class HyperTaskSummary(StrictModel):
 
 
 class HyperTaskDetail(HyperTaskSummary):
+    settings_revision: PositiveInt
+    objective_control_epoch: PositiveInt
+    current_model_ref: str | None = None
+    current_reasoning_effort: str | None = None
+    permission_ceiling: PermissionLevel | None = None
+    settings_source: Literal["original_instruction", "work_item"] = "original_instruction"
+    model_change_status: Literal["pending", "held"] | None = None
     intent: HyperIntent
     objective_intent: HyperIntent
     management_state: TaskManagement

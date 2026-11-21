@@ -10,6 +10,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { Glyph } from "../../ui";
+import { WorkItemExecutionSettings } from "./WorkItemExecutionSettings";
 
 type Action =
   "pauseHyperTask" | "resumeHyperTask" | "stopHyperTask" | "detachHyperTask";
@@ -114,6 +115,7 @@ export function TaskControls({
         {!workspaceRun &&
           task.intent === "paused" &&
           task.activity !== "paused" && <p>Follow-up paused</p>}
+        {managed && <WorkItemExecutionSettings task={task} epoch={epoch} />}
         {managed && (
           <div role="group" aria-label={t("Work item controls")}>
             {confirm ? (

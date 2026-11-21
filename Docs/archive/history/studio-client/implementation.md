@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 工作区工单的模型、推理与权限
+
+工单详情和原会话中的托管面板支持查看当前 Run 与下一轮的模型和推理强度。编辑器按当前工作区加载模型，在原委托的范围内选择权限。用户可以暂存下轮选择，或明确要求先停止当前执行再切换。请求携带画面上的执行标识及配置修订。最终 Electron 在主窗口、窄屏抽屉和原会话核对了同一项设置，使用服务商名称保存的模型也能显示其推理档位。[使用说明](../../../implementation/core-service/hyperagent.md#调整工作区工单的模型与权限) · [原生验收](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#工单配置切换与权限代次)
+
 ## 2026-11-21 从目标和原会话控制单个受管工单
 
 目标状态和原会话共用同一组工单控制。用户可以查看原生执行的有效权限，暂停或恢复跟进，确认停止或解除托管。确认框绑定用户当时看到的工单版本和执行。解除托管后，原会话保留权限说明，用户重新进入时仍能查看。已使用最终 Electron 主窗口和窄屏抽屉操作实际测试库。[使用说明](../../../implementation/core-service/hyperagent.md#从工单或原会话控制执行) · [验收记录](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#单个工单的控制权限与检查点恢复)

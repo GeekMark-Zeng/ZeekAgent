@@ -237,6 +237,48 @@ HyperTaskDetail:
         - full
       - type: 'null'
       title: Run Permission
+    settings_revision:
+      type: integer
+      minimum: 1.0
+      title: Settings Revision
+    objective_control_epoch:
+      type: integer
+      minimum: 1.0
+      title: Objective Control Epoch
+    current_model_ref:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Current Model Ref
+    current_reasoning_effort:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Current Reasoning Effort
+    settings_source:
+      type: string
+      enum:
+      - original_instruction
+      - work_item
+      title: Settings Source
+      default: original_instruction
+    model_change_status:
+      anyOf:
+      - type: string
+        enum:
+        - pending
+        - held
+      - type: 'null'
+      title: Model Change Status
+    permission_ceiling:
+      anyOf:
+      - type: string
+        enum:
+        - workspace_readonly
+        - workspace_full
+        - full
+      - type: 'null'
+      title: Permission Ceiling
   additionalProperties: false
   type: object
   required:
@@ -261,6 +303,8 @@ HyperTaskDetail:
   - objective_intent
   - management_state
   - control_epoch
+  - settings_revision
+  - objective_control_epoch
   title: HyperTaskDetail
 HyperTaskPage:
   properties:
@@ -699,3 +743,122 @@ HyperTaskControlReceipt:
   - control_epoch
   - version
   title: HyperTaskControlReceipt
+HyperTaskSettingsPatch:
+  allOf:
+  - if:
+      properties:
+        apply_mode:
+          const: stop_then_restart
+      required:
+      - apply_mode
+    then:
+      anyOf:
+      - required:
+        - model_ref
+      - required:
+        - reasoning_effort
+      required:
+      - expected_run_id
+  anyOf:
+  - required:
+    - model_ref
+  - required:
+    - reasoning_effort
+  - required:
+    - permission_level
+  properties:
+    database_epoch:
+      type: string
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+    control_epoch:
+      type: integer
+      minimum: 1.0
+      title: Control Epoch
+    objective_control_epoch:
+      type: integer
+      minimum: 1.0
+      title: Objective Control Epoch
+    expected_run_id:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: 'null'
+      title: Expected Run Id
+    model_ref:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: 'null'
+      title: Model Ref
+    reasoning_effort:
+      anyOf:
+      - type: string
+        pattern: ^[a-z][a-z0-9_-]{0,31}$
+      - type: 'null'
+      title: Reasoning Effort
+    permission_level:
+      type: string
+      enum:
+      - workspace_readonly
+      - workspace_full
+      - full
+      title: Permission Level
+    apply_mode:
+      type: string
+      enum:
+      - next_turn
+      - stop_then_restart
+      title: Apply Mode
+      default: next_turn
+  additionalProperties: false
+  type: object
+  required:
+  - database_epoch
+  - control_epoch
+  - objective_control_epoch
+  title: HyperTaskSettingsPatch
+HyperTaskSettingsReceipt:
+  properties:
+    task_id:
+      type: string
+      title: Task Id
+    objective_id:
+      type: string
+      title: Objective Id
+    settings_revision:
+      type: integer
+      minimum: 1.0
+      title: Settings Revision
+    requested_settings:
+      $ref: '../openapi.yaml#/components/schemas/HyperExecutionPreferences'
+    model_effect:
+      type: string
+      enum:
+      - next_turn
+      - pending_restart
+      - unchanged
+      title: Model Effect
+    permission_effect:
+      type: string
+      enum:
+      - next_tool
+      - next_run
+      - unchanged
+      title: Permission Effect
+    run_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Run Id
+  additionalProperties: false
+  type: object
+  required:
+  - task_id
+  - objective_id
+  - settings_revision
+  - requested_settings
+  - model_effect
+  - permission_effect
+  title: HyperTaskSettingsReceipt
