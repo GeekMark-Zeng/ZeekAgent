@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 工单接收回执与原会话定位
+
+目标消息根据已提交的派工回执区分「工单已登记」和「工作区已接收」。工单详情按需读取接收历史，显示实际指令、时间及原会话入口。打开旧指令时核对所属会话、发出者、版本和摘要。已确认的原话按接收工单分别进入工作区，复验与回放继承相应的来源边界。[操作说明](../../../implementation/core-service/hyperagent.md#工作区实际收到了什么) · [本轮验收](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#按工单投递原话与接收回执)
+
 ## 2026-11-21 工作区工单的模型、推理与权限
 
 工单详情和原会话中的托管面板支持查看当前 Run 与下一轮的模型和推理强度。编辑器按当前工作区加载模型，在原委托的范围内选择权限。用户可以暂存下轮选择，或明确要求先停止当前执行再切换。请求携带画面上的执行标识及配置修订。最终 Electron 在主窗口、窄屏抽屉和原会话核对了同一项设置，使用服务商名称保存的模型也能显示其推理档位。[使用说明](../../../implementation/core-service/hyperagent.md#调整工作区工单的模型与权限) · [原生验收](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#工单配置切换与权限代次)

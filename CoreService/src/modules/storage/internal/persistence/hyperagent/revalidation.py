@@ -9,6 +9,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_objectives import HyperExecutionPreferences
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.modules.contracts.api.coordination import CoordinationInput, ReceiverPassage
 from zeekagent.modules.storage.internal.persistence.context_revisions import next_context_revision
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import (
@@ -18,6 +19,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes im
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     stale_execution_input,
     unmet_prerequisite,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
+    acceptance_notes,
+    receiver_passages,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import seats, unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
@@ -54,7 +59,7 @@ class SourceRevalidation:
     previous_run: str
     queued_retry: bool
     source: str
-    original: str
+    passages: tuple[ReceiverPassage, ...]
     revision: int
     settings_revision: int
     control_epoch: int
@@ -65,6 +70,7 @@ class SourceRevalidation:
     instruction: str
     routes: dict[str, str]
     preferences: HyperExecutionPreferences
+    blocked_reason: str | None
 
 
 t, w, a, g = transitions.c, work_items.c, assignments.c, objectives.c
@@ -187,6 +193,16 @@ async def candidate(
     routes, notes = await dispatch_files(
         connection, row.item, row.workspace_id, row.source, row.mandate
     )
+    blocked_reason = None
+    try:
+        passages = await receiver_passages(
+            connection,
+            row.item,
+            CoordinationInput(row.objective, row.source, row.input_revision, row.text),
+        )
+    except ServiceError as error:
+        passages = ()
+        blocked_reason = str(error.details.get("reason") or error.code.value)
     return SourceRevalidation(
         transition=row.id,
         database_epoch=row.database_epoch,
@@ -198,7 +214,7 @@ async def candidate(
         previous_run=row.run_id,
         queued_retry=row.status == "queued",
         source=row.source,
-        original=row.text,
+        passages=passages,
         revision=row.input_revision,
         settings_revision=row.settings_revision,
         control_epoch=row.control_epoch,
@@ -208,14 +224,20 @@ async def candidate(
         mandate_revision=row.mandate_revision,
         instruction=row.expected_outcome
         + "\nRevalidate this delivery using the current designated inputs."
+        + acceptance_notes(passages)
         + notes,
         routes=restrict_routes(limit.allowed_model_routes, routes),
         preferences=HyperExecutionPreferences.model_validate(row.execution_settings),
+        blocked_reason=blocked_reason,
     )
 
 
 async def begin_revalidation(tx: Transaction, ticket: SourceRevalidation) -> int:
-    if not ticket.routes or await candidate(tx.connection, ticket.transition) != ticket:
+    if (
+        ticket.blocked_reason
+        or not ticket.routes
+        or await candidate(tx.connection, ticket.transition) != ticket
+    ):
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
             "The replacement inputs changed before admission.",

@@ -20,6 +20,7 @@ from zeekagent.domain.session_starts import (
 )
 from zeekagent.domain.tool_permissions import RunExecutionLimit
 from zeekagent.modules.agent.api.runs import RunService
+from zeekagent.modules.contracts.api.coordination import ReceiverPassage
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.execution.api.resources import ResourceService
 from zeekagent.modules.execution.api.runtime import RunConfigurationResolver
@@ -145,6 +146,8 @@ class SessionStartService:
         transaction: Transaction,
         prepared: PreparedFirstTurn,
         limit: RunExecutionLimit | None = None,
+        *,
+        passages: tuple[ReceiverPassage, ...] | None = None,
     ) -> tuple[Session, RunAccepted]:
         session = prepared.session
         if session.workspace_id is not None:
@@ -164,6 +167,7 @@ class SessionStartService:
             prepared.turn,
             prepared=prepared.configuration,
             execution_limit=limit,
+            passages=passages,
         )
         return saved, RunAccepted.model_validate(accepted.body)
 

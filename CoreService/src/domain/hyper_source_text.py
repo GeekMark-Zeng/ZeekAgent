@@ -1,10 +1,33 @@
 """Locate original obligations by Unicode character offsets, independent of work-item prose."""
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from itertools import pairwise
 
 from zeekagent.domain.hyper_planning import HyperSourceAssignment
+
+_ADDRESS = re.compile(
+    r"(?im)(?:^|(?<=[.!?;\u3002\uff01\uff1f\uff1b]))[^\S\r\n]*"
+    r"(?:(?:for|to|workspace)\s+|(?:\u7ed9|\u8ba9|\u53d1\u7ed9|\u5de5\u4f5c\u533a)\s*)?"
+    r"(?:[\"'`\u201c](?P<quoted>[^\"'`\u201d\r\n]+)[\"'`\u201d]"
+    r"|(?P<bare>(?:[a-z]:[\\/]|/|(?:workspace|ws)_)[^\r\n;]*?))[^\S\r\n]*[:\uff1a]"
+)
+
+
+def addressed_ranges(text: str) -> Iterator[tuple[int, int, str]]:
+    """An explicit 'For workspace: ...' on a line also covers quotes within that clause."""
+    labels = iter(_ADDRESS.finditer(text))
+    current = next(labels, None)
+    while current is not None:
+        following = next(labels, None)
+        end = following.start() if following else len(text)
+        newline = text.find("\n", current.end(), end)
+        yield (
+            current.start(),
+            newline if newline >= 0 else end,
+            (current.group("quoted") or current.group("bare")).strip(),
+        )
+        current = following
 
 
 def source_passages(

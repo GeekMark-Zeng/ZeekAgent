@@ -15,11 +15,16 @@ from zeekagent.modules.contracts.api.coordination import (
     CoordinationInput,
     DelegatedInstruction,
     DelegationBinding,
+    ReceiverPassage,
 )
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import dispatch_files
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     unmet_prerequisite,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
+    acceptance_notes,
+    receiver_passages,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation import (
     SourceRevalidation,
@@ -213,6 +218,11 @@ class DispatchReservation:
     limit: RunExecutionLimit
     routes: dict[str, str]
     file_instructions: str
+    passages: tuple[ReceiverPassage, ...]
+
+    @property
+    def instruction_text(self) -> str:
+        return self.outcome + acceptance_notes(self.passages) + self.file_instructions
 
 
 class DispatchJournal:
@@ -396,6 +406,11 @@ class DispatchJournal:
             if source.reference.content_digest != row["content_digest"]:
                 await self.settle(tx, receipt, token, "blocked", "source_revision_changed")
                 return None
+            try:
+                passages = await receiver_passages(tx.connection, row["item"], source)
+            except ServiceError as error:
+                await self.settle(tx, receipt, token, "blocked", str(error.details["reason"]))
+                return None
             binding = DelegationBinding(
                 row["objective"],
                 row["item"],
@@ -416,6 +431,7 @@ class DispatchJournal:
                     row["permission_ceiling"],
                 ),
                 authorized_permission=row["permission_ceiling"],
+                source_passages_verified=True,
                 allowed_model_routes=routes,
             )
             return DispatchReservation(
@@ -434,6 +450,7 @@ class DispatchJournal:
                 limit=limit,
                 routes=routes,
                 file_instructions=notes,
+                passages=passages,
             )
 
     async def validate(self, tx: Transaction, reserved: DispatchReservation) -> None:
@@ -472,6 +489,8 @@ class DispatchJournal:
             current is None
             or current["text"] != reserved.source.text
             or current["content_digest"] != reserved.source.reference.content_digest
+            or await receiver_passages(tx.connection, b.work_item_id, reserved.source)
+            != reserved.passages
             or await dispatch_files(
                 tx.connection,
                 b.work_item_id,

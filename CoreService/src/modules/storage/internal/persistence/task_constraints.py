@@ -14,6 +14,7 @@ from zeekagent.domain.task_constraints import (
     TaskRestriction,
 )
 from zeekagent.modules.storage.internal.persistence.conversation_tables import turns
+from zeekagent.modules.storage.internal.persistence.history_queries import coordinator_started_turn
 from zeekagent.modules.storage.internal.persistence.run_tables import run_inputs, task_constraints
 
 
@@ -51,6 +52,12 @@ async def accept_scope_input(connection: AsyncConnection, run: Run, source: Scop
                 snapshot_json=state.model_dump(mode="json"),
             )
         )
+    if (
+        run.execution_limit_ref
+        and source.kind == "turn"
+        and await coordinator_started_turn(connection, run.session_id, source.id)
+    ):
+        return
     if not any((item.kind, item.id) == (source.kind, source.id) for item in state.inputs):
         state.inputs.append(source)
         state.sequence += 1

@@ -200,5 +200,6 @@ export interface Operations {
   streamWorkspaceFileEvents: { path: { "workspace_id": string }; query: {  }; body: never; response: unknown };
   previewProviderScopeMigration: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeTarget"]; response: Schemas["ProviderScopePreview"] };
   migrateProviderScope: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeMigration"]; response: Schemas["ProviderScopeMigrationResult"] };
+  listHyperTaskInstructions: { path: { "task_id": string }; query: { "objective_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperInstructionPage"] };
 }
 export type OperationId = keyof Operations;

@@ -11,6 +11,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_handoffs import HyperHandoffReference
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_tasks import (
+    HyperInstructionPage,
     HyperPrerequisite,
     HyperPrerequisitePage,
     HyperTaskActivity,
@@ -37,6 +38,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_setting
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     unmet_prerequisite,
     valid_grants,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.instruction_history import (
+    instruction_page,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence import attempts_page
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
@@ -294,6 +298,13 @@ class WorkItemQueue:
             items=[HyperTaskSummary.model_validate(r) for r in rows[:limit]],
             next_cursor=scope.encode(rows[limit - 1]["id"]) if len(rows) > limit else None,
         )
+
+    async def instructions(
+        self, task_id: str, objective_id: str | None, limit: int, cursor: str | None
+    ) -> HyperInstructionPage:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            return await instruction_page(connection, task_id, objective_id, limit, cursor)
 
     async def get(self, task_id: str, objective_id: str | None) -> HyperTaskDetail:
         async with self.database.engine.connect() as connection:

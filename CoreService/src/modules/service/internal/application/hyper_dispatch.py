@@ -176,11 +176,19 @@ class WorkspaceDispatch:
         async with admission:
             self.started.set()
             try:
+                if ticket.blocked_reason:
+                    await hold_revalidation(self.starts.database, ticket, ticket.blocked_reason)
+                    return
                 runs = self.starts.runs
                 prior = await runs.configuration(ticket.previous_run)
                 request = TurnCreate.model_validate(
                     {
-                        "input": {"content_blocks": [{"type": "text", "text": ticket.original}]},
+                        "input": {
+                            "content_blocks": [
+                                {"type": "text", "text": p.text} for p in ticket.passages
+                            ]
+                            or [{"type": "text", "text": ticket.instruction}]
+                        },
                         "busy_action": "reject",
                         "development_action": "continue",
                         "development_id": ticket.development,
@@ -240,7 +248,10 @@ class WorkspaceDispatch:
                         "reasoning_effort": reserved.preferences.reasoning_effort,
                         "permission_level": reserved.limit.permission_level,
                         "input": {
-                            "content_blocks": [{"type": "text", "text": reserved.source.text}]
+                            "content_blocks": [
+                                {"type": "text", "text": p.text} for p in reserved.passages
+                            ]
+                            or [{"type": "text", "text": reserved.outcome}]
                         },
                     }
                 )
@@ -248,12 +259,12 @@ class WorkspaceDispatch:
                 configuration = prepared.configuration
                 require_configuration_routes(configuration, reserved.routes)
                 prepared.session.title = " ".join(reserved.outcome.split())[:80]
-                instruction = delegate_instruction(
-                    reserved.source, b, reserved.outcome + reserved.file_instructions
-                )
+                instruction = delegate_instruction(reserved.source, b, reserved.instruction_text)
                 async with self.starts.database.transaction() as tx:
                     await self.journal.validate(tx, reserved)
-                    session, run = await self.starts.admit_first(tx, prepared, reserved.limit)
+                    session, run = await self.starts.admit_first(
+                        tx, prepared, reserved.limit, passages=reserved.passages
+                    )
                     receipt = await self.journal.bind(
                         tx, reserved, instruction, session.id, run.run_id
                     )

@@ -36,6 +36,19 @@ class UserInputReference:
 
 
 @dataclass(frozen=True, slots=True)
+class ReceiverPassage:
+    """Exact text of one original user passage attributed to this recipient."""
+
+    input_id: str
+    revision: int
+    start: int
+    end: int
+    text: str
+    acceptance_owner: bool
+    joint: bool
+
+
+@dataclass(frozen=True, slots=True)
 class CoordinationInput:
     objective_id: str
     input_id: str

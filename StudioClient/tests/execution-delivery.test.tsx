@@ -124,6 +124,19 @@ function setup(
   };
 }
 
+it("keeps a received workspace instruction addressable in the finished conversation", () => {
+  const instruction = {
+    ...user, id: "instruction", role: "coordinator", agent_name: "HyperAgent",
+    version: 2, content_digest: "source-digest",
+    content_blocks: [{type: "text", text: "Inspect the billing receipt."}],
+  };
+  setup(run, [user, instruction, progress, final]);
+  const node = screen.getByText("Inspect the billing receipt.").closest("[data-message-id]");
+  expect(node?.getAttribute("data-message-id")).toBe("instruction");
+  expect(node?.getAttribute("data-message-role")).toBe("coordinator");
+  expect(node?.closest("[hidden]")).toBeNull();
+});
+
 it("keeps retry records inside the completed process while leaving only the final answer outside", () => {
   const retry = {
     ...progress,

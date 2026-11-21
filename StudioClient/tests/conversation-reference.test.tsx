@@ -40,3 +40,14 @@ it.each([true, false])("checks the version before showing a reply outside the cu
   expect(!!screen.queryByText("Original final answer")).toBe(matches);
   expect(bridge.request.mock.calls.map(([op]) => op)).toEqual(["getMessage"]);
 });
+
+it.each(["coordinator", "assistant"])("verifies the issuer of an archived instruction (%s)", async (role) => {
+  bridge.request.mockResolvedValue({status: 200, headers: {}, data: {
+    id: "instruction", session_id: "original", role, status: "completed", version: 2,
+    content_digest: "digest", content_blocks: [{block_id: "b", type: "text", text: "Inspect billing only."}],
+  }});
+  show({kind: "message", role: "coordinator", sessionId: "original", id: "instruction", version: 2, digest: "digest"}, "");
+  await screen.findByText(role === "coordinator"
+    ? "Inspect billing only." : "The referenced instruction is no longer available at this version.");
+  expect(Boolean(screen.queryByText("Inspect billing only."))).toBe(role === "coordinator");
+});

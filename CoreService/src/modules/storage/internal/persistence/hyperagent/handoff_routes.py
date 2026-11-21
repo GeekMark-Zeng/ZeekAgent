@@ -20,9 +20,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     source_model_routes,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
-    acceptance_instructions,
-)
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
 
 
@@ -73,7 +70,7 @@ async def dispatch_files(
     routes = await source_model_routes(connection, mandate_id)
     if not routes:
         return routes, ""
-    notes = await acceptance_instructions(connection, item)
+    notes = ""
     rules = await designated_files(connection, input_id)
     if not rules:
         return routes, notes
@@ -115,9 +112,9 @@ async def routes_for_files(
     if additional is None and not await has_file_history(connection, session_id, run_id):
         return allowed
     reads = conversation_reads(session_id, run_id)
-    requested = (
-        reads.union(select(literal(additional))) if additional else reads.distinct()
-    ).cte("requested_file_handoffs")
+    requested = (reads.union(select(literal(additional))) if additional else reads.distinct()).cte(
+        "requested_file_handoffs"
+    )
     # SQLite may materialize the right side of a left join. Restrict that work to
     # the files in this conversation while retaining a NULL row for every revoked grant.
     grants = (

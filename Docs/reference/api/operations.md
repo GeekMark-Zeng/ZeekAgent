@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.120; 199 operations, 155 paths, 433 models.
+Generated from OpenAPI 1.0.0-rc.121; 200 operations, 156 paths, 435 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -210,3 +210,4 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="streamworkspacefileevents"></a>streamWorkspaceFileEvents | GET | `/api/v1/workspaces/{workspace_id}/file-events` | Changes |
 | <a id="previewproviderscopemigration"></a>previewProviderScopeMigration | POST | `/api/v1/providers/{provider_id}/scope-preview` | Providers |
 | <a id="migrateproviderscope"></a>migrateProviderScope | POST | `/api/v1/providers/{provider_id}/scope` | Providers |
+| <a id="listhypertaskinstructions"></a>listHyperTaskInstructions | GET | `/api/v1/hyperagent/tasks/{task_id}/instructions` | HyperAgent |

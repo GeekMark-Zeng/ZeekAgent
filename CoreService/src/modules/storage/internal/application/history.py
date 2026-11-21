@@ -1,5 +1,6 @@
 """Canonical conversation history with immutable versions and a search projection."""
 
+from itertools import groupby
 from typing import Literal
 
 from pydantic import JsonValue
@@ -15,6 +16,7 @@ from zeekagent.domain.resources import (
     UserInput,
 )
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.modules.contracts.api.coordination import ReceiverPassage
 from zeekagent.modules.storage.internal.persistence import conversation_tables as tables
 from zeekagent.modules.storage.internal.persistence.history_queries import message_view
 from zeekagent.modules.storage.internal.persistence.message_epochs import message_epoch
@@ -58,6 +60,8 @@ class HistoryService:
         input: UserInput,
         *,
         source_ids: list[str] | None = None,
+        passages: tuple[ReceiverPassage, ...] | None = None,
+        coordinator: bool = False,
     ) -> Turn:
         session = await require_session(transaction.connection, session_id)
         if session["archived_at"] is not None:
@@ -92,10 +96,35 @@ class HistoryService:
                 input_json=input.model_dump(mode="json"),
             )
         )
-        blocks = self.input_blocks(input)
-        await self.record_message(
-            transaction, session_id, "user", blocks, turn_id=turn.id, source_ids=source_ids
-        )
+        if passages is None:
+            await self.record_message(
+                transaction,
+                session_id,
+                "coordinator" if coordinator else "user",
+                self.input_blocks(input),
+                turn_id=turn.id,
+                source_ids=source_ids,
+                agent_name="HyperAgent" if coordinator else None,
+            )
+        else:
+            for origin, group in groupby(passages, key=lambda p: p.input_id):
+                excerpts = [
+                    ContentBlock(
+                        type="text",
+                        text=p.text,
+                        data={
+                            "kind": "coordination_source_excerpt",
+                            "input_id": origin,
+                            "revision": p.revision,
+                            "start_offset": p.start,
+                            "end_offset": p.end,
+                        },
+                    )
+                    for p in group
+                ]
+                await self.record_message(
+                    transaction, session_id, "user", excerpts, turn_id=turn.id, source_ids=[origin]
+                )
         return turn
 
     async def record_message(

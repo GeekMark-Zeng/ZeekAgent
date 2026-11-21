@@ -34,6 +34,7 @@ export const operationIconPlans = {
   updateHyperTaskExecutionSettings: ["coordinationTasks", "edit"],
   listHyperTaskDependencies: ["coordinationTasks", "plan"],
   listHyperJointAttempts: ["coordinationTasks", "validate"],
+  listHyperTaskInstructions: ["coordinationTasks", "content"],
   createWorkspace: ["workspaces", "create"],
   getWorkspace: ["workspaces", "read"],
   getWorkspaceAvailability: ["workspaces", "test"],

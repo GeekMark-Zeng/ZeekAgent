@@ -305,6 +305,37 @@ async def test_three_workspaces_close_only_with_the_versions_actually_used(
         second = await finished(app, client, goal, model, first)
         replaced = (await client.get("/api/v1/runs/" + excluded_retry)).json()
         assert replaced["status"] == "cancelled" and replaced["elapsed_ms"] == 0
+        for index in (1, 2):
+            item = second[model.names[index]]
+            current_run = (await client.get(f"/api/v1/runs/{item['run_id']}")).json()
+            session_messages = await client.get(
+                f"/api/v1/sessions/{item['session_id']}/messages", params={"limit": 200}
+            )
+            received = [
+                block["text"]
+                for message in session_messages.json()["items"]
+                if message["turn_id"] == current_run["turn_id"] and message["role"] == "user"
+                for block in message["content_blocks"]
+            ]
+            assert received == [
+                claim["quote"] for claim in model.claims if index in claim["participant_indices"]
+            ]
+            url = f"{ROOT}/tasks/{item['id']}/instructions"
+            page = (await client.get(url, params={"limit": 1})).json()
+            (latest,) = page["items"]
+            assert latest["turn_id"] == current_run["turn_id"] and page["next_cursor"]
+            previous = (
+                await client.get(url, params={"limit": 1, "cursor": page["next_cursor"]})
+            ).json()
+            (earlier,) = previous["items"]
+            assert latest["id"] != earlier["id"] and previous["next_cursor"] is None
+            other = second[model.names[3 - index]]
+            assert (
+                await client.get(
+                    f"{ROOT}/tasks/{other['id']}/instructions",
+                    params={"cursor": page["next_cursor"]},
+                )
+            ).status_code == 400
         for name, old in first.items():
             assert (
                 second[name]["id"],

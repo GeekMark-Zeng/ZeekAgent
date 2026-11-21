@@ -1,4 +1,13 @@
 {
+  "The quoted request names a different workspace. Review its recipient.": "\u5f15\u7528\u7684\u539f\u8bdd\u6307\u5b9a\u4e86\u5176\u4ed6\u5de5\u4f5c\u533a\uff0c\u8bf7\u6838\u5bf9\u63a5\u6536\u5de5\u5355\u3002",
+  "List Hyper Task Instructions": "\u67e5\u770b\u5de5\u5355\u6307\u4ee4\u56de\u6267",
+  "Instruction details": "\u6307\u4ee4\u8be6\u60c5",
+  "Received instructions": "\u5df2\u63a5\u6536\u7684\u6307\u4ee4",
+  "Workspace received": "\u5de5\u4f5c\u533a\u5df2\u63a5\u6536",
+  "Open original instruction": "\u6253\u5f00\u539f\u4f1a\u8bdd\u4e2d\u7684\u6307\u4ee4",
+  "No received instructions are available.": "\u6682\u65e0\u53ef\u67e5\u770b\u7684\u63a5\u6536\u56de\u6267\u3002",
+  "Referenced instruction": "\u5f15\u7528\u7684\u5de5\u4f5c\u533a\u6307\u4ee4",
+  "The referenced instruction is no longer available at this version.": "\u8be5\u7248\u672c\u7684\u5de5\u4f5c\u533a\u6307\u4ee4\u5df2\u65e0\u6cd5\u67e5\u770b\u3002",
   "Current Run model": "\u5f53\u524d\u6267\u884c\u6a21\u578b",
   "Next Run model": "\u4e0b\u4e00\u8f6e\u6a21\u578b",
   "Edit work-item settings": "\u7f16\u8f91\u5de5\u5355\u914d\u7f6e",

@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.120; 433 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.121; 435 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -555,6 +555,7 @@ Additional properties: false. Conditional definitions: none.
 | basis | yes | `("id" \| "path" \| "alias" \| "user_choice" \| null)` |  |
 | work_item_id | yes | `(string \| null)` |  |
 | answer_text | yes | `(string \| null)` |  |
+| instruction_received | no | `boolean` | default: false |
 
 ## HyperPlanDependency
 
@@ -1521,6 +1522,7 @@ Additional properties: false. Conditional definitions: none.
 | permission_level | yes | `"workspace_readonly" \| "workspace_full" \| "full"` |  |
 | authorized_permission | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
 | permission_epoch | no | `number` | default: 0; minimum: 0 |
+| source_passages_verified | no | `boolean` | default: false |
 
 ## Invocation
 
@@ -5664,3 +5666,29 @@ Additional properties: false. Conditional definitions: none.
 | previous_provider_id | yes | `string` |  |
 | updated_session_ids | no | `Array<string>` |  |
 | copied_credential_ids | no | `Array<string>` |  |
+
+## HyperInstructionReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| source_input_id | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| message_id | yes | `string` |  |
+| message_version | yes | `number` | minimum: 1 |
+| message_digest | yes | `string` |  |
+| turn_id | yes | `string` |  |
+| text | yes | `string` |  |
+| status | no | `"delivered"` | default: "delivered" |
+| delivered_at | yes | `string` | format: "date-time" |
+
+## HyperInstructionPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperInstructionReceipt"]>` |  |
+| next_cursor | no | `(string \| null)` |  |

@@ -136,7 +136,26 @@ async def freeze_replay_input(
                 )
             )
             records = [message for message in records if message.invocation_id not in future_calls]
-    blocks = list(original.content_blocks)
+    origin_refs: list[str] = []
+    delegated_origin = False
+    if run.execution_limit_ref:
+        first_turn_messages = [
+            m for m in records if m.turn_id == run.turn_id and m.role in {"user", "coordinator"}
+        ]
+        if not first_turn_messages:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "The checkpoint has no verifiable source for this work-item input.",
+                409,
+            )
+        delegated_origin = first_turn_messages[0].role == "coordinator"
+        source_messages = [
+            m for m in first_turn_messages if m.role == "user"
+        ] or first_turn_messages[:1]
+        origin_refs = list(
+            dict.fromkeys(ref for m in source_messages for ref in (m.id, *m.source_ids))
+        )
+    blocks = [] if delegated_origin else list(original.content_blocks)
     targets = list(configuration.required_delegations)
 
     for message in records:
@@ -157,7 +176,9 @@ async def freeze_replay_input(
                 )
                 if identifier not in targets
             )
-    original = original.model_copy(update={"content_blocks": blocks})
+    coordinator_only = delegated_origin and not blocks
+    if blocks:
+        original = original.model_copy(update={"content_blocks": blocks})
     assert configuration.model_binding is not None
     from zeekagent.modules.execution.api.mcp_content import McpResultLoader
 
@@ -193,6 +214,11 @@ async def freeze_replay_input(
         "message_sources": [source.model_dump(mode="json") for source in projected.message_sources],
         "source_aliases": projected.source_aliases,
         "input": original.model_dump(mode="json"),
+        **(
+            {"input_provenance": {"coordinator": coordinator_only, "source_ids": origin_refs}}
+            if run.execution_limit_ref
+            else {}
+        ),
         "required_delegations": targets,
         "artifact_ids": sorted(
             {

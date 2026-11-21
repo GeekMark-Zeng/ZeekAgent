@@ -648,6 +648,11 @@
 .hyper-version-sources summary { cursor: pointer; }
 .hyper-version-sources code { display: block; padding: 3px 0 0 13px; overflow-wrap: anywhere; }
 .hyper-joint-history button { justify-self: start; }
+.hyper-instruction-list { margin: 0; padding: 0; list-style: none; }
+.hyper-instruction-list li { padding-block: 8px; border-block-start: 1px solid var(--line); }
+.hyper-instruction-list header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.hyper-instruction-list time { color: var(--muted); font-size: var(--font-size-sm, 12px); }
+.hyper-instruction-list p { white-space: pre-wrap; overflow-wrap: anywhere; margin-block: 6px; }
 .hyper-delivery-receipt { border-inline-start: 2px solid var(--line); margin-block-start: 14px; padding-inline-start: 12px; }
 .hyper-delivery-receipt[data-current="true"] { border-color: var(--green); }
 .hyper-delivery-receipt header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px; }

@@ -11,6 +11,7 @@ import { CompactToolDetails } from "./CompactToolDetails";
 import { MessageFooter } from "./MessageFooter";
 import { conversationBlocks } from "./conversation-activity";
 import { QuestionAnswer } from "./QuestionAnswer";
+import { WorkspaceInstruction } from "../shared/WorkspaceInstruction";
 const noTools: ServiceEvent[] = [];
 export const MessageView = memo(function MessageView({
   message,
@@ -49,6 +50,8 @@ export const MessageView = memo(function MessageView({
               </p>
               <p>{t(text(block.text))}</p>
             </>
+          ) : block.type === "text" && message.role === "coordinator" ? (
+            <WorkspaceInstruction value={text(block.text)} />
           ) : block.type === "text" ? (
             <MarkdownMessage
               text={text(block.text)}
@@ -80,6 +83,7 @@ export const MessageView = memo(function MessageView({
         className={`message ${text(message.role)}`}
         aria-busy={message.status === "streaming"}
         data-message-id={text(message.id)}
+        data-message-role={text(message.role)}
         data-message-version={typeof message.version === "number" ? message.version : undefined}
         data-message-digest={text(message.content_digest)}
         tabIndex={-1}

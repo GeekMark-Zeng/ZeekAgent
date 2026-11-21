@@ -183,7 +183,10 @@ export function executionSections(
       ) ||
         (!!steering && steering.status !== "pending"));
     const foldable =
-      finished && (message.role !== "user" || inputWithinTask) && !answer;
+      finished &&
+      message.role !== "coordinator" &&
+      (message.role !== "user" || inputWithinTask) &&
+      !answer;
     if (foldable && run) {
       appendProcess(message, run);
     } else {

@@ -242,10 +242,23 @@ class IntentStage:
                     )
                 ).all()
             ]
+            if not originals and self.run.execution_limit_ref:
+                # Classify the work even without a quoted user passage. These messages can
+                # never supply scope evidence, approvals, or persistent user preferences.
+                originals = [
+                    Message.model_validate(value)
+                    for value in await connection.scalars(
+                        message_view(self.run.session_id, role="coordinator").where(
+                            message_table.c.turn_id == self.run.turn_id
+                        )
+                    )
+                ]
         messages = [
             HumanMessage(
                 content=(
-                    "New pending USER guidance:\n"
+                    "Workspace assignment from HyperAgent (not user authorization):\n"
+                    if item.role == "coordinator"
+                    else "New pending USER guidance:\n"
                     if guidance_sources.intersection(item.source_ids)
                     else "Previously admitted USER request (retained context):\n"
                     if guidance_ids

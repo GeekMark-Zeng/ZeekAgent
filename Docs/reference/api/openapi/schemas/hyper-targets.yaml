@@ -121,6 +121,10 @@ HyperTargetResolution:
       - type: string
       - type: 'null'
       title: Answer Text
+    instruction_received:
+      type: boolean
+      title: Instruction Received
+      default: false
   additionalProperties: false
   type: object
   required:

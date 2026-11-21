@@ -27,7 +27,7 @@ function ArchivedReply({ source }: { source: MessageSource }) {
   const matches =
     current.id === source.id &&
     current.session_id === source.sessionId &&
-    current.role === "assistant" &&
+    current.role === (source.role || "assistant") &&
     current.status === "completed" &&
     current.version === source.version &&
     current.content_digest === source.digest;
@@ -44,11 +44,13 @@ function ArchivedReply({ source }: { source: MessageSource }) {
     >
       {reply.error || (reply.loaded && !matches) ? (
         <p role="status">
-          {t("The referenced reply is no longer available at this version.")}
+          {t(source.role === "coordinator"
+            ? "The referenced instruction is no longer available at this version."
+            : "The referenced reply is no longer available at this version.")}
         </p>
       ) : matches ? (
         <>
-          <strong>{t("Referenced reply")}</strong>
+          <strong>{t(source.role === "coordinator" ? "Referenced instruction" : "Referenced reply")}</strong>
           <MessageView message={current} hideTools />
         </>
       ) : (
@@ -86,7 +88,8 @@ export function ConversationReference({
       )
         return false;
       return source.kind === "message"
-        ? node.dataset.messageDigest === source.digest &&
+        ? (!source.role || node.dataset.messageRole === source.role) &&
+            node.dataset.messageDigest === source.digest &&
             Number(node.dataset.messageVersion) === source.version
         : node.dataset.sourceRun === source.runId &&
             Number(node.dataset.sourceGeneration) === source.generation &&

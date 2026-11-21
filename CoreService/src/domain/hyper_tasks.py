@@ -153,6 +153,24 @@ class HyperTaskPage(StrictModel):
     next_cursor: str | None = None
 
 
+class HyperInstructionReceipt(StrictModel):
+    id: str
+    source_input_id: str
+    input_revision: PositiveInt
+    message_id: str
+    message_version: PositiveInt
+    message_digest: str
+    turn_id: str
+    text: str
+    status: Literal["delivered"] = "delivered"
+    delivered_at: datetime
+
+
+class HyperInstructionPage(StrictModel):
+    items: list[HyperInstructionReceipt]
+    next_cursor: str | None = None
+
+
 class HyperPrerequisite(StrictModel):
     id: str
     upstream_outcome: str

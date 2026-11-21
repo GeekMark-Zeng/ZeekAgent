@@ -10,6 +10,18 @@ from zeekagent.domain.resources import Message, MessageRole
 from zeekagent.modules.storage.internal.persistence import conversation_tables as tables
 
 
+async def coordinator_started_turn(connection: AsyncConnection, session: str, turn: str) -> bool:
+    m, s = tables.messages.c, tables.session_messages.c
+    first_role = await connection.scalar(
+        select(m.role)
+        .select_from(tables.messages.join(tables.session_messages, s.message_id == m.id))
+        .where(m.turn_id == turn, m.owner_session_id == session, s.session_id == session)
+        .order_by(s.ordinal)
+        .limit(1)
+    )
+    return first_role == "coordinator"
+
+
 async def latest_message(connection: AsyncConnection, message_id: str) -> Message:
     value = await connection.scalar(
         select(tables.message_versions.c.snapshot_json)

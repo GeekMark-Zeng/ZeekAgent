@@ -67,7 +67,9 @@ export function WorkspaceTargets({
                 <Glyph name={registered ? "check" : "folder"} size={15} />
                 <strong>
                   {registered
-                    ? "Work item registered"
+                    ? row.instruction_received === true
+                      ? "Workspace received"
+                      : "Work item registered"
                     : "Which workspace should handle this?"}
                 </strong>
               </header>

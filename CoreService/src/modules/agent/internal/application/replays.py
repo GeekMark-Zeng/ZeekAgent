@@ -27,6 +27,7 @@ from zeekagent.modules.execution.api.working_copies import WorkingCopyService
 from zeekagent.modules.storage.api import conversation_tables as history
 from zeekagent.modules.storage.api import run_tables as tables
 from zeekagent.modules.storage.api.checkpoint_retention import require_checkpoint
+from zeekagent.modules.storage.api.history_queries import coordinator_started_turn
 from zeekagent.modules.storage.api.hyperagent import (
     control_boundary,
     replace_assignment,
@@ -327,8 +328,25 @@ class ReplayService:
                 new_id("config"),
                 utc_now(),
             )
+            provenance = payload.get("input_provenance", {})
+            if (
+                execution_limit
+                and not provenance
+                and await coordinator_started_turn(
+                    transaction.connection, source.session_id, source.turn_id
+                )
+            ):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Create a new replay preview to verify the workspace instruction source.",
+                    409,
+                )
             turn = await self.runs.history.record_turn(
-                transaction, source.session_id, UserInput.model_validate(payload["input"])
+                transaction,
+                source.session_id,
+                UserInput.model_validate(payload["input"]),
+                coordinator=bool(provenance.get("coordinator")),
+                source_ids=provenance.get("source_ids"),
             )
             run = Run(
                 id=run_id,

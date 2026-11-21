@@ -688,6 +688,10 @@ RunExecutionLimit:
   additionalProperties: false
   description: Host-issued permission ceiling bound to a Run and its source mandate.
   properties:
+    source_passages_verified:
+      default: false
+      title: Source Passages Verified
+      type: boolean
     allowed_model_routes:
       anyOf:
       - type: object

@@ -2,7 +2,6 @@
 
 from collections import defaultdict
 
-from pydantic import JsonValue
 from sqlalchemy import delete, func, insert, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
@@ -16,7 +15,6 @@ from zeekagent.domain.hyper_requirements import (
     HyperRequirementParticipant,
 )
 from zeekagent.domain.hyper_source_text import source_passages
-from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import original_texts
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -27,44 +25,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     source_spans,
     target_resolutions,
 )
-
-
-async def acceptance_instructions(connection: AsyncConnection, item: str) -> str:
-    t, s = target_resolutions.c, source_spans.c
-    rows = (
-        await connection.execute(
-            select(
-                s.objective_id, s.source_input_id, s.start_offset, s.end_offset, s.joint_required
-            )
-            .select_from(
-                target_resolutions.join(
-                    source_spans,
-                    (s.objective_id == t.objective_id)
-                    & (s.owner_index == t.proposal_index)
-                    & (s.plan_revision == t.input_revision),
-                ).join(objectives, objectives.c.id == s.objective_id)
-            )
-            .where(t.work_item_id == item, s.plan_revision == objectives.c.input_revision)
-            .order_by(s.source_revision, s.start_offset)
-        )
-    ).all()
-    if not rows:
-        return ""
-    texts = await original_texts(
-        connection, rows[0].objective_id, {r.source_input_id for r in rows}
-    )
-    duties: list[JsonValue] = [
-        {
-            "original_outcome": texts[row.source_input_id][row.start_offset : row.end_offset],
-            "joint": row.joint_required,
-        }
-        for row in rows
-    ]
-    return (
-        "\nOriginal outcomes assigned for acceptance. Cite the exact outcome and its own current "
-        "evidence in acceptance_items. A joint outcome requires the actual participants together:\n"
-        + canonical_json(duties)
-    )
 
 
 async def assign_sources(

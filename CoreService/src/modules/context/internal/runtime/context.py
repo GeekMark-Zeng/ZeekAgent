@@ -254,14 +254,6 @@ class ContextAssembler:
                     )
                     has_user = True
                 continue
-            if not has_user:
-                self._omit(
-                    context,
-                    [message],
-                    "missing_user_prefix",
-                    "The context must begin with a user message.",
-                )
-                continue
             if message.role == "coordinator":
                 text = "\n".join(
                     block.text
@@ -281,6 +273,15 @@ class ContextAssembler:
                         ],
                         [message.id],
                     )
+                    has_user = True
+                continue
+            if not has_user:
+                self._omit(
+                    context,
+                    [message],
+                    "missing_user_prefix",
+                    "The context must begin with a user or workspace assignment message.",
+                )
                 continue
             if message.role == "tool":
                 self._omit(

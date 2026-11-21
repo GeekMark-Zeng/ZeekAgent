@@ -227,6 +227,11 @@ async def test_stop_during_workspace_preparation_leaves_no_project_resources(tmp
         goal = await accepted(client, epoch, f'Review "{directory}".', "run")
         try:
             await asyncio.wait_for(staged.wait(), 8)
+            placements = await client.get(f"{ROOT}/objectives/{goal}/target-resolutions")
+            (registered,) = placements.json()["items"]
+            assert registered["state"] == "registered" and not registered.get(
+                "instruction_received"
+            )
             await control(client, goal, epoch, "stop")
         finally:
             proceed.set()

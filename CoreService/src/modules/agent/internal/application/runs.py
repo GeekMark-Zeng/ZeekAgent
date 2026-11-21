@@ -26,6 +26,7 @@ from zeekagent.domain.runs import (
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.domain.tool_permissions import RunExecutionLimit
 from zeekagent.modules.agent.internal.application.managed_turns import prepare_receiver
+from zeekagent.modules.contracts.api.coordination import ReceiverPassage
 from zeekagent.modules.contracts.api.run_model_routes import (
     require_configuration_routes,
     require_receiver_capabilities,
@@ -327,6 +328,7 @@ class RunService:
         routing: DevelopmentRouting | None = None,
         execution_limit: RunExecutionLimit | None = None,
         managed: WorkItemSettings | None = None,
+        passages: tuple[ReceiverPassage, ...] | None = None,
     ) -> MutationResult:
         """Persist one accepted turn inside the caller's business transaction."""
         if admission is not None and admission.guard is not None:
@@ -455,6 +457,7 @@ class RunService:
                 execution_limit = inherited.model_copy(update={"id": new_id("run_limit")})
                 if recheck is not None:
                     execution_limit.allowed_model_routes = dict(recheck.routes)
+                    execution_limit.source_passages_verified = True
         if execution_limit is not None:
             configuration = configuration.model_copy(update={"execution_limit": execution_limit})
         elif configuration.execution_limit is not None:
@@ -467,7 +470,7 @@ class RunService:
             await self.history.record_message(
                 transaction,
                 session_id,
-                "user",
+                "coordinator" if execution_limit else "user",
                 [
                     ContentBlock(
                         type="text",
@@ -477,6 +480,7 @@ class RunService:
                     )
                 ],
                 turn_id=turn.id,
+                agent_name="HyperAgent" if execution_limit else None,
                 source_ids=[admission.retry_of_run_id] if admission.retry_of_run_id else [],
             )
         else:
@@ -488,6 +492,8 @@ class RunService:
                 session_id,
                 request.input,
                 source_ids=[source] if source else None,
+                passages=recheck.passages if recheck else passages,
+                coordinator=bool(admission and admission.settings_decision),
             )
         now = utc_now()
         config_id = new_id("config")

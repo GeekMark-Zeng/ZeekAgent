@@ -862,3 +862,70 @@ HyperTaskSettingsReceipt:
   - model_effect
   - permission_effect
   title: HyperTaskSettingsReceipt
+HyperInstructionReceipt:
+  properties:
+    id:
+      type: string
+      title: Id
+    source_input_id:
+      type: string
+      title: Source Input Id
+    input_revision:
+      type: integer
+      minimum: 1.0
+      title: Input Revision
+    message_id:
+      type: string
+      title: Message Id
+    message_version:
+      type: integer
+      minimum: 1.0
+      title: Message Version
+    message_digest:
+      type: string
+      title: Message Digest
+    turn_id:
+      type: string
+      title: Turn Id
+    text:
+      type: string
+      title: Text
+    status:
+      type: string
+      const: delivered
+      title: Status
+      default: delivered
+    delivered_at:
+      type: string
+      format: date-time
+      title: Delivered At
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - source_input_id
+  - input_revision
+  - message_id
+  - message_version
+  - message_digest
+  - turn_id
+  - text
+  - delivered_at
+  title: HyperInstructionReceipt
+HyperInstructionPage:
+  properties:
+    items:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperInstructionReceipt'
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - items
+  title: HyperInstructionPage

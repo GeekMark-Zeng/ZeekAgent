@@ -29,6 +29,7 @@ from zeekagent.domain.hyper_targets import (
     HyperTargetResolution,
 )
 from zeekagent.domain.hyper_tasks import (
+    HyperInstructionPage,
     HyperPrerequisitePage,
     HyperTaskActivity,
     HyperTaskControlReceipt,
@@ -177,6 +178,21 @@ async def detach_task(
     version: ResourceVersion,
 ) -> JSONResponse:
     return mutation_response(await coordinator.tasks.control(task_id, "detach", body, key, version))
+
+
+@router.get(
+    "/tasks/{task_id}/instructions",
+    operation_id="listHyperTaskInstructions",
+    summary="Read instructions received by the workspace",
+)
+async def task_instructions(
+    task_id: str,
+    coordinator: Coordinator,
+    objective_id: str | None = None,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+) -> HyperInstructionPage:
+    return await coordinator.tasks.instructions(task_id, objective_id, limit, cursor)
 
 
 @router.get(

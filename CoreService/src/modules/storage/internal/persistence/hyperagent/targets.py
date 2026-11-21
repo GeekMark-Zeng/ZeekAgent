@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import String, cast, insert, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -28,6 +28,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     objectives,
     plan_outcomes,
     requirements,
+    transitions,
     work_items,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -52,7 +53,7 @@ def missing() -> ServiceError:
 
 def detail(row: RowMapping) -> HyperTargetResolution:
     return HyperTargetResolution.model_validate(
-        {k: row[k] for k in HyperTargetResolution.model_fields}
+        {k: row[k] for k in HyperTargetResolution.model_fields if k in row}
     )
 
 
@@ -74,7 +75,21 @@ class TargetJournal:
             scope = await DirectoryCursor.for_query(
                 connection, "target_resolutions", canonical_json([objective_id, selected])
             )
-            stmt = select(targets).where(
+            t, receipt = targets.c, transitions.c
+            received = (
+                select(receipt.id)
+                .where(
+                    receipt.id
+                    == "dispatch:" + t.work_item_id + ":" + cast(t.input_revision, String),
+                    receipt.scope_id == t.work_item_id,
+                    receipt.objective_id == t.objective_id,
+                    receipt.cause_ref == t.source_input_id,
+                    receipt.action == "dispatch",
+                    receipt.status == "accepted",
+                )
+                .exists()
+            )
+            stmt = select(targets, received.label("instruction_received")).where(
                 targets.c.objective_id == objective_id, targets.c.input_revision == selected
             )
             if cursor:

@@ -25,11 +25,20 @@ export interface ActionDialog {
   lockVersion?: boolean;
   fieldChoices?: Record<string, Array<string | null>>;
 }
-export type ConversationSource = { runId: string; generation: number } & (
-  | { kind: "message"; id: string; version: number; digest: string }
-  | { kind: "question" | "approval"; id: string; version: number }
-  | { kind: "checkpoint"; id: string }
-);
+export type ConversationSource =
+  | {
+      kind: "message";
+      id: string;
+      version: number;
+      digest: string;
+      role?: "coordinator";
+      runId?: string;
+      generation?: number;
+    }
+  | ({ runId: string; generation: number } & (
+      | { kind: "question" | "approval"; id: string; version: number }
+      | { kind: "checkpoint"; id: string }
+    ));
 export interface ClientContext {
   api: CoreApi;
   page: Page;

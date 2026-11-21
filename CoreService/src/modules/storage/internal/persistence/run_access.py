@@ -11,6 +11,9 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import s
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import (
     routes_for_files,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
+    require_legacy_receiver_scope,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     source_model_routes,
 )
@@ -115,6 +118,7 @@ async def read_run_access(
         != (issued.id, issued.work_item_id, issued.mandate_id)
         or current.mandate_revision < issued.mandate_revision
         or current.permission_epoch < issued.permission_epoch
+        or current.source_passages_verified != issued.source_passages_verified
         or narrower_permission(
             issued.authorized_permission or issued.permission_level,
             current.authorized_permission or current.permission_level,
@@ -176,6 +180,8 @@ async def read_run_model_routes(
             for key, value in limit.allowed_model_routes.items()
             if live.get(key) == value
         }
+        if allowed and not limit.source_passages_verified:
+            await require_legacy_receiver_scope(connection, limit.work_item_id, limit.mandate_id)
     scoped = await routes_for_files(connection, session_id, run_id, allowed, handoff_id)
     if scoped is None:
         raise ServiceError(

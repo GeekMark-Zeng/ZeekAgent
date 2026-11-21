@@ -21,6 +21,9 @@ class RunExecutionLimit(StrictModel):
     mandate_id: NonemptyString
     mandate_revision: PositiveInt
     permission_level: PermissionLevel
+    source_passages_verified: bool = Field(
+        default=False, strict=True, exclude_if=lambda value: not value
+    )
     permission_epoch: int = Field(default=0, ge=0, strict=True, exclude_if=lambda value: value == 0)
     authorized_permission: PermissionLevel | None = Field(
         default=None, exclude_if=lambda value: value is None

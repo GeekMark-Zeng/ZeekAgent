@@ -27,6 +27,7 @@ class HyperTargetResolution(StrictModel):
     basis: TargetBasis | None
     work_item_id: str | None
     answer_text: str | None
+    instruction_received: bool = Field(default=False, exclude_if=lambda value: not value)
 
 
 class HyperTargetPage(StrictModel):

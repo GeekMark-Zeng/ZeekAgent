@@ -10,6 +10,7 @@ import { QueryError } from "./ObjectiveConversation";
 import { WorkspaceExecution } from "./WorkspaceExecution";
 import { JointHistory } from "./JointHistory";
 import { TaskControls } from "./TaskControls";
+import { ReceivedInstructions } from "./ReceivedInstructions";
 
 const labels: Record<string, string> = {
   ready: "Ready for dispatch",
@@ -38,6 +39,7 @@ const labels: Record<string, string> = {
 };
 
 const dispatchReasons: Record<string, string> = {
+  source_receiver_mismatch: "The quoted request names a different workspace. Review its recipient.",
   required_source_route_denied:
     "The source does not authorize this model route.",
   source_dispatch_not_authorized:
@@ -139,6 +141,9 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
             {dispatchReasons[text(info.row.dispatch_reason)] ??
               text(info.row.dispatch_reason)}
           </p>
+        ) : null}
+        {info.row.session_id && info.row.workspace_id ? (
+          <ReceivedInstructions task={info.row} />
         ) : null}
         {info.row.session_id && info.row.workspace_id ? (
           <WorkspaceExecution task={info.row} />

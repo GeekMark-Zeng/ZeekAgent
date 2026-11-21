@@ -29,6 +29,9 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
 from zeekagent.modules.storage.internal.persistence.development_tables import developments
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import dispatch_files
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import file_rules
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
+    stale_execution_input,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_source_mandate,
 )
@@ -263,7 +266,21 @@ async def turn_settings(
     else:
         return None
     item = await conn.scalar(query.limit(1))
-    return await read_settings(conn, item, routes=True) if item else None
+    if not item:
+        return None
+    target = await read_settings(conn, item, routes=True)
+    if (
+        target.run
+        and not target.routes
+        and await conn.scalar(
+            select(runs.c.id).where(runs.c.id == target.run, stale_execution_input())
+        )
+    ):
+        raise conflict(
+            "managed_assignment_changed",
+            "The previous execution read a superseded delivery. Revalidate the current version.",
+        )
+    return target
 
 
 def preferences_for(

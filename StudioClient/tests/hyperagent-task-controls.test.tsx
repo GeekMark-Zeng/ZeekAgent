@@ -12,6 +12,7 @@ import {
   WorkspaceCoordination,
 } from "../src/features/hyperagent/TaskControls";
 import { TaskDetail } from "../src/features/hyperagent/WorkItemQueue";
+import { ReceivedInstructions } from "../src/features/hyperagent/ReceivedInstructions";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
@@ -21,6 +22,26 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.resetAllMocks();
+});
+
+it("loads received instructions on expansion and opens the exact workspace message", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({language: "en"}));
+  const client = clientContext();
+  bridge.request.mockResolvedValue({status: 200, headers: {}, data: {items: [{
+    id: "receipt", text: "Check the invoice marker.", message_id: "message",
+    message_version: 2, message_digest: "digest", delivered_at: "2026-11-21T08:00:00Z",
+  }]}});
+  render(<PreferencesProvider><ClientTestContext value={client}>
+    <ReceivedInstructions task={task} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(bridge.request).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", {name: "Received instructions"}));
+  await screen.findByText("Check the invoice marker.");
+  fireEvent.click(screen.getByRole("button", {name: "Open original instruction"}));
+  expect(client.selectWorkspace).toHaveBeenCalledWith("space");
+  expect(client.selectSession).toHaveBeenCalledWith("session", {
+    kind: "message", role: "coordinator", id: "message", version: 2, digest: "digest",
+  });
 });
 
 const task = {
