@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_inquiries import HyperReportReference, ProposedAcceptanceOwner
 from zeekagent.domain.hyper_planning import HyperSourceAssignment
-from zeekagent.domain.hyper_source_text import source_passages
+from zeekagent.domain.hyper_source_text import source_passages, unquoted_ranges
 from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import input_decision
@@ -197,11 +197,20 @@ async def eligible_gaps(
                 for start, end, claim in source_passages(text, no_audience, cuts)
                 if claim
             }
+        prose = unquoted_ranges(text)
+        segment = next(prose, None)
         for row in rows:
             start, end = row.start_offset, row.end_offset
             if not 0 <= start < end <= len(text):
                 raise invalid("source_revision_changed")
-            if (start, end) not in reserved:
+            while segment and segment[1] <= start:
+                segment = next(prose, None)
+            if (
+                segment
+                and segment[0] <= start
+                and end <= segment[1]
+                and (start, end) not in reserved
+            ):
                 gaps[f"{source}:{start}:{end}"] = AcceptanceGap(
                     source,
                     start,

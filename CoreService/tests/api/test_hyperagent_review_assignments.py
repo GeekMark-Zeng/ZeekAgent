@@ -181,7 +181,7 @@ async def test_decision_report_assigns_the_original_joint_outcome_to_its_real_ow
         assert (await client.get(f"{ROOT}/objectives/{goal}")).json()["closure"] == "open"
 
 
-@pytest.mark.parametrize("reservation", ["addressed", "explicit_no_recipient"])
+@pytest.mark.parametrize("reservation", ["addressed", "explicit_no_recipient", "quoted_example"])
 async def test_a_decision_cannot_forward_a_reserved_clause_or_partially_apply(
     tmp_path, reservation
 ):
@@ -193,7 +193,8 @@ async def test_a_decision_cannot_forward_a_reserved_clause_or_partially_apply(
         if reservation == "addressed"
         else "Retain the reconciliation note here."
     )
-    original = "\n".join([local, eligible, private])
+    excluded_lines = ["~~~text", private, "~~~"] if reservation == "quoted_example" else [private]
+    original = "\n".join([local, eligible, *excluded_lines])
     sent_report = False
     reviewed = asyncio.Event()
 
@@ -214,12 +215,13 @@ async def test_a_decision_cannot_forward_a_reserved_clause_or_partially_apply(
                 for gap in options["outcomes"]
                 if gap["text"] in (eligible, private)
             ]
-            if reservation == "explicit_no_recipient" and len(proposals) == 1:
+            if reservation != "addressed" and len(proposals) == 1:
                 root = proposals[0]["requirement_id"].split(":")[0]
+                offset = original.index(private)
                 proposals.append(
                     {
                         **proposals[0],
-                        "requirement_id": f"{root}:{original.index(private)}:{len(original)}",
+                        "requirement_id": f"{root}:{offset}:{offset + len(private)}",
                     }
                 )
             reviewed.set()
@@ -276,7 +278,10 @@ async def test_a_decision_cannot_forward_a_reserved_clause_or_partially_apply(
         assert receipt["status"] == "blocked" and receipt["reason"] == expected, receipt
         assert not receipt.get("assignments")
         obligations = (await client.get(f"{ROOT}/objectives/{goal}/requirements")).json()["items"]
-        assert {r["text"] for r in obligations if r["state"] == "unassigned"} == {eligible, private}
+        assert {r["text"] for r in obligations if r["state"] == "unassigned"} == {
+            eligible,
+            *excluded_lines,
+        }
         messages = (await client.get(f"/api/v1/sessions/{task['session_id']}/messages")).json()[
             "items"
         ]

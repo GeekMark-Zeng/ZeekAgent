@@ -42,25 +42,31 @@ def native_execution_reference(label: str) -> bool:
     return _NATIVE_ID.fullmatch(label) is not None
 
 
-def _addresses(text: str) -> Iterator[re.Match[str]]:
+def unquoted_ranges(text: str) -> Iterator[tuple[int, int]]:
+    """Return original prose outside Markdown block quotes and fenced examples."""
     start, fence = 0, ""
     for line in _QUOTED_LINE.finditer(text):
         marker = line["fence"] or ""
         if not fence:
-            yield from _ADDRESS.finditer(text, start, line.start())
+            if start < line.start():
+                yield start, line.start()
             fence = marker
             start = line.end()
         elif marker.startswith(fence) and not line["tail"].strip():
             fence, start = "", line.end()
-    if not fence:
-        yield from _ADDRESS.finditer(text, start)
+    if not fence and start < len(text):
+        yield start, len(text)
 
 
 def addressed_ranges(
     text: str, *, single_sentence: bool = False, keep_execution_line: bool = False
 ) -> Iterator[tuple[int, int, str]]:
     """An explicit 'For workspace: ...' on a line also covers quotes within that clause."""
-    labels = _addresses(text)
+    labels = (
+        match
+        for start, end in unquoted_ranges(text)
+        for match in _ADDRESS.finditer(text, start, end)
+    )
     current = next(labels, None)
     while current is not None:
         following = next(labels, None)
