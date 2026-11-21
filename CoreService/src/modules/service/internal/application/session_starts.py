@@ -35,11 +35,12 @@ PATH = "/api/v1/sessions"
 
 
 @dataclass(frozen=True)
-class PreparedFirstTurn:
+class PreparedSessionTurn:
     session: Session
     turn: TurnCreate
     configuration: RunConfiguration
     workspace_version: int | None
+    preparation_inputs: dict[str, Any] | None = None
 
 
 class SessionStartService:
@@ -116,7 +117,7 @@ class SessionStartService:
         )
         return prompt, images, configuration
 
-    async def prepare_first(self, request: SessionFromMessage) -> PreparedFirstTurn:
+    async def prepare_first(self, request: SessionFromMessage) -> PreparedSessionTurn:
         workspace_version = None
         if request.workspace_id is not None:
             async with self.database.engine.connect() as connection:
@@ -139,12 +140,12 @@ class SessionStartService:
         )
         session.title = " ".join(text.split())[:80] or "Image or attachment conversation"
 
-        return PreparedFirstTurn(session, turn, configuration, workspace_version)
+        return PreparedSessionTurn(session, turn, configuration, workspace_version)
 
     async def admit_first(
         self,
         transaction: Transaction,
-        prepared: PreparedFirstTurn,
+        prepared: PreparedSessionTurn,
         limit: RunExecutionLimit | None = None,
         *,
         passages: tuple[ReceiverPassage, ...] | None = None,

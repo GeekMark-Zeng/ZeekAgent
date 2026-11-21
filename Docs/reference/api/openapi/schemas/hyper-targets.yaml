@@ -109,6 +109,7 @@ HyperTargetResolution:
         - path
         - alias
         - user_choice
+        - native_task
       - type: 'null'
       title: Basis
     work_item_id:
@@ -125,6 +126,11 @@ HyperTargetResolution:
       type: boolean
       title: Instruction Received
       default: false
+    adoption_run_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Adoption Run Id
   additionalProperties: false
   type: object
   required:
@@ -143,3 +149,85 @@ HyperTargetResolution:
   - work_item_id
   - answer_text
   title: HyperTargetResolution
+HyperAdoptionCandidate:
+  properties:
+    workspace_id:
+      type: string
+      title: Workspace Id
+    workspace_name:
+      type: string
+      title: Workspace Name
+    session_id:
+      type: string
+      title: Session Id
+    session_title:
+      type: string
+      title: Session Title
+    development_id:
+      type: string
+      title: Development Id
+    goal:
+      type: string
+      title: Goal
+    run_id:
+      type: string
+      title: Run Id
+    source_version:
+      type: string
+      title: Source Version
+  additionalProperties: false
+  type: object
+  required:
+  - workspace_id
+  - workspace_name
+  - session_id
+  - session_title
+  - development_id
+  - goal
+  - run_id
+  - source_version
+  title: HyperAdoptionCandidate
+HyperAdoptionPage:
+  properties:
+    items:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperAdoptionCandidate'
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - items
+  title: HyperAdoptionPage
+HyperTaskAdoption:
+  properties:
+    database_epoch:
+      type: string
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+    resolution_id:
+      type: string
+      minLength: 1
+      title: Resolution Id
+    run_id:
+      type: string
+      minLength: 1
+      title: Run Id
+    source_version:
+      type: string
+      minLength: 1
+      title: Source Version
+  additionalProperties: false
+  type: object
+  required:
+  - database_epoch
+  - resolution_id
+  - run_id
+  - source_version
+  title: HyperTaskAdoption

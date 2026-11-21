@@ -18,6 +18,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     plan_outcomes,
     requirements,
     target_resolutions,
+    transitions,
     work_items,
 )
 
@@ -81,6 +82,9 @@ async def reusable_requirement(
                     work_items.c.intent == "active",
                     work_items.c.management_state == "managed",
                     work_items.c.session_id.is_(None),
+                    ~select(transitions.c.id)
+                    .where(transitions.c.id == "adopt:" + work_items.c.id)
+                    .exists(),
                     work_items.c.dispatch_state.in_(UNSTARTED),
                     same_source_settings,
                 )

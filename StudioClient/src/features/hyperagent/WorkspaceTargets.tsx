@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Localized } from "../../i18n";
 import {
   records,
@@ -9,6 +10,7 @@ import {
 import { Button, Glyph } from "../../ui";
 import { WorkspaceRecentWork } from "./WorkspaceRecentWork";
 import { WorkspacePurposeBasis } from "./WorkspacePurposeBasis";
+import { ExistingTaskPicker } from "./ExistingTaskPicker";
 
 function labelKey(value: string) {
   return value
@@ -67,17 +69,21 @@ export function WorkspaceTargets({
   rows,
   enabled,
   choose,
+  adoptionScope,
 }: {
   rows: RecordValue[];
   enabled: boolean;
   choose: (value: WorkspaceReply) => void;
+  adoptionScope?: {objective: string; epoch: string};
 }) {
+  const [open, setOpen] = useState("");
   return (
     <Localized>
       <div className="hyper-targets">
         {rows.map((row) => {
           const registered = row.state === "registered";
           const choices = records(row.candidates);
+          const choiceKey = JSON.stringify([row.id, row.version, adoptionScope]);
           return (
             <section className="hyper-target" key={text(row.id)}>
               <header>
@@ -103,7 +109,8 @@ export function WorkspaceTargets({
                   <span className="hyper-target-path" data-no-i18n>
                     {text(record(row.workspace).root_path)}
                   </span>
-                  {!!row.answer_text && (
+                  {!!row.adoption_run_id && <small>Original task selected</small>}
+                  {!!row.answer_text && !row.adoption_run_id && (
                     <small>
                       <span>Your answer</span> ·{" "}
                       <span data-no-i18n>{text(row.answer_text)}</span>
@@ -173,6 +180,12 @@ export function WorkspaceTargets({
                   )}
                 </>
               )}
+              {adoptionScope && enabled && !row.instruction_received &&
+                (open === choiceKey
+                  ? <ExistingTaskPicker key={choiceKey} target={row} {...adoptionScope} close={() => setOpen("")} />
+                  : <Button icon="branch" iconOnly={false} onClick={() => setOpen(choiceKey)}>
+                    {row.adoption_run_id ? "Change selected task" : "Continue an existing task"}
+                  </Button>)}
             </section>
           );
         })}

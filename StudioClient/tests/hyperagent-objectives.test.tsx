@@ -40,6 +40,47 @@ function setup() {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("opens the native task picker on demand and adopts only the confirmed execution", async () => {
+  const choice = {
+    id: "choice", version: 4, input_revision: 1, source_input_id: "source", outcome: "Verify totals",
+    state: "needs_reference", candidates: [],
+  };
+  const candidates = ["east", "west"].map((side) => ({
+    workspace_id: side, workspace_name: side, session_id: "session-" + side, session_title: side + " ledger",
+    development_id: "development-" + side, goal: "Recount invoices", run_id: "run-" + side,
+    source_version: "revision-" + side,
+  }));
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "epoch" });
+    if (op === "listHyperObjectives") return reply({ items: [{ id: "o", title: "Check adopted totals" }] });
+    if (op === "getHyperObjective") return reply({
+      id: "o", intent: "active", input_revision: 1, version: 2, planning: { status: "proposed" },
+    });
+    if (op === "listHyperObjectiveInputs") return reply({ items: [{ id: "source", input_revision: 1, text: "Check totals" }] });
+    if (op === "listHyperTargetResolutions") return reply({ items: [choice] });
+    if (op === "listHyperAdoptionCandidates") return reply({ items: candidates });
+    if (op === "adoptHyperTask") return reply({ ...choice, objective_id: "o", adoption_run_id: "run-west" });
+    return reply({ items: [] });
+  });
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
+  fireEvent.click(await screen.findByRole("button", {name: /Check adopted totals/}));
+  const choose = await screen.findByRole("button", {name: "Continue an existing task"});
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperAdoptionCandidates")).toBe(false);
+  fireEvent.click(choose);
+  const west = await screen.findByRole("radio", {name: /west ledger/});
+  expect(bridge.request).toHaveBeenCalledWith("listHyperAdoptionCandidates",
+    expect.objectContaining({query: {resolution_id: "choice", limit: 50}}));
+  fireEvent.click(west);
+  expect(bridge.request.mock.calls.some(([op]) => op === "adoptHyperTask")).toBe(false);
+  fireEvent.click(screen.getByRole("button", {name: "Use selected task"}));
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("adoptHyperTask", expect.objectContaining({
+    path: {objective_id: "o"},
+    headers: expect.objectContaining({"If-Match": '"4"'}),
+    body: {database_epoch: "epoch", resolution_id: "choice", run_id: "run-west", source_version: "revision-west"},
+  })));
+});
+
 it("shows captured progress and opens only the cited original workspace report", async () => {
   const goal = {id:"review",title:"Check versions",intent:"active",input_revision:1};
   const source = {id:"report-1", kind:"result", workspace_id:"catalog",workspace_name:"Catalog", task_id:"work",

@@ -35,10 +35,12 @@ from zeekagent.domain.hyper_purpose import (
 )
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.hyper_targets import (
+    HyperAdoptionPage,
     HyperTargetAnswer,
     HyperTargetLookup,
     HyperTargetPage,
     HyperTargetResolution,
+    HyperTaskAdoption,
 )
 from zeekagent.domain.hyper_tasks import (
     HyperInstructionPage,
@@ -479,6 +481,40 @@ async def submit_input(
 async def resolve_target(
     objective_id: str,
     body: HyperTargetLookup,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await coordinator.targets.change(objective_id, body.resolution_id, body, key, version)
+    )
+
+
+@router.get(
+    "/adoption-candidates",
+    operation_id="listHyperAdoptionCandidates",
+    summary="Browse completed native tasks available for explicit continuation",
+)
+async def adoption_candidates(
+    coordinator: Coordinator,
+    workspace_id: str | None = None,
+    resolution_id: str | None = None,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+) -> HyperAdoptionPage:
+    return await coordinator.targets.adoption_candidates(workspace_id, limit, cursor, resolution_id)
+
+
+@router.post(
+    "/objectives/{objective_id}/adoptions",
+    operation_id="adoptHyperTask",
+    summary="Continue a planned outcome in an explicitly selected native development",
+    response_model=HyperTargetResolution,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def adopt_task(
+    objective_id: str,
+    body: HyperTaskAdoption,
     coordinator: Coordinator,
     key: IdempotencyKey,
     version: ResourceVersion,

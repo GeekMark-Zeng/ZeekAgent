@@ -5,15 +5,23 @@ import logging
 from contextlib import AsyncExitStack
 from functools import partial
 
-from zeekagent.domain.errors import ServiceError
-from zeekagent.domain.resources import ContentBlock, Session
-from zeekagent.domain.runs import RunConfiguration, TurnCreate
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.resources import ContentBlock, InputTextBlock, Session, UserInput
+from zeekagent.domain.runs import RunAccepted, RunConfiguration, TurnCreate
 from zeekagent.domain.session_starts import SessionFromMessage
+from zeekagent.domain.tool_permissions import narrower_permission
 from zeekagent.modules.agent.api.run_continuations import RunContinuationService
 from zeekagent.modules.agent.api.runs import GRAPH_VERSION, RunAdmission, prepare_receiver
-from zeekagent.modules.contracts.api.run_model_routes import require_configuration_routes
+from zeekagent.modules.contracts.api.run_model_routes import (
+    issued_configuration_routes,
+    require_configuration_routes,
+)
+from zeekagent.modules.execution.api.run_preparation import preparation_inputs
 from zeekagent.modules.hyperagent.api.instructions import delegate_instruction
-from zeekagent.modules.service.internal.application.session_starts import SessionStartService
+from zeekagent.modules.service.internal.application.session_starts import (
+    PreparedSessionTurn,
+    SessionStartService,
+)
 from zeekagent.modules.service.internal.application.settings import SettingsService
 from zeekagent.modules.storage.api.hyperagent import (
     DispatchJournal,
@@ -32,6 +40,8 @@ from zeekagent.modules.storage.api.hyperagent_inputs import (
     resolve_input,
     terminal_ticket,
 )
+from zeekagent.modules.storage.api.resource_records import session_record
+from zeekagent.modules.storage.api.resource_scope import require_session
 
 logger = logging.getLogger(__name__)
 
@@ -281,39 +291,94 @@ class WorkspaceDispatch:
                 await hold_revalidation(self.starts.database, ticket, "dispatch_preparation_failed")
                 raise
 
+    async def _receiver(self, reserved: DispatchReservation) -> PreparedSessionTurn:
+        user_input = UserInput(
+            content_blocks=[InputTextBlock(type="text", text=p.text) for p in reserved.passages]
+            or [InputTextBlock(type="text", text=reserved.outcome)]
+        )
+        if selected := reserved.adoption:
+            original = await self.starts.runs.configuration(selected.run_id)
+            previous_routes = issued_configuration_routes(original)
+            routes = {k: v for k, v in reserved.routes.items() if previous_routes.get(k) == v}
+            turn = TurnCreate(
+                input=user_input,
+                busy_action="reject",
+                development_action="continue",
+                development_id=selected.development_id,
+                model_ref=reserved.preferences.model_ref or original.model_ref,
+            )
+            async with self.starts.database.engine.connect() as connection:
+                await connection.exec_driver_sql("BEGIN")
+                row = await require_session(connection, selected.session_id, writable=True)
+                session = session_record(row)
+                observed = await preparation_inputs(connection, row, turn)
+            if self.starts.runs.prepare_workspace:
+                await self.starts.runs.prepare_workspace(session)
+            config = await prepare_receiver(
+                self.starts.resolver.prepare, session, turn, reserved.preferences, routes
+            )
+            if not config.task_scope_required or not config.model_binding or not routes:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The selected native task needs review.",
+                    409,
+                    details={"reason": "adoption_source_changed"},
+                )
+            return PreparedSessionTurn(session, turn, config, None, observed)
+        b = reserved.binding
+        user, workspace = await self.settings.sources(b.workspace_id)
+        effective = self.settings.record(b.workspace_id, user, workspace).effective
+        request = SessionFromMessage.model_validate(
+            {
+                "workspace_id": b.workspace_id,
+                "execution_mode": effective["execution_mode"],
+                "model_ref": reserved.preferences.model_ref or effective.get("model_ref"),
+                "reasoning_effort": reserved.preferences.reasoning_effort,
+                "permission_level": reserved.limit.permission_level,
+                "input": user_input,
+            }
+        )
+        prepared = await self.starts.prepare_first(request)
+        prepared.session.title = " ".join(reserved.outcome.split())[:80]
+        return prepared
+
     async def _prepare(self, reserved: DispatchReservation, admission: AsyncExitStack) -> None:
         async with admission:
             self.started.set()
             outcome, reason = "released", None
             try:
                 b = reserved.binding
-                user, workspace = await self.settings.sources(b.workspace_id)
-                effective = self.settings.record(b.workspace_id, user, workspace).effective
-                request = SessionFromMessage.model_validate(
-                    {
-                        "workspace_id": b.workspace_id,
-                        "execution_mode": effective["execution_mode"],
-                        "model_ref": reserved.preferences.model_ref or effective.get("model_ref"),
-                        "reasoning_effort": reserved.preferences.reasoning_effort,
-                        "permission_level": reserved.limit.permission_level,
-                        "input": {
-                            "content_blocks": [
-                                {"type": "text", "text": p.text} for p in reserved.passages
-                            ]
-                            or [{"type": "text", "text": reserved.outcome}]
-                        },
-                    }
-                )
-                prepared = await self.starts.prepare_first(request)
+                prepared = await self._receiver(reserved)
                 configuration = prepared.configuration
                 require_configuration_routes(configuration, reserved.routes)
-                prepared.session.title = " ".join(reserved.outcome.split())[:80]
                 instruction = delegate_instruction(reserved.source, b, reserved.instruction_text)
                 async with self.starts.database.transaction() as tx:
                     await self.journal.validate(tx, reserved)
-                    session, run = await self.starts.admit_first(
-                        tx, prepared, reserved.limit, passages=reserved.passages
-                    )
+                    if reserved.adoption:
+                        session = prepared.session
+                        limit = reserved.limit.model_copy()
+                        limit.permission_level = narrower_permission(
+                            limit.permission_level, session.permission_level
+                        )
+                        limit.authorized_permission = narrower_permission(
+                            limit.authorized_permission or limit.permission_level,
+                            session.permission_level,
+                        )
+                        limit.allowed_model_routes = issued_configuration_routes(configuration)
+                        accepted = await self.starts.runs.admit_turn(
+                            tx,
+                            session.id,
+                            prepared.turn,
+                            prepared=configuration,
+                            execution_limit=limit,
+                            passages=reserved.passages,
+                            prepared_inputs=prepared.preparation_inputs,
+                        )
+                        run = RunAccepted.model_validate(accepted.body)
+                    else:
+                        session, run = await self.starts.admit_first(
+                            tx, prepared, reserved.limit, passages=reserved.passages
+                        )
                     receipt = await self.journal.bind(
                         tx, reserved, instruction, session.id, run.run_id
                     )

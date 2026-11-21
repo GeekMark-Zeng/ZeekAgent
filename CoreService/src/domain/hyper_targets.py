@@ -9,7 +9,7 @@ from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.resources import NonemptyString
 
-TargetBasis = Literal["id", "path", "alias", "user_choice"]
+TargetBasis = Literal["id", "path", "alias", "user_choice", "native_task"]
 
 
 class HyperTargetResolution(StrictModel):
@@ -28,6 +28,7 @@ class HyperTargetResolution(StrictModel):
     work_item_id: str | None
     answer_text: str | None
     instruction_received: bool = Field(default=False, exclude_if=lambda value: not value)
+    adoption_run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class HyperTargetPage(StrictModel):
@@ -49,3 +50,25 @@ class HyperTargetLookup(HyperEpochRequest):
 
 class HyperTargetAnswer(HyperEpochRequest):
     text: NonemptyString
+
+
+class HyperAdoptionCandidate(StrictModel):
+    workspace_id: str
+    workspace_name: str
+    session_id: str
+    session_title: str
+    development_id: str
+    goal: str
+    run_id: str
+    source_version: str
+
+
+class HyperAdoptionPage(StrictModel):
+    items: list[HyperAdoptionCandidate]
+    next_cursor: str | None = None
+
+
+class HyperTaskAdoption(HyperEpochRequest):
+    resolution_id: NonemptyString
+    run_id: NonemptyString
+    source_version: NonemptyString

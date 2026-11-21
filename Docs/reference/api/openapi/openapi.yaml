@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.127
+  version: 1.0.0-rc.128
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -86,6 +86,10 @@ paths:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1stop
   /api/v1/hyperagent/objectives/{objective_id}/target-resolutions:
     $ref: ./paths/hyper-targets.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1target-resolutions
+  /api/v1/hyperagent/adoption-candidates:
+    $ref: ./paths/hyper-targets.yaml#/~1api~1v1~1hyperagent~1adoption-candidates
+  /api/v1/hyperagent/objectives/{objective_id}/adoptions:
+    $ref: ./paths/hyper-targets.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1adoptions
   /api/v1/hyperagent/objectives/{objective_id}/target-resolutions/{resolution_id}/answer:
     $ref: ./paths/hyper-targets.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1target-resolutions~1{resolution_id}~1answer
   /api/v1/hyperagent/tasks/{task_id}/reports:
@@ -488,6 +492,12 @@ components:
       $ref: ./schemas/hyper-objectives.yaml#/HyperInputEvent
     HyperTargetAnswer:
       $ref: ./schemas/hyper-targets.yaml#/HyperTargetAnswer
+    HyperAdoptionCandidate:
+      $ref: ./schemas/hyper-targets.yaml#/HyperAdoptionCandidate
+    HyperAdoptionPage:
+      $ref: ./schemas/hyper-targets.yaml#/HyperAdoptionPage
+    HyperTaskAdoption:
+      $ref: ./schemas/hyper-targets.yaml#/HyperTaskAdoption
     HyperTargetLookup:
       $ref: ./schemas/hyper-targets.yaml#/HyperTargetLookup
     HyperTargetPage:

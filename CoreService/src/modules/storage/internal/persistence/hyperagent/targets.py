@@ -11,10 +11,12 @@ from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_planning import HyperPlan
 from zeekagent.domain.hyper_target_exclusions import explicitly_excluded, workspace_exclusions
 from zeekagent.domain.hyper_targets import (
+    HyperAdoptionPage,
     HyperTargetAnswer,
     HyperTargetLookup,
     HyperTargetPage,
     HyperTargetResolution,
+    HyperTaskAdoption,
     TargetBasis,
 )
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
@@ -22,6 +24,7 @@ from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import canonical_json, new_id, utc_now
 from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.contracts.api.target_selection import TargetSelection
+from zeekagent.modules.storage.internal.persistence.hyperagent import adoptions
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import designated_files
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import (
@@ -49,6 +52,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory 
     lookup,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import (
+    UNSTARTED,
     bind_dependencies,
     publish_edges,
     refresh_readiness,
@@ -77,6 +81,13 @@ class TargetJournal:
     def __init__(self, database: Database, policy: TargetSelection) -> None:
         self.database = database
         self.policy = policy
+
+    async def adoption_candidates(
+        self, workspace: str | None, limit: int, cursor: str | None, resolution: str | None = None
+    ) -> HyperAdoptionPage:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            return await adoptions.page(conn, workspace, limit, cursor, resolution)
 
     async def page(
         self,
@@ -116,9 +127,17 @@ class TargetJournal:
                 )
                 .exists()
             )
-            stmt = select(targets, received.label("instruction_received")).where(
-                targets.c.objective_id == objective_id, targets.c.input_revision == selected
+            adoption = (
+                select(receipt.scope_id)
+                .where(
+                    receipt.id == adoptions.PREFIX + t.work_item_id,
+                    receipt.action == adoptions.ADOPT,
+                )
+                .scalar_subquery()
             )
+            stmt = select(
+                targets, received.label("instruction_received"), adoption.label("adoption_run_id")
+            ).where(targets.c.objective_id == objective_id, targets.c.input_revision == selected)
             if resolution_id is not None:
                 stmt = stmt.where(targets.c.id == resolution_id)
             if cursor:
@@ -356,13 +375,15 @@ class TargetJournal:
         self,
         objective_id: str,
         resolution_id: str,
-        body: HyperTargetLookup | HyperTargetAnswer,
+        body: HyperTargetLookup | HyperTargetAnswer | HyperTaskAdoption,
         key: str,
         version: int,
     ) -> MutationResult:
         path = f"/api/v1/hyperagent/objectives/{objective_id}/target-resolutions"
         if isinstance(body, HyperTargetAnswer):
             path += f"/{resolution_id}/answer"
+        elif isinstance(body, HyperTaskAdoption):
+            path = f"/api/v1/hyperagent/objectives/{objective_id}/adoptions"
         offered: list[HyperWorkspaceSummary] = []
 
         async def prepare() -> None:
@@ -393,6 +414,7 @@ class TargetJournal:
             if result is None:
                 raise missing()
             row = detail(result)
+            adoption = None
             if (
                 result["intent"] != "active"
                 or result["review_required"]
@@ -403,14 +425,39 @@ class TargetJournal:
                     "This objective no longer accepts this choice.",
                     409,
                 )
+            if (
+                isinstance(body, HyperTaskAdoption)
+                and row.work_item_id
+                and await adoptions.same_decision(
+                    tx.connection, row.work_item_id, body, row.input_revision, version, row.version
+                )
+            ):
+                row.adoption_run_id = body.run_id
+                return choice_receipt(row)
             if row.version != version:
                 raise ServiceError(ErrorCode.VERSION_CONFLICT, "The workspace choice changed.", 412)
-            if row.state == "registered":
+            if row.state == "registered" and not isinstance(body, HyperTaskAdoption):
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "This outcome already has a workspace.", 409
                 )
             selected: tuple[HyperWorkspaceSummary, TargetBasis] | None
-            if isinstance(body, HyperTargetLookup):
+            if isinstance(body, HyperTaskAdoption):
+                adoption = await adoptions.verify(
+                    tx.connection, body.run_id, body.source_version, item=row.work_item_id
+                )
+                matches = await lookup(tx.connection, adoption.workspace_id)
+                if len(matches) != 1 or row.workspace and row.workspace.id != adoption.workspace_id:
+                    raise adoptions.changed()
+                if row.state == "needs_choice":
+                    choice = next(
+                        (w for w in row.candidates if w.id == adoption.workspace_id), None
+                    )
+                    if choice is None:
+                        raise adoptions.changed()
+                    await self.require_live(tx.connection, [choice])
+                selected = (matches[0], "native_task")
+                answer_text = body.run_id
+            elif isinstance(body, HyperTargetLookup):
                 await self.require_live(tx.connection, offered)
                 reference = body.reference.strip()
                 selected = self.policy.exact(reference, offered)
@@ -482,6 +529,31 @@ class TargetJournal:
                     )
                 else:
                     requirement_id, prior_owner = checked_node
+                if adoption:
+                    if checked_node is None or explicitly_excluded(
+                        workspace_exclusions(source["text"]),
+                        selected[0].id,
+                        selected[0].root_path,
+                        selected[0].name,
+                        *selected[0].aliases,
+                    ):
+                        raise adoptions.changed()
+                    if prior_owner:
+                        available = await tx.connection.scalar(
+                            select(work_items.c.id).where(
+                                work_items.c.id == prior_owner,
+                                work_items.c.session_id.is_(None),
+                                work_items.c.intent == "active",
+                                work_items.c.management_state == "managed",
+                                work_items.c.dispatch_state.in_(
+                                    (*UNSTARTED, "dispatch_blocked")
+                                    if row.basis == "native_task"
+                                    else UNSTARTED
+                                ),
+                            )
+                        )
+                        if not available:
+                            raise adoptions.changed()
                 added_requirement = await self.register(
                     tx,
                     row,
@@ -491,6 +563,17 @@ class TargetJournal:
                     prior_owner=prior_owner,
                 )
                 row.answer_text = answer_text
+                if adoption and row.work_item_id:
+                    await adoptions.record(
+                        tx,
+                        row.work_item_id,
+                        objective_id,
+                        body.database_epoch,
+                        row.input_revision,
+                        version,
+                        adoption,
+                    )
+                    row.adoption_run_id = adoption.run_id
             now = utc_now().isoformat()
             row.version = await tx.update_versioned(
                 targets,

@@ -20,7 +20,13 @@ from zeekagent.domain.hyper_objectives import (
 )
 from zeekagent.domain.hyper_purpose import HyperPurposeDecision, HyperWorkspaceProfileReview
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
-from zeekagent.domain.hyper_targets import HyperTargetAnswer, HyperTargetLookup, HyperTargetPage
+from zeekagent.domain.hyper_targets import (
+    HyperAdoptionPage,
+    HyperTargetAnswer,
+    HyperTargetLookup,
+    HyperTargetPage,
+    HyperTaskAdoption,
+)
 from zeekagent.domain.hyper_tasks import (
     HyperInstructionPage,
     HyperPrerequisitePage,
@@ -114,6 +120,9 @@ class WorkItemQueuePort(Protocol):
 
 
 class TargetJournalPort(Protocol):
+    async def adoption_candidates(
+        self, workspace: str | None, limit: int, cursor: str | None, resolution: str | None = None
+    ) -> HyperAdoptionPage: ...
     async def page(
         self,
         objective_id: str,
@@ -126,7 +135,7 @@ class TargetJournalPort(Protocol):
         self,
         objective_id: str,
         resolution_id: str,
-        body: HyperTargetLookup | HyperTargetAnswer,
+        body: HyperTargetLookup | HyperTargetAnswer | HyperTaskAdoption,
         key: str,
         version: int,
     ) -> MutationResult: ...

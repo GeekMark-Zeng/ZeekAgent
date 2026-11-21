@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.127; 461 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.128; 464 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -571,10 +571,11 @@ Additional properties: false. Conditional definitions: none.
 | state | yes | `"needs_reference" \| "needs_choice" \| "registered"` |  |
 | candidates | yes | `Array<Schemas["HyperWorkspaceSummary"]>` |  |
 | workspace | yes | `(Schemas["HyperWorkspaceSummary"] \| null)` |  |
-| basis | yes | `("id" \| "path" \| "alias" \| "user_choice" \| null)` |  |
+| basis | yes | `("id" \| "path" \| "alias" \| "user_choice" \| "native_task" \| null)` |  |
 | work_item_id | yes | `(string \| null)` |  |
 | answer_text | yes | `(string \| null)` |  |
 | instruction_received | no | `boolean` | default: false |
+| adoption_run_id | no | `(string \| null)` |  |
 
 ## HyperPlanDependency
 
@@ -6063,3 +6064,38 @@ Additional properties: false. Conditional definitions: none.
 | decision | yes | `"accept" \| "ignore"` |  |
 | source_id | yes | `string` |  |
 | decided_at | yes | `string` | format: "date-time" |
+
+## HyperAdoptionCandidate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| session_id | yes | `string` |  |
+| session_title | yes | `string` |  |
+| development_id | yes | `string` |  |
+| goal | yes | `string` |  |
+| run_id | yes | `string` |  |
+| source_version | yes | `string` |  |
+
+## HyperAdoptionPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperAdoptionCandidate"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperTaskAdoption
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| resolution_id | yes | `string` | minLength: 1 |
+| run_id | yes | `string` | minLength: 1 |
+| source_version | yes | `string` | minLength: 1 |

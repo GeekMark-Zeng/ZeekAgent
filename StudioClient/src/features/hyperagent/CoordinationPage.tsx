@@ -8,6 +8,7 @@ import { Button, IconButton } from "../../ui";
 export function useCoordinationPage(
   operation:
     | "listHyperWorkspaces"
+    | "listHyperAdoptionCandidates"
     | "listHyperAgents"
     | "listHyperTasks"
     | "listHyperRequirements"

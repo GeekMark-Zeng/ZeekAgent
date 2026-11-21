@@ -557,6 +557,7 @@ export function ObjectiveConversation({
                         !sending
                       }
                       choose={chooseReply}
+                      adoptionScope={{objective: id, epoch}}
                     />
                     {cursor || targetPage.row.next_cursor ? (
                       <div className="hyper-page-links">

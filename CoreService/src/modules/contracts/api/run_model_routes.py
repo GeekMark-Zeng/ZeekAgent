@@ -1,5 +1,7 @@
 """Check the actual provider identity of a receiver and every contributing model."""
 
+from collections.abc import Iterator
+
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.runs import RunConfiguration
@@ -21,7 +23,7 @@ def require_routes(binding: ModelBinding, allowed: dict[str, str]) -> None:
         require_routes(child, allowed)
 
 
-def require_configuration_routes(configuration: RunConfiguration, routes: dict[str, str]) -> None:
+def configuration_bindings(configuration: RunConfiguration) -> Iterator[ModelBinding]:
     for binding in (
         configuration.model_binding,
         *configuration.fallback_bindings,
@@ -33,7 +35,24 @@ def require_configuration_routes(configuration: RunConfiguration, routes: dict[s
         *configuration.extraction_fallback_bindings,
     ):
         if binding is not None:
-            require_routes(binding, routes)
+            yield binding
+
+
+def issued_configuration_routes(configuration: RunConfiguration) -> dict[str, str]:
+    routes = {}
+    remaining = list(configuration_bindings(configuration))
+    while remaining:
+        binding = remaining.pop()
+        if binding.provider_resource_id:
+            scope = binding.workspace_id if binding.provider_scope == "workspace" else None
+            routes[binding.provider_resource_id] = activation_digest(binding.provider, scope)
+        remaining.extend(binding.dependencies.values())
+    return routes
+
+
+def require_configuration_routes(configuration: RunConfiguration, routes: dict[str, str]) -> None:
+    for binding in configuration_bindings(configuration):
+        require_routes(binding, routes)
 
 
 def require_receiver_capabilities(

@@ -209,5 +209,7 @@ export interface Operations {
   listHyperWorkspaceActivity: { path: { "workspace_id": string }; query: { "limit"?: number; "cursor"?: (string | null); "task_id"?: (string | null) }; body: never; response: Schemas["HyperWorkspaceActivityPage"] };
   getHyperWorkspaceProfile: { path: { "workspace_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperWorkspaceProfileReview"] };
   decideHyperWorkspacePurpose: { path: { "workspace_id": string; "suggestion_id": string }; query: {  }; body: Schemas["HyperPurposeDecision"]; response: Schemas["HyperPurposeDecisionReceipt"] };
+  listHyperAdoptionCandidates: { path: {  }; query: { "resolution_id"?: (string | null); "workspace_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperAdoptionPage"] };
+  adoptHyperTask: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperTaskAdoption"]; response: Schemas["HyperTargetResolution"] };
 }
 export type OperationId = keyof Operations;

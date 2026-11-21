@@ -461,4 +461,7 @@ export interface Schemas {
   HyperWorkspaceProfileReview: import("./models/HyperWorkspaceProfileReview").HyperWorkspaceProfileReview;
   HyperPurposeDecision: import("./models/HyperPurposeDecision").HyperPurposeDecision;
   HyperPurposeDecisionReceipt: import("./models/HyperPurposeDecisionReceipt").HyperPurposeDecisionReceipt;
+  HyperAdoptionCandidate: import("./models/HyperAdoptionCandidate").HyperAdoptionCandidate;
+  HyperAdoptionPage: import("./models/HyperAdoptionPage").HyperAdoptionPage;
+  HyperTaskAdoption: import("./models/HyperTaskAdoption").HyperTaskAdoption;
 }

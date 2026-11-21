@@ -721,3 +721,13 @@
 .hyper-report-origin { margin: 12px 0; overflow-wrap: anywhere; }
 .hyper-report-origin h3, .hyper-report-origin p { margin: 4px 0; }
 .hyper-report-origin p { color: var(--muted); }
+.hyper-adoption-picker { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
+.hyper-adoption-picker legend { padding: 0; font-weight: 600; }
+.hyper-adoption-picker > p { margin-block: 4px 8px; color: var(--muted); }
+.hyper-adoption-options { max-height: 15rem; overflow: auto; }
+.hyper-adoption-options label { display: flex; align-items: center; gap: 8px; padding: 7px 4px; cursor: pointer; }
+.hyper-adoption-options label + label { border-top: 1px solid var(--line); }
+.hyper-adoption-options label:has(:checked) { background: var(--hover); }
+.hyper-adoption-options input { flex: none; width: auto; margin: 0; accent-color: var(--blue); }
+.hyper-adoption-options label span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.hyper-adoption-options small { color: var(--muted); }

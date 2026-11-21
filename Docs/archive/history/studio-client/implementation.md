@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 在分工建议中接续普通任务
+
+用户可在一项分工下查看可接续的已完成任务，核对工作区和会话后明确选择。候选按需分页加载。桌面验收使用两个独立工作区的普通会话，在宽窗和窄窗中选中其中一项，确认后重新加载页面，选择仍指向原 Run。服务接口回归另行核对实际派工、并发争用、来源过期重选及权限继承。[操作说明](../../../implementation/core-service/hyperagent.md#接续普通会话中已完成的任务)
+
 ## 2026-11-22 从已有执行与结果继续
 
 协调台可从工作区汇报分析选择具体结果，在原目标继续提问。引用与正文分别保存在草稿里，提交后可从接收回执重新打开对应版本。排队中的工单显示等待首次派工。宽窄窗口均已验收，文本输入区域统一由外层编辑框显示焦点。[原任务续接对照](../../verification/core-service/hyperagent-execution-references-2026-11-22.md)

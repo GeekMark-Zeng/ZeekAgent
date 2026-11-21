@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_objectives import HyperExecutionPreferences
+from zeekagent.domain.hyper_targets import HyperAdoptionCandidate
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.domain.tool_permissions import RunExecutionLimit, narrower_permission
 from zeekagent.modules.contracts.api.coordination import (
@@ -21,6 +22,7 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     workspace_binding_revision,
     workspaces,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent import adoptions
 from zeekagent.modules.storage.internal.persistence.hyperagent.copy_blockers import (
     sync_copy_blocker,
 )
@@ -96,6 +98,7 @@ _eligible = (
             _target.c.workspace["version"].as_integer(),
         ).label("chosen_version"),
         _target.c.outcome,
+        _target.c.basis,
         inputs.c.id.label("source_id"),
         inputs.c.text,
         inputs.c.content_digest,
@@ -228,6 +231,7 @@ class DispatchReservation:
     routes: dict[str, str]
     file_instructions: str
     passages: tuple[ReceiverPassage, ...]
+    adoption: HyperAdoptionCandidate | None
 
     @property
     def instruction_text(self) -> str:
@@ -422,8 +426,26 @@ class DispatchJournal:
                 return None
             try:
                 passages = await receiver_passages(tx.connection, row["item"], source)
+                adoption = (
+                    await adoptions.for_dispatch(
+                        tx.connection,
+                        row["item"],
+                        row["objective"],
+                        row["input_revision"],
+                        epoch,
+                        row["workspace_id"],
+                    )
+                    if row["basis"] == "native_task"
+                    else None
+                )
             except ServiceError as error:
-                await self.settle(tx, receipt, token, "blocked", str(error.details["reason"]))
+                await self.settle(
+                    tx,
+                    receipt,
+                    token,
+                    "blocked",
+                    str(error.details.get("reason") or error.code.value),
+                )
                 return None
             binding = DelegationBinding(
                 row["objective"],
@@ -465,6 +487,7 @@ class DispatchJournal:
                 routes=routes,
                 file_instructions=notes,
                 passages=passages,
+                adoption=adoption,
             )
 
     async def validate(self, tx: Transaction, reserved: DispatchReservation) -> None:
@@ -516,6 +539,16 @@ class DispatchJournal:
         ):
             raise stale()
 
+        if reserved.adoption:
+            await adoptions.for_dispatch(
+                tx.connection,
+                b.work_item_id,
+                b.objective_id,
+                reserved.source.revision,
+                b.database_epoch,
+                b.workspace_id,
+            )
+
     async def settle(
         self, tx: Transaction, receipt: str, token: str, state: str, reason: str | None = None
     ) -> None:
@@ -545,7 +578,7 @@ class DispatchJournal:
         if row is None:
             return
         if state == "blocked":
-            await tx.connection.execute(
+            blocked_item = await tx.connection.scalar(
                 update(work_items)
                 .where(
                     work_items.c.id == row.scope_id,
@@ -558,7 +591,17 @@ class DispatchJournal:
                     updated_at=now,
                     version=work_items.c.version + 1,
                 )
+                .returning(work_items.c.id)
             )
+            if blocked_item is None:
+                # A late failure belongs to the old preparation. A changed ready item
+                # needs this dispatch key again, including after a service restart.
+                state = "released"
+                await tx.connection.execute(
+                    update(transitions)
+                    .where(transitions.c.id == receipt)
+                    .values(status=state, reason="work_item_changed")
+                )
         tx.may_unblock_runs = True
         if state in {"blocked", "accepted"}:
             version = await tx.connection.scalar(
@@ -592,6 +635,15 @@ class DispatchJournal:
                 ).where(runs.c.id == run_id, runs.c.session_id == session)
             )
         ).one()
+        if reserved.adoption:
+            selected = reserved.adoption
+            if (session, run.development) != (selected.session_id, selected.development_id):
+                raise adoptions.changed()
+            await tx.connection.execute(
+                update(transitions)
+                .where(transitions.c.id == adoptions.PREFIX + b.work_item_id)
+                .values(status="accepted", updated_at=now, version=transitions.c.version + 1)
+            )
         instruction_id = new_id("hinput")
         await tx.connection.execute(
             insert(inputs).values(
