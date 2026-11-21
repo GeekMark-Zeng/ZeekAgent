@@ -95,6 +95,62 @@ async def test_registered_profile_persists_and_an_exact_alias_reaches_only_its_o
         } > {owner["id"]}
 
 
+@pytest.mark.parametrize("kind", ["alias", "chinese", "path", "id", "alternate", "quoted-prefix"])
+async def test_work_explicitly_excludes_one_workspace_and_still_reaches_the_named_recipient(
+    tmp_path, kind
+):
+    proposals = []
+    async with dispatch_service(tmp_path, proposals) as (_, client, *_):
+        excluded = await profile(
+            client,
+            tmp_path / "live" / "project",
+            aliases=["Main ledger", "\u652f\u4ed8\u4e3b\u7ebf", "Refund lab archive"],
+        )
+        lab = await profile(
+            client, tmp_path / "lab" / "project", aliases=["Refund lab", "\u652f\u4ed8\u5b9e\u9a8c"]
+        )
+        unsafe_ref = {
+            "alias": "Main ledger",
+            "chinese": "\u652f\u4ed8\u4e3b\u7ebf",
+            "path": excluded["root_path"],
+            "id": excluded["id"],
+            "alternate": excluded["id"],
+            "quoted-prefix": "Refund lab archive",
+        }[kind]
+        safe_ref = "\u652f\u4ed8\u5b9e\u9a8c" if kind == "chinese" else "Refund lab"
+        if kind == "chinese":
+            request = (
+                f"\u4e0d\u8981\u5728{unsafe_ref}\u4fee\u590d\u9000\u6b3e\u3002"
+                f"\u8bf7\u5728{safe_ref}\u6838\u5bf9\u9000\u6b3e\u3002"
+            )
+        elif kind == "alternate":
+            request = (
+                f'Do not use workspace "Main ledger". Its ID is {unsafe_ref}. '
+                f"Avoid Refund laboratory. Ask {safe_ref} to verify refunds."
+            )
+        else:
+            request = (
+                f'Do not use workspace "{unsafe_ref}". '
+                f"Ask {safe_ref} to verify refunds without deleting records."
+            )
+        proposals.extend(
+            [
+                {"outcome": "Misplaced suggestion", "workspace_reference": unsafe_ref},
+                {"outcome": "Verify refunds", "workspace_reference": safe_ref},
+            ]
+        )
+        epoch = await allow_dispatch(client)
+        goal = await accepted(client, epoch, request, "route")
+        result = await wait_plan(client, goal, "proposed")
+        assert result["work_item_count"] == 1
+        rejected, allowed = (await placements(client, goal))["items"]
+        assert rejected["state"] == "needs_reference" and not rejected["candidates"]
+        assert allowed["workspace"]["id"] == lab["id"]
+        (task,) = await dispatched(client, goal, 1)
+        assert task["workspace_id"] == lab["id"]
+        await wait_status(client, task["run_id"], "succeeded")
+
+
 async def test_description_suggests_candidates_and_a_changed_profile_invalidates_a_frozen_answer(
     tmp_path,
 ):

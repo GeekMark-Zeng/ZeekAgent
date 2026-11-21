@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_planning import HyperPlan
+from zeekagent.domain.hyper_target_exclusions import explicitly_excluded, workspace_exclusions
 from zeekagent.domain.hyper_targets import (
     HyperTargetAnswer,
     HyperTargetLookup,
@@ -135,6 +136,7 @@ class TargetJournal:
         self, plan: HyperPlan, message: str
     ) -> dict[str, list[HyperWorkspaceSummary]]:
         hints = {}
+        exclusions = workspace_exclusions(message)
         async with self.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
             for proposal in plan.proposals:
@@ -142,6 +144,7 @@ class TargetJournal:
                 if (
                     reference
                     and reference not in hints
+                    and not explicitly_excluded(exclusions, reference)
                     and self.policy.mentioned(reference, message, identity=False)
                 ):
                     hints[reference] = await lookup(conn, reference, search=True)
@@ -163,6 +166,7 @@ class TargetJournal:
             .mappings()
             .one()
         )
+        exclusions = workspace_exclusions(source["text"])
         cache: dict[
             str,
             tuple[list[HyperWorkspaceSummary], tuple[HyperWorkspaceSummary, TargetBasis] | None],
@@ -180,9 +184,13 @@ class TargetJournal:
             reference = (proposal.workspace_reference or "").strip()
             if reference not in cache:
                 offered: list[HyperWorkspaceSummary] = []
-                if reference and (
-                    reference in designated
-                    or self.policy.mentioned(reference, source["text"], identity=False)
+                if (
+                    reference
+                    and not explicitly_excluded(exclusions, reference)
+                    and (
+                        reference in designated
+                        or self.policy.mentioned(reference, source["text"], identity=False)
+                    )
                 ):
                     offered = await lookup(tx.connection, reference)
                     if len(offered) > MAX_OFFERED:
@@ -191,6 +199,16 @@ class TargetJournal:
                         # Recheck only the bounded suggestions; fuzzy directory scans use a reader.
                         offered = await live_candidates(tx.connection, proposed)
                 selection = self.policy.exact(reference, offered)
+                if exclusions:
+                    offered = [
+                        w
+                        for w in offered
+                        if not explicitly_excluded(
+                            exclusions, w.id, w.root_path, w.name, *w.aliases
+                        )
+                    ]
+                    if selection and selection[0] not in offered:
+                        selection = None
                 if (
                     selection
                     and selection[1] == "alias"
