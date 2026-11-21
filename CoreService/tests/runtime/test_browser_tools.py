@@ -237,8 +237,9 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
             return ProcessResult(exit_code, "completed", data, b"")
 
     class DesktopExecutor(Executor):
-        def __init__(self, root, host, owner, publish):
+        def __init__(self, root, host, owner, publish, application):
             assert host is driver.processes.browser_host
+            assert application is None
             self.root = root
 
     monkeypatch.setattr(module, "BrowserSdkExecutor", Executor)
