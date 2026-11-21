@@ -95,7 +95,7 @@ async def test_global_selection_is_versioned_persistent_and_never_uses_a_workspa
 
 
 @asynccontextmanager
-async def planner(root, proposals=None, *, dependencies=()):
+async def planner(root, proposals=None, *, dependencies=(), source_assignments=None):
     write(root, document())
     calls = []
     entered, release = asyncio.Event(), asyncio.Event()
@@ -112,6 +112,8 @@ async def planner(root, proposals=None, *, dependencies=()):
         }
         if dependencies is not None:
             result["dependencies"] = list(dependencies)
+        if source_assignments is not None:
+            result["source_assignments"] = source_assignments
         return httpx2.Response(
             200, headers={"Content-Type": "text/event-stream"}, content=json_stream(result).encode()
         )

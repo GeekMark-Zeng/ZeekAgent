@@ -89,7 +89,7 @@ function Dependencies({ id, goal }: { id: string; goal: string }) {
   );
 }
 
-function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
+export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
   const client = useClient();
   const { api } = client;
   const id = text(row.id);
@@ -146,7 +146,7 @@ function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
             Open workspace conversation
           </button>
         ) : null}
-        {number(row.dependency_count) > 0 && (
+        {number(info.row.dependency_count ?? row.dependency_count) > 0 && (
           <Dependencies
             key={String(info.row.input_revision)}
             id={id}

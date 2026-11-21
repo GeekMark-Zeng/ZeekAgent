@@ -10,6 +10,7 @@ from sqlalchemy import Table
 from sqlalchemy.dialects import sqlite
 from sqlalchemy.schema import CreateIndex, CreateTable
 
+from zeekagent.domain.hyper_source_text import source_passages
 from zeekagent.modules.storage.internal.persistence.checkpoint_payload_validation import (
     validate_payloads,
 )
@@ -17,6 +18,7 @@ from zeekagent.modules.storage.internal.persistence.database_schema import (
     SCHEMA_REVISION,
     require_current_database,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import HANDOFF_TABLES
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     COORDINATION_TABLES,
     INITIAL_COORDINATION_TABLES,
@@ -40,15 +42,17 @@ def revision_of(database: Path) -> str:
 def install_coordination_tables(target: sqlite3.Connection) -> None:
     pending: tuple[Table, ...]
     revision = target.execute("SELECT version_num FROM zeek_schema_version").fetchone()[0]
-    if revision in {"current-12", "current-13", "current-14"}:
+    if revision in {"current-12", "current-13", "current-14", "current-15"}:
         existing = {
             row[0] for row in target.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
         prior: tuple[Table, ...] = INITIAL_COORDINATION_TABLES
         if revision != "current-12":
             prior = (*prior, target_resolutions)
-        if revision == "current-14":
+        if revision in {"current-14", "current-15"}:
             prior = (*prior, *PLAN_TABLES)
+        if revision == "current-15":
+            prior = (*prior, *HANDOFF_TABLES)
         if any(table.name not in existing for table in prior):
             raise ValueError("The source coordination schema is incomplete.")
         for index in (requirement_scope_index, work_item_workspace_page):
@@ -65,6 +69,17 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
         target.execute(str(CreateTable(table).compile(dialect=dialect)))
         for index in sorted(table.indexes, key=lambda value: str(value.name)):
             target.execute(str(CreateIndex(index).compile(dialect=dialect)))
+    # Historical plans carry no confirmed source assignments. Recover only original user text.
+    for objective, source, version, text in target.execute(
+        "SELECT objective_id,id,input_revision,text FROM zeek_hyper_inputs WHERE issuer_kind='user'"
+    ):
+        target.executemany(
+            "INSERT INTO zeek_hyper_source_spans "
+            "(objective_id,source_input_id,source_revision,start_offset,end_offset,"
+            "participant_indices,joint_required) "
+            "VALUES (?,?,?,?,?,'[]',0)",
+            ((objective, source, version, start, end) for start, end, _ in source_passages(text)),
+        )
     target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
 
 

@@ -7,6 +7,13 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import inp
 
 _origin = inputs.alias("dispatch_input")
 _issued = mandates.alias("dispatch_mandate")
+active_source_mandate = and_(
+    mandates.c.id == "mandate:" + inputs.c.id,
+    mandates.c.objective_id == inputs.c.objective_id,
+    mandates.c.issuer_ref == inputs.c.id,
+    mandates.c.revocation_epoch == inputs.c.control_epoch,
+    mandates.c.status == "active",
+)
 _contributing_routes = (
     select(mandates.c.allowed_model_routes)
     .select_from(
@@ -25,16 +32,7 @@ _contributing_routes = (
                 inputs.c.issuer_kind == "user",
             ),
         )
-        .outerjoin(
-            mandates,
-            and_(
-                mandates.c.id == "mandate:" + inputs.c.id,
-                mandates.c.objective_id == inputs.c.objective_id,
-                mandates.c.issuer_ref == inputs.c.id,
-                mandates.c.revocation_epoch == inputs.c.control_epoch,
-                mandates.c.status == "active",
-            ),
-        )
+        .outerjoin(mandates, active_source_mandate)
     )
     .where(
         _issued.c.id == bindparam("mandate"),

@@ -22,6 +22,7 @@ export const operationIconPlans = {
   submitHyperObjectiveInput: ["coordinationInputs", "submit"],
   listHyperObjectiveInputs: ["coordinationInputs", "list"],
   listHyperTargetResolutions: ["coordinationTargets", "list"],
+  listHyperRequirements: ["coordinationObjectives", "validate"],
   resolveHyperTarget: ["coordinationTargets", "edit"],
   answerHyperTargetResolution: ["coordinationTargets", "submit"],
   listHyperTasks: ["coordinationTasks", "list"],

@@ -20,6 +20,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     source_model_routes,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
+    acceptance_instructions,
+)
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
 
 
@@ -68,9 +71,12 @@ async def dispatch_files(
     connection: AsyncConnection, item: str, workspace: str, input_id: str, mandate_id: str
 ) -> tuple[dict[str, str], str]:
     routes = await source_model_routes(connection, mandate_id)
-    rules = await designated_files(connection, input_id)
-    if not rules or not routes:
+    if not routes:
         return routes, ""
+    notes = await acceptance_instructions(connection, item)
+    rules = await designated_files(connection, input_id)
+    if not rules:
+        return routes, notes
     outgoing = [r for r in rules if r["producer_workspace_id"] == workspace]
     incoming = []
     if any(r["recipient_workspace_id"] == workspace for r in rules):
@@ -87,7 +93,6 @@ async def dispatch_files(
         for row in rows:
             routes = restrict_routes(routes, row.allowed_model_routes)
             incoming.append({"id": row.id, "path": row.path, "purpose": row.purpose})
-    notes = ""
     if outgoing:
         notes += "\nUser-designated outputs from this workspace: " + canonical_json(
             cast(JsonValue, outgoing)

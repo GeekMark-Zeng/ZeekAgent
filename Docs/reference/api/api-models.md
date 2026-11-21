@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.114; 415 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.115; 420 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -177,6 +177,74 @@ Additional properties: false. Conditional definitions: none.
 | database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
 | coordinator_model_ref | no | `(string \| null)` |  |
 
+## HyperSourceAssignment
+
+Bind an exact passage of a user input to responsibility in this plan.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| input_revision | yes | `number` | minimum: 1 |
+| quote | yes | `string` | minLength: 1 |
+| occurrence | no | `(number \| null)` |  |
+| owner_index | yes | `(number \| null)` |  |
+| participant_indices | yes | `Array<number>` |  |
+
+## HyperRequirementParticipant
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| outcome | yes | `string` |  |
+| task_id | yes | `(string \| null)` |  |
+| workspace_id | yes | `(string \| null)` |  |
+| workspace_name | yes | `(string \| null)` |  |
+
+## HyperRequirement
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| source_input_id | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| start | yes | `number` | minimum: 0 |
+| end | yes | `number` | minimum: 1 |
+| text | yes | `string` |  |
+| owner_task_id | yes | `(string \| null)` |  |
+| participants | yes | `Array<Schemas["HyperRequirementParticipant"]>` |  |
+| state | yes | `"unassigned" \| "awaiting_workspace" \| "awaiting_evidence" \| "joint_evidence_required" \| "local_verified" \| "evidence_stale" \| "review_required"` |  |
+| evidence | no | `(Schemas["HyperRequirementEvidence"] \| null)` |  |
+
+## HyperRequirementPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperRequirement"]>` |  |
+| next_cursor | yes | `(string \| null)` |  |
+
+## HyperRequirementEvidence
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| task_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| snapshot_id | yes | `string` |  |
+| snapshot_digest | yes | `string` |  |
+| message_id | yes | `string` |  |
+| message_version | yes | `number` | minimum: 1 |
+| message_digest | yes | `string` |  |
+| check | yes | `string` |  |
+| process_ids | yes | `Array<string>` |  |
+
 ## HyperPlan
 
 Additional properties: false. Conditional definitions: none.
@@ -186,6 +254,7 @@ Additional properties: false. Conditional definitions: none.
 | summary | yes | `string` | minLength: 1 |
 | proposals | yes | `Array<Schemas["HyperProposal"]>` | minItems: 1 |
 | dependencies | no | `(Array<Schemas["HyperPlanDependency"]> \| null)` |  |
+| source_assignments | no | `(Array<Schemas["HyperSourceAssignment"]> \| null)` |  |
 
 ## HyperProposal
 

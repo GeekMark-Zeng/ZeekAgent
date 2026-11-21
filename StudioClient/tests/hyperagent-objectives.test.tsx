@@ -40,6 +40,35 @@ function setup() {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("opens the original delivery checklist and distinguishes an unassigned result from missing joint evidence", async () => {
+  const goal = { id: "ledger", title: "Review the ledger", input_revision: 1, intent: "active", unassigned_required: 1 };
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "checklist" });
+    if (op === "listHyperObjectives") return reply({ items: [goal] });
+    if (op === "getHyperObjective") return reply(goal);
+    if (op === "listHyperRequirements") return reply({ items: [
+      { id: "s1", text: "Publish the format.", state: "unassigned", participants: [] },
+      { id: "s2", text: "Save and reopen the record.", state: "joint_evidence_required",
+        owner_task_id: "web", participants: [
+          { task_id: "api", workspace_name: "Ledger API", outcome: "API" },
+          { task_id: "web", workspace_name: "Ledger Web", outcome: "Page" },
+        ] },
+    ] });
+    return reply({ items: [] });
+  });
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Review the ledger" }));
+  const toggle = await screen.findByRole("button", { name: "Delivery checklist" });
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperRequirements")).toBe(false);
+  fireEvent.click(toggle);
+  expect((await screen.findByText("Publish the format.")).closest("li")?.textContent).toContain("No acceptance owner");
+  const joint = screen.getByText("Save and reopen the record.").closest("li")?.textContent;
+  expect(joint).toContain("Joint verification needed");
+  expect(joint).toContain("Ledger API");
+  expect(joint).toContain("Ledger Web");
+});
+
 it("submits only the designated file and both chosen workspace identities", async () => {
   bridge.request.mockImplementation(async (op, options) => {
     if (op === "getHyperAgent") return reply({ database_epoch: "file-intake" });

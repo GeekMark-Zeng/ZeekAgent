@@ -159,6 +159,11 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
 
     it.each([
       {
+        revision: "current-15",
+        action: "upgrade",
+        code: "sidecar_database_upgrade_required",
+      },
+      {
         revision: "current-14",
         action: "upgrade",
         code: "sidecar_database_upgrade_required",
@@ -199,9 +204,10 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
           "    for (name,) in names:",
           "        handoff = name in ('zeek_hyper_file_rules', 'zeek_hyper_output_publications',",
           "            'zeek_hyper_granted_outputs', 'zeek_hyper_handoff_reads', 'zeek_hyper_publication_sources')",
-          "        plan = sys.argv[2] != 'current-14' and name in ('zeek_hyper_plan_edges','zeek_hyper_plan_outcomes')",
+          "        plan = sys.argv[2] not in ('current-14','current-15') and name in ('zeek_hyper_plan_edges','zeek_hyper_plan_outcomes')",
           "        resolution = sys.argv[2] == 'current-12' and name == 'zeek_hyper_target_resolutions'",
-          "        if sys.argv[2] in ('current-10','current-11') or handoff or plan or resolution:",
+          "        if (sys.argv[2] in ('current-10','current-11') or name == 'zeek_hyper_source_spans'",
+          "            or (handoff and sys.argv[2] != 'current-15') or plan or resolution):",
           "            c.execute('DROP TABLE \"' + name + '\"')",
           "    if sys.argv[2] == 'current-10':",
           "        triggers = c.execute(\"SELECT name FROM sqlite_master WHERE type='trigger'\").fetchall()",
@@ -249,7 +255,7 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         );
         expect(JSON.parse(result.stdout)).toMatchObject({
           source_revision: revision,
-          target_revision: "current-15",
+          target_revision: "current-16",
           ...(action === "upgrade"
             ? { changed: true }
             : { verified_payloads: expect.any(Number) }),

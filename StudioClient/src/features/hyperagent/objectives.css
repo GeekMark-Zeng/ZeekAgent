@@ -549,20 +549,31 @@
 }
 .hyper-status-drawer {
   position: relative;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   width: min(360px, calc(100% - 32px));
   background: var(--surface);
   border-inline-start: 1px solid var(--line);
   box-shadow: -6px 0 24px #0003;
 }
 .hyper-status-drawer .hyper-inspector {
-  padding: 20px 16px;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 16px 20px;
 }
-.hyper-status-drawer .hyper-inspector header {
-  padding-inline-end: 32px;
+.hyper-status-drawer .hyper-inspector > header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  margin: 0 -16px 16px;
+  padding: 16px 48px 16px 16px;
+  border-block-end: 1px solid var(--line);
+  background: var(--surface);
 }
 .hyper-drawer-close {
   position: absolute;
+  z-index: 2;
   top: 11px;
   inset-inline-end: 10px;
 }
@@ -582,3 +593,46 @@
 .hyper-dispatch-window input {
   width: 5.25rem;
 }
+.hyper-source-checklist {
+  border-block-start: 1px solid var(--line);
+  padding-block: 6px;
+}
+.hyper-source-checklist > button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 0;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  text-align: start;
+}
+.hyper-source-checklist > button:hover { color: var(--blue); }
+.hyper-requirement-list {
+  list-style: none;
+  padding: 0 0 0 20px;
+  margin: 0;
+}
+.hyper-requirement-list li { padding: 8px 0; border-block-start: 1px solid var(--line); }
+.hyper-requirement-list li > p { margin: 0 0 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.hyper-requirement-list li > small { color: var(--muted); }
+.hyper-requirement-list small[data-status="local_verified"] { color: var(--green); }
+.hyper-requirement-list small[data-status="unassigned"],
+.hyper-requirement-list small[data-status="evidence_stale"],
+.hyper-requirement-list small[data-status="review_required"],
+.hyper-requirement-list small[data-status="joint_evidence_required"] { color: var(--amber); }
+.hyper-requirement-list li > span { display: flex; align-items: baseline; gap: 5px; margin-top: 4px; }
+.hyper-outcome-owner > button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+}
+.hyper-outcome-owner > button:hover { color: var(--blue); }
+.hyper-outcome-owner > button small { color: var(--muted); }

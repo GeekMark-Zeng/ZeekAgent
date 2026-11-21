@@ -33,7 +33,7 @@ from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.execution.api.model_selection import ModelResolver
 from zeekagent.modules.execution.api.policy import ModelTargetPolicy
-from zeekagent.modules.hyperagent.api.plans import validate_plan
+from zeekagent.modules.hyperagent.api.plans import validate_plan, validate_source_assignments
 from zeekagent.modules.storage.api.hyperagent import PlanningJournal
 from zeekagent.modules.storage.api.jobs import JobLease
 
@@ -72,7 +72,7 @@ def material(objective: str, source: PlanningInput) -> CoordinationMaterial:
         allowed_endpoints=frozenset(model.routes.items()) if model else frozenset(),
     )
     origin = MaterialSource(objective, "user_input", source.input_id, source.revision, policy)
-    return CoordinationMaterial(source.text, (origin,))
+    return CoordinationMaterial(source.text + source.designations, (origin,))
 
 
 class CoordinatorWorker:
@@ -151,11 +151,17 @@ class CoordinatorWorker:
                 "the user's language. Describe future work and its intended deliverables. "
                 "Declare every prerequisite between proposals using zero-based indexes. "
                 "Name the result the consumer needs from its producer. Use an empty dependencies "
-                "array for independent work. Include shared integration outcomes when requested.\n"
+                "array for independent work. Include shared integration outcomes when requested. "
+                "In source_assignments quote each independent original outcome verbatim, "
+                "with its one-based input revision and zero-based proposal indices. Include all "
+                "participants in a shared result and identify its acceptance owner. Use null for "
+                "an unassigned owner. Quote only user text. For repeated text specify its "
+                "one-based occurrence.\n"
                 "User messages:\n" + canonical_json(list(context.fragments))
             )
             plan, result.usage = await native.generate(HyperPlanningOutput, configuration, prompt)
             validate_plan(plan)
+            validate_source_assignments(plan, {source.revision: source.text for source in sources})
             for checked in checked_bindings.values():
                 await self.policy.authorize_coordinator(checked)
             await self.journal.require_current(lease)

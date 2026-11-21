@@ -1,0 +1,314 @@
+"""Bind a native acceptance item to the exact original outcome and delivered workspace snapshot."""
+
+from collections import Counter
+from collections.abc import Sequence
+from functools import cache
+from typing import Any, cast
+
+from sqlalchemy import and_, bindparam, select, tuple_, update
+from sqlalchemy.engine import RowMapping
+from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement, Select
+
+from zeekagent.domain.hyper_requirements import HyperRequirementEvidence
+from zeekagent.domain.hyper_tasks import HyperTaskDetail
+from zeekagent.domain.runs import Run
+from zeekagent.modules.storage.internal.persistence.conversation_tables import (
+    messages,
+    sessions,
+    workspaces,
+)
+from zeekagent.modules.storage.internal.persistence.fork_tables import copy_snapshot_cursors
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_activity import (
+    with_execution,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report import (
+    execution_report,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import consumptions
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import valid_grants
+from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    active_source_mandate,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import original_texts
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    inputs,
+    mandates,
+    objectives,
+    source_spans,
+    target_resolutions,
+    work_items,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import task_rows
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
+from zeekagent.modules.storage.internal.persistence.transactions import Transaction
+
+
+def owner_matches() -> ColumnElement[bool]:
+    s, t = source_spans.c, target_resolutions.c
+    return and_(
+        s.objective_id == t.objective_id,
+        s.plan_revision == t.input_revision,
+        s.owner_index == t.proposal_index,
+    )
+
+
+def verified_items(run: Run, snapshot_id: str) -> dict[str, tuple[str, str, list[str]]]:
+    phase = next(
+        (p for p in reversed(run.phases) if p.generation == run.generation and p.phase == "verify"),
+        None,
+    )
+    if not phase or phase.status != "completed":
+        return {}
+    snapshot = phase.details.get("snapshot")
+    reports = phase.details.get("reports")
+    if (
+        not isinstance(snapshot, dict)
+        or snapshot.get("snapshot_id") != snapshot_id
+        or not isinstance(reports, dict)
+    ):
+        return {}
+    digest = snapshot.get("digest")
+    if not isinstance(digest, str) or not digest:
+        return {}
+    qualified: dict[str, tuple[str, str, list[str]]] = {}
+    rejected: set[str] = set()
+    for name, entry in reports.items():
+        if not isinstance(entry, dict) or entry.get("required") is not True or entry.get("stale"):
+            continue
+        report = entry.get("report")
+        if (
+            entry.get("configuration_digest") != run.config_digest
+            or entry.get("snapshot") != snapshot
+            or not isinstance(report, dict)
+            or report.get("status") != "passed"
+        ):
+            continue
+        receipts, items = entry.get("receipts"), report.get("acceptance_items")
+        if not isinstance(receipts, list) or not isinstance(items, list):
+            continue
+        recorded = {
+            identifier
+            for receipt in receipts
+            if isinstance(receipt, dict)
+            and isinstance(identifier := receipt.get("process_id"), str)
+            and receipt.get("status") == "exited"
+            and receipt.get("termination_reason") == "completed"
+            and receipt.get("exit_code") == 0
+        }
+        for item in items:
+            if not isinstance(item, dict) or not isinstance(text := item.get("requirement"), str):
+                continue
+            identifiers = item.get("process_ids", [])
+            if item.get("status") != "passed":
+                rejected.add(text)
+                continue
+            if (
+                not isinstance(identifiers, list)
+                or not all(isinstance(i, str) and i in recorded for i in identifiers)
+                or not identifiers
+                and (item.get("evidence_kind") != "inspection" or not item.get("dependency_paths"))
+            ):
+                continue
+            qualified[text] = (name, digest, cast(list[str], identifiers))
+    return {text: proof for text, proof in qualified.items() if text not in rejected}
+
+
+async def publish_local_evidence(tx: Transaction, run: Run) -> None:
+    limit = run.execution_limit
+    if not limit or run.status != "succeeded":
+        return
+    targets, spans = target_resolutions.c, source_spans.c
+    claimed = (
+        await tx.connection.execute(
+            select(spans.objective_id, spans.source_input_id, spans.start_offset, spans.end_offset)
+            .select_from(
+                work_items.join(objectives, objectives.c.id == work_items.c.objective_id)
+                .join(
+                    target_resolutions,
+                    and_(
+                        targets.objective_id == objectives.c.id,
+                        targets.input_revision == objectives.c.input_revision,
+                        targets.work_item_id == work_items.c.id,
+                    ),
+                )
+                .join(source_spans, owner_matches())
+            )
+            .where(
+                work_items.c.id == limit.work_item_id,
+                work_items.c.session_id == run.session_id,
+                work_items.c.input_revision == objectives.c.input_revision,
+                work_items.c.intent == "active",
+                work_items.c.management_state == "managed",
+                objectives.c.intent == "active",
+                objectives.c.review_required.is_(False),
+                spans.joint_required.is_(False),
+            )
+        )
+    ).all()
+    if not claimed:
+        return
+    row = (
+        (
+            await tx.connection.execute(
+                task_rows(details=True).where(
+                    work_items.c.id == limit.work_item_id,
+                    runs.c.id == run.id,
+                    runs.c.generation == run.generation,
+                    ~unsettled_work,
+                )
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        return
+    task = HyperTaskDetail.model_validate(row)
+    report = await execution_report(tx.connection, task)
+    if (
+        not report
+        or not report.verification_snapshot_id
+        or not report.delivery
+        or report.delivery.user_ended is not False
+        or report.delivery.verification_status != "completed"
+        or not report.checks
+        or any(c.status != "passed" for c in report.checks if c.required)
+    ):
+        return
+    matches = verified_items(run, report.verification_snapshot_id)
+    if not matches:
+        return
+    originals = await original_texts(
+        tx.connection, claimed[0].objective_id, {claim.source_input_id for claim in claimed}
+    )
+    passages = [originals[r.source_input_id][r.start_offset : r.end_offset] for r in claimed]
+    occurrences = Counter(passages)
+    updates = []
+    for row, text in zip(claimed, passages, strict=True):
+        if occurrences[text] != 1 or text not in matches:
+            continue
+        check, digest, processes = matches[text]
+        evidence = HyperRequirementEvidence(
+            task_id=task.id,
+            run_id=run.id,
+            generation=run.generation,
+            check=check,
+            snapshot_id=report.verification_snapshot_id,
+            snapshot_digest=digest,
+            message_id=report.delivery.message_id,
+            message_version=report.delivery.message_version,
+            message_digest=report.delivery.message_digest,
+            process_ids=processes,
+        )
+        updates.append(
+            dict(
+                source=row.source_input_id,
+                offset=row.start_offset,
+                proof=evidence.model_dump(mode="json"),
+            )
+        )
+    if updates:
+        await tx.connection.execute(
+            update(source_spans)
+            .where(
+                spans.source_input_id == bindparam("source"),
+                spans.start_offset == bindparam("offset"),
+            )
+            .values(evidence=bindparam("proof")),
+            updates,
+        )
+
+
+@cache
+def live_evidence_query() -> Select[tuple[Any, ...]]:
+    """Cache the query structure. Every read evaluates its authority in the caller's snapshot."""
+    spans, t, cursor = source_spans.c, target_resolutions.c, copy_snapshot_cursors.c
+    proof = spans.evidence
+    owned = (
+        source_spans.join(target_resolutions, owner_matches())
+        .join(work_items, work_items.c.id == t.work_item_id)
+        .join(objectives, objectives.c.id == work_items.c.objective_id)
+        .join(workspaces, workspaces.c.id == work_items.c.workspace_id)
+    )
+    lost = (
+        select(consumptions.c.id)
+        .where(
+            consumptions.c.run_id == runs.c.id,
+            consumptions.c.generation == runs.c.generation,
+            ~select(valid_grants.c.id)
+            .where(valid_grants.c.id == consumptions.c.handoff_id)
+            .exists(),
+        )
+        .correlate(runs)
+        .exists()
+    )
+    withdrawn = (
+        select(inputs.c.id)
+        .where(
+            inputs.c.objective_id == bindparam("source_objective"),
+            inputs.c.issuer_kind == "user",
+            inputs.c.input_revision <= bindparam("source_revision"),
+            ~select(mandates.c.id).where(active_source_mandate).correlate(inputs).exists(),
+        )
+        .correlate(None)
+        .exists()
+    )
+    return (
+        select(spans.source_input_id, spans.start_offset)
+        .select_from(
+            with_execution(owned)
+            .join(copy_snapshot_cursors, cursor.working_copy_id == sessions.c.working_copy_id)
+            .join(messages, messages.c.id == proof["message_id"].as_string())
+            .join(
+                mandates,
+                mandates.c.id == runs.c.snapshot_json["execution_limit"]["mandate_id"].as_string(),
+            )
+        )
+        .where(
+            tuple_(spans.source_input_id, spans.start_offset).in_(
+                bindparam("span_keys", expanding=True)
+            ),
+            spans.objective_id == bindparam("source_objective"),
+            objectives.c.intent == "active",
+            ~objectives.c.review_required,
+            work_items.c.intent == "active",
+            work_items.c.management_state == "managed",
+            spans.plan_revision == objectives.c.input_revision,
+            work_items.c.id == proof["task_id"].as_string(),
+            workspaces.c.archived_at.is_(None),
+            sessions.c.archived_at.is_(None),
+            runs.c.id == proof["run_id"].as_string(),
+            runs.c.generation == proof["generation"].as_integer(),
+            runs.c.status == "succeeded",
+            cursor.snapshot_id == proof["snapshot_id"].as_string(),
+            cursor.snapshot_epoch == cursor.effect_epoch,
+            messages.c.version == proof["message_version"].as_integer(),
+            messages.c.content_digest == proof["message_digest"].as_string(),
+            messages.c.status == "completed",
+            mandates.c.status == "active",
+            mandates.c.version
+            == runs.c.snapshot_json["execution_limit"]["mandate_revision"].as_integer(),
+            ~unsettled_work,
+            ~lost,
+            ~withdrawn,
+        )
+    )
+
+
+async def current_evidence(
+    connection: AsyncConnection, objective: str, revision: int, rows: Sequence[RowMapping]
+) -> set[tuple[str, int]]:
+    keys = [
+        (r.source_input_id, r.start_offset)
+        for r in rows
+        if r.evidence and r.plan_revision == revision
+    ]
+    if not keys:
+        return set()
+    result = await connection.execute(
+        live_evidence_query(),
+        {"source_objective": objective, "source_revision": revision, "span_keys": keys},
+    )
+    return {(source, offset) for source, offset in result}

@@ -10,6 +10,7 @@ export function useCoordinationPage(
     | "listHyperWorkspaces"
     | "listHyperAgents"
     | "listHyperTasks"
+    | "listHyperRequirements"
     | "listHyperTaskDependencies",
   filters: Record<string, string>,
   path?: Record<string, string>,

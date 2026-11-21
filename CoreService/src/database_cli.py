@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> None:
     commands.add_parser("backup", help="Create a consistent SQLite backup with a manifest.")
     commands.add_parser(
         "upgrade",
-        help="Upgrade a stopped database from current-11 through current-14.",
+        help="Upgrade a stopped database from current-11 through current-15.",
     )
     commands.add_parser(
         "compact",

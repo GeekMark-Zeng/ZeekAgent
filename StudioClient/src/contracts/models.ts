@@ -13,6 +13,11 @@ export interface Schemas {
   HyperObjectivePage: import("./models/HyperObjectivePage").HyperObjectivePage;
   HyperObjectiveSummary: import("./models/HyperObjectiveSummary").HyperObjectiveSummary;
   HyperModelPatch: import("./models/HyperModelPatch").HyperModelPatch;
+  HyperSourceAssignment: import("./models/HyperSourceAssignment").HyperSourceAssignment;
+  HyperRequirementParticipant: import("./models/HyperRequirementParticipant").HyperRequirementParticipant;
+  HyperRequirement: import("./models/HyperRequirement").HyperRequirement;
+  HyperRequirementPage: import("./models/HyperRequirementPage").HyperRequirementPage;
+  HyperRequirementEvidence: import("./models/HyperRequirementEvidence").HyperRequirementEvidence;
   HyperPlan: import("./models/HyperPlan").HyperPlan;
   HyperProposal: import("./models/HyperProposal").HyperProposal;
   HyperPlanningReceipt: import("./models/HyperPlanningReceipt").HyperPlanningReceipt;

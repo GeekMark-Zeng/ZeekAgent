@@ -197,4 +197,4 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 ## 数据和验证边界
 
-当前数据库为 `current-15`，服务拒绝不兼容格式，不自动初始化或删除数据。维护、备份和项目边界见[存储与恢复](storage-and-recovery.md)。验证要求见[当前方法](../../verification/README.md)，阶段测试和性能记录见[历史目录](../../archive/INDEX.md)，不能据此声称当前所有平台或服务商已重新通过。
+当前数据库为 `current-16`，服务拒绝不兼容格式，不自动初始化或删除数据。维护、备份和项目边界见[存储与恢复](storage-and-recovery.md)。验证要求见[当前方法](../../verification/README.md)，阶段测试和性能记录见[历史目录](../../archive/INDEX.md)，不能据此声称当前所有平台或服务商已重新通过。

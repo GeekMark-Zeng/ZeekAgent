@@ -14,6 +14,7 @@ import { Button, Glyph, IconButton } from "../../ui";
 import { ResizableInspector } from "../shared/ResizableInspector";
 import { HyperAgentDirectory } from "./HyperAgentDirectory";
 import { DispatchSettings } from "./DispatchSettings";
+import { DeliveryChecklist } from "./DeliveryChecklist";
 import { ObjectiveConversation, QueryError } from "./ObjectiveConversation";
 import {
   ObjectiveStatusDrawer,
@@ -203,6 +204,11 @@ function ObjectiveStatus({
                 <dd>{number(detail.unassigned_required)}</dd>
               </div>
             </dl>
+            <DeliveryChecklist
+              key={text(detail.id)}
+              goal={text(detail.id)}
+              revision={`${number(detail.input_revision)}:${number(detail.requirements_revision)}`}
+            />
             {number(detail.work_item_count) > 0 && (
               <WorkItemQueue
                 goal={text(detail.id)}

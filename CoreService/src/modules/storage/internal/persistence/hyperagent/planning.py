@@ -32,6 +32,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     CoordinationSettings,
     selection,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
+    assign_sources,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     mandates,
@@ -469,10 +472,11 @@ class PlanningJournal:
                 PlanningInput(
                     r.id,
                     r.input_revision,
-                    r.text + (designations if r.id == decision["cause_ref"] else ""),
+                    r.text,
                     FrozenCoordinationModel.model_validate(r.coordinator_binding_snapshot)
                     if r.coordinator_binding_snapshot
                     else None,
+                    designations if r.id == decision["cause_ref"] else "",
                 )
                 for r in rows
             ]
@@ -506,6 +510,14 @@ class PlanningJournal:
         added_requirement = (
             await self.targets.from_plan(tx, decision, result.plan) if result.plan else False
         )
+        if result.plan and result.plan.source_assignments:
+            await assign_sources(
+                tx.connection,
+                result.objective_id,
+                decision["input_revision"],
+                result.plan.source_assignments,
+            )
+            added_requirement = True
         await self.record_state(
             tx, decision, "proposed" if result.plan else "blocked", result.reason
         )

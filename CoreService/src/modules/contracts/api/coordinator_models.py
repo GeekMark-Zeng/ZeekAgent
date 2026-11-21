@@ -63,3 +63,4 @@ class PlanningInput:
     revision: int
     text: str
     permitted_model: FrozenCoordinationModel | None
+    designations: str = ""

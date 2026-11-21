@@ -65,8 +65,8 @@ from zeekagent.modules.storage.internal.persistence.cleanup_indexes import CLEAN
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import COORDINATION_TABLES
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-15"
-UPGRADE_SOURCES = frozenset({"current-11", "current-12", "current-13", "current-14"})
+SCHEMA_REVISION = "current-16"
+UPGRADE_SOURCES = frozenset({"current-11", "current-12", "current-13", "current-14", "current-15"})
 schema_version = Table(
     "zeek_schema_version",
     metadata,

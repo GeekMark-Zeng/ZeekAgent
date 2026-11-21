@@ -1,0 +1,55 @@
+"""Verbatim source passages and the workspace responsibilities attached to them."""
+
+from typing import Literal
+
+from pydantic import Field
+
+from zeekagent.domain.models import PositiveInt, StrictModel
+
+
+class HyperRequirementParticipant(StrictModel):
+    outcome: str
+    task_id: str | None
+    workspace_id: str | None
+    workspace_name: str | None
+
+
+class HyperRequirementEvidence(StrictModel):
+    task_id: str
+    run_id: str
+    generation: PositiveInt
+    snapshot_id: str
+    snapshot_digest: str
+    message_id: str
+    message_version: PositiveInt
+    message_digest: str
+    check: str
+    process_ids: list[str]
+
+
+class HyperRequirement(StrictModel):
+    id: str
+    source_input_id: str
+    input_revision: PositiveInt
+    start: int = Field(ge=0)
+    end: PositiveInt
+    text: str
+    owner_task_id: str | None
+    participants: list[HyperRequirementParticipant]
+    state: Literal[
+        "unassigned",
+        "awaiting_workspace",
+        "awaiting_evidence",
+        "joint_evidence_required",
+        "local_verified",
+        "evidence_stale",
+        "review_required",
+    ]
+    evidence: HyperRequirementEvidence | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
+
+class HyperRequirementPage(StrictModel):
+    items: list[HyperRequirement]
+    next_cursor: str | None

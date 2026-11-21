@@ -16,6 +16,7 @@ from zeekagent.domain.hyper_objectives import (
     HyperObjectivePage,
     HyperState,
 )
+from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.hyper_targets import (
     HyperTargetAnswer,
     HyperTargetLookup,
@@ -134,6 +135,17 @@ async def list_objectives(
     coordinator: Coordinator, limit: PageSize = 50, cursor: Cursor = None
 ) -> HyperObjectivePage:
     return await coordinator.objectives.list(limit, cursor)
+
+
+@router.get(
+    "/objectives/{objective_id}/requirements",
+    operation_id="listHyperRequirements",
+    summary="Read original user outcomes and their current acceptance owners",
+)
+async def list_requirements(
+    objective_id: str, coordinator: Coordinator, limit: PageSize = 50, cursor: Cursor = None
+) -> HyperRequirementPage:
+    return await coordinator.objectives.source_requirements(objective_id, limit, cursor)
 
 
 @router.get(

@@ -19,6 +19,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables im
 
 
 def remove_handoff_tables(connection):
+    connection.execute("DROP TABLE zeek_hyper_source_spans")
     for table in reversed(HANDOFF_TABLES):
         connection.execute(f'DROP TABLE "{table.name}"')
 
@@ -41,7 +42,10 @@ async def previous_database(tmp_path, revision="current-11"):
         await previous.close()
     data = settings.data_dir / "zeek.db"
     with closing(sqlite3.connect(data)) as conn:
-        remove_handoff_tables(conn)
+        if revision == "current-15":
+            conn.execute("DROP TABLE zeek_hyper_source_spans")
+        else:
+            remove_handoff_tables(conn)
         for (name,) in conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name GLOB 'zeek_hyper_*'"
         ).fetchall():
@@ -73,7 +77,7 @@ async def test_offline_upgrade_retains_original_bytes_epoch_and_memory_and_can_b
     command = ["--data-dir", str(settings.data_dir), "upgrade"]
     await asyncio.to_thread(main, command)
     report = json.loads(capsys.readouterr().out)
-    assert (report["source_revision"], report["target_revision"]) == ("current-11", "current-15")
+    assert (report["source_revision"], report["target_revision"]) == ("current-11", "current-16")
     assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == original
     with closing(sqlite3.connect(data)) as conn:
         assert (
@@ -100,7 +104,9 @@ async def test_offline_upgrade_retains_original_bytes_epoch_and_memory_and_can_b
         await current.close()
 
 
-@pytest.mark.parametrize("revision", ["current-11", "current-12", "current-13", "current-14"])
+@pytest.mark.parametrize(
+    "revision", ["current-11", "current-12", "current-13", "current-14", "current-15"]
+)
 async def test_restoring_a_previous_format_backup_upgrades_only_the_staged_copy(tmp_path, revision):
     settings, data, old_epoch = await previous_database(tmp_path, revision)
     maintenance = DatabaseMaintenance(settings)
@@ -109,7 +115,7 @@ async def test_restoring_a_previous_format_backup_upgrades_only_the_staged_copy(
     report = await asyncio.to_thread(maintenance.restore, backup)
     assert (report.report.source_revision, report.report.restored_revision) == (
         revision,
-        "current-15",
+        "current-16",
     )
     assert (backup / "zeek.db").read_bytes() == original
     assert report.report.event_epoch != json.loads(old_epoch)
@@ -133,6 +139,50 @@ async def test_offline_upgrade_rejects_a_logically_inconsistent_checkpoint_copy(
         await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
     assert data.read_bytes() == original
     assert DatabaseMaintenance(settings).status() is None
+
+
+async def test_version_15_upgrade_recovers_every_original_input_without_inventing_evidence(
+    tmp_path,
+):
+    from tests.api.test_hyperagent_objectives import ROOT, key, open_local
+    from tests.api.test_hyperagent_planning import accepted, planner, wait_plan
+    from zeekagent.modules.service.bootstrap import create_app
+
+    settings = AppSettings(data_dir=tmp_path)
+    async with planner(tmp_path) as (_, client, _, _, release):
+        release.set()
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        goal = await accepted(
+            client, epoch, "Implement the page.\nExercise the backend.", "earlier"
+        )
+        await wait_plan(client, goal, "proposed")
+        await client.post(
+            f"{ROOT}/objectives/{goal}/inputs",
+            headers=key("more"),
+            json={"database_epoch": epoch, "text": "Keep the receipt."},
+        )
+        await wait_plan(client, goal, "proposed")
+    data = tmp_path / "zeek.db"
+    with closing(sqlite3.connect(data)) as conn, conn:
+        conn.execute("DROP TABLE zeek_hyper_source_spans")
+        conn.execute("UPDATE zeek_schema_version SET version_num='current-15'")
+    original = data.read_bytes()
+    with pytest.raises(DatabaseFormatError):
+        await Connections(settings).open()
+    assert original == data.read_bytes()
+    report = await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
+    assert (report["source_revision"], report["target_revision"]) == ("current-15", "current-16")
+    assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == original
+    app = create_app(settings, start_executor=False)
+    async with app.router.lifespan_context(app), open_local(app) as client:
+        assert (await client.get(ROOT)).json()["database_epoch"] == epoch
+        rows = (await client.get(f"{ROOT}/objectives/{goal}/requirements")).json()["items"]
+        assert [(row["input_revision"], row["text"]) for row in rows] == [
+            (1, "Implement the page."),
+            (1, "Exercise the backend."),
+            (2, "Keep the receipt."),
+        ]
+        assert all(row["state"] == "unassigned" and not row.get("evidence") for row in rows)
 
 
 @pytest.mark.parametrize("operation", ["upgrade", "compact"])
@@ -165,7 +215,7 @@ async def test_offline_maintenance_preserves_prior_plans_without_registering_his
     report = await asyncio.to_thread(
         maintenance.upgrade if operation == "upgrade" else maintenance.compact
     )
-    assert (report["source_revision"], report["target_revision"]) == ("current-12", "current-15")
+    assert (report["source_revision"], report["target_revision"]) == ("current-12", "current-16")
     assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == old
     app = create_app(settings, start_executor=False)
     async with app.router.lifespan_context(app), open_local(app) as client:
@@ -269,7 +319,7 @@ async def test_version_13_assigned_work_waits_for_a_checked_plan_after_upgrade(t
         connection.execute("UPDATE zeek_schema_version SET version_num='current-13'")
     original = data.read_bytes()
     report = await asyncio.to_thread(DatabaseMaintenance(AppSettings(data_dir=tmp_path)).upgrade)
-    assert (report["source_revision"], report["target_revision"]) == ("current-13", "current-15")
+    assert (report["source_revision"], report["target_revision"]) == ("current-13", "current-16")
     assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == original
     async with planner(tmp_path, proposals) as (_, client, _, _, release):
         release.set()

@@ -40,6 +40,7 @@ async def dispatch_service(
     *,
     capacity=5,
     dependencies=(),
+    source_assignments=None,
     hold_execution=False,
     main_reply=None,
     memory=False,
@@ -66,6 +67,11 @@ async def dispatch_service(
                     "summary": "Assign local work",
                     "proposals": proposals,
                     "dependencies": list(dependencies),
+                    **(
+                        {"source_assignments": source_assignments}
+                        if source_assignments is not None
+                        else {}
+                    ),
                 }
             )
         elif "Classify the user's current goal" in content:

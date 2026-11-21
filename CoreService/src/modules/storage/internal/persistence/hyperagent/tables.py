@@ -428,9 +428,41 @@ INITIAL_COORDINATION_TABLES = (
     notifications,
 )
 PLAN_TABLES = (plan_outcomes, plan_edges)
+source_spans = Table(
+    "zeek_hyper_source_spans",
+    metadata,
+    Column("objective_id", String, nullable=False),
+    Column("source_input_id", String, primary_key=True),
+    Column("source_revision", Integer, nullable=False),
+    Column("start_offset", Integer, primary_key=True),
+    Column("end_offset", Integer, nullable=False),
+    Column("plan_revision", Integer),
+    Column("owner_index", Integer),
+    Column("participant_indices", JSON, nullable=False),
+    Column("joint_required", Boolean, nullable=False),
+    Column("evidence", JSON(none_as_null=True)),
+    ForeignKeyConstraint(["objective_id", "source_input_id"], [inputs.c.objective_id, inputs.c.id]),
+    ForeignKeyConstraint(
+        ["objective_id", "plan_revision", "owner_index"],
+        [
+            target_resolutions.c.objective_id,
+            target_resolutions.c.input_revision,
+            target_resolutions.c.proposal_index,
+        ],
+    ),
+    CheckConstraint("end_offset > start_offset AND start_offset >= 0 AND source_revision > 0"),
+    UniqueConstraint("objective_id", "source_revision", "start_offset"),
+)
+Index(
+    "ix_hyper_source_verifier",
+    source_spans.c.objective_id,
+    source_spans.c.plan_revision,
+    source_spans.c.owner_index,
+)
 COORDINATION_TABLES = (
     *INITIAL_COORDINATION_TABLES,
     target_resolutions,
     *PLAN_TABLES,
     *HANDOFF_TABLES,
+    source_spans,
 )

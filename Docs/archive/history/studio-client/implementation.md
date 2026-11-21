@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 按原要求查看验收结果
+
+目标状态新增按需加载的「交付清单」。用户可以查看工作计划遗漏的原话、各项验收的负责人和共同参与的工作区，从清单打开对应工单及正式答复。窄窗口的状态抽屉固定标题与关闭按钮，长清单在下方独立滚动。[当前行为](../../../implementation/core-service/hyperagent.md#对照原话查看验收) · [桌面与服务验收](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#原话清单与跨区结果)
+
 ## 2026-11-21 定向文件交接
 
 输入框支持按工作区和文件路径指定交付，草稿保留选择与请求键。接收方的工单列出文件版本及是否已读取，原用户可以从原消息撤回单项授权。对话页在用户打开文件选择时才读取工作区目录。[操作说明](../../../implementation/core-service/hyperagent.md#在工作区之间交接文件) · [桌面交互测试](../../../../StudioClient/tests/hyperagent-objectives.test.tsx)

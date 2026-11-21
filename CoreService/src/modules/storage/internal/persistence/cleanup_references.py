@@ -10,6 +10,7 @@ from sqlalchemy.sql import Select
 
 from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import publications
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import source_spans
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.lifecycle_records import strings
 from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
@@ -65,9 +66,9 @@ async def retained_values(connection: AsyncConnection, candidates: set[str]) -> 
     roots: set[str] = set()
     targets = identities(candidates)
     for table in metadata.sorted_tables:
-        # A publication keeps its historical IDs after withdrawal. Its live file rule
-        # pins the exact catalog rows while they are needed by an authorized handoff.
-        if table in {artifacts, file_snapshots, events, idempotency, publications}:
+        # Coordinator receipts reference their native owners. A live handoff has an
+        # explicit pin; historical source IDs must not retain retired private files.
+        if table in {artifacts, file_snapshots, events, idempotency, publications, source_spans}:
             continue
         for column in table.c:
             if isinstance(column.type, JSON):

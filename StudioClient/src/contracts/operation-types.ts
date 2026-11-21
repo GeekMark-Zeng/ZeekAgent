@@ -6,6 +6,7 @@ export interface Operations {
   listHyperObjectives: { path: {  }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperObjectivePage"] };
   createHyperObjective: { path: {  }; query: {  }; body: Schemas["HyperInputSubmit"]; response: Schemas["HyperInputReceipt"] };
   getHyperObjective: { path: { "objective_id": string }; query: {  }; body: never; response: Schemas["HyperObjectiveDetail"] };
+  listHyperRequirements: { path: { "objective_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperRequirementPage"] };
   listHyperObjectiveInputs: { path: { "objective_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperInputPage"] };
   submitHyperObjectiveInput: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperInputSubmit"]; response: Schemas["HyperInputReceipt"] };
   pauseHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };

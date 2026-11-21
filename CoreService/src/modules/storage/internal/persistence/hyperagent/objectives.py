@@ -19,6 +19,7 @@ from zeekagent.domain.hyper_objectives import (
     HyperObjectivePage,
     HyperObjectiveSummary,
 )
+from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordinator_models import ModelLookup
@@ -37,10 +38,14 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     latest_decision,
     planning_receipt,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import record_source
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
+    requirement_page,
+    unassigned_required,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     objectives,
-    requirements,
     transitions,
     work_items,
 )
@@ -60,16 +65,6 @@ def missing() -> ServiceError:
 
 
 async def objective_detail(connection: AsyncConnection, identity: str) -> HyperObjectiveDetail:
-    unassigned = (
-        select(func.count())
-        .select_from(requirements)
-        .where(
-            requirements.c.objective_id == identity,
-            requirements.c.required.is_(True),
-            requirements.c.owner_item_id.is_(None),
-        )
-        .scalar_subquery()
-    )
     count = (
         select(func.count())
         .select_from(work_items)
@@ -78,7 +73,7 @@ async def objective_detail(connection: AsyncConnection, identity: str) -> HyperO
     )
     detail = select(
         *OBJECTIVE_FIELDS,
-        unassigned.label("unassigned_required"),
+        unassigned_required(identity).label("unassigned_required"),
         count.label("work_item_count"),
         *PLANNING_FIELDS,
     ).select_from(latest_decision())
@@ -120,6 +115,13 @@ class ObjectiveJournal:
     async def get(self, identity: str) -> HyperObjectiveDetail:
         async with self.database.engine.connect() as connection:
             return await objective_detail(connection, identity)
+
+    async def source_requirements(
+        self, identity: str, limit: int, cursor: str | None
+    ) -> HyperRequirementPage:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            return await requirement_page(connection, identity, limit, cursor)
 
     async def list(self, limit: int, cursor: str | None) -> HyperObjectivePage:
         async with self.database.engine.connect() as connection:
@@ -331,20 +333,7 @@ class ObjectiveJournal:
                 )
             )
             await record_rules(connection, objective_id, input_id, body.file_handoffs, now)
-            if identity is None:
-                await connection.execute(
-                    insert(requirements).values(
-                        id=new_id("requirement"),
-                        objective_id=objective_id,
-                        source_input_id=input_id,
-                        input_revision=revision,
-                        required=True,
-                        participant_refs=[],
-                        evidence_refs=[],
-                        created_at=now,
-                        updated_at=now,
-                    )
-                )
+            await record_source(connection, objective_id, input_id, revision, body.text)
             transition_id = new_id("transition")
             await connection.execute(
                 insert(transitions).values(
