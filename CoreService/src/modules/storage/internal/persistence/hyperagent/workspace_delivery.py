@@ -24,12 +24,12 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 )
 
 
-async def publish_workspace_delivery(tx: Transaction, run: Run) -> None:
+async def publish_workspace_delivery(tx: Transaction, run: Run, *, announce_reply: bool) -> None:
     if not run.execution_limit or run.status != "succeeded":
         return
     await handoff_publication.publish_outputs(tx, run)
     await source_evidence.publish_evidence(tx, run)
-    await notice_batches.record_workspace_reply(tx, run)
+    await notice_batches.record_workspace_reply(tx, run, announce=announce_reply)
     await completion.publish_completion(tx, run.execution_limit.work_item_id)
 
 
@@ -91,5 +91,5 @@ async def settle_resumed_delivery(database: Database) -> bool:
             )
         )
         if data:
-            await publish_workspace_delivery(tx, Run.model_validate(data))
+            await publish_workspace_delivery(tx, Run.model_validate(data), announce_reply=True)
     return True

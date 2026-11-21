@@ -4,7 +4,7 @@ import asyncio
 import json
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from tests.api.test_hyperagent_dispatch import (
     allow_dispatch,
@@ -23,6 +23,7 @@ from tests.runtime.test_snapshot_continuation import answer
 from zeekagent.domain.resources import SessionCreate
 from zeekagent.modules.execution.api.resources import ResourceService
 from zeekagent.modules.storage.api.run_tables import runs
+from zeekagent.modules.storage.api.tables import events
 
 
 async def wait_activity(app, client, path, activity):
@@ -112,6 +113,8 @@ async def test_resume_publishes_work_already_verified_while_followup_was_paused(
         done = await wait_activity(app, client, path, "execution_finished")
         assert done["execution"]["delivery"]["verification_status"] == "completed"
         assert not (await client.get(f"{ROOT}/objectives/{goal}")).json().get("completion")
+        async with app.state.connections.business.engine.connect() as conn:
+            before_resume = await conn.scalar(select(func.max(events.c.sequence)))
         count = len(calls)
         resumed = await change(client, path, "resume", epoch, "resume-completed")
         assert resumed.status_code == 202, resumed.text
@@ -124,6 +127,16 @@ async def test_resume_publishes_work_already_verified_while_followup_was_paused(
                 await event.wait()
         assert objective["completion"]["outcome_count"] == 1 and len(calls) == count
         assert (await client.get(path)).json()["run_id"] == done["run_id"]
+        async with app.state.connections.business.engine.connect() as conn:
+            refreshed = await conn.scalars(
+                select(events.c.payload_json).where(
+                    events.c.sequence > before_resume,
+                    events.c.type == "hyper.task.changed",
+                    events.c.payload_json["task_id"].as_string() == item["id"],
+                    events.c.payload_json["workspace_id"].as_string() == item["workspace_id"],
+                )
+            )
+            assert [entry["run_status"] for entry in refreshed] == ["succeeded"]
 
 
 async def change(client, path, name, epoch, request_id, *, scope=None, version=None):

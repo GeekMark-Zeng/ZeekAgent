@@ -24,27 +24,30 @@ async def report_event(
     version: int,
     subject: str,
     source_id: str,
-) -> None:
-    goal = await tx.connection.scalar(
-        select(work_items.c.objective_id)
-        .select_from(
-            assignments.join(work_items, work_items.c.id == assignments.c.work_item_id).join(
-                objectives, objectives.c.id == work_items.c.objective_id
+) -> bool:
+    owner = (
+        await tx.connection.execute(
+            select(work_items.c.objective_id, work_items.c.workspace_id)
+            .select_from(
+                assignments.join(work_items, work_items.c.id == assignments.c.work_item_id).join(
+                    objectives, objectives.c.id == work_items.c.objective_id
+                )
+            )
+            .where(
+                assignments.c.run_id == event.run_id,
+                assignments.c.generation == event.generation,
+                assignments.c.work_item_id == work_item_id,
+                assignments.c.run_limit_ref == limit_id,
+                assignments.c.status == "active",
+                work_items.c.session_id == event.session_id,
+                work_items.c.management_state == "managed",
+                objectives.c.review_required.is_(False),
             )
         )
-        .where(
-            assignments.c.run_id == event.run_id,
-            assignments.c.generation == event.generation,
-            assignments.c.work_item_id == work_item_id,
-            assignments.c.run_limit_ref == limit_id,
-            assignments.c.status == "active",
-            work_items.c.session_id == event.session_id,
-            work_items.c.management_state == "managed",
-            objectives.c.review_required.is_(False),
-        )
-    )
-    if goal is None:
-        return
+    ).one_or_none()
+    if owner is None:
+        return False
+    goal = owner.objective_id
     recorded = await tx.connection.scalar(
         insert(inbox)
         .values(
@@ -62,17 +65,24 @@ async def report_event(
         .on_conflict_do_nothing()
         .returning(inbox.c.event_id)
     )
-    if recorded:
-        await workspace_event(tx, goal, work_item_id, event, source_id)
-        await tx.append_event(
-            EventDraft(
-                type="hyper.task.changed",
-                payload={
-                    "objective_id": goal,
-                    "task_id": work_item_id,
-                    "generation": event.generation,
-                    "run_status": status,
-                    "source_version": version,
-                },
-            )
+    if not recorded:
+        return False
+    await workspace_event(tx, goal, work_item_id, event, source_id)
+    await tx.append_event(
+        EventDraft(
+            type="hyper.task.changed",
+            payload={
+                "objective_id": goal,
+                "task_id": work_item_id,
+                "generation": event.generation,
+                "run_status": status,
+                "source_version": version,
+                **(
+                    {"workspace_id": owner.workspace_id}
+                    if event.type == "run.finished" and status == "succeeded"
+                    else {}
+                ),
+            },
         )
+    )
+    return True

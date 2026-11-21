@@ -85,6 +85,7 @@ async def test_finished_run_reports_its_published_answer_and_leaves_overall_acce
                 )
             )
         assert [c["run_status"] for c in changes] == ["running", "succeeded"]
+        assert changes[-1]["workspace_id"] == item["workspace_id"]
         for change in changes:
             assert_design_schema("HyperTaskEventPayload", change)
         assert all(

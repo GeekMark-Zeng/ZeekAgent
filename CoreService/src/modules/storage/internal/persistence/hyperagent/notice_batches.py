@@ -31,7 +31,7 @@ WINDOW = timedelta(seconds=1)
 MAX_WAIT = timedelta(seconds=3)
 
 
-async def record_workspace_reply(tx: Transaction, run: Run) -> None:
+async def record_workspace_reply(tx: Transaction, run: Run, *, announce: bool) -> None:
     limit = run.execution_limit
     if not limit or run.status != "succeeded":
         return
@@ -163,6 +163,8 @@ async def record_workspace_reply(tx: Transaction, run: Run) -> None:
     )
     tx.notification_schedule_changed = True
     await record_activity(tx, limit.work_item_id, now)
+    if not announce:
+        return
     await tx.append_event(
         EventDraft(
             type="hyper.task.changed",

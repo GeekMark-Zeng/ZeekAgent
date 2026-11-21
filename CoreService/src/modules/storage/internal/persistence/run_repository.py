@@ -151,7 +151,7 @@ async def run_event(
             report_event,
         )
 
-        await report_event(
+        announced = await report_event(
             transaction,
             event,
             work_item_id=run.execution_limit.work_item_id,
@@ -164,7 +164,9 @@ async def run_event(
         if event_type == "run.finished" and run.status == "succeeded":
             from zeekagent.modules.storage.internal.persistence.hyperagent import workspace_delivery
 
-            await workspace_delivery.publish_workspace_delivery(transaction, run)
+            await workspace_delivery.publish_workspace_delivery(
+                transaction, run, announce_reply=not announced
+            )
 
 
 def accepted(run: Run) -> MutationResult:
