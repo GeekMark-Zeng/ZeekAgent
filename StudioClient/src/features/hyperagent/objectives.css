@@ -625,6 +625,9 @@
 .hyper-joint-attempts li { display: grid; gap: 4px; padding-block: 9px; border-block-start: 1px solid var(--line); }
 .hyper-joint-attempts li > code, .hyper-joint-attempts li > small { color: var(--muted); overflow-wrap: anywhere; }
 .hyper-exchanges { display: flex; flex-wrap: wrap; gap: 10px; }
+.hyper-version-sources { color: var(--muted); font-size: var(--font-size-sm, 12px); }
+.hyper-version-sources summary { cursor: pointer; }
+.hyper-version-sources code { display: block; padding: 3px 0 0 13px; overflow-wrap: anywhere; }
 .hyper-joint-history button { justify-self: start; }
 .hyper-delivery-receipt { border-inline-start: 2px solid var(--line); margin-block-start: 14px; padding-inline-start: 12px; }
 .hyper-delivery-receipt[data-current="true"] { border-color: var(--green); }

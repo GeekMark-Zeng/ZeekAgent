@@ -15,6 +15,7 @@ const labels: Record<string, string> = {
   dispatched: "Dispatched to workspace",
   dispatch_blocked: "Workspace dispatch blocked",
   waiting_dependency: "Waiting for upstream delivery",
+  awaiting_revalidation: "Waiting to verify updated inputs",
   awaiting_plan: "Awaiting a current plan",
   registered: "Work item registered",
   paused: "Paused",

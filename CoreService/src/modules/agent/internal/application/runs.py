@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from time import monotonic_ns
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import JsonValue
 from sqlalchemy import insert, select, update
@@ -47,6 +47,9 @@ from zeekagent.modules.storage.api.run_repository import (
 )
 from zeekagent.modules.storage.api.transactions import Database, MutationResult, Transaction
 
+if TYPE_CHECKING:
+    from zeekagent.modules.storage.api.hyperagent import SourceRevalidation
+
 GRAPH_VERSION = "zeek-agent-v2"
 RunPreparer = Callable[[Session, TurnCreate], Awaitable[RunConfiguration]]
 
@@ -61,6 +64,7 @@ class RunAdmission:
     existing_turn: Turn | None = None
     retry_of_run_id: str | None = None
     guard: Callable[[Transaction], Awaitable[None]] | None = None
+    source_revalidation: "SourceRevalidation | None" = None
 
 
 class RunService:
@@ -296,6 +300,40 @@ class RunService:
                 409,
                 retryable=True,
             )
+        model_ref = (
+            request.model_ref if "model_ref" in request.model_fields_set else session["model_ref"]
+        )
+        configuration = prepared or RunConfiguration(
+            model_ref=model_ref,
+            execution_mode=session["execution_mode"],
+            workspace_id=session["workspace_id"],
+            context_epoch=session["context_epoch"],
+            limits=self.settings.limits.model_dump(mode="json"),
+        )
+        recheck = admission.source_revalidation if admission else None
+        if recheck is not None:
+            from zeekagent.modules.storage.api.hyperagent import begin_revalidation
+
+            if (
+                session_id != recheck.session
+                or request.development_id != recheck.development
+                or not admission
+                or admission.retry_of_run_id != recheck.previous_run
+                or admission.existing_turn is not None
+            ):
+                raise ValueError(
+                    "Source revalidation requires a fresh turn in the original execution scope."
+                )
+            epoch = await begin_revalidation(transaction, recheck)
+            configuration = configuration.model_copy(update={"context_epoch": epoch})
+            if recheck.queued_retry:
+                # The ticket was rechecked under this writer. No worker or effect owns this
+                # retry. Retire its old turn without interpreting supersession as a user stop.
+                previous = await run_row(transaction.connection, recheck.previous_run)
+                reason = "The queued retry was replaced after its upstream input changed."
+                await self._transition(transaction, previous, "cancelling", reason)
+                previous = await run_row(transaction.connection, recheck.previous_run)
+                await self._transition(transaction, previous, "cancelled", reason)
         if request.busy_action == "reject":
             queued = await transaction.connection.scalar(
                 select(tables.runs.c.id)
@@ -312,16 +350,6 @@ class RunService:
                         "queued_run_id": queued,
                     },
                 )
-        model_ref = (
-            request.model_ref if "model_ref" in request.model_fields_set else session["model_ref"]
-        )
-        configuration = prepared or RunConfiguration(
-            model_ref=model_ref,
-            execution_mode=session["execution_mode"],
-            workspace_id=session["workspace_id"],
-            context_epoch=session["context_epoch"],
-            limits=self.settings.limits.model_dump(mode="json"),
-        )
         run_id = new_id("run")
         if configuration.task_scope_required:
             from zeekagent.modules.storage.api.development_repository import admit_development
@@ -362,6 +390,8 @@ class RunService:
             )
             if inherited is not None:
                 execution_limit = inherited.model_copy(update={"id": new_id("run_limit")})
+                if recheck is not None:
+                    execution_limit.allowed_model_routes = dict(recheck.routes)
         if execution_limit is not None:
             configuration = configuration.model_copy(update={"execution_limit": execution_limit})
         elif configuration.execution_limit is not None:
@@ -387,7 +417,12 @@ class RunService:
                 source_ids=[admission.retry_of_run_id] if admission.retry_of_run_id else [],
             )
         else:
-            turn = await self.history.record_turn(transaction, session_id, request.input)
+            turn = await self.history.record_turn(
+                transaction,
+                session_id,
+                request.input,
+                source_ids=[recheck.source] if recheck else None,
+            )
         now = utc_now()
         config_id = new_id("config")
         run = Run(
@@ -453,7 +488,22 @@ class RunService:
         if run.retry_of_run_id and run.execution_limit is not None:
             from zeekagent.modules.storage.api.hyperagent import replace_assignment
 
-            await replace_assignment(transaction, run.retry_of_run_id, run)
+            await replace_assignment(
+                transaction, run.retry_of_run_id, run, fresh_inputs=recheck is not None
+            )
+        if recheck is not None:
+            from zeekagent.modules.storage.api.hyperagent import record_revalidation_instruction
+
+            receipt = await record_revalidation_instruction(transaction, recheck)
+            await self.history.record_message(
+                transaction,
+                session_id,
+                "coordinator",
+                [ContentBlock(type="text", text=recheck.instruction)],
+                agent_name="HyperAgent",
+                turn_id=turn.id,
+                source_ids=[recheck.source, receipt],
+            )
         await run_event(transaction, run, "run.created", {"status": "queued", "version": 1})
         return accepted(run)
 

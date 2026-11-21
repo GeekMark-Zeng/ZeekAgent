@@ -84,4 +84,16 @@ publication_sources = Table(
     Column("publication_version", Integer, primary_key=True),
     Column("handoff_id", String, ForeignKey("zeek_hyper_handoffs.id"), primary_key=True),
 )
+source_dependents = Index(
+    "ix_hyper_publication_source",
+    publication_sources.c.handoff_id,
+    publication_sources.c.publication_id,
+    publication_sources.c.publication_version,
+)
+grant_readers = Index(
+    "ix_hyper_grant_readers",
+    consumptions.c.handoff_id,
+    consumptions.c.turn_id,
+    consumptions.c.session_id,
+)
 HANDOFF_TABLES = (file_rules, publications, granted_outputs, consumptions, publication_sources)

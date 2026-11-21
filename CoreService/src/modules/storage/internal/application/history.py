@@ -52,7 +52,12 @@ class HistoryService:
         return blocks
 
     async def record_turn(
-        self, transaction: Transaction, session_id: str, input: UserInput
+        self,
+        transaction: Transaction,
+        session_id: str,
+        input: UserInput,
+        *,
+        source_ids: list[str] | None = None,
     ) -> Turn:
         session = await require_session(transaction.connection, session_id)
         if session["archived_at"] is not None:
@@ -88,7 +93,9 @@ class HistoryService:
             )
         )
         blocks = self.input_blocks(input)
-        await self.record_message(transaction, session_id, "user", blocks, turn_id=turn.id)
+        await self.record_message(
+            transaction, session_id, "user", blocks, turn_id=turn.id, source_ids=source_ids
+        )
         return turn
 
     async def record_message(

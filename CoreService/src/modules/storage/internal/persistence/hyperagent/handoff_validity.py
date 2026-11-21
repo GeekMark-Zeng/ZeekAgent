@@ -1,10 +1,13 @@
 """Compare a directed grant and the exact upstream versions consumed to produce it."""
 
 from sqlalchemy import and_, literal, select
+from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, FromClause
 
+from zeekagent.domain.hyper_joint import HyperSourceVersion
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import (
+    consumptions,
     file_rules,
     granted_outputs,
     publication_sources,
@@ -128,6 +131,51 @@ invalid_input = (
     .exists()
 )
 valid_grants = select(local_grants).where(~invalid_input).subquery("current_file_grant")
+
+
+def stale_execution_input() -> ColumnElement[bool]:
+    """Native retries reuse their turn and its actual reads. Revalidation starts a fresh turn."""
+    return (
+        select(consumptions.c.id)
+        .where(
+            consumptions.c.turn_id == runs.c.turn_id,
+            consumptions.c.session_id == runs.c.session_id,
+            ~select(valid_grants.c.id)
+            .where(valid_grants.c.id == consumptions.c.handoff_id)
+            .exists(),
+        )
+        .correlate(runs)
+        .exists()
+    )
+
+
+async def published_sources(
+    connection: AsyncConnection,
+    publication: str,
+    version: int,
+) -> list[HyperSourceVersion]:
+    """Resolve only versions actually consumed by this publication, in its caller's snapshot."""
+    rows = await connection.execute(
+        select(
+            handoffs.c.id.label("handoff_id"),
+            handoffs.c.producer_item_id.label("producer_task_id"),
+            granted_outputs.c.publication_id,
+            granted_outputs.c.publication_version,
+            handoffs.c.artifact_digest.label("digest"),
+            file_rules.c.path,
+        )
+        .select_from(
+            publication_sources.join(handoffs, handoffs.c.id == publication_sources.c.handoff_id)
+            .join(granted_outputs, granted_outputs.c.handoff_id == handoffs.c.id)
+            .join(file_rules, file_rules.c.id == granted_outputs.c.rule_id)
+        )
+        .where(
+            publication_sources.c.publication_id == publication,
+            publication_sources.c.publication_version == version,
+        )
+        .order_by(handoffs.c.id)
+    )
+    return [HyperSourceVersion.model_validate(row) for row in rows.mappings()]
 
 
 def unmet_prerequisite(

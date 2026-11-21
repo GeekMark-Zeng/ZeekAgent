@@ -21,7 +21,10 @@ from zeekagent.modules.storage.internal.application.artifacts import ArtifactSer
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import consumptions
-from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import valid_grants
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
+    published_sources,
+    valid_grants,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     handoffs,
@@ -124,7 +127,9 @@ class HandoffReader:
         )
         return row
 
-    async def adopted(self, identifier: str) -> dict[str, JsonValue]:
+    async def adopted(
+        self, identifier: str, *, include_upstream: bool = True
+    ) -> dict[str, JsonValue]:
         """Return the service-owned identity of a current file already read by this Run."""
         async with self.artifacts.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
@@ -139,6 +144,11 @@ class HandoffReader:
             )
             if not receipt:
                 raise unavailable()
+            upstream = (
+                await published_sources(connection, grant.publication_id, grant.publication_version)
+                if include_upstream
+                else []
+            )
             return {
                 "receipt_id": receipt,
                 "handoff_id": identifier,
@@ -147,6 +157,11 @@ class HandoffReader:
                 "publication_version": grant.publication_version,
                 "digest": grant.digest,
                 "path": grant.path,
+                **(
+                    {"upstream": [source.model_dump(mode="json") for source in upstream]}
+                    if upstream
+                    else {}
+                ),
             }
 
     async def read(self, request: ReadHandoffInput) -> dict[str, Any]:

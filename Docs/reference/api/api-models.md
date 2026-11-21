@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.117; 428 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.118; 429 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -210,13 +210,14 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| receipt_id | yes | `string` |  |
 | handoff_id | yes | `string` |  |
 | producer_task_id | yes | `string` |  |
 | publication_id | yes | `string` |  |
 | publication_version | yes | `number` | minimum: 1 |
 | digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
 | path | yes | `string` |  |
+| receipt_id | yes | `string` |  |
+| upstream | no | `Array<Schemas["HyperSourceVersion"]>` |  |
 
 ## HyperServiceExchange
 
@@ -307,6 +308,19 @@ Additional properties: false. Conditional definitions: none.
 | outcome_count | yes | `number` | minimum: 1 |
 | published_at | yes | `string` | format: "date-time" |
 | joint_reports | no | `Array<Schemas["HyperFinalReport"]>` |  |
+
+## HyperSourceVersion
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| handoff_id | yes | `string` |  |
+| producer_task_id | yes | `string` |  |
+| publication_id | yes | `string` |  |
+| publication_version | yes | `number` | minimum: 1 |
+| digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| path | yes | `string` |  |
 
 ## HyperRequirement
 
@@ -669,7 +683,7 @@ Additional properties: false. Conditional definitions: none.
 | workspace_name | yes | `string` |  |
 | outcome | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
-| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable"` |  |
+| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable"` |  |
 | ready_since | yes | `(string \| null)` |  |
 | dependency_count | yes | `number` | minimum: 0 |
 | version | yes | `number` | minimum: 1 |
@@ -681,7 +695,7 @@ Additional properties: false. Conditional definitions: none.
 | closure | yes | `string` |  |
 | run_id | no | `(string \| null)` |  |
 | dispatch_reason | no | `(string \| null)` |  |
-| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
+| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 | execution | no | `(Schemas["HyperTaskExecution"] \| null)` | default: null |
 
 ## HyperTaskPage
@@ -705,11 +719,11 @@ Additional properties: false. Conditional definitions: none.
 | workspace_name | yes | `string` |  |
 | outcome | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
-| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable"` |  |
+| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable"` |  |
 | ready_since | yes | `(string \| null)` |  |
 | dependency_count | yes | `number` | minimum: 0 |
 | version | yes | `number` | minimum: 1 |
-| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
+| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 
 ## HyperWorkspaceSummary
 

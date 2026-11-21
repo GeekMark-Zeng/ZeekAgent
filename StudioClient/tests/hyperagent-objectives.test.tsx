@@ -83,7 +83,8 @@ it("shows both joint attempts and the HTTP result for each tested page version",
     if (op === "listHyperJointAttempts") return reply({ items: ["passed", "failed", "passed"].map((status, index) => ({
       process_id: "p" + index, report_artifact_id: "report" + index,
       snapshot_digest: "sha256:" + (index ? "b" : "a").repeat(64),
-      source: { path: "ledger.py", publication_version: 1 },
+      source: { path: "ledger.py", publication_version: 1,
+        upstream: index === 0 ? [{ path: "edition.txt", publication_version: 2, handoff_id: "edition-two" }] : [] },
       check: { status, requirement: outcome, value_confirmed: status === "passed", resource_confirmed: index === 0,
         write: { method: "POST", status: 201 }, read: { method: "GET", status: index === 1 ? 404 : 200 } },
     })) });
@@ -99,6 +100,12 @@ it("shows both joint attempts and the HTTP result for each tested page version",
   fireEvent.click(await screen.findByRole("button", { name: "Joint verification history" }));
   expect(await screen.findByText("GET 404")).toBeTruthy();
   expect(screen.getAllByText("GET 200")).toHaveLength(2);
+  const versions = screen.getByText(/Upstream versions used/).closest("details")!;
+  expect(versions.open).toBe(false);
+  fireEvent.click(versions.querySelector("summary")!);
+  expect(versions.open).toBe(true);
+  expect(versions.textContent).toContain("edition.txt");
+  expect(versions.textContent).toContain("v2");
   const earlier = screen.getByText("Earlier verification").closest("li");
   expect(earlier?.textContent).toContain("The read could not be matched to the saved record.");
   expect(screen.getAllByRole("button", { name: "Download verification report" })).toHaveLength(3);

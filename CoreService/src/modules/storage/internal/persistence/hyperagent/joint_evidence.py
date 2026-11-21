@@ -82,7 +82,7 @@ async def accepted_joint(
     text: str,
     process_ids: Sequence[str],
 ) -> HyperJointAttempt | None:
-    if not process_ids or len(participants) != 2:
+    if not process_ids or len(participants) < 2:
         return None
     t = target_resolutions.c
     other = select(t.work_item_id).where(
@@ -139,6 +139,23 @@ async def accepted_joint(
         or not result.check.resource_confirmed
     ):
         return None
+    if len(participants) > 2:
+        members = set(
+            await connection.scalars(
+                select(t.work_item_id).where(
+                    t.objective_id == objective,
+                    t.input_revision == revision,
+                    t.proposal_index.in_(participants),
+                )
+            )
+        )
+        used = {
+            owner,
+            result.source.producer_task_id,
+            *(source.producer_task_id for source in result.source.upstream),
+        }
+        if len(members) != len(participants) or not members <= used:
+            return None
     return result
 
 

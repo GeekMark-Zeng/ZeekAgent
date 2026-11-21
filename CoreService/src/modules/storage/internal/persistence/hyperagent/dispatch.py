@@ -21,7 +21,14 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes im
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     unmet_prerequisite,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation import (
+    SourceRevalidation,
+    candidate,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_changes import (
+    reconcile_source_page,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     inputs,
@@ -207,6 +214,13 @@ class DispatchReservation:
 class DispatchJournal:
     def __init__(self, database: Database) -> None:
         self.database = database
+
+    async def reconcile_source_page(self, *, page_size: int = 32) -> bool:
+        return await reconcile_source_page(self.database, page_size)
+
+    async def next_revalidation(self, shared_limit: int) -> SourceRevalidation | None:
+        async with self.database.engine.connect() as connection:
+            return await candidate(connection, shared_limit=shared_limit)
 
     async def scheduling_enabled(self) -> bool:
         if not self.database.may_have_managed_work:

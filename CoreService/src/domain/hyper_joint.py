@@ -8,14 +8,18 @@ from zeekagent.domain.file_snapshots import Digest
 from zeekagent.domain.models import PositiveInt, StrictModel
 
 
-class HyperServiceVersion(StrictModel):
-    receipt_id: str
+class HyperSourceVersion(StrictModel):
     handoff_id: str
     producer_task_id: str
     publication_id: str
     publication_version: PositiveInt
     digest: Digest
     path: str
+
+
+class HyperServiceVersion(HyperSourceVersion):
+    receipt_id: str
+    upstream: list[HyperSourceVersion] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
 class HyperServiceExchange(StrictModel):

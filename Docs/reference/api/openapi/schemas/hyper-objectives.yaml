@@ -993,9 +993,6 @@ HyperRequirementEvidence:
   title: HyperRequirementEvidence
 HyperServiceVersion:
   properties:
-    receipt_id:
-      type: string
-      title: Receipt Id
     handoff_id:
       type: string
       title: Handoff Id
@@ -1016,16 +1013,24 @@ HyperServiceVersion:
     path:
       type: string
       title: Path
+    receipt_id:
+      type: string
+      title: Receipt Id
+    upstream:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperSourceVersion'
+      type: array
+      title: Upstream
   additionalProperties: false
   type: object
   required:
-  - receipt_id
   - handoff_id
   - producer_task_id
   - publication_id
   - publication_version
   - digest
   - path
+  - receipt_id
   title: HyperServiceVersion
 HyperServiceExchange:
   properties:
@@ -1261,3 +1266,35 @@ HyperFinalNotice:
   - outcome_count
   - published_at
   title: HyperFinalNotice
+HyperSourceVersion:
+  properties:
+    handoff_id:
+      type: string
+      title: Handoff Id
+    producer_task_id:
+      type: string
+      title: Producer Task Id
+    publication_id:
+      type: string
+      title: Publication Id
+    publication_version:
+      type: integer
+      minimum: 1.0
+      title: Publication Version
+    digest:
+      type: string
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Digest
+    path:
+      type: string
+      title: Path
+  additionalProperties: false
+  type: object
+  required:
+  - handoff_id
+  - producer_task_id
+  - publication_id
+  - publication_version
+  - digest
+  - path
+  title: HyperSourceVersion

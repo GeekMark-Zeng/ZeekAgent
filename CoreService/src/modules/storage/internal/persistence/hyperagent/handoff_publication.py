@@ -19,6 +19,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables im
     publication_sources,
     publications,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_changes import (
+    record_replacement,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     dependencies,
@@ -120,11 +123,14 @@ async def attach_publications(connection: AsyncConnection, objective: str, revis
         if await connection.scalar(select(handoffs.c.id).where(handoffs.c.id == identifier)):
             continue  # Replaying old events must never reactivate a revoked grant.
         if row.result_ref:
-            await connection.execute(
+            replaced = await connection.scalar(
                 update(handoffs)
                 .where(handoffs.c.id == row.result_ref, handoffs.c.status == "active")
                 .values(status="superseded", version=handoffs.c.version + 1, updated_at=now)
+                .returning(handoffs.c.id)
             )
+            if replaced:
+                await record_replacement(connection, objective, revision, replaced, identifier, now)
         await connection.execute(
             insert(handoffs).values(
                 id=identifier,

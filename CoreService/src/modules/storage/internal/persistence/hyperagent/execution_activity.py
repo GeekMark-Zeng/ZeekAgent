@@ -131,6 +131,14 @@ def activity(dispatch_state: ColumnElement[str]) -> ColumnElement[str]:
             "session_unavailable",
         ),
         (objectives.c.review_required.is_(True), "review_required"),
+        (
+            and_(
+                ~stop,
+                work_items.c.dispatch_state == "awaiting_revalidation",
+                (status == "queued") | status.in_(TERMINAL_STATUSES),
+            ),
+            "awaiting_revalidation",
+        ),
         (and_(assignments.c.id.is_not(None), runs.c.id.is_(None)), "review_required"),
         (status == "recovery_required", "review_required"),
         (and_(stop, or_(status.not_in(TERMINAL_STATUSES), unsettled_work, leased)), "stopping"),

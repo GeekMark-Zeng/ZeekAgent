@@ -265,6 +265,19 @@ transitions = Table(
     UniqueConstraint("scope_kind", "scope_id", "cause_ref", "action", "input_revision"),
 )
 Index("ix_hyper_transition_ready", transitions.c.status, transitions.c.created_at, transitions.c.id)
+source_work = Index(
+    "ix_hyper_transition_action",
+    transitions.c.action,
+    transitions.c.status,
+    transitions.c.created_at,
+    transitions.c.id,
+)
+source_progress = Index(
+    "ix_hyper_transition_cause",
+    transitions.c.action,
+    transitions.c.cause_ref,
+    transitions.c.scope_id,
+)
 Index(
     "ix_hyper_transition_control",
     transitions.c.objective_id,

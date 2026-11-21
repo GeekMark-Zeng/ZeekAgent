@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 三个工作区的交付版本
+
+工单列表区分等待新版输入复验和等待恢复核对。联合验收记录可展开查看实际采用的上游文件和版本，悬停文件可读完整摘要。用户可以从原消息区分当前交付和此前已发布的交付，并打开各自的报告。[当前操作说明](../../../implementation/core-service/hyperagent.md#指定文件和接收者) · [端到端复验](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#三个工作区换版与中途重启)
+
 ## 2026-11-21 联合验收记录和原消息交付通知
 
 联调现在同时核对保存值和记录身份。接口声明的资源地址限于该场景的本地挂载。读取另一条同名记录时，工单会提示读取结果与保存记录无法对应。升级前缺少资源身份的回执保留为「早期验收记录」。[原生回归](../../../../CoreService/tests/integrations/test_snapshot_application.py)

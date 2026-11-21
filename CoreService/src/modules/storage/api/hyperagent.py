@@ -18,6 +18,18 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.objectives import
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     PlanningJournal as PlanningJournal,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation import (
+    SourceRevalidation as SourceRevalidation,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation import (
+    begin_revalidation as begin_revalidation,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation import (
+    hold_revalidation as hold_revalidation,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation import (
+    record_revalidation_instruction as record_revalidation_instruction,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import (
     managed_claim_gate as managed_claim_gate,
 )

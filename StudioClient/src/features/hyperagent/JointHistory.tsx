@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { Localized, useTranslation } from "../../i18n";
-import { number, record, text } from "../../state/records";
+import { number, record, records, text } from "../../state/records";
 import { Glyph } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { ReportDownload } from "./DeliveryReceipt";
@@ -20,6 +20,7 @@ function Attempts({ goal, task }: { goal: string; task: string }) {
           const check = record(row.check),
             source = record(row.source);
           const snapshot = text(row.snapshot_digest).replace(/^sha256:/, "");
+          const upstream = records(source.upstream);
           const passed = check.status === "passed";
           const historical = passed && check.resource_confirmed === false;
           return (
@@ -31,6 +32,16 @@ function Attempts({ goal, task }: { goal: string; task: string }) {
               <code data-no-i18n title={text(source.digest)}>
                 {text(source.path)} · v{number(source.publication_version)}
               </code>
+              {upstream.length > 0 && (
+                <details className="hyper-version-sources">
+                  <summary>{t("Upstream versions used")} ({upstream.length})</summary>
+                  {upstream.map((file) => (
+                    <code data-no-i18n key={text(file.handoff_id)} title={text(file.digest)}>
+                      {text(file.path)} · v{number(file.publication_version)}
+                    </code>
+                  ))}
+                </details>
+              )}
               <small title={text(row.snapshot_digest)}>
                 {t("Page snapshot")} ·{" "}
                 <code data-no-i18n>{snapshot.slice(0, 12)}</code>

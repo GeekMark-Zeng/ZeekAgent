@@ -77,6 +77,10 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
         select(transitions.c.id)
         .where(
             transitions.c.objective_id == goal,
+            or_(
+                transitions.c.action.not_in(("recheck_handoff", "revalidate_delivery")),
+                transitions.c.input_revision == revision,
+            ),
             transitions.c.status.in_(("pending", "held", "leased")),
         )
         .exists()
@@ -112,12 +116,13 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
             return None
     refs = []
     verified = set()
+    joint_suppliers = set()
     reports = {}
     for row in rows:
         proof = row.evidence
         verified.add(proof["task_id"])
         if joint := proof.get("joint"):
-            verified.add(joint["source"]["producer_task_id"])
+            joint_suppliers.add(joint["source"]["producer_task_id"])
             reports[joint["report_artifact_id"]] = {
                 "task_id": proof["task_id"],
                 "process_id": joint["process_id"],
@@ -139,7 +144,7 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
         select(t.work_item_id).where(t.objective_id == goal, t.input_revision == revision)
     )
     required = set(planned)
-    if not required or not verified <= required:
+    if not required or not (verified | joint_suppliers) <= required:
         return None
     supporting = []
     if extra := required - verified:
@@ -204,6 +209,10 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
                 current_copy
             ) != report.verification_snapshot_id or await connection.scalar(select(revoked)):
                 return None
+            if task.id in joint_suppliers:
+                # The versioned joint receipt already identifies the published file in the
+                # notice. Verify its owner's current work above and retain the notice identity.
+                continue
             supporting.append(
                 {
                     "task_id": task.id,

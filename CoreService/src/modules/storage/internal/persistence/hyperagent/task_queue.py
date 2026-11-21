@@ -163,11 +163,16 @@ def task_rows(*, details: bool = False, check_files: bool = False) -> Select[tup
         failure = (
             select(transitions.c.reason)
             .where(
-                transitions.c.action == "dispatch",
                 transitions.c.scope_id == work_items.c.id,
                 transitions.c.input_revision == work_items.c.input_revision,
-                transitions.c.status == "blocked",
+                ((transitions.c.action == "dispatch") & (transitions.c.status == "blocked"))
+                | (
+                    (transitions.c.action == "revalidate_delivery")
+                    & (transitions.c.status == "held")
+                ),
             )
+            .order_by(transitions.c.updated_at.desc(), transitions.c.id.desc())
+            .limit(1)
             .scalar_subquery()
         )
         statement = statement.add_columns(

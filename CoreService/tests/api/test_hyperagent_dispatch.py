@@ -47,6 +47,7 @@ async def dispatch_service(
     memory_reply=None,
     browser_host_secret=None,
     port=8765,
+    planning_reply=None,
 ):
     config = document()
     if memory:
@@ -64,8 +65,10 @@ async def dispatch_service(
         content = json.dumps(body.get("messages", []))
         seen.append(content)
         if "Propose the outcomes" in content:
+            plan = planning_reply(content) if planning_reply else None
             data = json_stream(
-                {
+                plan
+                or {
                     "summary": "Assign local work",
                     "proposals": proposals,
                     "dependencies": list(dependencies),

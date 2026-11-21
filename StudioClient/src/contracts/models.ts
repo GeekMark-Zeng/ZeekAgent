@@ -23,6 +23,7 @@ export interface Schemas {
   HyperJointAttemptPage: import("./models/HyperJointAttemptPage").HyperJointAttemptPage;
   HyperFinalReport: import("./models/HyperFinalReport").HyperFinalReport;
   HyperFinalNotice: import("./models/HyperFinalNotice").HyperFinalNotice;
+  HyperSourceVersion: import("./models/HyperSourceVersion").HyperSourceVersion;
   HyperRequirement: import("./models/HyperRequirement").HyperRequirement;
   HyperRequirementPage: import("./models/HyperRequirementPage").HyperRequirementPage;
   HyperRequirementEvidence: import("./models/HyperRequirementEvidence").HyperRequirementEvidence;

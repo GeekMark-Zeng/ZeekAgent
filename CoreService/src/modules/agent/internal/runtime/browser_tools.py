@@ -145,12 +145,13 @@ class BrowserValidation(ValidationTools):
         reader = HandoffReader(
             self.service.artifacts, self.tools.run, self.tools.observer.invocation_id
         )
-        live = await reader.adopted(mount.handoff_id)
-        if self.service_source is not None and self.service_source != live:
+        live = await reader.adopted(mount.handoff_id, include_upstream=self.service_source is None)
+        if self.service_source is None:
+            self.service_source = live
+        elif any(self.service_source.get(key) != value for key, value in live.items()):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "The adopted service version changed.", 409
             )
-        self.service_source = live
 
     def check_snapshot(self, manifest: FileManifest, arguments: dict[str, Any]) -> None:
         scenario = BrowserScenario.model_validate_json(arguments["argv"][-1])

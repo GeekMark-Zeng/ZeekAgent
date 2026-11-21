@@ -1,6 +1,6 @@
 """Transfer a current work item to its next native execution without changing its mandate."""
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import insert, select, true, update
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
@@ -8,6 +8,7 @@ from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
+    stale_execution_input,
     unmet_prerequisite,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -22,7 +23,9 @@ from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 
 
-async def replace_assignment(tx: Transaction, previous: str, run: Run) -> None:
+async def replace_assignment(
+    tx: Transaction, previous: str, run: Run, *, fresh_inputs: bool = False
+) -> None:
     limit = run.execution_limit
     if not limit or limit.allowed_model_routes is None:
         return
@@ -68,6 +71,7 @@ async def replace_assignment(tx: Transaction, previous: str, run: Run) -> None:
                 mandates.c.status == "active",
                 mandates.c.version == limit.mandate_revision,
                 ~unmet_prerequisite(plan_outcomes, plan_edges, work_items),
+                true() if fresh_inputs else ~stale_execution_input(),
             )
         )
     ).one_or_none()
@@ -110,6 +114,7 @@ async def replace_assignment(tx: Transaction, previous: str, run: Run) -> None:
         update(work_items)
         .where(w.id == limit.work_item_id)
         .values(
+            dispatch_state="dispatched",
             updated_at=now,
             version=w.version + 1,
         )

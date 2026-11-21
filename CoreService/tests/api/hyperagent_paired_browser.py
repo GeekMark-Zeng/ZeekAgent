@@ -4,7 +4,7 @@ import asyncio
 import json
 import os
 import socket
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 
 import pytest
@@ -13,11 +13,17 @@ import uvicorn
 REPOSITORY = Path(__file__).resolve().parents[3]
 
 
-@pytest.fixture
-def browser_listener():
+@contextmanager
+def loopback_listener():
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         listener.listen()
+        yield listener
+
+
+@pytest.fixture
+def browser_listener():
+    with loopback_listener() as listener:
         yield listener
 
 
