@@ -3,6 +3,7 @@
 import asyncio
 import json
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -26,6 +27,84 @@ from zeekagent.modules.agent.internal.runtime.intent import IntentStage
 from zeekagent.modules.storage.api.contexts import ContextService
 from zeekagent.modules.storage.api.execution_tables import attempts
 from zeekagent.modules.storage.api.task_constraints import read_scope, scope_id
+
+
+async def test_native_workspace_snapshot_can_finish_while_the_primary_model_is_opening(
+    execution, tmp_path, monkeypatch
+):
+    from zeekagent.modules.agent.internal.runtime import driver as driver_module
+
+    runs, driver, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    snapshot_ready = asyncio.Event()
+    actual_open = driver_module.open_run_models
+    capture = FileToolMiddleware.capture_boundary
+
+    @asynccontextmanager
+    async def open_after_snapshot(*args, **kwargs):
+        async with actual_open(*args, **kwargs) as models:
+            await asyncio.wait_for(snapshot_ready.wait(), 2)
+            yield models
+
+    async def capture_snapshot(tools, **kwargs):
+        observed = await capture(tools, **kwargs)
+        if kwargs.get("fresh"):
+            snapshot_ready.set()
+        return observed
+
+    async def reply(body):
+        if is_scope_request(body):
+            return json_stream(scope_decision("keep"))
+        if "Classify the user's current goal" in json.dumps(body):
+            return json_stream(decision("question"))
+        return chat_stream()
+
+    monkeypatch.setattr(driver_module, "open_run_models", open_after_snapshot)
+    monkeypatch.setattr(FileToolMiddleware, "capture_boundary", capture_snapshot)
+    transport(execution, reply)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": "What is here?"}]}),
+        "startup",
+    )
+    await driver.execute(await runs.claim("worker"))
+    final = await runs.get(accepted.body["run_id"])
+    assert final.status == "succeeded" and snapshot_ready.is_set(), final.reason
+
+
+async def test_model_open_failure_joins_inflight_workspace_capture(
+    execution, tmp_path, monkeypatch
+):
+    from zeekagent.modules.agent.internal.runtime import driver as driver_module
+
+    runs, driver, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    started, released = asyncio.Event(), asyncio.Event()
+
+    async def pending_capture(*args, **kwargs):
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            released.set()
+
+    async def fail_open(*args):
+        await asyncio.wait_for(started.wait(), 2)
+        raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "Model client unavailable.", 503)
+
+    context = AsyncMock()
+    context.__aenter__.side_effect = fail_open
+    monkeypatch.setattr(driver_module, "open_run_models", lambda *args, **kwargs: context)
+    monkeypatch.setattr(FileToolMiddleware, "capture_boundary", pending_capture)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": "Inspect the notes."}]}),
+        "cancel",
+    )
+    await driver.execute(await runs.claim("worker"))
+    final = await runs.get(accepted.body["run_id"])
+    assert final.status == "failed" and "Model client unavailable" in final.reason
+    assert released.is_set()
 
 
 @pytest.mark.parametrize("intent_mode", ["auto", "off"])

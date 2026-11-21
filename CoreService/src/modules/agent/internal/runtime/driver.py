@@ -345,16 +345,10 @@ class RunDriver:
             with tracing_context(enabled=False):
                 async with (
                     preparing_intent(intent_stage, enabled=resume is None),
-                    startup.opening(
-                        "primary_model_open",
-                        open_run_models(self.factory_builder(authorize), configuration, [observer]),
-                    ) as (model, fallback_middleware),
                     AsyncExitStack() as resources,
                 ):
-                    model.metadata = {**(model.metadata or {}), "zeek_invocation_id": invocation.id}
-                    file_middleware: list[Any] = []
-                    if configuration.tool_permissions is not None:
-                        file_tools = FileToolMiddleware(
+                    file_tools = (
+                        FileToolMiddleware(
                             run,
                             configuration,
                             self.settings,
@@ -365,24 +359,63 @@ class RunDriver:
                             self.web_transport,
                             self.mcp_connections,
                         )
+                        if configuration.tool_permissions is not None
+                        else None
+                    )
+                    fresh_workspace = (
+                        resume is None
+                        and run.generation == 1
+                        and configuration.replay_preview_id is None
+                        and configuration.task_binding is None
+                    )
+
+                    async def prepare_workspace() -> None:
+                        if file_tools is None:
+                            return
                         with startup.step("file_capabilities"):
                             await file_tools.prepare()
                         if (
-                            resume is None
-                            and run.generation == 1
-                            and configuration.replay_preview_id is None
-                            and configuration.task_binding is None
+                            fresh_workspace
+                            and configuration.model_binding
                             and configuration.model_binding.profile.tool_calling
                         ):
                             await resources.enter_async_context(
                                 file_tools.execution_preflight.preparing(file_tools)
                             )
-                        if self.memories is not None:
-                            MemoryTools(self.memories, file_tools).register()
                         with startup.step("workspace_snapshot"):
                             file_tools.initial_snapshot = await file_tools.capture_boundary(
                                 fresh=True
                             )
+
+                    # Both preparations finish before the execution graph receives project input.
+                    workspace_job = (
+                        asyncio.create_task(prepare_workspace(), name="prepare_native_workspace")
+                        if file_tools is not None and fresh_workspace
+                        else None
+                    )
+                    try:
+                        model, fallback_middleware = await resources.enter_async_context(
+                            startup.opening(
+                                "primary_model_open",
+                                open_run_models(
+                                    self.factory_builder(authorize), configuration, [observer]
+                                ),
+                            )
+                        )
+                        if workspace_job is None:
+                            await prepare_workspace()
+                        else:
+                            await workspace_job
+                    finally:
+                        if workspace_job is not None:
+                            if not workspace_job.done():
+                                workspace_job.cancel()
+                            await asyncio.gather(workspace_job, return_exceptions=True)
+                    model.metadata = {**(model.metadata or {}), "zeek_invocation_id": invocation.id}
+                    file_middleware: list[Any] = []
+                    if file_tools is not None:
+                        if self.memories is not None:
+                            MemoryTools(self.memories, file_tools).register()
                         with startup.step("development_baseline"):
                             await prepare_main_baseline(file_tools)
                         delegation = TaskExecutor(self, file_tools, control.scope)
