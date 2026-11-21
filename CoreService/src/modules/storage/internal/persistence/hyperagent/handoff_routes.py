@@ -117,10 +117,17 @@ async def routes_for_files(
     reads = conversation_reads(session_id, run_id)
     requested = (
         reads.union(select(literal(additional))) if additional else reads.distinct()
-    ).subquery()
+    ).cte("requested_file_handoffs")
+    # SQLite may materialize the right side of a left join. Restrict that work to
+    # the files in this conversation while retaining a NULL row for every revoked grant.
+    grants = (
+        select(valid_grants.c.id, valid_grants.c.mandate_id, valid_grants.c.allowed_model_routes)
+        .where(valid_grants.c.id.in_(select(requested.c.handoff_id)))
+        .subquery()
+    )
     rows = await connection.execute(
-        select(valid_grants.c.mandate_id, valid_grants.c.allowed_model_routes)
-        .select_from(requested.outerjoin(valid_grants, valid_grants.c.id == requested.c.handoff_id))
+        select(grants.c.mandate_id, grants.c.allowed_model_routes)
+        .select_from(requested.outerjoin(grants, grants.c.id == requested.c.handoff_id))
         .distinct()
     )
     mandates: set[str] = set()
