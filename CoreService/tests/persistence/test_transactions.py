@@ -60,6 +60,45 @@ async def test_shutdown_releases_the_database_even_if_a_reader_is_retained(tmp_p
     (tmp_path / "zeek.db").rename(tmp_path / "closed.db")
 
 
+async def test_closing_the_store_joins_its_worker_and_preserves_an_admitted_write(
+    tmp_path, monkeypatch
+):
+    settings = AppSettings(data_dir=tmp_path)
+    service = Connections(settings)
+    before = asyncio.all_tasks()
+    await service.open()
+    store = service.store
+    owned_tasks = asyncio.all_tasks() - before
+    entered, release = asyncio.Event(), asyncio.Event()
+    batch = store.abatch
+
+    async def hold_batch(ops):
+        entered.set()
+        await release.wait()
+        return await batch(ops)
+
+    monkeypatch.setattr(store, "abatch", hold_batch)
+    write = asyncio.create_task(store.aput(("user",), "preference", {"settled": True}))
+    try:
+        await asyncio.wait_for(entered.wait(), 2)
+        closing = asyncio.create_task(service.close())
+        second_close = asyncio.create_task(service.close())
+        await asyncio.sleep(0)
+    finally:
+        release.set()
+    await asyncio.gather(closing, second_close, write)
+    assert owned_tasks and all(task.done() for task in owned_tasks)
+    with pytest.raises(RuntimeError, match="Store is closing"):
+        await store.aget(("user",), "preference")
+    reopened = Connections(settings)
+    await reopened.open()
+    try:
+        saved = await reopened.store.aget(("user",), "preference")
+        assert saved.value == {"settled": True}
+    finally:
+        await reopened.close()
+
+
 async def create_record(transaction: Transaction) -> MutationResult:
     await transaction.connection.execute(
         insert(tables.service_meta).values(key="sample", value_json={"value": 1})

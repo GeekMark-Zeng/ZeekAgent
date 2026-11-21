@@ -19,6 +19,7 @@ from sqlalchemy.pool import AsyncAdaptedQueuePool, PoolProxiedConnection
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import new_id
+from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.storage.internal.persistence.backups import background_backup_rotation
 from zeekagent.modules.storage.internal.persistence.checkpoint_saver import ManagedSqliteSaver
 from zeekagent.modules.storage.internal.persistence.database_schema import (
@@ -26,6 +27,7 @@ from zeekagent.modules.storage.internal.persistence.database_schema import (
     initialize_schema,
     require_current_database,
 )
+from zeekagent.modules.storage.internal.persistence.managed_store import ManagedSqliteStore
 from zeekagent.modules.storage.internal.persistence.restore_guard import require_runtime_ready
 from zeekagent.modules.storage.internal.persistence.sqlite_connection import (
     TransactionClosingConnection,
@@ -58,6 +60,7 @@ class Connections:
         self.store: AsyncSqliteStore | None = None
         self.business: Database | None = None
         self._stack = AsyncExitStack()
+        self._close_lock = asyncio.Lock()
         self._lock = FileLock(
             str(settings.data_dir / "service.lock"),
             timeout=0,
@@ -112,7 +115,9 @@ class Connections:
                 )
             )
             self.saver = ManagedSqliteSaver(saver_connection)
-            self.store = AsyncSqliteStore(store_connection)
+            store = ManagedSqliteStore(store_connection)
+            self.store = store
+            self._stack.push_async_callback(store.close_worker)
             await self.store.conn.execute("PRAGMA foreign_keys=ON")
             await self.saver.setup()
             await self.store.setup()
@@ -156,8 +161,11 @@ class Connections:
             return False
 
     async def close(self) -> None:
-        await self._stack.aclose()
-        self.engine = None
-        self.saver = None
-        self.store = None
-        self.business = None
+        async with self._close_lock:
+            try:
+                await complete_cleanup(self._stack.aclose())
+            finally:
+                self.engine = None
+                self.saver = None
+                self.store = None
+                self.business = None
