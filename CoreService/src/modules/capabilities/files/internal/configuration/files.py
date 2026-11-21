@@ -1,8 +1,11 @@
 """Bounded YAML configuration reading without executing constructors or following links."""
 
 import asyncio
+import hashlib
 import json
+from collections import OrderedDict
 from pathlib import Path
+from threading import Lock
 from typing import Any, Literal, Self
 
 import yaml
@@ -15,6 +18,13 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.providers import ProviderFileEntry
 from zeekagent.domain.serialization import content_digest
+
+# Reuse only the YAML-to-JSON conversion. Every reader still opens its own scoped file and
+# validates a fresh model; a mutable provider or settings object is never shared with a caller.
+_CACHE_ENTRIES = 8
+_CACHE_ENTRY_BYTES = 256 * 1024
+_documents: OrderedDict[Path, tuple[bytes, str]] = OrderedDict()
+_cache_lock = Lock()
 
 
 class UniqueSafeLoader(yaml.SafeLoader):
@@ -86,12 +96,29 @@ def invalid_document(path: Path) -> ServiceError:
 
 def parse_document(raw: bytes, path: Path) -> ConfigurationDocument:
     try:
+        digest = hashlib.sha256(raw).digest() if len(raw) <= _CACHE_ENTRY_BYTES else None
+        if digest is not None:
+            with _cache_lock:
+                cached = _documents.get(path)
+                if cached and cached[0] == digest:
+                    _documents.move_to_end(path)
+                else:
+                    cached = None
+            if cached is not None:
+                return ConfigurationDocument.model_validate(json.loads(cached[1]))
         data = yaml.load(raw.decode("utf-8"), Loader=UniqueSafeLoader)
         if data is None:
             data = {}
         # Timestamps and non-finite values must not enter the JSON configuration model.
-        json.dumps(data, allow_nan=False)
-        return ConfigurationDocument.model_validate(data)
+        normalized = json.dumps(data, allow_nan=False, separators=(",", ":"))
+        document = ConfigurationDocument.model_validate(data)
+        if digest is not None and len(normalized) <= _CACHE_ENTRY_BYTES:
+            with _cache_lock:
+                _documents[path] = (digest, normalized)
+                _documents.move_to_end(path)
+                if len(_documents) > _CACHE_ENTRIES:
+                    _documents.popitem(last=False)
+        return document
     except (
         UnicodeError,
         yaml.YAMLError,

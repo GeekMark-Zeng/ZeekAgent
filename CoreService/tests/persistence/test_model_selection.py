@@ -1,6 +1,7 @@
 """Default-model precedence and bounded configuration loading follow explicit choices."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -135,6 +136,34 @@ def test_yaml_alias_expansion_is_rejected_before_materializing_repeated_content(
     path.write_text(
         "settings:\n  one: &shared [value, value]\n  two: [*shared, *shared]\n", encoding="utf-8"
     )
+    with pytest.raises(ServiceError) as error:
+        read_document(path)
+    assert error.value.code == ErrorCode.INVALID_REQUEST
+
+
+def test_repeated_configuration_reads_isolate_mutations_and_observe_same_size_file_edits(tmp_path):
+    from zeekagent.modules.capabilities.files.api.atomic_file import read_revision
+
+    path = tmp_path / "config.yaml"
+    original = {"providers": {"shared": {"enabled": True, "definition": definition()}}}
+    path.write_text(json.dumps(original), encoding="utf-8")
+    stamp = path.stat()
+    first = read_revision(tmp_path, workspace=False)
+    first.document.providers["shared"].definition.model_profiles.clear()
+    repeated = read_document(path)
+    assert [profile.name for profile in repeated.providers["shared"].definition.model_profiles] == [
+        "test/model"
+    ]
+    repeated.providers.clear()
+    assert read_document(path).providers["shared"].enabled
+
+    revised = path.read_bytes().replace(b"test/model", b"next/model")
+    path.write_bytes(revised)
+    os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    current = read_revision(tmp_path, workspace=False)
+    assert current.digest != first.digest
+    assert current.document.providers["shared"].definition.model_profiles[0].name == "next/model"
+    path.write_bytes(b"settings: [")
     with pytest.raises(ServiceError) as error:
         read_document(path)
     assert error.value.code == ErrorCode.INVALID_REQUEST
