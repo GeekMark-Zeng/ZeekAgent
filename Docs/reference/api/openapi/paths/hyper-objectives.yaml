@@ -337,6 +337,15 @@
           maxLength: 256
         - type: 'null'
         title: Cursor
+    - name: input_revision
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: integer
+          minimum: 1
+        - type: 'null'
+        title: Input Revision
     responses:
       '200':
         description: Successful Response

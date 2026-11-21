@@ -6,6 +6,7 @@ from sqlalchemy.sql import ColumnElement, FromClause
 from zeekagent.domain.runs import TERMINAL_STATUSES
 from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.copy_blockers import FAILED_COPY
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
@@ -16,6 +17,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.task_continuations import CONTINUE
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
 
 
 def with_execution(source: FromClause) -> FromClause:
@@ -198,6 +200,19 @@ def activity(dispatch_state: ColumnElement[str]) -> ColumnElement[str]:
         (resume, "resume_queued"),
         (status == "waiting_approval", func.coalesce(review_activity, status)),
         (status == "paused", "run_paused"),
+        (
+            and_(
+                status == "queued",
+                select(working_copies.c.id)
+                .where(
+                    working_copies.c.id == sessions.c.working_copy_id,
+                    working_copies.c.status.in_(FAILED_COPY),
+                )
+                .correlate(sessions)
+                .exists(),
+            ),
+            "dispatch_blocked",
+        ),
         (status.is_not(None), status),
         else_=dispatch_state,
     )

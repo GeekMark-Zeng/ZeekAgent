@@ -3,6 +3,8 @@ import type { ServiceEvent } from "../bridge/protocol";
 import type { CoreApi, RefreshScope } from "./api";
 
 const operations: Record<string, OperationId[]> = {
+  "hyper.notification.published": ["listHyperNotifications"],
+  "hyper.notification.changed": ["listHyperNotifications"],
   "hyper.objective.changed": [
     "listHyperObjectives",
     "getHyperObjective",
@@ -14,6 +16,8 @@ const operations: Record<string, OperationId[]> = {
     "listHyperTaskDependencies",
     "listHyperJointAttempts",
     "listHyperTaskInstructions",
+    "listHyperNotifications",
+    "listHyperNotificationSources",
   ],
   "hyper.input.changed": ["getHyperObjective", "listHyperObjectiveInputs"],
   "hyper.task.changed": [

@@ -3,6 +3,11 @@
 from typing import Literal, Protocol
 
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
+from zeekagent.domain.hyper_notifications import (
+    HyperNotificationPage,
+    HyperNotificationRead,
+    HyperNotificationSources,
+)
 from zeekagent.domain.hyper_objectives import (
     HyperEpochRequest,
     HyperInputPage,
@@ -43,6 +48,18 @@ class CoordinatorSettingsPort(Protocol):
     async def configure(self, body: HyperModelPatch, key: str, version: int) -> MutationResult: ...
 
 
+class NotificationPort(Protocol):
+    async def page(
+        self, objective: str | None, unread: bool, limit: int, cursor: str | None
+    ) -> HyperNotificationPage: ...
+    async def sources(
+        self, identity: str, limit: int, cursor: str | None
+    ) -> HyperNotificationSources: ...
+    async def read(
+        self, identity: str, body: HyperNotificationRead, key: str
+    ) -> MutationResult: ...
+
+
 class WorkItemQueuePort(Protocol):
     async def control(
         self,
@@ -75,7 +92,12 @@ class WorkItemQueuePort(Protocol):
 
 class TargetJournalPort(Protocol):
     async def page(
-        self, objective_id: str, revision: int | None, limit: int, cursor: str | None
+        self,
+        objective_id: str,
+        revision: int | None,
+        limit: int,
+        cursor: str | None,
+        resolution_id: str | None = None,
     ) -> HyperTargetPage: ...
     async def change(
         self,
@@ -97,7 +119,9 @@ class ObjectiveJournalPort(Protocol):
         self, identity: str, limit: int, cursor: str | None
     ) -> HyperRequirementPage: ...
     async def list(self, limit: int, cursor: str | None) -> HyperObjectivePage: ...
-    async def history(self, identity: str, limit: int, cursor: str | None) -> HyperInputPage: ...
+    async def history(
+        self, identity: str, limit: int, cursor: str | None, revision: int | None = None
+    ) -> HyperInputPage: ...
     async def submit(
         self, identity: str | None, body: HyperInputSubmit, key: str
     ) -> MutationResult: ...

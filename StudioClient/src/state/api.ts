@@ -348,6 +348,8 @@ export class CoreApi {
       this.refresh("listHyperRequirements", { objective_id });
       this.refresh("getHyperObjective", { objective_id });
       this.refresh("listHyperObjectives");
+    } else if (operation === "markHyperNotificationRead") {
+      this.refresh("listHyperNotifications", { objective_id: text(record(response.data).objective_id) });
     } else if (operation === "updateHyperAgent") this.refresh("getHyperAgent");
     else this.refresh();
     return response;

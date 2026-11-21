@@ -96,3 +96,9 @@ run_questions = Table(
     Column("reason", String, nullable=False),
     Column("input_id", String, ForeignKey("zeek_run_inputs.id")),
 )
+pending_run_questions = Index(
+    "ix_zeek_pending_question_run",
+    run_questions.c.run_id,
+    run_questions.c.generation,
+    sqlite_where=run_questions.c.status == "pending",
+)

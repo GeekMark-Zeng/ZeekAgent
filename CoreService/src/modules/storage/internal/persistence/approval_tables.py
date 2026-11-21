@@ -1,6 +1,6 @@
 """Pending reviews, first valid decisions, and revocable grants."""
 
-from sqlalchemy import JSON, Column, ForeignKey, Integer, String, Table, UniqueConstraint
+from sqlalchemy import JSON, Column, ForeignKey, Index, Integer, String, Table, UniqueConstraint
 
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
@@ -17,6 +17,9 @@ approvals = Table(
     Column("snapshot_json", JSON, nullable=False),
     Column("decision_json", JSON),
     UniqueConstraint("operation_id", "request_version", name="uq_zeek_approval_request"),
+)
+pending_run_reviews = Index(
+    "ix_zeek_pending_approval_run", approvals.c.run_id, sqlite_where=approvals.c.status == "pending"
 )
 
 grants = Table(

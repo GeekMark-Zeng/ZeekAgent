@@ -9,6 +9,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     handoffs,
     inputs,
     mandates,
+    notifications,
     objectives,
     transitions,
 )
@@ -52,4 +53,9 @@ async def fence_objectives(connection: AsyncConnection, now: str) -> list[str]:
                 updated_at=now,
             )
         )
+    await connection.execute(
+        update(notifications)
+        .where(notifications.c.status.in_(("staged", "aggregating")))
+        .values(status="superseded", updated_at=now, version=notifications.c.version + 1)
+    )
     return sorted(held)

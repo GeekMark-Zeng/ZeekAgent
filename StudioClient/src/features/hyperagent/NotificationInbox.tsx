@@ -1,0 +1,368 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "../../i18n";
+import { usePreferences } from "../../preferences";
+import {
+  useClient,
+  type ClientContext,
+  type ConversationSource,
+} from "../../state/client-context";
+import { useQuery } from "../../state/queries";
+import { number, record, text, type RecordValue } from "../../state/records";
+import { Button, Glyph, IconButton } from "../../ui";
+import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
+import "./notifications.css";
+
+export type NoticeFocus =
+  | { kind: "target"; id: string }
+  | { kind: "delivery"; id: string; revision: number };
+
+export function useNoticeCount(enabled = true) {
+  const count = useQuery(
+    "listHyperNotifications",
+    { query: { limit: 0 } },
+    enabled,
+  );
+  return count.loaded && !count.error ? number(count.row.unread_count) : 0;
+}
+
+const titles: Record<string, string> = {
+  approval: "Approval requested",
+  question: "Workspace question",
+  workspace_choice: "Choose a workspace",
+  blocked: "Workspace needs attention",
+  stage: "Workspace results",
+  final: "Delivery receipt",
+};
+const states: Record<string, string> = {
+  pending: "Awaiting action",
+  resolved: "Resolved",
+  unavailable: "Source unavailable",
+  review_required: "Recovery review required",
+};
+const actions: Record<string, string> = {
+  approval: "Review approval",
+  question: "Open question",
+  target: "Choose a workspace",
+  run: "Open session",
+  working_copy: "View workspace preparation",
+};
+
+function openWorkspace(client: ClientContext, source: RecordValue) {
+  const kind = text(source.kind);
+  const workspace = text(source.workspace_id);
+  const session = text(source.session_id);
+  if (!workspace || !session) return;
+  const reference = {
+    id: text(source.id),
+    version: number(source.version),
+    runId: text(source.run_id),
+    generation: number(source.generation),
+  };
+  let destination: ConversationSource | undefined;
+  if (kind === "approval" || kind === "question")
+    destination = { kind, ...reference };
+  else if (kind === "message")
+    destination = { kind, ...reference, digest: text(source.digest) };
+  client.selectWorkspace(workspace);
+  client.selectSession(session, destination);
+}
+
+function StageSources({ stage }: { stage: RecordValue }) {
+  const t = useTranslation();
+  const client = useClient();
+  const page = useCoordinationPage(
+    "listHyperNotificationSources",
+    {},
+    { notification_id: text(stage.id) },
+  );
+  return (
+    <>
+      <h3>{t("Workspace results")}</h3>
+      <p className="hyper-muted" data-no-i18n>
+        {text(stage.objective_title)}
+      </p>
+      <PageMessage page={page} empty="No workspace results." />
+      <ul className="hyper-notice-list">
+        {page.rows.map((row) => {
+          const source = record(row.source);
+          return (
+            <li key={text(row.id)} className="hyper-result-source">
+              {source.id ? (
+                <button
+                  className="text-button"
+                  onClick={() => openWorkspace(client, source)}
+                >
+                  <Glyph name="chat" size={16} />
+                  <strong data-no-i18n>{text(source.workspace_name)}</strong>
+                  {t("Open final reply")}
+                  <Glyph name="right" size={14} />
+                </button>
+              ) : (
+                t(states[text(row.state)] || "Source unavailable")
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <Pager page={page} />
+    </>
+  );
+}
+
+type OpenObjective = (goal: string, focus: NoticeFocus) => void;
+
+function NoticeList({
+  goal,
+  unread,
+  epoch,
+  openStage,
+  openObjective,
+}: {
+  goal: string;
+  unread: boolean;
+  epoch: string;
+  openStage: (row: RecordValue) => void;
+  openObjective: OpenObjective;
+}) {
+  const t = useTranslation();
+  const client = useClient();
+  const page = useCoordinationPage("listHyperNotifications", {
+    ...(goal && { objective_id: goal }),
+    ...(unread && { unread_only: true }),
+  });
+  const { preferences } = usePreferences();
+  const dateFormat = useMemo(
+    () =>
+      new Intl.DateTimeFormat(preferences.language, {
+        dateStyle: "medium",
+        timeStyle: "medium",
+        hourCycle: "h23",
+      }),
+    [preferences.language],
+  );
+  const active = useRef(new Set<string>());
+  const retries = useRef(new Map<string, string>());
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const [pending, setPending] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  async function acknowledge(row: RecordValue, open?: () => void) {
+    const id = text(row.id),
+      revision = number(row.semantic_revision);
+    if (active.current.has(id)) return;
+    setError("");
+    if (number(row.read_revision) >= revision) {
+      open?.();
+      return;
+    }
+    active.current.add(id);
+    setPending([...active.current]);
+    const retry = JSON.stringify([id, revision]);
+    const key = retries.current.get(retry) || crypto.randomUUID();
+    retries.current.set(retry, key);
+    try {
+      await client.api.mutate("markHyperNotificationRead", {
+        path: { notification_id: id },
+        body: { database_epoch: epoch, semantic_revision: revision },
+        headers: { "Idempotency-Key": key },
+      });
+      retries.current.delete(retry);
+      if (mounted.current) open?.();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+      void page.reload().catch(() => {});
+    } finally {
+      active.current.delete(id);
+      setPending([...active.current]);
+    }
+  }
+  return (
+    <>
+      {error && (
+        <p className="hyper-read-error" role="alert">
+          {error}
+        </p>
+      )}
+      <PageMessage
+        page={page}
+        empty={
+          unread
+            ? "No unread notifications."
+            : "No coordination notifications yet."
+        }
+      />
+      <ul className="hyper-notice-list">
+        {page.rows.map((row) => {
+          const id = text(row.id),
+            purpose = text(row.purpose),
+            state = text(row.state);
+          const source = record(row.source),
+            kind = text(source.kind);
+          const isUnread =
+            number(row.read_revision) < number(row.semantic_revision);
+          const title = t(titles[purpose]);
+          const disabled = pending.includes(id);
+          const published = text(row.published_at);
+          const goalId = text(row.objective_id);
+          let open: (() => void) | undefined;
+          let action = t(actions[kind] || "Open session");
+          if (purpose === "stage") {
+            action =
+              t("Workspace results") + " (" + number(row.source_count) + ")";
+            open = () => openStage(row);
+          } else if (purpose === "final") {
+            action = t("Open delivery receipt");
+            open = () =>
+              openObjective(goalId, {
+                kind: "delivery",
+                id,
+                revision: number(row.semantic_revision),
+              });
+          } else if (kind === "target") {
+            open = () =>
+              openObjective(goalId, { kind: "target", id: text(source.id) });
+          } else if (source.session_id) {
+            open = () => openWorkspace(client, source);
+          }
+          return (
+            <li key={id} data-unread={isUnread}>
+              <div className="hyper-notice-content">
+                <header>
+                  <strong>{title}</strong>
+                  {states[state] && <small>{t(states[state])}</small>}
+                  <time dateTime={published}>
+                    {dateFormat.format(new Date(published))}
+                  </time>
+                </header>
+                <p className="hyper-notice-origin" data-no-i18n>
+                  {!!source.workspace_name && (
+                    <span className="hyper-notice-workspace">
+                      {text(source.workspace_name)}
+                    </span>
+                  )}
+                  <span
+                    className="hyper-notice-objective"
+                    title={text(row.objective_title)}
+                  >
+                    {text(row.objective_title)}
+                  </span>
+                </p>
+                {!!source.label && (
+                  <p className="hyper-notice-subject" data-no-i18n>
+                    {text(source.label)}
+                  </p>
+                )}
+                <div className="hyper-notice-actions">
+                  {open && state !== "review_required" && (
+                    <button
+                      className="text-button"
+                      disabled={disabled}
+                      onClick={() => void acknowledge(row, open)}
+                    >
+                      {action}
+                      <Glyph name="right" size={13} />
+                    </button>
+                  )}
+                  {purpose === "final" &&
+                    state === "recorded" &&
+                    number(row.source_count) > 0 && (
+                      <button
+                        className="text-button"
+                        disabled={disabled}
+                        onClick={() =>
+                          void acknowledge(row, () => openStage(row))
+                        }
+                      >
+                        {t("Workspace results")} ({number(row.source_count)})
+                      </button>
+                    )}
+                  {isUnread && (
+                    <button
+                      className="text-button"
+                      disabled={disabled}
+                      onClick={() => void acknowledge(row)}
+                    >
+                      {t("Mark as read")}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <Pager page={page} />
+    </>
+  );
+}
+
+export function NotificationInbox({
+  goal,
+  epoch,
+  openObjective,
+}: {
+  goal: string;
+  epoch: string;
+  openObjective: OpenObjective;
+}) {
+  const t = useTranslation();
+  const [unread, setUnread] = useState(false);
+  const [onlyGoal, setOnlyGoal] = useState(false);
+  const [stage, setStage] = useState<RecordValue | null>(null);
+  return (
+    <section
+      className="hyper-notice-inbox"
+      aria-label={t("Coordination notifications")}
+    >
+      <header className="hyper-notice-heading">
+        {stage ? (
+          <IconButton
+            icon="back"
+            label="Back to notifications"
+            onClick={() => setStage(null)}
+          />
+        ) : (
+          <Glyph name="bell" />
+        )}
+        <h2>{t("Coordination notifications")}</h2>
+      </header>
+      {stage ? (
+        <StageSources stage={stage} />
+      ) : (
+        <>
+          <div className="hyper-notice-filters">
+            <Button aria-pressed={!unread} onClick={() => setUnread(false)}>
+              {t("All notifications")}
+            </Button>
+            <Button aria-pressed={unread} onClick={() => setUnread(true)}>
+              {t("Unread")}
+            </Button>
+            {goal && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={onlyGoal}
+                  onChange={(e) => setOnlyGoal(e.target.checked)}
+                />
+                {t("Current objective only")}
+              </label>
+            )}
+          </div>
+          <NoticeList
+            key={JSON.stringify([onlyGoal && goal, unread])}
+            goal={onlyGoal ? goal : ""}
+            unread={unread}
+            epoch={epoch}
+            openStage={setStage}
+            openObjective={openObjective}
+          />
+        </>
+      )}
+    </section>
+  );
+}

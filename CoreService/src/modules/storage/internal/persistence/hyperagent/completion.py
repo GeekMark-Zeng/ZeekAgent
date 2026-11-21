@@ -19,6 +19,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report 
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import consumptions
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import valid_grants
+from zeekagent.modules.storage.internal.persistence.hyperagent.notice_batches import (
+    supersede_stages,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import signal
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import occupies_seat
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_evidence import (
     current_evidence,
@@ -285,6 +289,9 @@ async def publish_completion(tx: Transaction, work_item: str) -> None:
         .values(closure="completed", version=objectives.c.version + 1, updated_at=now)
         .returning(objectives.c.version)
     )
+    await supersede_stages(tx, goal, now, published)
+    if published:
+        await signal(tx, "hyper.notification.published", goal, published, revision)
     if updated:
         await tx.append_event(
             EventDraft(

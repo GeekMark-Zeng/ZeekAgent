@@ -18,6 +18,9 @@ from zeekagent.modules.contracts.api.coordination import (
     ReceiverPassage,
 )
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.copy_blockers import (
+    sync_copy_blocker,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import dispatch_files
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     unmet_prerequisite,
@@ -635,6 +638,7 @@ class DispatchJournal:
             )
         )
         await self.settle(tx, reserved.transition, reserved.token, "accepted")
+        await sync_copy_blocker(tx, session, failed_only=True)
         return instruction_id
 
     async def recover(self) -> None:

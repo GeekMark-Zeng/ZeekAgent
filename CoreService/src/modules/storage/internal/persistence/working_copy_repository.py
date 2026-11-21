@@ -6,6 +6,10 @@ from zeekagent.domain.jobs import ForkJobResult, Job, WorkingCopyJobResult
 from zeekagent.domain.serialization import utc_now
 from zeekagent.domain.working_copies import WorkingCopy
 from zeekagent.modules.storage.internal.persistence.fork_anchors import confirm_snapshot
+from zeekagent.modules.storage.internal.persistence.hyperagent.copy_blockers import (
+    FAILED_COPY,
+    sync_copy_blocker,
+)
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
 
@@ -19,6 +23,7 @@ async def sync_copy_job(transaction: Transaction, job: Job) -> str | None:
     if value is None:
         return None
     copy = WorkingCopy.model_validate(value)
+    previous_status = copy.status
     copy.version += 1
     copy.updated_at = utc_now()
     copy.diagnostics = [
@@ -44,5 +49,9 @@ async def sync_copy_job(transaction: Transaction, job: Job) -> str | None:
     if copy.status == "ready":
         await confirm_snapshot(transaction, copy.session_id, copy.id, copy.base_snapshot_id, 0)
         transaction.may_unblock_runs = True
+    if copy.status != previous_status and (
+        copy.status in FAILED_COPY or previous_status in FAILED_COPY
+    ):
+        await sync_copy_blocker(transaction, copy.session_id)
 
     return copy.session_id

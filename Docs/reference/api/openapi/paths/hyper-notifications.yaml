@@ -1,0 +1,206 @@
+/api/v1/hyperagent/notifications:
+  get:
+    tags:
+    - HyperAgent
+    summary: Browse published coordination notifications
+    operationId: listHyperNotifications
+    parameters:
+    - name: objective_id
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+        - type: 'null'
+        title: Objective Id
+    - name: unread_only
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+        title: Unread Only
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        maximum: 200
+        minimum: 0
+        default: 50
+        title: Limit
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+          minLength: 1
+          maxLength: 256
+        - type: 'null'
+        title: Cursor
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/HyperNotificationPage
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '400': &id001
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403': &id002
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404': &id003
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409': &id004
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410': &id005
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412': &id006
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413': &id007
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415': &id008
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422': &id009
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428': &id010
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429': &id011
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500': &id012
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503': &id013
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+/api/v1/hyperagent/notifications/{notification_id}/sources:
+  get:
+    tags:
+    - HyperAgent
+    summary: Browse the original workspace results included in a stage or final report
+    operationId: listHyperNotificationSources
+    parameters:
+    - name: notification_id
+      in: path
+      required: true
+      schema:
+        type: string
+        title: Notification Id
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        maximum: 200
+        minimum: 1
+        default: 50
+        title: Limit
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+          minLength: 1
+          maxLength: 256
+        - type: 'null'
+        title: Cursor
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/HyperNotificationSources
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '400': *id001
+      '403': *id002
+      '404': *id003
+      '409': *id004
+      '410': *id005
+      '412': *id006
+      '413': *id007
+      '415': *id008
+      '422': *id009
+      '428': *id010
+      '429': *id011
+      '500': *id012
+      '503': *id013
+    security: []
+/api/v1/hyperagent/notifications/{notification_id}/read:
+  post:
+    tags:
+    - HyperAgent
+    summary: Acknowledge the displayed revision of one notification
+    operationId: markHyperNotificationRead
+    parameters:
+    - name: notification_id
+      in: path
+      required: true
+      schema:
+        type: string
+        title: Notification Id
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+      description: Stable key for retries of the same mutation.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/HyperNotificationRead
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/HyperNotificationReadReceipt
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503

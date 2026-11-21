@@ -1,0 +1,250 @@
+"""Seek pages of published notifications and version-specific, side-effect-free read receipts."""
+
+from collections import defaultdict
+
+from sqlalchemy import case, func, select, tuple_, update
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_notifications import (
+    HyperNotification,
+    HyperNotificationMember,
+    HyperNotificationPage,
+    HyperNotificationRead,
+    HyperNotificationReadReceipt,
+    HyperNotificationSources,
+)
+from zeekagent.domain.serialization import canonical_json, utc_now
+from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import signal
+from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import resolve_sources
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    notifications,
+    objectives,
+)
+from zeekagent.modules.storage.internal.persistence.transactions import (
+    Database,
+    MutationResult,
+    Transaction,
+)
+
+ROOT = "/api/v1/hyperagent/notifications"
+
+
+def missing() -> ServiceError:
+    return ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination notification not found.", 404)
+
+
+class NotificationJournal:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    async def page(
+        self, objective: str | None, unread: bool, limit: int, cursor: str | None
+    ) -> HyperNotificationPage:
+        n, g = notifications.c, objectives.c
+        filters = [n.status == "published"]
+        if objective is not None:
+            filters.append(n.objective_id == objective)
+        unread_filter = n.read_revision < n.semantic_revision
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            unread_count = await conn.scalar(
+                select(func.count()).select_from(notifications).where(*filters, unread_filter)
+            )
+            if limit == 0:
+                if cursor:
+                    raise ServiceError(
+                        ErrorCode.INVALID_REQUEST, "A count-only request does not take a cursor."
+                    )
+                return HyperNotificationPage(items=[], unread_count=unread_count or 0)
+            scope = await DirectoryCursor.for_query(
+                conn, "notifications", canonical_json([objective, unread])
+            )
+            if unread:
+                filters.append(unread_filter)
+            if cursor:
+                date, identity = scope.after(cursor).split("|", 1)
+                filters.append(tuple_(n.created_at, n.id) < (date, identity))
+            included = notifications.alias("included").c
+            final_sources = (
+                select(func.count())
+                .where(
+                    included.batch_key == n.id,
+                    included.purpose == "stage_result",
+                    included.status == "included",
+                )
+                .correlate(notifications)
+                .scalar_subquery()
+            )
+            rows = (
+                (
+                    await conn.execute(
+                        select(
+                            n.id,
+                            n.objective_id,
+                            n.purpose,
+                            n.subject_id,
+                            n.semantic_revision,
+                            n.read_revision,
+                            n.created_at,
+                            g.title,
+                            g.review_required,
+                            case(
+                                (n.purpose == "final", final_sources),
+                                else_=n.source_refs["count"].as_integer(),
+                            ).label("members"),
+                        )
+                        .join(objectives, g.id == n.objective_id)
+                        .where(*filters)
+                        .order_by(n.created_at.desc(), n.id.desc())
+                        .limit(limit + 1)
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            groups: dict[str, list[str]] = defaultdict(list)
+            for row in rows[:limit]:
+                if not row.review_required:
+                    groups[row.purpose].append(row.id)
+            sources = await resolve_sources(conn, groups)
+        items = []
+        for row in rows[:limit]:
+            member = sources.get(row.id)
+            collective = row.purpose in {"final", "stage"}
+            state = member.state if member else "unavailable"
+            if row.review_required:
+                state = "review_required"
+            elif collective:
+                state = "recorded"
+            items.append(
+                HyperNotification.model_validate(
+                    {
+                        **{
+                            k: row[k]
+                            for k in (
+                                "id",
+                                "objective_id",
+                                "purpose",
+                                "subject_id",
+                                "semantic_revision",
+                                "read_revision",
+                            )
+                        },
+                        "objective_title": row.title,
+                        "published_at": row.created_at,
+                        "state": state,
+                        "source": member.source if member else None,
+                        "source_count": (row.members or 0)
+                        if collective
+                        else int(bool(member and member.source)),
+                    }
+                )
+            )
+        return HyperNotificationPage(
+            items=items,
+            unread_count=unread_count or 0,
+            next_cursor=scope.encode(rows[limit - 1].created_at + "|" + rows[limit - 1].id)
+            if len(rows) > limit
+            else None,
+        )
+
+    async def sources(
+        self, identity: str, limit: int, cursor: str | None
+    ) -> HyperNotificationSources:
+        n, g = notifications.c, objectives.c
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            parent = (
+                await conn.execute(
+                    select(n.objective_id, g.review_required)
+                    .join(objectives, g.id == n.objective_id)
+                    .where(
+                        n.id == identity, n.purpose.in_(("stage", "final")), n.status == "published"
+                    )
+                )
+            ).one_or_none()
+            if not parent:
+                raise missing()
+            scope = await DirectoryCursor.for_query(conn, "notification_sources", identity)
+            ids = list(
+                await conn.scalars(
+                    select(n.id)
+                    .where(
+                        n.objective_id == parent.objective_id,
+                        n.purpose == "stage_result",
+                        n.batch_key == identity,
+                        n.status == "included",
+                        n.id > scope.after(cursor),
+                    )
+                    .order_by(n.id)
+                    .limit(limit + 1)
+                )
+            )
+            found = (
+                {}
+                if parent.review_required
+                else await resolve_sources(conn, {"stage_result": ids[:limit]})
+            )
+        return HyperNotificationSources(
+            items=[
+                found.get(i)
+                or HyperNotificationMember(
+                    id=i, state="review_required" if parent.review_required else "unavailable"
+                )
+                for i in ids[:limit]
+            ],
+            next_cursor=scope.encode(ids[limit - 1]) if len(ids) > limit else None,
+        )
+
+    async def read(self, identity: str, body: HyperNotificationRead, key: str) -> MutationResult:
+        n = notifications.c
+
+        async def acknowledge(tx: Transaction) -> MutationResult:
+            row = (
+                await tx.connection.execute(
+                    select(n.objective_id, n.semantic_revision, n.read_revision).where(
+                        n.id == identity, n.status == "published"
+                    )
+                )
+            ).one_or_none()
+            if not row:
+                raise missing()
+            if row.semantic_revision != body.semantic_revision:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The notification has a newer business revision.",
+                    409,
+                )
+            if row.read_revision < row.semantic_revision:
+                await tx.connection.execute(
+                    update(notifications)
+                    .where(n.id == identity)
+                    .values(
+                        read_revision=row.semantic_revision,
+                        version=n.version + 1,
+                        updated_at=utc_now().isoformat(),
+                    )
+                )
+                await signal(
+                    tx,
+                    "hyper.notification.changed",
+                    row.objective_id,
+                    identity,
+                    row.semantic_revision,
+                )
+            receipt = HyperNotificationReadReceipt(
+                notification_id=identity,
+                objective_id=row.objective_id,
+                read_revision=row.semantic_revision,
+            )
+            return MutationResult(status_code=200, body=receipt.model_dump(mode="json"))
+
+        return await self.database.mutate(
+            "POST",
+            f"{ROOT}/{identity}/read",
+            key,
+            body.model_dump(mode="json"),
+            acknowledge,
+            expected_database_epoch=body.database_epoch,
+        )

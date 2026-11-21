@@ -3,7 +3,7 @@ import { useClient, type Page } from "./state/client-context";
 import { useCurrentSession } from "./state/queries";
 import { nameOf } from "./state/records";
 import { usePreferences } from "./preferences";
-import { Localized } from "./i18n";
+import { Localized, useTranslation } from "./i18n";
 import { Button, Glyph, IconButton, type IconName } from "./ui";
 import { SessionNavigation } from "./features/conversation/SessionNavigation";
 import { ConversationPage } from "./features/conversation/ConversationPage";
@@ -20,6 +20,7 @@ import {
 } from "./features/settings/settings-navigation";
 import { ActivityPage } from "./features/activity/ActivityPage";
 import { HyperAgentPage } from "./features/hyperagent/HyperAgentPage";
+import { useNoticeCount } from "./features/hyperagent/NotificationInbox";
 import { ActionDialog } from "./features/shared/ActionDialog";
 import { ConnectionDialog } from "./features/shared/ConnectionDialog";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
@@ -54,6 +55,8 @@ const rail: [Page, IconName, string][] = [
 ];
 export default function App() {
   const client = useClient();
+  const t = useTranslation();
+  const unreadNotices = useNoticeCount();
   const {
     page,
     navigate,
@@ -181,6 +184,9 @@ export default function App() {
                 className={`rail-link ${active ? "active" : ""}`}
                 aria-current={active ? "page" : undefined}
                 aria-label={label}
+                data-unread={key === "hyperagent" && unreadNotices > 0}
+                aria-description={key === "hyperagent" && unreadNotices
+                  ? t("{count} unread").replace("{count}", String(unreadNotices)) : undefined}
                 data-tooltip={label}
                 onClick={() => navigate(key)}
               >

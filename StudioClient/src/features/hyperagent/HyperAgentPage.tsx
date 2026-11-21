@@ -22,6 +22,7 @@ import {
 } from "./ObjectiveStatusDrawer";
 import { planStatus } from "./PlanReceipt";
 import { WorkItemQueue } from "./WorkItemQueue";
+import { NotificationInbox, useNoticeCount, type NoticeFocus } from "./NotificationInbox";
 import "./objectives.css";
 
 function History({
@@ -253,10 +254,12 @@ function Coordination({
       return "";
     }
   });
-  const [view, setView] = useState<"conversation" | "directory">(
+  const [view, setView] = useState<"conversation" | "directory" | "notifications">(
     "conversation",
   );
   const [history, setHistory] = useState(false);
+  const [focus, setFocus] = useState<NoticeFocus>();
+  const unread = useNoticeCount();
   const [dispatchSettings, setDispatchSettings] = useState(false);
   const { ref, compact } = useObjectiveLayout();
   const [drawer, setDrawer] = useState(false);
@@ -271,7 +274,8 @@ function Coordination({
       return () =>
         api.evict("getHyperObjective", { path: { objective_id: id } });
   }, [api, id, visible]);
-  function select(value: string) {
+  function select(value: string, destination?: NoticeFocus) {
+    setFocus(destination);
     setId(value);
     try {
       if (value) localStorage.setItem(selectionKey, value);
@@ -322,6 +326,11 @@ function Coordination({
             </button>
           </div>
           <div className="hyper-toolbar-actions">
+            <div className="hyper-notice-trigger" data-unread={unread > 0}>
+              <IconButton icon="bell" label="Coordination notifications" aria-pressed={view === "notifications"}
+                aria-description={t("{count} unread").replace("{count}", String(unread))}
+                onClick={() => { setView("notifications"); setHistory(false); }} />
+            </div>
             <IconButton
               icon="settings"
               label="Dispatch settings"
@@ -357,12 +366,14 @@ function Coordination({
           </div>
         </div>
         {history && <History select={select} close={() => setHistory(false)} />}
-        {view === "directory" ? (
+        {view === "notifications" ? (
+          <NotificationInbox goal={id} epoch={epoch} openObjective={select} />
+        ) : view === "directory" ? (
           <HyperAgentDirectory />
         ) : (
           <div className="hyper-conversation-grid">
             <ObjectiveConversation
-              key={"dialogue:" + id}
+              key={JSON.stringify([id, focus])}
               id={id}
               scope={scope}
               epoch={epoch}
@@ -374,6 +385,8 @@ function Coordination({
                   detail.row.intent !== "stopped")
               }
               select={select}
+              focus={focus}
+              clearFocus={() => setFocus(undefined)}
             />
             {compact === false && (
               <ResizableInspector

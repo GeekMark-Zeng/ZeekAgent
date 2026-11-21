@@ -375,6 +375,21 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         ]
         messages = (await client.get(detail_url + "/inputs")).json()["items"]
         assert messages[0]["completions"] == [detail["completion"]]
+        report_id = detail["completion"]["id"]
+        inbox = (await client.get(ROOT + "/notifications", params={"objective_id": goal})).json()
+        (report,) = [notice for notice in inbox["items"] if notice["purpose"] == "final"]
+        assert (
+            report["id"] == report_id
+            and report["semantic_revision"] == messages[0]["input_revision"]
+        )
+        members = await client.get(f"{ROOT}/notifications/{report_id}/sources")
+        assert members.status_code == 200, members.text
+        sources = [item["source"] for item in members.json()["items"]]
+        assert len(sources) == report["source_count"]
+        assert any(
+            source["task_id"] == checklist[2]["owner_task_id"] and source["digest"]
+            for source in sources
+        )
         assert detail["completion"]["joint_reports"] == [
             {
                 "task_id": checklist[2]["owner_task_id"],

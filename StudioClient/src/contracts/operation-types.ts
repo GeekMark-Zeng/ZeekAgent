@@ -7,17 +7,21 @@ export interface Operations {
   createHyperObjective: { path: {  }; query: {  }; body: Schemas["HyperInputSubmit"]; response: Schemas["HyperInputReceipt"] };
   getHyperObjective: { path: { "objective_id": string }; query: {  }; body: never; response: Schemas["HyperObjectiveDetail"] };
   listHyperRequirements: { path: { "objective_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperRequirementPage"] };
-  listHyperObjectiveInputs: { path: { "objective_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperInputPage"] };
+  listHyperObjectiveInputs: { path: { "objective_id": string }; query: { "limit"?: number; "cursor"?: (string | null); "input_revision"?: (number | null) }; body: never; response: Schemas["HyperInputPage"] };
   submitHyperObjectiveInput: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperInputSubmit"]; response: Schemas["HyperInputReceipt"] };
   pauseHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
   withdrawHyperFileHandoff: { path: { "objective_id": string; "rule_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperFileHandoffState"] };
   resumeHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
   stopHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
-  listHyperTargetResolutions: { path: { "objective_id": string }; query: { "input_revision"?: (number | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperTargetPage"] };
+  listHyperTargetResolutions: { path: { "objective_id": string }; query: { "input_revision"?: (number | null); "limit"?: number; "cursor"?: (string | null); "resolution_id"?: (string | null) }; body: never; response: Schemas["HyperTargetPage"] };
   resolveHyperTarget: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperTargetLookup"]; response: Schemas["HyperTargetResolution"] };
   answerHyperTargetResolution: { path: { "objective_id": string; "resolution_id": string }; query: {  }; body: Schemas["HyperTargetAnswer"]; response: Schemas["HyperTargetResolution"] };
+  listHyperNotifications: { path: {  }; query: { "objective_id"?: (string | null); "unread_only"?: boolean; "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperNotificationPage"] };
+  listHyperNotificationSources: { path: { "notification_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperNotificationSources"] };
+  markHyperNotificationRead: { path: { "notification_id": string }; query: {  }; body: Schemas["HyperNotificationRead"]; response: Schemas["HyperNotificationReadReceipt"] };
   listHyperTasks: { path: {  }; query: { "objective_id"?: (string | null); "workspace_id"?: (string | null); "state"?: ("registered" | "ready" | "dispatched" | "dispatch_blocked" | "waiting_dependency" | "awaiting_revalidation" | "awaiting_plan" | "paused" | "stopped" | "detached" | "review_required" | "workspace_unavailable" | null); "activity"?: ("registered" | "ready" | "dispatched" | "dispatch_blocked" | "waiting_dependency" | "awaiting_revalidation" | "awaiting_plan" | "paused" | "stopped" | "detached" | "review_required" | "workspace_unavailable" | "queued" | "running" | "waiting_input" | "waiting_approval" | "verifying_checkpoint" | "resume_queued" | "run_paused" | "stopping" | "execution_finished" | "execution_failed" | "session_unavailable" | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperTaskPage"] };
   getHyperTask: { path: { "task_id": string }; query: { "objective_id"?: (string | null) }; body: never; response: Schemas["HyperTaskDetail"] };
+  listHyperTaskInstructions: { path: { "task_id": string }; query: { "objective_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperInstructionPage"] };
   listHyperJointAttempts: { path: { "task_id": string }; query: { "objective_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperJointAttemptPage"] };
   pauseHyperTask: { path: { "task_id": string }; query: {  }; body: Schemas["HyperTaskControlRequest"]; response: Schemas["HyperTaskControlReceipt"] };
   resumeHyperTask: { path: { "task_id": string }; query: {  }; body: Schemas["HyperTaskControlRequest"]; response: Schemas["HyperTaskControlReceipt"] };
@@ -200,6 +204,5 @@ export interface Operations {
   streamWorkspaceFileEvents: { path: { "workspace_id": string }; query: {  }; body: never; response: unknown };
   previewProviderScopeMigration: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeTarget"]; response: Schemas["ProviderScopePreview"] };
   migrateProviderScope: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeMigration"]; response: Schemas["ProviderScopeMigrationResult"] };
-  listHyperTaskInstructions: { path: { "task_id": string }; query: { "objective_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperInstructionPage"] };
 }
 export type OperationId = keyof Operations;

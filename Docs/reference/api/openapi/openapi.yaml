@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.122
+  version: 1.0.0-rc.123
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -88,6 +88,12 @@ paths:
     $ref: ./paths/hyper-targets.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1target-resolutions
   /api/v1/hyperagent/objectives/{objective_id}/target-resolutions/{resolution_id}/answer:
     $ref: ./paths/hyper-targets.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1target-resolutions~1{resolution_id}~1answer
+  /api/v1/hyperagent/notifications:
+    $ref: ./paths/hyper-notifications.yaml#/~1api~1v1~1hyperagent~1notifications
+  /api/v1/hyperagent/notifications/{notification_id}/sources:
+    $ref: ./paths/hyper-notifications.yaml#/~1api~1v1~1hyperagent~1notifications~1{notification_id}~1sources
+  /api/v1/hyperagent/notifications/{notification_id}/read:
+    $ref: ./paths/hyper-notifications.yaml#/~1api~1v1~1hyperagent~1notifications~1{notification_id}~1read
   /api/v1/hyperagent/tasks:
     $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1tasks
   /api/v1/hyperagent/tasks/{task_id}:
@@ -478,6 +484,24 @@ components:
       $ref: ./schemas/hyper-tasks.yaml#/HyperDeliveryReference
     HyperTaskExecution:
       $ref: ./schemas/hyper-tasks.yaml#/HyperTaskExecution
+    HyperNotification:
+      $ref: ./schemas/hyper-notifications.yaml#/HyperNotification
+    HyperNotificationMember:
+      $ref: ./schemas/hyper-notifications.yaml#/HyperNotificationMember
+    HyperNotificationPage:
+      $ref: ./schemas/hyper-notifications.yaml#/HyperNotificationPage
+    HyperNotificationRead:
+      $ref: ./schemas/hyper-notifications.yaml#/HyperNotificationRead
+    HyperNotificationReadReceipt:
+      $ref: ./schemas/hyper-notifications.yaml#/HyperNotificationReadReceipt
+    HyperNotificationSource:
+      $ref: ./schemas/hyper-notifications.yaml#/HyperNotificationSource
+    HyperNotificationSources:
+      $ref: ./schemas/hyper-notifications.yaml#/HyperNotificationSources
+    HyperNotificationEventPayload:
+      $ref: ./schemas/hyper-notifications.yaml#/HyperNotificationEventPayload
+    HyperNotificationEvent:
+      $ref: ./schemas/hyper-notifications.yaml#/HyperNotificationEvent
     HyperTaskEventPayload:
       $ref: ./schemas/hyper-tasks.yaml#/HyperTaskEventPayload
     HyperTaskEvent:

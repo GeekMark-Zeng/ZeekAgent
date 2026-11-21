@@ -149,11 +149,13 @@ from zeekagent.modules.storage.api.change_documents import ChangeDocuments
 from zeekagent.modules.storage.api.connections import Connections
 from zeekagent.modules.storage.api.event_log import EventLog
 from zeekagent.modules.storage.api.hyperagent import (
+    NotificationJournal,
     ObjectiveJournal,
     PlanningJournal,
     TargetJournal,
     WorkItemQueue,
     WorkspaceDirectory,
+    publish_notifications,
 )
 from zeekagent.modules.storage.api.jobs import JobService
 from zeekagent.modules.storage.api.semantic_index import SemanticIndexBackend
@@ -181,6 +183,7 @@ def create_app(
         await apply_startup_limits(settings)
         await connections.open()
         maintenance: asyncio.Task[None] | None = None
+        notice_worker: asyncio.Task[None] | None = None
         dispatcher: RunDispatcher | None = None
         job_dispatcher: JobDispatcher | None = None
         driver: RunDriver | None = None
@@ -220,6 +223,7 @@ def create_app(
                 planning,
                 targets,
                 WorkItemQueue(connections.business),
+                NotificationJournal(connections.business),
             )
             assert connections.saver is not None
             app.state.lifecycle = ResourceLifecycle(
@@ -620,8 +624,14 @@ def create_app(
                     )
 
             app.state.session_activity.signal = signal_session_stop
+            if start_executor:
+                notice_worker = asyncio.create_task(publish_notifications(connections.business))
             yield
         finally:
+            if notice_worker is not None:
+                notice_worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await notice_worker
             if hasattr(app.state, "change_documents"):
                 await asyncio.to_thread(app.state.change_documents.close)
             try:

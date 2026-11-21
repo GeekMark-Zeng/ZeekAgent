@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 协调通知与原记录
+
+活动栏和协调台铃铛显示未读提示。通知列表按目标和已读状态筛选，单条审批、问题、工作区选择和交付回执均可打开对应原记录。阶段汇报按需分页展示来源，历史交付直接定位原始输入修订。工作副本准备故障会显示原诊断并提供到原会话的入口。[操作说明](../../../implementation/core-service/hyperagent.md#协调通知与原记录)
+
 ## 2026-11-21 从全局对话追加要求到原工单
 
 定向消息在原话下列出每个接收工作区、工单标题和状态。打开接收行会进入对应会话。已有任务可以接收引导或在原开发任务下开启下一轮，分工方案与后来追加的输入各自保留修订。用户在一个工作区查看消息时，仍可在全局对话明确给另一个工作区发出要求。[操作说明](../../../implementation/core-service/hyperagent.md#向已有工单追加要求) · [服务与桌面验收](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#向已有工单追加要求)

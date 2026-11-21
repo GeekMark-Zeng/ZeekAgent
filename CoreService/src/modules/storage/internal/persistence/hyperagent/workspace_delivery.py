@@ -7,6 +7,7 @@ from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.storage.internal.persistence.hyperagent import (
     completion,
     handoff_publication,
+    notice_batches,
     source_evidence,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -28,6 +29,7 @@ async def publish_workspace_delivery(tx: Transaction, run: Run) -> None:
         return
     await handoff_publication.publish_outputs(tx, run)
     await source_evidence.publish_evidence(tx, run)
+    await notice_batches.record_workspace_reply(tx, run)
     await completion.publish_completion(tx, run.execution_limit.work_item_id)
 
 

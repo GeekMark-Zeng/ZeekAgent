@@ -161,6 +161,13 @@ async def confirmed_reply(
     )
 
 
+async def reply_receipt(
+    connection: AsyncConnection, run: RowMapping
+) -> tuple[HyperDeliveryReference | None, bool]:
+    receipt = (await connection.execute(_receipt, {"source_run": run.id})).mappings().first()
+    return (await confirmed_reply(connection, run, receipt), True) if receipt else (None, False)
+
+
 async def execution_report(
     connection: AsyncConnection, task: HyperTaskDetail
 ) -> HyperTaskExecution | None:
@@ -264,11 +271,10 @@ async def execution_report(
         for name in required - checks.keys():
             checks[name] = HyperCheckSummary(name=name, required=True, status="missing")
         result.checks = [checks[name] for name in sorted(checks)]
-    receipt = (await connection.execute(_receipt, params)).mappings().first()
-    if receipt is not None:
-        result.delivery = await confirmed_reply(connection, run, receipt)
-        if result.delivery is None:
+    result.delivery, recorded = await reply_receipt(connection, run)
+    if result.delivery is None:
+        if recorded:
             result.delivery_gap = "unverified_answer"
-    elif run.status == "succeeded":
-        result.delivery_gap = "missing_receipt"
+        elif run.status == "succeeded":
+            result.delivery_gap = "missing_receipt"
     return result

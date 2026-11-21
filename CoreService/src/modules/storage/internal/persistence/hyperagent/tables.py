@@ -350,6 +350,32 @@ notifications = Table(
     UniqueConstraint("objective_id", "purpose", "subject_kind", "subject_id", "batch_key"),
 )
 Index("ix_hyper_notification_due", notifications.c.status, notifications.c.due_at)
+_n = notifications.c
+notification_indexes = (
+    Index("ix_hyper_notice_page", _n.created_at, _n.id, sqlite_where=_n.status == "published"),
+    Index(
+        "ix_hyper_goal_notice_page",
+        _n.objective_id,
+        _n.created_at,
+        _n.id,
+        sqlite_where=_n.status == "published",
+    ),
+    Index(
+        "ix_hyper_notice_unread",
+        _n.status,
+        _n.objective_id,
+        _n.read_revision,
+        _n.semantic_revision,
+        sqlite_where=(_n.status == "published") & (_n.read_revision < _n.semantic_revision),
+    ),
+    Index(
+        "ix_hyper_notice_members",
+        _n.batch_key,
+        _n.status,
+        _n.id,
+        sqlite_where=_n.purpose == "stage_result",
+    ),
+)
 
 target_resolutions = Table(
     "zeek_hyper_target_resolutions",
@@ -380,6 +406,12 @@ Index(
     "ix_hyper_target_work_item",
     target_resolutions.c.objective_id,
     target_resolutions.c.work_item_id,
+)
+pending_workspace_choices = Index(
+    "ix_hyper_pending_workspace_choice",
+    target_resolutions.c.objective_id,
+    target_resolutions.c.input_revision,
+    sqlite_where=target_resolutions.c.state != "registered",
 )
 
 plan_outcomes = Table(

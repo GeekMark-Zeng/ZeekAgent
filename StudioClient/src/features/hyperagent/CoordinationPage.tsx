@@ -12,9 +12,11 @@ export function useCoordinationPage(
     | "listHyperTasks"
     | "listHyperRequirements"
     | "listHyperJointAttempts"
+    | "listHyperNotifications"
+    | "listHyperNotificationSources"
     | "listHyperTaskInstructions"
     | "listHyperTaskDependencies",
-  filters: Record<string, string>,
+  filters: Record<string, string | boolean>,
   path?: Record<string, string>,
 ) {
   const [trail, setTrail] = useState<string[]>([]);

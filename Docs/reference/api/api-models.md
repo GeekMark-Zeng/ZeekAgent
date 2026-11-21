@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.122; 436 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.123; 445 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -30,6 +30,20 @@ Additional properties: false. Conditional definitions: none.
 | model_ref | no | `(string \| null)` |  |
 | reasoning_effort | no | `(string \| null)` |  |
 | permission_level | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
+
+## HyperInputDelivery
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| work_item_id | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| outcome | yes | `string` |  |
+| session_id | yes | `(string \| null)` |  |
+| state | yes | `"pending" \| "held" \| "delivered" \| "cancelled" \| "superseded"` |  |
+| reason | no | `(string \| null)` |  |
 
 ## HyperInputPage
 
@@ -641,6 +655,120 @@ Additional properties: false. Conditional definitions: none.
 | questions | no | `Array<Schemas["HyperPendingSubject"]>` |  |
 | approvals | no | `Array<Schemas["HyperPendingSubject"]>` |  |
 
+## HyperNotification
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| objective_id | yes | `string` |  |
+| objective_title | yes | `string` |  |
+| purpose | yes | `"approval" \| "question" \| "workspace_choice" \| "blocked" \| "stage" \| "final"` |  |
+| subject_id | yes | `string` |  |
+| state | yes | `"pending" \| "resolved" \| "recorded" \| "unavailable" \| "review_required"` |  |
+| semantic_revision | yes | `number` | minimum: 1 |
+| read_revision | yes | `number` | minimum: 0 |
+| published_at | yes | `string` | format: "date-time" |
+| source_count | yes | `number` | minimum: 0 |
+| source | no | `(Schemas["HyperNotificationSource"] \| null)` |  |
+
+## HyperNotificationMember
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| state | yes | `"pending" \| "resolved" \| "recorded" \| "unavailable" \| "review_required"` |  |
+| source | no | `(Schemas["HyperNotificationSource"] \| null)` |  |
+
+## HyperNotificationPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperNotification"]>` |  |
+| unread_count | yes | `number` | minimum: 0 |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperNotificationRead
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| semantic_revision | yes | `number` | minimum: 1 |
+
+## HyperNotificationReadReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| notification_id | yes | `string` |  |
+| objective_id | yes | `string` |  |
+| read_revision | yes | `number` | minimum: 1 |
+
+## HyperNotificationSource
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"approval" \| "question" \| "message" \| "run" \| "target" \| "working_copy"` |  |
+| id | yes | `string` |  |
+| version | yes | `number` | minimum: 1 |
+| task_id | no | `(string \| null)` |  |
+| workspace_id | no | `(string \| null)` |  |
+| workspace_name | no | `(string \| null)` |  |
+| session_id | no | `(string \| null)` |  |
+| run_id | no | `(string \| null)` |  |
+| generation | no | `(number \| null)` |  |
+| label | no | `(string \| null)` |  |
+| digest | no | `(string \| null)` |  |
+
+## HyperNotificationSources
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperNotificationMember"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperNotificationEventPayload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` | minLength: 1 |
+| notification_id | yes | `string` | minLength: 1 |
+| semantic_revision | yes | `number` | minimum: 1 |
+
+## HyperNotificationEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"hyper.notification.published" \| "hyper.notification.changed"` |  |
+| payload | yes | `Schemas["HyperNotificationEventPayload"]` |  |
+
 ## HyperTaskEventPayload
 
 Additional properties: false. Conditional definitions: none.
@@ -725,6 +853,32 @@ Additional properties: false. Conditional definitions: none.
 | model_effect | yes | `"next_turn" \| "pending_restart" \| "unchanged"` |  |
 | permission_effect | yes | `"next_tool" \| "next_run" \| "unchanged"` |  |
 | run_id | no | `(string \| null)` |  |
+
+## HyperInstructionReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| source_input_id | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| message_id | yes | `string` |  |
+| message_version | yes | `number` | minimum: 1 |
+| message_digest | yes | `string` |  |
+| turn_id | yes | `string` |  |
+| text | yes | `string` |  |
+| status | no | `"delivered"` | default: "delivered" |
+| delivered_at | yes | `string` | format: "date-time" |
+
+## HyperInstructionPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperInstructionReceipt"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
 
 ## HyperTaskDetail
 
@@ -4461,7 +4615,7 @@ Additional properties: true. Conditional definitions: none.
 
 One JSON data object inside an SSE frame. The transport remains text/event-stream, not a JSON array.
 
-Type: `(Schemas["HyperObjectiveEvent"] \| Schemas["HyperInputEvent"] \| Schemas["HyperTaskEvent"] \| Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"] \| Schemas["FileChangeEvent"])`.
+Type: `(Schemas["HyperObjectiveEvent"] \| Schemas["HyperInputEvent"] \| Schemas["HyperTaskEvent"] \| Schemas["HyperNotificationEvent"] \| Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"] \| Schemas["FileChangeEvent"])`.
 
 ## WorkspaceImportJobResult
 
@@ -5667,43 +5821,3 @@ Additional properties: false. Conditional definitions: none.
 | previous_provider_id | yes | `string` |  |
 | updated_session_ids | no | `Array<string>` |  |
 | copied_credential_ids | no | `Array<string>` |  |
-
-## HyperInstructionReceipt
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| source_input_id | yes | `string` |  |
-| input_revision | yes | `number` | minimum: 1 |
-| message_id | yes | `string` |  |
-| message_version | yes | `number` | minimum: 1 |
-| message_digest | yes | `string` |  |
-| turn_id | yes | `string` |  |
-| text | yes | `string` |  |
-| status | no | `"delivered"` | default: "delivered" |
-| delivered_at | yes | `string` | format: "date-time" |
-
-## HyperInstructionPage
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| items | yes | `Array<Schemas["HyperInstructionReceipt"]>` |  |
-| next_cursor | no | `(string \| null)` |  |
-
-## HyperInputDelivery
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| work_item_id | yes | `string` |  |
-| workspace_id | yes | `string` |  |
-| workspace_name | yes | `string` |  |
-| outcome | yes | `string` |  |
-| session_id | yes | `(string \| null)` |  |
-| state | yes | `"pending" \| "held" \| "delivered" \| "cancelled" \| "superseded"` |  |
-| reason | no | `(string \| null)` |  |

@@ -116,6 +116,14 @@
           maxLength: 256
         - type: 'null'
         title: Cursor
+    - name: resolution_id
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+        - type: 'null'
+        title: Resolution Id
     responses:
       '200':
         description: Successful Response

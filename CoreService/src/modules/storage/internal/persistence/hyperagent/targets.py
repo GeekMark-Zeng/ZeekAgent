@@ -23,6 +23,10 @@ from zeekagent.modules.contracts.api.target_selection import TargetSelection
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import designated_files
+from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import (
+    publish_subject,
+    subject_changed,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     objectives,
@@ -57,13 +61,24 @@ def detail(row: RowMapping) -> HyperTargetResolution:
     )
 
 
+def choice_receipt(row: HyperTargetResolution) -> MutationResult:
+    return MutationResult(
+        status_code=200, body=row.model_dump(mode="json"), headers={"ETag": f'"{row.version}"'}
+    )
+
+
 class TargetJournal:
     def __init__(self, database: Database, policy: TargetSelection) -> None:
         self.database = database
         self.policy = policy
 
     async def page(
-        self, objective_id: str, revision: int | None, limit: int, cursor: str | None
+        self,
+        objective_id: str,
+        revision: int | None,
+        limit: int,
+        cursor: str | None,
+        resolution_id: str | None = None,
     ) -> HyperTargetPage:
         async with self.database.engine.connect() as connection:
             latest = await connection.scalar(
@@ -73,7 +88,13 @@ class TargetJournal:
                 raise missing()
             selected = revision or latest
             scope = await DirectoryCursor.for_query(
-                connection, "target_resolutions", canonical_json([objective_id, selected])
+                connection,
+                "target_resolutions",
+                canonical_json(
+                    [objective_id, selected, resolution_id]
+                    if resolution_id
+                    else [objective_id, selected]
+                ),
             )
             t, receipt = targets.c, transitions.c
             received = (
@@ -92,6 +113,8 @@ class TargetJournal:
             stmt = select(targets, received.label("instruction_received")).where(
                 targets.c.objective_id == objective_id, targets.c.input_revision == selected
             )
+            if resolution_id is not None:
+                stmt = stmt.where(targets.c.id == resolution_id)
             if cursor:
                 stmt = stmt.where(targets.c.proposal_index > int(scope.after(cursor)))
             rows = (
@@ -192,6 +215,10 @@ class TargetJournal:
                     requirement_id=requirement_id,
                 )
             )
+            if row.state != "registered":
+                await publish_subject(
+                    tx, row.objective_id, "workspace_choice", row.id, row.version, {}, utc_now()
+                )
         return await publish_edges(
             tx.connection,
             source["objective_id"],
@@ -322,10 +349,14 @@ class TargetJournal:
             selected: tuple[HyperWorkspaceSummary, TargetBasis] | None
             if isinstance(body, HyperTargetLookup):
                 await self.require_live(tx.connection, offered)
-                row.workspace_reference = body.reference.strip()
+                reference = body.reference.strip()
+                selected = self.policy.exact(reference, offered)
+                previous_choice = (row.workspace_reference, row.candidates, row.state)
+                row.workspace_reference = reference
                 row.candidates = offered
                 row.state = "needs_choice" if offered else "needs_reference"
-                selected = self.policy.exact(row.workspace_reference, offered)
+                if not selected and previous_choice == (reference, offered, row.state):
+                    return choice_receipt(row)
                 answer_text = body.reference
             else:
                 choice = self.policy.answer(body.text, row.candidates)
@@ -404,6 +435,12 @@ class TargetJournal:
                 )
                 await refresh_readiness(tx.connection, objective_id, row.input_revision)
                 tx.may_unblock_runs = True
+            if selected is not None:
+                await subject_changed(tx, objective_id, "workspace_choice", row.id)
+            else:
+                await publish_subject(
+                    tx, objective_id, "workspace_choice", row.id, row.version, {}, utc_now()
+                )
             current = await tx.connection.scalar(
                 update(objectives)
                 .where(objectives.c.id == objective_id)
@@ -421,11 +458,7 @@ class TargetJournal:
                     payload={"objective_id": objective_id, "version": current},
                 )
             )
-            return MutationResult(
-                status_code=200,
-                body=row.model_dump(mode="json"),
-                headers={"ETag": f'"{row.version}"'},
-            )
+            return choice_receipt(row)
 
         return await self.database.mutate(
             "POST",

@@ -2,6 +2,7 @@
 export interface Schemas {
   HyperEpochRequest: import("./models/HyperEpochRequest").HyperEpochRequest;
   HyperExecutionPreferences: import("./models/HyperExecutionPreferences").HyperExecutionPreferences;
+  HyperInputDelivery: import("./models/HyperInputDelivery").HyperInputDelivery;
   HyperInputPage: import("./models/HyperInputPage").HyperInputPage;
   HyperInputReceipt: import("./models/HyperInputReceipt").HyperInputReceipt;
   HyperInputSubmit: import("./models/HyperInputSubmit").HyperInputSubmit;
@@ -48,12 +49,23 @@ export interface Schemas {
   HyperCheckSummary: import("./models/HyperCheckSummary").HyperCheckSummary;
   HyperDeliveryReference: import("./models/HyperDeliveryReference").HyperDeliveryReference;
   HyperTaskExecution: import("./models/HyperTaskExecution").HyperTaskExecution;
+  HyperNotification: import("./models/HyperNotification").HyperNotification;
+  HyperNotificationMember: import("./models/HyperNotificationMember").HyperNotificationMember;
+  HyperNotificationPage: import("./models/HyperNotificationPage").HyperNotificationPage;
+  HyperNotificationRead: import("./models/HyperNotificationRead").HyperNotificationRead;
+  HyperNotificationReadReceipt: import("./models/HyperNotificationReadReceipt").HyperNotificationReadReceipt;
+  HyperNotificationSource: import("./models/HyperNotificationSource").HyperNotificationSource;
+  HyperNotificationSources: import("./models/HyperNotificationSources").HyperNotificationSources;
+  HyperNotificationEventPayload: import("./models/HyperNotificationEventPayload").HyperNotificationEventPayload;
+  HyperNotificationEvent: import("./models/HyperNotificationEvent").HyperNotificationEvent;
   HyperTaskEventPayload: import("./models/HyperTaskEventPayload").HyperTaskEventPayload;
   HyperTaskEvent: import("./models/HyperTaskEvent").HyperTaskEvent;
   HyperTaskControlRequest: import("./models/HyperTaskControlRequest").HyperTaskControlRequest;
   HyperTaskControlReceipt: import("./models/HyperTaskControlReceipt").HyperTaskControlReceipt;
   HyperTaskSettingsPatch: import("./models/HyperTaskSettingsPatch").HyperTaskSettingsPatch;
   HyperTaskSettingsReceipt: import("./models/HyperTaskSettingsReceipt").HyperTaskSettingsReceipt;
+  HyperInstructionReceipt: import("./models/HyperInstructionReceipt").HyperInstructionReceipt;
+  HyperInstructionPage: import("./models/HyperInstructionPage").HyperInstructionPage;
   HyperTaskDetail: import("./models/HyperTaskDetail").HyperTaskDetail;
   HyperTaskPage: import("./models/HyperTaskPage").HyperTaskPage;
   HyperTaskSummary: import("./models/HyperTaskSummary").HyperTaskSummary;
@@ -433,7 +445,4 @@ export interface Schemas {
   ProviderScopeMigration: import("./models/ProviderScopeMigration").ProviderScopeMigration;
   ProviderScopePreview: import("./models/ProviderScopePreview").ProviderScopePreview;
   ProviderScopeMigrationResult: import("./models/ProviderScopeMigrationResult").ProviderScopeMigrationResult;
-  HyperInstructionReceipt: import("./models/HyperInstructionReceipt").HyperInstructionReceipt;
-  HyperInstructionPage: import("./models/HyperInstructionPage").HyperInstructionPage;
-  HyperInputDelivery: import("./models/HyperInputDelivery").HyperInputDelivery;
 }

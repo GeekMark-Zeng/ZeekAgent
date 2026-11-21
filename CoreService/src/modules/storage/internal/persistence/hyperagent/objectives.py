@@ -21,7 +21,7 @@ from zeekagent.domain.hyper_objectives import (
 )
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.mutations import MutationResult
-from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.domain.serialization import canonical_json, content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordinator_models import ModelLookup
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
     current_completion,
@@ -183,14 +183,20 @@ class ObjectiveJournal:
             else None,
         )
 
-    async def history(self, identity: str, limit: int, cursor: str | None) -> HyperInputPage:
+    async def history(
+        self, identity: str, limit: int, cursor: str | None, revision: int | None = None
+    ) -> HyperInputPage:
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             if not await connection.scalar(
                 select(objectives.c.id).where(objectives.c.id == identity)
             ):
                 raise missing()
-            scope = await DirectoryCursor.for_query(connection, "objective_inputs", identity)
+            scope = await DirectoryCursor.for_query(
+                connection,
+                "objective_inputs",
+                identity if revision is None else canonical_json([identity, revision]),
+            )
             fields = [
                 name
                 for name in HyperInputSummary.model_fields
@@ -204,6 +210,8 @@ class ObjectiveJournal:
                     inputs.c.issuer_kind == "user",
                 )
             )
+            if revision is not None:
+                statement = statement.where(inputs.c.input_revision == revision)
             if cursor:
                 statement = statement.where(inputs.c.input_revision < int(scope.after(cursor)))
             rows = (

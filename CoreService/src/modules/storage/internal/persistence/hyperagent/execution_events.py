@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert
 
 from zeekagent.domain.events import EventDraft, StoredEvent
+from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import workspace_event
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     inbox,
@@ -62,6 +63,7 @@ async def report_event(
         .returning(inbox.c.event_id)
     )
     if recorded:
+        await workspace_event(tx, goal, work_item_id, event, source_id)
         await tx.append_event(
             EventDraft(
                 type="hyper.task.changed",

@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.122; 200 operations, 156 paths, 436 models.
+Generated from OpenAPI 1.0.0-rc.123; 203 operations, 159 paths, 445 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -26,8 +26,12 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="listhypertargetresolutions"></a>listHyperTargetResolutions | GET | `/api/v1/hyperagent/objectives/{objective_id}/target-resolutions` | HyperAgent |
 | <a id="resolvehypertarget"></a>resolveHyperTarget | POST | `/api/v1/hyperagent/objectives/{objective_id}/target-resolutions` | HyperAgent |
 | <a id="answerhypertargetresolution"></a>answerHyperTargetResolution | POST | `/api/v1/hyperagent/objectives/{objective_id}/target-resolutions/{resolution_id}/answer` | HyperAgent |
+| <a id="listhypernotifications"></a>listHyperNotifications | GET | `/api/v1/hyperagent/notifications` | HyperAgent |
+| <a id="listhypernotificationsources"></a>listHyperNotificationSources | GET | `/api/v1/hyperagent/notifications/{notification_id}/sources` | HyperAgent |
+| <a id="markhypernotificationread"></a>markHyperNotificationRead | POST | `/api/v1/hyperagent/notifications/{notification_id}/read` | HyperAgent |
 | <a id="listhypertasks"></a>listHyperTasks | GET | `/api/v1/hyperagent/tasks` | HyperAgent |
 | <a id="gethypertask"></a>getHyperTask | GET | `/api/v1/hyperagent/tasks/{task_id}` | HyperAgent |
+| <a id="listhypertaskinstructions"></a>listHyperTaskInstructions | GET | `/api/v1/hyperagent/tasks/{task_id}/instructions` | HyperAgent |
 | <a id="listhyperjointattempts"></a>listHyperJointAttempts | GET | `/api/v1/hyperagent/tasks/{task_id}/joint-attempts` | HyperAgent |
 | <a id="pausehypertask"></a>pauseHyperTask | POST | `/api/v1/hyperagent/tasks/{task_id}/pause` | HyperAgent |
 | <a id="resumehypertask"></a>resumeHyperTask | POST | `/api/v1/hyperagent/tasks/{task_id}/resume` | HyperAgent |
@@ -210,4 +214,3 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="streamworkspacefileevents"></a>streamWorkspaceFileEvents | GET | `/api/v1/workspaces/{workspace_id}/file-events` | Changes |
 | <a id="previewproviderscopemigration"></a>previewProviderScopeMigration | POST | `/api/v1/providers/{provider_id}/scope-preview` | Providers |
 | <a id="migrateproviderscope"></a>migrateProviderScope | POST | `/api/v1/providers/{provider_id}/scope` | Providers |
-| <a id="listhypertaskinstructions"></a>listHyperTaskInstructions | GET | `/api/v1/hyperagent/tasks/{task_id}/instructions` | HyperAgent |

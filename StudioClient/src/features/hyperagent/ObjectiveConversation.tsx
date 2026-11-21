@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
+import type { NoticeFocus } from "./NotificationInbox";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { record, records, text, type RecordValue } from "../../state/records";
@@ -85,6 +86,7 @@ export function InputHistory({
   revision,
   onCurrentPage,
   currentCompletion,
+  focus,
 }: {
   id: string;
   epoch: string;
@@ -93,13 +95,16 @@ export function InputHistory({
   revision?: number;
   onCurrentPage?: (visible: boolean) => void;
   currentCompletion?: string;
+  focus?: NoticeFocus;
 }) {
   const [previous, setPrevious] = useState<string[]>([]);
   const cursor = previous.at(-1);
   const { api, selectWorkspace, selectSession } = useClient();
   const options = {
     path: { objective_id: id },
-    query: { limit: 30, ...(cursor && { cursor }) },
+    query: { limit: 30, ...(cursor && { cursor }),
+      ...(focus?.kind === "delivery" && { input_revision: focus.revision }),
+      ...(focus?.kind === "target" && revision && { input_revision: revision }) },
   };
   const page = useQuery("listHyperObjectiveInputs", options);
   const queryKey = api.key("listHyperObjectiveInputs", options);
@@ -183,7 +188,7 @@ export function InputHistory({
                 ? children
                 : undefined}
             </PlanReceipt>
-            {records(row.completions).map((receipt) =>
+            {records(row.completions).filter(receipt => focus?.kind !== "delivery" || receipt.id === focus.id).map((receipt) =>
               <DeliveryReceipt key={text(receipt.id)} receipt={receipt} current={receipt.id === currentCompletion} />
             )}
           </article>
@@ -238,6 +243,8 @@ export function ObjectiveConversation({
   detail,
   canSend,
   select,
+  focus,
+  clearFocus,
 }: {
   id: string;
   scope: string;
@@ -245,6 +252,8 @@ export function ObjectiveConversation({
   detail: RecordValue;
   canSend: boolean;
   select: (id: string) => void;
+  focus?: NoticeFocus;
+  clearFocus: () => void;
 }) {
   const { api } = useClient();
   const t = useTranslation();
@@ -282,6 +291,7 @@ export function ObjectiveConversation({
       input_revision: Number(revision),
       limit: 20,
       ...(cursor && { cursor }),
+      ...(focus?.kind === "target" && { resolution_id: focus.id }),
     },
   };
   const targetPage = useQuery(
@@ -475,6 +485,11 @@ export function ObjectiveConversation({
           role="log"
           aria-live="polite"
         >
+          {focus && <button type="button" className="text-button hyper-notice-back" onClick={clearFocus}>
+            <Glyph name="back" size={14} />{t("Show full conversation")}
+          </button>}
+          {focus?.kind === "target" && targetPage.loaded && !targetPage.error && !targetPage.rows.length &&
+            <p role="status">{t("This workspace choice is no longer available.")}</p>}
           {id ? (
             <InputHistory
               id={id}
@@ -483,6 +498,7 @@ export function ObjectiveConversation({
               revision={revision}
               onCurrentPage={setOnCurrentPage}
               currentCompletion={text(record(detail.completion).id)}
+              focus={focus}
             >
               {hasPlan && (targetPage.error || targetPage.rows.length > 0) ? (
                 targetPage.error ? (

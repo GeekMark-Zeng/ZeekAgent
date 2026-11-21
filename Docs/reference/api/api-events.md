@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-28
+reviewed: 2026-11-21
 ---
 
 # CoreService SSE 事件参考
@@ -8,6 +8,10 @@ reviewed: 2026-10-28
 [返回文档总索引](../../README.md)
 
 订阅入口为 `GET /api/v1/events`，响应 `text/event-stream`。每个 `data` 为一个 ServerEvent JSON 对象；这是持续的 SSE 文本流，不是 JSON 数组。`x-json-event-schema` 仅帮助工具找到 JSON 载荷定义，OpenAPI 3.1 不会因此自动校验整段流。完整订阅参数见 [API 参考](operations.md#streamevents)。
+
+## 协调通知
+
+`hyper.notification.published` 表示协调通知已发布或出现新的业务修订，`hyper.notification.changed` 表示阅读回执或原待办状态发生变化。两种事件都只携带 `objective_id`、`notification_id` 和 `semantic_revision`。客户端刷新对应的通知查询，原生审批和回答在所属会话处理。[通知查询](operations.md#listhypernotifications)
 
 ## 子任务事件的三个分支
 

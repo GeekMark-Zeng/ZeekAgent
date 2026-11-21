@@ -11,6 +11,12 @@ from zeekagent.domain.hyper_execution_settings import (
 )
 from zeekagent.domain.hyper_handoffs import HyperFileHandoffState
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
+from zeekagent.domain.hyper_notifications import (
+    HyperNotificationPage,
+    HyperNotificationRead,
+    HyperNotificationReadReceipt,
+    HyperNotificationSources,
+)
 from zeekagent.domain.hyper_objectives import (
     HyperEpochRequest,
     HyperInputPage,
@@ -62,6 +68,45 @@ def global_coordinator(request: Request) -> HyperAgent:
 
 
 Coordinator = Annotated[HyperAgent, Depends(global_coordinator)]
+
+
+@router.get(
+    "/notifications",
+    operation_id="listHyperNotifications",
+    summary="Browse published coordination notifications",
+)
+async def list_notifications(
+    coordinator: Coordinator,
+    objective_id: str | None = None,
+    unread_only: bool = False,
+    limit: Annotated[int, Query(ge=0, le=200)] = 50,
+    cursor: Cursor = None,
+) -> HyperNotificationPage:
+    return await coordinator.notifications.page(objective_id, unread_only, limit, cursor)
+
+
+@router.get(
+    "/notifications/{notification_id}/sources",
+    operation_id="listHyperNotificationSources",
+    summary="Browse the original workspace results included in a stage or final report",
+)
+async def list_notification_sources(
+    notification_id: str, coordinator: Coordinator, limit: PageSize = 50, cursor: Cursor = None
+) -> HyperNotificationSources:
+    return await coordinator.notifications.sources(notification_id, limit, cursor)
+
+
+@router.post(
+    "/notifications/{notification_id}/read",
+    operation_id="markHyperNotificationRead",
+    summary="Acknowledge the displayed revision of one notification",
+    openapi_extra=IDEMPOTENT,
+    response_model=HyperNotificationReadReceipt,
+)
+async def mark_notification_read(
+    notification_id: str, coordinator: Coordinator, body: HyperNotificationRead, key: IdempotencyKey
+) -> JSONResponse:
+    return mutation_response(await coordinator.notifications.read(notification_id, body, key))
 
 
 @router.get("/tasks", operation_id="listHyperTasks", summary="Browse coordination work items")
@@ -316,9 +361,13 @@ async def create_objective(
     summary="Read original user messages",
 )
 async def list_inputs(
-    objective_id: str, coordinator: Coordinator, limit: PageSize = 50, cursor: Cursor = None
+    objective_id: str,
+    coordinator: Coordinator,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+    input_revision: Annotated[int | None, Query(ge=1)] = None,
 ) -> HyperInputPage:
-    return await coordinator.objectives.history(objective_id, limit, cursor)
+    return await coordinator.objectives.history(objective_id, limit, cursor, input_revision)
 
 
 @router.post(
@@ -363,10 +412,13 @@ async def list_targets(
     objective_id: str,
     coordinator: Coordinator,
     input_revision: Annotated[int | None, Query(ge=1)] = None,
+    resolution_id: str | None = None,
     limit: PageSize = 50,
     cursor: Cursor = None,
 ) -> HyperTargetPage:
-    return await coordinator.targets.page(objective_id, input_revision, limit, cursor)
+    return await coordinator.targets.page(
+        objective_id, input_revision, limit, cursor, resolution_id
+    )
 
 
 @router.post(
