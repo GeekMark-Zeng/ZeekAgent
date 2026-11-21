@@ -184,9 +184,11 @@ class HandoffReader:
                 {"data": base64.b64encode(data[request.offset : end]).decode("ascii")},
                 len(data),
             )
-        if request.offset > total:
+        if request.offset > 0 and request.offset >= total:
             raise ServiceError(
-                ErrorCode.INVALID_REQUEST, "The offset exceeds the file length.", 422
+                ErrorCode.INVALID_REQUEST,
+                "The offset is outside the file content. Start at zero or follow next_offset.",
+                422,
             )
         receipt = await self.confirm_read(first)
         return {

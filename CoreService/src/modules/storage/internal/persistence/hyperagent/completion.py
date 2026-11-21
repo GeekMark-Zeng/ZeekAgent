@@ -23,6 +23,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_batches im
     supersede_stages,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import signal
+from zeekagent.modules.storage.internal.persistence.hyperagent.prerequisite_reads import (
+    incomplete_handoffs,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import occupies_seat
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_evidence import (
     current_evidence,
@@ -101,6 +104,8 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
         .exists()
     )
     if await connection.scalar(select(or_(missing, unassigned, pending, unfinished))):
+        return None
+    if await connection.scalar(select(incomplete_handoffs(goal, revision))):
         return None
     rows = (
         (

@@ -44,6 +44,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.instruction_histo
     instruction_page,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence import attempts_page
+from zeekagent.modules.storage.internal.persistence.hyperagent.prerequisite_reads import (
+    recipient_has_read,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import task_reports
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -442,7 +445,10 @@ class WorkItemQueue:
             current = {}
             if references:
                 grants = await connection.execute(
-                    select(valid_grants).where(
+                    select(
+                        valid_grants,
+                        recipient_has_read(task_id, valid_grants.c.id).label("read_by_recipient"),
+                    ).where(
                         valid_grants.c.id.in_(references),
                         valid_grants.c.recipient_item_id == task_id,
                     )
@@ -459,7 +465,7 @@ class WorkItemQueue:
             )
             grant = current.get(row.result_ref)
             if grant:
-                edge.state = "read" if grant.consumption_receipt_ref else "available"
+                edge.state = "read" if grant.read_by_recipient else "available"
                 edge.handoff = HyperHandoffReference(
                     id=grant.id,
                     path=grant.path,
