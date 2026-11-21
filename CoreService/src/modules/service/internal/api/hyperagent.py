@@ -45,7 +45,11 @@ from zeekagent.domain.hyper_tasks import (
     HyperTaskPage,
     HyperTaskState,
 )
-from zeekagent.domain.hyperagent import HyperAgentPage, HyperWorkspacePage
+from zeekagent.domain.hyperagent import (
+    HyperAgentPage,
+    HyperWorkspaceActivityPage,
+    HyperWorkspacePage,
+)
 from zeekagent.modules.hyperagent.api.directory import HyperAgent
 from zeekagent.modules.service.internal.api.dependencies import (
     IDEMPOTENT,
@@ -69,6 +73,21 @@ def global_coordinator(request: Request) -> HyperAgent:
 
 
 Coordinator = Annotated[HyperAgent, Depends(global_coordinator)]
+
+
+@router.get(
+    "/workspaces/{workspace_id}/activity",
+    operation_id="listHyperWorkspaceActivity",
+    summary="Browse recent work with a current workspace result or delivery reference",
+)
+async def list_workspace_activity(
+    workspace_id: str,
+    coordinator: Coordinator,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+    task_id: Annotated[str | None, Query(min_length=1, max_length=128)] = None,
+) -> HyperWorkspaceActivityPage:
+    return await coordinator.workspace_activity(workspace_id, limit, cursor, task_id)
 
 
 @router.get(

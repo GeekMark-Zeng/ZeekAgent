@@ -6,8 +6,10 @@ from dataclasses import dataclass
 from typing import Literal
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_source_text import addressed_ranges
 from zeekagent.domain.hyper_targets import TargetBasis
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
+from zeekagent.domain.workspace_profile import label_key
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,7 +46,7 @@ def resolve_workspace(
             return WorkspaceMatch("clarify", candidates)
         bound = tuple(c for c in candidates if c.id == bound_workspace_id)
         return WorkspaceMatch("binding" if len(bound) == 1 else "unavailable", bound)
-    folded = term.casefold()
+    folded = label_key(term)
     reason: Literal["id", "path", "alias"] = "id"
     matches = tuple(c for c in candidates if c.id == term)
     if not matches and os.path.isabs(term):
@@ -53,15 +55,17 @@ def resolve_workspace(
         )
         reason = "path"
     if not matches:
-        matches = tuple(c for c in candidates if any(a.casefold() == folded for a in c.aliases))
+        matches = tuple(c for c in candidates if any(label_key(a) == folded for a in c.aliases))
         reason = "alias"
+        if matches and any(c not in matches and label_key(c.name) == folded for c in candidates):
+            return WorkspaceMatch("clarify", candidates)
     if len(matches) == 1:
         if bound_workspace_id and bound_workspace_id != matches[0].id:
             return WorkspaceMatch("reassignment", matches)
         return WorkspaceMatch(reason, matches)
     if not matches:
         matches = tuple(
-            c for c in candidates if any(folded in s.casefold() for s in (c.name, *c.aliases))
+            c for c in candidates if any(folded in label_key(s) for s in (c.name, *c.aliases))
         )
     return WorkspaceMatch("clarify" if matches else "unavailable", matches)
 
@@ -84,7 +88,12 @@ def answer_workspace_choice(
     else:
         match = resolve_workspace(answer, offered).selected
         if match is None and answer:
-            named = tuple(c for c in offered if c.name.casefold() == answer.casefold())
+            key = label_key(answer)
+            named = tuple(
+                c
+                for c in offered
+                if label_key(c.name) == key or any(label_key(a) == key for a in c.aliases)
+            )
             if len(named) == 1:
                 match = named[0]
     if match is None:
@@ -98,11 +107,24 @@ def answer_workspace_choice(
 class WorkspaceTargetSelection:
     """Model-suggested references are hints. Only host identities can register work."""
 
-    def mentioned(self, reference: str, message: str, *, identity: bool) -> bool:
+    def mentioned(
+        self, reference: str, message: str, *, identity: bool, alias: bool = False
+    ) -> bool:
         if os.path.isabs(reference):
             reference, message = os.path.normcase(reference), os.path.normcase(message)
         if not identity:
-            return reference.casefold() in message.casefold()
+            return label_key(reference) in label_key(message)
+        if alias:
+            reference, message = label_key(reference), label_key(message)
+            if any(label_key(label) == reference for _, _, label in addressed_ranges(message)):
+                return True
+            directed = r"(?:\u5728|\u8ba9|\u7ed9|\u7531|\u4ea4\u7ed9|\u5de5\u4f5c\u533a)"
+            action = (
+                r"(?=(?:\u4e2d)?(?:\u4fee\u590d|\u6838\u5bf9|\u68c0\u67e5"
+                r"|\u5b9e\u73b0|\u9a8c\u8bc1|\u5b8c\u6210|\u5f00\u53d1))"
+            )
+            if re.search(directed + r"\s*" + re.escape(reference) + r"\s*" + action, message):
+                return True
         # A path or identity prefix inside a longer token does not name that workspace.
         boundary = r"[\w./\\:\-]"
         return (
@@ -115,7 +137,10 @@ class WorkspaceTargetSelection:
 
     @staticmethod
     def candidates(offered: list[HyperWorkspaceSummary]) -> tuple[WorkspaceCandidate, ...]:
-        return tuple(WorkspaceCandidate(c.id, c.version, c.name, c.root_path) for c in offered)
+        return tuple(
+            WorkspaceCandidate(c.id, c.version, c.name, c.root_path, tuple(c.aliases))
+            for c in offered
+        )
 
     def exact(
         self, reference: str, offered: list[HyperWorkspaceSummary]

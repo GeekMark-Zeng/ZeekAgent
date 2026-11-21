@@ -590,6 +590,10 @@ HyperTaskExecution:
 HyperTaskEventPayload:
   type: object
   properties:
+    workspace_id:
+      type: string
+      minLength: 1
+      description: Present when a published workspace result can change directory searches and recent work.
     objective_id:
       type: string
       minLength: 1

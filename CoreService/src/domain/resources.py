@@ -9,6 +9,7 @@ from pydantic_core import CoreSchema
 
 from zeekagent.domain.models import Diagnostic, PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.serialization import new_id
+from zeekagent.domain.workspace_profile import WorkspaceAliases, WorkspaceDescription
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 NonemptyString = Annotated[str, Field(min_length=1)]
@@ -59,6 +60,8 @@ class PatchModel(StrictModel):
 
 class WorkspaceCreate(StrictModel):
     root_path: NonemptyString
+    description: WorkspaceDescription = Field(default="", exclude_if=lambda v: not v)
+    aliases: WorkspaceAliases = Field(default_factory=list, exclude_if=lambda v: not v)
     name: NonemptyString | None = Field(
         default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
     )
@@ -74,9 +77,14 @@ class WorkspaceCreate(StrictModel):
 class WorkspacePatch(PatchModel):
     name: NonemptyString | None = None
     archived: StrictBool | None = None
+    description: WorkspaceDescription | None = None
+    aliases: WorkspaceAliases | None = None
 
 
 class Workspace(Resource):
+    description: WorkspaceDescription = Field(default="", exclude_if=lambda v: not v)
+    aliases: WorkspaceAliases = Field(default_factory=list, exclude_if=lambda v: not v)
+    modified_at: datetime | None = Field(default=None, exclude_if=lambda v: v is None)
     archived: bool = False
     deleted_at: datetime | None = None
     root_path: str

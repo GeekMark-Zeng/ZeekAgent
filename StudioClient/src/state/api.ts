@@ -21,6 +21,8 @@ import {
 export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id"> & {
   objective_id?: string;
   task_id?: string;
+  workspace_id?: string;
+  directorySearch?: boolean;
 };
 
 export interface QueryState {
@@ -292,9 +294,13 @@ export class CoreApi {
             "getRunChangeDiff",
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
+        (!scope?.directorySearch || !!query.options.query?.query) &&
+        (query.operation !== "listHyperWorkspaceActivity" ||
+          !scope?.objective_id || !!scope.workspace_id || this.cache.get(key)?.loading ||
+          records(record(this.cache.get(key)?.data).items).some(result => result.objective_id === scope.objective_id)) &&
         (!scope?.task_id || showsReportFrom(query.operation, this.cache.get(key), scope.task_id)) &&
         (!scope ||
-          (["run_id", "session_id", "objective_id", "task_id"] as const).every((key) => {
+          (["run_id", "session_id", "objective_id", "task_id", "workspace_id"] as const).every((key) => {
             const queried =
               query.options.path?.[key] || query.options.query?.[key];
             return !queried || !scope[key] || queried === scope[key];

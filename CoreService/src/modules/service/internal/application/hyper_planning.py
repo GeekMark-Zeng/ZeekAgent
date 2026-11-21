@@ -152,6 +152,9 @@ class CoordinatorWorker:
             for checked in checked_bindings.values():
                 await self.policy.authorize_coordinator(checked)
             await self.journal.require_current(lease)
+            result._directory_hints = await self.journal.targets.prepare_hints(
+                plan, sources[-1].text
+            )
             result.plan = plan
             result.source_refs = [source.input_id for source in sources]
         except (ValidationError, OutputParserException):

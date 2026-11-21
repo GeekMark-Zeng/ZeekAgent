@@ -9,6 +9,7 @@ from pydantic.json_schema import SkipJsonSchema
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
 from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt
+from zeekagent.domain.hyper_profile_commands import HyperProfileEdit
 from zeekagent.domain.models import PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.resources import NonemptyString
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
@@ -155,6 +156,7 @@ class HyperInputSummary(StrictModel):
     text: str
     input_revision: PositiveInt
     delivery_state: str
+    profile_edit: HyperProfileEdit | None = Field(default=None, exclude_if=lambda v: v is None)
     deliveries: list[HyperInputDelivery] = Field(default_factory=list, exclude_if=lambda v: not v)
     completions: list[HyperFinalNotice] = Field(default_factory=list, exclude_if=lambda v: not v)
     execution_settings: HyperExecutionPreferences | None

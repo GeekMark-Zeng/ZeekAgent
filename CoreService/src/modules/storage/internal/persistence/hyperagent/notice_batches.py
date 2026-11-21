@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, select, update
 from sqlalchemy.dialects.sqlite import insert
 
+from zeekagent.domain.events import EventDraft
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report import reply_receipt
@@ -37,7 +38,13 @@ async def record_workspace_reply(tx: Transaction, run: Run) -> None:
         (
             await conn.execute(
                 select(
-                    r.id, r.session_id, r.turn_id, r.generation, w.objective_id, w.input_revision
+                    r.id,
+                    r.session_id,
+                    r.turn_id,
+                    r.generation,
+                    w.objective_id,
+                    w.input_revision,
+                    w.workspace_id,
                 )
                 .select_from(
                     assignments.join(work_items, w.id == a.work_item_id)
@@ -152,6 +159,19 @@ async def record_workspace_reply(tx: Transaction, run: Run) -> None:
         )
     )
     tx.notification_schedule_changed = True
+    await tx.append_event(
+        EventDraft(
+            type="hyper.task.changed",
+            payload={
+                "objective_id": row.objective_id,
+                "workspace_id": row.workspace_id,
+                "task_id": limit.work_item_id,
+                "generation": run.generation,
+                "run_status": "succeeded",
+                "source_version": reply.message_version,
+            },
+        )
+    )
 
 
 async def include_current(

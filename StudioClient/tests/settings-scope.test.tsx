@@ -101,6 +101,15 @@ it("defaults settings to user scope even when a session workspace is selected", 
   expect(screen.getAllByText("Project A").length).toBeGreaterThan(0);
 });
 
+it("translates the active breadcrumb after switching to a named workspace", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  show();
+  const tabs = document.querySelector(".settings-scope-tabs") as HTMLElement;
+  fireEvent.click(within(tabs).getAllByRole("button")[1]);
+  await waitFor(() => expect(document.querySelector(".breadcrumb")?.textContent)
+    .toContain("Project A/\u5de5\u4f5c\u533a\u8bbe\u7f6e"));
+});
+
 it("invalidates cached workspace inheritance after a user default changes", async () => {
   const client = show();
   bridge.request.mockResolvedValueOnce({

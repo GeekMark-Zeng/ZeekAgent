@@ -7,7 +7,9 @@ from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 
 
 class TargetSelection(Protocol):
-    def mentioned(self, reference: str, message: str, *, identity: bool) -> bool: ...
+    def mentioned(
+        self, reference: str, message: str, *, identity: bool, alias: bool = False
+    ) -> bool: ...
 
     def exact(
         self, reference: str, offered: list[HyperWorkspaceSummary]

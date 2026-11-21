@@ -19,6 +19,7 @@ const operations: Record<string, OperationId[]> = {
     "listHyperTaskReports", "getHyperReportReview",
     "listHyperNotifications",
     "listHyperNotificationSources",
+    "listHyperWorkspaceActivity",
   ],
   "hyper.input.changed": ["getHyperObjective", "listHyperObjectiveInputs", "getHyperReportReview"],
   "hyper.task.changed": [
@@ -121,6 +122,19 @@ export class EventRefresh {
       this.states.delete(event.run_id);
     if (this.states.size > 500)
       this.states.delete(this.states.keys().next().value!);
+    const resultWorkspace =
+      event.type === "hyper.task.changed" && typeof event.payload.workspace_id === "string"
+        ? event.payload.workspace_id : undefined;
+    if (resultWorkspace) {
+      this.pending.set(JSON.stringify(["workspace-result", resultWorkspace]), {
+        operation: "listHyperWorkspaceActivity", scope: { workspace_id: resultWorkspace },
+      });
+    }
+    if (resultWorkspace || event.type === "hyper.objective.changed") {
+      this.pending.set("workspace-result-search", {
+        operation: "listHyperWorkspaces", scope: { directorySearch: true },
+      });
+    }
     const selected =
       event.type === "configuration.changed" &&
       event.payload.resource_kind === "hyperagent"

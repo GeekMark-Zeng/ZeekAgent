@@ -37,6 +37,9 @@ async def legacy_database(tmp_path):
             "OR name LIKE 'zeek_writes_%')"
         ).fetchall():
             connection.execute(f'DROP TRIGGER "{name}"')
+        from tests.persistence.test_coordination_upgrade import remove_profile_schema
+
+        remove_profile_schema(connection)
         for name in ("parts", "chunks", "payloads"):
             connection.execute(f"DROP TABLE zeek_checkpoint_{name}")
         for (name,) in connection.execute(
@@ -74,7 +77,7 @@ async def test_compaction_migrates_without_deleting_history_or_changing_business
     assert database.read_bytes() == original
     report = await asyncio.to_thread(maintenance.compact)
     assert report["source_revision"] == "current-10"
-    assert report["target_revision"] == "current-18"
+    assert report["target_revision"] == "current-19"
     with closing(sqlite3.connect(database)) as upgraded:
         assert upgraded.execute("SELECT count(*) FROM zeek_hyper_objectives").fetchone() == (0,)
     assert report["checkpoints"] == report["writes"] == 8

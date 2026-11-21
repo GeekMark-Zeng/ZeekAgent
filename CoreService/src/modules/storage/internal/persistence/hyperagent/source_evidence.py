@@ -10,7 +10,7 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, Select
 
-from zeekagent.domain.hyper_inquiries import READ_ONLY_STATES
+from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
 from zeekagent.domain.hyper_requirements import HyperRequirementEvidence
 from zeekagent.domain.hyper_tasks import HyperTaskDetail
 from zeekagent.domain.runs import Run
@@ -322,7 +322,7 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
             inputs.c.objective_id == bindparam("source_objective"),
             inputs.c.issuer_kind == "user",
             or_(
-                (inputs.c.delivery_state.not_in(("addressed", *READ_ONLY_STATES)))
+                (inputs.c.delivery_state.not_in(("addressed", *NON_PLANNING_STATES)))
                 & (inputs.c.input_revision <= bindparam("source_revision"))
                 & ~select(mandates.c.id).where(active_source_mandate).correlate(inputs).exists(),
                 (inputs.c.delivery_state == "addressed") & withdrawn_input,

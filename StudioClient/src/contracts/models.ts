@@ -452,4 +452,8 @@ export interface Schemas {
   HyperWorkspaceReportPage: import("./models/HyperWorkspaceReportPage").HyperWorkspaceReportPage;
   HyperInquiryReceipt: import("./models/HyperInquiryReceipt").HyperInquiryReceipt;
   HyperReviewJobResult: import("./models/HyperReviewJobResult").HyperReviewJobResult;
+  HyperProfileEdit: import("./models/HyperProfileEdit").HyperProfileEdit;
+  HyperWorkspaceActivity: import("./models/HyperWorkspaceActivity").HyperWorkspaceActivity;
+  HyperWorkspaceActivityPage: import("./models/HyperWorkspaceActivityPage").HyperWorkspaceActivityPage;
+  HyperWorkspaceActivityRef: import("./models/HyperWorkspaceActivityRef").HyperWorkspaceActivityRef;
 }

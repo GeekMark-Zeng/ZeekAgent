@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_source_text import addressed_ranges
 from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.contracts.api.coordination import CoordinationInput, ReceiverPassage
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import file_rules
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -117,15 +118,37 @@ async def receiver_passages(
         if await conn.scalar(select(select(s.source_input_id).where(*this_plan).exists())):
             return ()
         reference = target.workspace_reference
-        if (
-            reference
-            and source.text.count(reference) == 1
-            and not await conn.scalar(
-                select(
-                    select(t.id).where(*plan, t.proposal_index != target.proposal_index).exists()
-                )
-            )
+        if reference and not await conn.scalar(
+            select(select(t.id).where(*plan, t.proposal_index != target.proposal_index).exists())
         ):
+            directly_named = [
+                (left, right)
+                for left, right, label in addressed_ranges(source.text, single_sentence=True)
+                if label_key(label) == label_key(reference)
+            ]
+            if len(directly_named) == 1:
+                start, end = directly_named[0]
+                # Additional clauses still need their own source allocation.
+                split = re.search(
+                    r"[,\uff0c]|\s+and\s+(?:ask|tell|keep)\b|(?:\u5e76|\u518d)\u8ba9",
+                    source.text[start:end],
+                    re.IGNORECASE,
+                )
+                if split:
+                    end = start + split.start()
+                return (
+                    ReceiverPassage(
+                        source.input_id,
+                        source.revision,
+                        start,
+                        end,
+                        source.text[start:end],
+                        False,
+                        False,
+                    ),
+                )
+            if source.text.count(reference) != 1:
+                return await named_handoff_passages(conn, item, source)
             at = source.text.index(reference)
             # The workspace reference may itself contain dots, spaces or punctuation.
             # Keep the directly addressed clause; subsequent free text needs its own allocation.
@@ -172,7 +195,7 @@ async def receiver_passages(
     addresses = {
         identity: deque(addressed_ranges(text)) for identity, (_, text) in originals.items()
     }
-    mentioned: set[str] = set()
+    mentioned: set[tuple[str, str]] = set()
     for row in rows:
         revision, text = originals.get(row.source_input_id, (0, ""))
         if revision != row.source_revision or not (
@@ -190,7 +213,7 @@ async def receiver_passages(
         for start, _, reference in labels:
             if start >= row.end_offset:
                 break
-            mentioned.add(reference)
+            mentioned.add((row.source_input_id, reference))
         result.append(
             ReceiverPassage(
                 row.source_input_id,
@@ -203,7 +226,18 @@ async def receiver_passages(
             )
         )
     own = target.workspace or {}
-    for reference in mentioned:
+    original_owners: dict[tuple[str, str], set[str]] = {}
+    if mentioned:
+        for origin, label, workspace in await conn.execute(
+            select(t.source_input_id, t.workspace_reference, t.workspace).where(
+                t.objective_id == source.objective_id,
+                t.source_input_id.in_({identity for identity, _ in mentioned}),
+                t.state == "registered",
+                t.basis == "alias",
+            )
+        ):
+            original_owners.setdefault((origin, label_key(label)), set()).add(workspace["id"])
+    for origin, reference in mentioned:
         if reference == item:
             continue
         if re.fullmatch(r"hitem_[0-9a-f]{32}", reference):
@@ -217,7 +251,10 @@ async def receiver_passages(
             own.get("root_path", "")
         ):
             continue
-        if any(candidate.id != own.get("id") for candidate in await lookup(conn, reference)):
+        owners = original_owners.get((origin, label_key(reference)))
+        if owners is None:
+            owners = {candidate.id for candidate in await lookup(conn, reference)}
+        if any(identifier != own.get("id") for identifier in owners):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,
                 "The original passage addresses a different registered workspace.",

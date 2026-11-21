@@ -219,7 +219,9 @@ def create_app(
             )
             app.state.hyperagent = HyperAgent(
                 WorkspaceDirectory(connections.business),
-                ObjectiveJournal(connections.business, planning if start_executor else None),
+                ObjectiveJournal(
+                    connections.business, targets.policy, planning if start_executor else None
+                ),
                 planning,
                 targets,
                 WorkItemQueue(connections.business),

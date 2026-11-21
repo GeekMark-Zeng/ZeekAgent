@@ -521,7 +521,9 @@ class PlanningJournal:
             result.plan, result.reason = None, "superseded"
             return
         added_requirement = (
-            await self.targets.from_plan(tx, decision, result.plan) if result.plan else False
+            await self.targets.from_plan(tx, decision, result.plan, result._directory_hints)
+            if result.plan
+            else False
         )
         if result.plan and result.plan.source_assignments:
             await assign_sources(

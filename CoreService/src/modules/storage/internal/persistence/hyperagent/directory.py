@@ -1,105 +1,50 @@
 """Indexed seek pages over live workspace summaries, without materialized list snapshots."""
 
-import base64
-import hmac
-from dataclasses import dataclass
+from sqlalchemy import func, select
 
-from sqlalchemy import func, or_, select
-from sqlalchemy.ext.asyncio import AsyncConnection
-
-from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyperagent import (
     HyperAgentPage,
     HyperAgentSummary,
+    HyperWorkspaceActivityPage,
     HyperWorkspacePage,
     HyperWorkspaceSummary,
 )
-from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     sessions,
     turns,
     workspaces,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
+    DirectoryCursor as DirectoryCursor,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory import (
+    matching_profile,
+    workspace_summaries,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.workspace_activity import (
+    activity_page,
+)
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
-from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
-
-
-@dataclass(frozen=True, slots=True)
-class DirectoryCursor:
-    key: bytes
-    scope: str
-
-    @classmethod
-    async def for_query(
-        cls, connection: AsyncConnection, resource: str, query: str | None
-    ) -> "DirectoryCursor":
-        metadata = dict(
-            (
-                await connection.execute(
-                    select(service_meta.c.key, service_meta.c.value_json).where(
-                        service_meta.c.key.in_(("event_epoch", "event_signing_key"))
-                    )
-                )
-            )
-            .tuples()
-            .all()
-        )
-        epoch, key = metadata.get("event_epoch"), metadata.get("event_signing_key")
-        if not isinstance(key, str) or not isinstance(epoch, str):
-            raise RuntimeError("The directory cursor scope is unavailable.")
-        return cls(
-            key.encode("utf-8"), canonical_json(["hyper-directory/1", epoch, resource, query])
-        )
-
-    def encode(self, identifier: str) -> str:
-        body = canonical_json([self.scope, identifier]).encode("utf-8")
-        signature = hmac.digest(self.key, body, "sha256")
-        return identifier + "." + base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")
-
-    def after(self, cursor: str | None) -> str:
-        if cursor is None:
-            return ""
-        identifier = cursor.rpartition(".")[0]
-        try:
-            if (
-                not identifier
-                or len(cursor) > 256
-                or not hmac.compare_digest(self.encode(identifier), cursor)
-            ):
-                raise ValueError
-        except (ValueError, TypeError) as exc:
-            raise ServiceError(
-                ErrorCode.INVALID_REQUEST, "Invalid cursor for this directory query."
-            ) from exc
-        return identifier
 
 
 class WorkspaceDirectory:
     def __init__(self, database: Database) -> None:
         self._database = database
 
+    async def activity(
+        self, workspace_id: str, limit: int, cursor: str | None, task_id: str | None
+    ) -> HyperWorkspaceActivityPage:
+        async with self._database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            return await activity_page(conn, workspace_id, limit, cursor, task_id)
+
     async def workspaces(self, *, query: str, limit: int, cursor: str | None) -> HyperWorkspacePage:
         async with self._database.engine.connect() as connection:
             scope = await DirectoryCursor.for_query(connection, "workspaces", query)
-            statement = select(
-                workspaces.c.id,
-                workspaces.c.version,
-                workspaces.c.display_name.label("name"),
-                workspaces.c.canonical_root.label("root_path"),
-            ).where(
-                workspaces.c.archived_at.is_(None),
-                workspaces.c.deleted_at.is_(None),
-                workspaces.c.id > scope.after(cursor),
-            )
+            statement = workspace_summaries().where(workspaces.c.id > scope.after(cursor))
             if query:
-                statement = statement.where(
-                    or_(
-                        workspaces.c.id == query,
-                        workspaces.c.display_name.contains(query, autoescape=True),
-                        workspaces.c.canonical_root.contains(query, autoescape=True),
-                    )
-                )
+                statement = statement.where((workspaces.c.id == query) | matching_profile(query))
             rows = (
                 (await connection.execute(statement.order_by(workspaces.c.id).limit(limit + 1)))
                 .mappings()

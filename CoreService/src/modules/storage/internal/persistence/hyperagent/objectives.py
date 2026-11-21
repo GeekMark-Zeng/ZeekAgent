@@ -26,10 +26,12 @@ from zeekagent.domain.hyper_objectives import (
     HyperObjectivePage,
     HyperObjectiveSummary,
 )
+from zeekagent.domain.hyper_profile_commands import alias_command
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import canonical_json, content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordinator_models import ModelLookup
+from zeekagent.modules.contracts.api.target_selection import TargetSelection
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
     current_completion,
     historical_completions,
@@ -54,6 +56,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.inquiries import 
     inquiry_receipts,
     progress_snapshot,
     record_inquiry,
+    record_local_input,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     PLANNING_FIELDS,
@@ -63,6 +66,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     latest_decision,
     planning_receipt,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.profile_commands import apply_alias
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs import admit_review
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
     review_materials,
@@ -78,6 +82,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     objectives,
     transitions,
     work_items,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory import (
+    current_alias_cutoff,
 )
 from zeekagent.modules.storage.internal.persistence.transactions import (
     Database,
@@ -146,9 +153,15 @@ def receipt(objective_id: str, input_id: str, revision: int, version: int) -> Mu
 
 
 class ObjectiveJournal:
-    def __init__(self, database: Database, planning: PlanningJournal | None = None):
+    def __init__(
+        self,
+        database: Database,
+        target_policy: TargetSelection,
+        planning: PlanningJournal | None = None,
+    ):
         self.database = database
         self.planning = planning
+        self.target_policy = target_policy
 
     async def epoch(self) -> str:
         async with self.database.engine.connect() as connection:
@@ -291,6 +304,9 @@ class ObjectiveJournal:
         path = ROOT if identity is None else f"{ROOT}/{identity}/inputs"
         title = " ".join(body.text.lstrip()[:120].split())
         lookup: ModelLookup | None = None
+        profile_command = (
+            alias_command(body.text) if settings is None and not body.file_handoffs else None
+        )
         kind = (
             inquiry_kind(body.text)
             if identity and settings is None and not body.file_handoffs
@@ -319,7 +335,11 @@ class ObjectiveJournal:
                                 raise
                         else:
                             references.extend(ref for ref, _ in selected.reports)
-            if self.planning and (kind is None or kind == "review" and references):
+            if (
+                self.planning
+                and not profile_command
+                and (kind is None or kind == "review" and references)
+            ):
                 lookup = await self.planning.load_models()
 
         async def accept(tx: Transaction) -> MutationResult:
@@ -406,7 +426,20 @@ class ObjectiveJournal:
                         updated_at=now,
                     )
                 )
-            else:
+            if profile_command:
+                changed = await apply_alias(tx, objective_id, profile_command, self.target_policy)
+                source, revision, version = await record_local_input(
+                    tx, objective_id, body, key, "workspace_profile", changed
+                )
+                if identity is None:
+                    await tx.append_event(
+                        EventDraft(
+                            type="hyper.objective.changed",
+                            payload={"objective_id": objective_id, "version": version},
+                        )
+                    )
+                return receipt(objective_id, source, revision, version)
+            if identity is not None:
                 row = (
                     (
                         await connection.execute(
@@ -479,6 +512,7 @@ class ObjectiveJournal:
                     text=body.text,
                     content_digest=digest,
                     execution_settings=settings,
+                    alias_cutoff=current_alias_cutoff(),
                     control_epoch=control_epoch,
                     delivery_state=ADDRESSED if routed else ("held" if hold_reason else "pending"),
                     created_at=now,

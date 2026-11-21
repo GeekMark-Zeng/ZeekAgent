@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.124; 452 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.125; 456 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -132,6 +132,7 @@ Additional properties: false. Conditional definitions: none.
 | planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` |  |
 | deliveries | no | `Array<Schemas["HyperInputDelivery"]>` |  |
 | inquiry | no | `(Schemas["HyperInquiryReceipt"] \| null)` |  |
+| profile_edit | no | `(Schemas["HyperProfileEdit"] \| null)` |  |
 
 ## HyperObjectiveDetail
 
@@ -781,6 +782,7 @@ Additional properties: false. Conditional definitions: none.
 | source_version | yes | `number` | minimum: 1 |
 | generation | yes | `number` | minimum: 1 |
 | run_status | yes | `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required"` |  |
+| workspace_id | no | `string` | Present when a published workspace result can change directory searches and recent work.; minLength: 1 |
 
 ## HyperTaskEvent
 
@@ -957,6 +959,11 @@ Additional properties: false. Conditional definitions: none.
 | version | yes | `number` | minimum: 1 |
 | name | yes | `string` |  |
 | root_path | yes | `string` |  |
+| description | no | `string` | default: "" |
+| aliases | no | `Array<string>` |  |
+| binding_revision | no | `(number \| null)` |  |
+| location_epoch | no | `number` | default: 1; minimum: 1 |
+| recent_match | no | `(Schemas["HyperWorkspaceActivityRef"] \| null)` |  |
 
 ## HyperWorkspacePage
 
@@ -1394,6 +1401,9 @@ Additional properties: false. Conditional definitions: none.
 | configuration_version | no | `number` | default: 1; minimum: 1 |
 | execution_backends | no | `Array<"trusted_local" \| "isolated">` |  |
 | diagnostics | no | `Array<Schemas["Diagnostic"]>` |  |
+| description | no | `string` | default: ""; maxLength: 2048 |
+| aliases | no | `Array<string>` | maxItems: 32 |
+| modified_at | no | `(string \| null)` |  |
 
 ## WorkspaceCreate
 
@@ -1403,6 +1413,8 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | root_path | yes | `string` | minLength: 1 |
 | name | no | `string` | minLength: 1 |
+| description | no | `string` | default: ""; maxLength: 2048 |
+| aliases | no | `Array<string>` | maxItems: 32 |
 
 ## WorkspacePatch
 
@@ -1412,6 +1424,8 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | name | no | `string` | minLength: 1 |
 | archived | no | `boolean` |  |
+| description | no | `string` | maxLength: 2048 |
+| aliases | no | `Array<string>` | maxItems: 32 |
 
 ## EffectiveConfiguration
 
@@ -5920,3 +5934,56 @@ Additional properties: false. Conditional definitions: none.
 | model_ref | no | `(string \| null)` |  |
 | reason | no | `(string \| null)` |  |
 | usage | no | `Schemas["Usage"]` |  |
+
+## HyperProfileEdit
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| workspace_version | yes | `number` | minimum: 1 |
+| action | yes | `"add" \| "rename" \| "remove"` |  |
+| alias | yes | `string` |  |
+| previous_alias | no | `(string \| null)` |  |
+
+## HyperWorkspaceActivity
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| kind | yes | `"report" \| "delivery"` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| objective_id | yes | `string` |  |
+| task_id | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| session_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| occurred_at | yes | `string` | format: "date-time" |
+| summary | yes | `string` |  |
+
+## HyperWorkspaceActivityPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperWorkspaceActivity"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperWorkspaceActivityRef
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| kind | yes | `"report" \| "delivery"` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| task_id | yes | `string` |  |

@@ -7,6 +7,21 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { Button, Glyph } from "../../ui";
+import { WorkspaceRecentWork } from "./WorkspaceRecentWork";
+
+function labelKey(value: string) {
+  return value
+    .normalize("NFKC")
+    .trim()
+    .replace(/\s+/gu, " ")
+    .toLowerCase()
+    .replace(/\u00df/g, "ss")
+    .replace(/\u03c2/g, "\u03c3");
+}
+
+export function confirmedAliases(row: RecordValue) {
+  return Array.isArray(row.aliases) ? row.aliases.map((a) => text(a)) : [];
+}
 
 export type WorkspaceReply = {
   id: string;
@@ -28,7 +43,7 @@ export function workspaceReply(
 }
 
 export function isOfferedAnswer(value: string, row: RecordValue): boolean {
-  const answer = value.trim().toLocaleLowerCase();
+  const answer = labelKey(value);
   if (!answer || row.state !== "needs_choice") return false;
   const choices = records(row.candidates);
   if (
@@ -42,7 +57,8 @@ export function isOfferedAnswer(value: string, row: RecordValue): boolean {
       text(candidate.id),
       text(candidate.name),
       text(candidate.root_path),
-    ].some((alias) => alias.toLocaleLowerCase() === answer),
+      ...confirmedAliases(candidate),
+    ].some((alias) => labelKey(alias) === answer),
   );
 }
 
@@ -76,6 +92,13 @@ export function WorkspaceTargets({
               <p data-no-i18n>{text(row.outcome)}</p>
               {registered ? (
                 <>
+                  {row.basis === "alias" && (
+                    <small>
+                      <span>Matched confirmed alias</span>
+                      {" · "}
+                      <span data-no-i18n>{text(row.workspace_reference)}</span>
+                    </small>
+                  )}
                   <span className="hyper-target-path" data-no-i18n>
                     {text(record(row.workspace).root_path)}
                   </span>
@@ -96,6 +119,26 @@ export function WorkspaceTargets({
                           <span className="hyper-target-path" data-no-i18n>
                             {text(candidate.root_path)}
                           </span>
+                          {!!candidate.description && (
+                            <p data-no-i18n>{text(candidate.description)}</p>
+                          )}
+                          {confirmedAliases(candidate).length > 0 && (
+                            <small>
+                              <span>Confirmed aliases</span>
+                              {" · "}
+                              <span data-no-i18n>
+                                {confirmedAliases(candidate).join(" · ")}
+                              </span>
+                            </small>
+                          )}
+                          <WorkspaceRecentWork
+                            workspaceId={text(candidate.id)}
+                            match={
+                              candidate.recent_match
+                                ? record(candidate.recent_match)
+                                : undefined
+                            }
+                          />
                         </li>
                       ))}
                     </ol>

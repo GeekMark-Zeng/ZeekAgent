@@ -32,6 +32,7 @@ from zeekagent.modules.storage.api.resource_scope import require_workspace
 from zeekagent.modules.storage.api.transactions import MutationResult, Transaction
 from zeekagent.modules.storage.api.working_copy_tables import working_copies
 from zeekagent.modules.storage.api.workspace_access import workspace_busy
+from zeekagent.modules.storage.api.workspace_profiles import index_aliases
 
 
 class WorkspaceLocationService:
@@ -151,6 +152,15 @@ class WorkspaceLocationService:
                     409,
                 )
             now = utc_now()
+            reset_profile = {}
+            root_changed = row["canonical_root"] != str(path) or row["root_identity"] != identity
+            if root_changed and (row["aliases"] or row["description"]):
+                await index_aliases(transaction, identifier, [])
+                reset_profile = {
+                    "aliases": [],
+                    "description": "",
+                    "profile_modified_at": now.isoformat(),
+                }
             try:
                 await transaction.update_versioned(
                     workspaces,
@@ -158,7 +168,9 @@ class WorkspaceLocationService:
                     version,
                     {
                         "canonical_root": str(path),
+                        **reset_profile,
                         "root_identity": identity,
+                        "location_epoch": row["location_epoch"] + int(root_changed),
                         "vcs_kind": vcs,
                         "configuration_version": row["configuration_version"] + 1,
                         "updated_at": now.isoformat(),

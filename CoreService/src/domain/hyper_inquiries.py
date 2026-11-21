@@ -10,6 +10,7 @@ from zeekagent.domain.models import PositiveInt, StrictModel
 
 InquiryKind = Literal["status", "review"]
 READ_ONLY_STATES = ("status_report", "report_review")
+NON_PLANNING_STATES = (*READ_ONLY_STATES, "workspace_profile")
 ReportText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 

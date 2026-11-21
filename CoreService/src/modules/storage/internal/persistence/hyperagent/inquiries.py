@@ -14,6 +14,7 @@ from zeekagent.domain.hyper_inquiries import (
     InquiryKind,
 )
 from zeekagent.domain.hyper_objectives import HyperInputSubmit
+from zeekagent.domain.hyper_profile_commands import HyperProfileEdit
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import current_completion
@@ -64,13 +65,13 @@ async def progress_snapshot(conn: AsyncConnection, goal: str) -> HyperProgressSn
     )
 
 
-async def record_inquiry(
+async def record_local_input(
     tx: Transaction,
     goal: str,
     body: HyperInputSubmit,
     key: str,
-    kind: InquiryKind,
-    snapshot: HyperProgressSnapshot,
+    state: str,
+    edit: HyperProfileEdit | None = None,
 ) -> tuple[str, int, int]:
     g = objectives.c
     current = (
@@ -84,7 +85,7 @@ async def record_inquiry(
     ).one_or_none()
     if current is None:
         raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)
-    source, revision = new_id("hinput"), current.last_message + 1
+    source, revision = new_id("hinput"), (current.last_message or 0) + 1
     now = utc_now().isoformat()
     await tx.connection.execute(
         insert(inputs).values(
@@ -99,19 +100,9 @@ async def record_inquiry(
             text=body.text,
             content_digest=content_digest(body.text),
             control_epoch=current.control_epoch,
-            delivery_state="status_report" if kind == "status" else "report_review",
+            delivery_state=state,
+            profile_edit=edit.model_dump(mode="json") if edit else None,
             created_at=now,
-        )
-    )
-    await tx.connection.execute(
-        insert(inquiries).values(
-            id=source,
-            input_id=source,
-            objective_id=goal,
-            kind=kind,
-            snapshot=snapshot.model_dump(mode="json"),
-            status="recorded" if kind == "status" else "blocked",
-            reason=None if kind == "status" else "no_workspace_reports",
         )
     )
     await tx.append_event(
@@ -126,6 +117,30 @@ async def record_inquiry(
         )
     )
     return source, revision, current.version
+
+
+async def record_inquiry(
+    tx: Transaction,
+    goal: str,
+    body: HyperInputSubmit,
+    key: str,
+    kind: InquiryKind,
+    snapshot: HyperProgressSnapshot,
+) -> tuple[str, int, int]:
+    state = "status_report" if kind == "status" else "report_review"
+    source, revision, version = await record_local_input(tx, goal, body, key, state)
+    await tx.connection.execute(
+        insert(inquiries).values(
+            id=source,
+            input_id=source,
+            objective_id=goal,
+            kind=kind,
+            snapshot=snapshot.model_dump(mode="json"),
+            status="recorded" if kind == "status" else "blocked",
+            reason=None if kind == "status" else "no_workspace_reports",
+        )
+    )
+    return source, revision, version
 
 
 async def inquiry_receipts(

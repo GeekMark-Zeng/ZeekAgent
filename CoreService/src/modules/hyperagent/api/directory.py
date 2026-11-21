@@ -1,7 +1,11 @@
 """The local user's global coordination entry, independent of the UI's workspace selection."""
 
 from zeekagent.domain.hyper_objectives import HyperState
-from zeekagent.domain.hyperagent import HyperAgentPage, HyperWorkspacePage
+from zeekagent.domain.hyperagent import (
+    HyperAgentPage,
+    HyperWorkspaceActivityPage,
+    HyperWorkspacePage,
+)
 from zeekagent.modules.hyperagent.ports import (
     CoordinatorSettingsPort,
     NotificationPort,
@@ -39,3 +43,8 @@ class HyperAgent:
         self, *, workspace_id: str | None, limit: int, cursor: str | None
     ) -> HyperAgentPage:
         return await self._directory.agents(workspace_id=workspace_id, limit=limit, cursor=cursor)
+
+    async def workspace_activity(
+        self, workspace_id: str, limit: int, cursor: str | None, task_id: str | None
+    ) -> HyperWorkspaceActivityPage:
+        return await self._directory.activity(workspace_id, limit, cursor, task_id)

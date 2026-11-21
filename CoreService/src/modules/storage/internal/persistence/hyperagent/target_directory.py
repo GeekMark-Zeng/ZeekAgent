@@ -1,32 +1,146 @@
 """Read bounded candidate snapshots from the local directory, without accessing project files."""
 
 import os
+from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import Select, case, func, or_, select, union
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
+from sqlalchemy.sql.selectable import ScalarSelect
 
-from zeekagent.domain.hyperagent import HyperWorkspaceSummary
-from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+from zeekagent.domain.hyperagent import HyperWorkspaceActivityRef, HyperWorkspaceSummary
+from zeekagent.domain.workspace_profile import label_key
+from zeekagent.modules.storage.internal.persistence.conversation_tables import (
+    workspace_aliases,
+    workspace_binding_revision,
+    workspaces,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.workspace_activity import (
+    recent_activity,
+)
 
 MAX_OFFERED = 12
+
+
+def workspace_summaries() -> Select[tuple[Any, ...]]:
+    w = workspaces.c
+    return select(
+        w.id,
+        w.version,
+        w.display_name.label("name"),
+        w.canonical_root.label("root_path"),
+        w.description,
+        w.aliases,
+        w.location_epoch,
+        case((w.directory_edits != 0, workspace_binding_revision())).label("binding_revision"),
+    ).where(w.archived_at.is_(None), w.deleted_at.is_(None))
+
+
+def matching_metadata(reference: str) -> ColumnElement[bool]:
+    w, a = workspaces.c, workspace_aliases.c
+    return or_(
+        w.display_name_key.contains(label_key(reference), autoescape=True),
+        w.canonical_root.contains(reference, autoescape=True),
+        w.description.contains(reference, autoescape=True),
+        w.id.in_(
+            select(a.workspace_id).where(
+                a.alias_key.contains(label_key(reference), autoescape=True)
+            )
+        ),
+    )
+
+
+def matching_profile(reference: str) -> ColumnElement[bool]:
+    metadata = matching_metadata(reference)
+    if os.path.isabs(reference) or reference.startswith("workspace_"):
+        return metadata
+    recent = recent_activity(query=reference).subquery()
+    return metadata | workspaces.c.id.in_(select(recent.c.workspace_id))
+
+
+async def alias_still_confirmed(
+    connection: AsyncConnection, workspace_id: str, reference: str, cutoff: int
+) -> bool:
+    a = workspace_aliases.c
+    return bool(
+        await connection.scalar(
+            select(a.id).where(
+                a.workspace_id == workspace_id, a.alias_key == label_key(reference), a.id <= cutoff
+            )
+        )
+    )
+
+
+def current_alias_cutoff() -> ScalarSelect[int]:
+    return select(func.coalesce(func.max(workspace_aliases.c.id), 0)).scalar_subquery()
 
 
 async def candidates(
     connection: AsyncConnection, predicate: ColumnElement[bool]
 ) -> list[HyperWorkspaceSummary]:
     rows = await connection.execute(
-        select(
-            workspaces.c.id,
-            workspaces.c.version,
-            workspaces.c.display_name.label("name"),
-            workspaces.c.canonical_root.label("root_path"),
-        )
-        .where(workspaces.c.archived_at.is_(None), workspaces.c.deleted_at.is_(None), predicate)
-        .order_by(workspaces.c.id)
-        .limit(MAX_OFFERED + 1)
+        workspace_summaries().where(predicate).order_by(workspaces.c.id).limit(MAX_OFFERED + 1)
     )
     return [HyperWorkspaceSummary.model_validate(row) for row in rows.mappings()]
+
+
+def activity_ref(row: RowMapping) -> HyperWorkspaceActivityRef:
+    return HyperWorkspaceActivityRef.model_validate(
+        {field: row[field] for field in HyperWorkspaceActivityRef.model_fields}
+    )
+
+
+async def suggested_workspaces(
+    connection: AsyncConnection, reference: str
+) -> list[HyperWorkspaceSummary]:
+    found = await candidates(connection, matching_metadata(reference))
+    if len(found) > MAX_OFFERED or reference.startswith("workspace_"):
+        return found
+    activity = recent_activity(query=reference).subquery()
+    rank = func.row_number().over(
+        partition_by=activity.c.workspace_id,
+        order_by=(activity.c.occurred_at.desc(), activity.c.task_id.desc()),
+    )
+    evidence = select(activity, rank.label("position"))
+    if found:
+        evidence = evidence.where(activity.c.workspace_id.not_in([row.id for row in found]))
+    ranked = evidence.subquery()
+    hits = await connection.execute(
+        select(ranked)
+        .where(ranked.c.position == 1)
+        .order_by(ranked.c.workspace_id)
+        .limit(MAX_OFFERED + 1 - len(found))
+    )
+    matches = {row.workspace_id: activity_ref(row) for row in hits.mappings()}
+    if len(found) + len(matches) > MAX_OFFERED:
+        return []
+    if matches:
+        profiles = await candidates(connection, workspaces.c.id.in_(matches.keys()))
+        found.extend(row.model_copy(update={"recent_match": matches[row.id]}) for row in profiles)
+    return sorted(found, key=lambda row: row.id)
+
+
+async def live_candidates(
+    connection: AsyncConnection, offered: list[HyperWorkspaceSummary]
+) -> list[HyperWorkspaceSummary]:
+    profiles = {
+        row.id: row
+        for row in await candidates(connection, workspaces.c.id.in_([w.id for w in offered]))
+    }
+    snapshots = [
+        w for w in offered if w.model_copy(update={"recent_match": None}) == profiles.get(w.id)
+    ]
+    task_ids = [w.recent_match.task_id for w in snapshots if w.recent_match]
+    if not task_ids:
+        return snapshots
+    current = await connection.execute(recent_activity(task_ids=task_ids))
+    proofs = {(row.workspace_id, row.task_id): activity_ref(row) for row in current.mappings()}
+    return [
+        w
+        for w in snapshots
+        if not w.recent_match or proofs.get((w.id, w.recent_match.task_id)) == w.recent_match
+    ]
 
 
 async def lookup(
@@ -42,15 +156,16 @@ async def lookup(
                 connection, root.collate("NOCASE") == reference.replace("/", os.sep)
             )
         return await candidates(connection, root == reference)
-    name = workspaces.c.display_name
-    found = await candidates(connection, name.collate("NOCASE") == reference)
+    w = workspaces.c
+    key = label_key(reference)
+    names = select(w.id).where(
+        w.archived_at.is_(None),
+        w.deleted_at.is_(None),
+        w.display_name_key == key,
+    )
+    owners = select(workspace_aliases.c.workspace_id).where(workspace_aliases.c.alias_key == key)
+    found = await candidates(connection, w.id.in_(union(names, owners)))
     if search and not found:
-        found = await candidates(
-            connection,
-            or_(
-                name.contains(reference, autoescape=True),
-                workspaces.c.canonical_root.contains(reference, autoescape=True),
-            ),
-        )
+        found = await suggested_workspaces(connection, reference)
     # An ordinal may refer only to a complete, frozen set. Ask for a closer reference if necessary.
-    return found if len(found) <= MAX_OFFERED else []
+    return [] if search and len(found) > MAX_OFFERED else found

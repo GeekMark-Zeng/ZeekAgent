@@ -17,7 +17,8 @@ _LABEL = (
 )
 _ASK = r"(?:please[ \t]+)?(?:ask|tell)[ \t]+(?P<english>[\w][\w .-]{0,199}?)[ \t]+to(?=[ \t]+\S)"
 _REQUEST = (
-    r"(?:\u8bf7\s*)?(?:\u8ba9|\u8bf7|\u9ebb\u70e6)[ \t]*(?P<chinese>[\w][\w .-]{0,199}?)[ \t]*"
+    r"(?:\u8bf7\s*)?(?:\u5728|\u8ba9|\u8bf7|\u9ebb\u70e6)[ \t]*"
+    r"(?P<chinese>[\w][\w .-]{0,199}?)[ \t]*(?:\u4e2d)?"
     r"(?=\u6838\u5bf9|\u68c0\u67e5|\u590d\u6838|\u9a8c\u8bc1|\u4fee\u590d|\u8865\u5145|\u786e\u8ba4)"
 )
 _ADDRESS = re.compile(

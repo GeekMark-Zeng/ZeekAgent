@@ -19,8 +19,8 @@ from zeekagent.domain.hyper_targets import (
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import canonical_json, new_id, utc_now
+from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.contracts.api.target_selection import TargetSelection
-from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import designated_files
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import (
@@ -39,7 +39,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     target_resolutions as targets,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory import (
-    candidates,
+    MAX_OFFERED,
+    alias_still_confirmed,
+    live_candidates,
     lookup,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import (
@@ -129,7 +131,29 @@ class TargetJournal:
             else None,
         )
 
-    async def from_plan(self, tx: Transaction, decision: RowMapping, plan: HyperPlan) -> bool:
+    async def prepare_hints(
+        self, plan: HyperPlan, message: str
+    ) -> dict[str, list[HyperWorkspaceSummary]]:
+        hints = {}
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            for proposal in plan.proposals:
+                reference = (proposal.workspace_reference or "").strip()
+                if (
+                    reference
+                    and reference not in hints
+                    and self.policy.mentioned(reference, message, identity=False)
+                ):
+                    hints[reference] = await lookup(conn, reference, search=True)
+        return hints
+
+    async def from_plan(
+        self,
+        tx: Transaction,
+        decision: RowMapping,
+        plan: HyperPlan,
+        hints: dict[str, list[HyperWorkspaceSummary]],
+    ) -> bool:
         source = (
             (
                 await tx.connection.execute(
@@ -161,11 +185,26 @@ class TargetJournal:
                     or self.policy.mentioned(reference, source["text"], identity=False)
                 ):
                     offered = await lookup(tx.connection, reference)
+                    if len(offered) > MAX_OFFERED:
+                        offered = []
+                    elif not offered and (proposed := hints.get(reference)):
+                        # Recheck only the bounded suggestions; fuzzy directory scans use a reader.
+                        offered = await live_candidates(tx.connection, proposed)
                 selection = self.policy.exact(reference, offered)
                 if (
                     selection
+                    and selection[1] == "alias"
+                    and not await alias_still_confirmed(
+                        tx.connection, selection[0].id, reference, source["alias_cutoff"]
+                    )
+                ):
+                    selection = None
+                if (
+                    selection
                     and reference not in designated
-                    and not self.policy.mentioned(reference, source["text"], identity=True)
+                    and not self.policy.mentioned(
+                        reference, source["text"], identity=True, alias=selection[1] == "alias"
+                    )
                 ):
                     offered, selection = [], None
                 cache[reference] = offered, selection
@@ -351,6 +390,16 @@ class TargetJournal:
                 await self.require_live(tx.connection, offered)
                 reference = body.reference.strip()
                 selected = self.policy.exact(reference, offered)
+                if (
+                    selected
+                    and self.policy.exact(reference, await lookup(tx.connection, reference))
+                    != selected
+                ):
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "The workspace choice changed. Look it up again.",
+                        409,
+                    )
                 previous_choice = (row.workspace_reference, row.candidates, row.state)
                 row.workspace_reference = reference
                 row.candidates = offered
@@ -367,6 +416,16 @@ class TargetJournal:
                         422,
                     )
                 await self.require_live(tx.connection, [choice])
+                if any(label_key(alias) == label_key(body.text) for alias in choice.aliases):
+                    exact = self.policy.exact(
+                        body.text.strip(), await lookup(tx.connection, body.text.strip())
+                    )
+                    if not exact or exact[0].id != choice.id:
+                        raise ServiceError(
+                            ErrorCode.DEPENDENCY_CONFLICT,
+                            "This alias is ambiguous. Use the offered workspace ID or path.",
+                            409,
+                        )
                 selected = (choice, "user_choice")
                 answer_text = body.text
             added_requirement = False
@@ -476,8 +535,7 @@ class TargetJournal:
     ) -> None:
         if not offered:
             return
-        live = await candidates(connection, workspaces.c.id.in_([row.id for row in offered]))
-        if {row.id: row for row in offered} != {row.id: row for row in live}:
+        if len(await live_candidates(connection, offered)) != len(offered):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "The workspace changed. Look it up again.", 409
             )

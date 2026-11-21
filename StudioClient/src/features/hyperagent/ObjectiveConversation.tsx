@@ -161,6 +161,7 @@ export function InputHistory({
               <span>{deliveryLabel(text(row.delivery_state))}</span>
             </header>
             <p data-no-i18n>{text(row.text)}</p>
+            {!!row.profile_edit && <ProfileReceipt edit={record(row.profile_edit)} />}
             {!!row.inquiry && <InquiryResponse goal={id} inquiry={record(row.inquiry)} />}
             {records(row.deliveries).length > 0 && (
               <ul className="hyper-input-deliveries">
@@ -200,7 +201,24 @@ export function InputHistory({
   );
 }
 
+function ProfileReceipt({ edit }: { edit: RecordValue }) {
+  const t = useTranslation();
+  const label = edit.action === "add" ? "Alias recorded"
+    : edit.action === "remove" ? "Alias removed" : "Alias renamed";
+  return (
+    <section className="hyper-plan">
+      <header>
+        <Glyph name="folder" size={15} />
+        <strong>{t(label)}</strong>
+        <span data-no-i18n>{text(edit.workspace_name)}</span>
+      </header>
+      <p data-no-i18n>{[text(edit.previous_alias), text(edit.alias)].filter(Boolean).join(" → ")}</p>
+    </section>
+  );
+}
+
 function deliveryLabel(state: string) {
+  if (state === "workspace_profile") return "Workspace profile";
   if (state === "status_report") return "Progress inquiry";
   if (state === "report_review") return "Report inquiry";
   if (state === "addressed") return "Addressed request";

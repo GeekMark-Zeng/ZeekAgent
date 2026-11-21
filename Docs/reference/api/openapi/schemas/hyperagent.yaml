@@ -84,6 +84,30 @@ HyperWorkspacePage:
   title: HyperWorkspacePage
 HyperWorkspaceSummary:
   properties:
+    recent_match:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperWorkspaceActivityRef
+      - type: 'null'
+    description:
+      type: string
+      title: Description
+      default: ''
+    aliases:
+      items:
+        type: string
+      type: array
+      title: Aliases
+    binding_revision:
+      anyOf:
+      - type: integer
+        minimum: 1.0
+      - type: 'null'
+      title: Binding Revision
+    location_epoch:
+      type: integer
+      minimum: 1.0
+      title: Location Epoch
+      default: 1
     id:
       type: string
       title: Id
@@ -105,3 +129,146 @@ HyperWorkspaceSummary:
   - name
   - root_path
   title: HyperWorkspaceSummary
+HyperProfileEdit:
+  properties:
+    workspace_id:
+      type: string
+      title: Workspace Id
+    workspace_name:
+      type: string
+      title: Workspace Name
+    workspace_version:
+      type: integer
+      minimum: 1.0
+      title: Workspace Version
+    action:
+      type: string
+      enum:
+      - add
+      - rename
+      - remove
+      title: Action
+    alias:
+      type: string
+      title: Alias
+    previous_alias:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Previous Alias
+  additionalProperties: false
+  type: object
+  required:
+  - workspace_id
+  - workspace_name
+  - workspace_version
+  - action
+  - alias
+  title: HyperProfileEdit
+HyperWorkspaceActivityRef:
+  properties:
+    id:
+      type: string
+      title: Id
+    kind:
+      type: string
+      enum:
+      - report
+      - delivery
+      title: Kind
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+    digest:
+      type: string
+      title: Digest
+    task_id:
+      type: string
+      title: Task Id
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - kind
+  - version
+  - digest
+  - task_id
+  title: HyperWorkspaceActivityRef
+HyperWorkspaceActivity:
+  properties:
+    id:
+      type: string
+      title: Id
+    kind:
+      type: string
+      enum:
+      - report
+      - delivery
+      title: Kind
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+    digest:
+      type: string
+      title: Digest
+    task_id:
+      type: string
+      title: Task Id
+    objective_id:
+      type: string
+      title: Objective Id
+    workspace_id:
+      type: string
+      title: Workspace Id
+    session_id:
+      type: string
+      title: Session Id
+    run_id:
+      type: string
+      title: Run Id
+    generation:
+      type: integer
+      minimum: 1.0
+      title: Generation
+    occurred_at:
+      type: string
+      format: date-time
+      title: Occurred At
+    summary:
+      type: string
+      title: Summary
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - kind
+  - version
+  - digest
+  - task_id
+  - objective_id
+  - workspace_id
+  - session_id
+  - run_id
+  - generation
+  - occurred_at
+  - summary
+  title: HyperWorkspaceActivity
+HyperWorkspaceActivityPage:
+  properties:
+    items:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperWorkspaceActivity
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - items
+  title: HyperWorkspaceActivityPage

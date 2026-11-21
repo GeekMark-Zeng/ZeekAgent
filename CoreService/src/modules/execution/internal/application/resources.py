@@ -22,6 +22,7 @@ from zeekagent.domain.resources import (
     WorkspacePatch,
 )
 from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.capabilities.processes.api.process_flags import creation_flags
 from zeekagent.modules.execution.internal.application.session_workspace import (
     admit_workspace_binding,
@@ -35,6 +36,7 @@ from zeekagent.modules.storage.api.resource_records import session_record as ses
 from zeekagent.modules.storage.api.resource_records import workspace_record as workspace_record
 from zeekagent.modules.storage.api.resource_scope import require_session, require_workspace
 from zeekagent.modules.storage.api.transactions import Database, MutationResult, Transaction
+from zeekagent.modules.storage.api.workspace_profiles import edit_workspace, index_aliases
 
 
 def inspect_workspace(root: str) -> tuple[Path, Literal["git", "none"], dict[str, JsonValue]]:
@@ -98,6 +100,9 @@ class ResourceService:
                 updated_at=now,
                 root_path=str(path),
                 name=request.name or path.name or str(path),
+                description=request.description,
+                aliases=request.aliases,
+                modified_at=now if request.aliases or request.description else None,
                 vcs_kind=vcs,
             )
             try:
@@ -109,6 +114,10 @@ class ResourceService:
                         updated_at=now.isoformat(),
                         canonical_root=str(path),
                         display_name=resource.name,
+                        display_name_key=label_key(resource.name),
+                        description=resource.description,
+                        aliases=resource.aliases,
+                        profile_modified_at=now.isoformat() if resource.modified_at else None,
                         vcs_kind=vcs,
                         root_identity=identity,
                         configuration_version=1,
@@ -118,6 +127,8 @@ class ResourceService:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "This workspace is already registered.", 409
                 ) from exc
+            if resource.aliases:
+                await index_aliases(transaction, resource.id, resource.aliases)
             await configuration_event(transaction, "workspace", resource)
             return MutationResult(
                 status_code=201,
@@ -140,27 +151,8 @@ class ResourceService:
     async def update_workspace(
         self, resource_id: str, request: WorkspacePatch, version: int
     ) -> Workspace:
-        values = request.model_dump(exclude_unset=True)
-        if "name" in values:
-            values["display_name"] = values.pop("name")
-        if "archived" in values:
-            values["archived_at"] = utc_now().isoformat() if values.pop("archived") else None
-        values["updated_at"] = utc_now().isoformat()
         async with self.database.transaction() as transaction:
-            await require_workspace(transaction.connection, resource_id)
-            await transaction.update_versioned(tables.workspaces, resource_id, version, values)
-            row = (
-                (
-                    await transaction.connection.execute(
-                        select(tables.workspaces).where(tables.workspaces.c.id == resource_id)
-                    )
-                )
-                .mappings()
-                .one()
-            )
-            resource = workspace_record(row)
-            await configuration_event(transaction, "workspace", resource)
-        return resource
+            return await edit_workspace(transaction, resource_id, request, version)
 
     async def list_workspaces(
         self,

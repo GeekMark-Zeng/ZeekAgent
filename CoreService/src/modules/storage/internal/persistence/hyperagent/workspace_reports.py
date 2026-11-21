@@ -138,6 +138,7 @@ async def publish_workspace_report(
                     "source_version": 1,
                     "generation": run.generation,
                     "run_status": "running",
+                    **({"workspace_id": owned.workspace_id} if report.kind == "result" else {}),
                 },
             )
         )

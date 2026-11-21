@@ -15,7 +15,10 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 
-from zeekagent.modules.storage.internal.persistence.conversation_tables import resource_columns
+from zeekagent.modules.storage.internal.persistence.conversation_tables import (
+    resource_columns,
+    workspace_aliases,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import HANDOFF_TABLES
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
@@ -93,6 +96,8 @@ inputs = Table(
     Column("client_request_id", String, nullable=False),
     Column("request_epoch", String, nullable=False),
     Column("accepted_version", Integer, nullable=False),
+    Column("alias_cutoff", Integer, nullable=False, server_default="0"),
+    Column("profile_edit", JSON(none_as_null=True)),
     Column("input_revision", Integer, nullable=False),
     Column("issuer_kind", String, nullable=False),
     Column("issuer_ref", String, nullable=False),
@@ -592,4 +597,5 @@ COORDINATION_TABLES = (
     source_spans,
     setting_changes,
     *REPORT_TABLES,
+    workspace_aliases,
 )

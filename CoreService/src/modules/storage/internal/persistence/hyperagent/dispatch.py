@@ -17,7 +17,10 @@ from zeekagent.modules.contracts.api.coordination import (
     DelegationBinding,
     ReceiverPassage,
 )
-from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+from zeekagent.modules.storage.internal.persistence.conversation_tables import (
+    workspace_binding_revision,
+    workspaces,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.copy_blockers import (
     sync_copy_blocker,
 )
@@ -87,8 +90,11 @@ _eligible = (
         objectives.c.input_revision,
         objectives.c.requirements_revision,
         objectives.c.context_epoch,
-        workspaces.c.version.label("workspace_version"),
-        _target.c.workspace["version"].as_integer().label("chosen_version"),
+        workspace_binding_revision().label("workspace_version"),
+        func.coalesce(
+            _target.c.workspace["binding_revision"].as_integer(),
+            _target.c.workspace["version"].as_integer(),
+        ).label("chosen_version"),
         _target.c.outcome,
         inputs.c.id.label("source_id"),
         inputs.c.text,
@@ -478,7 +484,7 @@ class DispatchJournal:
                         objectives.c.control_epoch == b.control_epoch,
                         objectives.c.requirements_revision == reserved.requirements_revision,
                         objectives.c.context_epoch == reserved.context_epoch,
-                        workspaces.c.version == reserved.workspace_version,
+                        workspace_binding_revision() == reserved.workspace_version,
                         mandates.c.version == b.mandate_revision,
                         select(transitions.c.id)
                         .where(

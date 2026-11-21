@@ -129,14 +129,14 @@ export function SettingsScopeHeading({ target }: { target: SettingsTarget }) {
     <div className="breadcrumb">
       <Glyph name={target.kind === "user" ? "users" : "folder"} size={16} />
       {target.kind === "user" ? (
-        <strong>User settings</strong>
+        <strong>{t("User settings")}</strong>
       ) : (
         <>
           <strong data-no-i18n>
             {nameOf(workspace.row as RecordValue) || t("Select workspace")}
           </strong>
           <span className="slash">/</span>
-          <strong>Workspace settings</strong>
+          <strong>{t("Workspace settings")}</strong>
         </>
       )}
     </div>

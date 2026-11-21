@@ -167,6 +167,10 @@ HyperInputDelivery:
   title: HyperInputDelivery
 HyperInputSummary:
   properties:
+    profile_edit:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperProfileEdit
+      - type: 'null'
     inquiry:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/HyperInquiryReceipt

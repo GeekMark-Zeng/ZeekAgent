@@ -8,11 +8,17 @@ from pathlib import Path
 from pydantic import JsonValue
 from sqlalchemy import Table
 from sqlalchemy.dialects import sqlite
-from sqlalchemy.schema import CreateIndex, CreateTable
+from sqlalchemy.schema import CreateColumn, CreateIndex, CreateTable
 
 from zeekagent.domain.hyper_source_text import source_passages
+from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.storage.internal.persistence.checkpoint_payload_validation import (
     validate_payloads,
+)
+from zeekagent.modules.storage.internal.persistence.conversation_tables import (
+    live_workspace_name_index,
+    workspace_aliases,
+    workspaces,
 )
 from zeekagent.modules.storage.internal.persistence.database_schema import (
     SCHEMA_REVISION,
@@ -24,6 +30,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     INITIAL_COORDINATION_TABLES,
     PLAN_TABLES,
     REPORT_TABLES,
+    inputs,
     requirement_scope_index,
     setting_changes,
     target_resolutions,
@@ -44,8 +51,12 @@ def revision_of(database: Path) -> str:
 def install_coordination_tables(target: sqlite3.Connection) -> None:
     pending: tuple[Table, ...]
     revision = target.execute("SELECT version_num FROM zeek_schema_version").fetchone()[0]
-    if revision in {"current-16", "current-17"}:
-        pending = (setting_changes, *REPORT_TABLES) if revision == "current-16" else REPORT_TABLES
+    if revision in {"current-16", "current-17", "current-18"}:
+        pending = (workspace_aliases,)
+        if revision != "current-18":
+            pending = (*REPORT_TABLES, *pending)
+        if revision == "current-16":
+            pending = (setting_changes, *pending)
     elif revision in {"current-12", "current-13", "current-14", "current-15"}:
         existing = {
             row[0] for row in target.execute("SELECT name FROM sqlite_master WHERE type='table'")
@@ -73,10 +84,35 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
         target.execute(str(CreateTable(table).compile(dialect=dialect)))
         for index in sorted(table.indexes, key=lambda value: str(value.name)):
             target.execute(str(CreateIndex(index).compile(dialect=dialect)))
-    # Historical plans carry no confirmed source assignments. Recover only original user text.
-    if revision in {"current-16", "current-17"}:
+    for table, names in (
+        (
+            workspaces,
+            (
+                "description",
+                "aliases",
+                "profile_modified_at",
+                "directory_edits",
+                "location_epoch",
+                "display_name_key",
+            ),
+        ),
+        (inputs, ("alias_cutoff", "profile_edit")),
+    ):
+        existing_columns = {r[1] for r in target.execute(f"PRAGMA table_info({table.name})")}
+        for name in names:
+            if name not in existing_columns:
+                definition = CreateColumn(table.c[name]).compile(dialect=dialect)
+                target.execute(f"ALTER TABLE {table.name} ADD COLUMN {definition}")
+    target.create_function("workspace_label_key", 1, label_key, deterministic=True)
+    target.execute("UPDATE zeek_workspaces SET display_name_key=workspace_label_key(display_name)")
+    target.execute(
+        str(CreateIndex(live_workspace_name_index, if_not_exists=True).compile(dialect=dialect))
+    )
+    target.execute("DROP INDEX IF EXISTS ix_zeek_workspaces_live_name")
+    if revision in {"current-16", "current-17", "current-18"}:
         target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
         return
+    # Historical plans carry no confirmed source assignments. Recover only original user text.
     for objective, source, version, text in target.execute(
         "SELECT objective_id,id,input_revision,text FROM zeek_hyper_inputs WHERE issuer_kind='user'"
     ):

@@ -4,7 +4,7 @@ from sqlalchemy import and_, bindparam, select, union_all
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, FromClause
 
-from zeekagent.domain.hyper_inquiries import READ_ONLY_STATES
+from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     mandates,
@@ -36,7 +36,7 @@ _contributing_routes = (
                 inputs.c.objective_id == _origin.c.objective_id,
                 inputs.c.input_revision <= _origin.c.input_revision,
                 inputs.c.issuer_kind == "user",
-                inputs.c.delivery_state.not_in(("addressed", *READ_ONLY_STATES)),
+                inputs.c.delivery_state.not_in(("addressed", *NON_PLANNING_STATES)),
             ),
         )
         .outerjoin(mandates, active_source_mandate)

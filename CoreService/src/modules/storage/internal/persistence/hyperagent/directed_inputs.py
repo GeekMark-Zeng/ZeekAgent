@@ -10,7 +10,7 @@ from sqlalchemy.sql import ColumnElement
 from sqlalchemy.sql.selectable import ScalarSelect
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.hyper_inquiries import READ_ONLY_STATES
+from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
 from zeekagent.domain.hyper_objectives import HyperInputDelivery
 from zeekagent.domain.hyper_source_text import addressed_ranges
 from zeekagent.domain.serialization import content_digest, new_id
@@ -47,7 +47,7 @@ def latest_input(
         source.c.objective_id == objective, source.c.issuer_kind == "user"
     )
     if not include_inquiries:
-        statement = statement.where(source.c.delivery_state.not_in(READ_ONLY_STATES))
+        statement = statement.where(source.c.delivery_state.not_in(NON_PLANNING_STATES))
     return statement.correlate_except(source).scalar_subquery()
 
 

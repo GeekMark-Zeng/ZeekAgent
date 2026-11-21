@@ -206,5 +206,6 @@ export interface Operations {
   migrateProviderScope: { path: { "provider_id": string }; query: {  }; body: Schemas["ProviderScopeMigration"]; response: Schemas["ProviderScopeMigrationResult"] };
   listHyperTaskReports: { path: { "task_id": string }; query: { "limit"?: number; "cursor"?: (string | null); "objective_id"?: (string | null); "report_id"?: (string | null) }; body: never; response: Schemas["HyperWorkspaceReportPage"] };
   getHyperReportReview: { path: { "objective_id": string; "review_id": string }; query: {  }; body: never; response: Schemas["HyperInquiryReceipt"] };
+  listHyperWorkspaceActivity: { path: { "workspace_id": string }; query: { "limit"?: number; "cursor"?: (string | null); "task_id"?: (string | null) }; body: never; response: Schemas["HyperWorkspaceActivityPage"] };
 }
 export type OperationId = keyof Operations;

@@ -132,3 +132,12 @@
     border-block-start: 1px solid var(--line);
   }
 }
+.hyper-recent { margin-block: 8px; }
+.hyper-directory-list > .hyper-recent { margin: 8px 16px 12px; }
+.hyper-recent > .text-button { display: inline-flex; align-items: center; gap: 5px; }
+.hyper-recent-list { list-style: none; padding: 0; margin: 0; }
+.hyper-recent-list > li { display: grid; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.hyper-recent-list time { color: var(--muted); font-size: .85em; margin-inline-end: 10px; }
+.hyper-target li > p { margin: 4px 0; }
+.workspace-profile textarea { width: 100%; min-width: 0; resize: vertical; }
+.workspace-profile-time { color: var(--muted); }

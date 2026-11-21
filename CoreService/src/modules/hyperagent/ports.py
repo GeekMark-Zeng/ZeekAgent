@@ -30,11 +30,18 @@ from zeekagent.domain.hyper_tasks import (
     HyperTaskState,
     TaskControl,
 )
-from zeekagent.domain.hyperagent import HyperAgentPage, HyperWorkspacePage
+from zeekagent.domain.hyperagent import (
+    HyperAgentPage,
+    HyperWorkspaceActivityPage,
+    HyperWorkspacePage,
+)
 from zeekagent.domain.mutations import MutationResult
 
 
 class WorkspaceDirectoryPort(Protocol):
+    async def activity(
+        self, workspace_id: str, limit: int, cursor: str | None, task_id: str | None
+    ) -> HyperWorkspaceActivityPage: ...
     async def workspaces(
         self, *, query: str, limit: int, cursor: str | None
     ) -> HyperWorkspacePage: ...

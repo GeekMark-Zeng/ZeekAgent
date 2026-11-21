@@ -270,6 +270,25 @@ Capabilities:
 Workspace:
   additionalProperties: false
   properties:
+    description:
+      type: string
+      maxLength: 2048
+      title: Description
+      default: ''
+    aliases:
+      items:
+        type: string
+        maxLength: 200
+        minLength: 1
+      type: array
+      maxItems: 32
+      title: Aliases
+    modified_at:
+      anyOf:
+      - type: string
+        format: date-time
+      - type: 'null'
+      title: Modified At
     id:
       minLength: 1
       title: Id
@@ -340,6 +359,19 @@ Workspace:
 WorkspaceCreate:
   type: object
   properties:
+    description:
+      type: string
+      maxLength: 2048
+      title: Description
+      default: ''
+    aliases:
+      items:
+        type: string
+        maxLength: 200
+        minLength: 1
+      type: array
+      maxItems: 32
+      title: Aliases
     root_path:
       type: string
       minLength: 1
@@ -353,6 +385,18 @@ WorkspacePatch:
   additionalProperties: false
   minProperties: 1
   properties:
+    description:
+      type: string
+      maxLength: 2048
+      title: Description
+    aliases:
+      items:
+        type: string
+        maxLength: 200
+        minLength: 1
+      type: array
+      maxItems: 32
+      title: Aliases
     name:
       minLength: 1
       title: Name

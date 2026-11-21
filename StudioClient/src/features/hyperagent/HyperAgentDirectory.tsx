@@ -7,6 +7,8 @@ import { serviceScope } from "../../state/service-scope";
 import { Button, Glyph, IconButton, statusText } from "../../ui";
 import { RunningSpinner } from "../conversation/RunningSpinner";
 import "./directory.css";
+import { WorkspaceRecentWork } from "./WorkspaceRecentWork";
+import { confirmedAliases } from "./WorkspaceTargets";
 
 function Workspaces({
   filter,
@@ -49,6 +51,10 @@ function Workspaces({
               >
                 <bdi dir="ltr">{text(row.root_path)}</bdi>
               </small>
+              {!!row.description && <small>{text(row.description)}</small>}
+              {confirmedAliases(row).length > 0 && (
+                <small>{confirmedAliases(row).join(" · ")}</small>
+              )}
             </span>
           </button>
         ))}
@@ -153,6 +159,9 @@ function Directory() {
             <h2>Workspace agents</h2>
           </header>
           <div className="hyper-directory-list">
+            {selected && (
+              <WorkspaceRecentWork key={selected} workspaceId={selected} />
+            )}
             <Agents key={selected} workspaceId={selected} />
           </div>
         </section>

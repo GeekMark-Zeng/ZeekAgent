@@ -8,6 +8,7 @@ from pydantic import Field, PrivateAttr, model_validator
 from zeekagent.domain.exports import ExportFormat
 from zeekagent.domain.hyper_inquiries import HyperReportReference, HyperReviewAdvice
 from zeekagent.domain.hyper_planning import HyperPlan
+from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.providers import DiscoveredModel
 from zeekagent.domain.resources import NonemptyString, Resource
@@ -69,6 +70,7 @@ class ApprovalContinuationJobResult(StrictModel):
 
 
 class HyperCoordinationJobResult(StrictModel):
+    _directory_hints: dict[str, list[HyperWorkspaceSummary]] = PrivateAttr(default_factory=dict)
     kind: Literal["hyper_coordination"] = "hyper_coordination"
     objective_id: NonemptyString
     input_revision: PositiveInt

@@ -12,6 +12,7 @@ from sqlalchemy import (
     Table,
     UniqueConstraint,
 )
+from sqlalchemy.sql import ColumnElement
 
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
@@ -31,6 +32,12 @@ workspaces = Table(
     *resource_columns(),
     Column("canonical_root", String, nullable=False),
     Column("display_name", String, nullable=False),
+    Column("display_name_key", String, nullable=False, server_default=""),
+    Column("description", String, nullable=False, server_default=""),
+    Column("aliases", JSON, nullable=False, server_default="[]"),
+    Column("profile_modified_at", String),
+    Column("directory_edits", Integer, nullable=False, server_default="0"),
+    Column("location_epoch", Integer, nullable=False, server_default="1"),
     Column("vcs_kind", String, nullable=False),
     Column("root_identity", JSON, nullable=False),
     Column("configuration_version", Integer, nullable=False, server_default="1"),
@@ -45,11 +52,30 @@ Index(
     sqlite_where=workspaces.c.deleted_at.is_(None),
 )
 live_workspace_name_index = Index(
-    "ix_zeek_workspaces_live_name",
-    workspaces.c.display_name.collate("NOCASE"),
+    "ix_zeek_workspaces_live_label",
+    workspaces.c.display_name_key,
     workspaces.c.id,
     sqlite_where=workspaces.c.archived_at.is_(None) & workspaces.c.deleted_at.is_(None),
 )
+
+# Each row identifies one continuous confirmation of an alias in the workspace registry.
+workspace_aliases = Table(
+    "zeek_workspace_aliases",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("workspace_id", String, ForeignKey(workspaces.c.id), nullable=False),
+    Column("alias_key", String, nullable=False),
+    UniqueConstraint("workspace_id", "alias_key"),
+    sqlite_autoincrement=True,
+)
+Index("ix_workspace_alias_owners", workspace_aliases.c.alias_key, workspace_aliases.c.workspace_id)
+
+
+def workspace_binding_revision() -> ColumnElement[int]:
+    # Resource ETags include edits to labels. Such edits cannot move an already bound task.
+    return workspaces.c.version - workspaces.c.directory_edits
+
+
 live_workspace_path_index = Index(
     "ix_zeek_workspaces_live_path",
     workspaces.c.canonical_root.collate("NOCASE"),

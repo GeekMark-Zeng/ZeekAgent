@@ -79,7 +79,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 )
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-18"
+SCHEMA_REVISION = "current-19"
 UPGRADE_SOURCES = frozenset(
     {
         "current-11",
@@ -89,6 +89,7 @@ UPGRADE_SOURCES = frozenset(
         "current-15",
         "current-16",
         "current-17",
+        "current-18",
     }
 )
 schema_version = Table(
@@ -179,6 +180,27 @@ def require_current_database(
             raise DatabaseFormatError(
                 "The coordination schema is incomplete. Restore a verified database copy."
             )
+        if revision == (SCHEMA_REVISION,):
+            for table, required in (
+                (
+                    "zeek_workspaces",
+                    {
+                        "description",
+                        "display_name_key",
+                        "aliases",
+                        "profile_modified_at",
+                        "directory_edits",
+                        "location_epoch",
+                    },
+                ),
+                ("zeek_hyper_inputs", {"alias_cutoff", "profile_edit"}),
+            ):
+                if not required.issubset(
+                    r[1] for r in connection.execute(f"PRAGMA table_info({table})")
+                ):
+                    raise DatabaseFormatError(
+                        "The workspace directory schema is incomplete. Restore a verified copy."
+                    )
 
 
 async def initialize_schema(engine: AsyncEngine) -> None:

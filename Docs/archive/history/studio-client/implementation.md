@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 工作区资料与按来源澄清
+
+工作区设置可编辑用途和已确认的别名。协调目录与对话候选展示这些资料，按近期成果推荐时可打开当时命中的那份汇报或原答复，来源失效也会显示。最终桌面构建已核对窄窗候选、同名项目选择、资料保存和重载。[操作说明](../../../implementation/core-service/hyperagent.md#工作区用途别名与近期成果) · [验收记录](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#工作区定位确认时的复核与查询成本)
+
 ## 2026-11-21 协调进度与工作区汇报
 
 协调对话可保留每次进度查询的时间、工单状态与总体验收状态。输入框可起草汇报分析问题，回复显示模型、建议和来源编号。工单详情和待决通知都能打开原汇报，交付引用可定位原会话的具体答复。[当前用法](../../../implementation/core-service/hyperagent.md#查询进度与分析工作区汇报) · [验收记录](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#查询进度与工作区汇报)

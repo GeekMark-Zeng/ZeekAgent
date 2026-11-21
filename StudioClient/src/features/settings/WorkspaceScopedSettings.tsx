@@ -10,6 +10,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { Badge, Button, Field } from "../../ui";
+import { WorkspaceProfile } from "./WorkspaceProfile";
 import { configuredModels } from "../providers/model-profiles";
 import { SettingsReferencePicker } from "./SettingsReferencePicker";
 import {
@@ -103,11 +104,12 @@ export function WorkspaceScopedSettings({
   const [edits, setEdits] = useState<RecordValue>({});
   const [resets, setResets] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [profileDirty, setProfileDirty] = useState(false);
   const [error, setError] = useState("");
   const dirty = Object.keys(edits).length > 0 || resets.length > 0;
   useEffect(() => {
-    onDirtyChange?.(dirty || busy);
-  }, [dirty, busy, onDirtyChange]);
+    onDirtyChange?.(dirty || busy || profileDirty);
+  }, [dirty, busy, profileDirty, onDirtyChange]);
   useEffect(() => {
     if (query.loaded && !dirty) setBase(query.row);
   }, [query.row, query.loaded, dirty]);
@@ -201,6 +203,7 @@ export function WorkspaceScopedSettings({
           </p>
         ) : (
           <>
+            {category === "Workspace" && <WorkspaceProfile key={workspaceId} id={workspaceId} onDirty={setProfileDirty}/>}
             {query.error && (
               <p role="alert" className="error-panel">
                 {query.error.message}

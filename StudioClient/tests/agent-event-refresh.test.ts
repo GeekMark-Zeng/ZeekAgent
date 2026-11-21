@@ -172,3 +172,22 @@ it("discards a workspace report and its analysis when the last reader leaves", (
     expect(api.snapshot(api.key(op,options)).data).toBeUndefined();
   }
 });
+
+it("refreshes the reporting workspace and active searches without reloading the whole directory", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  for (const workspace_id of ["east","west"])
+    api.watch("listHyperWorkspaceActivity",{path:{workspace_id}});
+  api.watch("listHyperWorkspaces",{});
+  api.watch("listHyperWorkspaces",{query:{query:"refunds"}});
+  const read = vi.spyOn(api,"read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  queue.accept(event("hyper.task.changed",{objective_id:"goal",task_id:"held",run_status:"running"}));
+  vi.advanceTimersByTime(250);
+  expect(read).not.toHaveBeenCalled();
+  queue.accept(event("hyper.task.changed",{objective_id:"goal",task_id:"held",workspace_id:"west",run_status:"succeeded"}));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op,opts])=>[op,opts?.path?.workspace_id || opts?.query?.query]).sort())
+    .toEqual([["listHyperWorkspaceActivity","west"],["listHyperWorkspaces","refunds"]]);
+  queue.dispose();
+});
