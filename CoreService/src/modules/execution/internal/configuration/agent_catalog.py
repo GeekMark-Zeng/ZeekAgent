@@ -39,6 +39,7 @@ REGISTERED_TOOLS = frozenset(
         *COORDINATION_TOOLS,
         *MODULE_PIPELINE_TOOLS,
         "report_agent_blocked",
+        "report_to_coordinator",
         "run_validation",
         "run_browser",
         "submit_verification",

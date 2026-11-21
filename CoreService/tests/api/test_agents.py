@@ -40,6 +40,7 @@ def test_builtin_catalog_contains_only_the_main_agent(client):
     )
     build = next(item for item in page["items"] if item["definition"]["name"] == "zeekagent")
     assert "start_agent_task" in build["effective_tools"]
+    assert "report_to_coordinator" in build["effective_tools"]
     assert "read_file" in build["effective_tools"]
     assert "use_skill" in build["effective_tools"]
     assert {"git_commit", "git_push", "git_pull", "run_workflow", "remember_memory"} <= set(
