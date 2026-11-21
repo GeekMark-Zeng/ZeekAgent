@@ -28,6 +28,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events imp
     publish_subject,
     subject_changed,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
+    check_on_lookup,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     objectives,
@@ -148,6 +151,8 @@ class TargetJournal:
                     and self.policy.mentioned(reference, message, identity=False)
                 ):
                     hints[reference] = await lookup(conn, reference, search=True)
+        for reference, matches in hints.items():
+            await check_on_lookup(self.database, reference, matches)
         return hints
 
     async def from_plan(
@@ -363,6 +368,7 @@ class TargetJournal:
         async def prepare() -> None:
             if isinstance(body, HyperTargetLookup):
                 async with self.database.engine.connect() as connection:
+                    await connection.exec_driver_sql("BEGIN")
                     offered.extend(await lookup(connection, body.reference.strip(), search=True))
 
         async def save(tx: Transaction) -> MutationResult:
@@ -537,7 +543,7 @@ class TargetJournal:
             )
             return choice_receipt(row)
 
-        return await self.database.mutate(
+        resolved = await self.database.mutate(
             "POST",
             path,
             key,
@@ -547,6 +553,9 @@ class TargetJournal:
             expected_database_epoch=body.database_epoch,
             prepare=prepare if isinstance(body, HyperTargetLookup) else None,
         )
+        if isinstance(body, HyperTargetLookup) and offered:
+            await check_on_lookup(self.database, body.reference.strip(), offered)
+        return resolved
 
     async def require_live(
         self, connection: AsyncConnection, offered: list[HyperWorkspaceSummary]

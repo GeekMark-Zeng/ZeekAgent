@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.125
+  version: 1.0.0-rc.126
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -120,6 +120,10 @@ paths:
     $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1tasks~1{task_id}~1dependencies
   /api/v1/hyperagent/workspaces/{workspace_id}/activity:
     $ref: ./paths/hyper-inquiries.yaml#/~1api~1v1~1hyperagent~1workspaces~1{workspace_id}~1activity
+  /api/v1/hyperagent/workspaces/{workspace_id}/profile:
+    $ref: ./paths/hyper-inquiries.yaml#/~1api~1v1~1hyperagent~1workspaces~1{workspace_id}~1profile
+  /api/v1/hyperagent/workspaces/{workspace_id}/profile/suggestions/{suggestion_id}/decide:
+    $ref: ./paths/hyper-inquiries.yaml#/~1api~1v1~1hyperagent~1workspaces~1{workspace_id}~1profile~1suggestions~1{suggestion_id}~1decide
   /api/v1/hyperagent/workspaces:
     $ref: ./paths/hyperagent.yaml#/~1api~1v1~1hyperagent~1workspaces
   /api/v1/hyperagent/agents:
@@ -552,6 +556,16 @@ components:
       $ref: ./schemas/hyperagent.yaml#/HyperWorkspaceActivity
     HyperWorkspaceActivityPage:
       $ref: ./schemas/hyperagent.yaml#/HyperWorkspaceActivityPage
+    HyperPurposeEvidence:
+      $ref: ./schemas/hyper-inquiries.yaml#/HyperPurposeEvidence
+    HyperPurposeSuggestion:
+      $ref: ./schemas/hyper-inquiries.yaml#/HyperPurposeSuggestion
+    HyperWorkspaceProfileReview:
+      $ref: ./schemas/hyper-inquiries.yaml#/HyperWorkspaceProfileReview
+    HyperPurposeDecision:
+      $ref: ./schemas/hyper-inquiries.yaml#/HyperPurposeDecision
+    HyperPurposeDecisionReceipt:
+      $ref: ./schemas/hyper-inquiries.yaml#/HyperPurposeDecisionReceipt
     HyperWorkspaceSummary:
       $ref: ./schemas/hyperagent.yaml#/HyperWorkspaceSummary
     HyperWorkspacePage:

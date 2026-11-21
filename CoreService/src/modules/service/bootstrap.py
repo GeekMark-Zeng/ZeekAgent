@@ -154,6 +154,7 @@ from zeekagent.modules.storage.api.hyperagent import (
     TargetJournal,
     WorkItemQueue,
     WorkspaceDirectory,
+    maintain_profiles,
     publish_notifications,
     publish_review,
 )
@@ -184,6 +185,7 @@ def create_app(
         await connections.open()
         maintenance: asyncio.Task[None] | None = None
         notice_worker: asyncio.Task[None] | None = None
+        profile_worker: asyncio.Task[None] | None = None
         dispatcher: RunDispatcher | None = None
         job_dispatcher: JobDispatcher | None = None
         driver: RunDriver | None = None
@@ -633,8 +635,13 @@ def create_app(
             app.state.session_activity.signal = signal_session_stop
             if start_executor:
                 notice_worker = asyncio.create_task(publish_notifications(connections.business))
+                profile_worker = asyncio.create_task(maintain_profiles(connections.business))
             yield
         finally:
+            if profile_worker is not None:
+                profile_worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await profile_worker
             if notice_worker is not None:
                 notice_worker.cancel()
                 with suppress(asyncio.CancelledError):

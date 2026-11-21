@@ -77,6 +77,8 @@ async def edit_workspace(
             values[field] = fields[field]
     if values:
         values["profile_modified_at"] = now
+    if "description" in values:
+        values["purpose_revision"] = workspaces.c.purpose_revision + 1
     if request.name is not None and request.name != row["display_name"]:
         values["display_name"] = request.name
         values["display_name_key"] = label_key(request.name)

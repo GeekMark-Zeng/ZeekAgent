@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 工作区用途建议、依据与核对时间
+
+工作区设置可逐条查看职责变更建议及其原汇报，采纳或忽略时校验所见版本。目录和工作区候选可展开用途依据，查看原报告、过期原因与冲突。界面区分用于确认的实际报告日期与目录维护日期。[操作说明](../../../implementation/core-service/hyperagent.md#用途建议与目录核对) · [桌面与服务验收](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#用途建议定期核对与大目录查询)
+
 ## 2026-11-21 工作区资料与按来源澄清
 
 工作区设置可编辑用途和已确认的别名。协调目录与对话候选展示这些资料，按近期成果推荐时可打开当时命中的那份汇报或原答复，来源失效也会显示。最终桌面构建已核对窄窗候选、同名项目选择、资料保存和重载。[操作说明](../../../implementation/core-service/hyperagent.md#工作区用途别名与近期成果) · [验收记录](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#工作区定位确认时的复核与查询成本)

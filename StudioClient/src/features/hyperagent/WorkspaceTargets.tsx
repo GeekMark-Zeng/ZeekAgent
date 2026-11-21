@@ -8,6 +8,7 @@ import {
 } from "../../state/records";
 import { Button, Glyph } from "../../ui";
 import { WorkspaceRecentWork } from "./WorkspaceRecentWork";
+import { WorkspacePurposeBasis } from "./WorkspacePurposeBasis";
 
 function labelKey(value: string) {
   return value
@@ -131,6 +132,8 @@ export function WorkspaceTargets({
                               </span>
                             </small>
                           )}
+                          {!!candidate.description && <WorkspacePurposeBasis
+                            workspaceId={text(candidate.id)} version={number(candidate.version)}/>}
                           <WorkspaceRecentWork
                             workspaceId={text(candidate.id)}
                             match={

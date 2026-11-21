@@ -39,6 +39,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.objectives import
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     PlanningJournal as PlanningJournal,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
+    maintain_profiles as maintain_profiles,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation import (
     SourceRevalidation as SourceRevalidation,
 )

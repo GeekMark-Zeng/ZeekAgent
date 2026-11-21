@@ -8,6 +8,7 @@ import { Button, Glyph, IconButton, statusText } from "../../ui";
 import { RunningSpinner } from "../conversation/RunningSpinner";
 import "./directory.css";
 import { WorkspaceRecentWork } from "./WorkspaceRecentWork";
+import { WorkspacePurposeBasis } from "./WorkspacePurposeBasis";
 import { confirmedAliases } from "./WorkspaceTargets";
 
 function Workspaces({
@@ -160,7 +161,10 @@ function Directory() {
           </header>
           <div className="hyper-directory-list">
             {selected && (
-              <WorkspaceRecentWork key={selected} workspaceId={selected} />
+              <div key={selected} className="hyper-workspace-facts">
+                <WorkspacePurposeBasis workspaceId={selected}/>
+                <WorkspaceRecentWork workspaceId={selected} />
+              </div>
             )}
             <Agents key={selected} workspaceId={selected} />
           </div>

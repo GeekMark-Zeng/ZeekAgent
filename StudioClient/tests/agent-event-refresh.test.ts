@@ -177,7 +177,8 @@ it("refreshes the reporting workspace and active searches without reloading the 
   vi.useFakeTimers();
   const api = new CoreApi();
   for (const workspace_id of ["east","west"])
-    api.watch("listHyperWorkspaceActivity",{path:{workspace_id}});
+    for (const op of ["listHyperWorkspaceActivity", "getHyperWorkspaceProfile"] as const)
+      api.watch(op,{path:{workspace_id}});
   api.watch("listHyperWorkspaces",{});
   api.watch("listHyperWorkspaces",{query:{query:"refunds"}});
   const read = vi.spyOn(api,"read").mockResolvedValue({});
@@ -188,6 +189,17 @@ it("refreshes the reporting workspace and active searches without reloading the 
   queue.accept(event("hyper.task.changed",{objective_id:"goal",task_id:"held",workspace_id:"west",run_status:"succeeded"}));
   vi.advanceTimersByTime(250);
   expect(read.mock.calls.map(([op,opts])=>[op,opts?.path?.workspace_id || opts?.query?.query]).sort())
-    .toEqual([["listHyperWorkspaceActivity","west"],["listHyperWorkspaces","refunds"]]);
+    .toEqual([["getHyperWorkspaceProfile","west"],["listHyperWorkspaceActivity","west"],["listHyperWorkspaces","refunds"]]);
+  read.mockClear();
+  queue.accept(event("configuration.changed",{resource_kind:"workspace_profile",resource_id:"west",version:4}));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op,opts])=>[op,opts?.path?.workspace_id]))
+    .toEqual([["getHyperWorkspaceProfile","west"]]);
+  read.mockClear();
+  queue.accept(event("configuration.changed",{resource_kind:"workspace_profile_checks",resource_id:"hyperagent",
+    workspace_ids:["west","unobserved"],version:1}));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op,opts])=>[op,opts?.path?.workspace_id]))
+    .toEqual([["getHyperWorkspaceProfile","west"]]);
   queue.dispose();
 });

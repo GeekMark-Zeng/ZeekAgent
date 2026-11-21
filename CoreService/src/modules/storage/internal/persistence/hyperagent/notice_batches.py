@@ -15,6 +15,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events imp
     signal,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import stage_sources
+from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
+    record_activity,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     notifications,
@@ -159,6 +162,7 @@ async def record_workspace_reply(tx: Transaction, run: Run) -> None:
         )
     )
     tx.notification_schedule_changed = True
+    await record_activity(tx, limit.work_item_id, now)
     await tx.append_event(
         EventDraft(
             type="hyper.task.changed",

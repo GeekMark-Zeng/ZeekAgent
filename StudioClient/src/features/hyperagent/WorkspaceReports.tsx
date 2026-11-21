@@ -67,6 +67,8 @@ function ReportBody({
   return (
     <div className="hyper-report-body">
       <p data-no-i18n>{text(row.summary)}</p>
+      {!!row.workspace_purpose && <p><strong>{t("Reported workspace purpose")}</strong>{" · "}
+        <span data-no-i18n>{text(row.workspace_purpose)}</span></p>}
       <button
         type="button"
         className="text-button"

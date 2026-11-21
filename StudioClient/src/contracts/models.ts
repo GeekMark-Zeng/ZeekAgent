@@ -456,4 +456,9 @@ export interface Schemas {
   HyperWorkspaceActivity: import("./models/HyperWorkspaceActivity").HyperWorkspaceActivity;
   HyperWorkspaceActivityPage: import("./models/HyperWorkspaceActivityPage").HyperWorkspaceActivityPage;
   HyperWorkspaceActivityRef: import("./models/HyperWorkspaceActivityRef").HyperWorkspaceActivityRef;
+  HyperPurposeEvidence: import("./models/HyperPurposeEvidence").HyperPurposeEvidence;
+  HyperPurposeSuggestion: import("./models/HyperPurposeSuggestion").HyperPurposeSuggestion;
+  HyperWorkspaceProfileReview: import("./models/HyperWorkspaceProfileReview").HyperWorkspaceProfileReview;
+  HyperPurposeDecision: import("./models/HyperPurposeDecision").HyperPurposeDecision;
+  HyperPurposeDecisionReceipt: import("./models/HyperPurposeDecisionReceipt").HyperPurposeDecisionReceipt;
 }

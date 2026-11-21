@@ -12,10 +12,18 @@ from zeekagent.domain.hyper_inquiries import (
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordinator_models import ModelLookup
+from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
 from zeekagent.modules.storage.internal.persistence.hyperagent.inquiries import progress_snapshot
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import publish_subject
-from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import live_owner
+from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
+    record_activity,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.purpose_review import record_purpose
+from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
+    current_report_sources,
+    live_owner,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs import admit_review
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
@@ -116,6 +124,26 @@ async def publish_workspace_report(
                 updated_at=now,
             )
         )
+        if report.workspace_purpose:
+            profile = (
+                await tx.connection.execute(
+                    current_report_sources()
+                    .with_only_columns(workspaces.c.location_epoch, workspaces.c.purpose_revision)
+                    .where(p.id == identity)
+                )
+            ).first()
+            if profile:
+                await record_purpose(
+                    tx.connection,
+                    owned.workspace_id,
+                    identity,
+                    report.workspace_purpose,
+                    report.summary,
+                    profile.location_epoch,
+                    profile.purpose_revision,
+                )
+        if report.kind == "result" or report.workspace_purpose:
+            await record_activity(tx, owned.task_id, instant)
         if snapshot is not None:
             await admit_review(
                 tx, database, owned.objective_id, snapshot, lookup, report_id=identity
@@ -138,7 +166,11 @@ async def publish_workspace_report(
                     "source_version": 1,
                     "generation": run.generation,
                     "run_status": "running",
-                    **({"workspace_id": owned.workspace_id} if report.kind == "result" else {}),
+                    **(
+                        {"workspace_id": owned.workspace_id}
+                        if report.kind == "result" or report.workspace_purpose
+                        else {}
+                    ),
                 },
             )
         )

@@ -126,6 +126,11 @@ HyperReportReference:
   title: HyperReportReference
 HyperWorkspaceReport:
   properties:
+    workspace_purpose:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Workspace Purpose
     id:
       type: string
       title: Id
@@ -291,3 +296,220 @@ HyperReviewJobResult:
   - objective_id
   - review_id
   title: HyperReviewJobResult
+HyperPurposeEvidence:
+  properties:
+    id:
+      type: string
+      title: Id
+    kind:
+      type: string
+      enum:
+      - progress
+      - result
+      - needs_decision
+      - delivery
+      title: Kind
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+    digest:
+      type: string
+      title: Digest
+    workspace_id:
+      type: string
+      title: Workspace Id
+    workspace_name:
+      type: string
+      title: Workspace Name
+    task_id:
+      type: string
+      title: Task Id
+    session_id:
+      type: string
+      title: Session Id
+    run_id:
+      type: string
+      title: Run Id
+    generation:
+      type: integer
+      minimum: 1.0
+      title: Generation
+    objective_id:
+      type: string
+      title: Objective Id
+    reported_at:
+      type: string
+      format: date-time
+      title: Reported At
+    summary:
+      type: string
+      title: Summary
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - kind
+  - version
+  - digest
+  - workspace_id
+  - workspace_name
+  - task_id
+  - session_id
+  - run_id
+  - generation
+  - objective_id
+  - reported_at
+  - summary
+  title: HyperPurposeEvidence
+HyperPurposeSuggestion:
+  properties:
+    id:
+      type: string
+      title: Id
+    description:
+      type: string
+      title: Description
+    source:
+      $ref: ../openapi.yaml#/components/schemas/HyperPurposeEvidence
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - description
+  - source
+  title: HyperPurposeSuggestion
+HyperWorkspaceProfileReview:
+  properties:
+    checked_state:
+      anyOf:
+      - type: string
+        enum:
+        - unverified
+        - verified
+        - stale
+        - review_needed
+        - conflicting
+      - type: 'null'
+      title: Checked State
+    workspace_id:
+      type: string
+      title: Workspace Id
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+    database_epoch:
+      type: string
+      title: Database Epoch
+    description:
+      type: string
+      title: Description
+    state:
+      type: string
+      enum:
+      - unverified
+      - verified
+      - stale
+      - review_needed
+      - conflicting
+      title: State
+    verified_source:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperPurposeEvidence
+      - type: 'null'
+    checked_at:
+      anyOf:
+      - type: string
+        format: date-time
+      - type: 'null'
+      title: Checked At
+    suggestions:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperPurposeSuggestion
+      type: array
+      title: Suggestions
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - workspace_id
+  - version
+  - database_epoch
+  - description
+  - state
+  - suggestions
+  title: HyperWorkspaceProfileReview
+HyperPurposeDecision:
+  properties:
+    database_epoch:
+      type: string
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+    decision:
+      type: string
+      enum:
+      - accept
+      - ignore
+      title: Decision
+    source_id:
+      type: string
+      minLength: 1
+      title: Source Id
+    source_version:
+      type: integer
+      minimum: 1.0
+      title: Source Version
+    source_digest:
+      type: string
+      minLength: 1
+      title: Source Digest
+  additionalProperties: false
+  type: object
+  required:
+  - database_epoch
+  - decision
+  - source_id
+  - source_version
+  - source_digest
+  title: HyperPurposeDecision
+HyperPurposeDecisionReceipt:
+  properties:
+    suggestion_id:
+      type: string
+      title: Suggestion Id
+    workspace_id:
+      type: string
+      title: Workspace Id
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+    decision:
+      type: string
+      enum:
+      - accept
+      - ignore
+      title: Decision
+    source_id:
+      type: string
+      title: Source Id
+    decided_at:
+      type: string
+      format: date-time
+      title: Decided At
+  additionalProperties: false
+  type: object
+  required:
+  - suggestion_id
+  - workspace_id
+  - version
+  - decision
+  - source_id
+  - decided_at
+  title: HyperPurposeDecisionReceipt

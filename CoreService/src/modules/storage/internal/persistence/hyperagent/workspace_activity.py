@@ -1,29 +1,26 @@
 """Read one current, attributable result per work item, without storing a second report body."""
 
 from collections.abc import Sequence
-from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import Select, and_, func, literal, select, tuple_, union_all
+from sqlalchemy import Select, func, literal, select, tuple_, union_all
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyperagent import HyperWorkspaceActivity, HyperWorkspaceActivityPage
 from zeekagent.domain.serialization import canonical_json, utc_now
+from zeekagent.domain.workspace_profile import RECENT_WORK_PERIOD
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
     DirectoryCursor,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
-    stale_execution_input,
-    unmet_prerequisite,
-)
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import stage_sources
-from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import live_owner
+from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
+    current_report_sources,
+    registered_location,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     notifications,
-    plan_edges,
-    plan_outcomes,
     target_resolutions,
     work_items,
     workspace_reports,
@@ -31,18 +28,21 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 
 
+async def has_recent_sources(conn: AsyncConnection) -> bool:
+    p, n = workspace_reports.c, notifications.c
+    since = (utc_now() - RECENT_WORK_PERIOD).isoformat()
+    reports = select(p.id).where(p.kind == "result", p.created_at >= since).exists()
+    deliveries = (
+        select(n.id).where(n.purpose == "stage_result", n.first_received_at >= since).exists()
+    )
+    return bool(await conn.scalar(select(reports | deliveries)))
+
+
 def recent_activity(
     workspace_id: str | None = None, query: str = "", *, task_ids: Sequence[str] | None = None
 ) -> Select[tuple[Any, ...]]:
     p, n, w, r, t = workspace_reports.c, notifications.c, work_items.c, runs.c, target_resolutions.c
-    since = (utc_now() - timedelta(days=30)).isoformat()
-    placement = and_(
-        t.work_item_id == w.id,
-        t.objective_id == w.objective_id,
-        t.input_revision == w.input_revision,
-        t.workspace["id"].as_string() == w.workspace_id,
-        func.coalesce(t.workspace["location_epoch"].as_integer(), 1) == workspaces.c.location_epoch,
-    )
+    since = (utc_now() - RECENT_WORK_PERIOD).isoformat()
     owner = (
         w.objective_id,
         w.id.label("task_id"),
@@ -52,22 +52,10 @@ def recent_activity(
         r.generation,
     )
     reports = (
-        live_owner()
-        .join(target_resolutions, placement)
-        .join(
-            workspace_reports,
-            and_(
-                p.work_item_id == w.id,
-                p.objective_id == w.objective_id,
-                p.run_id == r.id,
-                p.generation == r.generation,
-            ),
-        )
+        current_report_sources()
         .where(
             p.kind == "result",
             p.created_at >= since,
-            ~stale_execution_input(),
-            ~unmet_prerequisite(plan_outcomes, plan_edges, work_items),
         )
         .with_only_columns(
             p.id,
@@ -82,7 +70,7 @@ def recent_activity(
     )
     deliveries = (
         stage_sources(current=True)
-        .join(target_resolutions, placement)
+        .join(target_resolutions, registered_location())
         .where(
             n.purpose == "stage_result",
             n.status.in_(("staged", "included")),

@@ -2,9 +2,13 @@
 
 import re
 import unicodedata
+from datetime import timedelta
 from typing import Annotated
 
 from pydantic import AfterValidator, Field, StringConstraints
+
+PROFILE_CHECK_INTERVAL = timedelta(days=7)
+RECENT_WORK_PERIOD = timedelta(days=30)
 
 
 def label_key(value: str) -> str:

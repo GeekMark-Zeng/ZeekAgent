@@ -18,6 +18,7 @@ from zeekagent.domain.hyper_objectives import (
     HyperObjectivePage,
     HyperState,
 )
+from zeekagent.domain.hyper_purpose import HyperPurposeDecision, HyperWorkspaceProfileReview
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.hyper_targets import HyperTargetAnswer, HyperTargetLookup, HyperTargetPage
 from zeekagent.domain.hyper_tasks import (
@@ -39,6 +40,12 @@ from zeekagent.domain.mutations import MutationResult
 
 
 class WorkspaceDirectoryPort(Protocol):
+    async def profile(
+        self, workspace: str, limit: int, cursor: str | None
+    ) -> HyperWorkspaceProfileReview: ...
+    async def decide_purpose(
+        self, workspace: str, suggestion: str, body: HyperPurposeDecision, key: str, version: int
+    ) -> MutationResult: ...
     async def activity(
         self, workspace_id: str, limit: int, cursor: str | None, task_id: str | None
     ) -> HyperWorkspaceActivityPage: ...

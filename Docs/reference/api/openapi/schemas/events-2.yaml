@@ -802,6 +802,14 @@ McpStatusEvent:
 ConfigurationEventPayload:
   type: object
   properties:
+    workspace_ids:
+      type: array
+      minItems: 1
+      maxItems: 200
+      uniqueItems: true
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      description: Workspaces checked together when resource_kind is workspace_profile_checks.
     resource_id:
       $ref: ../openapi.yaml#/components/schemas/Id
     resource_kind:

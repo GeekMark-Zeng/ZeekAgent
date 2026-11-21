@@ -12,6 +12,9 @@ InquiryKind = Literal["status", "review"]
 READ_ONLY_STATES = ("status_report", "report_review")
 NON_PLANNING_STATES = (*READ_ONLY_STATES, "workspace_profile")
 ReportText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+PurposeText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)
+]
 
 
 class HyperProgressSnapshot(StrictModel):
@@ -29,6 +32,7 @@ class HyperWorkspaceReportInput(StrictModel):
 
     kind: Literal["progress", "result", "needs_decision"]
     summary: ReportText
+    workspace_purpose: PurposeText | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class HyperReviewAdvice(StrictModel):
@@ -52,6 +56,7 @@ class HyperReportReference(StrictModel):
 
 class HyperWorkspaceReport(HyperReportReference):
     summary: str
+    workspace_purpose: str | None = Field(default=None, exclude_if=lambda v: v is None)
     created_at: datetime
     review_id: str | None = None
 

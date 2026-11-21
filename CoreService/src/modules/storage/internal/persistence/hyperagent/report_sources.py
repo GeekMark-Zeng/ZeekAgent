@@ -2,8 +2,9 @@
 
 from typing import Any
 
-from sqlalchemy import Select, select, tuple_
+from sqlalchemy import Select, and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_inquiries import (
@@ -15,10 +16,18 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import s
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
     DirectoryCursor,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
+    stale_execution_input,
+    unmet_prerequisite,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.purpose_tables import purpose_claims
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     mandates,
     objectives,
+    plan_edges,
+    plan_outcomes,
+    target_resolutions,
     work_items,
     workspace_reports,
 )
@@ -107,6 +116,35 @@ def live_owner() -> Select[tuple[Any, ...]]:
     )
 
 
+def registered_location() -> ColumnElement[bool]:
+    t, w = target_resolutions.c, work_items.c
+    return and_(
+        t.work_item_id == w.id,
+        t.objective_id == w.objective_id,
+        t.input_revision == w.input_revision,
+        t.workspace["id"].as_string() == w.workspace_id,
+        func.coalesce(t.workspace["location_epoch"].as_integer(), 1) == workspaces.c.location_epoch,
+    )
+
+
+def current_report_sources() -> Select[tuple[Any, ...]]:
+    p, w, r = workspace_reports.c, work_items.c, runs.c
+    return (
+        live_owner()
+        .join(target_resolutions, registered_location())
+        .join(
+            workspace_reports,
+            and_(
+                p.work_item_id == w.id,
+                p.objective_id == w.objective_id,
+                p.run_id == r.id,
+                p.generation == r.generation,
+            ),
+        )
+        .where(~stale_execution_input(), ~unmet_prerequisite(plan_outcomes, plan_edges, work_items))
+    )
+
+
 async def task_reports(
     conn: AsyncConnection,
     task: str,
@@ -122,7 +160,12 @@ async def task_reports(
         conn, "workspace_reports", canonical_json([task, owner, report_id])
     )
     p = workspace_reports.c
-    q = report_rows().where(p.work_item_id == task)
+    q = (
+        report_rows()
+        .outerjoin(purpose_claims, purpose_claims.c.report_id == p.id)
+        .add_columns(purpose_claims.c.description.label("workspace_purpose"))
+        .where(p.work_item_id == task)
+    )
     if report_id is not None:
         q = q.where(p.id == report_id)
     if cursor:

@@ -36,6 +36,7 @@ workspaces = Table(
     Column("description", String, nullable=False, server_default=""),
     Column("aliases", JSON, nullable=False, server_default="[]"),
     Column("profile_modified_at", String),
+    Column("purpose_revision", Integer, nullable=False, server_default="1"),
     Column("directory_edits", Integer, nullable=False, server_default="0"),
     Column("location_epoch", Integer, nullable=False, server_default="1"),
     Column("vcs_kind", String, nullable=False),

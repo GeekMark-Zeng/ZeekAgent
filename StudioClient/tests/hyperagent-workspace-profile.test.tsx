@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { WorkspaceScopedSettings } from "../src/features/settings/WorkspaceScopedSettings";
+import { WorkspaceProfile } from "../src/features/settings/WorkspaceProfile";
 import {
   WorkspaceTargets,
   isOfferedAnswer,
@@ -31,6 +32,72 @@ const workspace = {
   description: "Payment operations",
   aliases: ["Main ledger"],
 };
+
+it("shows the evidence for a proposed purpose and accepts it with the displayed source and workspace version", async () => {
+  const ctx = clientContext({ connected: false });
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const path = { workspace_id: "west" };
+  const source = {
+    id: "report",
+    task_id: "task",
+    objective_id: "goal",
+    run_id: "run",
+    generation: 1,
+    version: 1,
+    digest: "original",
+    reported_at: "2026-11-21T10:00:00Z",
+    summary: "The ledger moved here.",
+  };
+  ctx.api.set("getWorkspace", { path }, workspace);
+  ctx.api.set(
+    "getHyperWorkspaceProfile",
+    { path },
+    {
+      version: 4,
+      database_epoch: "epoch",
+      description: workspace.description,
+      state: "review_needed",
+      suggestions: [
+        { id: "suggestion", description: "Settlement operations", source },
+      ],
+    },
+  );
+  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: {} });
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={ctx}>
+        <WorkspaceProfile id="west" onDirty={() => {}} />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  expect(await screen.findByText("Settlement operations")).toBeTruthy();
+  expect(screen.getByText("The ledger moved here.")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Open workspace report" }),
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Use suggested purpose" }),
+  );
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith(
+      "decideHyperWorkspacePurpose",
+      expect.objectContaining({
+        path: { workspace_id: "west", suggestion_id: "suggestion" },
+        headers: expect.objectContaining({ "If-Match": '"4"' }),
+        body: {
+          decision: "accept",
+          database_epoch: "epoch",
+          source_id: "report",
+          source_version: 1,
+          source_digest: "original",
+        },
+      }),
+    ),
+  );
+});
 
 it("edits the registered workspace profile under its displayed version and retains a conflicting draft", async () => {
   const ctx = clientContext({ workspaceId: "west", connected: false });
@@ -130,6 +197,21 @@ it("shows the offered workspace and opens only its exact matching recent result"
     query: { task_id: source.task_id, limit: 50 },
   };
   ctx.api.set("listHyperWorkspaceActivity", options, { items: [activity] });
+  ctx.api.set(
+    "getHyperWorkspaceProfile",
+    { path: { workspace_id: "west" } },
+    {
+      version: workspace.version,
+      state: "stale",
+      description: workspace.description,
+      suggestions: [],
+      verified_source: {
+        ...source,
+        summary: "Observed old responsibilities",
+        reported_at: "2026-09-01T09:00:00Z",
+      },
+    },
+  );
   const row = {
     id: "choice",
     version: 3,
@@ -152,6 +234,13 @@ it("shows the offered workspace and opens only its exact matching recent result"
   expect(screen.getByText("Main ledger")).toBeTruthy();
   expect(isOfferedAnswer("\uff2dain   LEDGER", row)).toBe(true);
   expect(isOfferedAnswer("Payment operations", row)).toBe(false);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Workspace purpose evidence" }),
+  );
+  expect(
+    await screen.findByText("The last supporting report is over 30 days old."),
+  ).toBeTruthy();
+  expect(screen.getByText("Observed old responsibilities")).toBeTruthy();
   fireEvent.click(
     screen.getByRole("button", { name: "Matched recent result" }),
   );

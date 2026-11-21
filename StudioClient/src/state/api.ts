@@ -42,6 +42,13 @@ function showsReportFrom(operation: OperationId, state: QueryState | undefined, 
   return reviews.some(review => records(review.sources).some(source => source.task_id === taskId));
 }
 
+function profileCitesObjective(state: QueryState | undefined, goal: string) {
+  if (state?.loading) return true;
+  const profile = record(state?.data);
+  return record(profile.verified_source).objective_id === goal ||
+    records(profile.suggestions).some(row => record(row.source).objective_id === goal);
+}
+
 export class CoreApi {
   readonly jobs = new JobRegistry();
   readonly sessionActivity = new SessionActivityRegistry();
@@ -295,6 +302,8 @@ export class CoreApi {
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
         (!scope?.directorySearch || !!query.options.query?.query) &&
+        (query.operation !== "getHyperWorkspaceProfile" || !scope?.objective_id || !!scope.workspace_id ||
+          profileCitesObjective(this.cache.get(key), scope.objective_id)) &&
         (query.operation !== "listHyperWorkspaceActivity" ||
           !scope?.objective_id || !!scope.workspace_id || this.cache.get(key)?.loading ||
           records(record(this.cache.get(key)?.data).items).some(result => result.objective_id === scope.objective_id)) &&
@@ -366,6 +375,13 @@ export class CoreApi {
       this.refresh("listHyperRequirements", { objective_id });
       this.refresh("getHyperObjective", { objective_id });
       this.refresh("listHyperObjectives");
+    } else if (operation === "decideHyperWorkspacePurpose") {
+      const workspace_id = options.path?.workspace_id;
+      this.refresh("getHyperWorkspaceProfile", { workspace_id });
+      if (record(options.body).decision === "accept") {
+        this.refresh("getWorkspace", { workspace_id });
+        this.refresh("listHyperWorkspaces");
+      }
     } else if (operation === "markHyperNotificationRead") {
       this.refresh("listHyperNotifications", { objective_id: text(record(response.data).objective_id) });
     } else if (operation === "updateHyperAgent") this.refresh("getHyperAgent");

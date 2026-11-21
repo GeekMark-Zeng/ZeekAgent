@@ -12,6 +12,7 @@ import {
 } from "../../state/records";
 import { Button, Field } from "../../ui";
 import { WorkspaceRecentWork } from "../hyperagent/WorkspaceRecentWork";
+import { WorkspacePurposeReview } from "./WorkspacePurposeReview";
 
 type Draft = { base: RecordValue; purpose: string; aliases: string };
 
@@ -170,6 +171,7 @@ export function WorkspaceProfile({
           </Button>
         </div>
       )}
+      <WorkspacePurposeReview key={id} id={id} editing={busy || dirty}/>
       <WorkspaceRecentWork workspaceId={id} />
     </section>
   );

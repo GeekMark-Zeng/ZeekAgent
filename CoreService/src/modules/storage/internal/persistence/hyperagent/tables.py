@@ -20,6 +20,7 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     workspace_aliases,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import HANDOFF_TABLES
+from zeekagent.modules.storage.internal.persistence.hyperagent.purpose_tables import PROFILE_TABLES
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
 objectives = Table(
@@ -587,6 +588,18 @@ Index(
     workspace_reports.c.id,
 )
 Index("ix_hyper_report_review", workspace_reports.c.review_id)
+directory_activity_indexes = (
+    Index(
+        "ix_hyper_directory_result_date",
+        workspace_reports.c.created_at,
+        sqlite_where=workspace_reports.c.kind == "result",
+    ),
+    Index(
+        "ix_hyper_directory_delivery_date",
+        notifications.c.first_received_at,
+        sqlite_where=notifications.c.purpose == "stage_result",
+    ),
+)
 Index("ix_hyper_inquiry_jobs", inquiries.c.objective_id, inquiries.c.status, inquiries.c.job_id)
 REPORT_TABLES = (inquiries, workspace_reports)
 COORDINATION_TABLES = (
@@ -598,4 +611,5 @@ COORDINATION_TABLES = (
     setting_changes,
     *REPORT_TABLES,
     workspace_aliases,
+    *PROFILE_TABLES,
 )

@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.125; 456 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.126; 461 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -4605,6 +4605,7 @@ Additional properties: true. Conditional definitions: none.
 | resource_kind | yes | `string` |  |
 | version | yes | `number` | minimum: 1 |
 | config_digest | yes | `Schemas["Digest"]` |  |
+| workspace_ids | no | `Array<Schemas["Id"]>` | Workspaces checked together when resource_kind is workspace_profile_checks.; minItems: 1; maxItems: 200; uniqueItems: true |
 
 ## ConfigurationEvent
 
@@ -5897,6 +5898,7 @@ Additional properties: false. Conditional definitions: none.
 | summary | yes | `string` |  |
 | created_at | yes | `string` | format: "date-time" |
 | review_id | no | `(string \| null)` |  |
+| workspace_purpose | no | `(string \| null)` |  |
 
 ## HyperWorkspaceReportPage
 
@@ -5987,3 +5989,75 @@ Additional properties: false. Conditional definitions: none.
 | version | yes | `number` | minimum: 1 |
 | digest | yes | `string` |  |
 | task_id | yes | `string` |  |
+
+## HyperPurposeEvidence
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| kind | yes | `"progress" \| "result" \| "needs_decision" \| "delivery"` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| task_id | yes | `string` |  |
+| session_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| objective_id | yes | `string` |  |
+| reported_at | yes | `string` | format: "date-time" |
+| summary | yes | `string` |  |
+
+## HyperPurposeSuggestion
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| description | yes | `string` |  |
+| source | yes | `Schemas["HyperPurposeEvidence"]` |  |
+
+## HyperWorkspaceProfileReview
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workspace_id | yes | `string` |  |
+| version | yes | `number` | minimum: 1 |
+| database_epoch | yes | `string` |  |
+| description | yes | `string` |  |
+| state | yes | `"unverified" \| "verified" \| "stale" \| "review_needed" \| "conflicting"` |  |
+| verified_source | no | `(Schemas["HyperPurposeEvidence"] \| null)` |  |
+| checked_at | no | `(string \| null)` |  |
+| suggestions | yes | `Array<Schemas["HyperPurposeSuggestion"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+| checked_state | no | `("unverified" \| "verified" \| "stale" \| "review_needed" \| "conflicting" \| null)` |  |
+
+## HyperPurposeDecision
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| decision | yes | `"accept" \| "ignore"` |  |
+| source_id | yes | `string` | minLength: 1 |
+| source_version | yes | `number` | minimum: 1 |
+| source_digest | yes | `string` | minLength: 1 |
+
+## HyperPurposeDecisionReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| suggestion_id | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| version | yes | `number` | minimum: 1 |
+| decision | yes | `"accept" \| "ignore"` |  |
+| source_id | yes | `string` |  |
+| decided_at | yes | `string` | format: "date-time" |

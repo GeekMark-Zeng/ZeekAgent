@@ -39,6 +39,7 @@ class Transaction:
         self.may_enable_managed_work = False
         self.may_unblock_jobs = False
         self.notification_schedule_changed = False
+        self.profile_schedule_changed = False
 
     async def update_versioned(
         self,
@@ -157,6 +158,7 @@ class Database:
         self.run_queue_changed = asyncio.Event()
         self.job_queue_changed = asyncio.Event()
         self.notification_queue_changed = asyncio.Event()
+        self.profile_queue_changed = asyncio.Event()
         self._write_lock = asyncio.Lock()
         self.task_scope_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         self._writer_token: object | None = None
@@ -228,6 +230,8 @@ class Database:
                 self.job_queue_changed.set()
             if transaction.notification_schedule_changed:
                 self.notification_queue_changed.set()
+            if transaction.profile_schedule_changed:
+                self.profile_queue_changed.set()
             if transaction.has_events:
                 self.changed.set()
                 notification = self.events_committed

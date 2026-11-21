@@ -28,6 +28,11 @@ from zeekagent.domain.hyper_objectives import (
     HyperObjectivePage,
     HyperState,
 )
+from zeekagent.domain.hyper_purpose import (
+    HyperPurposeDecision,
+    HyperPurposeDecisionReceipt,
+    HyperWorkspaceProfileReview,
+)
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.hyper_targets import (
     HyperTargetAnswer,
@@ -73,6 +78,37 @@ def global_coordinator(request: Request) -> HyperAgent:
 
 
 Coordinator = Annotated[HyperAgent, Depends(global_coordinator)]
+
+
+@router.get(
+    "/workspaces/{workspace_id}/profile",
+    operation_id="getHyperWorkspaceProfile",
+    summary="Review current workspace purpose evidence and proposed changes",
+)
+async def workspace_profile(
+    workspace_id: str, coordinator: Coordinator, limit: PageSize = 50, cursor: Cursor = None
+) -> HyperWorkspaceProfileReview:
+    return await coordinator.workspace_profile(workspace_id, limit, cursor)
+
+
+@router.post(
+    "/workspaces/{workspace_id}/profile/suggestions/{suggestion_id}/decide",
+    operation_id="decideHyperWorkspacePurpose",
+    summary="Accept or ignore a source-linked workspace purpose",
+    openapi_extra=VERSIONED_IDEMPOTENT,
+    response_model=HyperPurposeDecisionReceipt,
+)
+async def decide_purpose(
+    workspace_id: str,
+    suggestion_id: str,
+    coordinator: Coordinator,
+    body: HyperPurposeDecision,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await coordinator.decide_purpose(workspace_id, suggestion_id, body, key, version)
+    )
 
 
 @router.get(

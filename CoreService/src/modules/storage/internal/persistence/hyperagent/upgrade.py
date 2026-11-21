@@ -3,6 +3,7 @@
 import sqlite3
 from collections.abc import Callable
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 
 from pydantic import JsonValue
@@ -11,7 +12,8 @@ from sqlalchemy.dialects import sqlite
 from sqlalchemy.schema import CreateColumn, CreateIndex, CreateTable
 
 from zeekagent.domain.hyper_source_text import source_passages
-from zeekagent.domain.workspace_profile import label_key
+from zeekagent.domain.serialization import utc_now
+from zeekagent.domain.workspace_profile import PROFILE_CHECK_INTERVAL, RECENT_WORK_PERIOD, label_key
 from zeekagent.modules.storage.internal.persistence.checkpoint_payload_validation import (
     validate_payloads,
 )
@@ -25,11 +27,13 @@ from zeekagent.modules.storage.internal.persistence.database_schema import (
     require_current_database,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import HANDOFF_TABLES
+from zeekagent.modules.storage.internal.persistence.hyperagent.purpose_tables import PROFILE_TABLES
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     COORDINATION_TABLES,
     INITIAL_COORDINATION_TABLES,
     PLAN_TABLES,
     REPORT_TABLES,
+    directory_activity_indexes,
     inputs,
     requirement_scope_index,
     setting_changes,
@@ -48,11 +52,52 @@ def revision_of(database: Path) -> str:
         return row[0]
 
 
+def schedule_existing_activity(target: sqlite3.Connection) -> None:
+    # Seed deadlines only. A check resolves the source again before recording any assessment.
+    since = (utc_now() - RECENT_WORK_PERIOD).isoformat()
+    query = """
+        WITH observed(task, run, generation, stamp) AS (
+            SELECT work_item_id, run_id, generation, created_at FROM zeek_hyper_workspace_reports
+            WHERE kind='result' AND created_at >= ?
+            UNION ALL
+            SELECT json_extract(source_refs,'$.task_id'), json_extract(source_refs,'$.run_id'),
+                   json_extract(source_refs,'$.generation'), first_received_at
+            FROM zeek_hyper_notifications WHERE purpose='stage_result'
+              AND status IN ('staged','included') AND first_received_at >= ?
+        )
+        SELECT ws.id, ws.location_epoch, max(observed.stamp) FROM observed
+        JOIN zeek_hyper_work_items w ON w.id=observed.task AND w.management_state='managed'
+        JOIN zeek_hyper_assignments a ON a.work_item_id=w.id AND a.run_id=observed.run
+             AND a.generation=observed.generation AND a.status='active'
+        JOIN zeek_workspaces ws ON ws.id=w.workspace_id
+        JOIN zeek_hyper_target_resolutions t ON t.work_item_id=w.id
+             AND t.objective_id=w.objective_id AND t.input_revision=w.input_revision
+        WHERE ws.archived_at IS NULL AND ws.deleted_at IS NULL
+          AND coalesce(json_extract(t.workspace,'$.location_epoch'),1)=ws.location_epoch
+        GROUP BY ws.id, ws.location_epoch
+    """
+    target.executemany(
+        "INSERT INTO zeek_workspace_profile_checks "
+        "(workspace_id,location_epoch,last_activity_at,due_at) VALUES (?,?,?,?)",
+        (
+            (
+                workspace,
+                epoch,
+                stamp,
+                (datetime.fromisoformat(stamp) + PROFILE_CHECK_INTERVAL).isoformat(),
+            )
+            for workspace, epoch, stamp in target.execute(query, (since, since))
+        ),
+    )
+
+
 def install_coordination_tables(target: sqlite3.Connection) -> None:
     pending: tuple[Table, ...]
     revision = target.execute("SELECT version_num FROM zeek_schema_version").fetchone()[0]
-    if revision in {"current-16", "current-17", "current-18"}:
-        pending = (workspace_aliases,)
+    if revision == "current-19":
+        pending = PROFILE_TABLES
+    elif revision in {"current-16", "current-17", "current-18"}:
+        pending = (workspace_aliases, *PROFILE_TABLES)
         if revision != "current-18":
             pending = (*REPORT_TABLES, *pending)
         if revision == "current-16":
@@ -91,6 +136,7 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
                 "description",
                 "aliases",
                 "profile_modified_at",
+                "purpose_revision",
                 "directory_edits",
                 "location_epoch",
                 "display_name_key",
@@ -103,13 +149,19 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
             if name not in existing_columns:
                 definition = CreateColumn(table.c[name]).compile(dialect=dialect)
                 target.execute(f"ALTER TABLE {table.name} ADD COLUMN {definition}")
-    target.create_function("workspace_label_key", 1, label_key, deterministic=True)
-    target.execute("UPDATE zeek_workspaces SET display_name_key=workspace_label_key(display_name)")
-    target.execute(
-        str(CreateIndex(live_workspace_name_index, if_not_exists=True).compile(dialect=dialect))
-    )
-    target.execute("DROP INDEX IF EXISTS ix_zeek_workspaces_live_name")
-    if revision in {"current-16", "current-17", "current-18"}:
+    for index in directory_activity_indexes:
+        target.execute(str(CreateIndex(index, if_not_exists=True).compile(dialect=dialect)))
+    if revision != "current-19":
+        target.create_function("workspace_label_key", 1, label_key, deterministic=True)
+        target.execute(
+            "UPDATE zeek_workspaces SET display_name_key=workspace_label_key(display_name)"
+        )
+        target.execute(
+            str(CreateIndex(live_workspace_name_index, if_not_exists=True).compile(dialect=dialect))
+        )
+        target.execute("DROP INDEX IF EXISTS ix_zeek_workspaces_live_name")
+    if revision in {"current-16", "current-17", "current-18", "current-19"}:
+        schedule_existing_activity(target)
         target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
         return
     # Historical plans carry no confirmed source assignments. Recover only original user text.
@@ -123,6 +175,7 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
             "VALUES (?,?,?,?,?,'[]',0)",
             ((objective, source, version, start, end) for start, end, _ in source_passages(text)),
         )
+    schedule_existing_activity(target)
     target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
 
 

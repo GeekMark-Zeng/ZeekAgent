@@ -17,6 +17,7 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     workspaces,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.workspace_activity import (
+    has_recent_sources,
     recent_activity,
 )
 
@@ -51,9 +52,13 @@ def matching_metadata(reference: str) -> ColumnElement[bool]:
     )
 
 
-def matching_profile(reference: str) -> ColumnElement[bool]:
+async def matching_profile(connection: AsyncConnection, reference: str) -> ColumnElement[bool]:
     metadata = matching_metadata(reference)
-    if os.path.isabs(reference) or reference.startswith("workspace_"):
+    if (
+        os.path.isabs(reference)
+        or reference.startswith("workspace_")
+        or not await has_recent_sources(connection)
+    ):
         return metadata
     recent = recent_activity(query=reference).subquery()
     return metadata | workspaces.c.id.in_(select(recent.c.workspace_id))
@@ -95,7 +100,11 @@ async def suggested_workspaces(
     connection: AsyncConnection, reference: str
 ) -> list[HyperWorkspaceSummary]:
     found = await candidates(connection, matching_metadata(reference))
-    if len(found) > MAX_OFFERED or reference.startswith("workspace_"):
+    if (
+        len(found) > MAX_OFFERED
+        or reference.startswith("workspace_")
+        or not await has_recent_sources(connection)
+    ):
         return found
     activity = recent_activity(query=reference).subquery()
     rank = func.row_number().over(

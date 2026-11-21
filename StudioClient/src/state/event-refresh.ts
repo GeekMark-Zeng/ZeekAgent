@@ -20,6 +20,7 @@ const operations: Record<string, OperationId[]> = {
     "listHyperNotifications",
     "listHyperNotificationSources",
     "listHyperWorkspaceActivity",
+    "getHyperWorkspaceProfile",
   ],
   "hyper.input.changed": ["getHyperObjective", "listHyperObjectiveInputs", "getHyperReportReview"],
   "hyper.task.changed": [
@@ -130,6 +131,16 @@ export class EventRefresh {
         operation: "listHyperWorkspaceActivity", scope: { workspace_id: resultWorkspace },
       });
     }
+    const profileChange = event.type === "configuration.changed" && event.payload.resource_kind === "workspace_profile";
+    const profileBatch = event.type === "configuration.changed" && event.payload.resource_kind === "workspace_profile_checks";
+    const profileWorkspaces = profileBatch && Array.isArray(event.payload.workspace_ids)
+      ? event.payload.workspace_ids : [profileChange ? event.payload.resource_id : resultWorkspace];
+    for (const profileWorkspace of profileWorkspaces) {
+      if (typeof profileWorkspace !== "string") continue;
+      this.pending.set(JSON.stringify(["workspace-profile", profileWorkspace]), {
+        operation: "getHyperWorkspaceProfile", scope: { workspace_id: profileWorkspace },
+      });
+    }
     if (resultWorkspace || event.type === "hyper.objective.changed") {
       this.pending.set("workspace-result-search", {
         operation: "listHyperWorkspaces", scope: { directorySearch: true },
@@ -139,7 +150,7 @@ export class EventRefresh {
       event.type === "configuration.changed" &&
       event.payload.resource_kind === "hyperagent"
         ? ["getHyperAgent" as const]
-        : operations[event.type];
+        : profileChange || profileBatch ? [] : operations[event.type];
     if (selected) {
       for (const operation of selected) {
         // Neither inventory accepts run_id or session_id. One refresh covers all visible filters.

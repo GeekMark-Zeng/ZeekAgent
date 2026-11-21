@@ -2,6 +2,7 @@
 
 from sqlalchemy import func, select
 
+from zeekagent.domain.hyper_purpose import HyperPurposeDecision, HyperWorkspaceProfileReview
 from zeekagent.domain.hyperagent import (
     HyperAgentPage,
     HyperAgentSummary,
@@ -9,13 +10,18 @@ from zeekagent.domain.hyperagent import (
     HyperWorkspacePage,
     HyperWorkspaceSummary,
 )
+from zeekagent.domain.mutations import MutationResult
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     sessions,
     turns,
     workspaces,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent import purpose_review
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
     DirectoryCursor as DirectoryCursor,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
+    check_on_lookup,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory import (
     matching_profile,
@@ -32,6 +38,20 @@ class WorkspaceDirectory:
     def __init__(self, database: Database) -> None:
         self._database = database
 
+    async def profile(
+        self, workspace: str, limit: int, cursor: str | None
+    ) -> HyperWorkspaceProfileReview:
+        async with self._database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            return await purpose_review.review_page(conn, workspace, limit, cursor)
+
+    async def decide_purpose(
+        self, workspace: str, suggestion: str, body: HyperPurposeDecision, key: str, version: int
+    ) -> MutationResult:
+        return await purpose_review.decide(
+            self._database, workspace, suggestion, body, key, version
+        )
+
     async def activity(
         self, workspace_id: str, limit: int, cursor: str | None, task_id: str | None
     ) -> HyperWorkspaceActivityPage:
@@ -41,16 +61,21 @@ class WorkspaceDirectory:
 
     async def workspaces(self, *, query: str, limit: int, cursor: str | None) -> HyperWorkspacePage:
         async with self._database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             scope = await DirectoryCursor.for_query(connection, "workspaces", query)
             statement = workspace_summaries().where(workspaces.c.id > scope.after(cursor))
             if query:
-                statement = statement.where((workspaces.c.id == query) | matching_profile(query))
+                statement = statement.where(
+                    (workspaces.c.id == query) | await matching_profile(connection, query)
+                )
             rows = (
                 (await connection.execute(statement.order_by(workspaces.c.id).limit(limit + 1)))
                 .mappings()
                 .all()
             )
         items = [HyperWorkspaceSummary.model_validate(row) for row in rows[:limit]]
+        if query:
+            await check_on_lookup(self._database, query, items)
         return HyperWorkspacePage(
             items=items, next_cursor=scope.encode(items[-1].id) if len(rows) > limit else None
         )
