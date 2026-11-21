@@ -7,6 +7,7 @@ from tests.persistence.test_transactions import database as database
 from zeekagent.domain.developments import DevelopmentRouting
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import SessionCreate
+from zeekagent.domain.verification_policy import VerificationPolicyTarget
 from zeekagent.modules.execution.internal.application.resources import ResourceService
 from zeekagent.modules.storage.internal.persistence.development_repository import (
     activate_development_execution,
@@ -293,3 +294,32 @@ async def test_absent_routing_is_a_retryable_service_error_not_a_choice(database
             await admit_development(connection, session_id=identifier, run_id="missing")
         assert caught.value.status_code == 503 and caught.value.retryable
         assert "development_choice_required" not in caught.value.details
+
+
+async def test_missing_continuation_target_never_creates_an_independent_task(database):
+    identifier = await session(database)
+    async with database.transaction() as transaction:
+        decision = DevelopmentRouting(relation="continue", development_id="previous", confidence=1)
+        with pytest.raises(ServiceError) as caught:
+            await admit_development(
+                transaction.connection, session_id=identifier, run_id="next", routing=decision
+            )
+        assert caught.value.status_code == 409
+
+
+async def test_new_task_cannot_consume_a_goal_choice_for_a_different_development(database):
+    identifier = await session(database)
+    async with database.transaction() as transaction:
+        with pytest.raises(ServiceError) as caught:
+            await admit_development(
+                transaction.connection,
+                session_id=identifier,
+                run_id="new",
+                action="new",
+                verification_strategy="goal",
+                verification_policy_target=VerificationPolicyTarget(
+                    development_id="previous",
+                    expected_revision=1,
+                ),
+            )
+        assert caught.value.status_code == 409

@@ -108,8 +108,6 @@ async def admit_development(
             relation="continue",
             reason="Previously admitted execution",
         )
-    candidates = await list_developments(connection, session_id)
-    unfinished = [item for item in candidates if item.status not in TERMINAL]
     selected: Development | None = None
     reason = "First development in this conversation"
     if action not in {"auto", "new", "continue"}:
@@ -120,26 +118,27 @@ async def admit_development(
             raise conflict("The requested development does not match this conversation.")
     elif action == "continue":
         raise ServiceError(ErrorCode.INVALID_REQUEST, "Select the development to continue.", 422)
+    d = developments.c
+    task_ids = select(d.id).where(d.session_id == session_id)
+    recent_ids = task_ids.order_by(d.snapshot_json["updated_at"].as_string().desc(), d.id.desc())
+    unfinished = list(await connection.scalars(recent_ids.where(d.status.not_in(TERMINAL))))
     if unfinished:
         if routing is not None and (
-            routing.relation != "continue" or routing.development_id != unfinished[0].id
+            routing.relation != "continue" or routing.development_id != unfinished[0]
         ):
             raise conflict(
                 "The active goal changed while classifying this request; retry admission."
             )
-        if (
-            len(unfinished) != 1
-            or action == "new"
-            or (selected and selected.id != unfinished[0].id)
-        ):
+        if len(unfinished) != 1 or action == "new" or (selected and selected.id != unfinished[0]):
             raise conflict(
                 "Settle the unfinished development before starting independent work.",
-                development_ids=[item.id for item in unfinished],
+                development_ids=unfinished,
             )
-        selected, reason = unfinished[0], "Continue the unfinished development"
+        selected = selected or await get_development(connection, unfinished[0])
+        reason = "Continue the unfinished development"
     elif selected:
         reason = "Explicitly continue the selected development"
-    elif candidates and action == "auto":
+    elif action == "auto" and (routing is not None or await connection.scalar(task_ids.limit(1))):
         if routing is None:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE,
@@ -149,32 +148,37 @@ async def admit_development(
                 details={"phase": "task_routing", "reason": "routing_missing"},
             )
         if routing.relation == "continue":
-            selected = next(
-                (item for item in candidates if item.id == routing.development_id), None
+            snapshot = await connection.scalar(
+                select(d.snapshot_json).where(
+                    d.id == routing.development_id, d.session_id == session_id
+                )
             )
-            if selected is None:
+            if snapshot is None:
                 raise conflict("The task relation refers to an unavailable development.")
+            selected = Development.model_validate(snapshot)
         elif routing.development_id is not None:
             raise conflict("New work cannot reuse a previous development identity.")
         if routing.confidence < TASK_RELATION_CHOICE_THRESHOLD:
+            choices = list(await connection.scalars(recent_ids.limit(12)))
             raise conflict(
                 "Choose whether this request continues a prior task or starts new work.",
                 development_choice_required=True,
                 development_ids=list(
-                    dict.fromkeys(
-                        ([selected.id] if selected is not None else [])
-                        + [item.id for item in candidates]
-                    )
+                    dict.fromkeys(([selected.id] if selected is not None else []) + choices)
                 )[:12],
                 routing_confidence=routing.confidence,
                 routing_reason=routing.reason,
             )
         reason = routing.reason
     relation: Literal["new", "continue"] = "continue" if selected else "new"
+    if (
+        verification_strategy
+        and verification_policy_target
+        and (selected is None or verification_policy_target.development_id != selected.id)
+    ):
+        raise conflict("The Goal selection belongs to another task; refresh and retry.")
     if selected is not None and verification_strategy is not None:
         if verification_policy_target is not None:
-            if verification_policy_target.development_id != selected.id:
-                raise conflict("The Goal selection belongs to another task; refresh and retry.")
             from zeekagent.modules.storage.internal.persistence.verification_policy import (
                 change_policy,
             )
