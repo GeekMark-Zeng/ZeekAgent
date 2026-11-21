@@ -34,18 +34,31 @@ const empty: QueryState = { loading: false, loaded: false };
 export class CoreApi {
   readonly jobs = new JobRegistry();
   readonly sessionActivity = new SessionActivityRegistry();
+  private listedRunReads = new Map<string, { runId: string }>();
   private observeActivity(operation: OperationId, value: unknown) {
     if (operation === "getRun") this.sessionActivity.observe(record(value));
-    if (operation === "listSessions") {
-      for (const row of records(record(value).items)) {
-        const runId =
-          text(row.active_run_id) ||
-          this.sessionActivity.pendingRun(text(row.id));
-        if (runId && !row.deleted_at)
-          void this.read("getRun", { path: { run_id: runId } }, true).catch(
-            () => {},
-          );
-      }
+    if (operation === "listSessions")
+      for (const row of records(record(value).items))
+        void this.reconcileListedRun(row).catch(() => {});
+  }
+  private async reconcileListedRun(row: RecordValue) {
+    const sessionId = text(row.id);
+    if (!sessionId || row.deleted_at) return;
+    const active = text(row.active_run_id);
+    const pending = this.listedRunReads.get(sessionId);
+    if (!active) {
+      const lastRun = pending?.runId || this.sessionActivity.pendingRun(sessionId);
+      // An inventory that no longer lists the Run may be newer than its in-flight status read.
+      if (lastRun) await this.read("getRun", { path: { run_id: lastRun } }, true);
+      return;
+    }
+    if (pending?.runId === active) return;
+    const probe = { runId: active };
+    this.listedRunReads.set(sessionId, probe);
+    try {
+      await this.readFresh("getRun", { path: { run_id: active } });
+    } finally {
+      if (this.listedRunReads.get(sessionId) === probe) this.listedRunReads.delete(sessionId);
     }
   }
   async observeJobEvent(value: unknown) {
@@ -166,6 +179,7 @@ export class CoreApi {
   }
   clear() {
     this.epoch++;
+    this.listedRunReads.clear();
     this.sessionStarts.clear();
     this.cache.clear();
     this.pending.clear();

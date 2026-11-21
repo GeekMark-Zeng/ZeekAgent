@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 会话列表并发刷新与完成提示
+
+六个运行中的会话各有一笔未返回的状态请求，此时刷新列表。修复前一共发出 12 笔状态请求，修复后为 6 笔。在另一种顺序下，首次快照尚未返回，工作区列表已经显示任务不再活动。此时客户端保留一次后续查询，取得已完成的真实版本并标记后台未读。共享状态层、会话活动和事件刷新等 38 项回归通过。[当前行为](../../../implementation/studio-client/workspace-composer-entry.md#输入与执行边界) · [并发复现](../../../../StudioClient/tests/api-invalidation.test.ts)
+
 ## 2026-11-21 按原要求查看验收结果
 
 目标状态新增按需加载的「交付清单」。用户可以查看工作计划遗漏的原话、各项验收的负责人和共同参与的工作区，从清单打开对应工单及正式答复。窄窗口的状态抽屉固定标题与关闭按钮，长清单在下方独立滚动。[当前行为](../../../implementation/core-service/hyperagent.md#对照原话查看验收) · [桌面与服务验收](../../verification/core-service/hyperagent-objectives-review-2026-11-21.md#原话清单与跨区结果)

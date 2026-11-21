@@ -1,7 +1,119 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 import { CoreApi } from "../src/state/api";
+
+afterEach(() => {
+  bridge.request.mockReset();
+});
+
+it("reconciles a session that finishes before its first status probe returns", async () => {
+  const api = new CoreApi();
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let active = true,
+    probes = 0;
+  bridge.request.mockImplementation(async (operation) => {
+    if (operation === "listSessions")
+      return {
+        data: {
+          items: [{ id: "session", active_run_id: active ? "run" : null }],
+        },
+      };
+    const version = ++probes;
+    if (version === 1) await pending;
+    return {
+      data: {
+        id: "run",
+        session_id: "session",
+        version,
+        status: version === 1 ? "running" : "succeeded",
+      },
+    };
+  });
+  await api.read("listSessions");
+  const firstProbe = api.read("getRun", { path: { run_id: "run" } });
+  try {
+    active = false;
+    await api.read("listSessions", { query: { workspace_id: "workspace" } });
+  } finally {
+    release();
+  }
+  await firstProbe;
+  expect(probes).toBe(2);
+  await vi.waitFor(() =>
+    expect(api.sessionActivity.snapshot("session")).toMatchObject({
+      status: "succeeded",
+      unread: true,
+    }),
+  );
+});
+
+it.each([
+  { scenario: "still active", active: true, expectedReads: 1 },
+  { scenario: "no longer active", active: false, expectedReads: 2 },
+])(
+  "reconciles pending status requests when listed sessions are $scenario",
+  async ({ active, expectedReads }) => {
+    const api = new CoreApi();
+    const sessions = Array.from({ length: 6 }, (_, index) => ({
+      id: `session-${index}`,
+      runId: `run-${index}`,
+    }));
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const reads = new Map<string, number>();
+    for (const session of sessions)
+      api.sessionActivity.observe({
+        id: session.runId,
+        session_id: session.id,
+        status: "running",
+        version: 1,
+      });
+    bridge.request.mockImplementation(async (operation, options) => {
+      if (operation === "listSessions") {
+        return {
+          data: {
+            items: sessions.map(({ id, runId }) => ({
+              id,
+              active_run_id: active ? runId : null,
+            })),
+          },
+        };
+      }
+      const session = sessions.find((s) => s.runId === options.path.run_id)!;
+      const version = (reads.get(session.runId) ?? 0) + 1;
+      reads.set(session.runId, version);
+      if (version === 1) await pending;
+      const status = version === 1 || active ? "running" : "succeeded";
+      return {
+        data: { id: session.runId, session_id: session.id, version, status },
+      };
+    });
+    const probes = sessions.map((s) =>
+      api.read("getRun", { path: { run_id: s.runId } }),
+    );
+    try {
+      await api.read("listSessions");
+    } finally {
+      release();
+    }
+    await Promise.all(probes);
+    await vi.waitFor(() => {
+      for (const session of sessions) {
+        expect(api.sessionActivity.snapshot(session.id)).toMatchObject({
+          status: active ? "running" : "succeeded",
+          unread: !active,
+        });
+      }
+    });
+    expect([...reads.values()]).toEqual(sessions.map(() => expectedReads));
+  },
+);
 
 it("invalidates inactive scope variants without reading them and refreshes an active variant once", async () => {
   const api = new CoreApi();
