@@ -13,6 +13,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     transitions,
     work_items,
 )
+from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 
 
@@ -98,6 +99,31 @@ def activity(dispatch_state: ColumnElement[str]) -> ColumnElement[str]:
         )
         .exists()
     )
+    review_activity = (
+        select(
+            case(
+                (jobs.c.status.in_(("queued", "running")), "verifying_checkpoint"),
+                else_="review_required",
+            )
+        )
+        .select_from(
+            run_continuations.outerjoin(
+                jobs,
+                and_(
+                    jobs.c.id == run_continuations.c.payload["approval_job_id"].as_string(),
+                    jobs.c.run_id == run_continuations.c.run_id,
+                    jobs.c.kind == "approval_continuation",
+                ),
+            )
+        )
+        .where(
+            run_continuations.c.run_id == runs.c.id,
+            run_continuations.c.status == "approval_pending",
+            run_continuations.c.payload["generation"].as_integer() == runs.c.generation,
+        )
+        .correlate(runs)
+        .scalar_subquery()
+    )
     return case(
         (workspaces.c.deleted_at.is_not(None), "workspace_unavailable"),
         (
@@ -115,6 +141,7 @@ def activity(dispatch_state: ColumnElement[str]) -> ColumnElement[str]:
         (status == "failed", "execution_failed"),
         (status == "cancelled", "stopped"),
         (resume, "resume_queued"),
+        (status == "waiting_approval", func.coalesce(review_activity, status)),
         (status == "paused", "run_paused"),
         (status.is_not(None), status),
         else_=dispatch_state,

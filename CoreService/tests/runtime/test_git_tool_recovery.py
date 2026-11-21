@@ -72,7 +72,7 @@ async def test_commit_result_storage_failure_requires_reconciliation(
         monkeypatch.setattr(OperationService, "record_result", unavailable)
     else:
         monkeypatch.setattr(GitOperationService, "finish_index", unavailable_index)
-    await approve(service, approval)
+    await approve(execution, service, approval)
     await driver.execute(await runs.claim("approved"))
     assert failed
     assert native(target, "rev-parse", "HEAD").decode().strip() != head

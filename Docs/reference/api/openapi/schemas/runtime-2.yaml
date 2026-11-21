@@ -157,6 +157,7 @@ Job:
       - workflow_conversion
       - working_copy
       - changeset
+      - approval_continuation
       - hyper_coordination
       - session_title
       - session_delete
@@ -388,6 +389,18 @@ Job:
         result:
           anyOf:
           - $ref: ../openapi.yaml#/components/schemas/McpConnectionJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: approval_continuation
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/ApprovalContinuationJobResult
           - type: 'null'
   - if:
       properties:

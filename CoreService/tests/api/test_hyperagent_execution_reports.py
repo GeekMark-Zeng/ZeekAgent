@@ -240,3 +240,96 @@ async def test_unknown_native_effect_keeps_a_finished_run_visible_for_review(tmp
         ] == [item["id"]]
         assert (await client.get(path)).json()["activity"] == "review_required"
         assert (await client.get(f"{ROOT}/objectives/{goal}")).json()["closure"] == "open"
+
+
+async def test_revoked_managed_review_reports_the_original_decision_and_blocks_admission(
+    tmp_path, monkeypatch
+):
+    from tests.api.test_hyperagent_objectives import key
+    from tests.api.test_session_starts import wait_job
+    from tests.runtime.test_native_approvals import decide
+    from zeekagent.modules.storage.internal.persistence.hyperagent.tables import mandates
+
+    folder = tmp_path / "ledger"
+    target = tmp_path / "controlled-note.txt"
+    service_data = tmp_path / "service"
+    service_data.mkdir()
+    calls = 0
+
+    async def reply(_):
+        nonlocal calls
+        calls += 1
+        return (
+            tool_stream([("write_file", {"path": str(target), "content": "Reviewed note"})])
+            if calls == 1
+            else chat_stream()
+        )
+
+    async with dispatch_service(
+        service_data,
+        [{"outcome": "Prepare the note", "workspace_reference": str(folder)}],
+        main_reply=reply,
+        hold_execution=True,
+    ) as (app, client, release_model, invoked, _):
+        await register(client, folder)
+        epoch = await allow_dispatch(client)
+        result = await client.post(
+            ROOT + "/objectives",
+            headers=key("review-write"),
+            json={
+                "database_epoch": epoch,
+                "text": f'Prepare a note in "{folder}".',
+                "execution_settings": {"permission_level": "full"},
+            },
+        )
+        goal = result.json()["objective_id"]
+        item = await wait_task(app, client, goal, "dispatched")
+        path = f"{ROOT}/tasks/{item['id']}"
+        owner = (await client.get(path)).json()
+        await asyncio.wait_for(invoked.wait(), 5)
+        session_path = "/api/v1/sessions/" + owner["session_id"]
+        current = await client.get(session_path)
+        tightened = await client.patch(
+            session_path,
+            headers={"If-Match": current.headers["etag"]},
+            json={"permission_level": "workspace_full"},
+        )
+        assert tightened.status_code == 200
+        release_model.set()
+        run = await wait_status(client, owner["run_id"], "waiting_approval")
+        (approval,) = (await client.get("/api/v1/approvals", params={"run_id": run["id"]})).json()[
+            "items"
+        ]
+        detail = (await client.get(path)).json()
+        assert [a["id"] for a in detail["execution"]["approvals"]] == [approval["id"]]
+        saver = app.state.connections.saver
+        original = saver.aget_tuple
+        entered, release = asyncio.Event(), asyncio.Event()
+
+        async def hold(config):
+            if (
+                config["configurable"].get("checkpoint_id")
+                == run["checkpoint_ref"]["checkpoint_id"]
+            ):
+                entered.set()
+                await release.wait()
+            return await original(config)
+
+        monkeypatch.setattr(saver, "aget_tuple", hold)
+        try:
+            recorded = await decide(client, approval, "approve")
+            assert recorded.status_code == 200 and not recorded.json()["resume_queued"]
+            await asyncio.wait_for(entered.wait(), 3)
+            assert (await client.get(path)).json()["activity"] == "verifying_checkpoint"
+            async with app.state.connections.business.transaction() as tx:
+                await tx.connection.execute(
+                    update(mandates)
+                    .where(mandates.c.id == run["execution_limit"]["mandate_id"])
+                    .values(status="revoked")
+                )
+        finally:
+            release.set()
+        finished = await wait_job(client, recorded.json()["approval"]["continuation_job_id"])
+        assert finished["status"] == "failed"
+        assert (await client.get(path)).json()["activity"] == "review_required"
+        assert calls == 1 and not target.exists()

@@ -281,8 +281,45 @@ WorkflowConversionJobResult:
   - kind
   - draft
   additionalProperties: true
+ApprovalContinuationJobResult:
+  additionalProperties: false
+  properties:
+    kind:
+      const: approval_continuation
+      default: approval_continuation
+      title: Kind
+      type: string
+    run_id:
+      minLength: 1
+      title: Run Id
+      type: string
+    generation:
+      minimum: 1
+      title: Generation
+      type: integer
+    checkpoint_id:
+      minLength: 1
+      title: Checkpoint Id
+      type: string
+    approval_id:
+      minLength: 1
+      title: Approval Id
+      type: string
+    approval_version:
+      minimum: 1
+      title: Approval Version
+      type: integer
+  required:
+  - run_id
+  - generation
+  - checkpoint_id
+  - approval_id
+  - approval_version
+  title: ApprovalContinuationJobResult
+  type: object
 JobResult:
   oneOf:
+  - $ref: ../openapi.yaml#/components/schemas/ApprovalContinuationJobResult
   - $ref: ../openapi.yaml#/components/schemas/HyperCoordinationJobResult
   - $ref: ../openapi.yaml#/components/schemas/SessionTitleJobResult
   - $ref: ../openapi.yaml#/components/schemas/McpConnectionJobResult
@@ -304,6 +341,7 @@ JobResult:
   discriminator:
     propertyName: kind
     mapping:
+      approval_continuation: ../openapi.yaml#/components/schemas/ApprovalContinuationJobResult
       hyper_coordination: ../openapi.yaml#/components/schemas/HyperCoordinationJobResult
       session_title: ../openapi.yaml#/components/schemas/SessionTitleJobResult
       workspace_import: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult

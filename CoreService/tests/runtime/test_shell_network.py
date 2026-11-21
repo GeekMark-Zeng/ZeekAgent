@@ -7,7 +7,7 @@ import pytest
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import install_transport, workspace_session
-from tests.runtime.test_shell_tools import approve
+from tests.runtime.test_shell_tools import admit_review, approve
 from zeekagent.domain.agents import AgentCreate
 from zeekagent.domain.approvals import ApprovalDecision
 from zeekagent.domain.sandbox import SandboxSettings
@@ -99,9 +99,9 @@ async def test_isolated_shell_network_scope_is_reviewed_before_process_start(
             review.version,
             "remember-network",
         )
-        assert result.body["resume_queued"] is True
+        await admit_review(execution, result.body)
     else:
-        await approve(service, review, decision)
+        await approve(execution, service, review, decision)
     await driver.execute(await runs.claim("network-resume"))
     assert (await runs.get(run.id)).status == "succeeded"
     assert len(called) == (1 if decision == "approve" else 0)

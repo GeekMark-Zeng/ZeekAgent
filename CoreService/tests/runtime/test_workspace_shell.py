@@ -102,7 +102,7 @@ async def test_host_access_requires_exact_command_approval_and_preserves_session
     approval = await service.get(current.pending_approval_ids[0])
     assert approval.normalized_action["arguments"]["command"] == args["command"]
     assert approval.normalized_action["execution_scope"] == "native"
-    await approve(service, approval)
+    await approve(execution, service, approval)
     await driver.execute(await runs.claim("approved-host-command"))
     assert marker.exists()
     assert (await runs.get(run.id)).status == "succeeded"
@@ -133,7 +133,7 @@ async def test_replaced_directory_cannot_reuse_a_pending_command_approval(execut
     assert cwd.resolve().parent == previous.resolve().parent == tmp_path.resolve()
     cwd.rename(previous)
     cwd.mkdir()
-    await approve(service, approval)
+    await approve(execution, service, approval)
     await driver.execute(await runs.claim("replaced-target"))
     assert not (cwd / "marker").exists() and not (previous / "marker").exists()
     assert "saved command changed" in json.dumps(requests[-1]["messages"])

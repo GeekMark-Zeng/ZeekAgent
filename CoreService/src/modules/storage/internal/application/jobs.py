@@ -94,12 +94,35 @@ async def job_event(transaction: Transaction, job: Job) -> None:
         session_id = await transaction.connection.scalar(
             select(jobs.c.payload_json["session_id"].as_string()).where(jobs.c.id == job.id)
         )
-    await transaction.append_event(
+    boundary = None
+    if job.kind == "approval_continuation" and job.status in {
+        "failed",
+        "recovery_required",
+        "cancelled",
+    }:
+        limit = runs.c.snapshot_json["execution_limit"]
+        boundary = (
+            await transaction.connection.execute(
+                select(
+                    runs.c.generation,
+                    runs.c.status,
+                    limit["work_item_id"].as_string().label("item"),
+                    limit["id"].as_string().label("grant"),
+                )
+                .select_from(jobs.join(runs, runs.c.id == jobs.c.run_id))
+                .where(
+                    jobs.c.id == job.id,
+                    jobs.c.payload_json["generation"].as_integer() == runs.c.generation,
+                )
+            )
+        ).one_or_none()
+    event = await transaction.append_event(
         EventDraft(
             type="job.status",
             session_id=session_id,
             job_id=job.id,
             run_id=job.run_id,
+            generation=boundary.generation if boundary else None,
             payload={
                 "job_id": job.id,
                 "version": job.version,
@@ -108,8 +131,35 @@ async def job_event(transaction: Transaction, job: Job) -> None:
             },
         )
     )
+    if boundary and boundary.item and boundary.grant:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.execution_events import (
+            report_event,
+        )
+
+        await report_event(
+            transaction,
+            event,
+            work_item_id=boundary.item,
+            limit_id=boundary.grant,
+            status=boundary.status,
+            version=job.version,
+            subject="approval_continuation",
+            source_id=job.id,
+        )
     if job.status in {"queued", "cancelling"}:
         transaction.may_unblock_jobs = True
+    if job.kind == "approval_continuation" and job.status in {"succeeded", "cancelled"}:
+        from sqlalchemy import delete
+
+        from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
+
+        await transaction.connection.execute(
+            delete(retention_pins).where(
+                retention_pins.c.target_kind == "checkpoint",
+                retention_pins.c.owner_kind == "job",
+                retention_pins.c.owner_id == job.id,
+            )
+        )
 
 
 class JobService:

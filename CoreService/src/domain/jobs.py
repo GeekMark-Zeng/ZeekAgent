@@ -14,6 +14,7 @@ from zeekagent.domain.runs import NonnegativeInt, Usage
 from zeekagent.domain.workflows import WorkflowConversionResult
 
 JobKind = Literal[
+    "approval_continuation",
     "hyper_coordination",
     "session_delete",
     "session_title",
@@ -54,6 +55,15 @@ class SessionDeleteJobResult(StrictModel):
     deleted_snapshots: NonnegativeInt = 0
     deleted_blobs: NonnegativeInt = 0
     deleted_working_copies: NonnegativeInt = 0
+
+
+class ApprovalContinuationJobResult(StrictModel):
+    kind: Literal["approval_continuation"] = "approval_continuation"
+    run_id: NonemptyString
+    generation: PositiveInt
+    checkpoint_id: NonemptyString
+    approval_id: NonemptyString
+    approval_version: PositiveInt
 
 
 class HyperCoordinationJobResult(StrictModel):
@@ -197,6 +207,7 @@ class ChangeSetJobResult(StrictModel):
 
 JobResult = Annotated[
     SessionTitleJobResult
+    | ApprovalContinuationJobResult
     | HyperCoordinationJobResult
     | SessionDeleteJobResult
     | ProviderTestJobResult

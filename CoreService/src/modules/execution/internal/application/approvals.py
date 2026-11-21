@@ -28,8 +28,10 @@ from zeekagent.modules.execution.internal.application.operations import operatio
 from zeekagent.modules.storage.api.approval_repository import (
     approval_event,
     approval_query,
+    due_reviews,
     finish_approval,
     read_approvals,
+    retain_continuation,
 )
 from zeekagent.modules.storage.api.approval_tables import approvals
 from zeekagent.modules.storage.api.job_tables import jobs
@@ -96,11 +98,14 @@ async def remove_pending(transaction: Transaction, approval: Approval) -> None:
 
 
 async def expire_approvals(transaction: Transaction) -> int:
-    values = await read_approvals(transaction, status="pending")
+    now = utc_now()
+    values = await transaction.connection.scalars(
+        select(approvals.c.snapshot_json).where(due_reviews(now))
+    )
     count = 0
     for value in values:
         approval = Approval.model_validate(value)
-        if approval.expires_at is not None and approval.expires_at <= utc_now():
+        if approval.expires_at is not None and approval.expires_at <= now:
             await finish_approval(transaction, approval, "expired")
             await remove_pending(transaction, approval)
             count += 1
@@ -111,7 +116,7 @@ class ApprovalService:
     def __init__(self, database: Database) -> None:
         self.database = database
         self.paginator = Paginator(database)
-        self.on_resolution: Callable[[Transaction, Approval], Awaitable[bool]] | None = None
+        self.on_resolution: Callable[[Transaction, Approval], Awaitable[bool | str]] | None = None
 
     async def request(
         self,
@@ -166,7 +171,14 @@ class ApprovalService:
             )
             if existing is not None:
                 current = Approval.model_validate(existing)
-                exclude = {"id", "version", "created_at", "updated_at", "status"}
+                exclude = {
+                    "id",
+                    "version",
+                    "created_at",
+                    "updated_at",
+                    "status",
+                    "continuation_job_id",
+                }
                 if current.model_dump(exclude=exclude) != candidate.model_dump(exclude=exclude):
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT, "The stable review request changed.", 409
@@ -249,13 +261,34 @@ class ApprovalService:
             return candidate
 
     async def expire(self) -> int:
+        async with self.database.engine.connect() as connection:
+            if not await connection.scalar(
+                select(approvals.c.id).where(due_reviews(utc_now())).limit(1)
+            ):
+                return 0
         async with self.database.transaction() as transaction:
             return await expire_approvals(transaction)
 
     async def get(self, identifier: str) -> Approval:
-        async with self.database.transaction() as transaction:
-            await expire_approvals(transaction)
-            return await get_approval(transaction, identifier)
+        async with self.database.engine.connect() as connection:
+            approval = await get_approval(Transaction(connection), identifier)
+        if (
+            approval.status != "pending"
+            or approval.expires_at is None
+            or approval.expires_at > utc_now()
+        ):
+            return approval
+        async with self.database.transaction() as tx:
+            current = await get_approval(tx, identifier)
+            if (
+                current.status == "pending"
+                and current.expires_at is not None
+                and current.expires_at <= utc_now()
+            ):
+                expired = await finish_approval(tx, current, "expired")
+                await remove_pending(tx, current)
+                return expired
+            return current
 
     async def decide(
         self, identifier: str, request: ApprovalDecision, version: int, key: str
@@ -322,15 +355,17 @@ class ApprovalService:
                 semantics,
             )
             await remove_pending(transaction, approval)
-            resume_queued = (
+            continuation = (
                 await self.on_resolution(transaction, updated) if self.on_resolution else False
             )
+            if isinstance(continuation, str):
+                updated = await retain_continuation(transaction, updated, continuation)
             return MutationResult(
                 status_code=200,
                 body=ApprovalDecisionResult(
                     approval=updated,
                     grant_id=grant.id if grant else None,
-                    resume_queued=resume_queued,
+                    resume_queued=continuation is True,
                 ).model_dump(mode="json"),
             )
 

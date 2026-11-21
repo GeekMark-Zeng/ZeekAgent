@@ -84,7 +84,21 @@ async def reviewed_command(execution, tmp_path, *, background=False, code=None):
     return session, current, service, approval, requests
 
 
-async def approve(service, approval, decision="approve"):
+async def admit_review(execution, decision):
+    from zeekagent.modules.agent.api.run_continuations import prepare_review
+    from zeekagent.modules.storage.api.jobs import JobService
+
+    runs, driver, *_ = execution
+    assert decision["resume_queued"] is False
+    jobs = JobService(runs.database)
+    lease = await jobs.claim_next({"approval_continuation"})
+    assert lease is not None and lease.job.id == decision["approval"]["continuation_job_id"]
+    receipt = await prepare_review(RunContinuationService(runs, driver.connections.saver), lease)
+    assert receipt.approval_id == decision["approval"]["id"]
+    await jobs.finish(lease, "succeeded", result=receipt)
+
+
+async def approve(execution, service, approval, decision="approve"):
     response = await service.decide(
         approval.id,
         ApprovalDecision(
@@ -95,7 +109,7 @@ async def approve(service, approval, decision="approve"):
         approval.version,
         "decision",
     )
-    assert response.body["resume_queued"] is True
+    await admit_review(execution, response.body)
 
 
 @pytest.mark.parametrize("background", [False, True])
@@ -108,7 +122,7 @@ async def test_approved_shell_writes_workspace_and_finishes_before_run_completio
     )
     copy, _, _ = await services(execution, session)
     assert not (Path(copy.root_path) / "generated.txt").exists()
-    await approve(service, approval)
+    await approve(execution, service, approval)
     await driver.execute(await runs.claim("resumed"))
     final = await runs.get(run.id)
     assert final.status == "succeeded", final
@@ -135,7 +149,7 @@ async def test_approved_shell_writes_workspace_and_finishes_before_run_completio
 async def test_rejecting_shell_does_not_create_a_process(execution, tmp_path):
     runs, driver, *_ = execution
     _, run, service, approval, _ = await reviewed_command(execution, tmp_path)
-    await approve(service, approval, "reject")
+    await approve(execution, service, approval, "reject")
     await driver.execute(await runs.claim("resumed"))
     assert (await runs.get(run.id)).status == "succeeded"
     page = await driver.processes.list_run(run.id, limit=50, cursor=None, snapshot_cursor=None)
@@ -162,14 +176,14 @@ async def test_editing_shell_requires_new_review_and_only_runs_the_edited_comman
         approval.version,
         "edit-shell",
     )
-    assert edited.body["resume_queued"] is True
+    await admit_review(execution, edited.body)
     await driver.execute(await runs.claim("edited"))
     current = await runs.get(run.id)
     assert current.status == "waiting_approval"
     next_approval = await service.get(current.pending_approval_ids[0])
     assert next_approval.request_version == 2 and next_approval.high_risk is True
     assert next_approval.edited_from_approval_id == approval.id
-    await approve(service, next_approval)
+    await approve(execution, service, next_approval)
     await driver.execute(await runs.claim("approved-edit"))
     assert (await runs.get(run.id)).status == "succeeded"
     copy, _, _ = await services(execution, session)
@@ -188,7 +202,7 @@ async def test_cancel_run_stops_background_process_before_releasing_session(exec
         background=True,
         code='import time; print("ready",flush=True); time.sleep(20)',
     )
-    await approve(service, approval)
+    await approve(execution, service, approval)
     execution_task = asyncio.create_task(driver.execute(await runs.claim("resumed")))
     for _ in range(200):
         page = await driver.processes.list_run(run.id, limit=50, cursor=None, snapshot_cursor=None)
@@ -245,7 +259,7 @@ async def test_background_shell_reserves_copy_without_failing_the_run_on_competi
     driver.factory_builder = lambda authorize: ModelFactory(
         credentials, authorize, transport=httpx2.MockTransport(respond)
     )
-    await approve(service, approval)
+    await approve(execution, service, approval)
     await driver.execute(await runs.claim("resumed"))
     assert (await runs.get(run.id)).status == "succeeded"
     copy, *_ = await services(execution, session)

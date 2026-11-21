@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.112; 411 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.113; 412 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -169,6 +169,19 @@ Additional properties: false. Conditional definitions: none.
 | provider_name | no | `(string \| null)` |  |
 | reason | no | `(string \| null)` |  |
 | plan | no | `(Schemas["HyperPlan"] \| null)` |  |
+
+## ApprovalContinuationJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | no | `"approval_continuation"` | default: "approval_continuation" |
+| run_id | yes | `string` | minLength: 1 |
+| generation | yes | `number` | minimum: 1 |
+| checkpoint_id | yes | `string` | minLength: 1 |
+| approval_id | yes | `string` | minLength: 1 |
+| approval_version | yes | `number` | minimum: 1 |
 
 ## HyperCoordinationJobResult
 
@@ -451,7 +464,7 @@ Additional properties: false. Conditional definitions: none.
 | closure | yes | `string` |  |
 | run_id | no | `(string \| null)` |  |
 | dispatch_reason | no | `(string \| null)` |  |
-| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
+| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 | execution | no | `(Schemas["HyperTaskExecution"] \| null)` | default: null |
 
 ## HyperTaskPage
@@ -479,7 +492,7 @@ Additional properties: false. Conditional definitions: none.
 | ready_since | yes | `(string \| null)` |  |
 | dependency_count | yes | `number` | minimum: 0 |
 | version | yes | `number` | minimum: 1 |
-| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
+| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_plan" \| "paused" \| "stopped" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 
 ## HyperWorkspaceSummary
 
@@ -1472,7 +1485,7 @@ Additional properties: true. Conditional definitions: allOf.
 | version | yes | `number` | minimum: 1 |
 | created_at | yes | `string` | format: "date-time" |
 | updated_at | yes | `string` | format: "date-time" |
-| kind | yes | `"workspace_import" \| "workspace_export" \| "fork" \| "export" \| "share" \| "installation" \| "git" \| "memory_extraction" \| "mcp_connection" \| "index_rebuild" \| "provider_test" \| "model_discovery" \| "workflow_conversion" \| "working_copy" \| "changeset" \| "hyper_coordination" \| "session_title" \| "session_delete"` |  |
+| kind | yes | `"workspace_import" \| "workspace_export" \| "fork" \| "export" \| "share" \| "installation" \| "git" \| "memory_extraction" \| "mcp_connection" \| "index_rebuild" \| "provider_test" \| "model_discovery" \| "workflow_conversion" \| "working_copy" \| "changeset" \| "approval_continuation" \| "hyper_coordination" \| "session_title" \| "session_delete"` |  |
 | status | yes | `Schemas["JobStatus"]` |  |
 | run_id | no | `(Schemas["Id"] \| null)` |  |
 | attempts | yes | `number` | minimum: 0 |
@@ -1806,6 +1819,7 @@ Additional properties: true. Conditional definitions: oneOf.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| continuation_job_id | no | `(string \| null)` | Durable job that verifies the original checkpoint before admitting continuation. |
 | id | yes | `string` | Opaque resource identifier.; minLength: 1 |
 | version | yes | `number` | minimum: 1 |
 | created_at | yes | `string` | format: "date-time" |
@@ -4324,7 +4338,7 @@ Additional properties: false. Conditional definitions: none.
 
 ## JobResult
 
-Type: `(Schemas["HyperCoordinationJobResult"] \| Schemas["SessionTitleJobResult"] \| Schemas["McpConnectionJobResult"] \| Schemas["WorkspaceImportJobResult"] \| Schemas["WorkspaceExportJobResult"] \| Schemas["ForkJobResult"] \| Schemas["ExportJobResult"] \| Schemas["ShareJobResult"] \| Schemas["InstallationJobResult"] \| Schemas["GitJobResult"] \| Schemas["MemoryExtractionJobResult"] \| Schemas["IndexRebuildJobResult"] \| Schemas["ProviderTestJobResult"] \| Schemas["ModelDiscoveryJobResult"] \| Schemas["WorkflowConversionJobResult"] \| Schemas["WorkingCopyJobResult"] \| Schemas["ChangeSetJobResult"] \| Schemas["SessionDeleteJobResult"])`.
+Type: `(Schemas["ApprovalContinuationJobResult"] \| Schemas["HyperCoordinationJobResult"] \| Schemas["SessionTitleJobResult"] \| Schemas["McpConnectionJobResult"] \| Schemas["WorkspaceImportJobResult"] \| Schemas["WorkspaceExportJobResult"] \| Schemas["ForkJobResult"] \| Schemas["ExportJobResult"] \| Schemas["ShareJobResult"] \| Schemas["InstallationJobResult"] \| Schemas["GitJobResult"] \| Schemas["MemoryExtractionJobResult"] \| Schemas["IndexRebuildJobResult"] \| Schemas["ProviderTestJobResult"] \| Schemas["ModelDiscoveryJobResult"] \| Schemas["WorkflowConversionJobResult"] \| Schemas["WorkingCopyJobResult"] \| Schemas["ChangeSetJobResult"] \| Schemas["SessionDeleteJobResult"])`.
 
 ## RunQuestion
 

@@ -1,7 +1,10 @@
 """Transactional approval projections shared by owner lifecycle transitions."""
 
+from datetime import datetime
+
 from pydantic import JsonValue
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.approvals import Approval, ApprovalStatus
 from zeekagent.domain.events import EventDraft
@@ -9,6 +12,26 @@ from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.storage.internal.persistence.approval_tables import approvals
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
+
+
+def due_reviews(now: datetime) -> ColumnElement[bool]:
+    deadline = approvals.c.snapshot_json["expires_at"].as_string()
+    stamp = func.julianday(deadline)
+    return and_(
+        approvals.c.status == "pending",
+        deadline.is_not(None),
+        or_(stamp <= func.julianday(now.isoformat()), stamp.is_(None)),
+    )
+
+
+async def retain_continuation(tx: Transaction, approval: Approval, job_id: str) -> Approval:
+    recorded = approval.model_copy(update={"continuation_job_id": job_id})
+    await tx.connection.execute(
+        update(approvals)
+        .where(approvals.c.id == approval.id)
+        .values(snapshot_json=recorded.model_dump(mode="json"))
+    )
+    return recorded
 
 
 async def approval_event(transaction: Transaction, approval: Approval) -> None:

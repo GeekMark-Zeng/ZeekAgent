@@ -258,7 +258,7 @@ class WorkflowDebugService:
                     "Single-step execution requires a paused workflow.",
                     409,
                 )
-            result = await RunContinuationService(self.runs, self.saver)._admit(
+            result = await RunContinuationService(self.runs, self.saver).admit(
                 transaction,
                 run_id,
                 RunResume(**request.model_dump(), action="continue"),

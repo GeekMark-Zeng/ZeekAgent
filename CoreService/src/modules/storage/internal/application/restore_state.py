@@ -142,6 +142,7 @@ async def fence_restored_state(
             renewed = approval.model_copy(
                 update={
                     "status": "pending",
+                    "continuation_job_id": None,
                     "version": max(approval.version + 1, stamp),
                     "updated_at": now,
                 }

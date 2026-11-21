@@ -170,7 +170,7 @@ async def test_unavailable_validation_is_coordinated_without_spending_a_repair(
         )
         (approval,) = page.items
         assert approval.normalized_action["arguments"]["command"] == command
-        await approve(service, approval, decision=decision)
+        await approve(execution, service, approval, decision=decision)
         await execution[1].execute(await execution[0].claim("approved-validation"))
         run = await execution[0].get(run.id)
     assert run.status == "succeeded", run

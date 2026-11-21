@@ -13,6 +13,7 @@ export interface Schemas {
   HyperPlan: import("./models/HyperPlan").HyperPlan;
   HyperProposal: import("./models/HyperProposal").HyperProposal;
   HyperPlanningReceipt: import("./models/HyperPlanningReceipt").HyperPlanningReceipt;
+  ApprovalContinuationJobResult: import("./models/ApprovalContinuationJobResult").ApprovalContinuationJobResult;
   HyperCoordinationJobResult: import("./models/HyperCoordinationJobResult").HyperCoordinationJobResult;
   HyperState: import("./models/HyperState").HyperState;
   HyperObjectiveEventPayload: import("./models/HyperObjectiveEventPayload").HyperObjectiveEventPayload;

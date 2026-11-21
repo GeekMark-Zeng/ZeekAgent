@@ -17,6 +17,7 @@ const bridge = vi.hoisted(() => ({
 }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 import { Composer } from "../src/features/conversation/Composer";
+import { ApprovalContinuation } from "../src/features/conversation/ApprovalContinuation";
 import {
   ApprovalCard,
   QuestionCard,
@@ -127,6 +128,7 @@ it("approves only the rendered action digest without creating a reusable grant",
         approval={{
           id: "ap1",
           version: 4,
+          request_version: 7,
           action_digest: "sha256:frozen",
           normalized_action: { command: "test" },
           allowed_decisions: ["approve", "reject"],
@@ -142,7 +144,7 @@ it("approves only the rendered action digest without creating a reusable grant",
       path: { approval_id: "ap1" },
       headers: { "If-Match": '"4"' },
       body: {
-        expected_version: 4,
+        expected_version: 7,
         decision: "approve",
         action_digest: "sha256:frozen",
         grant_scope: "none",
@@ -150,6 +152,54 @@ it("approves only the rendered action digest without creating a reusable grant",
     }),
   );
 });
+it.each([
+  ["running", 7, "Waiting for checkpoint verification"],
+  ["succeeded", 7, "Continuation admitted"],
+  ["succeeded", 8, "Continuation needs review"],
+])(
+  "shows the recorded decision and its own continuation status (%s, %i)",
+  async (status, version, label) => {
+    bridge.request.mockResolvedValue({
+      status: 200,
+      data: {
+        id: "job-1",
+        kind: "approval_continuation",
+        run_id: "r1",
+        status,
+        result: {
+          kind: "approval_continuation",
+          checkpoint_id: "checkpoint-1",
+          approval_id: "ap1",
+          approval_version: version,
+          run_id: "r1",
+          generation: 2,
+        },
+      },
+    });
+    render(
+      <ClientTestContext value={clientContext()}>
+        <ApprovalContinuation
+          generation={2}
+          approvals={[
+            {
+              id: "ap1",
+              version: 7,
+              run_id: "r1",
+              generation: 2,
+              status: "approved",
+              continuation_job_id: "job-1",
+            },
+          ]}
+        />
+      </ClientTestContext>,
+    );
+    expect(await screen.findByText(t(String(label)))).toBeTruthy();
+    expect(screen.getByText(t("Approval recorded"))).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: t("Approve once") }),
+    ).toBeNull();
+  },
+);
 it("answers the specific persistent question without adding specialist mentions", async () => {
   render(
     <ClientTestContext value={clientContext()}>
@@ -231,6 +281,7 @@ it("shows the resolved direct program and literal argv before approving host acc
         approval={{
           id: "direct-approval",
           version: 2,
+          request_version: 2,
           action_digest: "sha256:exact-direct-command",
           normalized_action: {
             tool: "run_shell",

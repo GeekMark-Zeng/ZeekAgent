@@ -79,7 +79,7 @@ async def test_snapshot_command_waits_for_review_before_starting_a_process(
     assert pending.normalized_action["execution_scope"] == "command_snapshot"
     assert pending.normalized_action["arguments"]["write_paths"] == write_paths
     assert not pending.high_risk
-    await approve(approvals, pending)
+    await approve(execution, approvals, pending)
     await driver.execute(await runs.claim("approved-private-command"))
     assert len(launched) == 1
     assert (await runs.get(run.id)).status == "succeeded"

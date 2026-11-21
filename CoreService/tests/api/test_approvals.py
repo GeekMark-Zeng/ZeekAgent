@@ -7,6 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from tests.api.contracts import assert_design_schema
+from tests.api.test_copy_dispatch import occupied_writer
 from tests.api.test_operations import app as app
 from tests.api.test_operations import client as client
 from tests.api.test_operations import register
@@ -42,6 +43,16 @@ def test_job_approval_event_accepts_job_owner_without_run_metadata():
 async def request_approval(app, run, key="effect", **kwargs):
     operation = await register(app, run, key=key)
     return await app.state.approvals.request(operation.id, high_risk=False, **kwargs)
+
+
+async def test_reading_a_current_approval_finishes_while_an_unrelated_writer_is_busy(
+    app, client, running
+):
+    approval = await request_approval(app, running, expires_at=utc_now() + timedelta(hours=1))
+    async with occupied_writer(app), asyncio.timeout(2):
+        current = await client.get(f"/api/v1/approvals/{approval.id}")
+    assert current.status_code == 200
+    assert (current.json()["id"], current.json()["status"]) == (approval.id, "pending")
 
 
 async def decide(client, approval, *, decision="approve", scope="none", key="decision", **body):

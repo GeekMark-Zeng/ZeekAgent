@@ -86,7 +86,7 @@ async def test_reviewed_git_commit_uses_existing_workspace_branch(execution, tmp
     await driver.execute(await runs.claim("worker"))
     service, review = await pending(execution, run)
     assert review.target["root"] == str(root.resolve())
-    await approve(service, review, "approve")
+    await approve(execution, service, review, "approve")
     await driver.execute(await runs.claim("approved"))
     assert (await runs.get(run.id)).status == "succeeded"
     assert native(root, "branch", "--show-current").decode().strip() == branch
@@ -140,7 +140,7 @@ async def test_approved_shell_uses_original_workspace_as_current_directory(execu
     service, review = await pending(execution, run)
     assert not (root / "shell-cwd.txt").exists()
     assert not (root / "host-read.txt").exists()
-    await approve(service, review, "approve")
+    await approve(execution, service, review, "approve")
     await driver.execute(await runs.claim("approved"))
     assert (await runs.get(run.id)).status == "succeeded"
     assert (root / "shell-cwd.txt").read_text() == str(root.resolve())

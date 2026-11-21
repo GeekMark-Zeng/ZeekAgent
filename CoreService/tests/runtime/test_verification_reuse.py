@@ -156,7 +156,7 @@ async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_i
             cursor=None,
             snapshot_cursor=None,
         )
-        await approve(approvals, pending.items[0])
+        await approve(execution, approvals, pending.items[0])
         await driver.execute(await runs.claim("approved-parent-test"))
     final = await runs.get(current.id)
     assert final.status == "succeeded", (

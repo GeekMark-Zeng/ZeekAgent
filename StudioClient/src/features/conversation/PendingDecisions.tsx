@@ -39,7 +39,7 @@ export function ApprovalCard({ approval }: { approval: RecordValue }) {
         path: { approval_id: text(approval.id) },
         headers: versionHeaders(approval),
         body: {
-          expected_version: number(approval.version),
+          expected_version: number(approval.request_version),
           decision,
           action_digest: approval.action_digest,
           grant_scope: "none",
@@ -136,7 +136,7 @@ export function ApprovalCard({ approval }: { approval: RecordValue }) {
                     headers: versionHeaders(approval),
                   },
                   initial: {
-                    expected_version: approval.version,
+                    expected_version: approval.request_version,
                     decision: "edit",
                     action_digest: approval.action_digest,
                     edited_args: approval.editable_args,
@@ -160,7 +160,7 @@ export function ApprovalCard({ approval }: { approval: RecordValue }) {
                       headers: versionHeaders(approval),
                     },
                     initial: {
-                      expected_version: approval.version,
+                      expected_version: approval.request_version,
                       decision: "approve",
                       action_digest: approval.action_digest,
                       grant_scope: "none",

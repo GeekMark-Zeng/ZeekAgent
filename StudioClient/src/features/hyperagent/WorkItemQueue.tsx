@@ -25,6 +25,7 @@ const labels: Record<string, string> = {
   running: "Running",
   waiting_input: "Waiting for input",
   waiting_approval: "Waiting for approval",
+  verifying_checkpoint: "Waiting for checkpoint verification",
   resume_queued: "Waiting to resume",
   run_paused: "Execution paused",
   stopping: "Stopping",

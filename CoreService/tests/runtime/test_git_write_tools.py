@@ -91,7 +91,7 @@ async def test_commit_is_reviewed_before_updating_the_registered_workspace(
         from zeekagent.modules.execution.internal.application.resources import ResourceService
 
         await set_permission(ResourceService(runs.database), session, "workspace_readonly")
-    await approve(service, approval, "reject" if outcome == "reject" else "approve")
+    await approve(execution, service, approval, "reject" if outcome == "reject" else "approve")
     await driver.execute(await runs.claim("approved"))
     finished = await runs.get(run.id)
     assert finished.status == "succeeded", finished
@@ -165,7 +165,7 @@ async def test_remote_tools_review_observation_then_exact_mutation(
     service, observation = await pending(execution, run)
     assert observation.normalized_action["phase"] == "read_remote_head"
     assert all(item["status"] == "not_started" for item in await effect_rows(runs, run.id))
-    await approve(service, observation)
+    await approve(execution, service, observation)
     if scenario == "retarget":
         other = tmp_path / "other-remote"
         other.mkdir()
@@ -190,7 +190,7 @@ async def test_remote_tools_review_observation_then_exact_mutation(
     observed_head = mutation.normalized_action["prepared"]["target"]["remote_head"]
     assert observed_head != "absent" if action == "pull" else observed_head == "absent"
     assert native(target, "rev-parse", "HEAD").decode().strip() == head
-    await approve(service, mutation)
+    await approve(execution, service, mutation)
     await driver.execute(await runs.claim("mutate"))
     finished = await runs.get(run.id)
     assert finished.status == "succeeded", finished

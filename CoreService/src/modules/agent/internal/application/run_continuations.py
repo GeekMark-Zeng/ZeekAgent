@@ -13,6 +13,10 @@ from zeekagent.domain.runs import Run, RunInput
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.agent.internal.application.resume_signals import resolved_signals
 from zeekagent.modules.storage.api import execution_tables as execution_tables
+from zeekagent.modules.storage.api.approval_continuations import (
+    register_review,
+    require_review_owner,
+)
 from zeekagent.modules.storage.api.continuation_tables import run_continuations
 from zeekagent.modules.storage.api.execution_repository import get_invocation
 from zeekagent.modules.storage.api.operation_tables import operations
@@ -101,7 +105,7 @@ class RunContinuationService:
             terminal_boundary = await inspect_terminal_files(self.runs, current)
 
         async def resume(transaction: Transaction) -> MutationResult:
-            return await self._admit(
+            return await self.admit(
                 transaction, identifier, request, version, saved, explicit, terminal_boundary
             )
 
@@ -114,7 +118,7 @@ class RunContinuationService:
             semantic_headers={"If-Match": f'"{version}"'},
         )
 
-    async def _admit(
+    async def admit(
         self,
         transaction: Transaction,
         identifier: str,
@@ -123,6 +127,8 @@ class RunContinuationService:
         saved: Any,
         explicit: bool,
         terminal_boundary: dict[str, Any] | None = None,
+        *,
+        approval_job_id: str | None = None,
     ) -> MutationResult:
         reference = request.checkpoint_ref
         from zeekagent.modules.agent.internal.application.workflow_state_edits import (
@@ -232,6 +238,8 @@ class RunContinuationService:
             .one_or_none()
         )
         existing = existing_row["status"] if existing_row is not None else None
+        owner = existing_row["payload"].get("approval_job_id") if existing_row else None
+        await require_review_owner(transaction, existing, owner, approval_job_id, explicit)
         if existing in {"queued", "claimed"} and run.status != "recovery_required":
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "A continuation is already pending.", 409
@@ -296,40 +304,29 @@ class RunContinuationService:
         )
         return accepted(updated)
 
-    async def queue_approval(self, transaction: Transaction, approval: Approval) -> bool:
-        if approval.run_id is None:
-            return False
-        run = run_record(await run_row(transaction.connection, approval.run_id))
-        if run.status != "waiting_approval" or run.checkpoint_ref is None:
-            return False
-        reference = run.checkpoint_ref
-        saved = await self.saver.aget_tuple(
-            {
-                "configurable": {
-                    "thread_id": reference.thread_id,
-                    "checkpoint_ns": reference.checkpoint_ns,
-                    "checkpoint_id": reference.checkpoint_id,
-                }
-            }
+    async def queue_approval(self, transaction: Transaction, approval: Approval) -> str | bool:
+        from zeekagent.modules.agent.internal.application.checkpoints import checkpoint_key
+        from zeekagent.modules.storage.api.jobs import JobService
+
+        return await register_review(
+            transaction, JobService(self.database), approval, checkpoint_key
         )
-        request = RunResume(
-            expected_version=run.version,
-            expected_generation=run.generation,
-            action="continue",
-            checkpoint_ref=reference,
-        )
-        try:
-            await self._admit(transaction, run.id, request, run.version, saved, False)
-            return True
-        except ServiceError as error:
-            if error.code in {ErrorCode.DEPENDENCY_CONFLICT, ErrorCode.OPERATION_RESULT_UNKNOWN}:
-                return False
-            raise
 
     async def queue_answered(self, identifier: str) -> bool:
         run = await self.runs.get(identifier)
         if run.status not in {"waiting_input", "waiting_approval"} or run.checkpoint_ref is None:
             return False
+        if run.pending_approval_ids:
+            return False
+        if run.status == "waiting_approval":
+            async with self.database.engine.connect() as connection:
+                marker = await connection.scalar(
+                    select(run_continuations.c.status).where(
+                        run_continuations.c.run_id == identifier,
+                    )
+                )
+            if marker == "approval_pending":
+                return False
         try:
             await self.resume(
                 run.id,

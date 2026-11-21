@@ -28,6 +28,7 @@ class Approval(Resource):
     allowed_decisions: list[Decision] = ["approve", "reject"]
     allowed_grant_scopes: list[Literal["none", "session", "workspace", "user"]]
     status: ApprovalStatus = "pending"
+    continuation_job_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     editable_tool_name: str | None = Field(default=None, exclude_if=lambda value: value is None)
     editable_args: dict[str, JsonValue] | None = Field(
         default=None, exclude_if=lambda value: value is None

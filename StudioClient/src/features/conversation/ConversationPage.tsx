@@ -21,6 +21,7 @@ import { ConversationViewport } from "./ConversationViewport";
 import { PendingConversation } from "./PendingConversation";
 import { usePendingMessages } from "./use-pending-messages";
 import { ApprovalCard, QuestionCard } from "./PendingDecisions";
+import { ApprovalContinuation } from "./ApprovalContinuation";
 import { ContextPanel } from "./ContextPanel";
 import { ChangesPanel } from "../changes/ChangesPanel";
 import type { DeliveryChange } from "../changes/use-change-overview";
@@ -536,6 +537,10 @@ function SessionConversation({
                                 run={run}
                               />
                             ))}
+                          <ApprovalContinuation
+                            approvals={view.approvals}
+                            generation={number(run.generation)}
+                          />
                           {run.status === "recovery_required" && (
                             <RunRecoveryNotice session={session} run={run} />
                           )}

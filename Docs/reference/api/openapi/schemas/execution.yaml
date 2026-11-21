@@ -145,6 +145,11 @@ OperationResolution:
 Approval:
   type: object
   properties:
+    continuation_job_id:
+      description: Durable job that verifies the original checkpoint before admitting continuation.
+      anyOf:
+      - type: string
+      - type: 'null'
     id:
       type: string
       description: Opaque resource identifier.

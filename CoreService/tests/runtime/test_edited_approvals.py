@@ -10,6 +10,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from tests.api.test_run_execution import wait_status
+from tests.runtime.test_native_approvals import confirm_admission
 from tests.runtime.test_native_approvals import reviewed as reviewed
 
 
@@ -58,7 +59,7 @@ async def test_multiple_edits_preserve_native_resume_order_and_only_execute_fina
     response = await decision(client, original, "edit", "edit-one", edited_args=edited)
     assert response.status_code == 200, response.text
     assert response.json()["approval"]["status"] == "superseded"
-    assert response.json()["resume_queued"] is True
+    await confirm_admission(client, response)
     current = await next_review(client, run["id"], 2)
     assert current["edited_from_approval_id"] == original["id"]
     assert current["editable_args"] == edited

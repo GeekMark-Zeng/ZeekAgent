@@ -19,7 +19,7 @@ from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
 from zeekagent.domain.models import Capabilities, Diagnostic, Health
 from zeekagent.modules.agent.api.agents import AgentService
 from zeekagent.modules.agent.api.driver import RunDriver
-from zeekagent.modules.agent.api.run_continuations import RunContinuationService
+from zeekagent.modules.agent.api.run_continuations import RunContinuationService, prepare_review
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.agent.api.workflow_debug import WorkflowDebugService
 from zeekagent.modules.agent.api.workflow_runs import WorkflowRunService
@@ -424,7 +424,7 @@ def create_app(
             app.state.mcp_servers.on_change = mcp_source_changed
             app.state.plugins.on_mcp_change = mcp_source_changed
 
-            async def queue_approval(transaction: Transaction, approval: Approval) -> bool:
+            async def queue_approval(transaction: Transaction, approval: Approval) -> str | bool:
                 if approval.job_id is not None:
                     return await job_approvals.queue_decision(transaction, approval)
                 return await run_continuations.queue_approval(transaction, approval)
@@ -477,6 +477,9 @@ def create_app(
                 job_dispatcher = JobDispatcher(
                     app.state.jobs,
                     {
+                        "approval_continuation": JobHandler(
+                            partial(prepare_review, run_continuations)
+                        ),
                         "hyper_coordination": JobHandler(
                             coordinator_worker.execute,
                             settings.limits.tool_timeout_seconds,

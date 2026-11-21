@@ -50,7 +50,7 @@ async def unknown_shell(execution, tmp_path, monkeypatch):
         return await record(lease, status, result)
 
     monkeypatch.setattr(operations, "record_result", lose_receipt)
-    await approve(reviews, approval)
+    await approve(execution, reviews, approval)
     await driver.execute(await runs.claim("approved"))
     stopped = await runs.get(run.id)
     assert stopped.status == "recovery_required"
