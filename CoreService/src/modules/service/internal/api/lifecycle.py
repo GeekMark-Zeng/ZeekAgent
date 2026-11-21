@@ -100,7 +100,10 @@ async def visible_resources(request: Request) -> None:
     database = request.app.state.connections.business
     if database is None:
         raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "Storage is unavailable.", 503)
+    if not parameters:
+        return
     async with database.engine.connect() as connection:
+        seen: set[tuple[str, str]] = set()
         for name, identifier in parameters.items():
             if isinstance(identifier, str) and identifier:
-                await check_target(connection, name, identifier, set())
+                await check_target(connection, name, identifier, seen)
