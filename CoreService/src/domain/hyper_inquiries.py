@@ -41,6 +41,27 @@ class HyperReviewAdvice(StrictModel):
     source_numbers: list[PositiveInt] = Field(min_length=1)
 
 
+class ProposedAcceptanceOwner(StrictModel):
+    requirement_id: ReportText
+    owner_task_id: ReportText
+    participant_task_ids: list[ReportText] = Field(min_length=1)
+    source_number: PositiveInt
+
+
+class HyperDecisionReview(HyperReviewAdvice):
+    assignments: list[ProposedAcceptanceOwner] = Field(default_factory=list)
+
+
+class HyperAcceptanceAssignment(StrictModel):
+    requirement_id: str
+    text: str
+    owner_task_id: str
+    owner_outcome: str
+    owner_workspace_name: str
+    participant_task_ids: list[str]
+    source_report_id: str
+
+
 class HyperReportReference(StrictModel):
     id: str
     kind: Literal["progress", "result", "needs_decision", "delivery"]
@@ -75,6 +96,9 @@ class HyperInquiryReceipt(StrictModel):
     reason: str | None = None
     analysis: HyperReviewAdvice | None = None
     sources: list[HyperReportReference] = Field(default_factory=list)
+    assignments: list[HyperAcceptanceAssignment] = Field(
+        default_factory=list, exclude_if=lambda v: not v
+    )
 
 
 # Match the whole question so a mixed work request still reaches planning.

@@ -1,8 +1,10 @@
 """Verify an addressed input at its native execution boundary and journal the receiving message."""
 
 from dataclasses import dataclass
+from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
+from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import Select
 
@@ -13,9 +15,12 @@ from zeekagent.domain.resources import ContentBlock, InputTextBlock, UserInput
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest, utc_now
 from zeekagent.domain.tool_permissions import narrower_permission
-from zeekagent.modules.contracts.api.coordination import ReceiverPassage
+from zeekagent.modules.contracts.api.coordination import CoordinationInput, ReceiverPassage
 from zeekagent.modules.storage.internal.application.history import HistoryService
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions
+from zeekagent.modules.storage.internal.persistence.hyperagent.assigned_passages import (
+    assignment_scope,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import (
     ADDRESSED,
     DELIVER,
@@ -33,6 +38,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_setting
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     stale_execution_input,
     unmet_prerequisite,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
+    acceptance_instruction,
+    receiver_passages,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
@@ -154,12 +163,11 @@ def changed(reason: str) -> ServiceError:
 
 
 async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
-    t, i, w, m, s, x = (
+    t, i, w, m, x = (
         transitions.c,
         inputs.c,
         work_items.c,
         mandates.c,
-        source_spans.c,
         target_resolutions.c,
     )
     root = inputs.alias("addressed_user_input")
@@ -203,7 +211,10 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
                 t.input_revision == w.input_revision,
                 t.expected_version == w.control_epoch,
                 i.objective_id == w.objective_id,
-                u.delivery_state == ADDRESSED,
+                or_(
+                    u.delivery_state == ADDRESSED,
+                    m.scope_refs[2]["kind"].as_string() == "acceptance_assignment",
+                ),
                 u.issuer_kind == "user",
                 i.issuer_kind == "coordinator",
                 i.input_revision == u.input_revision,
@@ -249,28 +260,39 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
     }
     if not routes:
         raise changed("required_source_route_denied")
-    spans = await conn.execute(
-        select(s.start_offset, s.end_offset)
-        .where(
-            s.source_input_id == row.source,
-            s.objective_id == row.objective_id,
-            s.source_revision == row.source_revision,
-            s.plan_revision == row.input_revision,
-            s.owner_index == row.proposal_index,
+    allocation = assignment_scope(row.scope_refs)
+    scopes = [] if allocation else result_scopes(row.scope_refs)
+    if allocation:
+        origin = (
+            await conn.execute(
+                select(inputs.c.text, inputs.c.content_digest).where(
+                    inputs.c.id == current.source, inputs.c.objective_id == current.objective
+                )
+            )
+        ).one()
+        if (
+            origin.content_digest != content_digest(origin.text)
+            or allocation.source_digest != row.content_digest
+        ):
+            raise changed("source_revision_changed")
+        accepted = await receiver_passages(
+            conn,
+            row.item,
+            CoordinationInput(
+                current.objective, current.source, current.input_revision, origin.text
+            ),
+            assigned_ranges={(row.source, start, end) for start, end in allocation.ranges},
         )
-        .order_by(s.start_offset)
-    )
-    passages = tuple(
-        ReceiverPassage(
-            row.source, row.source_revision, left, right, row.text[left:right], True, False
-        )
-        for left, right in spans
-        if 0 <= left < right <= len(row.text)
-    )
-    scopes = result_scopes(row.scope_refs)
+        passages = tuple(p for p in accepted if p.acceptance_owner)
+        if [(p.start, p.end) for p in passages] != allocation.ranges:
+            raise changed("source_revision_changed")
+        instruction = acceptance_instruction(passages)
+    else:
+        passages = await addressed_passages(conn, row)
+        instruction = followup_instruction(passages, scopes)
     if (
         not passages
-        or followup_instruction(passages, scopes) != row.instruction
+        or instruction != row.instruction
         or content_digest(row.instruction) != row.command_digest
     ):
         raise changed("source_revision_changed")
@@ -305,6 +327,28 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
         row.instruction,
         passages,
         routes,
+    )
+
+
+async def addressed_passages(conn: AsyncConnection, row: Row[Any]) -> tuple[ReceiverPassage, ...]:
+    s = source_spans.c
+    spans = await conn.execute(
+        select(s.start_offset, s.end_offset)
+        .where(
+            s.source_input_id == row.source,
+            s.objective_id == row.objective_id,
+            s.source_revision == row.source_revision,
+            s.plan_revision == row.input_revision,
+            s.owner_index == row.proposal_index,
+        )
+        .order_by(s.start_offset)
+    )
+    return tuple(
+        ReceiverPassage(
+            row.source, row.source_revision, left, right, row.text[left:right], True, False
+        )
+        for left, right in spans
+        if 0 <= left < right <= len(row.text)
     )
 
 

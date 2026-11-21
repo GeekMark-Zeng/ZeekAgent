@@ -6,7 +6,11 @@ from urllib.parse import urlsplit
 from pydantic import Field, PrivateAttr, model_validator
 
 from zeekagent.domain.exports import ExportFormat
-from zeekagent.domain.hyper_inquiries import HyperReportReference, HyperReviewAdvice
+from zeekagent.domain.hyper_inquiries import (
+    HyperReportReference,
+    HyperReviewAdvice,
+    ProposedAcceptanceOwner,
+)
 from zeekagent.domain.hyper_planning import HyperPlan
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
@@ -92,6 +96,9 @@ class HyperReviewJobResult(StrictModel):
     _analysis: HyperReviewAdvice | None = PrivateAttr(default=None)
     _references: list[HyperReportReference] = PrivateAttr(default_factory=list)
     _source_signature: str | None = PrivateAttr(default=None)
+    _assignments: list[ProposedAcceptanceOwner] = PrivateAttr(default_factory=list)
+    _assignment_fence: str | None = PrivateAttr(default=None)
+    _assignment_source: str | None = PrivateAttr(default=None)
     _checked_routes: dict[str, str] = PrivateAttr(default_factory=dict)
 
 

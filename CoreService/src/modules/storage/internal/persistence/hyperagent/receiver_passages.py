@@ -5,14 +5,17 @@ import re
 from collections import deque
 
 from pydantic import JsonValue
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.hyper_source_text import addressed_ranges
+from zeekagent.domain.hyper_source_text import addressed_ranges, native_execution_reference
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.contracts.api.coordination import CoordinationInput, ReceiverPassage
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_references import (
+    execution_owner,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import file_rules
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
@@ -79,7 +82,11 @@ async def named_handoff_passages(
 
 
 async def receiver_passages(
-    conn: AsyncConnection, item: str, source: CoordinationInput
+    conn: AsyncConnection,
+    item: str,
+    source: CoordinationInput,
+    *,
+    assigned_ranges: set[tuple[str, int, int]] | None = None,
 ) -> tuple[ReceiverPassage, ...]:
     t, s = target_resolutions.c, source_spans.c
     plan = (t.objective_id == source.objective_id, t.input_revision == source.revision)
@@ -92,6 +99,9 @@ async def receiver_passages(
     ).one()
     participants = func.json_each(s.participant_indices).table_valued("value")
     this_plan = (s.objective_id == source.objective_id, s.plan_revision == source.revision)
+    filters = [*this_plan]
+    if assigned_ranges is not None:
+        filters.append(tuple_(s.source_input_id, s.start_offset, s.end_offset).in_(assigned_ranges))
     rows = (
         await conn.execute(
             select(
@@ -103,7 +113,7 @@ async def receiver_passages(
                 s.joint_required,
             )
             .where(
-                *this_plan,
+                *filters,
                 s.source_revision <= source.revision,
                 select(participants.c.value)
                 .where(participants.c.value == target.proposal_index)
@@ -113,6 +123,8 @@ async def receiver_passages(
         )
     ).all()
     if not rows:
+        if assigned_ranges is not None:
+            return ()
         # Older plans may have a single directly addressed request and no allocation manifest.
         # A multi-item plan or an unassigned note cannot authorize forwarding the whole input.
         if await conn.scalar(select(select(s.source_input_id).where(*this_plan).exists())):
@@ -240,6 +252,9 @@ async def receiver_passages(
     for origin, reference in mentioned:
         if reference == item:
             continue
+        if assigned_ranges is not None and native_execution_reference(reference):
+            if (await execution_owner(conn, reference, objective=source.objective_id)).task == item:
+                continue
         if re.fullmatch(r"hitem_[0-9a-f]{32}", reference):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,
@@ -254,7 +269,9 @@ async def receiver_passages(
         owners = original_owners.get((origin, label_key(reference)))
         if owners is None:
             owners = {candidate.id for candidate in await lookup(conn, reference)}
-        if any(identifier != own.get("id") for identifier in owners):
+        if (assigned_ranges is not None and not owners) or any(
+            identifier != own.get("id") for identifier in owners
+        ):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,
                 "The original passage addresses a different registered workspace.",
@@ -314,4 +331,10 @@ def acceptance_notes(passages: tuple[ReceiverPassage, ...]) -> str:
         "\nOriginal outcomes assigned for acceptance. Cite the exact outcome and its own current "
         "evidence in acceptance_items. A joint outcome requires the actual participants together:\n"
         + canonical_json(duties)
+    )
+
+
+def acceptance_instruction(passages: tuple[ReceiverPassage, ...]) -> str:
+    return "Verify the original outcomes newly assigned to this work item." + acceptance_notes(
+        passages
     )

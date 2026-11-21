@@ -3,7 +3,7 @@ import { Localized, useTranslation } from "../../i18n";
 import { records, text } from "../../state/records";
 import { Glyph } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
-import { TaskDetail } from "./WorkItemQueue";
+import { AcceptanceOwner } from "./AcceptanceOwner";
 
 const labels: Record<string, string> = {
   unassigned: "No acceptance owner",
@@ -20,7 +20,6 @@ function Outcomes({ goal }: { goal: string }) {
   const page = useCoordinationPage("listHyperRequirements", {}, { objective_id: goal });
   const t = useTranslation();
   const [expanded, setExpanded] = useState("");
-  const prefix = useId();
   return (
     <>
       <PageMessage page={page} empty="No delivery requirements." />
@@ -35,15 +34,8 @@ function Outcomes({ goal }: { goal: string }) {
               if (!id) return <span key={key} data-no-i18n>{label}</span>;
               const open = key === expanded;
               return (
-                <div key={key} className="hyper-outcome-owner">
-                  <button type="button" aria-expanded={open} aria-controls={prefix + key}
-                    onClick={() => setExpanded(open ? "" : key)} title={text(person.outcome)}>
-                    <Glyph name={open ? "caret" : "chevron"} size={12} />
-                    <span data-no-i18n>{label}</span>
-                    {id === item.owner_task_id && <small>Acceptance owner</small>}
-                  </button>
-                  <div id={prefix + key}>{open && <TaskDetail row={{ id }} goal={goal} />}</div>
-                </div>
+                <AcceptanceOwner key={key} goal={goal} task={id} label={label} title={text(person.outcome)}
+                  showRole={id === item.owner_task_id} open={open} onToggle={() => setExpanded(open ? "" : key)} />
               );
             })}
           </li>

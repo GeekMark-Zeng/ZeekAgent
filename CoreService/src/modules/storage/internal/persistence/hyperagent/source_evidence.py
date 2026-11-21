@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from functools import cache
 from typing import Any, cast
 
-from sqlalchemy import and_, bindparam, or_, select, tuple_, update
+from sqlalchemy import and_, bindparam, func, or_, select, tuple_, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, Select
@@ -41,6 +41,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     objectives,
     source_spans,
     target_resolutions,
+    transitions,
     work_items,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import task_rows
@@ -54,6 +55,60 @@ def owner_matches() -> ColumnElement[bool]:
         s.objective_id == t.objective_id,
         s.plan_revision == t.input_revision,
         s.owner_index == t.proposal_index,
+    )
+
+
+def assignment_not_received() -> ColumnElement[bool]:
+    """Gate this exact outcome on its native delivery and the authority for that delivery."""
+    command = inputs.alias("acceptance_command")
+    s, ticket, grant = source_spans.c, transitions.c, mandates.c
+    scope = grant.scope_refs[2]
+    ranges = func.json_each(scope["ranges"]).table_valued("value")
+    matches = (
+        select(ranges.c.value)
+        .where(
+            func.json_extract(ranges.c.value, "$[0]") == s.start_offset,
+            func.json_extract(ranges.c.value, "$[1]") == s.end_offset,
+        )
+        .correlate(source_spans, mandates)
+        .exists()
+    )
+    invalid_delivery = (
+        select(ticket.id)
+        .where(
+            ticket.action == "deliver_input",
+            ticket.cause_ref == command.c.id,
+            ticket.scope_kind == "work_item",
+            ticket.scope_id == command.c.work_item_id,
+            ticket.objective_id == command.c.objective_id,
+            ticket.input_revision == s.plan_revision,
+            or_(
+                scope["kind"].as_string().is_distinct_from("acceptance_assignment"),
+                matches
+                & (
+                    (command.c.delivery_state != "delivered")
+                    | (ticket.status != "delivered")
+                    | ~active_input_mandate(command)
+                ),
+            ),
+        )
+        .correlate(command, mandates, source_spans)
+        .exists()
+    )
+    # Look up the source's commands first, then probe each ticket by its cause and recipient.
+    return (
+        select(command.c.id)
+        .select_from(command.outerjoin(mandates, grant.id == "mandate:" + command.c.id))
+        .where(
+            command.c.objective_id == s.objective_id,
+            command.c.parent_input_id == s.source_input_id,
+            command.c.work_item_id == work_items.c.id,
+            command.c.issuer_kind == "coordinator",
+            command.c.client_request_id.startswith("acceptance:"),
+            invalid_delivery,
+        )
+        .correlate(source_spans, work_items)
+        .exists()
     )
 
 
@@ -155,6 +210,7 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
                 work_items.c.management_state == "managed",
                 objectives.c.intent == "active",
                 objectives.c.review_required.is_(False),
+                ~assignment_not_received(),
                 or_(
                     spans.source_revision <= spans.plan_revision,
                     select(received.c.id)
@@ -369,6 +425,7 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
             ~unsettled_work,
             ~lost,
             ~withdrawn,
+            ~assignment_not_received(),
             or_(~spans.joint_required, current_joint) if check_joint else ~spans.joint_required,
         )
     )

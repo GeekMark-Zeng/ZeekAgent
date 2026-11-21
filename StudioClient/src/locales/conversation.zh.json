@@ -1,4 +1,7 @@
 {
+  "Acceptance assigned": "\u5df2\u6307\u6d3e\u9a8c\u6536",
+  "The proposed owner does not match the original outcome or its participants.": "\u5efa\u8bae\u7684\u8d1f\u8d23\u4eba\u548c\u539f\u59cb\u8981\u6c42\u6216\u53c2\u4e0e\u65b9\u4e0d\u5339\u914d\u3002",
+  "The work item or its responsibilities changed during the review.": "\u5206\u6790\u671f\u95f4\uff0c\u5de5\u5355\u6216\u9a8c\u6536\u5206\u5de5\u5df2\u53d8\u66f4\u3002",
   "Continue an existing task": "\u63a5\u7eed\u5df2\u6709\u4efb\u52a1",
   "Active tasks accept the instruction at a safe point. Completed tasks continue in a new turn.": "\u8fdb\u884c\u4e2d\u7684\u4efb\u52a1\u4f1a\u5728\u5f53\u524d\u64cd\u4f5c\u7ed3\u675f\u540e\u63a5\u6536\u6307\u4ee4\u3002\u5df2\u5b8c\u6210\u7684\u4efb\u52a1\u4f1a\u5728\u539f\u4f1a\u8bdd\u4e2d\u5f00\u59cb\u65b0\u4e00\u8f6e\u3002",
   "No eligible tasks in this workspace selection.": "\u6240\u9009\u5de5\u4f5c\u533a\u6682\u65e0\u53ef\u63a5\u7eed\u7684\u4efb\u52a1\u3002",

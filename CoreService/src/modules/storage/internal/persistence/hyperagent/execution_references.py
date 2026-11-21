@@ -18,6 +18,9 @@ from zeekagent.modules.storage.internal.persistence.development_tables import (
     development_executions,
     developments,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.assigned_passages import (
+    assignment_scope,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     stale_execution_input,
     unmet_prerequisite,
@@ -56,6 +59,8 @@ class ResultScope(StrictModel):
 
 
 def result_scopes(grant: list[Any] | None) -> list[ResultScope]:
+    if assignment_scope(grant):
+        return []
     try:
         return [ResultScope.model_validate(s) for s in grant or [] if isinstance(s, dict)]
     except ValidationError as error:

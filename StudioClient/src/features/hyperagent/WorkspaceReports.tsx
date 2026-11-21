@@ -11,6 +11,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { Glyph } from "../../ui";
+import { AcceptanceOwner } from "./AcceptanceOwner";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { activityLabels } from "./work-item-activity";
 
@@ -26,6 +27,9 @@ const reasons: Record<string, string> = {
   missing_decision_source: "The answer omitted a pending workspace decision.",
   recovery_review_required: "Recovery review required",
   report_sources_changed: "The underlying reports have changed.",
+  invalid_acceptance_assignment: "The proposed owner does not match the original outcome or its participants.",
+  assignment_scope_changed: "The work item or its responsibilities changed during the review.",
+  source_receiver_mismatch: "The quoted request names a different workspace. Review its recipient.",
 };
 
 function ReportTime({ instant }: { instant: string }) {
@@ -204,6 +208,8 @@ export function InquiryResponse({
   const snapshot = record(inquiry.snapshot);
   const analysis = record(inquiry.analysis);
   const refs = records(inquiry.sources);
+  const assignments = records(inquiry.assignments);
+  const [expandedOwner, setExpandedOwner] = useState("");
   const status = text(inquiry.status);
   const progress = inquiry.kind === "status";
   const title = t(progress ? "Recorded progress" : "Workspace report analysis");
@@ -289,6 +295,22 @@ export function InquiryResponse({
                   "Report analysis unavailable",
           )}
         </p>
+      )}
+      {assignments.length > 0 && (
+        <section className="hyper-assigned-outcomes">
+          <strong>{t("Acceptance assigned")}</strong>
+          <ul className="hyper-requirement-list">
+            {assignments.map((item) => (
+              <li key={text(item.requirement_id)}>
+                <p data-no-i18n>{text(item.text)}</p>
+                <AcceptanceOwner goal={goal} task={text(item.owner_task_id)}
+                  open={expandedOwner === item.requirement_id}
+                  onToggle={() => setExpandedOwner(expandedOwner === item.requirement_id ? "" : text(item.requirement_id))}
+                  label={[text(item.owner_workspace_name), text(item.owner_outcome)].filter(Boolean).join(" · ")} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </section>
   );

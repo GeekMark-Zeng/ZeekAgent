@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.129; 464 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.130; 465 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -5927,6 +5927,7 @@ Additional properties: false. Conditional definitions: none.
 | reason | no | `(string \| null)` |  |
 | analysis | no | `(Schemas["HyperReviewAdvice"] \| null)` |  |
 | sources | no | `Array<Schemas["HyperReportReference"]>` |  |
+| assignments | no | `Array<Schemas["HyperAcceptanceAssignment"]>` |  |
 
 ## HyperReviewJobResult
 
@@ -6101,3 +6102,17 @@ Additional properties: false. Conditional definitions: none.
 | resolution_id | yes | `string` | minLength: 1 |
 | run_id | yes | `string` | minLength: 1 |
 | source_version | yes | `string` | minLength: 1 |
+
+## HyperAcceptanceAssignment
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| requirement_id | yes | `string` |  |
+| text | yes | `string` |  |
+| owner_task_id | yes | `string` |  |
+| owner_outcome | yes | `string` |  |
+| owner_workspace_name | yes | `string` |  |
+| participant_task_ids | yes | `Array<string>` |  |
+| source_report_id | yes | `string` |  |

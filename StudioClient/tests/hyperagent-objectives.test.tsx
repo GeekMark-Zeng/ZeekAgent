@@ -10,6 +10,7 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
 import { WorkspaceTargets } from "../src/features/hyperagent/WorkspaceTargets";
+import { InquiryResponse } from "../src/features/hyperagent/WorkspaceReports";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
@@ -39,6 +40,30 @@ function setup() {
   return { context, view };
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
+
+it("keeps an applied acceptance decision visible after its report changes and opens the actual owner", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext({ workspaceId: "catalog" });
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperTask") {
+      expect(options).toMatchObject({ path: { task_id: "verify-page" }, query: { objective_id: "orders" } });
+      return reply({ id: "verify-page", objective_id: "orders", workspace_id: "page", session_id: "page-session" });
+    }
+    return reply({ items: [] });
+  });
+  render(<PreferencesProvider><ClientTestContext value={context}>
+    <InquiryResponse goal="orders" inquiry={{ kind: "review", status: "superseded", reason: "report_sources_changed",
+      assignments: [{ requirement_id: "original:12:34", text: "Reopen the saved order.", owner_task_id: "verify-page",
+        owner_outcome: "Check the page", owner_workspace_name: "Storefront" }] }} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(screen.getByText("Acceptance assigned")).toBeTruthy();
+  expect(screen.getByText("Reopen the saved order.")).toBeTruthy();
+  expect(bridge.request).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /Storefront.*Check the page/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open workspace conversation" }));
+  expect(context.selectWorkspace).toHaveBeenCalledWith("page");
+  expect(context.selectSession).toHaveBeenCalledWith("page-session");
+});
 
 it("opens the native task picker on demand and adopts only the confirmed execution", async () => {
   const choice = {

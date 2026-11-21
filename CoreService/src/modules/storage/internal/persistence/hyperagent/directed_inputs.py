@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.engine import RowMapping
@@ -211,6 +212,81 @@ def followup_instruction(passages: tuple[ReceiverPassage, ...], scopes: list[Res
     return text
 
 
+async def queue_delivery(
+    conn: AsyncConnection,
+    target: Recipient,
+    *,
+    objective: str,
+    source: str,
+    revision: int,
+    plan_revision: int,
+    version: int,
+    epoch: str,
+    now: str,
+    instruction: str,
+    scope_refs: list[dict[str, Any]],
+    request_key: str,
+    routes: dict[str, str],
+    parent_hold: str | None = None,
+) -> None:
+    command = new_id("hinput")
+    await conn.execute(
+        insert(mandates).values(
+            id="mandate:" + command,
+            objective_id=objective,
+            work_item_id=target.item,
+            issuer_ref=source,
+            scope_refs=[source, target.item, *scope_refs],
+            allowed_model_routes=routes,
+            permission_ceiling=target.permission,
+            verification_strategy="inherit",
+            revocation_epoch=target.item_epoch,
+            status="active",
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    reason = parent_hold or ("work_item_pause" if target.paused else None)
+    state = "held" if reason else "pending"
+    await conn.execute(
+        insert(inputs).values(
+            id=command,
+            objective_id=objective,
+            work_item_id=target.item,
+            parent_input_id=source,
+            client_request_id=request_key,
+            request_epoch=epoch,
+            accepted_version=version,
+            input_revision=revision,
+            issuer_kind="coordinator",
+            issuer_ref="hyperagent",
+            text=instruction,
+            content_digest=content_digest(instruction),
+            mandate_revision=1,
+            control_epoch=target.item_epoch,
+            delivery_state=state,
+            created_at=now,
+        )
+    )
+    await conn.execute(
+        insert(transitions).values(
+            id=new_id("hdelivery"),
+            objective_id=objective,
+            scope_kind="work_item",
+            scope_id=target.item,
+            cause_ref=command,
+            expected_version=target.item_epoch,
+            input_revision=plan_revision,
+            database_epoch=epoch,
+            action=DELIVER,
+            status=state,
+            reason=reason,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+
+
 async def queue_recipients(
     conn: AsyncConnection,
     recipients: dict[Recipient, list[tuple[int, int]]],
@@ -239,61 +315,21 @@ async def queue_recipients(
             if o.task == target.item and o.result
         ]
         instruction = followup_instruction(passages, scopes)
-        command = new_id("hinput")
-        await conn.execute(
-            insert(mandates).values(
-                id="mandate:" + command,
-                objective_id=objective,
-                work_item_id=target.item,
-                issuer_ref=source,
-                scope_refs=[source, target.item, *(s.model_dump(mode="json") for s in scopes)],
-                allowed_model_routes=routes,
-                permission_ceiling=target.permission,
-                verification_strategy="inherit",
-                revocation_epoch=target.item_epoch,
-                status="active",
-                created_at=now,
-                updated_at=now,
-            )
-        )
-        reason = parent_hold or ("work_item_pause" if target.paused else None)
-        state = "held" if reason else "pending"
-        await conn.execute(
-            insert(inputs).values(
-                id=command,
-                objective_id=objective,
-                work_item_id=target.item,
-                parent_input_id=source,
-                client_request_id="deliver:" + source + ":" + target.item,
-                request_epoch=epoch,
-                accepted_version=version,
-                input_revision=revision,
-                issuer_kind="coordinator",
-                issuer_ref="hyperagent",
-                text=instruction,
-                content_digest=content_digest(instruction),
-                mandate_revision=1,
-                control_epoch=target.item_epoch,
-                delivery_state=state,
-                created_at=now,
-            )
-        )
-        await conn.execute(
-            insert(transitions).values(
-                id=new_id("hdelivery"),
-                objective_id=objective,
-                scope_kind="work_item",
-                scope_id=target.item,
-                cause_ref=command,
-                expected_version=target.item_epoch,
-                input_revision=plan_revision,
-                database_epoch=epoch,
-                action=DELIVER,
-                status=state,
-                reason=reason,
-                created_at=now,
-                updated_at=now,
-            )
+        await queue_delivery(
+            conn,
+            target,
+            objective=objective,
+            source=source,
+            revision=revision,
+            plan_revision=plan_revision,
+            version=version,
+            epoch=epoch,
+            now=now,
+            instruction=instruction,
+            routes=routes,
+            parent_hold=parent_hold,
+            request_key="deliver:" + source + ":" + target.item,
+            scope_refs=[s.model_dump(mode="json") for s in scopes],
         )
         await conn.execute(
             insert(source_spans),

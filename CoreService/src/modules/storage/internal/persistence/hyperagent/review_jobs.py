@@ -14,12 +14,23 @@ from zeekagent.domain.serialization import new_id
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
 from zeekagent.modules.contracts.api.coordinator_models import FrozenCoordinationModel, ModelLookup
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
+from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_options import (
+    AssignmentOptions,
+    assignment_options,
+    invalid,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import frozen_model
+from zeekagent.modules.storage.internal.persistence.hyperagent.review_assignments import (
+    apply_assignments,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
     ReviewMaterials,
     review_materials,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    source_model_routes,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     inquiries,
@@ -220,6 +231,7 @@ class ReviewRequest:
     question: str | None
     materials: ReviewMaterials
     required_sources: set[str]
+    options: AssignmentOptions | None
 
 
 class ReviewJournal:
@@ -246,7 +258,13 @@ class ReviewJournal:
             if not required.issubset(ref.id for ref, _ in data.reports):
                 raise stale()
             return ReviewRequest(
-                FrozenCoordinationModel.model_validate(row.model_snapshot), row.text, data, required
+                FrozenCoordinationModel.model_validate(row.model_snapshot),
+                row.text,
+                data,
+                required,
+                await assignment_options(conn, row.objective_id, data.goal.sources[0].version)
+                if required and row.input_id is None
+                else None,
             )
 
     async def authorize(
@@ -255,15 +273,21 @@ class ReviewJournal:
         refs: list[HyperReportReference],
         signature: str,
         route: CoordinationRoute,
+        assignment_source: str | None = None,
     ) -> None:
         async with self.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
             await recheck(conn, lease, refs, signature, route)
+            if assignment_source:
+                routes = await source_model_routes(conn, "mandate:" + assignment_source)
+                if routes.get(route.provider_id) != route.endpoint_ref:
+                    raise invalid("required_source_route_denied")
 
 
 async def publish_review(tx: Transaction, lease: JobLease, result: JobResult) -> None:
     assert isinstance(result, HyperReviewJobResult)
     q, conn = inquiries.c, tx.connection
+    assigned = []
     state = (
         "answered"
         if result._analysis
@@ -287,6 +311,45 @@ async def publish_review(tx: Transaction, lease: JobLease, result: JobResult) ->
                 if model.routes.get(provider) != endpoint:
                     raise stale()
                 permit_materials(data, CoordinationRoute(provider, endpoint))
+            if result._assignment_source:
+                routes = await source_model_routes(conn, "mandate:" + result._assignment_source)
+                if not result._checked_routes.items() <= routes.items():
+                    raise invalid("required_source_route_denied")
+            if result._assignments:
+                if current.input_id is not None:
+                    raise invalid()
+                plan = int(str(lease.payload["input_revision"]))
+                options = await assignment_options(
+                    conn, current.objective_id, plan, result._assignments
+                )
+                required = set(
+                    await conn.scalars(
+                        select(workspace_reports.c.id).where(
+                            workspace_reports.c.review_id == current.id
+                        )
+                    )
+                )
+                if not options or options.source != result._assignment_source:
+                    raise invalid("assignment_scope_changed")
+                if (
+                    options.fence(
+                        result._assignments, result._references, required, rechecking=True
+                    )
+                    != result._assignment_fence
+                ):
+                    raise invalid("assignment_scope_changed")
+                # A rejected recipient or withdrawn permission rolls back the entire batch.
+                async with conn.begin_nested():
+                    assigned = await apply_assignments(
+                        tx,
+                        current.objective_id,
+                        plan,
+                        str(lease.payload["database_epoch"]),
+                        current.id,
+                        options,
+                        result._assignments,
+                        result._references,
+                    )
     except ServiceError as error:
         result.reason = str(error.details.get("reason") or error.code.value)
         result._analysis = None
@@ -297,7 +360,21 @@ async def publish_review(tx: Transaction, lease: JobLease, result: JobResult) ->
         .values(
             status=state,
             reason=result.reason,
-            analysis=result._analysis.model_dump(mode="json") if result._analysis else None,
+            analysis={
+                **result._analysis.model_dump(mode="json"),
+                **(
+                    {"assignment_source": result._assignment_source}
+                    if result._assignment_source
+                    else {}
+                ),
+                **(
+                    {"assignments": [a.model_dump(mode="json") for a in assigned]}
+                    if assigned
+                    else {}
+                ),
+            }
+            if result._analysis
+            else None,
             source_manifest=[r.model_dump(mode="json") for r in result._references]
             if result._analysis
             else None,

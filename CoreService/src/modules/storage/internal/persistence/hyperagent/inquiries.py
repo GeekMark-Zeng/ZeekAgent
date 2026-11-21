@@ -11,6 +11,7 @@ from zeekagent.domain.hyper_inquiries import (
     HyperInquiryReceipt,
     HyperProgressSnapshot,
     HyperReportReference,
+    HyperReviewAdvice,
     InquiryKind,
 )
 from zeekagent.domain.hyper_objectives import HyperInputSubmit
@@ -21,6 +22,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.completion import
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import latest_input
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
     review_materials,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    source_model_routes,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
     unassigned_required,
@@ -188,8 +192,19 @@ async def inquiry_receipts(
                 for ref, fact in current.reports
             }
     receipts = {}
+    assignment_routes: dict[str, dict[str, str]] = {}
     for r in rows:
         state, reason = r.status, r.reason
+        saved = r.analysis or {}
+        source = saved.get("assignment_source")
+        assignments_visible = not r.review_required
+        if source and assignments_visible:
+            if source not in assignment_routes:
+                assignment_routes[source] = await source_model_routes(conn, "mandate:" + source)
+            assignments_visible = bool(
+                r.processed_routes
+                and r.processed_routes.items() <= assignment_routes[source].items()
+            )
         if r.kind == "review" and r.review_required:
             state, reason = "blocked", "recovery_review_required"
         elif state == "queued" and r.job_status == "running":
@@ -200,6 +215,7 @@ async def inquiry_receipts(
             routes = [CoordinationRoute(k, v) for k, v in (r.processed_routes or {}).items()]
             if (
                 not routes
+                or not assignments_visible
                 or not r.source_manifest
                 or r.snapshot["plan_revision"] != r.plan_revision
                 or any(
@@ -221,7 +237,12 @@ async def inquiry_receipts(
             snapshot=r.snapshot,
             reason=reason,
             model_ref=(r.model_snapshot or {}).get("model_ref"),
-            analysis=r.analysis if state == "answered" else None,
+            analysis=HyperReviewAdvice.model_validate(
+                {k: saved[k] for k in HyperReviewAdvice.model_fields}
+            )
+            if state == "answered"
+            else None,
             sources=(r.source_manifest or []) if state == "answered" else [],
+            assignments=saved.get("assignments", []) if assignments_visible else [],
         )
     return receipts

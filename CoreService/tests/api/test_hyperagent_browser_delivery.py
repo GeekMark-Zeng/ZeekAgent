@@ -7,7 +7,7 @@ import secrets
 import sys
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from tests.api.hyperagent_paired_browser import browser_listener as browser_listener
 from tests.api.hyperagent_paired_browser import paired_browser
@@ -19,7 +19,7 @@ from tests.runtime.test_adaptive_verification import submission
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_verification_pipeline import schema_name
-from zeekagent.modules.storage.internal.persistence.hyperagent.tables import notifications
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import mandates, notifications
 
 JOINT = "Save a record through the actual service and reopen it from the page."
 SERVICE = """import json
@@ -118,9 +118,13 @@ def formal_report(paths, evidence):
     sys.platform != "win32" or os.environ.get("STUDIO_LIVE_RUNTIME") != "1",
     reason="Requires the installed Electron host and native Windows validation",
 )
-@pytest.mark.parametrize("wrong_record", [False, True], ids=["missing-record", "same-name"])
+@pytest.mark.parametrize(
+    ("wrong_record", "missing_owner"),
+    [(False, False), (True, False), (True, True)],
+    ids=["missing-record", "same-name", "assign-missing-owner"],
+)
 async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combination(
-    tmp_path, browser_listener, wrong_record
+    tmp_path, browser_listener, wrong_record, missing_owner
 ):
     source, web = tmp_path / "producer" / "api", tmp_path / "recipient" / "web"
     local_api = f'Run the local service check in "{source}".'
@@ -136,6 +140,7 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             (local_web, 1, [1]),
             (JOINT, 1, [0, 1]),
         ]
+        if owner != 1 or text != JOINT or not missing_owner
     ]
     api_paths = ["ledger.py", "api_check.py"]
     web_paths = ["adapter.js", "index.html", "page-check.cjs", "service.py"]
@@ -143,12 +148,41 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
     results = {}
     fixture_errors = []
     first_attempt, continue_repair = asyncio.Event(), asyncio.Event()
+    needs_owner, local_delivery_checked = asyncio.Event(), asyncio.Event()
+    verifying_assignment = False
     grant = ""
 
     async def reply(body):
-        nonlocal grant
+        nonlocal grant, verifying_assignment
+        prompt = str(body["messages"])
+        if "Analyze the workspace reports" in prompt:
+            needs_owner.set()
+            await local_delivery_checked.wait()
+            data = json.loads("{" + body["messages"][-1]["content"].split("\n{", 1)[1])
+            options = data["assignment_options"]
+            gap = next(r for r in options["outcomes"] if r["text"] == JOINT)
+            owner = next(
+                t["task_id"]
+                for t in options["work_items"]
+                if t["outcome"] == proposals[1]["outcome"]
+            )
+            return json_stream(
+                {
+                    "summary": "The page team will verify the shared outcome.",
+                    "next_steps": [],
+                    "source_numbers": data["required_sources"],
+                    "assignments": [
+                        {
+                            "source_number": data["required_sources"][0],
+                            "requirement_id": gap["id"],
+                            "owner_task_id": owner,
+                            "participant_task_ids": [t["task_id"] for t in options["work_items"]],
+                        }
+                    ],
+                }
+            )
         if schema_name(body) == "VerificationReport":
-            in_web = "repaired" in results
+            in_web = "repaired" in results or "first_local_page" in results
             if not any(m["role"] == "tool" for m in body["messages"]):
                 return tool_stream(
                     [("read_file", {"path": "adapter.js" if in_web else "ledger.py"})]
@@ -158,11 +192,17 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
                     local_web: results["local_after"]["process_id"],
                     JOINT: results["repaired"]["process_id"],
                 }
+                if "repaired" in results
+                else {local_web: results["first_local_page"]["process_id"]}
                 if in_web
                 else {local_api: results["api"]["process_id"]}
             )
             return json_stream(formal_report(web_paths if in_web else api_paths, proof)["report"])
-        side = int("Integrate the ledger page" in json.dumps(body["messages"]))
+        followup = "Verify the original outcomes newly assigned" in prompt
+        if followup and not verifying_assignment:
+            verifying_assignment = True
+            stage[1] = 0
+        side = int("Integrate the ledger page" in prompt or followup)
         stage[side] += 1
         step = stage[side]
         tools = [m["content"] for m in body["messages"] if m["role"] == "tool"]
@@ -193,17 +233,45 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             return tool_stream([("read_handoff", {"handoff_id": grant})])
         if step == 3:
             results["adopted"] = last
+            if verifying_assignment:
+                return tool_stream([("read_file", {"path": "service.py"})])
             return tool_stream([("write_file", {"path": "service.py", "content": last["text"]})])
         if step == 4:
             return check("node", ["page-check.cjs"], web_paths)
         if step == 5:
+            if missing_owner and not verifying_assignment:
+                results["first_local_page"] = last
+                return tool_stream(
+                    [
+                        (
+                            "report_to_coordinator",
+                            {
+                                "kind": "needs_decision",
+                                "summary": "Page checks passed. Who owns the joint check?",
+                            },
+                        )
+                    ]
+                )
             results["local_before"] = last
             return tool_stream([("run_browser", scenario(grant, web_paths))])
         if step == 6:
+            if missing_owner and not verifying_assignment:
+                return tool_stream(
+                    [
+                        (
+                            "submit_verification",
+                            formal_report(
+                                web_paths, {local_web: results["first_local_page"]["process_id"]}
+                            ),
+                        )
+                    ]
+                )
             results["broken"] = last
             first_attempt.set()
             await continue_repair.wait()
             return tool_stream([("read_file", {"path": "adapter.js"})])
+        if missing_owner and not verifying_assignment:
+            return chat_stream()
         if step == 7:
             return tool_stream(
                 [
@@ -294,6 +362,26 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             )
         )
         try:
+            if missing_owner:
+                try:
+                    await asyncio.wait_for(needs_owner.wait(), 45)
+                    async with asyncio.timeout(30):
+                        while True:
+                            changed = app.state.connections.business.events_committed
+                            earlier = (
+                                await client.get(f"{ROOT}/objectives/{goal}/requirements")
+                            ).json()["items"]
+                            if [r["state"] for r in earlier] == [
+                                "local_verified",
+                                "local_verified",
+                                "unassigned",
+                            ]:
+                                break
+                            await changed.wait()
+                    async with app.state.connections.engine.connect() as connection:
+                        assert await connection.scalar(notice_count) == 0
+                finally:
+                    local_delivery_checked.set()
             await asyncio.wait_for(first_attempt.wait(), 45)
             assert results["broken"].get("exit_code") == 1, results["broken"]
             assert results["broken"]["failed_call_index"] == 4
@@ -411,6 +499,22 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         ).json()["items"][0]
         assert readback["inquiry"]["snapshot"]["closure"] == "completed"
         assert (await client.get(detail_url)).json()["completion"] == detail["completion"]
+        if missing_owner:
+            async with app.state.connections.business.transaction() as tx:
+                withdrawn = await tx.connection.execute(
+                    update(mandates)
+                    .where(
+                        mandates.c.objective_id == goal,
+                        mandates.c.scope_refs[2]["kind"].as_string() == "acceptance_assignment",
+                    )
+                    .values(status="review_required")
+                )
+                assert withdrawn.rowcount == 1
+            changed = (await client.get(detail_url + "/requirements")).json()["items"]
+            assert (
+                changed[0]["state"] == "local_verified" and changed[2]["state"] == "evidence_stale"
+            )
+            assert (await client.get(detail_url)).json()["closure"] == "open"
         revoked = await client.post(
             detail_url + "/file-handoffs/" + rule["id"] + "/withdraw",
             headers={**key("withdraw-service"), "If-Match": f'"{rule["version"]}"'},

@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 从待决汇报打开实际验收负责人
+
+工作区汇报分析新增「已指派验收」。每条回执展示原始要求、工作区和负责工单。展开后可查看工单并进入原会话，未展开时无需读取详情。在正式 Electron 客户端中，用已结束工单补派后的真实数据库分别验收了 1200 和 610 像素宽度，两个窗口均完整展示原文和负责人，点击后到达含有补派原文的会话。[操作说明](../../../implementation/core-service/hyperagent.md#补派遗漏的验收要求)
+
 ## 2026-11-22 在原任务运行中交接
 
 接续选择器显示原任务的执行状态。用户可以区分已完成、正在执行及仍在等待答复或审批的任务。确认后先显示「已选择，等待交接」，原工作区收到指令后再显示接收回执。正式 Electron 构建在 1200 和 610 像素宽度下分别展示了待答复和已完成任务。选中待答复任务、确认并重新加载后，原问题继续等待，服务保留同一条选择，授权记录仍为空。[操作说明](../../../implementation/core-service/hyperagent.md#接续普通会话里的任务)

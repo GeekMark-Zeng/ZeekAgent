@@ -464,4 +464,5 @@ export interface Schemas {
   HyperAdoptionCandidate: import("./models/HyperAdoptionCandidate").HyperAdoptionCandidate;
   HyperAdoptionPage: import("./models/HyperAdoptionPage").HyperAdoptionPage;
   HyperTaskAdoption: import("./models/HyperTaskAdoption").HyperTaskAdoption;
+  HyperAcceptanceAssignment: import("./models/HyperAcceptanceAssignment").HyperAcceptanceAssignment;
 }

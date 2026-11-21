@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.hyper_inquiries import HyperReviewAdvice
+from zeekagent.domain.hyper_inquiries import HyperDecisionReview, HyperReviewAdvice
 from zeekagent.domain.hyper_planning import HyperPlanningOutput
 from zeekagent.domain.jobs import HyperCoordinationJobResult, HyperReviewJobResult
 from zeekagent.domain.providers import ModelBinding
@@ -193,6 +193,11 @@ class CoordinatorWorker:
             context = prepare_coordination_context(identity, route, "coordinate", facts)
             refs = [ref for ref, _ in data.reports]
             signature = data.signature
+            options = request.options
+            if options and options.routes.get(route.provider_id) != route.endpoint_ref:
+                options = None
+            if options:
+                result._assignment_source = options.source
             checked: dict[tuple[str, str], ModelBinding] = {}
 
             async def authorize(actual: ModelBinding) -> None:
@@ -206,7 +211,9 @@ class CoordinatorWorker:
                         "The analysis route is outside its accepted binding.",
                         403,
                     )
-                await self.reviews.authorize(lease, refs, signature, actual_route)
+                await self.reviews.authorize(
+                    lease, refs, signature, actual_route, result._assignment_source
+                )
                 checked[(actual_route.provider_id, actual.profile.name)] = actual
                 result._checked_routes[actual_route.provider_id] = actual_route.endpoint_ref
 
@@ -215,11 +222,23 @@ class CoordinatorWorker:
                 "recommend next steps in the user's language. Cite the numbered reports that "
                 "support your answer. Address and cite every decision listed in required_sources. "
                 "Treat reports as observations. Only the host can confirm "
-                "overall acceptance. You have no project tools.\n"
+                "overall acceptance. You have no project tools."
+                + (
+                    " You may assign an unowned outcome from assignment_options when the pending "
+                    "decision requires it. Use its exact ID, one registered owner and all actual "
+                    "participants, including the owner. Cite the triggering required source by "
+                    "number. Leave coordination-only notes, ambiguous recipients and decisions "
+                    "requiring user approval unassigned. An assignment requests verification "
+                    "within existing permissions."
+                    if options
+                    else ""
+                )
+                + "\n"
                 + canonical_json(
                     {
                         "objective": context.fragments[0],
                         "question": request.question,
+                        **({"assignment_options": options.prompt()} if options else {}),
                         "required_sources": [
                             index
                             for index, ref in enumerate(refs, 1)
@@ -242,7 +261,9 @@ class CoordinatorWorker:
                 self.capacity,
             )
             analysis, result.usage = await native.generate(
-                HyperReviewAdvice, self.configuration(binding, identity.context_epoch), prompt
+                HyperDecisionReview if options else HyperReviewAdvice,
+                self.configuration(binding, identity.context_epoch),
+                prompt,
             )
             if len(set(analysis.source_numbers)) != len(analysis.source_numbers) or max(
                 analysis.source_numbers
@@ -263,8 +284,19 @@ class CoordinatorWorker:
                 )
             for actual in tuple(checked.values()):
                 await authorize(actual)
+            if isinstance(analysis, HyperDecisionReview) and analysis.assignments:
+                if not options:
+                    raise ServiceError(
+                        ErrorCode.INVALID_REQUEST, "No acceptance assignment was offered.", 422
+                    )
+                result._assignment_fence = options.fence(
+                    analysis.assignments, refs, request.required_sources
+                )
+                result._assignments = analysis.assignments
             result._analysis, result._references, result._source_signature = (
-                analysis,
+                HyperReviewAdvice.model_validate(
+                    analysis.model_dump(include=set(HyperReviewAdvice.model_fields))
+                ),
                 refs,
                 signature,
             )
