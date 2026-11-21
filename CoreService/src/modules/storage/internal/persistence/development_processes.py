@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -24,37 +24,29 @@ def absolute_key(root: str | Path, path: str = ".") -> str:
 
 
 async def reap_run_reservations(connection: AsyncConnection) -> None:
-    owners = set(
-        await connection.scalars(
-            select(development_file_reservations.c.development_id).where(
-                development_file_reservations.c.development_id.startswith("run:")
-            )
-        )
+    owner = development_file_reservations.c.development_id
+    reserved = (
+        select(owner.label("owner"), func.substr(owner, 5).label("run_id"))
+        .where(owner.op("GLOB")("run:*"))
+        .distinct()
+        .subquery()
     )
-    for owner in owners:
-        run_id = owner.removeprefix("run:")
-        status = await connection.scalar(select(runs.c.status).where(runs.c.id == run_id))
-        if status not in {"succeeded", "failed", "cancelled"}:
-            continue
-        uncertain = await connection.scalar(
-            select(operations.c.id)
-            .where(operations.c.run_id == run_id, operations.c.status.in_(["running", "unknown"]))
-            .limit(1)
-        )
-        active = await connection.scalar(
-            select(processes.c.id)
-            .where(
-                processes.c.run_id == run_id,
-                processes.c.status.in_(["starting", "running", "stopping", "recovery_required"]),
-            )
-            .limit(1)
-        )
-        if uncertain is None and active is None:
-            await connection.execute(
-                delete(development_file_reservations).where(
-                    development_file_reservations.c.development_id == owner
-                )
-            )
+    op, proc = operations.c, processes.c
+    uncertain = select(op.run_id).where(
+        op.run_id.is_not(None), op.status.in_(("running", "unknown"))
+    )
+    active = select(proc.run_id).where(
+        proc.run_id.is_not(None),
+        proc.status.in_(("starting", "running", "stopping", "recovery_required")),
+    )
+    # Start at reserved owners, including when the Run history is large and none hold files.
+    state = select(runs.c.status).where(runs.c.id == reserved.c.run_id).scalar_subquery()
+    settled = select(reserved.c.owner).where(
+        state.in_(("succeeded", "failed", "cancelled")),
+        reserved.c.run_id.not_in(uncertain),
+        reserved.c.run_id.not_in(active),
+    )
+    await connection.execute(delete(development_file_reservations).where(owner.in_(settled)))
 
 
 async def require_no_opaque_process(connection: AsyncConnection, root: Path) -> None:
