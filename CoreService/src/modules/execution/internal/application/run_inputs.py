@@ -198,6 +198,7 @@ class RunInputService:
                     "status": "pending",
                     "applied_generation": None,
                 },
+                activity_subject=item.question_id if item.kind == "answer" else None,
             )
             return MutationResult(
                 status_code=202,
@@ -293,6 +294,7 @@ class RunInputService:
                     "input_schema": input_schema,
                     "reason": reason,
                 },
+                activity_subject=question_id,
             )
             return question_id
 

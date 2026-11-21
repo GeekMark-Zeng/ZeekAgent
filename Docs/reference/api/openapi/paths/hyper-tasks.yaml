@@ -40,6 +40,35 @@
           type: string
         - type: 'null'
         title: State
+    - name: activity
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+          enum:
+          - registered
+          - ready
+          - dispatched
+          - dispatch_blocked
+          - waiting_dependency
+          - awaiting_plan
+          - paused
+          - stopped
+          - review_required
+          - workspace_unavailable
+          - queued
+          - running
+          - waiting_input
+          - waiting_approval
+          - resume_queued
+          - run_paused
+          - stopping
+          - execution_finished
+          - execution_failed
+          - session_unavailable
+        - type: 'null'
+        title: Activity
     - name: limit
       in: query
       required: false

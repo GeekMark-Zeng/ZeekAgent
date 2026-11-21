@@ -14,7 +14,12 @@ import {
 import { CoreApi } from "./api";
 import { serviceScope } from "./service-scope";
 import { EventRefresh } from "./event-refresh";
-import { Context, type Page, type ActionDialog } from "./client-context";
+import {
+  Context,
+  type Page,
+  type ActionDialog,
+  type ConversationSource,
+} from "./client-context";
 import { ToastRegion } from "../features/notifications/ToastRegion";
 import { useNotifications } from "../features/notifications/use-notifications";
 import { reportClientError } from "../bridge/diagnostics";
@@ -23,6 +28,9 @@ import type { ConnectionInfo, ConnectionMode } from "../bridge/protocol";
 export function ClientProvider({ children }: { children: ReactNode }) {
   const api = useMemo(() => new CoreApi(), []);
   const [page, setPage] = useState<Page>("sessions");
+  const [conversationSource, setConversationSource] = useState<
+    ConversationSource & { sessionId: string }
+  >();
   const [selectedSessionId, selectSession] = useState("");
   useEffect(() => {
     api.sessionActivity.view(page === "sessions" ? selectedSessionId : "");
@@ -68,6 +76,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         const configured = await configureConnection(endpoint, mode);
         if (signal.aborted) return;
         setServiceConnection(configured);
+        setConversationSource(undefined);
         const scope = serviceScope({
           endpoint: configured.endpoint,
           serviceConnection: configured,
@@ -193,10 +202,12 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     };
   }, [connect]);
   const navigate = (target: Page) => {
+    setConversationSource(undefined);
     setPage(target);
     openAction(null);
   };
   const startSessionDraft = (id: string) => {
+    setConversationSource(undefined);
     selectWorkspace(id);
     selectSession("");
     setDraftKey(crypto.randomUUID());
@@ -210,7 +221,9 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         page,
         navigate,
         selectedSessionId,
-        selectSession: (id) => {
+        conversationSource,
+        selectSession: (id, source) => {
+          setConversationSource(source && { ...source, sessionId: id });
           selectSession(id);
           setPage("sessions");
         },

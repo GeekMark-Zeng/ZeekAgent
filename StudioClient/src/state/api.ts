@@ -20,6 +20,7 @@ import {
 
 export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id"> & {
   objective_id?: string;
+  task_id?: string;
 };
 
 export interface QueryState {
@@ -267,7 +268,7 @@ export class CoreApi {
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
         (!scope ||
-          (["run_id", "session_id", "objective_id"] as const).every((key) => {
+          (["run_id", "session_id", "objective_id", "task_id"] as const).every((key) => {
             const queried =
               query.options.path?.[key] || query.options.query?.[key];
             return !queried || !scope[key] || queried === scope[key];

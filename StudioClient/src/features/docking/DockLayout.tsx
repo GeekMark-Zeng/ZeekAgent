@@ -314,6 +314,7 @@ export function DockLayout({
   controller,
   sessionHeader,
   sessionId = "",
+  panelRequest,
 }: {
   panels: Record<(typeof panelIds)[number], PanelContent> &
     Partial<Record<"files" | "verification", PanelContent>>;
@@ -321,6 +322,7 @@ export function DockLayout({
   controller: RefObject<DockviewApi | null>;
   sessionHeader?: ReactNode;
   sessionId?: string;
+  panelRequest?: { id: PanelId };
 }) {
   const t = useTranslation();
   const { preferences } = usePreferences();
@@ -331,6 +333,10 @@ export function DockLayout({
   const responsive = useRef<ResponsiveInspector | null>(null);
   const translator = useRef(t);
   translator.current = t;
+  useEffect(() => {
+    if (api && panelRequest)
+      showPanel(api, panelRequest.id, translator.current);
+  }, [api, panelRequest]);
   const [inspector, setInspector] = useState<InspectorState>({
     compact: false,
     open: true,

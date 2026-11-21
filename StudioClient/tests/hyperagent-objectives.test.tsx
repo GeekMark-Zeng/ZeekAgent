@@ -40,6 +40,85 @@ function setup() {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("opens the versioned reply and exact checkpoint from the workspace's execution report", async () => {
+  const item = {
+    id: "assigned",
+    objective_id: "goal",
+    outcome: "Review the totals",
+    workspace_name: "Ledger",
+    state: "dispatched",
+    activity: "execution_finished",
+    dependency_count: 0,
+    input_revision: 1,
+  };
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "reports" });
+    if (op === "listHyperObjectives")
+      return reply({ items: [{ id: "goal", title: "Close the ledger" }] });
+    if (op === "getHyperObjective")
+      return reply({
+        id: "goal",
+        intent: "active",
+        work_item_count: 1,
+        input_revision: 1,
+      });
+    if (op === "listHyperTasks") return reply({ items: [item] });
+    if (op === "getHyperTask")
+      return reply({
+        ...item,
+        workspace_id: "ledger-ws",
+        session_id: "original-session",
+        run_id: "source-run",
+        execution: {
+          generation: 1,
+          run_status: "succeeded",
+          checkpoint_id: "point",
+          checks: [
+            { name: "ledger-totals", required: true, status: "blocked" },
+          ],
+          delivery: {
+            message_id: "answer",
+            message_version: 3,
+            message_digest: "digest",
+            verification_status: "incomplete",
+          },
+        },
+      });
+    return reply({ items: [] });
+  });
+  const { context } = setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Objective history" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Close the ledger" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: /Review the totals.*Execution finished/,
+    }),
+  );
+  await screen.findByText("ledger-totals");
+  expect(screen.getByText("Verification incomplete")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Open final reply" }));
+  expect(context.selectWorkspace).toHaveBeenCalledWith("ledger-ws");
+  expect(context.selectSession).toHaveBeenCalledWith("original-session", {
+    kind: "message",
+    id: "answer",
+    runId: "source-run",
+    generation: 1,
+    version: 3,
+    digest: "digest",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Open checkpoint" }));
+  expect(context.selectSession).toHaveBeenCalledWith("original-session", {
+    kind: "checkpoint",
+    id: "point",
+    runId: "source-run",
+    generation: 1,
+  });
+});
+
 it("saves the global dispatch window without replacing the coordinator model", async () => {
   bridge.request.mockImplementation(async (operation) => {
     if (operation === "getHyperAgent")

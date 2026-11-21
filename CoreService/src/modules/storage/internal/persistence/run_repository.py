@@ -129,9 +129,14 @@ async def save_run(transaction: Transaction, run: Run, **columns: Any) -> Run:
 
 
 async def run_event(
-    transaction: Transaction, run: Run, event_type: EventName, payload: dict[str, JsonValue]
+    transaction: Transaction,
+    run: Run,
+    event_type: EventName,
+    payload: dict[str, JsonValue],
+    *,
+    activity_subject: str | None = None,
 ) -> None:
-    await transaction.append_event(
+    event = await transaction.append_event(
         EventDraft(
             type=event_type,
             session_id=run.session_id,
@@ -141,6 +146,21 @@ async def run_event(
             payload=payload,
         )
     )
+    if run.execution_limit is not None and activity_subject:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.execution_events import (
+            report_event,
+        )
+
+        await report_event(
+            transaction,
+            event,
+            work_item_id=run.execution_limit.work_item_id,
+            limit_id=run.execution_limit.id,
+            status=run.status,
+            version=run.version,
+            subject=event_type,
+            source_id=activity_subject,
+        )
 
 
 def accepted(run: Run) -> MutationResult:
@@ -231,6 +251,7 @@ async def transition(
         updated,
         "run.finished" if terminal else "run.status",
         {"status": status, "version": updated.version, "reason": reason},
+        activity_subject=updated.id,
     )
     if run.status == "queued":
         # A title job waiting for its main run's first claim may now be eligible.

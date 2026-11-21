@@ -130,3 +130,14 @@
     transition: none;
   }
 }
+.conversation-reference {
+  padding: 8px 12px;
+  border-inline-start: 2px solid var(--blue);
+  overflow-wrap: anywhere;
+}
+.message:focus-visible,
+[data-question-id]:focus-visible,
+[data-approval-id]:focus-visible {
+  outline: 1px solid var(--blue);
+  outline-offset: -1px;
+}

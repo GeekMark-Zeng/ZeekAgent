@@ -1,0 +1,111 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ConversationSource } from "../../state/client-context";
+import { useClient } from "../../state/client-context";
+import { useQuery } from "../../state/queries";
+import { useTranslation } from "../../i18n";
+import { MessageView } from "./MessageView";
+
+export type TranscriptSource = Exclude<
+  ConversationSource,
+  { kind: "checkpoint" }
+> & { sessionId: string };
+type MessageSource = Extract<TranscriptSource, { kind: "message" }>;
+
+function focusSource(node: HTMLElement) {
+  node.focus({ preventScroll: true });
+  node.scrollIntoView?.({ block: "center" });
+}
+
+function ArchivedReply({ source }: { source: MessageSource }) {
+  const t = useTranslation();
+  const { api } = useClient();
+  const options = { path: { message_id: source.id } };
+  const reply = useQuery("getMessage", options);
+  useEffect(() => () => api.evict("getMessage", options), [api, source.id]);
+  const panel = useRef<HTMLDivElement>(null);
+  const current = reply.row;
+  const matches =
+    current.id === source.id &&
+    current.session_id === source.sessionId &&
+    current.role === "assistant" &&
+    current.status === "completed" &&
+    current.version === source.version &&
+    current.content_digest === source.digest;
+  useLayoutEffect(() => {
+    if ((matches || reply.error || reply.loaded) && panel.current)
+      focusSource(panel.current);
+  }, [matches, reply.error, reply.loaded]);
+  return (
+    <div
+      ref={panel}
+      className="conversation-reference"
+      data-reference-preview
+      tabIndex={-1}
+    >
+      {reply.error || (reply.loaded && !matches) ? (
+        <p role="status">
+          {t("The referenced reply is no longer available at this version.")}
+        </p>
+      ) : matches ? (
+        <>
+          <strong>{t("Referenced reply")}</strong>
+          <MessageView message={current} hideTools />
+        </>
+      ) : (
+        <p role="status">{t("Loading…")}</p>
+      )}
+    </div>
+  );
+}
+
+export function ConversationReference({
+  source,
+  ready,
+  area,
+  revision,
+  jumpToMessage,
+}: {
+  source: TranscriptSource;
+  ready: boolean;
+  area: HTMLElement | null;
+  revision: number;
+  jumpToMessage: (id: string) => void;
+}) {
+  const t = useTranslation();
+  const [missing, setMissing] = useState(false);
+  const handled = useRef(false);
+  useLayoutEffect(() => {
+    if (!area || !ready || handled.current) return;
+    const kind = source.kind;
+    const nodes = area.querySelectorAll<HTMLElement>(`[data-${kind}-id]`);
+    const target = [...nodes].find((node) => {
+      if (
+        node.closest("[data-reference-preview]") ||
+        node.closest("[hidden]") ||
+        node.getAttribute(`data-${kind}-id`) !== source.id
+      )
+        return false;
+      return source.kind === "message"
+        ? node.dataset.messageDigest === source.digest &&
+            Number(node.dataset.messageVersion) === source.version
+        : node.dataset.sourceRun === source.runId &&
+            Number(node.dataset.sourceGeneration) === source.generation &&
+            Number(node.dataset.sourceVersion) === source.version;
+    });
+    if (target) {
+      handled.current = true;
+      setMissing(false);
+      if (kind === "message") {
+        jumpToMessage(source.id);
+        target.focus({ preventScroll: true });
+      } else focusSource(target);
+    } else setMissing(true);
+  }, [area, ready, revision, source, jumpToMessage]);
+  if (!missing) return null;
+  if (source.kind === "message") return <ArchivedReply source={source} />;
+  return (
+    <p role="status" className="conversation-reference">
+      {t("This decision is no longer pending at this version.")}
+    </p>
+  );
+}

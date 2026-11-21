@@ -884,6 +884,7 @@ ServerEvent:
   oneOf:
   - $ref: ../openapi.yaml#/components/schemas/HyperObjectiveEvent
   - $ref: ../openapi.yaml#/components/schemas/HyperInputEvent
+  - $ref: ../openapi.yaml#/components/schemas/HyperTaskEvent
   - $ref: ../openapi.yaml#/components/schemas/RunEvent
   - $ref: ../openapi.yaml#/components/schemas/AttemptEvent
   - $ref: ../openapi.yaml#/components/schemas/MessageDeltaEvent

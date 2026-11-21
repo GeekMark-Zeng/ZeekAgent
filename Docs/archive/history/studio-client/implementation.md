@@ -5,6 +5,10 @@ reviewed: 2026-11-21
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-21 工单状态与原始回执
+
+工单列表可按真实执行状态筛选，展开后显示当前代次的验收项、待答问题、审批、原答复与检查点。会话入口核对原始引用，版本变化的决定不会自动提交。桌面组件、事件刷新与会话定位回归共 25 项通过。在独立配置的生产构建 Electron 中，从工单点进实际的项目答复并核对焦点、消息 ID、版本和摘要，再从同一工单打开原生时间线并核对展开项 ID。三张原始截图保存在本机 `.dev/studio-client/screenshots/hyper-reports-20261121/`。[当前行为](../../../implementation/core-service/hyperagent.md#工单如何显示实际执行结果) · [桌面回归](../../../../StudioClient/tests/conversation-reference.test.tsx)
+
 ## 2026-11-21 派工设置与实际工作区会话
 
 全局工具栏可开启自动派工、保存受管工单上限。修改时使用当前配置版本与数据库代次，单独修改开关或上限会保留协调模型选择。已派工的工单可跳到原工作区会话，分工消息以「由 HyperAgent 分派」标明来源。[服务与入口](../../../implementation/core-service/hyperagent.md#启用派工与查看执行) · [桌面交互回归](../../../../StudioClient/tests/hyperagent-objectives.test.tsx)

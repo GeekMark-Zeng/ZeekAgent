@@ -485,8 +485,11 @@ async def test_native_assignment_and_source_identity_survive_service_restart(tmp
         objective = await accepted(client, epoch, source, "request")
         item = await wait_task(app, client, objective, "dispatched")
         path = f"{ROOT}/tasks/{item['id']}"
+        bound = (await client.get(path)).json()
+        await wait_status(client, bound["run_id"], "succeeded")
         before = (await client.get(path)).json()
-        await wait_status(client, before["run_id"], "succeeded")
+        assert before["activity"] == "execution_finished"
+        assert before["run_id"] == bound["run_id"] and before["execution"]["delivery"]
     async with dispatch_service(tmp_path, proposals) as (app, client, _, invoked, calls):
         assert (await client.get(ROOT)).json()["dispatch_enabled"]
         assert await accepted(client, epoch, source, "request") == objective

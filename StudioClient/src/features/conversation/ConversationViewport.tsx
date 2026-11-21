@@ -4,6 +4,10 @@ import { text, type RecordValue } from "../../state/records";
 import { IconButton } from "../../ui";
 import { useConversationScroll } from "./use-conversation-scroll";
 import { MessageNavigation } from "./MessageNavigation";
+import {
+  ConversationReference,
+  type TranscriptSource,
+} from "./ConversationReference";
 import "./conversation-navigation.css";
 
 export function ConversationViewport({
@@ -12,6 +16,8 @@ export function ConversationViewport({
   data,
   onViewChange,
   registerViewSelect,
+  source,
+  sourceReady,
   children,
 }: {
   messages: RecordValue[];
@@ -19,6 +25,8 @@ export function ConversationViewport({
   data: unknown;
   onViewChange: (id: string) => void;
   registerViewSelect?: (select: ((id: string) => void) | null) => void;
+  source?: TranscriptSource;
+  sourceReady?: boolean;
   children: (changeView: (id: string) => void) => ReactNode;
 }) {
   const t = useTranslation();
@@ -52,6 +60,16 @@ export function ConversationViewport({
       >
         <div className="message-scroll-content" ref={scroll.contentRef}>
           <Localized>{children(changeView)}</Localized>
+          {source && (
+            <ConversationReference
+              key={JSON.stringify(source)}
+              source={source}
+              ready={!!sourceReady}
+              area={scroll.area}
+              revision={revision}
+              jumpToMessage={scroll.jumpToMessage}
+            />
+          )}
         </div>
       </div>
       {users.length > 0 && scroll.area && (

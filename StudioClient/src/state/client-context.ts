@@ -25,12 +25,18 @@ export interface ActionDialog {
   lockVersion?: boolean;
   fieldChoices?: Record<string, Array<string | null>>;
 }
+export type ConversationSource = { runId: string; generation: number } & (
+  | { kind: "message"; id: string; version: number; digest: string }
+  | { kind: "question" | "approval"; id: string; version: number }
+  | { kind: "checkpoint"; id: string }
+);
 export interface ClientContext {
   api: CoreApi;
   page: Page;
   navigate: (page: Page) => void;
   selectedSessionId: string;
-  selectSession: (id: string) => void;
+  selectSession: (id: string, source?: ConversationSource) => void;
+  conversationSource?: ConversationSource & { sessionId: string };
   workspaceId: string;
   selectWorkspace: (id: string) => void;
   draftKey: string;

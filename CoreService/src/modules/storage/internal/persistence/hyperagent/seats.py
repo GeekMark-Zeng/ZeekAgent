@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from sqlalchemy import and_, false, func, or_, select
+from sqlalchemy import and_, false, func, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
@@ -22,36 +22,22 @@ from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
-_live_child = (
-    select(agent_tasks.c.id)
-    .select_from(
-        agent_tasks.join(
-            agent_task_leases,
-            agent_task_leases.c.task_id == agent_tasks.c.id,
-        )
-    )
-    .where(agent_tasks.c.run_id == runs.c.id, agent_task_leases.c.owner.is_not(None))
-    .exists()
-)
-_live_effect = (
-    select(operations.c.id)
-    .where(operations.c.run_id == runs.c.id, operations.c.status.in_(("running", "unknown")))
-    .exists()
-)
-_live_process = (
-    select(processes.c.id)
-    .where(
-        processes.c.run_id == runs.c.id,
+_unsettled_owners = union_all(
+    select(agent_tasks.c.run_id)
+    .join(agent_task_leases, agent_task_leases.c.task_id == agent_tasks.c.id)
+    .where(agent_task_leases.c.owner.is_not(None), agent_tasks.c.run_id.is_not(None)),
+    select(operations.c.run_id).where(
+        operations.c.run_id.is_not(None),
+        operations.c.status.in_(("running", "unknown")),
+    ),
+    select(processes.c.run_id).where(
+        processes.c.run_id.is_not(None),
         processes.c.status.in_(("starting", "running", "stopping", "recovery_required")),
-    )
-    .exists()
+    ),
 )
-occupies_seat = or_(
-    runs.c.status.in_(("queued", "running", "cancelling")),
-    _live_child,
-    _live_effect,
-    _live_process,
-)
+# Inside a task-list CASE, a correlated EXISTS rescans all historical effects for every row.
+unsettled_work = runs.c.id.in_(_unsettled_owners)
+occupies_seat = or_(runs.c.status.in_(("queued", "running", "cancelling")), unsettled_work)
 has_assignment = (
     select(assignments.c.id)
     .where(

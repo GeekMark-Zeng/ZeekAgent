@@ -43,6 +43,7 @@ EventName = Literal[
     "configuration.changed",
     "hyper.objective.changed",
     "hyper.input.changed",
+    "hyper.task.changed",
 ]
 
 

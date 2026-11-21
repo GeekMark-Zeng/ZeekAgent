@@ -1,0 +1,242 @@
+"""Project workspace execution while preserving the global acceptance boundary."""
+
+import asyncio
+
+import pytest
+from sqlalchemy import insert, select, update
+
+from tests.api.contracts import assert_design_schema
+from tests.api.test_hyperagent_dependencies import tasks
+from tests.api.test_hyperagent_dispatch import (
+    allow_dispatch,
+    dispatch_service,
+    register,
+    wait_status,
+    wait_task,
+)
+from tests.api.test_hyperagent_objectives import ROOT
+from tests.api.test_hyperagent_planning import accepted
+from tests.integrations.test_models import chat_stream
+from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_snapshot_continuation import answer
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
+from zeekagent.modules.storage.internal.persistence.tables import events
+
+
+async def test_finished_run_reports_its_published_answer_and_leaves_overall_acceptance_open(
+    tmp_path,
+):
+    directory = tmp_path / "ledger"
+    async with dispatch_service(
+        tmp_path,
+        [{"outcome": "Describe the ledger", "workspace_reference": str(directory)}],
+        hold_execution=True,
+    ) as (app, client, release, invoked, model_calls):
+        await register(client, directory)
+        epoch = await allow_dispatch(client)
+        goal = await accepted(client, epoch, f'Describe "{directory}".', "report")
+        await asyncio.wait_for(invoked.wait(), 8)
+        (item,) = (await tasks(client, goal))["items"]
+        path = f"{ROOT}/tasks/{item['id']}"
+        detail = (await client.get(path)).json()
+        run_id = detail["run_id"]
+        assert (item.get("activity"), detail.get("activity")) == ("running", "running")
+        assert (await tasks(client, goal, activity="waiting_input"))["items"] == []
+        release.set()
+        run = await wait_status(client, run_id, "succeeded")
+        calls_after_execution = len(model_calls)
+        result = (await client.get(path, params={"objective_id": goal})).json()
+        assert_design_schema("HyperTaskDetail", result)
+        assert result["activity"] == "execution_finished"
+        evidence = result["execution"]
+        assert (evidence["generation"], evidence["run_status"], evidence["development_status"]) == (
+            run["generation"],
+            "succeeded",
+            "completed",
+        )
+        assert evidence["checkpoint_id"] == run["checkpoint_ref"]["checkpoint_id"]
+        receipt = evidence["delivery"]
+        assert receipt["verification_status"] == "not_applicable" and receipt["file_count"] == 0
+        reply = (await client.get("/api/v1/messages/" + receipt["message_id"])).json()
+        assert reply["role"] == "assistant" and reply["turn_id"] == run["turn_id"]
+        assert (receipt["message_digest"], receipt["message_version"]) == (
+            reply["content_digest"],
+            reply["version"],
+        )
+        assert (
+            result["closure"]
+            == (await client.get(f"{ROOT}/objectives/{goal}")).json()["closure"]
+            == "open"
+        )
+        assert (
+            await client.get(path, params={"objective_id": "another-objective"})
+        ).status_code == 404
+        assert len(model_calls) == calls_after_execution
+        async with app.state.connections.business.engine.connect() as connection:
+            changes = list(
+                await connection.scalars(
+                    select(events.c.payload_json)
+                    .where(
+                        events.c.type == "hyper.task.changed",
+                        events.c.payload_json["task_id"].as_string() == item["id"],
+                    )
+                    .order_by(events.c.sequence)
+                )
+            )
+        assert [c["run_status"] for c in changes] == ["running", "succeeded"]
+        for change in changes:
+            assert_design_schema("HyperTaskEventPayload", change)
+        assert all(
+            c["objective_id"] == goal and c["generation"] == run["generation"] for c in changes
+        )
+
+
+async def test_global_question_points_to_the_exact_original_and_disappears_after_the_answer(
+    tmp_path,
+):
+    directory = tmp_path / "ledger"
+    asked = False
+
+    async def respond(request):
+        nonlocal asked
+        if not asked:
+            asked = True
+            return tool_stream([("ask_user", {"prompt": "Which ledger period?"})])
+        return chat_stream()
+
+    async with dispatch_service(
+        tmp_path,
+        [{"outcome": "Ask for the ledger period", "workspace_reference": str(directory)}],
+        main_reply=respond,
+    ) as (app, client, *_):
+        workspace = await register(client, directory)
+        goal = await accepted(
+            client, await allow_dispatch(client), f'Review "{directory}".', "question"
+        )
+        item = await wait_task(app, client, goal, "dispatched")
+        path = f"{ROOT}/tasks/{item['id']}"
+        run_id = (await client.get(path)).json()["run_id"]
+        run = await wait_status(client, run_id, "waiting_input")
+        (question,) = (await client.get(f"/api/v1/runs/{run_id}/questions")).json()["items"]
+        waiting = (await client.get(path)).json()
+        assert waiting.get("activity") == "waiting_input"
+        assert [q["id"] for q in waiting["execution"]["questions"]] == [question["id"]]
+        assert (
+            waiting["workspace_id"] == workspace["id"]
+            and waiting["session_id"] == run["session_id"]
+        )
+        assert [
+            it["id"] for it in (await tasks(client, goal, activity="waiting_input"))["items"]
+        ] == [item["id"]]
+        await answer(client, run_id, question, "November")
+        await wait_status(client, run_id, "succeeded")
+        assert (await client.get(path)).json()["execution"]["questions"] == []
+        assert (await tasks(client, goal, activity="waiting_input"))["items"] == []
+
+
+@pytest.mark.parametrize(
+    "receipt_kind",
+    ["legacy", "different_digest", "earlier_generation", "different_grant", "old_check"],
+)
+async def test_only_the_owned_generation_and_published_content_can_supply_an_answer_reference(
+    tmp_path, receipt_kind
+):
+    directory = tmp_path / "report"
+    async with dispatch_service(
+        tmp_path, [{"outcome": "Summarize the records", "workspace_reference": str(directory)}]
+    ) as (app, client, *_):
+        await register(client, directory)
+        goal = await accepted(
+            client, await allow_dispatch(client), f'Summarize "{directory}".', "result"
+        )
+        item = await wait_task(app, client, goal, "dispatched")
+        path = f"{ROOT}/tasks/{item['id']}"
+        run_id = (await client.get(path)).json()["run_id"]
+        await wait_status(client, run_id, "succeeded")
+        original = (await client.get(path)).json()["execution"]["delivery"]
+        async with app.state.connections.business.transaction() as tx:
+            saved = await tx.connection.scalar(
+                select(runs.c.snapshot_json).where(runs.c.id == run_id)
+            )
+            phase = next(
+                p
+                for p in reversed(saved["phases"])
+                if p["phase"] == "response" and p["status"] == "completed"
+            )
+            receipt = phase["details"]["delivery"]
+            if receipt_kind == "legacy":
+                del receipt["final_message_digest"], receipt["final_message_version"]
+            elif receipt_kind == "different_digest":
+                receipt["final_message_digest"] = "sha256:" + "a" * 64
+            elif receipt_kind == "earlier_generation":
+                phase["generation"] = saved["generation"] + 1
+            elif receipt_kind == "different_grant":
+                saved["execution_limit"]["id"] = "withdrawn-grant"
+            else:
+                saved["phases"].append(
+                    {
+                        "phase": "verify",
+                        "generation": saved["generation"],
+                        "status": "completed",
+                        "details": {
+                            "reports": {"browser": "obsolete"},
+                            "required_checks": ["browser"],
+                        },
+                    }
+                )
+            await tx.connection.execute(
+                update(runs).where(runs.c.id == run_id).values(snapshot_json=saved)
+            )
+        detail = (await client.get(path)).json()
+        execution = detail["execution"]
+        assert detail["closure"] == "open"
+        if receipt_kind == "different_grant":
+            assert (detail["activity"], detail["run_id"], execution) == (
+                "review_required",
+                None,
+                None,
+            )
+        elif receipt_kind == "old_check":
+            assert execution["checks"] == [
+                {"name": "browser", "required": True, "status": "missing"}
+            ]
+        elif receipt_kind == "legacy":
+            assert execution["delivery"] == original and execution["delivery_gap"] is None
+        else:
+            assert execution["delivery"] is None
+            assert execution["delivery_gap"] == (
+                "unverified_answer" if receipt_kind == "different_digest" else "missing_receipt"
+            )
+
+
+async def test_unknown_native_effect_keeps_a_finished_run_visible_for_review(tmp_path):
+    directory = tmp_path / "report"
+    async with dispatch_service(
+        tmp_path, [{"outcome": "Summarize the records", "workspace_reference": str(directory)}]
+    ) as (app, client, *_):
+        await register(client, directory)
+        goal = await accepted(
+            client, await allow_dispatch(client), f'Summarize "{directory}".', "effect"
+        )
+        item = await wait_task(app, client, goal, "dispatched")
+        path = f"{ROOT}/tasks/{item['id']}"
+        run_id = (await client.get(path)).json()["run_id"]
+        await wait_status(client, run_id, "succeeded")
+        async with app.state.connections.business.transaction() as tx:
+            await tx.connection.execute(
+                insert(operations).values(
+                    id="retained-effect",
+                    version=1,
+                    run_id=run_id,
+                    owner_key="run:" + run_id,
+                    logical_key="retained-effect",
+                    status="unknown",
+                    snapshot_json={},
+                )
+            )
+        assert [
+            row["id"] for row in (await tasks(client, goal, activity="review_required"))["items"]
+        ] == [item["id"]]
+        assert (await client.get(path)).json()["activity"] == "review_required"
+        assert (await client.get(f"{ROOT}/objectives/{goal}")).json()["closure"] == "open"

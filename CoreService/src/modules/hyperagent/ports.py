@@ -14,6 +14,7 @@ from zeekagent.domain.hyper_objectives import (
 from zeekagent.domain.hyper_targets import HyperTargetAnswer, HyperTargetLookup, HyperTargetPage
 from zeekagent.domain.hyper_tasks import (
     HyperPrerequisitePage,
+    HyperTaskActivity,
     HyperTaskDetail,
     HyperTaskPage,
     HyperTaskState,
@@ -45,6 +46,7 @@ class WorkItemQueuePort(Protocol):
         state: HyperTaskState | None,
         limit: int,
         cursor: str | None,
+        activity_filter: HyperTaskActivity | None = None,
     ) -> HyperTaskPage: ...
     async def get(self, task_id: str, objective_id: str | None) -> HyperTaskDetail: ...
     async def prerequisites(

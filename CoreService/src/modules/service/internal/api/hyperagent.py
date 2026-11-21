@@ -23,6 +23,7 @@ from zeekagent.domain.hyper_targets import (
 )
 from zeekagent.domain.hyper_tasks import (
     HyperPrerequisitePage,
+    HyperTaskActivity,
     HyperTaskDetail,
     HyperTaskPage,
     HyperTaskState,
@@ -56,10 +57,11 @@ async def list_tasks(
     objective_id: str | None = None,
     workspace_id: str | None = None,
     state: HyperTaskState | None = None,
+    activity: HyperTaskActivity | None = None,
     limit: PageSize = 50,
     cursor: Cursor = None,
 ) -> HyperTaskPage:
-    return await coordinator.tasks.page(objective_id, workspace_id, state, limit, cursor)
+    return await coordinator.tasks.page(objective_id, workspace_id, state, limit, cursor, activity)
 
 
 @router.get(

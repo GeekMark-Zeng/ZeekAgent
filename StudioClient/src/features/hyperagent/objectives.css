@@ -308,7 +308,7 @@
   width: auto;
   max-width: 165px;
 }
-.hyper-task-list section {
+.hyper-task-list > section {
   border-bottom: 1px solid var(--line);
 }
 .hyper-task-row {
@@ -341,6 +341,63 @@
 }
 .hyper-queue-ready {
   color: var(--blue);
+}
+.hyper-queue-running,
+.hyper-queue-resume_queued {
+  color: var(--blue);
+}
+.hyper-queue-waiting_approval,
+.hyper-queue-waiting_input,
+.hyper-queue-stopping {
+  color: var(--amber);
+}
+.hyper-queue-execution_failed,
+.hyper-check-failed {
+  color: var(--red);
+}
+.hyper-execution {
+  margin-block: 8px;
+}
+.hyper-execution p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.hyper-checks {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+}
+.hyper-checks li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.hyper-checks li span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hyper-check-passed {
+  color: var(--green);
+}
+.hyper-check-blocked,
+.hyper-check-stale,
+.hyper-check-missing {
+  color: var(--amber);
+}
+.hyper-evidence-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.hyper-subject {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  text-align: start;
+}
+.hyper-subject span:last-child {
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .hyper-task-detail {
   margin: 0 0 10px 9px;

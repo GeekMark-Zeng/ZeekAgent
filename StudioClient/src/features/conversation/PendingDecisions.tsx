@@ -54,7 +54,14 @@ export function ApprovalCard({ approval }: { approval: RecordValue }) {
   };
   return (
     <Localized>
-      <div className="approval">
+      <div
+        className="approval"
+        tabIndex={-1}
+        data-approval-id={text(approval.id)}
+        data-source-version={number(approval.version)}
+        data-source-run={text(approval.run_id)}
+        data-source-generation={number(approval.generation)}
+      >
         <div className="approval-heading">
           <strong>
             <Glyph name="warning" />
@@ -240,7 +247,15 @@ export function QuestionCard({
   };
   return (
     <Localized>
-      <div className="question-card" ref={panel}>
+      <div
+        className="question-card"
+        ref={panel}
+        tabIndex={-1}
+        data-question-id={text(question.id)}
+        data-source-version={number(question.version)}
+        data-source-run={text(question.run_id)}
+        data-source-generation={number(question.generation)}
+      >
         <div className="decision-heading">
           <Glyph name="warning" size={18} />
           <strong>Input required</strong>

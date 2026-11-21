@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from pydantic import JsonValue
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.sql import ColumnElement, Select
 
@@ -9,17 +10,24 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_tasks import (
     HyperPrerequisite,
     HyperPrerequisitePage,
+    HyperTaskActivity,
     HyperTaskDetail,
     HyperTaskPage,
     HyperTaskState,
     HyperTaskSummary,
 )
 from zeekagent.domain.serialization import canonical_json
-from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_activity import (
+    activity,
+    with_execution,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report import (
+    execution_report,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
-    assignments,
     mandates,
     objectives,
     plan_edges,
@@ -30,6 +38,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     work_items,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import node_at
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
@@ -87,6 +96,7 @@ def task_rows(*, details: bool = False) -> Select[tuple[Any, ...]]:
         requirements.c.expected_outcome.label("outcome"),
         work_items.c.input_revision,
         state.label("state"),
+        activity(state).label("activity"),
         case((state == "ready", work_items.c.ready_since)).label("ready_since"),
         count.label("dependency_count"),
         work_items.c.version,
@@ -127,12 +137,7 @@ def task_rows(*, details: bool = False) -> Select[tuple[Any, ...]]:
             .scalar_subquery()
         )
         statement = statement.add_columns(
-            select(assignments.c.run_id)
-            .where(assignments.c.work_item_id == work_items.c.id)
-            .order_by(assignments.c.created_at.desc(), assignments.c.id.desc())
-            .limit(1)
-            .scalar_subquery()
-            .label("run_id"),
+            runs.c.id.label("run_id"),
             func.coalesce(
                 failure,
                 case((and_(state == "ready", opted_in, ~issued), "source_dispatch_not_authorized")),
@@ -140,11 +145,11 @@ def task_rows(*, details: bool = False) -> Select[tuple[Any, ...]]:
             source_id.label("source_input_id"),
             requirements.c.id.label("requirement_id"),
             work_items.c.execution_settings.label("requested_settings"),
-            work_items.c.session_id,
+            sessions.c.id.label("session_id"),
             work_items.c.development_id,
             work_items.c.closure,
         )
-    return statement.select_from(sources)
+    return statement.select_from(with_execution(sources))
 
 
 class WorkItemQueue:
@@ -158,10 +163,16 @@ class WorkItemQueue:
         state: HyperTaskState | None,
         limit: int,
         cursor: str | None,
+        activity_filter: HyperTaskActivity | None = None,
     ) -> HyperTaskPage:
+        filters: list[JsonValue] = [objective_id, workspace_id, state]
+        if activity_filter is not None:
+            filters.append(activity_filter)
         async with self.database.engine.connect() as connection:
             scope = await DirectoryCursor.for_query(
-                connection, "hyper_tasks", canonical_json([objective_id, workspace_id, state])
+                connection,
+                "hyper_tasks",
+                canonical_json(filters),
             )
             statement = task_rows().where(work_items.c.id > scope.after(cursor))
             if objective_id is not None:
@@ -172,6 +183,8 @@ class WorkItemQueue:
                 if state in {"ready", "waiting_dependency"}:
                     statement = statement.where(work_items.c.dispatch_state == state)
                 statement = statement.where(task_state() == state)
+            if activity_filter is not None:
+                statement = statement.where(activity(task_state()) == activity_filter)
             rows = (
                 (await connection.execute(statement.order_by(work_items.c.id).limit(limit + 1)))
                 .mappings()
@@ -187,10 +200,14 @@ class WorkItemQueue:
         if objective_id is not None:
             stmt = stmt.where(work_items.c.objective_id == objective_id)
         async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             row = (await connection.execute(stmt)).mappings().one_or_none()
-        if row is None:
-            raise missing()
-        return HyperTaskDetail.model_validate(row)
+            if row is None:
+                raise missing()
+            detail = HyperTaskDetail.model_validate(row)
+            if detail.run_id is not None:
+                detail.execution = await execution_report(connection, detail)
+            return detail
 
     async def prerequisites(
         self, task_id: str, objective_id: str | None, limit: int, cursor: str | None

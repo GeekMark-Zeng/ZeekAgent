@@ -26,6 +26,12 @@ export interface Schemas {
   HyperPlanDependency: import("./models/HyperPlanDependency").HyperPlanDependency;
   HyperPrerequisite: import("./models/HyperPrerequisite").HyperPrerequisite;
   HyperPrerequisitePage: import("./models/HyperPrerequisitePage").HyperPrerequisitePage;
+  HyperPendingSubject: import("./models/HyperPendingSubject").HyperPendingSubject;
+  HyperCheckSummary: import("./models/HyperCheckSummary").HyperCheckSummary;
+  HyperDeliveryReference: import("./models/HyperDeliveryReference").HyperDeliveryReference;
+  HyperTaskExecution: import("./models/HyperTaskExecution").HyperTaskExecution;
+  HyperTaskEventPayload: import("./models/HyperTaskEventPayload").HyperTaskEventPayload;
+  HyperTaskEvent: import("./models/HyperTaskEvent").HyperTaskEvent;
   HyperTaskDetail: import("./models/HyperTaskDetail").HyperTaskDetail;
   HyperTaskPage: import("./models/HyperTaskPage").HyperTaskPage;
   HyperTaskSummary: import("./models/HyperTaskSummary").HyperTaskSummary;

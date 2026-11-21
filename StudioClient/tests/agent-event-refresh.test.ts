@@ -116,3 +116,22 @@ it("coalesces objective changes without reading other objectives or project sess
   ]);
   queue.dispose();
 });
+
+it("refreshes an active work item and its filtered queue without loading its neighbours", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  for (const task_id of ["first", "second"]) {
+    api.watch("getHyperTask", { path: { task_id }, query: { objective_id: "goal" } });
+  }
+  for (const objective_id of ["goal", "unrelated"])
+    api.watch("listHyperTasks", { query: { objective_id, activity: "running" } });
+  api.watch("listHyperObjectiveInputs", { path: { objective_id: "goal" } });
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  for (const run_status of ["running", "waiting_input", "waiting_input"])
+    queue.accept(event("hyper.task.changed", { objective_id: "goal", task_id: "first", run_status }));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op, opts]) => [op, opts?.path?.task_id || opts?.query?.objective_id]).sort())
+    .toEqual([["getHyperTask", "first"], ["listHyperTasks", "goal"]]);
+  queue.dispose();
+});

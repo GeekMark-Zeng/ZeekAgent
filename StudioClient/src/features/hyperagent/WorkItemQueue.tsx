@@ -7,6 +7,7 @@ import { Glyph } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { QueryError } from "./ObjectiveConversation";
+import { WorkspaceExecution } from "./WorkspaceExecution";
 
 const labels: Record<string, string> = {
   ready: "Ready for dispatch",
@@ -19,6 +20,16 @@ const labels: Record<string, string> = {
   stopped: "Stopped",
   review_required: "Recovery review required",
   workspace_unavailable: "Workspace unavailable",
+  session_unavailable: "Session unavailable",
+  queued: "Queued in workspace",
+  running: "Running",
+  waiting_input: "Waiting for input",
+  waiting_approval: "Waiting for approval",
+  resume_queued: "Waiting to resume",
+  run_paused: "Execution paused",
+  stopping: "Stopping",
+  execution_finished: "Execution finished",
+  execution_failed: "Execution failed",
 };
 
 const dispatchReasons: Record<string, string> = {
@@ -108,6 +119,9 @@ function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
           </p>
         ) : null}
         {info.row.session_id && info.row.workspace_id ? (
+          <WorkspaceExecution task={info.row} />
+        ) : null}
+        {info.row.session_id && info.row.workspace_id ? (
           <button
             type="button"
             className="text-button"
@@ -134,7 +148,7 @@ function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
 function Items({ goal, state }: { goal: string; state: string }) {
   const page = useCoordinationPage("listHyperTasks", {
     objective_id: goal,
-    ...(state && { state }),
+    ...(state && { activity: state }),
   });
   const [expanded, setExpanded] = useState("");
   const prefix = useId();
@@ -145,7 +159,7 @@ function Items({ goal, state }: { goal: string; state: string }) {
       {page.rows.map((row) => {
         const id = text(row.id),
           open = id === expanded,
-          state = text(row.state);
+          state = text(row.activity) || text(row.state);
         return (
           <section key={id}>
             <button

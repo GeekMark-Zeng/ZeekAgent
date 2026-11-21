@@ -14,17 +14,26 @@ from zeekagent.modules.storage.internal.persistence.transactions import Transact
 async def approval_event(transaction: Transaction, approval: Approval) -> None:
     owner = None
     if approval.run_id is not None:
-        owner = await transaction.connection.scalar(
-            select(runs.c.snapshot_json).where(runs.c.id == approval.run_id)
-        )
-    await transaction.append_event(
+        limit = runs.c.snapshot_json["execution_limit"]
+        owner = (
+            await transaction.connection.execute(
+                select(
+                    runs.c.session_id,
+                    runs.c.turn_id,
+                    runs.c.status,
+                    limit["work_item_id"].as_string().label("task_id"),
+                    limit["id"].as_string().label("limit_id"),
+                ).where(runs.c.id == approval.run_id)
+            )
+        ).one_or_none()
+    event = await transaction.append_event(
         EventDraft(
             type="approval.request" if approval.status == "pending" else "approval.resolved",
             run_id=approval.run_id,
             job_id=approval.job_id,
             generation=approval.generation,
-            session_id=owner["session_id"] if owner else None,
-            turn_id=owner["turn_id"] if owner else None,
+            session_id=owner.session_id if owner else None,
+            turn_id=owner.turn_id if owner else None,
             payload={
                 "approval_id": approval.id,
                 "request_version": approval.request_version,
@@ -34,6 +43,21 @@ async def approval_event(transaction: Transaction, approval: Approval) -> None:
             },
         )
     )
+    if owner is not None and owner.task_id and owner.limit_id:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.execution_events import (
+            report_event,
+        )
+
+        await report_event(
+            transaction,
+            event,
+            work_item_id=owner.task_id,
+            limit_id=owner.limit_id,
+            status=owner.status,
+            version=approval.version,
+            subject="approval",
+            source_id=approval.id,
+        )
 
 
 async def finish_approval(

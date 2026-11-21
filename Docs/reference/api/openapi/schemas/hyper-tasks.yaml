@@ -145,6 +145,35 @@ HyperTaskDetail:
       anyOf:
       - type: string
       - type: 'null'
+    activity:
+      enum:
+      - registered
+      - ready
+      - dispatched
+      - dispatch_blocked
+      - waiting_dependency
+      - awaiting_plan
+      - paused
+      - stopped
+      - review_required
+      - workspace_unavailable
+      - queued
+      - running
+      - waiting_input
+      - waiting_approval
+      - resume_queued
+      - run_paused
+      - stopping
+      - execution_finished
+      - execution_failed
+      - session_unavailable
+      title: Activity
+      type: string
+    execution:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperTaskExecution
+      - type: 'null'
+      default: null
   additionalProperties: false
   type: object
   required:
@@ -164,6 +193,7 @@ HyperTaskDetail:
   - session_id
   - development_id
   - closure
+  - activity
   title: HyperTaskDetail
 HyperTaskPage:
   properties:
@@ -231,6 +261,30 @@ HyperTaskSummary:
       type: integer
       minimum: 1.0
       title: Version
+    activity:
+      enum:
+      - registered
+      - ready
+      - dispatched
+      - dispatch_blocked
+      - waiting_dependency
+      - awaiting_plan
+      - paused
+      - stopped
+      - review_required
+      - workspace_unavailable
+      - queued
+      - running
+      - waiting_input
+      - waiting_approval
+      - resume_queued
+      - run_paused
+      - stopping
+      - execution_finished
+      - execution_failed
+      - session_unavailable
+      title: Activity
+      type: string
   additionalProperties: false
   type: object
   required:
@@ -244,4 +298,262 @@ HyperTaskSummary:
   - ready_since
   - dependency_count
   - version
+  - activity
   title: HyperTaskSummary
+HyperPendingSubject:
+  additionalProperties: false
+  properties:
+    id:
+      title: Id
+      type: string
+    version:
+      minimum: 1
+      title: Version
+      type: integer
+    label:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Label
+  required:
+  - id
+  - version
+  title: HyperPendingSubject
+  type: object
+HyperCheckSummary:
+  additionalProperties: false
+  properties:
+    name:
+      title: Name
+      type: string
+    status:
+      enum:
+      - passed
+      - failed
+      - blocked
+      - skipped
+      - missing
+      - stale
+      title: Status
+      type: string
+    required:
+      title: Required
+      type: boolean
+  required:
+  - name
+  - status
+  - required
+  title: HyperCheckSummary
+  type: object
+HyperDeliveryReference:
+  additionalProperties: false
+  properties:
+    message_id:
+      title: Message Id
+      type: string
+    message_version:
+      minimum: 1
+      title: Message Version
+      type: integer
+    message_digest:
+      title: Message Digest
+      type: string
+    verification_status:
+      enum:
+      - completed
+      - incomplete
+      - not_applicable
+      title: Verification Status
+      type: string
+    file_count:
+      minimum: 0
+      title: File Count
+      type: integer
+    user_ended:
+      anyOf:
+      - type: boolean
+      - type: 'null'
+      default: null
+      title: User Ended
+  required:
+  - message_id
+  - message_version
+  - message_digest
+  - verification_status
+  - file_count
+  title: HyperDeliveryReference
+  type: object
+HyperTaskExecution:
+  additionalProperties: false
+  properties:
+    generation:
+      minimum: 1
+      title: Generation
+      type: integer
+    run_status: &id001
+      enum:
+      - queued
+      - running
+      - waiting_approval
+      - waiting_input
+      - paused
+      - cancelling
+      - cancelled
+      - failed
+      - succeeded
+      - recovery_required
+      title: Run Status
+      type: string
+    reason:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Reason
+    development_status:
+      anyOf:
+      - enum:
+        - open
+        - active
+        - waiting
+        - paused
+        - completed
+        - cancelled
+        - recovery_required
+        type: string
+      - type: 'null'
+      default: null
+      title: Development Status
+    checkpoint_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Checkpoint Id
+    verification_snapshot_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Verification Snapshot Id
+    checks:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperCheckSummary
+      title: Checks
+      type: array
+    delivery:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperDeliveryReference
+      - type: 'null'
+      default: null
+    delivery_gap:
+      anyOf:
+      - enum:
+        - missing_receipt
+        - unverified_answer
+        type: string
+      - type: 'null'
+      default: null
+      title: Delivery Gap
+    questions:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperPendingSubject
+      title: Questions
+      type: array
+    approvals:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperPendingSubject
+      title: Approvals
+      type: array
+  required:
+  - generation
+  - run_status
+  title: HyperTaskExecution
+  type: object
+HyperTaskEventPayload:
+  type: object
+  properties:
+    objective_id:
+      type: string
+      minLength: 1
+    task_id:
+      type: string
+      minLength: 1
+    source_version:
+      type: integer
+      minimum: 1
+    generation:
+      type: integer
+      minimum: 1
+    run_status: *id001
+  required:
+  - objective_id
+  - task_id
+  - source_version
+  - generation
+  - run_status
+  additionalProperties: false
+HyperTaskEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      enum:
+      - hyper.task.changed
+      type: string
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/HyperTaskEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true

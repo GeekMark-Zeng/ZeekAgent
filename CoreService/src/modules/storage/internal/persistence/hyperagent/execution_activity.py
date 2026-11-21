@@ -1,0 +1,121 @@
+"""Project the actual bound run separately from the user's intent and dispatch receipt."""
+
+from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy.sql import ColumnElement, FromClause
+
+from zeekagent.domain.runs import TERMINAL_STATUSES
+from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
+from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    assignments,
+    objectives,
+    transitions,
+    work_items,
+)
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
+
+
+def with_execution(source: FromClause) -> FromClause:
+    active = (
+        select(assignments.c.id)
+        .where(
+            assignments.c.work_item_id == work_items.c.id,
+            assignments.c.status == "active",
+        )
+        .correlate(work_items)
+        .scalar_subquery()
+    )
+    held = (
+        select(assignments.c.id)
+        .where(
+            assignments.c.work_item_id == work_items.c.id,
+            assignments.c.status == "review_required",
+        )
+        .order_by(assignments.c.created_at.desc(), assignments.c.id.desc())
+        .limit(1)
+        .correlate(work_items)
+        .scalar_subquery()
+    )
+    binding = case(
+        (
+            work_items.c.session_id.is_not(None),
+            func.coalesce(active, case((objectives.c.review_required.is_(True), held))),
+        )
+    )
+    return (
+        source.outerjoin(assignments, assignments.c.id == binding)
+        .outerjoin(
+            sessions,
+            and_(
+                sessions.c.id == work_items.c.session_id,
+                sessions.c.workspace_id == work_items.c.workspace_id,
+                sessions.c.deleted_at.is_(None),
+                workspaces.c.deleted_at.is_(None),
+            ),
+        )
+        .outerjoin(
+            runs,
+            and_(
+                runs.c.id == assignments.c.run_id,
+                runs.c.generation == assignments.c.generation,
+                runs.c.session_id == sessions.c.id,
+                func.json_extract(
+                    runs.c.snapshot_json,
+                    "$.development_id",
+                    "$.config_digest",
+                    "$.execution_limit.id",
+                    "$.execution_limit.work_item_id",
+                )
+                == func.json_array(
+                    work_items.c.development_id,
+                    assignments.c.config_digest,
+                    assignments.c.run_limit_ref,
+                    work_items.c.id,
+                ),
+            ),
+        )
+    )
+
+
+def activity(dispatch_state: ColumnElement[str]) -> ColumnElement[str]:
+    status = runs.c.status
+    stop = or_(objectives.c.intent == "stopped", work_items.c.intent == "stopped")
+    leased = (
+        select(transitions.c.id)
+        .where(
+            transitions.c.scope_id == work_items.c.id,
+            transitions.c.action == "dispatch",
+            transitions.c.status == "leased",
+        )
+        .exists()
+    )
+    resume = (
+        select(run_continuations.c.run_id)
+        .where(
+            run_continuations.c.run_id == runs.c.id,
+            run_continuations.c.status == "queued",
+        )
+        .exists()
+    )
+    return case(
+        (workspaces.c.deleted_at.is_not(None), "workspace_unavailable"),
+        (
+            and_(work_items.c.session_id.is_not(None), sessions.c.id.is_(None)),
+            "session_unavailable",
+        ),
+        (objectives.c.review_required.is_(True), "review_required"),
+        (and_(assignments.c.id.is_not(None), runs.c.id.is_(None)), "review_required"),
+        (status == "recovery_required", "review_required"),
+        (and_(stop, or_(status.not_in(TERMINAL_STATUSES), unsettled_work, leased)), "stopping"),
+        (stop, "stopped"),
+        (status == "cancelling", "stopping"),
+        (and_(status.in_(TERMINAL_STATUSES), unsettled_work), "review_required"),
+        (status == "succeeded", "execution_finished"),
+        (status == "failed", "execution_failed"),
+        (status == "cancelled", "stopped"),
+        (resume, "resume_queued"),
+        (status == "paused", "run_paused"),
+        (status.is_not(None), status),
+        else_=dispatch_state,
+    )

@@ -147,6 +147,7 @@ function SessionConversation({
     api,
     selectedSessionId,
     openAction,
+    conversationSource,
     connected,
     connecting,
     setShowConnection,
@@ -180,6 +181,28 @@ function SessionConversation({
   const dock = useRef<DockviewApi | null>(null);
   const [deliveryChange, setDeliveryChange] = useState<DeliveryChange>();
   const [checkpointReveal, setCheckpointReveal] = useState<CheckpointTarget>();
+  const source =
+    conversationSource?.sessionId === selectedSessionId
+      ? conversationSource
+      : undefined;
+  const panelRequest = useMemo(
+    () =>
+      source && {
+        id:
+          source.kind === "checkpoint"
+            ? ("checkpoints" as const)
+            : ("conversation" as const),
+      },
+    [source],
+  );
+  useEffect(() => {
+    if (source?.kind === "checkpoint")
+      setCheckpointReveal({
+        sessionId: selectedSessionId,
+        runId: source.runId,
+        checkpointId: source.id,
+      });
+  }, [source, selectedSessionId]);
   const openChange = (change: DeliveryChange) => {
     setDeliveryChange(change);
     if (dock.current) showPanel(dock.current, "changes", t);
@@ -335,6 +358,7 @@ function SessionConversation({
       <div className="conversation-layout">
         <DockLayout
           sessionId={selectedSessionId}
+          panelRequest={panelRequest}
           sessionHeader={
             <SessionAgentHeader
               invocations={contextOwner.known}
@@ -403,6 +427,10 @@ function SessionConversation({
                 <section className="chat-pane" aria-label="Session">
                   <ConversationViewport
                     messages={history}
+                    source={source?.kind === "checkpoint" ? undefined : source}
+                    sourceReady={
+                      !!session.id && !historyLoading && !viewingAgent
+                    }
                     revision={view.revision}
                     data={messages.data}
                     onViewChange={setViewingAgent}

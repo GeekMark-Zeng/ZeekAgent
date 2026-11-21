@@ -80,6 +80,9 @@ export const MessageView = memo(function MessageView({
         className={`message ${text(message.role)}`}
         aria-busy={message.status === "streaming"}
         data-message-id={text(message.id)}
+        data-message-version={typeof message.version === "number" ? message.version : undefined}
+        data-message-digest={text(message.content_digest)}
+        tabIndex={-1}
       >
         <div className="message-content">
           {message.role === "coordinator" && (

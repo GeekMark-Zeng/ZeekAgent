@@ -1,0 +1,133 @@
+import { useTranslation } from "../../i18n";
+import { useClient, type ConversationSource } from "../../state/client-context";
+import {
+  number,
+  record,
+  records,
+  text,
+  type RecordValue,
+} from "../../state/records";
+import { Glyph } from "../../ui";
+
+const checkLabels: Record<string, string> = {
+  passed: "Passed",
+  failed: "Failed",
+  blocked: "Blocked",
+  skipped: "Skipped",
+  missing: "Missing evidence",
+  stale: "Outdated evidence",
+};
+const verificationLabels: Record<string, string> = {
+  completed: "Verification completed",
+  incomplete: "Verification incomplete",
+  not_applicable: "No applicable project checks",
+};
+
+export function WorkspaceExecution({ task }: { task: RecordValue }) {
+  const t = useTranslation();
+  const client = useClient();
+  const execution = record(task.execution);
+  const runId = text(task.run_id),
+    generation = number(execution.generation);
+  if (!runId || !generation) return null;
+  const delivery = record(execution.delivery);
+  const checks = records(execution.checks);
+  const open = (source: ConversationSource) => {
+    client.selectWorkspace(text(task.workspace_id));
+    client.selectSession(text(task.session_id), source);
+  };
+  const verification = text(delivery.verification_status);
+  return (
+    <section className="hyper-execution" aria-label={t("Workspace execution")}>
+      {verification && (
+        <p>{t(verificationLabels[verification] || verification)}</p>
+      )}
+      {delivery.user_ended === true && <p>{t("Ended by the user")}</p>}
+      {!!execution.delivery_gap && (
+        <p>{t("The published reply could not be verified.")}</p>
+      )}
+      {execution.reason &&
+      ["execution_failed", "run_paused", "review_required"].includes(
+        text(task.activity),
+      ) ? (
+        <p data-no-i18n>{text(execution.reason)}</p>
+      ) : null}
+      {checks.length > 0 && (
+        <ul className="hyper-checks">
+          {checks.map((check) => (
+            <li key={text(check.name)}>
+              <span data-no-i18n>{text(check.name)}</span>
+              <span className={"hyper-check-" + text(check.status)}>
+                {t(checkLabels[text(check.status)] || text(check.status))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(["question", "approval"] as const).map((kind) => {
+        const subjects = records(
+          kind === "question" ? execution.questions : execution.approvals,
+        );
+        return subjects.map((subject) => (
+          <button
+            key={text(subject.id)}
+            type="button"
+            className="text-button hyper-subject"
+            title={text(subject.id)}
+            onClick={() =>
+              open({
+                kind,
+                id: text(subject.id),
+                runId,
+                generation,
+                version: number(subject.version),
+              })
+            }
+          >
+            <Glyph name={kind === "question" ? "chat" : "warning"} size={13} />
+            <span>
+              {t(kind === "question" ? "Open question" : "Review approval")}
+            </span>
+            <span data-no-i18n>{text(subject.label) || text(subject.id)}</span>
+          </button>
+        ));
+      })}
+      <div className="hyper-evidence-links">
+        {!!delivery.message_id && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() =>
+              open({
+                kind: "message",
+                id: text(delivery.message_id),
+                runId,
+                generation,
+                version: number(delivery.message_version),
+                digest: text(delivery.message_digest),
+              })
+            }
+          >
+            {t("Open final reply")}
+          </button>
+        )}
+        {!!execution.checkpoint_id && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() =>
+              open({
+                kind: "checkpoint",
+                id: text(execution.checkpoint_id),
+                runId,
+                generation,
+              })
+            }
+          >
+            {t("Open checkpoint")}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -13,6 +13,7 @@ const operations: Record<string, OperationId[]> = {
     "listHyperTaskDependencies",
   ],
   "hyper.input.changed": ["getHyperObjective", "listHyperObjectiveInputs"],
+  "hyper.task.changed": ["listHyperTasks", "getHyperTask"],
   "run.created": [
     "getRun",
     "getSession",
@@ -128,9 +129,14 @@ export class EventRefresh {
           event.type.startsWith("hyper.")
         ) {
           const objective_id = event.payload.objective_id;
-          this.pending.set(operation + ":" + objective_id, {
+          const task_id =
+            operation === "getHyperTask" &&
+            typeof event.payload.task_id === "string"
+              ? event.payload.task_id
+              : undefined;
+          this.pending.set(JSON.stringify([operation, objective_id, task_id]), {
             operation,
-            scope: { objective_id },
+            scope: task_id ? { objective_id, task_id } : { objective_id },
           });
         } else {
           const key = `${operation}:${event.run_id || ""}:${event.session_id || ""}`;

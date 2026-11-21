@@ -46,10 +46,19 @@ async def delivery_receipt(
         )
         if derived is not None:
             answer = Message.model_validate(derived)
-        if answer.turn_id != run.turn_id or not answer.invocation_id:
+        if (
+            answer.turn_id != run.turn_id
+            or answer.role != "assistant"
+            or answer.status != "completed"
+            or not answer.invocation_id
+        ):
             return {}
         invocation = await get_invocation(connection, answer.invocation_id)
-        if invocation.run_id != run.id or invocation.is_nested:
+        if (
+            invocation.run_id != run.id
+            or invocation.generation != run.generation
+            or invocation.is_nested
+        ):
             return {}
         copy_id = await connection.scalar(
             select(sessions.c.working_copy_id).where(sessions.c.id == run.session_id)
@@ -88,6 +97,9 @@ async def delivery_receipt(
         files = await enrich_files(artifact_service, files)
     return {
         "final_message_id": answer.id,
+        "final_message_version": answer.version,
+        "final_message_digest": answer.content_digest,
+        "user_ended": bool(state.get("zeek_finish_input_id")),
         "verification_status": verification_status,
         "files": files,
     }

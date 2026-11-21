@@ -292,6 +292,7 @@ class RunContinuationService:
                 "version": updated.version,
                 "reason": "Checkpoint continuation accepted for dispatch.",
             },
+            activity_subject=updated.id,
         )
         return accepted(updated)
 
