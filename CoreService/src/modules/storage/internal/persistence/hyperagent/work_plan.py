@@ -222,12 +222,23 @@ async def bind_dependencies(
             .values(dependency_id=bindparam("materialized")),
             bindings,
         )
-        if touched is not None:
-            from zeekagent.modules.storage.internal.persistence.hyperagent import (
-                handoff_publication,
-            )
+    if touched is None:
+        return
+    pending_edge = (
+        select(plan_edges.c.id)
+        .where(
+            plan_edges.c.objective_id == objective,
+            plan_edges.c.input_revision == revision,
+            plan_edges.c.dependency_id.is_(None),
+            or_(plan_edges.c.upstream_index == touched, plan_edges.c.downstream_index == touched),
+        )
+        .limit(1)
+    )
+    if bindings or await connection.scalar(pending_edge):
+        from zeekagent.modules.storage.internal.persistence.hyperagent import handoff_publication
 
-            await handoff_publication.attach_publications(connection, objective, revision)
+        # Learning even one endpoint can rule out an ambiguous match for another pending delivery.
+        await handoff_publication.attach_publications(connection, objective, revision)
 
 
 async def refresh_readiness(

@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from sqlalchemy import and_, func, insert, literal, or_, select, update
+from sqlalchemy import and_, func, insert, literal, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -12,6 +12,9 @@ from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_matching import (
+    matching_publications,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import (
     consumptions,
     file_rules,
@@ -26,10 +29,8 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     dependencies,
     handoffs,
-    inputs,
     mandates,
     objectives,
-    plan_edges,
     work_items,
 )
 from zeekagent.modules.storage.internal.persistence.operation_tables import (
@@ -40,92 +41,30 @@ from zeekagent.modules.storage.internal.persistence.transactions import Transact
 from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
 
-async def attach_publications(connection: AsyncConnection, objective: str, revision: int) -> bool:
-    """Match only an unambiguous upstream task, recipient task and original user designation."""
-    upstream, downstream = (
-        work_items.alias("upstream_file_item"),
-        work_items.alias("downstream_file_item"),
-    )
-    candidates = (
-        select(
-            file_rules.c.id.label("rule"),
-            file_rules.c.version.label("rule_version"),
-            plan_edges.c.dependency_id,
-            dependencies.c.result_ref,
-            dependencies.c.upstream_id,
-            dependencies.c.downstream_id,
-            dependencies.c.required_result,
-            publications.c.id.label("publication"),
-            publications.c.version,
-            publications.c.artifact_id,
-            publications.c.digest,
-            assignments.c.mandate_revision,
-        )
-        .select_from(
-            file_rules.join(inputs, inputs.c.id == file_rules.c.input_id)
-            .join(
-                plan_edges,
-                and_(
-                    plan_edges.c.objective_id == inputs.c.objective_id,
-                    plan_edges.c.input_revision == inputs.c.input_revision,
-                ),
-            )
-            .outerjoin(dependencies, dependencies.c.id == plan_edges.c.dependency_id)
-            .outerjoin(upstream, upstream.c.id == dependencies.c.upstream_id)
-            .outerjoin(downstream, downstream.c.id == dependencies.c.downstream_id)
-            .outerjoin(
-                publications,
-                and_(
-                    publications.c.work_item_id == upstream.c.id,
-                    publications.c.input_revision == revision,
-                    publications.c.path == file_rules.c.path,
-                ),
-            )
-            .outerjoin(assignments, assignments.c.id == publications.c.assignment_id)
-        )
-        .where(
-            file_rules.c.objective_id == objective,
-            inputs.c.input_revision == revision,
-            file_rules.c.status == "active",
-            or_(
-                file_rules.c.required_result.is_(None),
-                file_rules.c.required_result == plan_edges.c.required_result,
-            ),
-            or_(
-                plan_edges.c.dependency_id.is_(None),
-                and_(
-                    upstream.c.workspace_id == file_rules.c.producer_workspace_id,
-                    downstream.c.workspace_id == file_rules.c.recipient_workspace_id,
-                ),
-            ),
-        )
-    )
-    by_rule: dict[str, list[Any]] = {}
-    for row in (await connection.execute(candidates)).mappings():
-        by_rule.setdefault(row.rule, []).append(row)
-    matching: dict[str, list[Any]] = {}
-    for rows in by_rule.values():
-        if len(rows) == 1 and rows[0].dependency_id:
-            matching.setdefault(rows[0].dependency_id, []).append(rows[0])
+async def attach_publications(
+    connection: AsyncConnection,
+    objective: str,
+    revision: int,
+    *,
+    producer_workspace: str | None = None,
+) -> bool:
+    """Issue one immutable grant for each unambiguous, authorized publication."""
     changed = False
     now = utc_now().isoformat()
-    for edge, rows in matching.items():
-        if len(rows) != 1:
-            continue
-        row = rows[0]
-        if not row.publication or not row.mandate_revision:
-            continue
+    for rule, edge, output in await matching_publications(
+        connection, objective, revision, producer_workspace
+    ):
         identifier = "hgrant_" + content_digest(
-            [edge, row.rule, row.rule_version, row.publication, row.version, revision]
+            [edge.id, rule.id, rule.version, output.id, output.version, revision]
         ).removeprefix("sha256:")
-        if row.result_ref == identifier:
+        if edge.result_ref == identifier:
             continue
         if await connection.scalar(select(handoffs.c.id).where(handoffs.c.id == identifier)):
             continue  # Replaying old events must never reactivate a revoked grant.
-        if row.result_ref:
+        if edge.result_ref:
             replaced = await connection.scalar(
                 update(handoffs)
-                .where(handoffs.c.id == row.result_ref, handoffs.c.status == "active")
+                .where(handoffs.c.id == edge.result_ref, handoffs.c.status == "active")
                 .values(status="superseded", version=handoffs.c.version + 1, updated_at=now)
                 .returning(handoffs.c.id)
             )
@@ -134,14 +73,14 @@ async def attach_publications(connection: AsyncConnection, objective: str, revis
         await connection.execute(
             insert(handoffs).values(
                 id=identifier,
-                dependency_id=edge,
-                producer_item_id=row.upstream_id,
-                recipient_item_id=row.downstream_id,
-                artifact_ref=row.artifact_id,
-                artifact_digest=row.digest,
-                purpose=row.required_result,
+                dependency_id=edge.id,
+                producer_item_id=edge.upstream_id,
+                recipient_item_id=edge.downstream_id,
+                artifact_ref=output.artifact_id,
+                artifact_digest=output.digest,
+                purpose=edge.required_result,
                 permitted_use=["read"],
-                mandate_revision=row.mandate_revision,
+                mandate_revision=output.mandate_revision,
                 status="active",
                 created_at=now,
                 updated_at=now,
@@ -150,16 +89,16 @@ async def attach_publications(connection: AsyncConnection, objective: str, revis
         await connection.execute(
             insert(granted_outputs).values(
                 handoff_id=identifier,
-                rule_id=row.rule,
-                rule_version=row.rule_version,
-                publication_id=row.publication,
-                publication_version=row.version,
+                rule_id=rule.id,
+                rule_version=rule.version,
+                publication_id=output.id,
+                publication_version=output.version,
                 input_revision=revision,
             )
         )
         await connection.execute(
             update(dependencies)
-            .where(dependencies.c.id == edge)
+            .where(dependencies.c.id == edge.id)
             .values(
                 result_ref=identifier,
                 status="available",
@@ -335,6 +274,7 @@ async def publish_outputs(tx: Transaction, run: Run) -> None:
     if not routes:
         return
     now = utc_now().isoformat()
+    changed = False
     for file in files:
         if (
             not isinstance(file, dict)
@@ -380,6 +320,7 @@ async def publish_outputs(tx: Transaction, run: Run) -> None:
         ).first()
         if not published:
             continue
+        changed = True
         if lineage:
             await connection.execute(
                 insert(publication_sources),
@@ -409,7 +350,9 @@ async def publish_outputs(tx: Transaction, run: Run) -> None:
                 )
             ],
         )
-    if await attach_publications(connection, task.objective_id, task.input_revision):
+    if changed and await attach_publications(
+        connection, task.objective_id, task.input_revision, producer_workspace=task.workspace_id
+    ):
         await refresh_readiness(connection, task.objective_id, task.input_revision)
         version = await connection.scalar(
             update(objectives)
