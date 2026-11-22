@@ -20,9 +20,10 @@ from tests.runtime.test_adaptive_verification import submission
 from tests.runtime.test_file_tools import tool_stream
 from zeekagent.config import AppSettings
 from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.service.internal.application.database_maintenance import DatabaseMaintenance
 
 
-@pytest.mark.parametrize("mode", ["unread", "eof", "read", "empty", "historical"])
+@pytest.mark.parametrize("mode", ["unread", "eof", "read", "empty", "historical", "restored"])
 async def test_coordinated_completion_requires_every_current_recipient_to_read_its_input(
     tmp_path, mode
 ):
@@ -118,7 +119,7 @@ async def test_coordinated_completion_requires_every_current_recipient_to_read_i
                 await event.wait()
         consumer = rows[outcomes[1]]["id"]
         (incoming,) = (await client.get(f"{ROOT}/tasks/{consumer}/dependencies")).json()["items"]
-        adopted = mode in {"read", "empty", "historical"}
+        adopted = mode in {"read", "empty", "historical", "restored"}
         assert incoming["state"] == ("read" if adopted else "available")
         archive = rows[outcomes[2]]["id"]
         (onward,) = (await client.get(f"{ROOT}/tasks/{archive}/dependencies")).json()["items"]
@@ -163,3 +164,16 @@ async def test_coordinated_completion_requires_every_current_recipient_to_read_i
             assert current["closure"] == "open" and not current.get("completion")
             history = (await client.get(f"{ROOT}/objectives/{goal}/inputs")).json()["items"]
             assert history[0]["completions"] == [detail["completion"]]
+    if mode == "restored":
+        maintenance = DatabaseMaintenance(AppSettings(data_dir=tmp_path))
+        backup = await asyncio.to_thread(maintenance.backup)
+        envelope = await asyncio.to_thread(maintenance.restore, backup)
+        await asyncio.to_thread(
+            maintenance.activate, envelope.report.restore_id, envelope.review_digest
+        )
+        restored = create_app(maintenance.settings, start_executor=False)
+        async with restored.router.lifespan_context(restored), open_local(restored) as client:
+            current = (await client.get(f"{ROOT}/objectives/{goal}")).json()
+            assert current["review_required"] and not current.get("completion")
+            history = (await client.get(f"{ROOT}/objectives/{goal}/inputs")).json()["items"]
+            assert history[0].get("completions") == [detail["completion"]]

@@ -328,6 +328,11 @@ async def control_task(
             raise conflict(
                 "execution_scope_changed", "The selected Run is not the bound workspace execution."
             )
+        if action == "resume" and item.review_required:
+            raise conflict(
+                "recovery_review_required",
+                "Review the restored objective before continuing this work item.",
+            )
         if item.management_state != "managed" and not (
             action == "detach" and item.management_state == "detached"
         ):

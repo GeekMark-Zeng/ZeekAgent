@@ -1,9 +1,12 @@
 """Published workspace notifications retain the identity and authority of each native resource."""
 
 import asyncio
+import json
 import sqlite3
 from contextlib import closing
 from datetime import timedelta
+
+import pytest
 
 from tests.api.test_approvals import decide, request_approval
 from tests.api.test_hyperagent_dispatch import (
@@ -24,7 +27,7 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_snapshot_continuation import answer
 from zeekagent.config import AppSettings
-from zeekagent.domain.serialization import utc_now
+from zeekagent.domain.serialization import content_digest, utc_now
 from zeekagent.modules.service.internal.application.database_maintenance import DatabaseMaintenance
 from zeekagent.modules.storage.internal.persistence.hyperagent import notice_batches
 
@@ -345,8 +348,9 @@ async def test_continuous_replies_keep_the_first_deadline_across_a_service_resta
         assert not calls
 
 
+@pytest.mark.parametrize("case", ["read", "unread", "legacy"])
 async def test_activated_backup_preserves_read_history_and_fences_old_notification_actions(
-    tmp_path,
+    tmp_path, case
 ):
     plan = [{"outcome": "Review a ledger", "workspace_reference": "project"}]
     async with planner(tmp_path, plan) as (_, client, _, _, release):
@@ -358,18 +362,45 @@ async def test_activated_backup_preserves_read_history_and_fences_old_notificati
         await wait_plan(client, goal, "proposed")
         (notice,) = (await page(client, objective_id=goal))["items"]
         assert notice["state"] == "pending"
-        assert (await read(client, notice, epoch, "receipt")).status_code == 200
+        if case == "read":
+            assert (await read(client, notice, epoch, "receipt")).status_code == 200
     maintenance = DatabaseMaintenance(AppSettings(data_dir=tmp_path))
     backup = await asyncio.to_thread(maintenance.backup)
     restored = await asyncio.to_thread(maintenance.restore, backup)
     await asyncio.to_thread(
         maintenance.activate, restored.report.restore_id, restored.review_digest
     )
+    if case == "legacy":
+        # Earlier versions kept restored notifications published and only recorded held goal IDs.
+        with closing(sqlite3.connect(tmp_path / "zeek.db")) as db, db:
+            row = db.execute(
+                "SELECT value_json FROM zeek_service_meta WHERE key='database_restore'"
+            ).fetchone()
+            envelope = json.loads(row[0])
+            envelope["report"].pop("coordination_review_digest")
+            envelope["review_digest"] = content_digest(envelope["report"])
+            db.execute(
+                "UPDATE zeek_service_meta SET value_json=? WHERE key='database_restore'",
+                (json.dumps(envelope),),
+            )
+            db.execute("DELETE FROM zeek_hyper_transitions WHERE action='compare_restore'")
+            db.execute(
+                "UPDATE zeek_hyper_notifications SET status='published' "
+                "WHERE status='restore_history'"
+            )
     async with planner(tmp_path, plan) as (_, client, *_):
+        if case == "legacy":
+            review_path = f"{ROOT}/objectives/{goal}/restore-review"
+            review = (await client.get(review_path)).json()
+            assert review["comparison"] == "legacy_report" and review["review_digest"] is None
+            assert (
+                await client.get(review_path, params={"cursor": "previous.page"})
+            ).status_code == 400
         result = await page(client, objective_id=goal)
         (held,) = result["items"]
         assert held["id"] == notice["id"] and result["unread_count"] == 0
         assert held["state"] == "review_required" and held["source"] is None
+        assert (await page(client, objective_id=goal, unread_only=True))["items"] == []
         stale = await read(client, notice, epoch, "receipt")
         assert (
             stale.status_code == 409

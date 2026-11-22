@@ -21,6 +21,7 @@ from zeekagent.domain.hyper_objectives import (
 )
 from zeekagent.domain.hyper_purpose import HyperPurposeDecision, HyperWorkspaceProfileReview
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
+from zeekagent.domain.hyper_restore import HyperRestoreReview
 from zeekagent.domain.hyper_targets import (
     HyperAdoptionPage,
     HyperTargetAnswer,
@@ -143,6 +144,9 @@ class TargetJournalPort(Protocol):
 
 
 class ObjectiveJournalPort(Protocol):
+    async def restore_review(
+        self, identity: str, limit: int, cursor: str | None
+    ) -> HyperRestoreReview: ...
     async def context(
         self, identity: str, decision: str | None, limit: int, cursor: str | None
     ) -> HyperObjectiveContext: ...

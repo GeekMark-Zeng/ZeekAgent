@@ -29,6 +29,7 @@ def bundle(value, source: Path):
     for key, item in value.items():
         if key in {"$ref", "x-json-event-schema"} and isinstance(item, str) and "#" in item:
             name, fragment = item.split("#", 1)
+            assert not fragment or fragment.startswith("/"), f"Expected a JSON Pointer in {item}"
             if not name:
                 result[key] = item
                 continue

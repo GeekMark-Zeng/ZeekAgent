@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 从协调台核对旧备份中的工单
+
+目标状态提供按需展开的还原报告，列出备份时和还原前的控制、工单与文件回执。隔离环境中的工单在备份后写入 `receipt.txt` 并被停止。还原后，中文 Electron 客户端在 1200 像素侧栏和 640 像素抽屉中都展示了停止决定，并能查出文件后来被修改。原路径换成另一个同名目录后，即使文件内容与旧回执相同，两种布局均显示「无法核对当前文件」。核对期间没有派发工作。可继续的情形另用原生服务验证，用户在原目标提交一条新指令，重复提交只产生一次执行。[当前操作和适用范围](../../../implementation/core-service/hyperagent.md#核对从旧备份还原的目标)
+
 ## 2026-11-22 在决策依据中查看记忆匹配方式
 
 目标的「决策依据」显示每条协调记忆的修订号和实际匹配方式。用户可以在展开正文前辨认语义命中和关键词命中。旧回执继续显示已有的来源信息。生产 Electron 构建连接隔离的真实服务，在 1200 像素窗口的侧栏和 640 像素窗口的抽屉中打开了同一条已确认经验。两处都显示「语义匹配」和原文，来源列表均无横向溢出。[协调记忆使用说明](../../../implementation/core-service/hyperagent.md#用户的长期协调偏好)

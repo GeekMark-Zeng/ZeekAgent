@@ -242,6 +242,10 @@ HyperInputSummary:
   title: HyperInputSummary
 HyperObjectiveDetail:
   properties:
+    restore_id:
+      anyOf:
+      - {type: string}
+      - {type: 'null'}
     id:
       type: string
       title: Id

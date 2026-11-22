@@ -30,6 +30,11 @@ from zeekagent.domain.hyper_objectives import (
 )
 from zeekagent.domain.hyper_profile_commands import alias_command
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
+from zeekagent.domain.hyper_restore import (
+    HyperRestoreDecision,
+    HyperRestoreReview,
+    HyperResumeRequest,
+)
 from zeekagent.domain.hyper_source_text import addressed_ranges, native_execution_reference
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import (
@@ -93,6 +98,20 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     planning_receipt,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_commands import apply_alias
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
+    ReviewedRoot,
+    VerifyRoot,
+    admission_roots,
+    record_admission,
+    verify_review_roots,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
+    conflict as restore_conflict,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_reviews import (
+    read_review,
+    restore_for,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs import admit_review
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
     review_materials,
@@ -143,6 +162,7 @@ async def objective_detail(connection: AsyncConnection, identity: str) -> HyperO
         *OBJECTIVE_FIELDS,
         unassigned_required(identity).label("unassigned_required"),
         count.label("work_item_count"),
+        restore_for(identity).scalar_subquery().label("restore_id"),
         *PLANNING_FIELDS,
     ).select_from(latest_decision())
     row = (
@@ -163,6 +183,7 @@ async def objective_detail(connection: AsyncConnection, identity: str) -> HyperO
             "completion": notice,
             "closure": "open" if row["closure"] == "completed" and not notice else row["closure"],
             "planning": planning_receipt(row),
+            "restore_id": row["restore_id"],
         }
     )
 
@@ -179,16 +200,25 @@ def receipt(objective_id: str, input_id: str, revision: int, version: int) -> Mu
 
 
 class ObjectiveJournal:
+    async def restore_review(
+        self, identity: str, limit: int, cursor: str | None
+    ) -> HyperRestoreReview:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            return await read_review(conn, identity, limit, cursor)
+
     def __init__(
         self,
         database: Database,
         target_policy: TargetSelection,
         planning: PlanningJournal | None = None,
         preferences: CoordinationMemoryJournal | None = None,
+        verify_root: VerifyRoot | None = None,
     ):
         self.database = database
         self.planning = planning
         self.preferences = preferences
+        self.verify_root = verify_root
         self.target_policy = target_policy
 
     async def epoch(self) -> str:
@@ -342,13 +372,21 @@ class ObjectiveJournal:
         )
 
     async def submit(
-        self, identity: str | None, body: HyperInputSubmit, key: str
+        self,
+        identity: str | None,
+        body: HyperInputSubmit,
+        key: str,
+        *,
+        reviewed: tuple[HyperRestoreDecision, int] | None = None,
     ) -> MutationResult:
         digest = content_digest(body.text)
         settings = (
             body.execution_settings.model_dump(mode="json") if body.execution_settings else None
         )
         path = ROOT if identity is None else f"{ROOT}/{identity}/inputs"
+        roots: tuple[ReviewedRoot, ...] = ()
+        if reviewed:
+            path = f"{ROOT}/{identity}/resume"
         title = " ".join(body.text.lstrip()[:120].split())
         chosen = body.continue_from
         execution_refs = list(
@@ -386,11 +424,21 @@ class ObjectiveJournal:
         if span:
             execution_refs = []
             kind = None
+        if reviewed and (span or kind or profile_command or execution_refs):
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "Describe remaining work in a fresh coordination instruction.",
+                422,
+            )
         snapshot: HyperProgressSnapshot | None = None
         references: list[HyperReportReference] = []
 
         async def prepare() -> None:
-            nonlocal lookup, snapshot
+            nonlocal lookup, snapshot, roots
+            if reviewed and identity:
+                roots = await verify_review_roots(
+                    self.database, identity, *reviewed, self.verify_root
+                )
             if kind and identity:
                 async with self.database.engine.connect() as connection:
                     await connection.exec_driver_sql("BEGIN")
@@ -453,6 +501,12 @@ class ObjectiveJournal:
                 previous = previous.where(inputs.c.objective_id == identity)
             existing = (await connection.execute(previous)).mappings().one_or_none()
             if existing:
+                if reviewed:
+                    raise ServiceError(
+                        ErrorCode.IDEMPOTENCY_CONFLICT,
+                        "The input key belongs to another decision.",
+                        409,
+                    )
                 recorded = (
                     await original_selection(connection, existing.id)
                     if existing.delivery_state == ADDRESSED
@@ -504,6 +558,24 @@ class ObjectiveJournal:
                 return receipt(identity, source, revision, version)
             now = utc_now().isoformat()
             target = identity
+            if reviewed and identity:
+                if roots != await admission_roots(connection, identity, *reviewed):
+                    raise restore_conflict("workspace_changed")
+                if self.planning is None or lookup is None:
+                    raise restore_conflict("coordinator_unavailable")
+                config, config_version = await selection(connection)
+                frozen_model(config, config_version, lookup)
+                await connection.execute(
+                    update(objectives)
+                    .where(objectives.c.id == identity)
+                    .values(
+                        review_required=False,
+                        intent="active",
+                        context_epoch=objectives.c.context_epoch + 1,
+                        control_epoch=objectives.c.control_epoch + 1,
+                        requirements_revision=objectives.c.requirements_revision + 1,
+                    )
+                )
             resolved: dict[str, ExecutionOwner] = {}
             if target is None and execution_refs:
                 target, resolved = await global_execution_goal(connection, execution_refs)
@@ -608,7 +680,13 @@ class ObjectiveJournal:
                     select(latest_input(objective_id, include_inquiries=True))
                 )
                 revision = max(latest or 0, plan_revision) + 1
-                if self.planning and lookup and settings is None and not body.file_handoffs:
+                if (
+                    self.planning
+                    and lookup
+                    and settings is None
+                    and not body.file_handoffs
+                    and not reviewed
+                ):
                     routed = await addressed_recipients(
                         connection, row, body.text, resolved, chosen
                     )
@@ -652,6 +730,17 @@ class ObjectiveJournal:
                 if self.planning and not row["review_required"] and not routed:
                     await self.planning.cancel_pending(tx, objective_id, supersede=True)
             input_id = new_id("hinput")
+            if reviewed:
+                await record_admission(
+                    connection,
+                    objective_id,
+                    reviewed[0],
+                    input_id,
+                    revision,
+                    reviewed[1],
+                    body.database_epoch,
+                    now,
+                )
             await connection.execute(
                 insert(inputs).values(
                     id=input_id,
@@ -754,6 +843,13 @@ class ObjectiveJournal:
                     payload={"objective_id": objective_id, "version": version},
                 )
             )
+            if reviewed:
+                detail = await objective_detail(connection, objective_id)
+                return MutationResult(
+                    status_code=202,
+                    body=detail.model_dump(mode="json"),
+                    headers={"ETag": f'"{detail.version}"'},
+                )
             return receipt(objective_id, input_id, revision, version)
 
         result = await self.database.mutate(
@@ -764,6 +860,15 @@ class ObjectiveJournal:
                 "database_epoch": body.database_epoch,
                 "content_digest": digest,
                 "execution_settings": settings,
+                **(
+                    {
+                        "restore_review": reviewed[0].model_dump(
+                            mode="json", exclude={"remaining_instruction"}
+                        )
+                    }
+                    if reviewed
+                    else {}
+                ),
                 **(
                     {"continue_from": chosen.model_dump(mode="json", exclude={"workspace_name"})}
                     if chosen
@@ -777,6 +882,7 @@ class ObjectiveJournal:
             },
             accept,
             expected_database_epoch=body.database_epoch,
+            semantic_headers={"If-Match": f'"{reviewed[1]}"'} if reviewed else None,
             prepare=prepare if self.planning or kind else None,
         )
         if span and self.preferences:
@@ -873,6 +979,11 @@ class ObjectiveJournal:
         key: str,
         version: int,
     ) -> MutationResult:
+        if action == "resume" and isinstance(body, HyperResumeRequest) and body.restore_review:
+            fresh = HyperInputSubmit(
+                database_epoch=body.database_epoch, text=body.restore_review.remaining_instruction
+            )
+            return await self.submit(identity, fresh, key, reviewed=(body.restore_review, version))
         lookup: ModelLookup | None = None
 
         async def prepare_resume() -> None:

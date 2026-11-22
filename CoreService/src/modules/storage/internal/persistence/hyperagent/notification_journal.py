@@ -3,6 +3,7 @@
 from collections import defaultdict
 
 from sqlalchemy import case, func, select, tuple_, update
+from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_notifications import (
@@ -21,6 +22,8 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     notifications,
     objectives,
 )
+from zeekagent.modules.storage.internal.persistence.restore_guard import GUARD_KEY
+from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import (
     Database,
     MutationResult,
@@ -42,12 +45,23 @@ class NotificationJournal:
         self, objective: str | None, unread: bool, limit: int, cursor: str | None
     ) -> HyperNotificationPage:
         n, g = notifications.c, objectives.c
-        filters = [n.status == "published"]
+        filters: list[ColumnElement[bool]] = []
         if objective is not None:
             filters.append(n.objective_id == objective)
-        unread_filter = n.read_revision < n.semantic_revision
+        unread_filter = (n.status == "published") & (n.read_revision < n.semantic_revision)
         async with self.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
+            restored = await conn.scalar(
+                select(service_meta.c.key).where(service_meta.c.key == GUARD_KEY)
+            )
+            if restored:
+                # Older restores marked the parent goal and kept its notices published.
+                unread_filter &= (
+                    ~select(g.id)
+                    .where(g.id == n.objective_id, g.review_required.is_(True))
+                    .correlate(notifications)
+                    .exists()
+                )
             unread_count = await conn.scalar(
                 select(func.count()).select_from(notifications).where(*filters, unread_filter)
             )
@@ -62,6 +76,11 @@ class NotificationJournal:
             )
             if unread:
                 filters.append(unread_filter)
+            elif restored:
+                filters.append(n.status.in_(("published", "restore_history")))
+            else:
+                # Preserve the published-only seek indexes on ordinary notification pages.
+                filters.append(n.status == "published")
             if cursor:
                 date, identity = scope.after(cursor).split("|", 1)
                 filters.append(tuple_(n.created_at, n.id) < (date, identity))
@@ -88,7 +107,9 @@ class NotificationJournal:
                             n.read_revision,
                             n.created_at,
                             g.title,
-                            g.review_required,
+                            (g.review_required | (n.status == "restore_history")).label(
+                                "review_required"
+                            ),
                             case(
                                 (n.purpose == "final", final_sources),
                                 else_=n.source_refs["count"].as_integer(),
@@ -157,10 +178,17 @@ class NotificationJournal:
             await conn.exec_driver_sql("BEGIN")
             parent = (
                 await conn.execute(
-                    select(n.objective_id, g.review_required)
+                    select(
+                        n.objective_id,
+                        (g.review_required | (n.status == "restore_history")).label(
+                            "review_required"
+                        ),
+                    )
                     .join(objectives, g.id == n.objective_id)
                     .where(
-                        n.id == identity, n.purpose.in_(("stage", "final")), n.status == "published"
+                        n.id == identity,
+                        n.purpose.in_(("stage", "final")),
+                        n.status.in_(("published", "restore_history")),
                     )
                 )
             ).one_or_none()
@@ -204,7 +232,7 @@ class NotificationJournal:
             row = (
                 await tx.connection.execute(
                     select(n.objective_id, n.semantic_revision, n.read_revision).where(
-                        n.id == identity, n.status == "published"
+                        n.id == identity, n.status.in_(("published", "restore_history"))
                     )
                 )
             ).one_or_none()

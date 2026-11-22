@@ -54,7 +54,10 @@ from zeekagent.modules.execution.api.resources import ResourceService
 from zeekagent.modules.execution.api.runtime import RunConfigurationResolver, apply_startup_limits
 from zeekagent.modules.execution.api.skills import SkillService
 from zeekagent.modules.execution.api.workflow_conversion import WorkflowConversionService
-from zeekagent.modules.execution.api.workspace_files import WorkspaceFileService
+from zeekagent.modules.execution.api.workspace_files import (
+    WorkspaceFileService,
+    verify_workspace_identity,
+)
 from zeekagent.modules.hyperagent.api.directory import HyperAgent
 from zeekagent.modules.hyperagent.api.targets import WorkspaceTargetSelection
 from zeekagent.modules.memory.api.memories import MemoryService
@@ -231,6 +234,7 @@ def create_app(
                     targets.policy,
                     planning if start_executor else None,
                     app.state.memories.coordination,
+                    verify_workspace_identity,
                 ),
                 planning,
                 targets,

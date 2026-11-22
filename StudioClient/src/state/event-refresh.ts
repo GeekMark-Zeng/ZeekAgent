@@ -7,6 +7,7 @@ const operations: Record<string, OperationId[]> = {
   "hyper.notification.published": ["listHyperNotifications"],
   "hyper.notification.changed": ["listHyperNotifications", "getHyperReportReview"],
   "hyper.objective.changed": [
+    "getHyperRestoreReview",
     "listHyperMemories", "getHyperMemory",
     "getHyperObjectiveContext", "listHyperContextSources",
     "listHyperObjectives",

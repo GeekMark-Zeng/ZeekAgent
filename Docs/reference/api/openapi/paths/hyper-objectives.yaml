@@ -568,7 +568,7 @@
       content:
         application/json:
           schema:
-            $ref: ../openapi.yaml#/components/schemas/HyperEpochRequest
+            $ref: ../openapi.yaml#/components/schemas/HyperResumeRequest
     responses:
       '202':
         description: Successful Response

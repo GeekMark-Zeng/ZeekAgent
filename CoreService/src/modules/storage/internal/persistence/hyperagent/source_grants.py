@@ -6,6 +6,9 @@ from sqlalchemy.sql import ColumnElement, FromClause
 
 from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
 from zeekagent.modules.contracts.api.coordinator_models import CoordinationIndexRoute
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
+    restore_input_floor,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     mandates,
@@ -36,6 +39,8 @@ _contributing_routes = (
             and_(
                 inputs.c.objective_id == _origin.c.objective_id,
                 inputs.c.input_revision <= _origin.c.input_revision,
+                inputs.c.request_epoch == _origin.c.request_epoch,
+                inputs.c.input_revision >= restore_input_floor(_origin.c.objective_id),
                 inputs.c.issuer_kind == "user",
                 inputs.c.delivery_state.not_in(("addressed", *NON_PLANNING_STATES)),
             ),
@@ -131,6 +136,7 @@ async def permits_report_index(
         .where(
             u.objective_id == goal,
             u.input_revision <= revision,
+            u.input_revision >= restore_input_floor(goal),
             u.issuer_kind == "user",
             u.delivery_state.not_in(("addressed", *NON_PLANNING_STATES)),
         )

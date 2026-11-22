@@ -15,6 +15,7 @@ import { ResizableInspector } from "../shared/ResizableInspector";
 import { HyperAgentDirectory } from "./HyperAgentDirectory";
 import { DispatchSettings } from "./DispatchSettings";
 import { CoordinationBasis } from "./CoordinationContext";
+import { RestoreReview } from "./RestoreReview";
 import { DeliveryChecklist } from "./DeliveryChecklist";
 import { ObjectiveConversation, QueryError } from "./ObjectiveConversation";
 import {
@@ -169,7 +170,7 @@ function ObjectiveStatus({
                     Resume coordination
                   </Button>
                 ) : (
-                  intent === "active" && (
+                  intent === "active" && !detail.review_required && (
                     <Button
                       icon="pause"
                       iconOnly={false}
@@ -208,6 +209,8 @@ function ObjectiveStatus({
                 <dd>{number(detail.unassigned_required)}</dd>
               </div>
             </dl>
+            {!!detail.restore_id && <RestoreReview key={text(detail.id) + text(detail.restore_id)}
+              goal={detail} epoch={epoch} />}
             <DeliveryChecklist
               key={text(detail.id)}
               goal={text(detail.id)}

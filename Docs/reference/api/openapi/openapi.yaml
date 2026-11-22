@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.136
+  version: 1.0.0-rc.137
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -82,6 +82,10 @@ paths:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives
   /api/v1/hyperagent/objectives/{objective_id}:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}
+  /api/v1/hyperagent/objectives/{objective_id}/restore-review:
+    $ref: ./paths/hyper-restore.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1restore-review
+  /api/v1/hyperagent/objectives/{objective_id}/restore-review/tasks/{task_id}/files:
+    $ref: ./paths/hyper-restore.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1restore-review~1tasks~1{task_id}~1files
   /api/v1/hyperagent/objectives/{objective_id}/context:
     $ref: ./paths/hyper-context.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1context
   /api/v1/hyperagent/objectives/{objective_id}/context/{receipt_id}/sources:
@@ -422,6 +426,14 @@ components:
     CoordinationMemoryReceipt: {$ref: './schemas/coordination-memories.yaml#/CoordinationMemoryReceipt'}
     CoordinationMemoryRevision: {$ref: './schemas/coordination-memories.yaml#/CoordinationMemoryRevision'}
     HyperContextSource: {$ref: './schemas/hyper-context.yaml#/HyperContextSource'}
+    HyperRestoreFile: {$ref: './schemas/hyper-restore.yaml#/HyperRestoreFile'}
+    HyperRestoreFileVersion: {$ref: './schemas/hyper-restore.yaml#/HyperRestoreFileVersion'}
+    HyperRestoreFilePage: {$ref: './schemas/hyper-restore.yaml#/HyperRestoreFilePage'}
+    HyperRestoreReview: {$ref: './schemas/hyper-restore.yaml#/HyperRestoreReview'}
+    HyperRestoreTaskReview: {$ref: './schemas/hyper-restore.yaml#/HyperRestoreTaskReview'}
+    HyperRestoreTaskFacts: {$ref: './schemas/hyper-restore.yaml#/HyperRestoreTaskFacts'}
+    HyperResumeRequest: {$ref: './schemas/hyper-restore.yaml#/HyperResumeRequest'}
+    HyperRestoreDecision: {$ref: './schemas/hyper-restore.yaml#/HyperRestoreDecision'}
     HyperMemoryRetrieval: {$ref: './schemas/hyper-context.yaml#/HyperMemoryRetrieval'}
     HyperContextDecision: {$ref: './schemas/hyper-context.yaml#/HyperContextDecision'}
     HyperObjectiveContext: {$ref: './schemas/hyper-context.yaml#/HyperObjectiveContext'}
@@ -465,20 +477,13 @@ components:
       $ref: ./schemas/hyper-objectives.yaml#/HyperBrowserObservation
     HyperJointAttempt:
       $ref: ./schemas/hyper-objectives.yaml#/HyperJointAttempt
-    HyperJointAttemptPage:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperJointAttemptPage
-    HyperFinalReport:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperFinalReport
-    HyperFinalNotice:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperFinalNotice
-    HyperSourceVersion:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperSourceVersion
-    HyperRequirement:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperRequirement
-    HyperRequirementPage:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperRequirementPage
-    HyperRequirementEvidence:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperRequirementEvidence
+    HyperJointAttemptPage: {$ref: './schemas/hyper-objectives.yaml#/HyperJointAttemptPage'}
+    HyperFinalReport: {$ref: './schemas/hyper-objectives.yaml#/HyperFinalReport'}
+    HyperFinalNotice: {$ref: './schemas/hyper-objectives.yaml#/HyperFinalNotice'}
+    HyperSourceVersion: {$ref: './schemas/hyper-objectives.yaml#/HyperSourceVersion'}
+    HyperRequirement: {$ref: './schemas/hyper-objectives.yaml#/HyperRequirement'}
+    HyperRequirementPage: {$ref: './schemas/hyper-objectives.yaml#/HyperRequirementPage'}
+    HyperRequirementEvidence: {$ref: './schemas/hyper-objectives.yaml#/HyperRequirementEvidence'}
     HyperPlan:
       $ref: ./schemas/hyper-objectives.yaml#/HyperPlan
     HyperProposal:
@@ -488,16 +493,11 @@ components:
     ApprovalContinuationJobResult:
       $ref: ./schemas/jobs.yaml#/ApprovalContinuationJobResult
     HyperCoordinationJobResult: {$ref: './schemas/hyper-objectives.yaml#/HyperCoordinationJobResult'}
-    HyperState:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperState
-    HyperObjectiveEventPayload:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperObjectiveEventPayload
-    HyperObjectiveEvent:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperObjectiveEvent
-    HyperInputEventPayload:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperInputEventPayload
-    HyperInputEvent:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperInputEvent
+    HyperState: {$ref: './schemas/hyper-objectives.yaml#/HyperState'}
+    HyperObjectiveEventPayload: {$ref: './schemas/hyper-objectives.yaml#/HyperObjectiveEventPayload'}
+    HyperObjectiveEvent: {$ref: './schemas/hyper-objectives.yaml#/HyperObjectiveEvent'}
+    HyperInputEventPayload: {$ref: './schemas/hyper-objectives.yaml#/HyperInputEventPayload'}
+    HyperInputEvent: {$ref: './schemas/hyper-objectives.yaml#/HyperInputEvent'}
     HyperTargetAnswer:
       $ref: ./schemas/hyper-targets.yaml#/HyperTargetAnswer
     HyperAdoptionCandidate:

@@ -46,7 +46,11 @@ from zeekagent.modules.storage.api.restore_guard import (
     read_envelope,
     require_runtime_ready,
 )
-from zeekagent.modules.storage.api.restore_state import fence_restored_state
+from zeekagent.modules.storage.api.restore_state import (
+    RestoreComparison,
+    compare_restore,
+    fence_restored_state,
+)
 
 SourceStamp = list[tuple[int, int, int, int] | None]
 
@@ -163,7 +167,12 @@ class DatabaseMaintenance:
             write_json(rescue / f"{operation}.json", result)
             return result
 
-    async def _prepare(self, stage: Path, fields: dict[str, object]) -> RestoreEnvelope:
+    async def _prepare(
+        self,
+        stage: Path,
+        fields: dict[str, object],
+        comparisons: RestoreComparison,
+    ) -> RestoreEnvelope:
         staged = Connections(AppSettings(data_dir=stage), maintenance=True)
         await staged.open()
         try:
@@ -172,7 +181,7 @@ class DatabaseMaintenance:
                 fields["restored_revision"] = await connection.scalar(
                     text("SELECT version_num FROM zeek_schema_version")
                 )
-            return await fence_restored_state(staged.business, fields)
+            return await fence_restored_state(staged.business, fields, comparisons)
         finally:
             await staged.close()
 
@@ -205,18 +214,23 @@ class DatabaseMaintenance:
                     raise ValueError("The backup changed after validation.")
                 if manifest.application_revision in UPGRADE_SOURCES:
                     upgrade_staged(stage / "zeek.db")
+                created = utc_now()
+                comparisons = compare_restore(
+                    stage / "zeek.db", self.directory / "zeek.db", identifier, created
+                )
                 envelope = asyncio.run(
                     self._prepare(
                         stage,
                         {
                             "restore_id": identifier,
-                            "created_at": utc_now(),
+                            "created_at": created,
                             "data_directory": str(self.directory),
                             "backup_directory": str(source),
                             "backup_sha256": manifest.database_sha256,
                             "source_revision": manifest.application_revision,
                             "rescue_directory": str(rescue),
                         },
+                        comparisons,
                     )
                 )
                 seal_database(stage / "zeek.db")

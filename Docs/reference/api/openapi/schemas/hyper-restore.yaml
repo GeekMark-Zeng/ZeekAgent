@@ -1,0 +1,376 @@
+HyperRestoreReview:
+  additionalProperties: false
+  properties:
+    objective_id:
+      title: Objective Id
+      type: string
+    database_epoch:
+      title: Database Epoch
+      type: string
+    restore_id:
+      title: Restore Id
+      type: string
+    restored_at:
+      format: date-time
+      title: Restored At
+      type: string
+    review_digest:
+      anyOf:
+      - pattern: ^sha256:[a-f0-9]{64}$
+        type: string
+      - type: 'null'
+      title: Review Digest
+    comparison:
+      enum:
+      - matched
+      - original_unavailable
+      - different_lineage
+      - objective_unavailable
+      - legacy_report
+      title: Comparison
+      type: string
+    eligibility:
+      enum:
+      - new_instruction_allowed
+      - stopped
+      - history_unavailable
+      - execution_recorded
+      - unknown_effects
+      - workspace_changed
+      - scope_changed
+      - requires_reconciliation
+      - readmitted
+      title: Eligibility
+      type: string
+    backup_intent:
+      anyOf:
+      - enum:
+        - active
+        - paused
+        - stopped
+        type: string
+      - type: 'null'
+      title: Backup Intent
+    last_known_intent:
+      anyOf:
+      - enum:
+        - active
+        - paused
+        - stopped
+        type: string
+      - type: 'null'
+      title: Last Known Intent
+    backup_input_revision:
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      title: Backup Input Revision
+    last_known_input_revision:
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      title: Last Known Input Revision
+    task_count:
+      minimum: 0
+      title: Task Count
+      type: integer
+    items:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperRestoreTaskReview
+      title: Items
+      type: array
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Next Cursor
+  required:
+  - objective_id
+  - database_epoch
+  - restore_id
+  - restored_at
+  - review_digest
+  - comparison
+  - eligibility
+  - backup_intent
+  - last_known_intent
+  - backup_input_revision
+  - last_known_input_revision
+  - task_count
+  title: HyperRestoreReview
+  type: object
+HyperRestoreTaskReview:
+  additionalProperties: false
+  properties:
+    task_id:
+      title: Task Id
+      type: string
+    backup:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperRestoreTaskFacts
+      - type: 'null'
+    last_known:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperRestoreTaskFacts
+      - type: 'null'
+    reason:
+      enum:
+      - new_instruction_allowed
+      - stopped
+      - history_unavailable
+      - execution_recorded
+      - unknown_effects
+      - workspace_changed
+      - scope_changed
+      - requires_reconciliation
+      - readmitted
+      title: Reason
+      type: string
+    file_count:
+      default: 0
+      minimum: 0
+      title: File Count
+      type: integer
+  required:
+  - task_id
+  - backup
+  - last_known
+  - reason
+  title: HyperRestoreTaskReview
+  type: object
+HyperRestoreTaskFacts:
+  additionalProperties: false
+  properties:
+    workspace_id:
+      title: Workspace Id
+      type: string
+    workspace_name:
+      title: Workspace Name
+      type: string
+    workspace_root:
+      title: Workspace Root
+      type: string
+    workspace_binding:
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Workspace Binding
+      type: string
+    workspace_available:
+      title: Workspace Available
+      type: boolean
+    outcome:
+      title: Outcome
+      type: string
+    intent:
+      enum:
+      - active
+      - paused
+      - stopped
+      title: Intent
+      type: string
+    management_state:
+      title: Management State
+      type: string
+    dispatch_state:
+      title: Dispatch State
+      type: string
+    closure:
+      title: Closure
+      type: string
+    input_revision:
+      minimum: 1
+      title: Input Revision
+      type: integer
+    scope_digest:
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Scope Digest
+      type: string
+    session_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Session Id
+    run_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Run Id
+    run_status:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Run Status
+    generation:
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      default: null
+      title: Generation
+    run_count:
+      minimum: 0
+      title: Run Count
+      type: integer
+    succeeded_operations:
+      minimum: 0
+      title: Succeeded Operations
+      type: integer
+    unsettled_operations:
+      minimum: 0
+      title: Unsettled Operations
+      type: integer
+    unsettled_operation_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Unsettled Operation Id
+    published_files:
+      minimum: 0
+      title: Published Files
+      type: integer
+    execution_recorded:
+      title: Execution Recorded
+      type: boolean
+  required:
+  - workspace_id
+  - workspace_name
+  - workspace_root
+  - workspace_binding
+  - workspace_available
+  - outcome
+  - intent
+  - management_state
+  - dispatch_state
+  - closure
+  - input_revision
+  - scope_digest
+  - run_count
+  - succeeded_operations
+  - unsettled_operations
+  - published_files
+  - execution_recorded
+  title: HyperRestoreTaskFacts
+  type: object
+HyperResumeRequest:
+  additionalProperties: false
+  properties:
+    database_epoch:
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+      type: string
+    restore_review:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperRestoreDecision
+      - type: 'null'
+      default: null
+  required:
+  - database_epoch
+  title: HyperResumeRequest
+  type: object
+HyperRestoreDecision:
+  additionalProperties: false
+  properties:
+    restore_id:
+      minLength: 1
+      title: Restore Id
+      type: string
+    review_digest:
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Review Digest
+      type: string
+    remaining_instruction:
+      minLength: 1
+      title: Remaining Instruction
+      type: string
+  required:
+  - restore_id
+  - review_digest
+  - remaining_instruction
+  title: HyperRestoreDecision
+  type: object
+HyperRestoreFile:
+  additionalProperties: false
+  properties:
+    id:
+      title: Id
+      type: string
+    path:
+      title: Path
+      type: string
+    backup:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperRestoreFileVersion
+      - type: 'null'
+    last_known:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperRestoreFileVersion
+      - type: 'null'
+    current_state:
+      anyOf:
+      - enum:
+        - matches
+        - changed
+        - missing
+        - unavailable
+        type: string
+      - type: 'null'
+      default: null
+      title: Current State
+  required:
+  - id
+  - path
+  - backup
+  - last_known
+  title: HyperRestoreFile
+  type: object
+HyperRestoreFileVersion:
+  additionalProperties: false
+  properties:
+    receipt_id:
+      title: Receipt Id
+      type: string
+    run_id:
+      title: Run Id
+      type: string
+    generation:
+      minimum: 1
+      title: Generation
+      type: integer
+    digest:
+      anyOf:
+      - pattern: ^sha256:[a-f0-9]{64}$
+        type: string
+      - type: 'null'
+      title: Digest
+  required:
+  - receipt_id
+  - run_id
+  - generation
+  - digest
+  title: HyperRestoreFileVersion
+  type: object
+HyperRestoreFilePage:
+  additionalProperties: false
+  properties:
+    items:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperRestoreFile
+      title: Items
+      type: array
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Next Cursor
+  required:
+  - items
+  title: HyperRestoreFilePage
+  type: object

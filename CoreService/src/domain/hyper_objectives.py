@@ -133,6 +133,7 @@ class HyperFinalNotice(StrictModel):
 
 
 class HyperObjectiveDetail(HyperObjectiveSummary):
+    restore_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     completion: HyperFinalNotice | None = Field(
         default=None, exclude_if=lambda value: value is None
     )

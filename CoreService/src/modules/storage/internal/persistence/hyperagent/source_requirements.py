@@ -16,6 +16,9 @@ from zeekagent.domain.hyper_requirements import (
 )
 from zeekagent.domain.hyper_source_text import source_passages
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
+    restore_input_floor,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import original_texts
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
@@ -114,6 +117,7 @@ def unassigned_required(objective: str) -> ColumnElement[int]:
         .select_from(source_spans)
         .where(
             spans.objective_id == objective,
+            spans.source_revision >= restore_input_floor(objective),
             or_(spans.plan_revision.is_distinct_from(objectives.c.input_revision), ~owner),
         )
         .correlate(objectives)
@@ -167,7 +171,9 @@ async def requirement_page(
         connection, "source_requirements", f"{objective}:{revision}:{manifest_version}"
     )
     spans = source_spans.c
-    statement = select(source_spans).where(spans.objective_id == objective)
+    statement = select(source_spans).where(
+        spans.objective_id == objective, spans.source_revision >= restore_input_floor(objective)
+    )
     if cursor:
         after_revision, after_offset = map(int, scope.after(cursor).split(":"))
         statement = statement.where(

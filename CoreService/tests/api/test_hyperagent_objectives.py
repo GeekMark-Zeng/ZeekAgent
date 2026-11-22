@@ -254,6 +254,12 @@ async def test_restored_objective_requires_review_after_activation_and_refuses_p
         assert new_epoch != epoch
         detail = (await client.get(path)).json()
         assert detail["review_required"] and detail["control_epoch"] > 1
+        assert detail["intent"] == "stopped"
+        review = (await client.get(path + "/restore-review")).json()
+        assert review["restore_id"] == envelope.report.restore_id
+        assert review["database_epoch"] == new_epoch and review["comparison"] == "matched"
+        assert (review["backup_intent"], review["last_known_intent"]) == ("active", "stopped")
+        assert review["eligibility"] == "stopped" and review["items"] == []
         assert (await client.get(path + "/inputs")).json()["items"][0]["delivery_state"] == "held"
         stale = await client.post(ROOT + "/objectives", json=original, headers=key("same"))
         assert (

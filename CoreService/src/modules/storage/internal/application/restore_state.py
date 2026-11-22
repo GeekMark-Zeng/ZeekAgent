@@ -24,6 +24,12 @@ from zeekagent.modules.storage.internal.persistence.configuration_tables import 
 )
 from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
 from zeekagent.modules.storage.internal.persistence.hyperagent.recovery import fence_objectives
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_comparison import (
+    RestoreComparison,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_reviews import (
+    record_comparisons,
+)
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.restore_guard import GUARD_KEY, PENDING_RUNS_KEY
@@ -32,7 +38,9 @@ from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
 async def fence_restored_state(
-    database: Database, report_fields: dict[str, Any]
+    database: Database,
+    report_fields: dict[str, Any],
+    comparisons: RestoreComparison,
 ) -> RestoreEnvelope:
     now = utc_now()
     stamp = int(now.timestamp() * 1_000_000)
@@ -221,12 +229,17 @@ async def fence_restored_state(
         ):
             await connection.execute(delete(table))
         epoch = new_id("epoch")
+        held_goals = await fence_objectives(connection, now.isoformat())
+        comparison_digest = await record_comparisons(
+            connection, comparisons, epoch, now.isoformat()
+        )
         report = RestoreReport(
             **report_fields,
             event_epoch=epoch,
             held_run_ids=held_runs,
             held_job_ids=held_jobs,
-            held_objective_ids=await fence_objectives(connection, now.isoformat()),
+            held_objective_ids=held_goals,
+            coordination_review_digest=comparison_digest,
             unknown_operation_ids=unknown,
             reopened_approval_ids=reopened,
             revoked_grants=revoked,

@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.136; 480 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.137; 488 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -158,6 +158,7 @@ Additional properties: false. Conditional definitions: none.
 | unassigned_required | yes | `number` | minimum: 0 |
 | work_item_count | yes | `number` | minimum: 0 |
 | planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` |  |
+| restore_id | no | `(string \| null)` |  |
 
 ## HyperObjectivePage
 
@@ -6334,3 +6335,116 @@ Additional properties: false. Conditional definitions: none.
 | semantic_hits | no | `number` | default: 0; minimum: 0 |
 | elapsed_ms | no | `number` | default: 0; minimum: 0 |
 | usage | no | `Schemas["Usage"]` |  |
+
+## HyperRestoreReview
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| database_epoch | yes | `string` |  |
+| restore_id | yes | `string` |  |
+| restored_at | yes | `string` | format: "date-time" |
+| review_digest | yes | `(string \| null)` |  |
+| comparison | yes | `"matched" \| "original_unavailable" \| "different_lineage" \| "objective_unavailable" \| "legacy_report"` |  |
+| eligibility | yes | `"new_instruction_allowed" \| "stopped" \| "history_unavailable" \| "execution_recorded" \| "unknown_effects" \| "workspace_changed" \| "scope_changed" \| "requires_reconciliation" \| "readmitted"` |  |
+| backup_intent | yes | `("active" \| "paused" \| "stopped" \| null)` |  |
+| last_known_intent | yes | `("active" \| "paused" \| "stopped" \| null)` |  |
+| backup_input_revision | yes | `(number \| null)` |  |
+| last_known_input_revision | yes | `(number \| null)` |  |
+| task_count | yes | `number` | minimum: 0 |
+| items | no | `Array<Schemas["HyperRestoreTaskReview"]>` |  |
+| next_cursor | no | `(string \| null)` | default: null |
+
+## HyperRestoreTaskReview
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| task_id | yes | `string` |  |
+| backup | yes | `(Schemas["HyperRestoreTaskFacts"] \| null)` |  |
+| last_known | yes | `(Schemas["HyperRestoreTaskFacts"] \| null)` |  |
+| reason | yes | `"new_instruction_allowed" \| "stopped" \| "history_unavailable" \| "execution_recorded" \| "unknown_effects" \| "workspace_changed" \| "scope_changed" \| "requires_reconciliation" \| "readmitted"` |  |
+| file_count | no | `number` | default: 0; minimum: 0 |
+
+## HyperRestoreTaskFacts
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| workspace_root | yes | `string` |  |
+| workspace_binding | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| workspace_available | yes | `boolean` |  |
+| outcome | yes | `string` |  |
+| intent | yes | `"active" \| "paused" \| "stopped"` |  |
+| management_state | yes | `string` |  |
+| dispatch_state | yes | `string` |  |
+| closure | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| scope_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| session_id | no | `(string \| null)` | default: null |
+| run_id | no | `(string \| null)` | default: null |
+| run_status | no | `(string \| null)` | default: null |
+| generation | no | `(number \| null)` | default: null |
+| run_count | yes | `number` | minimum: 0 |
+| succeeded_operations | yes | `number` | minimum: 0 |
+| unsettled_operations | yes | `number` | minimum: 0 |
+| unsettled_operation_id | no | `(string \| null)` | default: null |
+| published_files | yes | `number` | minimum: 0 |
+| execution_recorded | yes | `boolean` |  |
+
+## HyperResumeRequest
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| restore_review | no | `(Schemas["HyperRestoreDecision"] \| null)` | default: null |
+
+## HyperRestoreDecision
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| restore_id | yes | `string` | minLength: 1 |
+| review_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| remaining_instruction | yes | `string` | minLength: 1 |
+
+## HyperRestoreFile
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| path | yes | `string` |  |
+| backup | yes | `(Schemas["HyperRestoreFileVersion"] \| null)` |  |
+| last_known | yes | `(Schemas["HyperRestoreFileVersion"] \| null)` |  |
+| current_state | no | `("matches" \| "changed" \| "missing" \| "unavailable" \| null)` | default: null |
+
+## HyperRestoreFileVersion
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| receipt_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| digest | yes | `(string \| null)` |  |
+
+## HyperRestoreFilePage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperRestoreFile"]>` |  |
+| next_cursor | no | `(string \| null)` | default: null |

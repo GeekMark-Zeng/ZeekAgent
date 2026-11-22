@@ -390,6 +390,7 @@ export class CoreApi {
         options.path?.objective_id || text(record(response.data).objective_id);
       this.refresh("listHyperObjectives");
       this.refresh("getHyperObjective", { objective_id });
+      this.refresh("getHyperRestoreReview", { objective_id });
       this.refresh("listHyperObjectiveInputs", { objective_id });
       this.refresh("listHyperTargetResolutions", { objective_id });
       this.refresh("listHyperContextSources", { objective_id });

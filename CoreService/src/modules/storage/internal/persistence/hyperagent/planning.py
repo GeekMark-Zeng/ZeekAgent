@@ -35,6 +35,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules imp
 from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources import (
     require_memories,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
+    restore_input_floor,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     MODEL_SETTING,
     CoordinationSettings,
@@ -487,6 +490,8 @@ class PlanningJournal:
                     inputs.c.objective_id == decision["objective_id"],
                     inputs.c.issuer_kind == "user",
                     inputs.c.input_revision <= decision["input_revision"],
+                    inputs.c.request_epoch == decision["database_epoch"],
+                    inputs.c.input_revision >= restore_input_floor(decision["objective_id"]),
                 )
                 .order_by(inputs.c.input_revision)
             )

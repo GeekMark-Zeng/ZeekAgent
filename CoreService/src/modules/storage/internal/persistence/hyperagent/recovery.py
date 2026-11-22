@@ -64,4 +64,9 @@ async def fence_objectives(connection: AsyncConnection, now: str) -> list[str]:
         .where(notifications.c.status.in_(("staged", "aggregating")))
         .values(status="superseded", updated_at=now, version=notifications.c.version + 1)
     )
+    await connection.execute(
+        update(notifications)
+        .where(notifications.c.status == "published")
+        .values(status="restore_history", updated_at=now, version=notifications.c.version + 1)
+    )
     return sorted(held)

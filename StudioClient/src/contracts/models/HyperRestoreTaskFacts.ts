@@ -1,0 +1,3 @@
+// Generated from CoreService OpenAPI. Do not edit.
+import type { Schemas } from "../models";
+export type HyperRestoreTaskFacts = { "workspace_id": string; "workspace_name": string; "workspace_root": string; "workspace_binding": string; "workspace_available": boolean; "outcome": string; "intent": "active" | "paused" | "stopped"; "management_state": string; "dispatch_state": string; "closure": string; "input_revision": number; "scope_digest": string; "session_id"?: (string | null); "run_id"?: (string | null); "run_status"?: (string | null); "generation"?: (number | null); "run_count": number; "succeeded_operations": number; "unsettled_operations": number; "unsettled_operation_id"?: (string | null); "published_files": number; "execution_recorded": boolean };

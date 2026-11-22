@@ -37,6 +37,9 @@ class RestoreReport(StrictModel):
     held_run_ids: list[str]
     held_job_ids: list[str]
     held_objective_ids: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
+    coordination_review_digest: Digest | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     unknown_operation_ids: list[str]
     reopened_approval_ids: list[str]
     revoked_grants: int

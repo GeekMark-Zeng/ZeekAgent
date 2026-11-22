@@ -11,7 +11,7 @@ export interface Operations {
   submitHyperObjectiveInput: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperInputSubmit"]; response: Schemas["HyperInputReceipt"] };
   pauseHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
   withdrawHyperFileHandoff: { path: { "objective_id": string; "rule_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperFileHandoffState"] };
-  resumeHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
+  resumeHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperResumeRequest"]; response: Schemas["HyperObjectiveDetail"] };
   stopHyperObjective: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperObjectiveDetail"] };
   listHyperTargetResolutions: { path: { "objective_id": string }; query: { "input_revision"?: (number | null); "limit"?: number; "cursor"?: (string | null); "resolution_id"?: (string | null) }; body: never; response: Schemas["HyperTargetPage"] };
   resolveHyperTarget: { path: { "objective_id": string }; query: {  }; body: Schemas["HyperTargetLookup"]; response: Schemas["HyperTargetResolution"] };
@@ -219,5 +219,7 @@ export interface Operations {
   reviseHyperMemory: { path: { "memory_id": string }; query: {  }; body: Schemas["CoordinationMemoryRevision"]; response: Schemas["CoordinationMemoryReceipt"] };
   forgetHyperMemory: { path: { "memory_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["CoordinationMemoryReceipt"] };
   confirmHyperMemory: { path: { "memory_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["CoordinationMemoryReceipt"] };
+  getHyperRestoreReview: { path: { "objective_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperRestoreReview"] };
+  listHyperRestoreFiles: { path: { "objective_id": string; "task_id": string }; query: { "limit"?: number; "cursor"?: (string | null); "file_id"?: (string | null) }; body: never; response: Schemas["HyperRestoreFilePage"] };
 }
 export type OperationId = keyof Operations;

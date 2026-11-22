@@ -1,5 +1,6 @@
 """Read workspace files and changes after registration, identity and lifecycle checks."""
 
+import hashlib
 import io
 import os
 from collections.abc import Callable
@@ -13,6 +14,7 @@ from zeekagent.domain.change_views import (
     WorkspaceGitChanges,
 )
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_restore import FileComparison, HyperRestoreFilePage, workspace_binding
 from zeekagent.domain.serialization import utc_now
 from zeekagent.domain.workspace_preview import WorkspacePreview
 from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
@@ -24,6 +26,7 @@ from zeekagent.modules.capabilities.files.api.workspace_preview import preview
 from zeekagent.modules.execution.api.working_copies import owned_thread
 from zeekagent.modules.storage.api.change_documents import ChangeDocuments
 from zeekagent.modules.storage.api.change_view_diffs import text_preview
+from zeekagent.modules.storage.api.hyperagent import recorded_files
 from zeekagent.modules.storage.api.resource_scope import require_workspace
 from zeekagent.modules.storage.api.transactions import Database
 
@@ -31,10 +34,20 @@ T = TypeVar("T")
 
 
 async def read_workspace[T](
-    database: Database, identifier: str, query: Callable[[ReadOnlyFiles, CaptureControl], T]
+    database: Database,
+    identifier: str,
+    query: Callable[[ReadOnlyFiles, CaptureControl], T],
+    *,
+    expected_binding: str | None = None,
 ) -> T:
     async with database.engine.connect() as connection:
-        row = await require_workspace(connection, identifier)
+        row = await require_workspace(connection, identifier, writable=expected_binding is not None)
+    if expected_binding is not None and expected_binding != workspace_binding(
+        row["canonical_root"], row["root_identity"], row["location_epoch"]
+    ):
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT, "The recorded workspace binding changed.", 409
+        )
     root, expected = Path(row["canonical_root"]), row["root_identity"]
     if await directory_status(root, expected) != "available":
         raise ServiceError(
@@ -60,10 +73,13 @@ async def read_workspace[T](
             retryable=True,
         ) from error
     async with database.engine.connect() as connection:
-        current = await require_workspace(connection, identifier)
+        current = await require_workspace(
+            connection, identifier, writable=expected_binding is not None
+        )
         if (
             current["canonical_root"] != row["canonical_root"]
             or current["root_identity"] != expected
+            or current["location_epoch"] != row["location_epoch"]
         ):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "The workspace registration changed.", 409
@@ -123,6 +139,51 @@ async def read_preview(
         return result
 
     return await read_workspace(database, identifier, capture)
+
+
+async def restore_files(
+    database: Database, goal: str, task: str, limit: int, cursor: str | None, file_id: str | None
+) -> HyperRestoreFilePage:
+    page, review = await recorded_files(database, goal, task, limit, cursor, file_id)
+    if file_id is None:
+        return page
+    item = page.items[0]
+    fact = review.last_known
+    version = item.last_known or item.backup
+    item.current_state = "unavailable"
+    if (
+        fact is None
+        or not fact.workspace_available
+        or version is None
+        or review.backup
+        and review.backup.workspace_binding != fact.workspace_binding
+    ):
+        return page
+    expected = version.digest
+
+    def compare(files: ReadOnlyFiles, control: CaptureControl) -> FileComparison:
+        try:
+            files.target(item.path).lstat()
+        except FileNotFoundError:
+            return "matches" if expected is None else "missing"
+        with files.regular_file(item.path, control) as source:
+            if os.fstat(source.fileno()).st_nlink != 1:
+                return "unavailable"
+            if expected is None:
+                return "changed"
+            digest = hashlib.sha256()
+            while chunk := source.read(256 * 1024):
+                control.check()
+                digest.update(chunk)
+        return "matches" if expected == "sha256:" + digest.hexdigest() else "changed"
+
+    try:
+        item.current_state = await read_workspace(
+            database, fact.workspace_id, compare, expected_binding=fact.workspace_binding
+        )
+    except ServiceError:
+        pass
+    return page
 
 
 class WorkspaceChangeViews:

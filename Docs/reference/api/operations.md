@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.136; 218 operations, 174 paths, 480 models.
+Generated from OpenAPI 1.0.0-rc.137; 220 operations, 176 paths, 488 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -229,3 +229,5 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="revisehypermemory"></a>reviseHyperMemory | POST | `/api/v1/hyperagent/memories/{memory_id}/revise` | HyperAgent |
 | <a id="forgethypermemory"></a>forgetHyperMemory | POST | `/api/v1/hyperagent/memories/{memory_id}/forget` | HyperAgent |
 | <a id="confirmhypermemory"></a>confirmHyperMemory | POST | `/api/v1/hyperagent/memories/{memory_id}/confirm` | HyperAgent |
+| <a id="gethyperrestorereview"></a>getHyperRestoreReview | GET | `/api/v1/hyperagent/objectives/{objective_id}/restore-review` | HyperAgent |
+| <a id="listhyperrestorefiles"></a>listHyperRestoreFiles | GET | `/api/v1/hyperagent/objectives/{objective_id}/restore-review/tasks/{task_id}/files` | HyperAgent |

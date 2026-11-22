@@ -51,6 +51,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenan
 from zeekagent.modules.storage.internal.persistence.hyperagent.publication_refresh import (
     retained_file_receipts as retained_file_receipts,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_reviews import (
+    recorded_files as recorded_files,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation import (
     SourceRevalidation as SourceRevalidation,
 )

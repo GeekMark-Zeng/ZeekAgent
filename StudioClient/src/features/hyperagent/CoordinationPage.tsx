@@ -9,6 +9,8 @@ export function useCoordinationPage(
   operation:
     | "listHyperMemories"
     | "getHyperObjectiveContext"
+    | "getHyperRestoreReview"
+    | "listHyperRestoreFiles"
     | "listHyperContextSources"
     | "listHyperWorkspaces"
     | "listHyperAdoptionCandidates"

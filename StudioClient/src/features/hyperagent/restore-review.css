@@ -1,0 +1,96 @@
+.hyper-restore-body {
+  padding: 0 0 10px 12px;
+  overflow-wrap: anywhere;
+}
+.hyper-restore-body p {
+  margin: 6px 0;
+}
+.hyper-restore-body dl {
+  margin: 4px 0;
+}
+.hyper-restore-body dl > div {
+  align-items: baseline;
+  gap: 8px;
+}
+.hyper-restore-body dd {
+  display: grid;
+  gap: 2px;
+  text-align: end;
+}
+.hyper-restore-body ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.hyper-restore-body li {
+  border-block-start: 1px solid var(--line);
+}
+.hyper-restore-task {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  width: 100%;
+  text-align: start;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  padding: 9px 0;
+  cursor: pointer;
+}
+.hyper-restore-task > span {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.hyper-restore-task > span > span,
+.hyper-restore-evidence > code {
+  color: var(--muted);
+}
+.hyper-restore-evidence {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 9px;
+  margin: 0 0 7px 6px;
+}
+.hyper-restore-evidence code {
+  font-size: 0.88em;
+}
+.hyper-restore-body form,
+.hyper-restore-body label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.hyper-restore-body form {
+  margin-block-start: 10px;
+}
+.hyper-restore-body textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+.hyper-restore-body form > button {
+  justify-self: start;
+}
+.hyper-restore-files > button {
+  color: var(--accent);
+}
+.hyper-restore-file {
+  display: grid;
+  gap: 5px;
+  padding-block: 7px;
+}
+.hyper-restore-file summary {
+  cursor: pointer;
+  color: var(--text);
+}
+.hyper-restore-file dd {
+  min-width: 0;
+}
+.hyper-restore-file > button {
+  justify-self: start;
+}
+.hyper-restore-file > p {
+  margin: 0;
+  color: var(--muted);
+}

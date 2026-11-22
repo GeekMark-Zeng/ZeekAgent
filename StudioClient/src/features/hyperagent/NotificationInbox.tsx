@@ -206,7 +206,7 @@ function NoticeList({
           const source = record(row.source),
             kind = text(source.kind);
           const isUnread =
-            number(row.read_revision) < number(row.semantic_revision);
+              state !== "review_required" && number(row.read_revision) < number(row.semantic_revision);
           const title = t(titles[purpose]);
           const disabled = pending.includes(id);
           const published = text(row.published_at);

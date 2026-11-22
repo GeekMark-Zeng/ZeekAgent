@@ -357,7 +357,7 @@ async def historical_completions(
             n.purpose == "final",
             n.subject_kind == "objective",
             n.subject_id == goal,
-            n.status == "published",
+            n.status.in_(("published", "restore_history")),
             n.semantic_revision.in_(revisions),
         )
         .order_by(n.created_at, n.id)

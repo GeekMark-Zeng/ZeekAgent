@@ -480,4 +480,12 @@ export interface Schemas {
   HyperDependencyChange: import("./models/HyperDependencyChange").HyperDependencyChange;
   HyperExperienceJobResult: import("./models/HyperExperienceJobResult").HyperExperienceJobResult;
   HyperMemoryRetrieval: import("./models/HyperMemoryRetrieval").HyperMemoryRetrieval;
+  HyperRestoreReview: import("./models/HyperRestoreReview").HyperRestoreReview;
+  HyperRestoreTaskReview: import("./models/HyperRestoreTaskReview").HyperRestoreTaskReview;
+  HyperRestoreTaskFacts: import("./models/HyperRestoreTaskFacts").HyperRestoreTaskFacts;
+  HyperResumeRequest: import("./models/HyperResumeRequest").HyperResumeRequest;
+  HyperRestoreDecision: import("./models/HyperRestoreDecision").HyperRestoreDecision;
+  HyperRestoreFile: import("./models/HyperRestoreFile").HyperRestoreFile;
+  HyperRestoreFileVersion: import("./models/HyperRestoreFileVersion").HyperRestoreFileVersion;
+  HyperRestoreFilePage: import("./models/HyperRestoreFilePage").HyperRestoreFilePage;
 }

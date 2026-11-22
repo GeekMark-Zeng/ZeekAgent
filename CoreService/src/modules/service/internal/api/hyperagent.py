@@ -45,6 +45,11 @@ from zeekagent.domain.hyper_purpose import (
     HyperWorkspaceProfileReview,
 )
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
+from zeekagent.domain.hyper_restore import (
+    HyperRestoreFilePage,
+    HyperRestoreReview,
+    HyperResumeRequest,
+)
 from zeekagent.domain.hyper_targets import (
     HyperAdoptionPage,
     HyperTargetAnswer,
@@ -74,12 +79,14 @@ from zeekagent.modules.service.internal.api.dependencies import (
     VERSIONED_IDEMPOTENT,
     IdempotencyKey,
     ResourceVersion,
+    database,
     mutation_response,
 )
 from zeekagent.modules.service.internal.api.memories import Memories
 from zeekagent.modules.service.internal.application.hyper_execution_settings import (
     WorkItemSettingsService,
 )
+from zeekagent.modules.service.internal.application.workspace_change_views import restore_files
 
 router = APIRouter(prefix="/api/v1/hyperagent", tags=["HyperAgent"])
 PageSize = Annotated[int, Query(ge=1, le=200)]
@@ -571,6 +578,33 @@ async def list_objectives(
 
 
 @router.get(
+    "/objectives/{objective_id}/restore-review",
+    operation_id="getHyperRestoreReview",
+    summary="Compare restored work with its last known controls and execution receipts",
+)
+async def get_restore_review(
+    objective_id: str, coordinator: Coordinator, limit: PageSize = 50, cursor: Cursor = None
+) -> HyperRestoreReview:
+    return await coordinator.objectives.restore_review(objective_id, limit, cursor)
+
+
+@router.get(
+    "/objectives/{objective_id}/restore-review/tasks/{task_id}/files",
+    operation_id="listHyperRestoreFiles",
+    summary="Browse recorded file versions or check one file in its original workspace",
+)
+async def list_restore_files(
+    objective_id: str,
+    task_id: str,
+    request: Request,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+    file_id: Annotated[str | None, Query(pattern=r"^hfile_[0-9a-f]{64}$")] = None,
+) -> HyperRestoreFilePage:
+    return await restore_files(database(request), objective_id, task_id, limit, cursor, file_id)
+
+
+@router.get(
     "/objectives/{objective_id}/requirements",
     operation_id="listHyperRequirements",
     summary="Read original user outcomes and their current acceptance owners",
@@ -761,7 +795,7 @@ async def pause(
 )
 async def resume(
     objective_id: str,
-    body: HyperEpochRequest,
+    body: HyperResumeRequest,
     coordinator: Coordinator,
     key: IdempotencyKey,
     version: ResourceVersion,
