@@ -95,6 +95,9 @@ class DesktopBrowserHost:
     def __init__(self, secret: str | None = None):
         self.secret = secret
         self.epoch = ""
+        self._last_issued = ""
+        self._renewed_from = ""
+        self.listening = False
         self.capability: dict[str, Any] = {}
         self.jobs: dict[str, HostExecution] = {}
         self.events: asyncio.Queue[dict[str, Any]] = asyncio.Queue(128)
@@ -121,14 +124,39 @@ class DesktopBrowserHost:
             or any(char not in "0123456789abcdef" for char in capability["host"])
         ):
             raise ValueError("The browser host protocol or packaged assets do not match.")
-        self.epoch = secrets.token_hex(24)
+        self.capability = dict(capability)
+        return self._activate()
+
+    def _activate(self, previous: str = "") -> str:
+        self.epoch = self._last_issued = secrets.token_hex(24)
+        self._renewed_from = previous
+        self.listening = False
         self.events = asyncio.Queue(128)
         self.completed.clear()
-        self.capability = dict(capability)
         return self.epoch
 
+    def reconnect(self, previous: str) -> str:
+        if not previous or not previous.isascii():
+            raise PermissionError("The previous browser host registration is unavailable.")
+        # A lost renewal response can be fetched again until its event reader takes ownership.
+        if self.epoch and secrets.compare_digest(previous, self._renewed_from):
+            return self.epoch
+        if not secrets.compare_digest(previous, self._last_issued):
+            raise PermissionError("The previous browser host registration was superseded.")
+        if self.epoch:
+            self.disconnected(previous)
+        return self._activate(previous)
+
+    def open_events(self, epoch: str) -> asyncio.Queue[dict[str, Any]]:
+        self.check_epoch(epoch)
+        if self.listening:
+            raise ValueError("This browser host already has a control stream.")
+        self.listening = True
+        self._renewed_from = ""
+        return self.events
+
     def available(self) -> str:
-        if not self.epoch:
+        if not self.listening:
             raise OSError(
                 "Paired Electron Chromium browser host is unavailable; progress is preserved."
             )
@@ -243,8 +271,10 @@ class DesktopBrowserHost:
             self.disconnected(job.epoch)
 
     def disconnected(self, epoch: str) -> None:
-        if epoch == self.epoch:
+        if epoch and epoch == self.epoch:
             self.epoch = ""
+            self._renewed_from = ""
+            self.listening = False
             self.completed.clear()
             for job in tuple(self.jobs.values()):
                 self.close(job)

@@ -29,13 +29,12 @@ def browser_listener():
 
 @asynccontextmanager
 async def browser_server(app, listener):
-    port = listener.getsockname()[1]
     server = uvicorn.Server(
         uvicorn.Config(app, lifespan="off", access_log=False, timeout_graceful_shutdown=2)
     )
     serving = asyncio.create_task(server.serve(sockets=[listener]))
     try:
-        yield port
+        yield server
     finally:
         server.should_exit = True
         await serving
@@ -80,7 +79,8 @@ async def browser_process(
     try:
         async with asyncio.timeout(15):
             while (
-                not app.state.browser_host.epoch or app.state.browser_host.epoch == original_epoch
+                not app.state.browser_host.listening
+                or app.state.browser_host.epoch == original_epoch
             ):
                 assert browser.returncode is None, (root / "app-error.txt").read_text()
                 await asyncio.sleep(0.05)
@@ -98,8 +98,9 @@ async def browser_process(
 async def paired_browser(
     app, root, secret, listener, *, background=False, compiled_host=None, observe_resources=False
 ):
+    port = listener.getsockname()[1]
     async with (
-        browser_server(app, listener) as port,
+        browser_server(app, listener),
         browser_process(
             app,
             root,

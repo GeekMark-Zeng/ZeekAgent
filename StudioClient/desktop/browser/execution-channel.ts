@@ -60,14 +60,23 @@ async function browserBytes(pair: BrowserPairing, path: string, signal: AbortSig
   return result;
 }
 
-export async function pairBrowser(
-  client: CoreClient, key: string, capability: unknown, signal: AbortSignal,
-): Promise<BrowserPairing> {
-  const body = await browserBytes({ client, key, epoch: "" }, "/browser-hosts/register", signal, capability);
+function issuedPair(client: CoreClient, key: string, body: Buffer): BrowserPairing {
   const epoch: unknown = JSON.parse(body.toString())?.epoch;
   if (typeof epoch !== "string" || !/^[a-f0-9]{48}$/.test(epoch))
     throw new Error("Browser host registration did not return a valid epoch.");
   return { client, key, epoch };
+}
+
+export async function pairBrowser(
+  client: CoreClient, key: string, capability: unknown, signal: AbortSignal,
+): Promise<BrowserPairing> {
+  const body = await browserBytes({ client, key, epoch: "" }, "/browser-hosts/register", signal, capability);
+  return issuedPair(client, key, body);
+}
+
+export async function reconnectBrowser(previous: BrowserPairing, signal: AbortSignal): Promise<BrowserPairing> {
+  const body = await browserBytes(previous, "/browser-hosts/reconnect", signal, {});
+  return issuedPair(previous.client, previous.key, body);
 }
 
 // All execution requests are bound to the original pairing, execution and cancellation signal.

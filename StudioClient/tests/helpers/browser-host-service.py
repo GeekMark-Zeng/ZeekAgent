@@ -33,7 +33,7 @@ async def main():
     server = uvicorn.Server(uvicorn.Config(app, access_log=False, timeout_graceful_shutdown=2))
     serving = asyncio.create_task(server.serve(sockets=[listener]))
     (root / "endpoint.json").write_text(json.dumps(listener.getsockname()[1]))
-    while not host.epoch:
+    while not host.listening:
         await asyncio.sleep(0.02)
     results = []
     stop = asyncio.Event()

@@ -57,22 +57,38 @@ async def events(host_id: str, request: Request, host: PairedHost) -> StreamingR
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "The browser host identity does not match.", 403
         )
+    try:
+        queue = host.open_events(current)
+    except ValueError as error:
+        raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, str(error), 409) from error
 
     async def stream() -> AsyncIterator[str]:
         try:
             while current == host.epoch:
                 try:
-                    event = await asyncio.wait_for(host.events.get(), 5)
+                    event = await asyncio.wait_for(queue.get(), 5)
                 except TimeoutError:
-                    yield ": heartbeat\n\n"
-                    continue
-                yield "data: " + json.dumps(event) + "\n\n"
+                    frame = ": heartbeat\n\n"
+                else:
+                    frame = "data: " + json.dumps(event) + "\n\n"
+                if current == host.epoch:
+                    yield frame
         finally:
             host.disconnected(current)
 
     return StreamingResponse(
         stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"}
     )
+
+
+@router.post("/browser-hosts/reconnect")
+async def reconnect(request: Request, host: PairedHost) -> dict[str, str]:
+    previous = request.headers.getlist("x-zeek-browser-epoch")
+    try:
+        value = host.reconnect(previous[0] if len(previous) == 1 else "")
+    except PermissionError as error:
+        raise ServiceError(ErrorCode.PERMISSION_DENIED, str(error), 403) from error
+    return {"host_id": value, "epoch": value}
 
 
 @router.post("/browser-hosts/{host_id}/claims")

@@ -132,6 +132,8 @@ reviewed: 2026-11-23
 
 ### 独立验证进程的原生预览实验
 
+本机 Electron 45.0.0 支持按既有页面身份获取 WebContents，并由原生视图接管。在启用沙箱的空白测试页上复用产品现有的单页调试通道，Chromium 156 对 `Target.createBrowserContext` 返回 `Not allowed`。这条通道不能提供可单独销毁的新浏览器上下文。结果保存在本机 `.dev/studio-client/reports/hyperagent-owned-context-20261123/result.json`。[Electron 原生视图接口](https://www.electronjs.org/docs/latest/api/web-contents-view)
+
 在同一个持续在线的 CoreService 上比较两组各 32 次真实 Chromium 验证。第一组使用一个 Electron 宿主，第二组每完成八次验证后退出测试宿主并重新配对。两组交替打开相同的两个工作区，各从空存储开始，点击保存，再刷新页面读取刚保存的值。64 次验证共得到 128 个通过的页面断言。排空后分别采样宿主和它自己的 Chromium 子进程，退出后按 PID 与创建时间核对，已采样的进程全部退出。
 
 | 32 次验证的同机对照 | 连续使用一个宿主 | 每八次更换测试宿主 |
@@ -157,6 +159,8 @@ reviewed: 2026-11-23
 另一轮中，Studio 立即隐藏裁切窗口，源进程恢复响应后主动交还焦点。Studio 核对自己仍在前台、原焦点已让出，再恢复自己的编辑位置。源线程忙了 863 ms，Studio 隐藏调用耗时 2 ms，62 ms 时确认已不可见，主线程定时器最长间隔为 30 ms。Computer Use 随即在原编辑位置直接输入 `Back in Studio`，两个输入框分别保留了自己的文字。62 ms 仅覆盖隐藏与命中检查，键盘交还仍需源进程恢复。尚待验证永久无响应、交还前的输入、输入法组合及不同显示缩放下的表现。正式客户端继续使用同进程原生预览。汇总和原始截图分别保存在本机 `.dev/studio-client/reports/hyperagent-native-viewport-20261122/` 和 `.dev/studio-client/screenshots/hyperagent-native-preview-20261122/`。
 
 ### 浏览器等待回执期间的停止与断线
+
+在同一 Electron 进程和同一 HTTP 服务中，暂缓第一个工作区的动作意图写入，单独切断承载浏览器事件流的 TCP 连接。修复前四秒内没有任何恢复请求。修复后额外让首次续接的成功回执丢失，第二次请求取得同一新凭据。该次从切断到新事件流建立为 778.6 ms。第二个工作区已核对页面文字时，旧检查点仍在写入。放行后旧执行只有就绪和意图记录。另在续接等待期间退出桌面，以及让另一个真实桌面接替，分别验证了正常退出和停止重试。原始计量位于本机 `.dev/core-service/tmp/hyper-stream-recovery-final/test_live_electron_repairs_onl0/recovery.json`。[真实断流与交接回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py)
 
 两槽报告队列饱和时断开正在排队的第三条 HTTP 请求，旧实现提前消耗了序号，导致相同内容重发后一直等不到回执。关闭队列时等待者也可能继续占用待发送数据。回归覆盖重新提交、关闭以及宿主断开三个时序，核对每个报告的确认和实际入队顺序。另在后续报告排队时重取一个已落账的产物，核对返回原产物 ID。队列仍为两个槽位，锁只作用于同一执行的入队过程。[队列回归](../../CoreService/tests/integrations/test_desktop_browser_host.py)
 

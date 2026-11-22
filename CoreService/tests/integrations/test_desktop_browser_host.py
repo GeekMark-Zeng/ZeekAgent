@@ -17,7 +17,7 @@ from zeekagent.modules.capabilities.browser.api.desktop_host import DesktopBrows
 from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
 
 
-def paired():
+def paired(*, listening=True):
     host = DesktopBrowserHost("private")
     epoch = host.register(
         dict(
@@ -29,12 +29,59 @@ def paired():
             host="a" * 64,
         )
     )
+    if listening:
+        host.open_events(epoch)
     return host, epoch
 
 
 def test_unpaired_provider_cannot_authenticate():
     with pytest.raises(PermissionError):
         DesktopBrowserHost().authenticate("private")
+
+
+@pytest.mark.parametrize("replacement_online", [True, False])
+def test_disconnected_browser_cannot_reclaim_a_replacement_registration(replacement_online):
+    host, original = paired()
+    host.disconnected(original)
+    replacement = host.register(dict(host.capability))
+    if not replacement_online:
+        host.disconnected(replacement)
+    with pytest.raises(PermissionError):
+        host.reconnect(original)
+    assert host.epoch == (replacement if replacement_online else "")
+    assert host.reconnect(replacement) != replacement
+
+
+def test_only_one_control_stream_can_consume_a_browser_registration(tmp_path):
+    host, original = paired(listening=False)
+    host.open_events(original)
+    with pytest.raises(ValueError):
+        host.open_events(original)
+    first = host.submit(tmp_path, {}, {"run_id": "held"})
+    replacement = host.reconnect(original)
+    assert first.closed and replacement != original
+    assert host.reconnect(original) == replacement
+    events = host.open_events(replacement)
+    host.disconnected(original)
+    with pytest.raises(PermissionError):
+        host.reconnect(original)
+    second = host.submit(tmp_path, {}, {"run_id": "next"})
+    assert events.get_nowait()["execution_id"] == second.id and host.epoch == replacement
+
+
+@pytest.mark.parametrize("renew", [False, True])
+def test_unobserved_browser_registration_cannot_accept_a_workspace_page(tmp_path, renew):
+    host, epoch = paired(listening=False)
+    if renew:
+        host.open_events(epoch)
+        host.disconnected(epoch)
+        epoch = host.reconnect(epoch)
+    with pytest.raises(OSError, match="unavailable"):
+        host.submit(tmp_path, {}, {"run_id": "still-offline"})
+    assert not host.jobs
+    events = host.open_events(epoch)
+    job = host.submit(tmp_path, {}, {"run_id": "online"})
+    assert events.get_nowait()["execution_id"] == job.id and events.empty()
 
 
 @pytest.mark.parametrize("retirement", ["close", "disconnect"])
@@ -185,6 +232,7 @@ async def test_disconnect_during_checkpoint_commit_keeps_the_record_and_withhold
             host.register(dict(host.capability))
         host.disconnected(epoch)
         replacement = host.register(dict(host.capability))
+        host.open_events(replacement)
         sibling = host.submit(tmp_path, {}, {"operation_id": "new-workspace"})
         assert (await host.events.get())["execution_id"] == sibling.id
         assert host.claim(sibling.id, replacement)["owner"]["operation_id"] == "new-workspace"

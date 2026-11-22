@@ -5,6 +5,10 @@ reviewed: 2026-11-23
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-23 浏览器事件流自动续接
+
+实际切断 Electron 浏览器的事件连接并丢弃首次续接回执，运行中的 Studio 在同一服务上恢复验收。旧工单保留已落账的意图，新工作区得到自己的正式页面断言。在续接请求尚未返回时退出应用，桌面正常结束。另一宿主接替后，原宿主收到拒绝并结束重试。[实测时序](../../../verification/concurrency.md#浏览器等待回执期间的停止与断线)
+
 ## 2026-11-23 从工作区派工指令返回原要求
 
 真实桌面验收发现，原会话里的「由 HyperAgent 分派」只有署名。现在可用 Tab 和 Enter 打开这条指令对应的总体目标和原始消息。消息取得焦点后，Shift+Tab 可选择「查看完整目标对话」。来源服务根据已投递的指令核对接收会话、版本和摘要。重启后分别核对首条指令和追加指令，错误会话、版本或摘要均无法得到位置。[Studio 使用指南](../../../guides/studio-client.md#检查器) · [来源回归](../../../../CoreService/tests/api/test_hyperagent_directed_inputs.py)

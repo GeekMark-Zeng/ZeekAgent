@@ -70,9 +70,10 @@ async def test_restarted_electron_verifies_a_new_workspace_while_old_checkpoint_
             browser_host_secret=secret,
         )
         host_dir = tmp_path / "original-host"
+        port = listener.getsockname()[1]
         async with (
             app.router.lifespan_context(app),
-            browser_server(app, listener) as port,
+            browser_server(app, listener),
             browser_process(app, host_dir, secret, port, background=True) as original,
         ):
             host = app.state.browser_host
@@ -103,6 +104,184 @@ async def test_restarted_electron_verifies_a_new_workspace_while_old_checkpoint_
             assert isinstance(outcome, OSError) and "disconnected" in str(outcome)
             assert journal == ["ready", "intent"] and not host.jobs
             assert replacement_journal[0] == "ready" and replacement_journal[-1] == "done"
+
+
+def cut_control_stream(server, epoch):
+    (stream,) = [
+        connection
+        for connection in server.server_state.connections
+        if (connection.scope or {}).get("path") == f"/api/v1/browser-hosts/{epoch}/events"
+    ]
+    stream.transport.abort()
+
+
+async def test_live_electron_repairs_only_its_broken_control_stream(tmp_path):
+    from fastapi.responses import JSONResponse
+
+    site = tmp_path / "stock"
+    site.mkdir()
+    (site / "index.html").write_text("<output>Stock verified</output>", encoding="utf-8")
+    secret = secrets.token_hex(32)
+    writing, committed = asyncio.Event(), asyncio.Event()
+    journals = {"initial": [], "next": []}
+    renewals = []
+    reconnected = asyncio.Event()
+
+    async def verify(host, name):
+        async def journal(stream, data):
+            if stream == "stderr":
+                kind = json.loads(data)["kind"]
+                if name == "initial" and kind == "intent":
+                    writing.set()
+                    await committed.wait()
+                journals[name].append(kind)
+
+        scenario = dict(
+            entry_path="index.html",
+            input_paths=["index.html"],
+            calls=[
+                {"tool": "browser_verify_text_visible", "arguments": {"text": "Stock verified"}}
+            ],
+        )
+        owner = dict(session_id=name, run_id=name, operation_id=name, generation=1)
+        return await DesktopBrowserExecutor(site, host, lambda: owner, None).run(
+            [json.dumps(scenario)], site, journal, timeout_seconds=12, max_output_bytes=100000
+        )
+
+    with loopback_listener() as listener:
+        port = listener.getsockname()[1]
+        app = create_app(
+            AppSettings(data_dir=tmp_path / "service", port=port),
+            browser_host_secret=secret,
+            start_executor=False,
+        )
+
+        @app.middleware("http")
+        async def lose_first_renewal_reply(request, call_next):
+            response = await call_next(request)
+            if request.url.path == "/api/v1/browser-hosts/reconnect":
+                renewals.append(
+                    (request.headers.get("x-zeek-browser-epoch"), app.state.browser_host.epoch)
+                )
+                if len(renewals) == 1:
+                    return JSONResponse({}, status_code=503)
+            if (
+                len(renewals) >= 2
+                and request.url.path
+                == f"/api/v1/browser-hosts/{app.state.browser_host.epoch}/events"
+                and response.status_code == 200
+            ):
+                reconnected.set()
+            return response
+
+        async with (
+            app.router.lifespan_context(app),
+            browser_server(app, listener) as server,
+            browser_process(app, tmp_path / "desktop", secret, port, background=True) as desktop,
+        ):
+            host = app.state.browser_host
+            original = host.epoch
+            first = asyncio.create_task(verify(host, "initial"))
+            try:
+                await asyncio.wait_for(writing.wait(), 4)
+                interrupted_at = perf_counter()
+                cut_control_stream(server, original)
+                await asyncio.wait_for(reconnected.wait(), 4)
+                elapsed_ms = (perf_counter() - interrupted_at) * 1000
+                assert renewals == [(original, host.epoch)] * 2 and desktop.returncode is None
+                result = await verify(host, "next")
+                assert not first.done() and result.exit_code == 0
+                assert json.loads(result.stdout)["assertions"] == 1
+                assert journals["next"].count("step") == 2 and journals["next"][-1] == "done"
+            finally:
+                committed.set()
+                outcome = (await asyncio.gather(first, return_exceptions=True))[0]
+            assert isinstance(outcome, OSError) and "disconnected" in str(outcome)
+            assert journals["initial"] == ["ready", "intent"] and not host.jobs
+            (tmp_path / "recovery.json").write_text(
+                json.dumps(
+                    {
+                        "desktop_pid": desktop.pid,
+                        "recovery_ms": round(elapsed_ms, 1),
+                        "renewal_requests": len(renewals),
+                        "previous_checkpoints": journals["initial"],
+                        "new_assertions": json.loads(result.stdout)["assertions"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+
+@pytest.mark.parametrize("ending", ["shutdown", "replacement"])
+async def test_a_retiring_desktop_stops_renewing_its_browser_registration(tmp_path, ending):
+    from fastapi.responses import JSONResponse
+
+    renewing, release, finished, repeated = (asyncio.Event() for _ in range(4))
+    statuses = []
+    secret = secrets.token_hex(32)
+    with loopback_listener() as listener:
+        port = listener.getsockname()[1]
+        app = create_app(
+            AppSettings(data_dir=tmp_path / "service", port=port),
+            browser_host_secret=secret,
+            start_executor=False,
+        )
+
+        @app.middleware("http")
+        async def hold_renewal(request, call_next):
+            if request.url.path != "/api/v1/browser-hosts/reconnect":
+                return await call_next(request)
+            if renewing.is_set():
+                repeated.set()
+            renewing.set()
+            await release.wait()
+            response = (
+                JSONResponse({}, status_code=503)
+                if ending == "shutdown"
+                else await call_next(request)
+            )
+            statuses.append(response.status_code)
+            finished.set()
+            return response
+
+        root = tmp_path / "original"
+        async with (
+            app.router.lifespan_context(app),
+            browser_server(app, listener) as server,
+            browser_process(app, root, secret, port, background=True) as original,
+        ):
+            host = app.state.browser_host
+            cut_control_stream(server, host.epoch)
+            try:
+                await asyncio.wait_for(renewing.wait(), 3)
+                if ending == "shutdown":
+                    (root / "result.json").write_text("[]")
+                    await asyncio.wait_for(original.wait(), 3)
+                    assert original.returncode == 0 and not host.listening
+                    release.set()
+                    await asyncio.wait_for(finished.wait(), 2)
+                else:
+                    async with browser_process(
+                        app,
+                        tmp_path / "replacement",
+                        secret,
+                        port,
+                        background=True,
+                        compiled_host=root / "browser.cjs",
+                    ):
+                        replacement = host.epoch
+                        release.set()
+                        await asyncio.wait_for(finished.wait(), 2)
+                        with pytest.raises(TimeoutError):
+                            await asyncio.wait_for(repeated.wait(), 1)
+                        assert (
+                            original.returncode is None
+                            and host.epoch == replacement
+                            and host.listening
+                        )
+                assert statuses == [503 if ending == "shutdown" else 403]
+            finally:
+                release.set()
 
 
 @asynccontextmanager

@@ -2,12 +2,15 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { ServiceError } from "../../src/bridge/protocol";
 import type { DiagnosticLog } from "../main/diagnostics";
 import type { StudioWindow } from "../main/window";
 import type { CoreClient } from "../transport/http";
 import { SseDecoder } from "../transport/sse";
+import { failure } from "../transport/errors";
 import type { BrowserDisplay } from "./contract";
-import { browserExecutionChannel, pairBrowser, type BrowserPairing } from "./execution-channel";
+import { browserExecutionChannel, pairBrowser, reconnectBrowser, type BrowserPairing } from "./execution-channel";
 import { NativeBrowserExecutions } from "./native-executions";
 import { denyNetwork } from "./network";
 
@@ -25,6 +28,14 @@ const assets = [
   "file-selection.cjs",
 ];
 
+function canReconnect(error: unknown) {
+  if (error instanceof ServiceError) return error.detail.retryable;
+  if (!error || typeof error !== "object") return false;
+  const { status, code } = error as { status?: number; code?: string };
+  if (status) return status === 408 || status === 429 || status >= 500;
+  return ["ECONNRESET", "ECONNABORTED", "EPIPE", "ETIMEDOUT", "ERR_STREAM_PREMATURE_CLOSE"].includes(code || "");
+}
+
 export class BrowserHost {
   private pairing?: BrowserPairing;
   private stop = new AbortController();
@@ -32,6 +43,8 @@ export class BrowserHost {
   private readonly native: NativeBrowserExecutions;
   private error = "";
   private network?: Awaited<ReturnType<typeof denyNetwork>>;
+  private draining: Promise<void> = Promise.resolve();
+  private listener?: Promise<void>;
 
   constructor(
     private window: StudioWindow,
@@ -61,38 +74,39 @@ export class BrowserHost {
   }
 
   async attach(client: CoreClient, key: string | null) {
-    await this.shutdown();
-    this.stop = new AbortController();
+    const previous = this.shutdown();
+    const scope = new AbortController();
+    this.stop = scope;
+    await previous;
+    if (scope.signal.aborted) return;
     this.error = "";
     if (!key) {
       this.notify();
       return;
     }
-    this.network = await denyNetwork();
-    const digest = createHash("sha256");
-    for (const name of assets)
-      digest.update(name + "\0").update(await readFile(join(this.root, name)));
-    const loaded = createRequire(join(this.root, "package.json"));
-    this.pairing = await pairBrowser(client, key, {
-      protocol: 1,
-      electron: process.versions.electron,
-      chromium: process.versions.chrome,
-      sdk: loaded("playwright-core/package.json").version,
-      assets: digest.digest("hex"),
-      host: createHash("sha256")
-        .update(await readFile(__filename))
-        .digest("hex"),
-    }, this.stop.signal);
-    this.notify();
-    const scope = this.stop;
-    void this.listen(this.pairing, this.network.rules, scope.signal).catch((error) => {
-      if (scope !== this.stop || scope.signal.aborted) return;
-      this.error = String(error.message);
-      this.pairing = undefined;
-      scope.abort();
-      this.cancelExecutions();
-      this.notify();
-    });
+    try {
+      const network = await denyNetwork();
+      if (scope.signal.aborted) {
+        await network.close();
+        return;
+      }
+      this.network = network;
+      const digest = createHash("sha256");
+      for (const name of assets)
+        digest.update(name + "\0").update(await readFile(join(this.root, name)));
+      const loaded = createRequire(join(this.root, "package.json"));
+      const pair = await pairBrowser(client, key, {
+        protocol: 1,
+        electron: process.versions.electron,
+        chromium: process.versions.chrome,
+        sdk: loaded("playwright-core/package.json").version,
+        assets: digest.digest("hex"),
+        host: createHash("sha256").update(await readFile(__filename)).digest("hex"),
+      }, scope.signal);
+      if (!scope.signal.aborted) this.listener = this.watch(pair, network.rules, scope.signal);
+    } catch (error) {
+      if (!scope.signal.aborted) throw error;
+    }
   }
   async unavailable(error: unknown) {
     await this.shutdown();
@@ -102,7 +116,40 @@ export class BrowserHost {
         : "Browser host initialization failed.";
     this.notify();
   }
-  private async listen(pair: BrowserPairing, proxyRules: string, signal: AbortSignal) {
+  private async watch(pair: BrowserPairing, proxyRules: string, signal: AbortSignal) {
+    let recovering = false;
+    let wait = 250;
+    while (!signal.aborted) {
+      try {
+        if (recovering) {
+          await delay(wait, undefined, { signal });
+          wait = Math.min(5000, wait * 2);
+          pair = await reconnectBrowser(pair, signal);
+        }
+        await this.listen(pair, proxyRules, signal, () => { wait = 250; });
+        return;
+      } catch (error) {
+        if (signal.aborted) return;
+        recovering = canReconnect(error);
+        this.pairing = undefined;
+        this.cancelExecutions();
+        const message = recovering ? "Browser connection interrupted. Reconnecting…"
+          : error instanceof Error ? error.message : "Browser host initialization failed.";
+        if (this.error !== message) {
+          this.error = message;
+          this.notify();
+        }
+        if (!recovering) {
+          const network = this.network;
+          this.network = undefined;
+          await network?.close();
+          return;
+        }
+      }
+    }
+  }
+
+  private async listen(pair: BrowserPairing, proxyRules: string, signal: AbortSignal, healthy: () => void) {
     const response = await pair.client.open(
       new URL(
         `/api/v1/browser-hosts/${pair.epoch}/events`,
@@ -118,31 +165,52 @@ export class BrowserHost {
         },
       },
     );
-    if (response.statusCode !== 200)
-      throw new Error("Browser host event stream was rejected.");
+    if (response.statusCode !== 200 || signal.aborted) {
+      response.destroy();
+      signal.throwIfAborted();
+      throw Object.assign(new Error("Browser host event stream was rejected."), { status: response.statusCode });
+    }
+    if (response.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "text/event-stream") {
+      response.destroy();
+      throw failure("invalid_sse", "Browser host did not return an event stream.");
+    }
+    this.pairing = pair;
+    this.error = "";
+    this.notify();
     const decoder = new SseDecoder();
-    for await (const chunk of response)
-      for (const frame of decoder.push(chunk)) {
-        if (signal.aborted) return;
-        const event = JSON.parse(frame.data);
-        const id: string = event.execution_id;
-        if (event.kind === "close") {
-          this.cancelExecution(id);
-        } else if (event.kind === "available" && !this.tasks.has(id)) {
-          const controller = new AbortController();
-          const executionSignal = AbortSignal.any([signal, controller.signal]);
-          const { claim, resource, application, report } = browserExecutionChannel(pair, id, executionSignal);
-          const io = { resource, application, report };
-          const done = claim()
-            .then(admission => this.native.run(id, admission, io, executionSignal, proxyRules))
-            .catch(() => {
-              if (!controller.signal.aborted) this.diagnostics?.record("browser_execution_unavailable");
-            });
-          this.tasks.set(id, { controller, done });
-          void done.finally(() => this.tasks.delete(id));
+    let received = false;
+    try {
+      for await (const chunk of response) {
+        if (!received) {
+          received = true;
+          healthy();
+        }
+        for (const frame of decoder.push(chunk)) {
+          if (signal.aborted) return;
+          const event = JSON.parse(frame.data);
+          const id: string = event.execution_id;
+          if (event.kind === "close") {
+            this.cancelExecution(id);
+          } else if (event.kind === "available" && !this.tasks.has(id)) {
+            const controller = new AbortController();
+            const executionSignal = AbortSignal.any([signal, controller.signal]);
+            const { claim, resource, application, report } = browserExecutionChannel(pair, id, executionSignal);
+            const io = { resource, application, report };
+            const done = claim()
+              .then(admission => this.native.run(id, admission, io, executionSignal, proxyRules))
+              .catch(() => {
+                if (!controller.signal.aborted) this.diagnostics?.record("browser_execution_unavailable");
+              });
+            this.tasks.set(id, { controller, done });
+            void done.finally(() => this.tasks.delete(id));
+          }
         }
       }
-    if (!signal.aborted) throw new Error("Browser host control connection ended.");
+    } finally {
+      response.destroy();
+    }
+    if (!signal.aborted)
+      throw failure("connection_failed", "Browser host control connection ended.", { retryable: true });
   }
   private cancelExecutions() {
     for (const id of this.tasks.keys()) this.cancelExecution(id);
@@ -151,13 +219,19 @@ export class BrowserHost {
     this.native.cancel(id);
     this.tasks.get(id)?.controller.abort();
   }
-  async shutdown() {
+  shutdown() {
     this.stop.abort();
     this.pairing = undefined;
     this.cancelExecutions();
-    await Promise.allSettled(Array.from(this.tasks.values(), task => task.done));
-    this.native.reset();
-    await this.network?.close();
+    const network = this.network;
+    const listener = this.listener;
     this.network = undefined;
+    this.listener = undefined;
+    const pending = Array.from(this.tasks.values(), task => task.done);
+    this.draining = Promise.allSettled([this.draining, listener, ...pending]).then(async () => {
+      this.native.reset();
+      await network?.close();
+    });
+    return this.draining;
   }
 }
