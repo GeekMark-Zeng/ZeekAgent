@@ -65,6 +65,8 @@ Token 消耗作为成本与延迟评价的独立指标：在结果质量、必�
 
 Goal 与普通策略使用逐字相同的用户正文和独立项目根目录，分别评价外部产物与首次自主交付。开发样本已完成两对，第二对反转了运行顺序。修复题 P3、P4 尚未执行。[同提示词交付质量对照方案](goal-standard-quality-comparison.md) · [P1 实测](../archive/verification/core-service/tide-rescue-p1-2026-11-03.md) · [P2 实测、截图与成本](../archive/verification/core-service/tide-rescue-p2-2026-11-04.md)
 
+HyperAgent 已完成与普通会话的两轮四组确定性对照。8 个样本使用相同库存项目和用户原文，记录独立外部评分、原生正式验收、浏览器回执及净耗时。[同题库存回放](../archive/verification/core-service/hyperagent-inventory-replay-2026-11-22.md)
+
 ## 真实 Coding 场景
 
 在既有工作区中新建唯一目录，不覆盖已有文件。覆盖复杂功能、视觉与窄屏、真实浏览器输入、持久化、动态子 Agent、权限拒绝和运行内引导。压缩后检查需求保留及重复执行，复验核对未变化证据能否复用。对照任务需记录范围和环境差异，不能只凭一次速度变化宣称优化有效。
