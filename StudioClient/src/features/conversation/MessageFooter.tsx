@@ -2,6 +2,7 @@ import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
 import { number, records, text, type RecordValue } from "../../state/records";
 import { IconButton } from "../../ui";
+import { CopyTextButton } from "../shared/CopyTextButton";
 
 export function MessageTime({ instant }: { instant?: string }) {
   const { preferences } = usePreferences();
@@ -16,7 +17,7 @@ export function MessageTime({ instant }: { instant?: string }) {
 }
 
 export function MessageFooter({ message }: { message: RecordValue }) {
-  const { openAction, notice } = useClient();
+  const { openAction } = useClient();
   const user = message.role === "user";
   const content = records(message.content_blocks)
     .filter((block) => block.type === "text")
@@ -32,25 +33,10 @@ export function MessageFooter({ message }: { message: RecordValue }) {
     ) &&
     !!content.trim();
   if (!user && !canFork) return null;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(content);
-      notice("Copied");
-    } catch (error) {
-      notice(error instanceof Error ? error.message : String(error));
-    }
-  };
   return (
     <footer className="message-footer">
       {user && <MessageTime instant={text(message.created_at)} />}
-      {user && (
-        <IconButton
-          icon="copy"
-          label="Copy message"
-          disabled={!content}
-          onClick={() => void copy()}
-        />
-      )}
+      {user && <CopyTextButton content={content} label="Copy message" />}
       {canFork && (
         <IconButton
           icon="fork"

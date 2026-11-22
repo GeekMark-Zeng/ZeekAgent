@@ -1313,13 +1313,9 @@ it("reads the current stop state when a previously viewed objective is opened ag
   intent = "stopped";
   await open();
   await screen.findByText("This objective was stopped.");
-  expect(
-    (
-      screen.getByRole("textbox", {
-        name: "Message HyperAgent",
-      }) as HTMLTextAreaElement
-    ).disabled,
-  ).toBe(true);
+  expect(screen.queryByRole("textbox", { name: "Message HyperAgent" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
+  expect(screen.getByRole("button", { name: "New objective" })).toBeTruthy();
 });
 
 it("retries the same global submission after a lost response and opens its durable message on restart", async () => {

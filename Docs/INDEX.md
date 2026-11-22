@@ -35,7 +35,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 品牌标志](design/studio-client/brand.md) | current | 2026-10-28 | 02b752cb3b16 |
-| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-11-22 | deba754eaf2f |
+| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-11-22 | bd3e11751ca2 |
 
 ## guides
 

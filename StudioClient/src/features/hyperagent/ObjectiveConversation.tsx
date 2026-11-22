@@ -8,6 +8,7 @@ import { Button, Glyph, IconButton } from "../../ui";
 import { GoalControl } from "../conversation/GoalControl";
 import { goalCommand } from "../conversation/goal-command";
 import { MenuSelect } from "../shared/MenuSelect";
+import { CopyTextButton } from "../shared/CopyTextButton";
 import { CoordinatorModel } from "./CoordinatorModel";
 import { CoordinationViewport, CoordinatorSignature, UserInstruction } from "./CoordinationTranscript";
 import { CoordinationBasis } from "./CoordinationContext";
@@ -95,6 +96,72 @@ function saveDraft(slot: string, value: Draft, persist = true) {
   } catch {
     /* Window storage may be unavailable. Keep the active draft in memory. */
   }
+}
+
+function RelatedDraft({ draft, reply }: { draft: Draft; reply?: WorkspaceReply | null }) {
+  const t = useTranslation();
+  const source = draft.fromResult;
+  const recipient = reply ?? draft.recipient;
+  const files = (draft.files ?? []).filter(file =>
+    file.path || file.producer_workspace_id || file.recipient_workspace_id || file.required_result);
+  if (!draft.text && !source && !files.length && !recipient?.outcome) return null;
+  return (
+    <details>
+      <summary>
+        <span>{t("Local draft")}</span>
+        {recipient?.outcome && <> · <span data-no-i18n>{recipient.outcome}</span></>}
+      </summary>
+      {draft.text && <div className="hyper-stopped-text">
+        <textarea readOnly rows={2} aria-label={t("Local draft")} value={draft.text} />
+        <CopyTextButton content={draft.text} label="Copy draft" />
+      </div>}
+      {source && <p>{t("Continuing from a result")} · <span data-no-i18n>
+        {text(source.workspace_name)} · v{number(source.version)}
+      </span></p>}
+      {files.length > 0 && <ul aria-label={t("Files to deliver")}>
+        {files.map(file => (
+          <li key={file.key}>
+            {file.path && <code>{file.path}</code>}
+            <span data-no-i18n>{[
+              file.sourceLabel || file.producer_workspace_id, file.targetLabel || file.recipient_workspace_id,
+            ].filter(Boolean).join(" → ")}</span>
+            {file.required_result && <span data-no-i18n>{file.required_result}</span>}
+          </li>
+        ))}
+      </ul>}
+    </details>
+  );
+}
+
+function StoppedObjective({ base, slot, draft, reply, error }: {
+  base: string; slot: string; draft: Draft; reply: WorkspaceReply | null; error: string;
+}) {
+  const t = useTranslation();
+  const [saved] = useState(() => {
+    // Discover scoped reply keys once. Read values only for this service, database and objective.
+    const prefix = "[" + JSON.stringify(base) + ",";
+    const keys = new Set([base]);
+    for (const key of volatileDrafts.keys()) if (key.startsWith(prefix)) keys.add(key);
+    try {
+      const total = localStorage.length;
+      for (let index = 0; index < total; index++) {
+        const key = localStorage.key(index);
+        if (key?.startsWith(prefix)) keys.add(key);
+      }
+    } catch {
+      /* In-memory drafts remain accessible when window storage is unavailable. */
+    }
+    keys.delete(slot);
+    return [...keys];
+  });
+  return (
+    <footer className="hyper-stopped">
+      <p role="status"><Glyph name="stop" size={14} />{t("This objective was stopped.")}</p>
+      {error && <p role="alert">{t(error)}</p>}
+      <RelatedDraft draft={draft} reply={reply} />
+      {saved.map(key => <RelatedDraft key={key} draft={readDraft(key)} />)}
+    </footer>
+  );
 }
 
 export function InputHistory({
@@ -701,7 +768,9 @@ export function ObjectiveConversation({
                 <p role="status" className="hyper-muted">{t("Loading…")}</p>
               ) : undefined}
             </InputHistory>
-        <form
+        {id && detail.intent === "stopped" ? (
+          <StoppedObjective key={slot} base={baseSlot} slot={slot} draft={draft} reply={reply} error={error} />
+        ) : <form
           className="hyper-composer"
           onSubmit={(e) => {
             e.preventDefault();
@@ -872,12 +941,7 @@ export function ObjectiveConversation({
               }
             />
           </footer>
-        </form>
-        {detail.intent === "stopped" && (
-          <p className="hyper-muted hyper-stopped">
-            This objective was stopped.
-          </p>
-        )}
+        </form>}
       </section>
     </Localized>
   );

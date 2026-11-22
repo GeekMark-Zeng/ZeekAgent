@@ -612,7 +612,41 @@
   min-height: 30px;
 }
 .hyper-stopped {
-  padding: 0 16px 12px;
+  margin: 4px clamp(14px, 2.3vw, 30px) 12px;
+  padding-block-start: 9px;
+  border-block-start: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .9em;
+  max-height: 32vh;
+  overflow: auto;
+}
+.hyper-stopped p { margin: 0; line-height: 1.5; }
+.hyper-stopped > p { display: flex; align-items: center; gap: 7px; }
+.hyper-stopped [role="alert"] { color: var(--red); }
+.hyper-stopped details { margin-block-start: 5px; }
+.hyper-stopped summary { width: fit-content; max-width: 100%; overflow-wrap: anywhere; cursor: pointer; }
+.hyper-stopped-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  margin-block-start: 6px;
+}
+.hyper-stopped-text textarea {
+  width: 100%;
+  field-sizing: content;
+  min-height: 2lh;
+  max-height: 16vh;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  resize: none;
+  color: var(--text);
+}
+.hyper-stopped ul { margin: 5px 0; padding-inline-start: 1.3em; }
+.hyper-stopped li > * {
+  display: block;
+  overflow-wrap: anywhere;
 }
 .hyper-read-error {
   display: flex;

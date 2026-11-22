@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 为停止后的目标腾出阅读空间
+
+空草稿的目标停止后，底部切换为一行状态。在同一条三工作区记录和 1280 × 859 的桌面内容区内，底部占用由 174 px 减至 45 px，对话历史多出 129 px。另一次在无服务商配置的桌面资料中创建目标，输入两行草稿后停止，能展开本地草稿查看原有缩进和复制按钮。桌面回归覆盖原文复制、接收方草稿和跨数据库隔离。[协调台交互](../../../design/studio-client/hyperagent-ui.md) · [草稿回归](../../../../StudioClient/tests/hyperagent-stopped-draft.test.tsx)
+
 ## 2026-11-22 停止目标后查看各工作区结果
 
 协调台保留每个工作区在总目标停止前完成的交付和执行失败。展开失败工单时，原因和原检查点排在设置之前。已结算的工单显示已使用的模型，隐藏失效的实时权限提示和下一轮模型。正式 Electron 客户端用三个原生 Run 的记录验收了深色侧栏与浅色窄屏抽屉。[三工作区回放](../../verification/core-service/hyperagent-three-workspace-stop-2026-11-22.md)
