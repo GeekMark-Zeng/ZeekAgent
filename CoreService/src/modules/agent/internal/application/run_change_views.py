@@ -32,9 +32,12 @@ from zeekagent.modules.storage.api.change_documents import ChangeDocuments
 from zeekagent.modules.storage.api.change_view_diffs import MAX_INPUT_BYTES, text_preview
 from zeekagent.modules.storage.api.conversation_tables import sessions
 from zeekagent.modules.storage.api.operation_tables import operations
-from zeekagent.modules.storage.api.recorded_file_changes import coalesce_files
+from zeekagent.modules.storage.api.recorded_file_changes import (
+    coalesce_files,
+    recorded_delivery_file,
+)
 from zeekagent.modules.storage.api.resource_scope import require_session
-from zeekagent.modules.storage.api.run_repository import read_run, run_row
+from zeekagent.modules.storage.api.run_repository import read_run, visible_run_owner
 from zeekagent.modules.storage.api.run_tables import runs
 from zeekagent.modules.storage.api.snapshot_file_change import (
     fill_snapshot_handles,
@@ -168,27 +171,30 @@ class RunChangeViews:
         self, identifier: str, message_id: str, path: str
     ) -> dict[str, Any] | None:
         async with self.database.engine.connect() as connection:
-            run = await read_run(connection, identifier)
-        for phase in reversed(run.phases):
-            delivery = phase.details.get("delivery")
-            if (
-                phase.phase != "response"
-                or phase.status != "completed"
-                or not isinstance(delivery, dict)
-                or delivery.get("final_message_id") != message_id
-            ):
-                continue
-            files = delivery.get("files")
-            if not isinstance(files, list):
-                return None
-            item = next((f for f in files if isinstance(f, dict) and f.get("path") == path), None)
-            if item and item.get("line_stats_unavailable") == "intervening_changes":
-                _, recorded, unknown, active, _ = await self.recorded(identifier)
-                if not unknown and not active:
-                    current = next((f for f in recorded if f.get("path") == path), None)
-                    return repair_legacy_file(item, current)
-            return item
-        return None
+            await connection.exec_driver_sql("BEGIN")
+            owner = await visible_run_owner(connection, identifier)
+            entry = await recorded_delivery_file(connection, identifier, message_id, path)
+        if entry is None:
+            return None
+        item, revalidated = entry
+        if revalidated:
+            verified = {
+                "snapshot_id": item.get("after_snapshot_id"),
+                "digest": item.get("manifest_digest"),
+            }
+            saved = await snapshot_file_change(self.artifacts, owner, path, verified, verified)
+            if not saved.get("after_artifact_id") or (
+                saved["after_artifact_id"],
+                saved["after_hash"],
+            ) != (item.get("after_artifact_id"), item.get("after_hash")):
+                return {"omitted_reason": "snapshot_unavailable"}
+            return {**item, "kind": "unchanged"}
+        if item.get("line_stats_unavailable") == "intervening_changes":
+            _, recorded, unknown, active, _ = await self.recorded(identifier)
+            if not unknown and not active:
+                current = next((f for f in recorded if f.get("path") == path), None)
+                return repair_legacy_file(item, current)
+        return item
 
     async def diff(
         self,
@@ -217,7 +223,7 @@ class RunChangeViews:
         if documents and view and document_id:
             if not checkpoint:
                 async with self.database.engine.connect() as connection:
-                    await run_row(connection, identifier)
+                    await visible_run_owner(connection, identifier)
             return await asyncio.to_thread(documents.read, scope, document_id, view, offset)
         if checkpoint:
             cursor = verification_cursor(saved, run)
@@ -258,6 +264,8 @@ class RunChangeViews:
         contents: list[bytes] = []
         total = 0
         for side in ("before", "after"):
+            if side == "before" and item.get("kind") == "unchanged":
+                continue
             if item.get("kind") == ("add" if side == "before" else "delete"):
                 contents.append(b"")
                 continue
@@ -279,6 +287,9 @@ class RunChangeViews:
             except (ServiceError, OSError):
                 result.omitted_reason = "snapshot_unavailable"
                 return result
+        if item.get("kind") == "unchanged":
+            # The completed response reverified identical bytes without writing this path.
+            contents.insert(0, contents[0])
         if documents and view:
             return await asyncio.to_thread(
                 documents.open,

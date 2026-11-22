@@ -3,6 +3,7 @@
 from typing import Literal, Protocol
 
 from zeekagent.domain.hyper_context import HyperContextSources, HyperObjectiveContext
+from zeekagent.domain.hyper_handoffs import HyperHandoffFileSource
 from zeekagent.domain.hyper_inquiries import (
     HyperInquiryReceipt,
     HyperProgressSnapshot,
@@ -90,6 +91,10 @@ class NotificationPort(Protocol):
 
 
 class WorkItemQueuePort(Protocol):
+    async def handoff_source(
+        self, task_id: str, objective_id: str, handoff_id: str
+    ) -> HyperHandoffFileSource: ...
+
     async def set_priority(
         self, task_id: str, body: HyperTaskPriorityPatch, key: str, version: int
     ) -> MutationResult: ...

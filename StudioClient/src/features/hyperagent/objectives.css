@@ -596,6 +596,38 @@
   padding-top: 5px;
   overflow-wrap: anywhere;
 }
+.hyper-handoff-file {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  width: fit-content;
+  min-height: 30px;
+  margin-top: 3px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--blue);
+  background: transparent;
+  text-align: start;
+}
+.hyper-handoff-file code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hyper-handoff-file svg,
+.hyper-handoff-file small {
+  flex: none;
+}
+.hyper-handoff-file:hover {
+  background: var(--hover);
+}
+.hyper-handoff-file:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
 .hyper-state span {
   display: inline-block;
   width: 7px;

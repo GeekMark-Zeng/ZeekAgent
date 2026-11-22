@@ -354,6 +354,12 @@
 .change-details .diff-header .button {
   flex-shrink: 0;
 }
+.change-details .diff-header > small {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-weight: 400;
+  text-align: end;
+}
 .change-details .diff-code {
   max-height: none;
   min-height: 0;

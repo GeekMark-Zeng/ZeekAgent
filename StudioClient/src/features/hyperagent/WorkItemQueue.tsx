@@ -11,6 +11,7 @@ import { WorkspaceExecution } from "./WorkspaceExecution";
 import { JointHistory } from "./JointHistory";
 import { TaskControls } from "./TaskControls";
 import { ReceivedInstructions } from "./ReceivedInstructions";
+import { HandoffFileLink } from "./HandoffFileLink";
 import { QueueCounts } from "./QueueCounts";
 
 import { activityAppearance, activityLabels as labels } from "./work-item-activity";
@@ -65,11 +66,9 @@ function Dependencies({ id, goal }: { id: string; goal: string }) {
                         : "Awaiting its delivery receipt"}
               </span>
             </small>
-            {record(edge.handoff).path ? (
-              <code data-no-i18n title={text(record(edge.handoff).digest)}>
-                {text(record(edge.handoff).path)} · v
-                {number(record(edge.handoff).publication_version)}
-              </code>
+            {record(edge.handoff).id && (edge.state === "available" || edge.state === "read") ? (
+              <HandoffFileLink key={text(record(edge.handoff).id)}
+                task={id} goal={goal} handoff={record(edge.handoff)} />
             ) : null}
           </div>
         ))}

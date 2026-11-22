@@ -34,17 +34,19 @@ export function ChangeTextViewer({
   operation,
   options,
   onRefresh,
+  contentOnly = false,
 }: {
   first: Page;
   operation: Operation;
   options: RequestOptions;
   onRefresh: () => void;
+  contentOnly?: boolean;
 }) {
   const t = useTranslation();
   const [view, setView] = useState<View>(first.view);
   return (
     <>
-      <div
+      {!contentOnly && <div
         className="change-view-options"
         role="group"
         aria-label={t("File view")}
@@ -59,9 +61,10 @@ export function ChangeTextViewer({
             {t(views[key])}
           </button>
         ))}
-      </div>
+      </div>}
       <TextWindow
         key={view}
+        source={contentOnly}
         {...{ first, view, operation, options, onRefresh }}
       />
     </>

@@ -1,4 +1,8 @@
 {
+  "Open delivered file in Changes": "\u5728\u53d8\u66f4\u9875\u6253\u5f00\u539f\u4ea4\u4ed8\u6587\u4ef6",
+  "Reverified without changes": "\u5df2\u590d\u9a8c\uff0c\u5185\u5bb9\u672a\u53d8",
+  "The file handoff is no longer available.": "\u8be5\u6587\u4ef6\u7684\u4ea4\u4ed8\u6388\u6743\u5df2\u5931\u6548\u3002",
+  "The original file receipt could not be verified.": "\u65e0\u6cd5\u6838\u5b9e\u539f\u59cb\u6587\u4ef6\u4ea4\u4ed8\u56de\u6267\u3002",
   "Workspace task permissions": "\u5de5\u4f5c\u533a\u5de5\u5355\u6743\u9650",
   "Use Goal for new workspace tasks": "\u65b0\u5efa\u5de5\u4f5c\u533a\u4efb\u52a1\u4f7f\u7528 Goal",
   "New workspace tasks will use Goal.": "\u65b0\u5efa\u7684\u5de5\u4f5c\u533a\u4efb\u52a1\u5c06\u4f7f\u7528 Goal \u9a8c\u6536\u3002",

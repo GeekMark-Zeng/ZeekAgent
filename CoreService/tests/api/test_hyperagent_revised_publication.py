@@ -164,6 +164,10 @@ async def test_revalidation_can_forward_an_unchanged_designated_path_only_if_it_
             before = [await work_item(client, item) for item in (service, page)]
             (old,) = await prerequisites(client, page)
             assert old["state"] == "read"
+
+            def source_url(reference):
+                return f"{ROOT}/tasks/{page}/handoffs/{reference['handoff']['id']}/source"
+
             may_report.set()
             async with asyncio.timeout(20):
                 while True:
@@ -178,6 +182,9 @@ async def test_revalidation_can_forward_an_unchanged_designated_path_only_if_it_
             assert len(receipt["dependency_changes"]) == 1, receipt
             (stale,) = await prerequisites(client, page)
             assert stale["state"] == "review_required" and not stale.get("handoff")
+            assert (
+                await client.get(source_url(old), params={"objective_id": goal})
+            ).status_code == 404
             assert (await work_item(client, page))["run_id"] == before[1]["run_id"]
             # The user may change the real project while its managed work item is settled.
             if path_state == "removed":
@@ -214,6 +221,20 @@ async def test_revalidation_can_forward_an_unchanged_designated_path_only_if_it_
                 current["handoff"]["digest"] == old["handoff"]["digest"]
                 and current["handoff"]["id"] != old["handoff"]["id"]
             )
+            source = await client.get(source_url(current), params={"objective_id": goal})
+            assert source.status_code == 200, source.text
+            assert source.json()["revalidated"] and source.json()["run_id"] == now["run_id"]
+            assert source.json()["message_id"] == now["execution"]["delivery"]["message_id"]
+            preview = await client.get(
+                f"/api/v1/runs/{now['run_id']}/change-diff",
+                params={
+                    "path": "service.txt",
+                    "delivery_message_id": source.json()["message_id"],
+                    "view": "after",
+                },
+            )
+            assert preview.status_code == 200, preview.text
+            assert [row["content"] for row in preview.json()["page"]["rows"]] == ["stable bytes"]
             async with asyncio.timeout(30):
                 while True:
                     event = app.state.connections.business.events_committed

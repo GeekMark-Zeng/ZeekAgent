@@ -109,9 +109,12 @@ async def snapshot_file_change(
         ), path in tree.directories
 
     try:
-        (before, before_dir), (after, after_dir) = await asyncio.to_thread(
-            lambda: [entry(manifest) for manifest in manifests]
-        )
+        if baseline == verified:
+            before, before_dir = after, after_dir = await asyncio.to_thread(entry, manifests[0])
+        else:
+            (before, before_dir), (after, after_dir) = await asyncio.to_thread(
+                lambda: [entry(manifest) for manifest in manifests]
+            )
     except (ServiceError, OSError):
         return unavailable
     if not before and not after:

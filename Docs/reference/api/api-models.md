@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.144; 494 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.144; 495 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -6539,3 +6539,18 @@ Additional properties: false. Conditional definitions: none.
 | task_id | yes | `string` |  |
 | priority | yes | `"normal" \| "urgent"` |  |
 | version | yes | `number` | minimum: 1 |
+
+## HyperHandoffFileSource
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workspace_id | yes | `string` | minLength: 1 |
+| session_id | yes | `string` | minLength: 1 |
+| run_id | yes | `string` | minLength: 1 |
+| generation | yes | `number` | minimum: 1 |
+| message_id | yes | `string` | minLength: 1 |
+| path | yes | `string` | minLength: 1 |
+| digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| revalidated | yes | `boolean` |  |

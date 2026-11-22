@@ -146,6 +146,8 @@ paths:
     $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1tasks~1{task_id}~1priority
   /api/v1/hyperagent/tasks/{task_id}/dependencies:
     $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1tasks~1{task_id}~1dependencies
+  /api/v1/hyperagent/tasks/{task_id}/handoffs/{handoff_id}/source:
+    $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1tasks~1{task_id}~1handoffs~1{handoff_id}~1source
   /api/v1/hyperagent/workspaces/{workspace_id}/activity:
     $ref: ./paths/hyper-inquiries.yaml#/~1api~1v1~1hyperagent~1workspaces~1{workspace_id}~1activity
   /api/v1/hyperagent/workspaces/{workspace_id}/profile:
@@ -454,6 +456,7 @@ components:
     HyperFileHandoff: {$ref: './schemas/hyper-objectives.yaml#/HyperFileHandoff'}
     HyperFileHandoffState: {$ref: './schemas/hyper-objectives.yaml#/HyperFileHandoffState'}
     HyperHandoffReference: {$ref: './schemas/hyper-tasks.yaml#/HyperHandoffReference'}
+    HyperHandoffFileSource: {$ref: './schemas/hyper-tasks.yaml#/HyperHandoffFileSource'}
     HyperProgressSnapshot: {$ref: './schemas/hyper-inquiries.yaml#/HyperProgressSnapshot'}
     HyperReviewAdvice: {$ref: './schemas/hyper-inquiries.yaml#/HyperReviewAdvice'}
     HyperReportReference: {$ref: './schemas/hyper-inquiries.yaml#/HyperReportReference'}

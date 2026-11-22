@@ -36,6 +36,19 @@ HyperHandoffReference:
       type: integer
       minimum: 1
   required: [id, path, digest, publication_version]
+HyperHandoffFileSource:
+  type: object
+  additionalProperties: false
+  required: [workspace_id, session_id, run_id, generation, message_id, path, digest, revalidated]
+  properties:
+    workspace_id: {type: string, minLength: 1}
+    session_id: {type: string, minLength: 1}
+    run_id: {type: string, minLength: 1}
+    generation: {type: integer, minimum: 1}
+    message_id: {type: string, minLength: 1}
+    path: {type: string, minLength: 1}
+    digest: {type: string, pattern: '^sha256:[a-f0-9]{64}$'}
+    revalidated: {type: boolean}
 HyperPrerequisite:
   properties:
     id:

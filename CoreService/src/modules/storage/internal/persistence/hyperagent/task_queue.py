@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, Select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.hyper_handoffs import HyperHandoffReference
+from zeekagent.domain.hyper_handoffs import HyperHandoffFileSource, HyperHandoffReference
 from zeekagent.domain.hyper_inquiries import HyperWorkspaceReportPage
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_tasks import (
@@ -42,6 +42,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report 
     execution_report,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import RESTART
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_source import file_source
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     unmet_prerequisite,
     valid_grants,
@@ -297,6 +298,13 @@ def task_rows(
 
 
 class WorkItemQueue:
+    async def handoff_source(
+        self, task_id: str, objective_id: str, handoff_id: str
+    ) -> HyperHandoffFileSource:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            return await file_source(connection, task_id, objective_id, handoff_id)
+
     async def reports(
         self,
         task_id: str,

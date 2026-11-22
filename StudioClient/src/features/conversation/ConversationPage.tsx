@@ -193,17 +193,26 @@ function SessionConversation({
         id:
           source.kind === "checkpoint"
             ? ("checkpoints" as const)
-            : ("conversation" as const),
+            : source.kind === "delivery_file"
+              ? ("changes" as const)
+              : ("conversation" as const),
       },
     [source],
   );
   useEffect(() => {
-    if (source?.kind === "checkpoint")
+    if (source?.kind === "checkpoint") {
       setCheckpointReveal({
         sessionId: selectedSessionId,
         runId: source.runId,
         checkpointId: source.id,
       });
+    } else if (source?.kind === "delivery_file") {
+      const { path, digest, revalidated } = source;
+      setDeliveryChange({
+        runId: source.runId, messageId: source.id, path,
+        files: [{ path, after_hash: digest, revalidated }],
+      });
+    }
   }, [source, selectedSessionId]);
   const openChange = (change: DeliveryChange) => {
     setDeliveryChange(change);
@@ -432,7 +441,7 @@ function SessionConversation({
                   )}
                   <ConversationViewport
                     messages={history}
-                    source={source?.kind === "checkpoint" ? undefined : source}
+                    source={source?.kind === "checkpoint" || source?.kind === "delivery_file" ? undefined : source}
                     sourceReady={
                       !!session.id && !historyLoading && !viewingAgent
                     }

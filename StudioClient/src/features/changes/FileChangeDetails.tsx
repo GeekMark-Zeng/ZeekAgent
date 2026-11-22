@@ -54,6 +54,7 @@ export function FileChangeDetails({
   const t = useTranslation();
   const path = text(file.path);
   const area = text(file.area);
+  const revalidated = !!deliveryMessageId && file.revalidated === true;
   const operation =
     source === "git" ? "getWorkspaceGitDiff" : "getRunChangeDiff";
   const options = useMemo<RequestOptions>(
@@ -61,7 +62,7 @@ export function FileChangeDetails({
       path: { [source === "git" ? "workspace_id" : "run_id"]: identifier },
       query: {
         path,
-        view: "diff",
+        view: revalidated ? "after" : "diff",
         ...(checkpointId
           ? { checkpoint_id: checkpointId }
           : deliveryMessageId
@@ -70,7 +71,7 @@ export function FileChangeDetails({
         ...(source === "git" ? { area } : {}),
       },
     }),
-    [source, identifier, path, revision, deliveryMessageId, checkpointId, area],
+    [source, identifier, path, revision, deliveryMessageId, checkpointId, area, revalidated],
   );
   const key = `${endpoint}:${api.key(operation, options)}`;
   const [result, setResult] = useState<{
@@ -147,7 +148,7 @@ export function FileChangeDetails({
   const lines = unifiedDiffLines(diff);
   const reason = text(data?.omitted_reason) || (data?.binary ? "binary" : "");
   const snapshotFile =
-    checkpointId && data
+    (checkpointId || deliveryMessageId) && data
       ? {
           ...file,
           before_artifact_id: data.before_artifact_id,
@@ -159,6 +160,7 @@ export function FileChangeDetails({
       <header className="diff-header">
         <Glyph name="file" size={15} />
         <span data-no-i18n>{path}</span>
+        {revalidated && <small>{t("Reverified without changes")}</small>}
       </header>
       {error ? (
         <div className="change-preview-notice" role="alert">
@@ -196,6 +198,7 @@ export function FileChangeDetails({
             <ChangeTextViewer
               key={(data.page as Schemas["ChangeTextPage"]).document_id}
               first={data.page as Schemas["ChangeTextPage"]}
+              contentOnly={revalidated}
               operation={operation}
               options={options}
               onRefresh={onRefresh}

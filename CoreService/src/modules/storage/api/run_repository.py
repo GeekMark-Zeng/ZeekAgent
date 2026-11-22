@@ -30,3 +30,6 @@ from zeekagent.modules.storage.internal.persistence.run_repository import (
 from zeekagent.modules.storage.internal.persistence.run_repository import (
     transition as transition,
 )
+from zeekagent.modules.storage.internal.persistence.run_repository import (
+    visible_run_owner as visible_run_owner,
+)

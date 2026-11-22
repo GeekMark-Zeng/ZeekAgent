@@ -1,6 +1,6 @@
 """Transactional run projections and lifecycle invariants."""
 
-from typing import Any
+from typing import Any, Never
 
 from pydantic import JsonValue
 from sqlalchemy import bindparam, or_, select, update
@@ -59,11 +59,23 @@ _visible_run = (
 
 
 async def run_row(connection: AsyncConnection, run_id: str) -> RowMapping:
-    from zeekagent.modules.storage.internal.persistence.resource_scope import require_session
-
     row = (await connection.execute(_visible_run, {"run_id": run_id})).mappings().one_or_none()
     if row is not None:
         return row
+    await _missing_run(connection, run_id)
+
+
+async def visible_run_owner(connection: AsyncConnection, run_id: str) -> str:
+    query = _visible_run.with_only_columns(tables.runs.c.session_id)
+    session_id = await connection.scalar(query, {"run_id": run_id})
+    if session_id is None:
+        await _missing_run(connection, run_id)
+    return str(session_id)
+
+
+async def _missing_run(connection: AsyncConnection, run_id: str) -> Never:
+    from zeekagent.modules.storage.internal.persistence.resource_scope import require_session
+
     # Preserve the owner-specific not-found response when a retained run is already hidden.
     owner = await connection.scalar(
         select(tables.runs.c.session_id).where(tables.runs.c.id == run_id)

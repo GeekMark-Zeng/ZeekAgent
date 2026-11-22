@@ -38,6 +38,7 @@ export type ConversationSource =
   | ({ runId: string; generation: number } & (
       | { kind: "question" | "approval"; id: string; version: number }
       | { kind: "checkpoint"; id: string }
+      | { kind: "delivery_file"; id: string; path: string; digest: string; revalidated: boolean }
     ));
 export interface ClientContext {
   api: CoreApi;

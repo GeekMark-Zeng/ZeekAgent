@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-22
+reviewed: 2026-11-23
 ---
 
 # HyperAgent 原生实现进度
@@ -243,6 +243,8 @@ Windows 实机回放中，服务和页面先分别通过本地检查，页面随
 工单的有效权限取原会话、源授权和工单配置共同允许的范围。接管运行中任务时，服务在同一事务保存受托指令、工单绑定、执行权限与新代次。授权记录引用交接前的检查点，历史检查点沿用原有保留策略。新代次重新获取验收基线。分配给接收方的用户原话进入原生文件范围检查，协调指令单独署名。接管后的模型请求与记忆提取均须使用获准的模型端点。只有新代次的正式交付可计入工单。交接失败时，原任务可以继续私有执行。[运行中任务回归](../../../CoreService/tests/api/test_hyperagent_live_adoptions.py) · [已完成任务回归](../../../CoreService/tests/api/test_hyperagent_adoptions.py)
 
 ### 查看工单在等什么
+
+接收方可以从「前置交付」打开生产方的文件。点击时，服务在同一次数据库读取中核对目标、接收工单、授权及依赖版本，从发布记录取得原 Run 和代次，再比对最终答复回执、文件摘要、产物和快照。协调视图只取得这一份文件的位置。工作区「变更」页从指定答复读取内容；只复验了相同内容时，还会核对原会话保存的快照清单和路径。已撤回的授权和被替换的版本均无法解析。生产方重试后仍有效的上一版交付可以正常查阅。[交付与撤回用例](../../../CoreService/tests/api/test_hyperagent_handoffs.py) · [不改内容的复验用例](../../../CoreService/tests/api/test_hyperagent_revised_publication.py)
 
 停止总目标后，工单的控制状态 `state` 为 `stopped`。查看各工作区实际执行结果应使用 `activity`。已经成功或失败的 Run 保留各自结果，可以按结果筛选并查看证据或原因。仍有操作待结算时显示「正在停止」。目标进度按同一规则计数。[三工作区停止与重启验证](../../archive/verification/core-service/hyperagent-three-workspace-stop-2026-11-22.md)
 

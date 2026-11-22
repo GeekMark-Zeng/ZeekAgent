@@ -211,6 +211,49 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
                 async with occupied_writer(app), asyncio.timeout(2):
                     page = await reader.read(ReadHandoffInput(handoff_id=grant, offset=2, length=4))
                 assert page["text"] == source_text[2:6] and page["next_offset"] == 6
+                upstream = next(row for row in rows if row["workspace_id"] == first["id"])
+                origin = (await client.get(f"{ROOT}/tasks/{upstream['id']}")).json()
+                run_url = "/api/v1/runs/" + origin["run_id"]
+                original = (await client.get(run_url)).json()
+                retry = await client.post(
+                    f"/api/v1/turns/{original['turn_id']}/runs",
+                    json={"retry_of_run_id": original["id"]},
+                    headers=key("repeat-producer"),
+                )
+                assert retry.status_code == 202, retry.text
+                assert (await client.get(f"{ROOT}/tasks/{upstream['id']}")).json()[
+                    "run_id"
+                ] != original["id"]
+                source_url = f"{ROOT}/tasks/{target['id']}/handoffs/{grant}/source"
+                source = await client.get(source_url, params={"objective_id": goal})
+                assert source.status_code == 200, source.text
+                assert source.headers["Cache-Control"] == "no-store"
+                assert source.json() == {
+                    "workspace_id": first["id"],
+                    "session_id": origin["session_id"],
+                    "run_id": original["id"],
+                    "generation": original["generation"],
+                    "message_id": origin["execution"]["delivery"]["message_id"],
+                    "path": "schema.txt",
+                    "digest": page["digest"],
+                    "revalidated": False,
+                }
+                for wrong_url, objective in [
+                    (source_url.replace(target["id"], upstream["id"]), goal),
+                    (source_url, "unrelated-objective"),
+                ]:
+                    assert (
+                        await client.get(wrong_url, params={"objective_id": objective})
+                    ).status_code == 404
+                preview = await client.get(
+                    run_url + "/change-diff",
+                    params={
+                        "path": "schema.txt",
+                        "delivery_message_id": source.json()["message_id"],
+                        "view": "after",
+                    },
+                )
+                assert [row["content"] for row in preview.json()["page"]["rows"]] == [source_text]
             finally:
                 finish.set()
         if scenario == "withdrawn":
@@ -226,6 +269,19 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
                 response = await asyncio.wait_for(client.post(path, **args), 2)
                 assert response.status_code == 200 and response.json()["status"] == "revoked"
                 assert (await client.post(path, **args)).json() == response.json()
+                listed = json.loads(
+                    next(
+                        m["content"]
+                        for m in reversed(incoming[1]["messages"])
+                        if m["role"] == "tool"
+                    )
+                )
+                source_url = (
+                    f"{ROOT}/tasks/{target['id']}/handoffs/{listed['items'][0]['id']}/source"
+                )
+                assert (
+                    await client.get(source_url, params={"objective_id": goal})
+                ).status_code == 404
             finally:
                 release.set()
         await wait_status(client, detail["run_id"], "succeeded")

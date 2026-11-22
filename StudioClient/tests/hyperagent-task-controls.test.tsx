@@ -70,6 +70,47 @@ const run = {
   },
 };
 
+it.each(["available", "withdrawn"])("resolves a received file against its %s grant on click", async state => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const client = clientContext();
+  const detail = { ...task, dependency_count: 1 };
+  const handoff = { id: "grant", path: "src/schema.ts", digest: "digest", publication_version: 2 };
+  bridge.request.mockImplementation(async (op, options) => {
+    let data: Record<string, unknown> = { items: [] };
+    if (op === "getHyperTask") data = detail;
+    if (op === "listHyperTaskDependencies") {
+      data = { items: [{ id: "edge", required_result: "Schema", state: "read", handoff }] };
+    }
+    if (op === "getHyperHandoffFileSource") {
+      expect(options.path).toEqual({ task_id: "item", handoff_id: "grant" });
+      expect(options.query).toEqual({ objective_id: "objective" });
+      if (state === "withdrawn") throw new Error("The file handoff is no longer available.");
+      data = {
+        workspace_id: "producer", session_id: "original-session", run_id: "previous-run",
+        generation: 1, message_id: "final", path: handoff.path, digest: handoff.digest, revalidated: true,
+      };
+    }
+    return { status: 200, headers: {}, data };
+  });
+  render(<PreferencesProvider><ClientTestContext value={client}>
+    <TaskDetail row={detail} goal="objective" />
+  </ClientTestContext></PreferencesProvider>);
+  const link = await screen.findByRole("button", { name: /src\/schema\.ts/ });
+  expect(bridge.request.mock.calls.some(([op]) => op === "getHyperHandoffFileSource")).toBe(false);
+  fireEvent.click(link);
+  if (state === "withdrawn") {
+    expect((await screen.findByRole("alert")).textContent).toBe("The file handoff is no longer available.");
+    expect(client.selectWorkspace).not.toHaveBeenCalled();
+    expect(client.selectSession).not.toHaveBeenCalled();
+    return;
+  }
+  await waitFor(() => expect(client.selectWorkspace).toHaveBeenCalledWith("producer"));
+  expect(client.selectSession).toHaveBeenCalledWith("original-session", {
+    kind: "delivery_file", id: "final", runId: "previous-run", generation: 1,
+    path: handoff.path, digest: handoff.digest, revalidated: true,
+  });
+});
+
 it("shows the localized provider failure and its original checkpoint after a global stop", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
   const reason = "The provider rejected the request parameters. Check the protocol and model capabilities or limits.";

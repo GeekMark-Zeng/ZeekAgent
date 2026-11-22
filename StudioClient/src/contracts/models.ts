@@ -494,4 +494,5 @@ export interface Schemas {
   HyperDispatchEvent: import("./models/HyperDispatchEvent").HyperDispatchEvent;
   HyperTaskPriorityPatch: import("./models/HyperTaskPriorityPatch").HyperTaskPriorityPatch;
   HyperTaskPriorityReceipt: import("./models/HyperTaskPriorityReceipt").HyperTaskPriorityReceipt;
+  HyperHandoffFileSource: import("./models/HyperHandoffFileSource").HyperHandoffFileSource;
 }

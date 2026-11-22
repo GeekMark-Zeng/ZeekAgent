@@ -20,7 +20,7 @@ from zeekagent.domain.hyper_execution_settings import (
     HyperTaskSettingsPatch,
     HyperTaskSettingsReceipt,
 )
-from zeekagent.domain.hyper_handoffs import HyperFileHandoffState
+from zeekagent.domain.hyper_handoffs import HyperFileHandoffState, HyperHandoffFileSource
 from zeekagent.domain.hyper_inquiries import (
     HyperInquiryReceipt,
     HyperProgressSnapshot,
@@ -543,6 +543,18 @@ async def task_dependencies(
     cursor: Cursor = None,
 ) -> HyperPrerequisitePage:
     return await coordinator.tasks.prerequisites(task_id, objective_id, limit, cursor)
+
+
+@router.get(
+    "/tasks/{task_id}/handoffs/{handoff_id}/source",
+    operation_id="getHyperHandoffFileSource",
+    summary="Locate the producing workspace's original delivered file",
+)
+async def handoff_file_source(
+    task_id: str, handoff_id: str, objective_id: str, coordinator: Coordinator, response: Response
+) -> HyperHandoffFileSource:
+    response.headers["Cache-Control"] = "no-store"
+    return await coordinator.tasks.handoff_source(task_id, objective_id, handoff_id)
 
 
 @router.get(

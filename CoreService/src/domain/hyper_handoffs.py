@@ -41,6 +41,17 @@ class HyperHandoffReference(StrictModel):
     publication_version: PositiveInt
 
 
+class HyperHandoffFileSource(StrictModel):
+    workspace_id: NonemptyString
+    session_id: NonemptyString
+    run_id: NonemptyString
+    generation: PositiveInt
+    message_id: NonemptyString
+    path: NonemptyString
+    digest: Digest
+    revalidated: bool
+
+
 class HyperFileHandoffState(HyperFileHandoff):
     id: NonemptyString
     version: PositiveInt

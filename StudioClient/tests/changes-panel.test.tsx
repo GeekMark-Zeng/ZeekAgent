@@ -277,6 +277,28 @@ it("reveals the exact delivered file again after its directory was collapsed", a
   expect(onDeliveryChange).toHaveBeenCalledWith(undefined);
 });
 
+it("reads a reverified file from its exact delivery as numbered source", async () => {
+  const options = { path: "schema.txt", delivery_message_id: "verified-answer", view: "after" };
+  bridge.request.mockImplementation(async op => op === "getRunChangeDiff" ? response({
+    path: "schema.txt",
+    page: {
+      document_id: "snapshot", view: "after", offset: 0, total_rows: 1, comparison_status: "ready", page_size: 64,
+      rows: [{ number: 1, kind: "context", content: "same verified bytes" }],
+    },
+  }) : response({ items: [] }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext({ workspaceId: "producer" })}>
+    <ChangesPanel session={{ id: "published", workspace_id: "producer", active_run_id: "next-run" }}
+      delivery={{ runId: "published-run", messageId: "verified-answer", path: "schema.txt",
+        files: [{ path: "schema.txt", revalidated: true }] }} />
+  </ClientTestContext></PreferencesProvider>);
+  await screen.findByText("same verified bytes");
+  expect(screen.getByText("Reverified without changes")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Before change" })).toBeNull();
+  expect(bridge.request).toHaveBeenCalledWith("getRunChangeDiff", {
+    path: { run_id: "published-run" }, query: options,
+  });
+});
+
 it("does not show a late diff from another workspace", async () => {
   let finish: (value: unknown) => void = () => {};
   const original = bridge.request.getMockImplementation()!;
