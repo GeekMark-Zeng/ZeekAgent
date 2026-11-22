@@ -28,21 +28,22 @@ def browser_listener():
 
 
 @asynccontextmanager
-async def paired_browser(app, root, secret, listener, *, background=False):
+async def paired_browser(app, root, secret, listener, *, background=False, compiled_host=None):
     studio = REPOSITORY / "StudioClient"
     root.mkdir()
-    helper = root / "browser.cjs"
-    build = await asyncio.create_subprocess_exec(
-        str(studio / "node_modules/@esbuild/win32-x64/esbuild.exe"),
-        "tests/helpers/browser-host-app.ts",
-        "--bundle",
-        "--platform=node",
-        "--format=cjs",
-        "--external:electron",
-        f"--outfile={helper}",
-        cwd=studio,
-    )
-    assert await build.wait() == 0
+    helper = compiled_host or (root / "browser.cjs")
+    if compiled_host is None:
+        build = await asyncio.create_subprocess_exec(
+            str(studio / "node_modules/@esbuild/win32-x64/esbuild.exe"),
+            "tests/helpers/browser-host-app.ts",
+            "--bundle",
+            "--platform=node",
+            "--format=cjs",
+            "--external:electron",
+            f"--outfile={helper}",
+            cwd=studio,
+        )
+        assert await build.wait() == 0
     (root / "endpoint.json").write_text(json.dumps(listener.getsockname()[1]))
     server = uvicorn.Server(
         uvicorn.Config(app, lifespan="off", access_log=False, timeout_graceful_shutdown=2)

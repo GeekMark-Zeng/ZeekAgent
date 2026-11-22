@@ -1,6 +1,7 @@
 """Opt-in wall-clock replay of native dispatch, browser receipts and recovery under pressure."""
 
 import asyncio
+import hashlib
 import json
 import os
 import secrets
@@ -197,6 +198,8 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
     started = monotonic()
     cycle = 0
     last = None
+    host_bundle = tmp_path / "browser-0" / "browser.cjs"
+    host_digest = None
     sample(tmp_path, "start", pid=os.getpid(), profile="24h" if long else "smoke")
     with TemporaryDirectory(prefix="zeek-replay-projects-") as projects:
         replay = ReleaseReplay(Path(projects))
@@ -214,9 +217,20 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
                         browser_host_secret=secret,
                     ) as (app, client, _, _, calls),
                     paired_browser(
-                        app, tmp_path / f"browser-{phase}", secret, listener, background=True
+                        app,
+                        tmp_path / f"browser-{phase}",
+                        secret,
+                        listener,
+                        background=True,
+                        compiled_host=host_bundle if phase else None,
                     ) as browser_pid,
                 ):
+                    with host_bundle.open("rb") as compiled:
+                        digest = hashlib.file_digest(compiled, "sha256").hexdigest()
+                    if host_digest is not None:
+                        assert digest == host_digest, "The browser build changed during replay"
+                    host_digest = digest
+                    sample(tmp_path, "host", phase=phase, sha256=digest)
                     if not phase:
                         await replay.register(client)
                         epoch = await allow_dispatch(client)
