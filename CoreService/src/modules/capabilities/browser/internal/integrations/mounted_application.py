@@ -51,6 +51,7 @@ class MountedApplication:
         self.step = -1
         self.entry_digest: str | None = None
         self.active = False
+        self._check_execution: Callable[[], None] | None = None
         self.in_flight = 0
         self.seen: set[str] = set()
         self.exchanges: list[dict[str, Any]] = []
@@ -58,15 +59,26 @@ class MountedApplication:
         self.wanted: set[str] = set()
         self.records: dict[int, RecordObservation] = {}
 
-    async def open(self, scenario: BrowserScenario | None = None) -> None:
+    async def open(
+        self,
+        scenario: BrowserScenario | None = None,
+        *,
+        check_execution: Callable[[], None] | None = None,
+    ) -> None:
         await self.authorize()
+        if check_execution is not None:
+            check_execution()
         if scenario:
             self.wanted = {v for c in scenario.calls if c.requirement for v in expected_values(c)}
         await self.application.__aenter__()
+        if check_execution is not None:
+            check_execution()
+        self._check_execution = check_execution
         self.active = True
 
     async def close(self) -> None:
         self.active = False
+        self._check_execution = None
         await self.application.__aexit__(None, None, None)
 
     async def exchange(
@@ -135,6 +147,8 @@ class MountedApplication:
         await self.authorize()
         if not self.active:
             raise PermissionError("The browser service lease has ended.")
+        if self._check_execution is not None:
+            self._check_execution()
 
     def observe_step(self, scenario: BrowserScenario, index: int, status: str) -> str | None:
         if index == 0 or not self.active or self.entry_digest is None:

@@ -75,7 +75,7 @@ class DesktopBrowserExecutor:
                     "Browser cancelled before confirmed completion; "
                     "reconcile the retained progress."
                 )
-            if interrupted or job.epoch != self.host.epoch:
+            if interrupted or job.closed or job.epoch != self.host.epoch:
                 raise OSError(
                     "Browser host disconnected; in-flight effects require reconciliation."
                 )
@@ -110,7 +110,9 @@ class DesktopBrowserExecutor:
                             )
                         if self.application:
                             opening_application = True
-                            await self.application.open(scenario)
+                            await self.application.open(
+                                scenario, check_execution=require_current_execution
+                            )
                     elif kind == "artifact":
                         is_log = data.get("kind") == "log" and data.get("name") in {
                             "console-messages.jsonl",
