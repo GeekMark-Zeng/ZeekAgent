@@ -5,6 +5,12 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 在还原报告中继续一个独立工单
+
+真实桌面构建连接隔离的本地服务，在 1200 像素侧栏和 640 像素抽屉中核对了同一组工单。已写入文件的工单和依赖其交付结果的工单均显示核对原因。展开独立工单 Audit，在中文权限菜单确认「工作区只读」后提交新指令，界面显示已登记。服务只为 Audit 创建了一个 Run。真实文件读取及正式验收回执将其标记为已验证，原目标仍在核对。模型响应使用本地测试传输。原图保存在本机 `.dev/studio-client/screenshots/hpartial-ui-20261122/`。[还原操作说明](../../../implementation/core-service/hyperagent.md#核对从旧备份还原的目标)
+
+在六个 Windows 进程中使用两批新建数据库，按原 8 秒期限复验了工作副本就绪后的任务领取，以及工作区模型设置冻结。两轮均为 12/12 通过。每轮六份唤醒用例的持久事件显示，从副本准备作业成功提交至首个 Run 进入运行态分别为 84.20–98.65 毫秒和 86.46–94.77 毫秒。三个需要配对桌面浏览器的版本交接与联合验收用例也在真实 Electron 宿主上通过。[工作副本复验方法](../../verification/core-service/working-copy-dispatch-2026-11-18.md#如何回归) · [版本交接用例](../../../../CoreService/tests/api/test_hyperagent_version_chain.py)
+
 ## 2026-11-22 从协调台核对旧备份中的工单
 
 目标状态提供按需展开的还原报告，列出备份时和还原前的控制、工单与文件回执。隔离环境中的工单在备份后写入 `receipt.txt` 并被停止。还原后，中文 Electron 客户端在 1200 像素侧栏和 640 像素抽屉中都展示了停止决定，并能查出文件后来被修改。原路径换成另一个同名目录后，即使文件内容与旧回执相同，两种布局均显示「无法核对当前文件」。核对期间没有派发工作。可继续的情形另用原生服务验证，用户在原目标提交一条新指令，重复提交只产生一次执行。[当前操作和适用范围](../../../implementation/core-service/hyperagent.md#核对从旧备份还原的目标)

@@ -3,13 +3,14 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field, JsonValue, field_validator
+from pydantic import Field, JsonValue, field_validator, model_validator
 
 from zeekagent.domain.hyper_objectives import HyperEpochRequest, HyperIntent
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.operations import Digest
 from zeekagent.domain.resources import NonemptyString
 from zeekagent.domain.serialization import content_digest
+from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 Comparison = Literal[
     "matched", "original_unavailable", "different_lineage", "objective_unavailable", "legacy_report"
@@ -23,6 +24,8 @@ ReviewReason = Literal[
     "workspace_changed",
     "scope_changed",
     "requires_reconciliation",
+    "dependency_review_required",
+    "partially_readmitted",
     "readmitted",
 ]
 FileComparison = Literal["matches", "changed", "missing", "unavailable"]
@@ -64,6 +67,8 @@ class HyperRestoreTaskReview(StrictModel):
     last_known: HyperRestoreTaskFacts | None
     reason: ReviewReason
     file_count: int = Field(default=0, ge=0)
+    permission_ceiling: PermissionLevel | None = Field(default=None, exclude_if=lambda v: v is None)
+    continued_input_id: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class HyperRestoreFileVersion(StrictModel):
@@ -107,6 +112,14 @@ class HyperRestoreDecision(StrictModel):
     restore_id: NonemptyString
     review_digest: Digest
     remaining_instruction: NonemptyString
+    task_id: NonemptyString | None = Field(default=None, exclude_if=lambda v: v is None)
+    permission_level: PermissionLevel | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def require_scoped_permission(self) -> "HyperRestoreDecision":
+        if self.permission_level is not None and not self.task_id:
+            raise ValueError("Select the work item for this permission.")
+        return self
 
     @field_validator("remaining_instruction")
     @classmethod

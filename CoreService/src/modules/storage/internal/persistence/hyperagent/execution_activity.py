@@ -7,6 +7,9 @@ from zeekagent.domain.runs import TERMINAL_STATUSES
 from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.copy_blockers import FAILED_COPY
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    task_requires_review,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
@@ -151,7 +154,7 @@ def activity(dispatch_state: ColumnElement[str]) -> ColumnElement[str]:
             and_(work_items.c.session_id.is_not(None), sessions.c.id.is_(None)),
             "session_unavailable",
         ),
-        (objectives.c.review_required.is_(True), "review_required"),
+        (task_requires_review(), "review_required"),
         (
             and_(
                 ~stop,

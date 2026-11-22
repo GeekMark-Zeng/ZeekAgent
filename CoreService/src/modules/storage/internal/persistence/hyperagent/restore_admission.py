@@ -1,20 +1,31 @@
 """Readmit a fresh user instruction only after its scoped offline evidence still matches."""
 
+import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.hyper_restore import HyperRestoreDecision, workspace_binding
+from zeekagent.domain.hyper_restore import (
+    HyperRestoreDecision,
+    HyperRestoreTaskReview,
+    workspace_binding,
+)
 from zeekagent.domain.serialization import content_digest, new_id
+from zeekagent.domain.tool_permissions import narrower_permission
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_reviews import (
     COMPARE,
     review_header,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    CHOICE_PREFIX,
+    TASK_SCOPE,
+    task_scope_digest,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
@@ -63,6 +74,92 @@ class ReviewedRoot:
     location_epoch: int
 
 
+async def scoped_root(
+    conn: AsyncConnection, goal: str, decision: HyperRestoreDecision, epoch: str
+) -> ReviewedRoot:
+    t = transitions.c
+    task = decision.task_id
+    raw = await conn.scalar(
+        select(t.coordinator_binding_snapshot).where(
+            t.id == f"{decision.restore_id}:{task}",
+            t.scope_kind == "restore_work_item",
+            t.scope_id == task,
+            t.objective_id == goal,
+            t.database_epoch == epoch,
+            t.cause_ref == decision.restore_id,
+            t.action == COMPARE,
+        )
+    )
+    if not raw:
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Restored work item not found.", 404)
+    receipt = HyperRestoreTaskReview.model_validate(raw)
+    if (
+        not receipt.permission_ceiling
+        or not receipt.backup
+        or receipt.reason != "new_instruction_allowed"
+    ):
+        raise conflict(
+            receipt.reason
+            if receipt.reason != "new_instruction_allowed"
+            else "requires_reconciliation"
+        )
+    permission = decision.permission_level or "workspace_readonly"
+    if narrower_permission(permission, receipt.permission_ceiling) != permission:
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED,
+            "The requested permission exceeds the reviewed scope.",
+            403,
+            details={"reason": "permission_ceiling_exceeded"},
+        )
+    if await conn.scalar(select(t.id).where(t.id == f"{CHOICE_PREFIX}{epoch}:{task}")):
+        raise conflict("task_already_continued")
+    live = (
+        (
+            await conn.execute(
+                text(
+                    TASK_SCOPE
+                    + " WHERE w.objective_id=:goal AND w.id=:task AND w.input_revision=:revision"
+                ),
+                {"goal": goal, "task": task, "revision": receipt.backup.input_revision},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if (
+        not live
+        or live["mandate_status"] != "review_required"
+        or live["linked"]
+        or live["declaration"] != "array"
+    ):
+        raise conflict("restore_evidence_changed")
+    if (
+        live["intent"] != "active"
+        or live["management_state"] != "managed"
+        or live["closure"] != "open"
+        or live["dispatch_state"] not in ("registered", "ready", "waiting_dependency")
+        or live["session_id"]
+        or live["development_id"]
+        or task_scope_digest(live) != receipt.backup.scope_digest
+        or await conn.scalar(
+            select(assignments.c.id).where(assignments.c.work_item_id == task).limit(1)
+        )
+    ):
+        raise conflict("restore_evidence_changed")
+    root, identity, location = (
+        live["canonical_root"],
+        json.loads(live["root_identity"]),
+        live["location_epoch"],
+    )
+    if (
+        live["deleted_at"]
+        or live["archived_at"]
+        or receipt.backup.workspace_binding != workspace_binding(root, identity, location)
+    ):
+        raise conflict("workspace_changed")
+    return ReviewedRoot(live["workspace_id"], root, identity["device"], identity["inode"], location)
+
+
 async def admission_roots(
     conn: AsyncConnection, goal: str, decision: HyperRestoreDecision, version: int
 ) -> tuple[ReviewedRoot, ...]:
@@ -81,6 +178,10 @@ async def admission_roots(
     header = await review_header(conn, goal)
     if (header.restore_id, header.review_digest) != (decision.restore_id, decision.review_digest):
         raise conflict("restore_evidence_changed")
+    if decision.task_id:
+        if current.intent != "active" or header.comparison != "matched":
+            raise conflict("recovery_review_required")
+        return (await scoped_root(conn, goal, decision, header.database_epoch),)
     if header.eligibility != "new_instruction_allowed":
         raise conflict(header.eligibility)
 

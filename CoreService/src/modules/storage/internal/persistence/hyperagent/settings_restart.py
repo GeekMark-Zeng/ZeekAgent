@@ -10,6 +10,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_setting
     RESTART,
     conflict,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    current_task_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
@@ -54,9 +57,8 @@ _ready = (
         w.management_state == "managed",
         w.intent == "active",
         g.intent == "active",
-        ~g.review_required,
-        t.input_revision == g.input_revision,
-        w.input_revision == g.input_revision,
+        current_task_plan(),
+        t.input_revision == w.input_revision,
         t.expected_version == w.settings_revision,
         d.work_item_id == w.id,
         d.settings_revision == w.settings_revision,

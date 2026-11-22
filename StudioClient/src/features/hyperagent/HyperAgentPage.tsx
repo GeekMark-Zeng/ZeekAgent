@@ -94,11 +94,13 @@ function ObjectiveStatus({
   epoch: string;
   dispatchEnabled: boolean;
 }) {
+  const t = useTranslation();
   const { api } = useClient();
   const [pending, setPending] = useState(false);
   const [confirmStop, setConfirmStop] = useState(false);
   const [error, setError] = useState("");
   const intent = text(detail.intent);
+  const canControl = !detail.review_required || detail.has_reviewed_tasks === true;
   type Control =
     "pauseHyperObjective" | "stopHyperObjective" | "resumeHyperObjective";
   const request = useRef<{
@@ -160,24 +162,24 @@ function ObjectiveStatus({
             </p>
             {intent !== "stopped" && (
               <div className="hyper-controls">
-                {intent === "paused" && !detail.review_required ? (
+                {intent === "paused" && canControl ? (
                   <Button
                     icon="play"
                     iconOnly={false}
                     disabled={pending}
                     onClick={() => void control("resumeHyperObjective")}
                   >
-                    Resume coordination
+                    {detail.review_required ? t("Resume reviewed work items") : t("Resume coordination")}
                   </Button>
                 ) : (
-                  intent === "active" && !detail.review_required && (
+                  intent === "active" && canControl && (
                     <Button
                       icon="pause"
                       iconOnly={false}
                       disabled={pending}
                       onClick={() => void control("pauseHyperObjective")}
                     >
-                      Pause coordination
+                      {detail.review_required ? t("Pause reviewed work items") : t("Pause coordination")}
                     </Button>
                   )
                 )}

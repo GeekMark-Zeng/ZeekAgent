@@ -39,6 +39,8 @@ HyperRestoreReview:
       - workspace_changed
       - scope_changed
       - requires_reconciliation
+      - dependency_review_required
+      - partially_readmitted
       - readmitted
       title: Eligibility
       type: string
@@ -126,6 +128,8 @@ HyperRestoreTaskReview:
       - workspace_changed
       - scope_changed
       - requires_reconciliation
+      - dependency_review_required
+      - partially_readmitted
       - readmitted
       title: Reason
       type: string
@@ -134,6 +138,22 @@ HyperRestoreTaskReview:
       minimum: 0
       title: File Count
       type: integer
+    permission_ceiling:
+      anyOf:
+      - enum:
+        - workspace_readonly
+        - workspace_full
+        - full
+        type: string
+      - type: 'null'
+      default: null
+      title: Permission Ceiling
+    continued_input_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Continued Input Id
   required:
   - task_id
   - backup
@@ -289,6 +309,23 @@ HyperRestoreDecision:
       minLength: 1
       title: Remaining Instruction
       type: string
+    task_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Task Id
+    permission_level:
+      anyOf:
+      - enum:
+        - workspace_readonly
+        - workspace_full
+        - full
+        type: string
+      - type: 'null'
+      default: null
+      title: Permission Level
   required:
   - restore_id
   - review_digest

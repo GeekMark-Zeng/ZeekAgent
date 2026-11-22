@@ -18,6 +18,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources im
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
     record_activity,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    current_task_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     notifications,
@@ -65,8 +68,7 @@ async def record_workspace_reply(tx: Transaction, run: Run, *, announce: bool) -
                     w.management_state == "managed",
                     w.intent == "active",
                     g.intent == "active",
-                    ~g.review_required,
-                    w.input_revision == g.input_revision,
+                    current_task_plan(),
                 )
             )
         )

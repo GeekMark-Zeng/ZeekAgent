@@ -12,12 +12,7 @@ import { Glyph } from "../../ui";
 import { SessionReasoningControl } from "../conversation/SessionReasoningControl";
 import { configuredModels } from "../providers/model-profiles";
 import { MenuSelect } from "../shared/MenuSelect";
-
-const levels = [
-  { value: "workspace_readonly", label: "Workspace read-only" },
-  { value: "workspace_full", label: "Workspace access" },
-  { value: "full", label: "Full access" },
-];
+import { permissionOptions } from "./work-item-permissions";
 
 function catalogRef(providers: RecordValue[], reference: string) {
   const split = reference.indexOf("/");
@@ -104,9 +99,8 @@ function Editor({
       (!!chosen && chosen !== activeModel) ||
       (!!effort && effort !== text(task.current_reasoning_effort)) ||
       task.model_change_status === "held");
-  const ceiling = levels.findIndex(
-    (row) => row.value === task.permission_ceiling,
-  );
+  const permissions = permissionOptions(task.permission_ceiling, t);
+  const ceilingLabel = permissions.at(-1)?.label;
   async function save() {
     if (saving || !epoch) return;
     const body = {
@@ -180,15 +174,13 @@ function Editor({
         label="Work-item permission"
         value={permission}
         icon="shield"
-        disabled={saving || ceiling < 0}
-        options={levels
-          .slice(0, ceiling + 1)
-          .map((level) => ({ ...level, label: t(level.label) }))}
+        disabled={saving || !ceilingLabel}
+        options={permissions}
         onChange={setPermission}
       />
-      {ceiling >= 0 && (
+      {ceilingLabel && (
         <small>
-          {t("Original permission grant")} · {t(levels[ceiling].label)}
+          {t("Original permission grant")} · {ceilingLabel}
         </small>
       )}
       {canRestart && (

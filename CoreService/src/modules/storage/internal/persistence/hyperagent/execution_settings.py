@@ -32,6 +32,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables im
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     stale_execution_input,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    task_plan_revision,
+    task_requires_review,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_source_mandate,
 )
@@ -108,8 +112,8 @@ async def read_settings(conn: AsyncConnection, item_id: str, *, routes: bool) ->
                     w.management_state,
                     w.intent,
                     g.intent.label("parent_intent"),
-                    g.review_required,
-                    g.input_revision.label("plan_revision"),
+                    task_requires_review().label("review_required"),
+                    task_plan_revision().label("plan_revision"),
                     workspaces.c.deleted_at,
                     workspaces.c.archived_at,
                     a.run_id,

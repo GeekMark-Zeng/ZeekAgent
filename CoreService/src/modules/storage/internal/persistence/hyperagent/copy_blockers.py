@@ -13,6 +13,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events imp
     publish_subject,
     subject_changed,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    task_requires_review,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     objectives,
@@ -72,7 +75,7 @@ def bound_copies() -> Select[tuple[Any, ...]]:
             r.status == "queued",
             a.status == "active",
             w.management_state == "managed",
-            ~g.review_required,
+            ~task_requires_review(),
             g.intent != "stopped",
             w.intent != "stopped",
             s.deleted_at.is_(None),

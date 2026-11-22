@@ -15,6 +15,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 from zeekagent.modules.storage.internal.persistence.hyperagent.prerequisite_reads import (
     unread_inputs,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    current_task_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_changes import REVALIDATE
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -50,9 +53,8 @@ async def settle_routing(tx: Transaction, run: Run) -> bool:
                     w.id == limit.work_item_id,
                     w.management_state == "managed",
                     w.intent == "active",
-                    w.input_revision == objectives.c.input_revision,
+                    current_task_plan(),
                     objectives.c.intent == "active",
-                    ~objectives.c.review_required,
                     runs.c.id == run.id,
                     runs.c.generation == run.generation,
                     runs.c.status == "succeeded",

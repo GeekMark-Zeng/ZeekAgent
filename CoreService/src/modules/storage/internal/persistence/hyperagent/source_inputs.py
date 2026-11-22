@@ -8,7 +8,13 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import inp
 
 
 async def record_source(
-    connection: AsyncConnection, objective: str, source: str, revision: int, original: str
+    connection: AsyncConnection,
+    objective: str,
+    source: str,
+    revision: int,
+    original: str,
+    *,
+    owner_index: int | None = None,
 ) -> None:
     await connection.execute(
         insert(source_spans),
@@ -19,7 +25,9 @@ async def record_source(
                 source_revision=revision,
                 start_offset=start,
                 end_offset=end,
-                participant_indices=[],
+                plan_revision=revision if owner_index is not None else None,
+                owner_index=owner_index,
+                participant_indices=[owner_index] if owner_index is not None else [],
                 joint_required=False,
             )
             for start, end, _ in source_passages(original)

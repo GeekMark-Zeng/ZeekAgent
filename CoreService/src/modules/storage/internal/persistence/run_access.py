@@ -14,6 +14,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes im
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
     require_legacy_receiver_scope,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    task_requires_review,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     source_model_routes,
 )
@@ -73,7 +76,7 @@ _MANAGED_ACCESS = (
         runs.c.generation.label("run_generation"),
         work_items.c.intent,
         objectives.c.intent.label("parent_intent"),
-        objectives.c.review_required,
+        task_requires_review().label("review_required"),
         mandates.c.status.label("grant_status"),
         mandates.c.permission_ceiling,
         mandates.c.allowed_model_routes,

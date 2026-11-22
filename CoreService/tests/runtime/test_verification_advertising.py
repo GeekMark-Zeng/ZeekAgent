@@ -40,6 +40,34 @@ def test_known_independent_route_omits_the_unused_primary_report_schema(reason):
     assert "Reuse successful current receipts" in advertised.system_message.text
 
 
+@pytest.mark.parametrize(
+    "case", ["requested", "not_requested", "ordinary", "wrong_path", "other_invocation", "failed"]
+)
+def test_scoped_inspection_offers_a_report_only_after_a_current_file_read(case):
+    intent = decision("question")
+    intent["needs_verification"] = case != "not_requested"
+    request, source = prepared_request(
+        intent,
+        "read_file",
+        "entry.txt",
+        {
+            "path": "other.txt" if case == "wrong_path" else "entry.txt",
+            "digest": "sha256:" + "a" * 64,
+        },
+    )
+    source.run.execution_limit = (
+        None if case == "ordinary" else SimpleNamespace(source_passages_verified=True)
+    )
+    read = request.messages[1]
+    if case == "other_invocation":
+        read.additional_kwargs["zeek_tool_observation"]["invocation_id"] = "other"
+    if case == "failed":
+        read.status = "error"
+    request = request.override(messages=request.messages[:2])
+    offered = [tool.name for tool in advertise_verification_tools(request, source).tools]
+    assert ("submit_verification" in offered) == (case == "requested")
+
+
 @pytest.mark.parametrize("case", ["ordinary", "new_test", "other_invocation", "failed", "forged"])
 def test_unproven_or_unrelated_observations_do_not_force_independent_review(case):
     path = (
@@ -149,7 +177,7 @@ def prepared_request(intent, name, path, receipt):
             ],
         ),
         SimpleNamespace(
-            run=SimpleNamespace(id="run", generation=1),
+            run=SimpleNamespace(id="run", generation=1, execution_limit=None),
             observer=SimpleNamespace(invocation_id="main"),
         ),
     )

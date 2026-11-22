@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.137; 488 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.138; 488 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -159,6 +159,7 @@ Additional properties: false. Conditional definitions: none.
 | work_item_count | yes | `number` | minimum: 0 |
 | planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` |  |
 | restore_id | no | `(string \| null)` |  |
+| has_reviewed_tasks | no | `boolean` | default: false |
 
 ## HyperObjectivePage
 
@@ -6348,7 +6349,7 @@ Additional properties: false. Conditional definitions: none.
 | restored_at | yes | `string` | format: "date-time" |
 | review_digest | yes | `(string \| null)` |  |
 | comparison | yes | `"matched" \| "original_unavailable" \| "different_lineage" \| "objective_unavailable" \| "legacy_report"` |  |
-| eligibility | yes | `"new_instruction_allowed" \| "stopped" \| "history_unavailable" \| "execution_recorded" \| "unknown_effects" \| "workspace_changed" \| "scope_changed" \| "requires_reconciliation" \| "readmitted"` |  |
+| eligibility | yes | `"new_instruction_allowed" \| "stopped" \| "history_unavailable" \| "execution_recorded" \| "unknown_effects" \| "workspace_changed" \| "scope_changed" \| "requires_reconciliation" \| "dependency_review_required" \| "partially_readmitted" \| "readmitted"` |  |
 | backup_intent | yes | `("active" \| "paused" \| "stopped" \| null)` |  |
 | last_known_intent | yes | `("active" \| "paused" \| "stopped" \| null)` |  |
 | backup_input_revision | yes | `(number \| null)` |  |
@@ -6366,8 +6367,10 @@ Additional properties: false. Conditional definitions: none.
 | task_id | yes | `string` |  |
 | backup | yes | `(Schemas["HyperRestoreTaskFacts"] \| null)` |  |
 | last_known | yes | `(Schemas["HyperRestoreTaskFacts"] \| null)` |  |
-| reason | yes | `"new_instruction_allowed" \| "stopped" \| "history_unavailable" \| "execution_recorded" \| "unknown_effects" \| "workspace_changed" \| "scope_changed" \| "requires_reconciliation" \| "readmitted"` |  |
+| reason | yes | `"new_instruction_allowed" \| "stopped" \| "history_unavailable" \| "execution_recorded" \| "unknown_effects" \| "workspace_changed" \| "scope_changed" \| "requires_reconciliation" \| "dependency_review_required" \| "partially_readmitted" \| "readmitted"` |  |
 | file_count | no | `number` | default: 0; minimum: 0 |
+| permission_ceiling | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` | default: null |
+| continued_input_id | no | `(string \| null)` | default: null |
 
 ## HyperRestoreTaskFacts
 
@@ -6416,6 +6419,8 @@ Additional properties: false. Conditional definitions: none.
 | restore_id | yes | `string` | minLength: 1 |
 | review_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
 | remaining_instruction | yes | `string` | minLength: 1 |
+| task_id | no | `(string \| null)` | default: null |
+| permission_level | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` | default: null |
 
 ## HyperRestoreFile
 

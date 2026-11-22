@@ -26,6 +26,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events imp
 from zeekagent.modules.storage.internal.persistence.hyperagent.prerequisite_reads import (
     incomplete_handoffs,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
+    restore_input_floor,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import occupies_seat
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_evidence import (
     current_evidence,
@@ -42,7 +45,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import task_rows
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
-from zeekagent.modules.storage.internal.persistence.transactions import Transaction
+from zeekagent.modules.storage.internal.persistence.transactions import Transaction, database_epoch
 
 
 async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str, Any] | None:
@@ -67,11 +70,13 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
     if not current:
         return None
     revision, requirements_revision = current
+    floor = restore_input_floor(goal)
     # A partial plan is the common case. Only read the evidence set once every source has a receipt.
     missing = (
         select(s.source_input_id)
         .where(
             s.objective_id == goal,
+            s.source_revision >= floor,
             or_(s.evidence.is_(None), s.plan_revision.is_distinct_from(revision)),
         )
         .exists()
@@ -85,6 +90,7 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
         select(transitions.c.id)
         .where(
             transitions.c.objective_id == goal,
+            transitions.c.database_epoch == await database_epoch(connection),
             or_(
                 transitions.c.action.not_in(("recheck_handoff", "revalidate_delivery")),
                 transitions.c.input_revision == revision,
@@ -118,7 +124,7 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
                     s.plan_revision,
                     s.evidence,
                 )
-                .where(s.objective_id == goal)
+                .where(s.objective_id == goal, s.source_revision >= floor)
                 .order_by(s.source_revision, s.start_offset)
             )
         )

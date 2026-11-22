@@ -19,6 +19,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor 
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_comparison import (
     RestoreComparison,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    CHOICE_PREFIX,
+    CONTINUE_TASK,
+    reviewed_tasks,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     MODEL_SETTING,
     selection,
@@ -211,13 +216,19 @@ async def review_header(conn: AsyncConnection, goal: str) -> HyperRestoreReview:
         raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The restore comparison changed.", 409)
     state = (
         await conn.execute(
-            select(objectives.c.intent, objectives.c.review_required).where(objectives.c.id == goal)
+            select(
+                objectives.c.intent,
+                objectives.c.review_required,
+                reviewed_tasks(goal).label("partial"),
+            ).where(objectives.c.id == goal)
         )
     ).one()
     if not state.review_required:
         header.eligibility = "readmitted"
     elif state.intent == "stopped":
         header.eligibility = "stopped"
+    elif state.partial:
+        header.eligibility = "partially_readmitted"
     return header
 
 
@@ -231,9 +242,28 @@ async def read_review(
     scope = await DirectoryCursor.for_query(
         conn, "restore_work_items", canonical_json([goal, header.restore_id])
     )
+    chosen = transitions.alias("continued")
     rows = (
         await conn.execute(
-            select(t.scope_id, t.coordinator_binding_snapshot)
+            select(
+                t.scope_id,
+                t.coordinator_binding_snapshot,
+                chosen.c.coordinator_binding_snapshot["input_id"].as_string().label("continued"),
+                work_items.c.intent.label("live_intent"),
+            )
+            .select_from(
+                transitions.outerjoin(
+                    chosen,
+                    (chosen.c.id == CHOICE_PREFIX + header.database_epoch + ":" + t.scope_id)
+                    & (chosen.c.objective_id == goal)
+                    & (chosen.c.cause_ref == header.restore_id)
+                    & (chosen.c.action == CONTINUE_TASK)
+                    & (chosen.c.status == "accepted"),
+                ).outerjoin(
+                    work_items,
+                    (work_items.c.id == t.scope_id) & (work_items.c.objective_id == goal),
+                )
+            )
             .where(
                 t.objective_id == goal,
                 t.scope_kind == "restore_work_item",
@@ -246,10 +276,20 @@ async def read_review(
             .limit(limit + 1)
         )
     ).all()
-    header.items = [
-        HyperRestoreTaskReview.model_validate(row.coordinator_binding_snapshot)
-        for row in rows[:limit]
-    ]
+    for row in rows[:limit]:
+        item = HyperRestoreTaskReview.model_validate(row.coordinator_binding_snapshot)
+        if row.continued:
+            item.continued_input_id = row.continued
+            item.reason = "readmitted"
+        elif row.live_intent == "stopped":
+            item.reason = "stopped"
+        if (
+            row.continued
+            or row.live_intent != "active"
+            or header.eligibility in ("stopped", "readmitted")
+        ):
+            item.permission_ceiling = None
+        header.items.append(item)
     header.next_cursor = scope.encode(rows[limit - 1].scope_id) if len(rows) > limit else None
     return header
 

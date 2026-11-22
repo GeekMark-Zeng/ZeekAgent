@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import case, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.coordination_memories import explicit_preference
@@ -112,6 +112,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_reviews i
     read_review,
     restore_for,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    reviewed_tasks,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs import admit_review
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
     review_materials,
@@ -163,6 +166,9 @@ async def objective_detail(connection: AsyncConnection, identity: str) -> HyperO
         unassigned_required(identity).label("unassigned_required"),
         count.label("work_item_count"),
         restore_for(identity).scalar_subquery().label("restore_id"),
+        case((objectives.c.review_required, reviewed_tasks(identity)), else_=False).label(
+            "has_reviewed_tasks"
+        ),
         *PLANNING_FIELDS,
     ).select_from(latest_decision())
     row = (
@@ -184,6 +190,7 @@ async def objective_detail(connection: AsyncConnection, identity: str) -> HyperO
             "closure": "open" if row["closure"] == "completed" and not notice else row["closure"],
             "planning": planning_receipt(row),
             "restore_id": row["restore_id"],
+            "has_reviewed_tasks": row["has_reviewed_tasks"],
         }
     )
 
@@ -980,6 +987,22 @@ class ObjectiveJournal:
         version: int,
     ) -> MutationResult:
         if action == "resume" and isinstance(body, HyperResumeRequest) and body.restore_review:
+            if body.restore_review.task_id:
+                from zeekagent.modules.storage.internal.persistence.hyperagent import (
+                    restore_task_admission,
+                )
+
+                return await restore_task_admission.continue_task(
+                    self.database,
+                    self.planning,
+                    self.verify_root,
+                    objective_detail,
+                    identity,
+                    body.database_epoch,
+                    body.restore_review,
+                    key,
+                    version,
+                )
             fresh = HyperInputSubmit(
                 database_epoch=body.database_epoch, text=body.restore_review.remaining_instruction
             )
@@ -989,6 +1012,11 @@ class ObjectiveJournal:
         async def prepare_resume() -> None:
             nonlocal lookup
             assert self.planning is not None
+            async with self.database.engine.connect() as conn:
+                if await conn.scalar(
+                    select(objectives.c.review_required).where(objectives.c.id == identity)
+                ):
+                    return
             lookup = await self.planning.load_models()
 
         async def change(tx: Transaction) -> MutationResult:
@@ -1002,7 +1030,11 @@ class ObjectiveJournal:
                     details={"expected_version": version, "current_version": detail.version},
                 )
             desired = CONTROL_INTENT[action]
-            if action == "resume" and detail.review_required:
+            if (
+                action == "resume"
+                and detail.review_required
+                and not (detail.has_reviewed_tasks and detail.intent == "paused")
+            ):
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
                     "Review restored work before resuming.",
@@ -1025,6 +1057,26 @@ class ObjectiveJournal:
                         "updated_at": now,
                     },
                 )
+                if detail.review_required and action in ("pause", "resume"):
+                    # Only current, individually accepted task receipts can pass the dispatch gate.
+                    # The parent's planning jobs, old inputs and original mandates stay fenced.
+                    tx.may_unblock_runs = True
+                    await tx.append_event(
+                        EventDraft(
+                            type="hyper.objective.changed",
+                            payload={
+                                "objective_id": identity,
+                                "version": next_version,
+                                "intent": desired,
+                            },
+                        )
+                    )
+                    detail = await objective_detail(connection, identity)
+                    return MutationResult(
+                        status_code=202,
+                        body=detail.model_dump(mode="json"),
+                        headers={"ETag": f'"{detail.version}"'},
+                    )
                 if self.planning and action in {"pause", "stop"}:
                     await self.planning.cancel_pending(tx, identity)
                 await control_deliveries(connection, identity, action, now)

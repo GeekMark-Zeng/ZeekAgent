@@ -16,6 +16,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.copy_blockers imp
     sync_copy_blocker,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import publish_subject
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    task_requires_review,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     notifications,
@@ -62,7 +65,7 @@ def missing_subjects() -> CompoundSelect[tuple[Any, ...]]:
                 w.management_state == "managed",
                 w.intent != "stopped",
                 g.intent != "stopped",
-                ~g.review_required,
+                ~task_requires_review(),
                 w.session_id == r.session_id,
                 sessions.c.deleted_at.is_(None),
                 sessions.c.archived_at.is_(None),

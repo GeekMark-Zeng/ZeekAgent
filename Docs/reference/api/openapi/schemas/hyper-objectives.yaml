@@ -246,6 +246,10 @@ HyperObjectiveDetail:
       anyOf:
       - {type: string}
       - {type: 'null'}
+    has_reviewed_tasks:
+      type: boolean
+      default: false
+      title: Has Reviewed Tasks
     id:
       type: string
       title: Id

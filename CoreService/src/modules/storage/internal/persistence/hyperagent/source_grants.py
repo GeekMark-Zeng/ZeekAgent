@@ -1,11 +1,12 @@
 """Resolve the model routes shared by all original inputs that contributed to a plan."""
 
-from sqlalchemy import and_, bindparam, select, union_all
+from sqlalchemy import and_, bindparam, insert, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, FromClause
 
 from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
 from zeekagent.modules.contracts.api.coordinator_models import CoordinationIndexRoute
+from zeekagent.modules.contracts.api.permissions import PermissionLevel
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
 )
@@ -14,6 +15,36 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     mandates,
     transitions,
 )
+
+
+async def issue_source_mandate(
+    conn: AsyncConnection,
+    objective: str,
+    source: str,
+    *,
+    routes: dict[str, str],
+    permission: PermissionLevel,
+    control_epoch: int,
+    now: str,
+    task: str | None = None,
+) -> None:
+    await conn.execute(
+        insert(mandates).values(
+            id="mandate:" + source,
+            objective_id=objective,
+            work_item_id=task,
+            issuer_ref=source,
+            scope_refs=[source, task] if task is not None else [source],
+            allowed_model_routes=routes,
+            permission_ceiling=permission,
+            verification_strategy="inherit",
+            revocation_epoch=control_epoch,
+            status="active",
+            created_at=now,
+            updated_at=now,
+        )
+    )
+
 
 _origin = inputs.alias("dispatch_input")
 _issued = mandates.alias("dispatch_mandate")
@@ -40,6 +71,11 @@ _contributing_routes = (
                 inputs.c.objective_id == _origin.c.objective_id,
                 inputs.c.input_revision <= _origin.c.input_revision,
                 inputs.c.request_epoch == _origin.c.request_epoch,
+                # A task-specific recovery instruction authorizes only its own user message.
+                or_(
+                    inputs.c.id == _origin.c.id,
+                    _origin.c.work_item_id.is_(None) & inputs.c.work_item_id.is_(None),
+                ),
                 inputs.c.input_revision >= restore_input_floor(_origin.c.objective_id),
                 inputs.c.issuer_kind == "user",
                 inputs.c.delivery_state.not_in(("addressed", *NON_PLANNING_STATES)),

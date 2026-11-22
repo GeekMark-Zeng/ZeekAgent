@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
+import { translate } from "../src/i18n";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
@@ -12,6 +13,95 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.resetAllMocks();
+});
+
+it("continues only the reviewed task with its own instruction and selected permission", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  const label = (value: string) => translate(value, "zh-CN");
+  const goal = {
+    id: "goal",
+    title: "Recover the ledger",
+    restore_id: "restore-1",
+    version: 7,
+    review_required: true,
+    intent: "active",
+    work_item_count: 2,
+  };
+  const reply = (data: unknown) => ({ status: 200, headers: {}, data });
+  let accepted = false;
+  bridge.request.mockImplementation(async (operation, options) => {
+    if (operation === "getHyperAgent") return reply({ database_epoch: "epoch" });
+    if (operation === "listHyperObjectives") return reply({ items: [goal] });
+    if (operation === "getHyperObjective") return reply(goal);
+    if (operation === "getHyperRestoreReview")
+      return reply({
+        objective_id: "goal",
+        database_epoch: "epoch",
+        restore_id: "restore-1",
+        review_digest: "proof",
+        eligibility: "execution_recorded",
+        items: [
+          {
+            task_id: "already",
+            reason: "execution_recorded",
+            backup: { workspace_id: "a", workspace_name: "Posted" },
+          },
+          {
+            task_id: "open",
+            reason: accepted ? "readmitted" : "new_instruction_allowed",
+            ...(accepted ? { continued_input_id: "fresh" } : { permission_ceiling: "workspace_full" }),
+            backup: { workspace_id: "b", workspace_name: "Audit", outcome: "Inspect entries" },
+          },
+        ],
+      });
+    if (operation === "resumeHyperObjective") {
+      expect(options).toMatchObject({
+        path: { objective_id: "goal" },
+        headers: { "If-Match": '"7"' },
+        body: {
+          database_epoch: "epoch",
+          restore_review: {
+            restore_id: "restore-1",
+            review_digest: "proof",
+            task_id: "open",
+            remaining_instruction: "Read entry.txt",
+            permission_level: "workspace_full",
+          },
+        },
+      });
+      expect(options.headers["Idempotency-Key"]).toBeTruthy();
+      accepted = true;
+      return reply(goal);
+    }
+    return reply({ items: [] });
+  });
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={clientContext()}>
+        <HyperAgentPage />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: label("Objective history") }));
+  fireEvent.click(await screen.findByRole("button", { name: /Recover the ledger/ }));
+  fireEvent.click(await screen.findByRole("button", { name: label("Review restored work") }));
+  fireEvent.click(await screen.findByRole("button", { name: /Posted/ }));
+  expect(screen.queryByRole("button", { name: label("Continue this work item") })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: /Audit.*Inspect entries/ }));
+  const submit = await screen.findByRole("button", { name: label("Continue this work item") });
+  expect((submit as HTMLButtonElement).disabled).toBe(true);
+  const permission = screen.getByRole("button", { name: label("Permission for this instruction") });
+  expect(permission.textContent).toBe(label("Workspace read-only"));
+  fireEvent.click(permission);
+  expect(screen.queryByRole("option", { name: label("Full access") })).toBeNull();
+  fireEvent.click(await screen.findByRole("option", { name: label("Workspace access") }));
+  fireEvent.change(screen.getByRole("textbox", { name: label("Remaining work") }), {
+    target: { value: "Read entry.txt" },
+  });
+  fireEvent.click(submit);
+  await waitFor(() => expect(accepted).toBe(true));
+  expect(await screen.findByText(label("A fresh instruction was accepted for this work item."))).toBeTruthy();
+  expect(screen.queryByRole("button", { name: label("Continue this work item") })).toBeNull();
 });
 
 it.each(["stopped", "new_instruction_allowed"])(

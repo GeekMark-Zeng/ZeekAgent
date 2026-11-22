@@ -43,13 +43,15 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     CoordinationSettings,
     selection,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    issue_source_mandate,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
     assign_sources,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     inquiries,
-    mandates,
     objectives,
     transitions,
 )
@@ -338,21 +340,14 @@ class PlanningJournal:
                 )
             ).one()
             preferences = source.execution_settings or {}
-            now = utc_now().isoformat()
-            await tx.connection.execute(
-                insert(mandates).values(
-                    id="mandate:" + decision["cause_ref"],
-                    objective_id=decision["objective_id"],
-                    issuer_ref=decision["cause_ref"],
-                    scope_refs=[decision["cause_ref"]],
-                    allowed_model_routes=frozen.routes,
-                    permission_ceiling=preferences.get("permission_level") or "workspace_readonly",
-                    verification_strategy="inherit",
-                    revocation_epoch=source.control_epoch,
-                    status="active",
-                    created_at=now,
-                    updated_at=now,
-                )
+            await issue_source_mandate(
+                tx.connection,
+                decision["objective_id"],
+                decision["cause_ref"],
+                routes=frozen.routes,
+                permission=preferences.get("permission_level") or "workspace_readonly",
+                control_epoch=source.control_epoch,
+                now=utc_now().isoformat(),
             )
         if not held:
             await self.queue(tx, decision)

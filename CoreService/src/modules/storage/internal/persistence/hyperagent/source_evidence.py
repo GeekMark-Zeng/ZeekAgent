@@ -32,6 +32,12 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report 
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import consumptions
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import valid_grants
 from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence import accepted_joint
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
+    restore_input_floor,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    current_task_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_input_mandate,
@@ -200,7 +206,7 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
                     target_resolutions,
                     and_(
                         targets.objective_id == objectives.c.id,
-                        targets.input_revision == objectives.c.input_revision,
+                        targets.input_revision == work_items.c.input_revision,
                         targets.work_item_id == work_items.c.id,
                     ),
                 )
@@ -209,11 +215,10 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
             .where(
                 work_items.c.id == limit.work_item_id,
                 work_items.c.session_id == run.session_id,
-                work_items.c.input_revision == objectives.c.input_revision,
+                current_task_plan(),
                 work_items.c.intent == "active",
                 work_items.c.management_state == "managed",
                 objectives.c.intent == "active",
-                objectives.c.review_required.is_(False),
                 ~assignment_not_received(),
                 or_(
                     spans.source_revision <= spans.plan_revision,
@@ -381,14 +386,16 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
         .where(
             inputs.c.objective_id == bindparam("source_objective"),
             inputs.c.issuer_kind == "user",
+            inputs.c.input_revision >= restore_input_floor(work_items.c.objective_id),
+            or_(~objectives.c.review_required, inputs.c.id == spans.source_input_id),
             or_(
                 (inputs.c.delivery_state.not_in(("addressed", *NON_PLANNING_STATES)))
-                & (inputs.c.input_revision <= bindparam("source_revision"))
+                & (inputs.c.input_revision <= spans.plan_revision)
                 & ~select(mandates.c.id).where(active_source_mandate).correlate(inputs).exists(),
                 (inputs.c.delivery_state == "addressed") & withdrawn_input,
             ),
         )
-        .correlate(work_items)
+        .correlate(work_items, objectives, source_spans)
         .exists()
     )
     return (
@@ -408,10 +415,10 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
             ),
             spans.objective_id == bindparam("source_objective"),
             objectives.c.intent == "active",
-            ~objectives.c.review_required,
+            current_task_plan(),
             work_items.c.intent == "active",
             work_items.c.management_state == "managed",
-            spans.plan_revision == objectives.c.input_revision,
+            spans.plan_revision == work_items.c.input_revision,
             work_items.c.id == proof["task_id"].as_string(),
             workspaces.c.archived_at.is_(None),
             sessions.c.archived_at.is_(None),
@@ -436,17 +443,17 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
 
 
 async def current_evidence(
-    connection: AsyncConnection, objective: str, revision: int, rows: Sequence[RowMapping]
+    connection: AsyncConnection, objective: str, revision: int | None, rows: Sequence[RowMapping]
 ) -> set[tuple[str, int]]:
     keys = [
         (r.source_input_id, r.start_offset)
         for r in rows
-        if r.evidence and r.plan_revision == revision
+        if r.evidence and (revision is None or r.plan_revision == revision)
     ]
     if not keys:
         return set()
     result = await connection.execute(
         live_evidence_query(check_joint=any(r.evidence and r.evidence.get("joint") for r in rows)),
-        {"source_objective": objective, "source_revision": revision, "span_keys": keys},
+        {"source_objective": objective, "span_keys": keys},
     )
     return {(source, offset) for source, offset in result}

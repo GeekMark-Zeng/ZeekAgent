@@ -32,6 +32,16 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 
 ROOT = "/api/v1/hyperagent/notifications"
 
+# Earlier reports fenced goals but left their old published notices unmarked.
+legacy_restore = (
+    select(service_meta.c.key)
+    .where(
+        service_meta.c.key == GUARD_KEY,
+        service_meta.c.value_json[("report", "coordination_review_digest")].as_string().is_(None),
+    )
+    .exists()
+)
+
 
 def missing() -> ServiceError:
     return ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination notification not found.", 404)
@@ -51,10 +61,17 @@ class NotificationJournal:
         unread_filter = (n.status == "published") & (n.read_revision < n.semantic_revision)
         async with self.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
-            restored = await conn.scalar(
-                select(service_meta.c.key).where(service_meta.c.key == GUARD_KEY)
-            )
-            if restored:
+            restore = (
+                await conn.execute(
+                    select(
+                        service_meta.c.value_json[
+                            ("report", "coordination_review_digest")
+                        ].as_string()
+                    ).where(service_meta.c.key == GUARD_KEY)
+                )
+            ).first()
+            legacy = restore is not None and restore[0] is None
+            if legacy:
                 # Older restores marked the parent goal and kept its notices published.
                 unread_filter &= (
                     ~select(g.id)
@@ -76,7 +93,7 @@ class NotificationJournal:
             )
             if unread:
                 filters.append(unread_filter)
-            elif restored:
+            elif restore is not None:
                 filters.append(n.status.in_(("published", "restore_history")))
             else:
                 # Preserve the published-only seek indexes on ordinary notification pages.
@@ -107,7 +124,7 @@ class NotificationJournal:
                             n.read_revision,
                             n.created_at,
                             g.title,
-                            (g.review_required | (n.status == "restore_history")).label(
+                            ((g.review_required & legacy) | (n.status == "restore_history")).label(
                                 "review_required"
                             ),
                             case(
@@ -180,9 +197,9 @@ class NotificationJournal:
                 await conn.execute(
                     select(
                         n.objective_id,
-                        (g.review_required | (n.status == "restore_history")).label(
-                            "review_required"
-                        ),
+                        (
+                            (g.review_required & legacy_restore) | (n.status == "restore_history")
+                        ).label("review_required"),
                     )
                     .join(objectives, g.id == n.objective_id)
                     .where(

@@ -11,6 +11,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent import (
     routing_delivery,
     source_evidence,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    current_task_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     objectives,
@@ -52,11 +55,10 @@ async def settle_resumed_delivery(database: Database) -> bool:
             t.status == "pending",
             t.objective_id == g.id,
             t.input_revision == w.input_revision,
-            w.input_revision == g.input_revision,
+            current_task_plan(),
             w.management_state == "managed",
             w.intent == "active",
             g.intent == "active",
-            ~g.review_required,
         )
         .order_by(t.created_at, t.id)
         .limit(1)

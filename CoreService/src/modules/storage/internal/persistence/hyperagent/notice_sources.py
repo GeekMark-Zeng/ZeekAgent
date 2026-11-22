@@ -30,6 +30,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
     registered_location,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    current_task_plan,
+    task_requires_review,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
@@ -91,7 +95,7 @@ def bound_sources() -> Select[tuple[Any, ...]]:
             .join(workspaces, workspaces.c.id == w.workspace_id)
         )
         .where(
-            ~g.review_required,
+            ~task_requires_review(),
             w.management_state == "managed",
             workspaces.c.deleted_at.is_(None),
             workspaces.c.archived_at.is_(None),
@@ -157,7 +161,7 @@ def stage_sources(*, current: bool, allow_paused: bool = False) -> Select[tuple[
                 r.status == "succeeded",
                 w.intent != "stopped" if allow_paused else w.intent == "active",
                 g.intent != "stopped" if allow_paused else g.intent == "active",
-                w.input_revision == g.input_revision,
+                current_task_plan(),
                 w.input_revision == n.source_refs["plan_revision"].as_integer(),
                 m.status == "completed",
                 m.version == v.version,

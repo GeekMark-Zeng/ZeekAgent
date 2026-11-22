@@ -1,6 +1,7 @@
 """Record a main-agent proposal in its existing native tool message and checkpoint."""
 
 import json
+import re
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
 
@@ -29,7 +30,9 @@ if TYPE_CHECKING:
     from zeekagent.modules.execution.api.file_mutations import FileMutationCall
 
 
-def verification_ready(messages: list[Any], owner: dict[str, Any] | None = None) -> bool:
+def verification_ready(
+    messages: list[Any], owner: dict[str, Any] | None = None, *, scoped_inspection: bool = False
+) -> bool:
     """Keep the report schema out of implementation calls until relevant evidence exists."""
     ready = False
     unverified_runtime = False
@@ -38,6 +41,19 @@ def verification_ready(messages: list[Any], owner: dict[str, Any] | None = None)
             continue
         if name == "submit_verification":
             ready = False
+        elif name == "read_file" and scoped_inspection and not unverified_runtime:
+            try:
+                value = json.loads(message.text)
+            except ValueError:
+                continue
+            if (
+                isinstance(value, dict)
+                and arguments.get("path")
+                and value.get("path") == arguments["path"]
+                and isinstance(value.get("digest"), str)
+                and re.fullmatch(r"sha256:[a-f0-9]{64}", value["digest"])
+            ):
+                ready = True
         elif name in {"write_file", "edit_file", "delete_file", "delete_directory"}:
             path = arguments.get("path", "")
             prose = name in {"write_file", "edit_file"} and (
@@ -78,7 +94,19 @@ def advertise_verification_tools(
         report_owner is None
         and known_independent_review(request.state.get("intent"), messages, owner)
     )
-    if report_owner != "collection" and not independent and verification_ready(messages, owner):
+    intent = request.state.get("intent")
+    scoped_inspection = bool(
+        isinstance(intent, dict)
+        and intent.get("needs_verification") is True
+        and intent.get("intent") == "question"
+        and source.run.execution_limit
+        and source.run.execution_limit.source_passages_verified
+    )
+    if (
+        report_owner != "collection"
+        and not independent
+        and verification_ready(messages, owner, scoped_inspection=scoped_inspection)
+    ):
         return request
     updated = request.override(
         tools=[

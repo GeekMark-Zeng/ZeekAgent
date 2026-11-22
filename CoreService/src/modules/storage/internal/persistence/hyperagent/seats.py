@@ -12,6 +12,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     stale_execution_input,
     unmet_prerequisite,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    task_requires_review,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
@@ -149,7 +152,7 @@ _current = (
         assignments.c.status == "active",
         assignments.c.generation == runs.c.generation,
         objectives.c.intent != "stopped",
-        objectives.c.review_required.is_(False),
+        ~task_requires_review(),
         work_items.c.intent != "stopped",
         work_items.c.management_state == "managed",
         or_(

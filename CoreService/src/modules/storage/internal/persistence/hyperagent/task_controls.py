@@ -20,6 +20,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_revisi
     retain_detached_run,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import RESTART
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    task_plan_revision,
+    task_requires_review,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_source_mandate,
@@ -250,8 +254,8 @@ async def control_task(
             select(
                 work_items,
                 g.intent.label("parent_intent"),
-                g.input_revision.label("revision"),
-                g.review_required,
+                task_plan_revision().label("revision"),
+                task_requires_review().label("review_required"),
                 workspaces.c.archived_at.label("archived"),
                 workspaces.c.deleted_at.label("deleted"),
             )

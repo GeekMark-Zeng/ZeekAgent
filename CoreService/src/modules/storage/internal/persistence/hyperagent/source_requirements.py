@@ -19,6 +19,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.directory import 
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    continued_sources,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import original_texts
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
@@ -101,6 +104,7 @@ async def assign_sources(
 
 def unassigned_required(objective: str) -> ColumnElement[int]:
     spans, targets = source_spans.c, target_resolutions.c
+    scoped = continued_sources(objective)
     owner = (
         select(targets.work_item_id)
         .where(
@@ -118,6 +122,12 @@ def unassigned_required(objective: str) -> ColumnElement[int]:
         .where(
             spans.objective_id == objective,
             spans.source_revision >= restore_input_floor(objective),
+            or_(
+                ~objectives.c.review_required,
+                ~scoped.where(scoped.selected_columns.id == spans.source_input_id)
+                .correlate(source_spans)
+                .exists(),
+            ),
             or_(spans.plan_revision.is_distinct_from(objectives.c.input_revision), ~owner),
         )
         .correlate(objectives)
@@ -192,34 +202,59 @@ async def requirement_page(
     if not page:
         return HyperRequirementPage(items=[], next_cursor=None)
     original = await original_texts(connection, objective, {row.source_input_id for row in page})
+    readmitted: set[str] = set()
+    if review_required:
+        scoped = continued_sources(objective)
+        readmitted = set(
+            await connection.scalars(scoped.where(scoped.selected_columns.id.in_(original)))
+        )
     indices = {
-        index for row in page if row.plan_revision == revision for index in row.participant_indices
+        (row.plan_revision, index)
+        for row in page
+        if row.plan_revision == revision or row.source_input_id in readmitted
+        for index in row.participant_indices
     }
     resolved = {}
     if indices:
         targets = target_resolutions.c
         for target in await connection.execute(
             select(
-                targets.proposal_index, targets.outcome, targets.work_item_id, targets.workspace
+                targets.input_revision,
+                targets.proposal_index,
+                targets.outcome,
+                targets.work_item_id,
+                targets.workspace,
             ).where(
                 targets.objective_id == objective,
-                targets.input_revision == revision,
-                targets.proposal_index.in_(indices),
+                tuple_(targets.input_revision, targets.proposal_index).in_(indices),
             )
         ):
             space = target.workspace or {}
-            resolved[target.proposal_index] = HyperRequirementParticipant(
+            resolved[target.input_revision, target.proposal_index] = HyperRequirementParticipant(
                 outcome=target.outcome,
                 task_id=target.work_item_id,
                 workspace_id=space.get("id"),
                 workspace_name=space.get("name"),
             )
-    live = await current_evidence(connection, objective, revision, page)
+    evidence_rows = (
+        [row for row in page if row.source_input_id in readmitted] if review_required else page
+    )
+    live = await current_evidence(
+        connection, objective, None if review_required else revision, evidence_rows
+    )
     items = []
     for row in page:
-        current = row.plan_revision == revision
-        members = [resolved[i] for i in row.participant_indices if i in resolved] if current else []
-        owner = resolved.get(row.owner_index) if current else None
+        current = row.plan_revision == revision or row.source_input_id in readmitted
+        members = (
+            [
+                resolved[row.plan_revision, i]
+                for i in row.participant_indices
+                if (row.plan_revision, i) in resolved
+            ]
+            if current
+            else []
+        )
+        owner = resolved.get((row.plan_revision, row.owner_index)) if current else None
         item = HyperRequirement(
             id=f"{row.source_input_id}:{row.start_offset}:{row.end_offset}",
             source_input_id=row.source_input_id,
@@ -244,7 +279,7 @@ async def requirement_page(
                 item.state = "joint_verified" if row.joint_required else "local_verified"
             else:
                 item.state = "evidence_stale"
-        if review_required:
+        if review_required and row.source_input_id not in readmitted:
             item.state, item.evidence = "review_required", None
         items.append(item)
     last = page[-1]

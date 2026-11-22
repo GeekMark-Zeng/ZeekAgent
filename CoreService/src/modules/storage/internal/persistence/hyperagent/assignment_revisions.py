@@ -13,6 +13,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     stale_execution_input,
     unmet_prerequisite,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    current_task_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
@@ -151,16 +154,15 @@ async def replace_assignment(
                     transitions.c.expected_version == w.settings_revision,
                 )
                 .exists(),
-                a.input_revision == g.input_revision,
+                a.input_revision == w.input_revision,
                 a.settings_revision <= w.settings_revision,
-                w.input_revision == g.input_revision,
+                current_task_plan(),
                 w.session_id == run.session_id,
                 runs.c.session_id == run.session_id,
                 w.development_id == run.development_id,
                 w.intent == "active",
                 w.management_state == "managed",
                 g.intent == "active",
-                ~g.review_required,
                 sessions.c.workspace_id == w.workspace_id,
                 sessions.c.archived_at.is_(None),
                 sessions.c.deleted_at.is_(None),

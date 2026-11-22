@@ -48,6 +48,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.prerequisite_read
     recipient_has_read,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import task_reports
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    current_task_plan,
+    task_requires_review,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
@@ -116,13 +120,13 @@ def task_state(check_files: bool = False) -> ColumnElement[str]:
     return case(
         (work_items.c.management_state == "detached", "detached"),
         ((objectives.c.intent == "stopped") | (work_items.c.intent == "stopped"), "stopped"),
-        (objectives.c.review_required.is_(True), "review_required"),
+        (task_requires_review(), "review_required"),
         ((objectives.c.intent == "paused") | (work_items.c.intent == "paused"), "paused"),
         (
             workspaces.c.archived_at.is_not(None) | workspaces.c.deleted_at.is_not(None),
             "workspace_unavailable",
         ),
-        (objectives.c.input_revision != work_items.c.input_revision, "awaiting_plan"),
+        (~current_task_plan(), "awaiting_plan"),
         (plan_outcomes.c.requirement_id.is_(None), "registered"),
         else_=dispatch,
     )

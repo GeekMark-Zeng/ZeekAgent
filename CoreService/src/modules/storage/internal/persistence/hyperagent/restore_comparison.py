@@ -20,9 +20,15 @@ from zeekagent.domain.hyper_restore import (
     workspace_binding,
 )
 from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.tool_permissions import narrower_permission
+from zeekagent.modules.contracts.api.permissions import PermissionLevel
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_outputs import (
     NATIVE_BINDINGS,
     recorded_outputs,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    TASK_SCOPE,
+    task_scope_digest,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     MODEL_SETTING,
@@ -36,6 +42,8 @@ class GoalState:
     row: sqlite3.Row
     items: dict[str, HyperRestoreTaskFacts] = field(default_factory=dict)
     files: dict[str, dict[str, HyperRestoreFileVersion]] = field(default_factory=dict)
+    independent: dict[str, PermissionLevel] = field(default_factory=dict)
+    linked: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -44,6 +52,7 @@ class Observations:
     epoch: str
     policy: CoordinationSettings
     goals: dict[str, GoalState]
+    unsettled_workspaces: set[str]
 
 
 _GOALS = """
@@ -63,14 +72,24 @@ _ITEMS = (
     , history AS (
         SELECT b.item, b.run_id, r.status, r.generation,
                COUNT(*) OVER (PARTITION BY b.item) AS count,
+               MAX(CASE WHEN r.status IS NULL OR r.status NOT IN ('failed','succeeded','cancelled')
+                          OR json_extract(r.snapshot_json,'$.development_id') IS NULL
+                          OR EXISTS(SELECT 1 FROM zeek_agent_tasks a
+                              JOIN zeek_agent_task_leases l ON l.task_id=a.id
+                             WHERE a.development_id=json_extract(r.snapshot_json,'$.development_id')
+                               AND a.run_id=b.run_id AND l.owner IS NOT NULL)
+                        THEN 1 ELSE 0 END) OVER (PARTITION BY b.item) AS unfinished,
                ROW_NUMBER() OVER (PARTITION BY b.item ORDER BY r.created_at DESC,b.run_id DESC) pos
           FROM bindings b LEFT JOIN zeek_runs r ON r.id=b.run_id
     ), effects AS (
         SELECT b.item, SUM(o.status='succeeded') AS succeeded,
                SUM(o.status IN ('unknown','running')) AS unsettled,
+               MAX(p.status IN ('starting','running','stopping','recovery_required')) AS unfinished,
                MIN(CASE WHEN o.status IN ('unknown','running') THEN o.id END) AS unresolved
           FROM bindings b CROSS JOIN zeek_operations o
-            ON o.owner_key='run:'||b.run_id AND o.run_id=b.run_id GROUP BY b.item
+            ON o.owner_key='run:'||b.run_id AND o.run_id=b.run_id
+          LEFT JOIN zeek_processes p ON p.operation_id=o.id AND p.run_id=b.run_id
+         GROUP BY b.item
     )
     SELECT w.*, ws.display_name AS workspace_name, ws.canonical_root AS workspace_root,
            ws.root_identity, ws.location_epoch,
@@ -78,6 +97,7 @@ _ITEMS = (
            req.expected_outcome AS outcome,
            h.run_id, h.status AS run_status, h.generation, COALESCE(h.count,0) AS run_count,
            COALESCE(e.succeeded,0) AS succeeded, COALESCE(e.unsettled,0) AS unsettled, e.unresolved,
+           (COALESCE(h.unfinished,0) OR COALESCE(e.unfinished,0)) AS unfinished,
            EXISTS(SELECT 1 FROM zeek_hyper_transitions t WHERE t.scope_kind='work_item'
                     AND t.scope_id=w.id
                     AND t.action IN ('adopt_development','dispatch')) AS dispatch_history
@@ -104,9 +124,16 @@ def observations(path: Path, *, immutable: bool) -> Observations:
             )
         }
         goals = {row["id"]: GoalState(row) for row in db.execute(_GOALS)}
+        unsettled_workspaces: set[str] = set()
         if goals:
             outputs = recorded_outputs(db)
+            scopes = {
+                row["id"]: row
+                for row in db.execute(TASK_SCOPE + " WHERE g.input_revision=w.input_revision")
+            }
             for row in db.execute(_ITEMS):
+                if row["unfinished"] or row["unsettled"]:
+                    unsettled_workspaces.add(row["workspace_id"])
                 files = outputs.get(row["id"], {})
                 identity = json.loads(row["root_identity"])
                 scope = [
@@ -159,8 +186,31 @@ def observations(path: Path, *, immutable: bool) -> Observations:
                 )
                 goals[row["objective_id"]].items[row["id"]] = item
                 goals[row["objective_id"]].files[row["id"]] = files
+                placement = scopes.get(row["id"])
+                if placement is not None:
+                    item.scope_digest = task_scope_digest(placement)
+                    goal = goals[row["objective_id"]]
+                    if placement["linked"] or placement["declaration"] != "array":
+                        goal.linked.add(row["id"])
+                    elif (
+                        placement["mandate_status"] == "active"
+                        and placement["state"] == "registered"
+                        and placement["basis"] not in ("native_task", "native_run")
+                    ):
+                        ceiling = placement["permission_ceiling"]
+                        goal.independent[row["id"]] = narrower_permission(
+                            ceiling,
+                            json.loads(row["execution_settings"]).get("permission_level")
+                            or ceiling,
+                        )
         policy = CoordinationSettings.model_validate(meta.get(MODEL_SETTING, {}))
-        return Observations(meta.get("user_id", ""), meta.get("event_epoch", ""), policy, goals)
+        return Observations(
+            meta.get("user_id", ""),
+            meta.get("event_epoch", ""),
+            policy,
+            goals,
+            unsettled_workspaces,
+        )
 
 
 def task_reason(
@@ -236,6 +286,9 @@ def compare_restore(
         and original.epoch == backup.epoch
         and original.policy == backup.policy
     )
+    unsettled_spaces = backup.unsettled_workspaces.union(
+        original.unsettled_workspaces if original else ()
+    )
     for goal, saved in backup.goals.items():
         row = saved.row
         prior = (
@@ -265,11 +318,41 @@ def compare_restore(
         items = []
         outputs_by_task = {}
         previous_items = prior.items if prior and comparison == "matched" else {}
+        scoped = (
+            comparison == "matched"
+            and prior is not None
+            and policy_verified
+            and backup.policy.dispatch_enabled
+            and not row["review_required"]
+            and not prior.row["review_required"]
+            and row["intent"] == prior.row["intent"] == "active"
+            and row["closure"] == prior.row["closure"] == "open"
+            and all(
+                row[k] == prior.row[k]
+                for k in ("control_epoch", "input_revision", "requirements_revision", "last_input")
+            )
+        )
         for task in sorted(saved.items.keys() | previous_items.keys()):
             before, last = saved.items.get(task), previous_items.get(task)
             reason = task_reason(before, last)
             if comparison != "matched" and reason != "stopped":
                 reason = "history_unavailable"
+            elif (
+                before
+                and before.workspace_id in unsettled_spaces
+                and reason in ("new_instruction_allowed", "execution_recorded")
+            ):
+                reason = "unknown_effects"
+            ceiling = None
+            if scoped and prior and before and last and reason == "new_instruction_allowed":
+                if task in saved.linked or task in prior.linked:
+                    reason = "dependency_review_required"
+                elif (
+                    before.intent == last.intent == "active"
+                    and task in saved.independent
+                    and saved.independent[task] == prior.independent.get(task)
+                ):
+                    ceiling = saved.independent[task]
             old = saved.files.get(task, {})
             recent = prior.files.get(task, {}) if prior and comparison == "matched" else {}
             outputs_by_task[task] = [
@@ -289,6 +372,7 @@ def compare_restore(
                     last_known=last,
                     reason=reason,
                     file_count=len(outputs_by_task[task]),
+                    permission_ceiling=ceiling,
                 )
             )
         last_row = prior.row if prior else None
@@ -329,7 +413,9 @@ def compare_restore(
             or last_row["closure"] != "open"
         ):
             reason = "scope_changed"
-        elif any(s.reason != "new_instruction_allowed" for s in items):
+        elif any(
+            s.reason not in ("new_instruction_allowed", "dependency_review_required") for s in items
+        ):
             reason = "requires_reconciliation"
         header = HyperRestoreReview(
             objective_id=goal,

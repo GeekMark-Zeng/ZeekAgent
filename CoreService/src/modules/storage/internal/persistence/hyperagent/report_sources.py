@@ -21,6 +21,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     unmet_prerequisite,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.purpose_tables import purpose_claims
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    current_task_plan,
+    task_requires_review,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     mandates,
@@ -61,7 +65,7 @@ def workspace_owners() -> Select[tuple[Any, ...]]:
         )
         .where(
             w.management_state == "managed",
-            ~g.review_required,
+            ~task_requires_review(),
             s.archived_at.is_(None),
             s.deleted_at.is_(None),
             ws.archived_at.is_(None),
@@ -111,7 +115,7 @@ def live_owner() -> Select[tuple[Any, ...]]:
             m.version == a.mandate_revision,
             g.intent != "stopped",
             w.intent != "stopped",
-            w.input_revision == g.input_revision,
+            current_task_plan(),
         )
     )
 

@@ -11,14 +11,10 @@ import {
 } from "../../state/records";
 import { Glyph } from "../../ui";
 import { WorkItemExecutionSettings } from "./WorkItemExecutionSettings";
+import { permissionLabels as permissions } from "./work-item-permissions";
 
 type Action =
   "pauseHyperTask" | "resumeHyperTask" | "stopHyperTask" | "detachHyperTask";
-const permissions: Record<string, string> = {
-  workspace_readonly: "Workspace read-only",
-  workspace_full: "Workspace access",
-  full: "Full access",
-};
 
 export function TaskControls({
   task,

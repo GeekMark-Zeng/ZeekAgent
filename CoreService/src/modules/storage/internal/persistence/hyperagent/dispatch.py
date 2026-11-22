@@ -36,6 +36,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages
     acceptance_notes,
     receiver_passages,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    current_task_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation import (
     SourceRevalidation,
     candidate,
@@ -91,7 +94,7 @@ _eligible = (
         work_items.c.control_epoch.label("item_epoch"),
         objectives.c.id.label("objective"),
         objectives.c.control_epoch,
-        objectives.c.input_revision,
+        work_items.c.input_revision,
         objectives.c.requirements_revision,
         objectives.c.context_epoch,
         workspace_binding_revision().label("workspace_version"),
@@ -139,8 +142,7 @@ _eligible = (
         work_items.c.management_state == "managed",
         work_items.c.closure == "open",
         objectives.c.intent == "active",
-        objectives.c.review_required.is_(False),
-        objectives.c.input_revision == work_items.c.input_revision,
+        current_task_plan(),
         workspaces.c.deleted_at.is_(None),
         workspaces.c.archived_at.is_(None),
         _target.c.state == "registered",
@@ -571,9 +573,12 @@ class DispatchJournal:
                         work_items.c.version == reserved.item_version,
                         work_items.c.control_epoch == reserved.item_epoch,
                         work_items.c.settings_revision == reserved.settings_revision,
-                        objectives.c.input_revision == reserved.source.revision,
+                        work_items.c.input_revision == reserved.source.revision,
                         objectives.c.control_epoch == b.control_epoch,
-                        objectives.c.requirements_revision == reserved.requirements_revision,
+                        or_(
+                            objectives.c.review_required,
+                            objectives.c.requirements_revision == reserved.requirements_revision,
+                        ),
                         objectives.c.context_epoch == reserved.context_epoch,
                         workspace_binding_revision() == reserved.workspace_version,
                         mandates.c.version == b.mandate_revision,

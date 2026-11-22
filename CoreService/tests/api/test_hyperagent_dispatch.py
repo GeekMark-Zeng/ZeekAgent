@@ -50,6 +50,7 @@ async def dispatch_service(
     planning_reply=None,
     config=None,
     embedding_reply=None,
+    verification_requested=False,
 ):
     config = document() if config is None else config
     if memory:
@@ -85,6 +86,8 @@ async def dispatch_service(
             )
         elif "Classify the user's current goal" in content:
             intent = decision("question")
+            if verification_requested:
+                intent["needs_verification"] = True
             if "Also interpret explicit task action constraints" not in content:
                 intent.pop("task_constraint")
             data = json_stream(with_steering(body, intent))
