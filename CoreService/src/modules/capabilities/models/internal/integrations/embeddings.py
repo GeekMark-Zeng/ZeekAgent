@@ -112,7 +112,11 @@ class EmbeddingFactory:
 
     @asynccontextmanager
     async def open(
-        self, provider: Provider, *, timeout_seconds: float = 120
+        self,
+        provider: Provider,
+        *,
+        timeout_seconds: float = 120,
+        authorize_input: Callable[[], Awaitable[None]] | None = None,
     ) -> AsyncIterator[EmbeddingSession]:
         profile = provider.definition.embedding_profile
         if profile is None:
@@ -139,6 +143,7 @@ class EmbeddingFactory:
             timeout_seconds=timeout_seconds,
             max_response_bytes=self.max_response_bytes,
             embedding=True,
+            before_send=authorize_input,
         ) as clients:
             observer = EmbeddingObserver(clients.async_.embeddings, profile.dimensions)
             options: dict[str, Any] = {

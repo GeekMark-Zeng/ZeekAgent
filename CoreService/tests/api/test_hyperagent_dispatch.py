@@ -48,10 +48,12 @@ async def dispatch_service(
     browser_host_secret=None,
     port=8765,
     planning_reply=None,
+    config=None,
+    embedding_reply=None,
 ):
-    config = document()
+    config = document() if config is None else config
     if memory:
-        config["settings"]["memory"] = {"automatic_extraction": True}
+        config["settings"].setdefault("memory", {})["automatic_extraction"] = True
     if main_reply is not None:
         config["providers"]["first"]["definition"]["model_profiles"][0].update(
             tool_calling=True, structured_output=True
@@ -62,6 +64,8 @@ async def dispatch_service(
 
     async def respond(request):
         body = json.loads(request.content)
+        if embedding_reply and request.url.path.endswith("/embeddings"):
+            return embedding_reply(body)
         content = json.dumps(body.get("messages", []))
         seen.append(content)
         if "Propose the outcomes" in content:

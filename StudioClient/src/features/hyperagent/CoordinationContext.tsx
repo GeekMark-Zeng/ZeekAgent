@@ -15,7 +15,7 @@ const labels: Record<string, string> = {
   user_input: "Original instruction",
   file_handoff: "Designated file",
   requirement: "Original requirement",
-  memory: "Coordination preference",
+  memory: "Coordination memory",
   work_item: "Work item",
   delivery: "Final reply",
   workspace_report: "Workspace report",
@@ -59,7 +59,11 @@ function Sources({ goal, receipt }: { goal: string; receipt: string }) {
         const open = selected === id;
         const revision = number(source.version);
         const label = t(labels[text(source.kind)]);
-        const title = <>{label} <small>· {t("Revision")} {revision}</small></>;
+        const method = source.kind === "memory" && source.retrieval_method;
+        const title = <>{label} <small>· {t("Revision")} {revision}
+          {method === "keyword" && <> · {t("Keyword match")}</>}
+          {method === "semantic" && <> · {t("Semantic match")}</>}
+        </small></>;
         const toggle = () => select(open ? "" : id);
         return <li key={id}>
           {source.available === false || !source.included ? <>

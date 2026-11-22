@@ -1,3 +1,15 @@
+HyperMemoryRetrieval:
+  type: object
+  additionalProperties: false
+  required: [provider_id, model, status]
+  properties:
+    provider_id: {type: string}
+    model: {type: string}
+    status: {type: string, enum: [searched, unavailable, source_changed]}
+    indexed_items: {type: integer, minimum: 0, default: 0}
+    semantic_hits: {type: integer, minimum: 0, default: 0}
+    elapsed_ms: {type: integer, minimum: 0, default: 0}
+    usage: {$ref: '../openapi.yaml#/components/schemas/Usage'}
 HyperContextSource:
   properties:
     kind:
@@ -74,6 +86,10 @@ HyperContextSource:
       anyOf:
       - $ref: '../openapi.yaml#/components/schemas/HyperReportReference'
       - type: 'null'
+    retrieval_method:
+      anyOf:
+      - {type: string, enum: [keyword, semantic]}
+      - {type: 'null'}
   additionalProperties: false
   type: object
   required:

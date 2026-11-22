@@ -11,7 +11,7 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.memories import Memory
 from zeekagent.domain.models import MemorySettings
-from zeekagent.domain.providers import Provider
+from zeekagent.domain.providers import Provider, ProviderFileEntry
 from zeekagent.domain.runs import Usage
 from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.capabilities.files.api.files import ConfigurationDocument
@@ -80,6 +80,7 @@ class SemanticMemoryIndex:
         read_model_documents: Callable[
             [], Awaitable[tuple[ConfigurationDocument, ConfigurationDocument]]
         ],
+        read_workspace_settings: Callable[[str], Awaitable[object]] | None = None,
     ) -> None:
         self.providers, self.settings, self.factory, self.capacity = (
             providers,
@@ -90,8 +91,19 @@ class SemanticMemoryIndex:
         self.lock = asyncio.Lock()
         self.storage = storage
         self._read_model_documents = read_model_documents
+        self._read_workspace_settings = read_workspace_settings
 
-    async def selected(self) -> Provider | None:
+    async def refresh_workspaces(self, identifiers: set[str]) -> None:
+        for workspace in sorted(identifiers):
+            if self._read_workspace_settings is None:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "Workspace index settings are unavailable.", 403
+                )
+            await self._read_workspace_settings(workspace)
+
+    async def _selected_entry(
+        self, for_retrieval: bool, *, for_cleanup: bool = False
+    ) -> ProviderFileEntry | None:
         user, workspace = await self._read_model_documents()
         raw = user.settings.get("memory", {})
         if not isinstance(raw, dict):
@@ -102,9 +114,39 @@ class SemanticMemoryIndex:
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST, "The memory settings are invalid.", 422
             ) from error
-        if settings.embedding_provider_ref is None:
+        if (
+            settings.embedding_provider_ref is None
+            or for_retrieval
+            and not settings.retrieval_enabled
+        ):
             return None
-        entry, _ = select_provider(user, workspace, None, settings.embedding_provider_ref)
+        try:
+            entry, _ = select_provider(user, workspace, None, settings.embedding_provider_ref)
+        except ServiceError as error:
+            # An explicitly missing or disabled target has no current projection. Configuration
+            # read failures above must still abort this pass and preserve valid indexes.
+            if for_cleanup and error.code in (
+                ErrorCode.RESOURCE_NOT_FOUND,
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+            ):
+                return None
+            raise
+        return entry
+
+    async def still_selected_for_retrieval(self, provider: Provider) -> bool:
+        entry = await self._selected_entry(True)
+        return (
+            entry is not None
+            and provider_id(entry, None) == provider.id
+            and entry.definition.embedding_profile == provider.definition.embedding_profile
+        )
+
+    async def selected(
+        self, *, for_retrieval: bool = False, for_cleanup: bool = False
+    ) -> Provider | None:
+        entry = await self._selected_entry(for_retrieval, for_cleanup=for_cleanup)
+        if entry is None or for_cleanup and entry.definition.embedding_profile is None:
+            return None
         await self.providers.catalog.refresh(None)
         provider = await self.providers.get(provider_id(entry, None))
         if not provider.enabled:

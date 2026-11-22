@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from langgraph.store.base import BaseStore
+from langgraph.store.base import BaseStore, PutOp
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.sqlite import insert
 
@@ -42,28 +42,41 @@ class SemanticWriteJournal:
                 )
             )
 
-    async def put(
-        self, store: BaseStore, namespace: tuple[str, ...], key: str, value: dict[str, Any]
+    async def put_batch(
+        self, store: BaseStore, namespace: tuple[str, ...], values: dict[str, dict[str, Any]]
     ) -> None:
-        identifier, token = intent_key(namespace, key), new_id("index_write")
-        payload = {"namespace": list(namespace), "key": key, "token": token}
-        async with self.database.transaction() as transaction:
-            await transaction.connection.execute(
-                insert(service_meta)
-                .values(
-                    key=identifier,
-                    value_json=payload,
-                )
-                .on_conflict_do_update(
+        if not values:
+            return
+        token = new_id("index_write")
+        markers = [
+            {
+                "key": intent_key(namespace, key),
+                "value_json": {"namespace": list(namespace), "key": key, "token": token},
+            }
+            for key in values
+        ]
+        statement = insert(service_meta)
+        async with self.database.transaction() as tx:
+            await tx.connection.execute(
+                statement.on_conflict_do_update(
                     index_elements=[service_meta.c.key],
                     set_={
-                        "value_json": payload,
+                        "value_json": statement.excluded.value_json,
                         "version": service_meta.c.version + 1,
                     },
+                ),
+                markers,
+            )
+        await store.abatch(
+            PutOp(namespace, key, value, index=["content"]) for key, value in values.items()
+        )
+        async with self.database.transaction() as tx:
+            await tx.connection.execute(
+                delete(service_meta).where(
+                    service_meta.c.key.in_([m["key"] for m in markers]),
+                    service_meta.c.value_json["token"].as_string() == token,
                 )
             )
-        await store.aput(namespace, key, value, index=["content"])
-        await self.clear(identifier, token)
 
     async def recover(self, store: BaseStore) -> None:
         async with self.database.engine.connect() as connection:

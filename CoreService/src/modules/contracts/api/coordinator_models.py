@@ -4,15 +4,44 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from pydantic import JsonValue
+from pydantic import Field, JsonValue
 
 from zeekagent.domain.hyper_handoffs import HyperFileHandoffState
 from zeekagent.domain.models import PositiveInt, StrictModel
-from zeekagent.domain.providers import ModelBinding
+from zeekagent.domain.providers import EmbeddingProfile, ModelBinding
 from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.contracts.api.provider_identity import activation_digest
 
-ModelLookup = Callable[[str | None], ModelBinding]
+
+class CoordinationIndexRoute(StrictModel):
+    """An explicit indexing destination, separate from permission to send a chat prompt."""
+
+    provider_id: str
+    endpoint_ref: str
+
+    @classmethod
+    def from_profile(cls, identity: str, profile: EmbeddingProfile) -> "CoordinationIndexRoute":
+        return cls(
+            provider_id=identity,
+            endpoint_ref=content_digest(
+                {
+                    "purpose": "coordination_memory_index",
+                    "base_url": profile.base_url,
+                    "credential_ref": profile.credential_ref,
+                }
+            ),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ModelLookup:
+    resolve: Callable[[str | None], ModelBinding]
+    index_route: CoordinationIndexRoute | None = None
+
+    def __call__(self, reference: str | None) -> ModelBinding:
+        return self.resolve(reference)
+
+
 LoadUserModels = Callable[[], Awaitable[ModelLookup]]
 
 
@@ -25,6 +54,7 @@ class FrozenCoordinationModel(StrictModel):
     source: Literal["explicit", "user_default"]
     binding_digest: str
     routes: dict[str, str]
+    index_route: CoordinationIndexRoute | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 def freeze_model(

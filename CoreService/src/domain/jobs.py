@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from pydantic import Field, PrivateAttr, model_validator
 
 from zeekagent.domain.exports import ExportFormat
-from zeekagent.domain.hyper_context import HyperContextSource
+from zeekagent.domain.hyper_context import HyperContextSource, HyperMemoryRetrieval
 from zeekagent.domain.hyper_inquiries import (
     HyperReportReference,
     HyperReviewAdvice,
@@ -77,6 +77,9 @@ class ApprovalContinuationJobResult(StrictModel):
 
 
 class HyperCoordinationJobResult(StrictModel):
+    memory_retrieval: HyperMemoryRetrieval | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     _memory_sources: tuple[HyperContextSource, ...] = PrivateAttr(default=())
     _memory_routes: dict[str, str] = PrivateAttr(default_factory=dict)
     _file_versions: tuple[tuple[str, int], ...] | None = PrivateAttr(default=None)
@@ -92,6 +95,9 @@ class HyperCoordinationJobResult(StrictModel):
 
 
 class HyperReviewJobResult(StrictModel):
+    memory_retrieval: HyperMemoryRetrieval | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     kind: Literal["hyper_review"] = "hyper_review"
     objective_id: NonemptyString
     review_id: NonemptyString

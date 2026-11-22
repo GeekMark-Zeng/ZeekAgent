@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.135; 479 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.136; 480 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -446,6 +446,7 @@ Additional properties: false. Conditional definitions: none.
 | reason | no | `(string \| null)` |  |
 | source_refs | no | `Array<string>` |  |
 | usage | no | `Schemas["Usage"]` |  |
+| memory_retrieval | no | `(Schemas["HyperMemoryRetrieval"] \| null)` |  |
 
 ## HyperState
 
@@ -5944,6 +5945,7 @@ Additional properties: false. Conditional definitions: none.
 | model_ref | no | `(string \| null)` |  |
 | reason | no | `(string \| null)` |  |
 | usage | no | `Schemas["Usage"]` |  |
+| memory_retrieval | no | `(Schemas["HyperMemoryRetrieval"] \| null)` |  |
 
 ## HyperProfileEdit
 
@@ -6142,6 +6144,7 @@ Additional properties: false. Conditional definitions: none.
 | start_offset | no | `(number \| null)` |  |
 | end_offset | no | `(number \| null)` |  |
 | report | no | `(Schemas["HyperReportReference"] \| null)` |  |
+| retrieval_method | no | `("keyword" \| "semantic" \| null)` |  |
 
 ## HyperContextDecision
 
@@ -6316,4 +6319,18 @@ Additional properties: false. Conditional definitions: none.
 | report_id | yes | `string` | minLength: 1 |
 | proposed | no | `number` | default: 0; minimum: 0 |
 | reason | no | `(string \| null)` | default: null |
+| usage | no | `Schemas["Usage"]` |  |
+
+## HyperMemoryRetrieval
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| provider_id | yes | `string` |  |
+| model | yes | `string` |  |
+| status | yes | `"searched" \| "unavailable" \| "source_changed"` |  |
+| indexed_items | no | `number` | default: 0; minimum: 0 |
+| semantic_hits | no | `number` | default: 0; minimum: 0 |
+| elapsed_ms | no | `number` | default: 0; minimum: 0 |
 | usage | no | `Schemas["Usage"]` |  |

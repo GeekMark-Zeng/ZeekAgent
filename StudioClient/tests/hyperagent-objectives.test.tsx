@@ -45,7 +45,7 @@ it("inspects the sources of the selected decision and clears only the confirmed 
   const goal = { id: "ledger", title: "Plan the monthly audit", intent: "paused", input_revision: 2,
     context_epoch: 3, version: 19 };
   const basis = { id: "receipt", decision_id: "original", kind: "planning", model_ref: "local/inspector",
-    input_revision: 1, context_epoch: 3, source_count: 1, prepared_at: "2026-11-22T10:00:00Z" };
+    input_revision: 1, context_epoch: 3, source_count: 4, prepared_at: "2026-11-22T10:00:00Z" };
   let contextEpoch = 3;
   bridge.request.mockImplementation(async (op, options) => {
     if (op === "getHyperAgent") return reply({ database_epoch: "database" });
@@ -54,7 +54,10 @@ it("inspects the sources of the selected decision and clears only the confirmed 
     if (op === "getHyperObjectiveContext") return reply({ objective_id: "ledger", database_epoch: "database",
       context_epoch: contextEpoch, items: contextEpoch === 3 ? [basis] : [] });
     if (op === "listHyperContextSources") return reply({ items: [{ kind: "user_input", resource_id: "original",
-      input_id: "original", input_revision: 1, version: 1, digest: "digest", included: true, available: true }] });
+      input_id: "original", input_revision: 1, version: 1, digest: "digest", included: true, available: true },
+      ...[["manifest", "semantic"], ["labels", "keyword"], ["legacy", undefined]].map(([id, method]) => ({
+        kind: "memory", resource_id: id, version: 1, included: true, available: true, retrieval_method: method,
+      }))] });
     if (op === "listHyperObjectiveInputs" && options.query?.input_revision === 1)
       return reply({ items: [{ id: "original", input_revision: 1, text: "Count the green invoices." }] });
     if (op === "clearHyperObjectiveContext") {
@@ -73,6 +76,10 @@ it("inspects the sources of the selected decision and clears only the confirmed 
   expect(bridge.request).toHaveBeenCalledWith("listHyperContextSources", expect.objectContaining({
     path: { objective_id: "ledger", receipt_id: "receipt" },
   }));
+  expect(await screen.findByRole("button", { name: /Coordination memory.*Semantic match/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Coordination memory.*Keyword match/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /^Coordination memory.*Revision 1$/ })).toBeTruthy();
+  expect(bridge.request.mock.calls.some(([op]) => op === "getHyperMemory")).toBe(false);
   fireEvent.click(await screen.findByRole("button", { name: /Original instruction/ }));
   expect(await screen.findByText("Count the green invoices.")).toBeTruthy();
   const inputKey = context.api.key("listHyperObjectiveInputs", {

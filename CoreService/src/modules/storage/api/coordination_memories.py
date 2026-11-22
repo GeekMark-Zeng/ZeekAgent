@@ -18,3 +18,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.experience_source
 from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (
     save_lessons as save_lessons,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.index_sources import (
+    CoordinationIndexAccess as CoordinationIndexAccess,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.index_sources import (
+    index_source_changed as index_source_changed,
+)

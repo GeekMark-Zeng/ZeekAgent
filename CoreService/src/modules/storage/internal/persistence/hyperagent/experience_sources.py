@@ -13,8 +13,11 @@ from zeekagent.domain.coordination_memories import PreparedReportLessons
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_inquiries import HyperReportReference
 from zeekagent.domain.jobs import HyperExperienceJobResult, Job
-from zeekagent.domain.serialization import new_id, utc_now
-from zeekagent.modules.contracts.api.coordinator_models import FrozenCoordinationModel
+from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.modules.contracts.api.coordinator_models import (
+    CoordinationIndexRoute,
+    FrozenCoordinationModel,
+)
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import (
     has_file_history,
@@ -22,6 +25,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes im
 from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
     current_report_sources,
     newer_report_exists,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    permits_report_index,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
@@ -167,6 +173,7 @@ class ExperienceSource:
     input_digest: str
     origin_model: FrozenCoordinationModel
     routes: dict[str, str]
+    index_route: CoordinationIndexRoute | None
 
 
 async def report_routes(conn: AsyncConnection, session: str, run: str) -> dict[str, str]:
@@ -196,6 +203,7 @@ async def extraction_source(conn: AsyncConnection, lease: JobLease) -> Experienc
             & (origin.c.action == "coordinate_input"),
         )
         .join(jobs, jobs.c.id == t.job_id)
+        .join(config_snapshots, config_snapshots.c.id == runs.c.config_snapshot_id)
         .add_columns(
             p.id,
             p.kind,
@@ -207,6 +215,9 @@ async def extraction_source(conn: AsyncConnection, lease: JobLease) -> Experienc
             u.input_revision,
             u.content_digest,
             origin.c.coordinator_binding_snapshot,
+            config_snapshots.c.snapshot_json[("source_digests", "coordination_index")]
+            .as_string()
+            .label("index_digest"),
         )
         .where(
             t.id == payload["transition_id"],
@@ -245,6 +256,15 @@ async def extraction_source(conn: AsyncConnection, lease: JobLease) -> Experienc
     }
     if not routes:
         raise unavailable()
+    index_route = model.index_route
+    if index_route and (
+        index_route.provider_id not in routes
+        or row.index_digest != content_digest(index_route.model_dump(mode="json"))
+        or not await permits_report_index(
+            conn, row.objective_id, row.input_revision, ref.task_id, index_route
+        )
+    ):
+        index_route = None
     return ExperienceSource(
         ref,
         row.summary,
@@ -254,6 +274,7 @@ async def extraction_source(conn: AsyncConnection, lease: JobLease) -> Experienc
         row.content_digest,
         model,
         routes,
+        index_route,
     )
 
 
@@ -287,6 +308,11 @@ def source_policy(source: ExperienceSource) -> dict[str, JsonValue]:
         "config_revision": source.origin_model.config_revision,
         "routes": dict(source.routes),
         "report": source.report.model_dump(mode="json"),
+        **(
+            {"index_route": source.index_route.model_dump(mode="json")}
+            if source.index_route
+            else {}
+        ),
     }
 
 

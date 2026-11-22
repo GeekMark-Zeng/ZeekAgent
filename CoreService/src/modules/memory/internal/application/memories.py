@@ -1,7 +1,7 @@
 """Read authoritative Store facts and coordinate explicitly requested memory mutations."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 
 from langgraph.store.base import BaseStore
 from pydantic import JsonValue
@@ -21,6 +21,11 @@ from zeekagent.domain.memories import (
 from zeekagent.domain.memory_extraction import ExtractedFact
 from zeekagent.domain.providers import Provider
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.modules.contracts.api.coordinator_models import LoadUserModels
+from zeekagent.modules.memory.internal.application.coordination_semantic import (
+    index_access,
+    matches,
+)
 from zeekagent.modules.memory.internal.application.semantic_memory import (
     SemanticMemoryIndex,
     index_signature,
@@ -40,7 +45,13 @@ from zeekagent.modules.storage.api.transactions import Database, MutationResult,
 
 
 class MemoryService:
-    def __init__(self, database: Database, store: BaseStore) -> None:
+    def __init__(
+        self,
+        database: Database,
+        store: BaseStore,
+        *,
+        coordination_models: LoadUserModels | None = None,
+    ) -> None:
         self.database = database
         self.store = store
         self.facts = MemoryFactRepository(database, store)
@@ -48,7 +59,9 @@ class MemoryService:
         self.paginator = Paginator(database)
         self.lock = asyncio.Lock()
         self.semantic: SemanticMemoryIndex | None = None
-        self.coordination = CoordinationMemoryJournal(database, self.journal, self.facts, self.lock)
+        self.coordination = CoordinationMemoryJournal(
+            database, self.journal, self.facts, self.lock, coordination_models
+        )
 
     async def initialize(self) -> None:
         async with self.lock:
@@ -703,9 +716,29 @@ class MemoryService:
 
         if self.semantic is None:
             return 0
-        provider = await self.semantic.selected()
-        signature = index_signature(provider) if provider is not None else None
-        async with self.lock, self.semantic.lock:
+        index = self.semantic
+
+        async def coordination(
+            owner: str, identifiers: Sequence[str]
+        ) -> dict[str, tuple[int, str]]:
+            if provider is None:
+                return {}
+            access = index_access(self.coordination, provider, (), index)
+            source_owner, permitted = await access.sources(ids=identifiers)
+            if owner != source_owner:
+                return {}
+            facts = await self.facts.coordination_batch(list(permitted))
+            return {
+                key: (source.version, source.digest)
+                for key, source in permitted.items()
+                if key in facts and matches(facts[key], source)
+            }
+
+        async with self.lock:
             await self._recover()
+        # An index operation may be waiting for a provider. Keep fact mutations independent.
+        async with self.semantic.lock:
+            provider = await self.semantic.selected(for_cleanup=True)
+            signature = index_signature(provider) if provider is not None else None
             await self.semantic.storage.recover(self.store)
-            return await prune_projections(self.store, signature, self._visible)
+            return await prune_projections(self.store, signature, self._visible, coordination)

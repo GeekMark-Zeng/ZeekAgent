@@ -75,11 +75,13 @@ def resolve_pinned(ref: str | None, provider: str | None, lookup: ModelLookup) -
 def frozen_model(
     config: CoordinationSettings, revision: int, lookup: ModelLookup
 ) -> FrozenCoordinationModel:
-    return freeze_model(
+    model = freeze_model(
         resolve_pinned(config.model_ref, config.provider_id, lookup),
         revision,
         "explicit" if config.model_ref else "user_default",
     )
+    model.index_route = lookup.index_route
+    return model
 
 
 def state_for(
@@ -418,6 +420,8 @@ class PlanningJournal:
             if not candidate.routes.items() <= allowed.routes.items():
                 await self.record_state(tx, decision, "blocked", "required_source_route_denied")
                 return
+            if candidate.index_route != allowed.index_route:
+                candidate.index_route = None
             await tx.connection.execute(
                 update(transitions)
                 .where(transitions.c.id == decision["id"])

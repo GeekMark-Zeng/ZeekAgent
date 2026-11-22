@@ -16,7 +16,7 @@ from zeekagent.domain.jobs import HyperCoordinationJobResult, HyperReviewJobResu
 from zeekagent.domain.models import MemorySettings
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.runs import RunConfiguration
-from zeekagent.domain.serialization import canonical_json
+from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.modules.capabilities.models.api.models import ModelFactory
 from zeekagent.modules.capabilities.models.api.provider_failures import provider_failure_diagnostic
 from zeekagent.modules.context.api.coordination import prepare_coordination_context
@@ -26,6 +26,7 @@ from zeekagent.modules.contracts.api.coordination import (
     CoordinationRoute,
     MaterialSource,
     ProcessingPolicy,
+    UserInputReference,
 )
 from zeekagent.modules.contracts.api.coordinator_models import (
     FrozenCoordinationModel,
@@ -37,7 +38,8 @@ from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.execution.api.policy import ModelTargetPolicy
 from zeekagent.modules.hyperagent.api.plans import validate_plan, validate_source_assignments
-from zeekagent.modules.memory.api.coordination import recall_preferences
+from zeekagent.modules.memory.api.coordination import CoordinationIndexQuery, recall_preferences
+from zeekagent.modules.memory.api.semantic_memory import SemanticMemoryIndex
 from zeekagent.modules.service.internal.application.hyper_context import (
     planning_sources,
     review_sources,
@@ -67,6 +69,7 @@ class CoordinatorWorker:
         transport: httpx2.AsyncBaseTransport | None,
         preferences: CoordinationMemoryJournal,
         memory_settings: Callable[[], Awaitable[MemorySettings]],
+        semantic: SemanticMemoryIndex,
     ) -> None:
         self.journal, self.settings = journal, settings
         self.credentials, self.capacity, self.transport = credentials, capacity, transport
@@ -74,6 +77,7 @@ class CoordinatorWorker:
         self.reviews = ReviewJournal(journal.database)
         self.preferences = preferences
         self.memory_settings = memory_settings
+        self.semantic = semantic
 
     async def binding(self, frozen: FrozenCoordinationModel) -> ModelBinding:
         lookup = await self.journal.load_models()
@@ -100,7 +104,9 @@ class CoordinatorWorker:
             limits=self.settings.limits.model_dump(mode="json"),
         )
 
-    async def verify_retrieval_setting(self, sources: tuple[HyperContextSource, ...]) -> None:
+    async def verify_retrieval_setting(
+        self, sources: tuple[HyperContextSource, ...], workspaces: set[str]
+    ) -> None:
         if sources and not (await self.memory_settings()).retrieval_enabled:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,
@@ -108,6 +114,7 @@ class CoordinatorWorker:
                 409,
                 details={"reason": "coordination_memory_changed"},
             )
+        await self.semantic.refresh_workspaces(workspaces)
 
     async def execute(self, lease: JobLease) -> HyperCoordinationJobResult:
         identity = CoordinationJobIdentity(
@@ -126,12 +133,23 @@ class CoordinatorWorker:
             materials = tuple(material(identity.objective_id, source) for source in sources)
             route = CoordinationRoute(frozen.provider_id, frozen.routes[frozen.provider_id])
             context = prepare_coordination_context(identity, route, "coordinate", materials)
+            query_sources = {s.input_id: s for s in (sources[0], sources[-1])}
+            refs = tuple(
+                UserInputReference(
+                    identity.objective_id, s.input_id, s.revision, content_digest(s.text)
+                )
+                for s in query_sources.values()
+            )
             memory = await recall_preferences(
                 self.preferences,
                 "\n".join(dict.fromkeys((sources[0].text, sources[-1].text))),
                 tuple(CoordinationRoute(k, v) for k, v in frozen.routes.items()),
                 self.memory_settings,
+                CoordinationIndexQuery(self.semantic, lease, refs, frozen.index_route)
+                if frozen.index_route
+                else None,
             )
+            result.memory_retrieval = memory.retrieval
             result._memory_sources = memory.sources
             recorder = ContextRecorder(
                 self.journal.database,
@@ -153,7 +171,7 @@ class CoordinatorWorker:
                     prepare_coordination_context(identity, actual_route, "coordinate", materials)
                 if await recorder.record(actual, frozen, actual_route):
                     await self.policy.authorize_coordinator(actual)
-                await self.verify_retrieval_setting(memory.sources)
+                await self.verify_retrieval_setting(memory.sources, memory.semantic_workspaces)
                 # Revocation may commit while the receipt is waiting for the writer.
                 await self.journal.require_current(
                     lease, result._file_versions, actual_route, memory.sources
@@ -212,7 +230,7 @@ class CoordinatorWorker:
             validate_source_assignments(plan, {source.revision: source.text for source in sources})
             for checked in checked_bindings.values():
                 await self.policy.authorize_coordinator(checked)
-            await self.verify_retrieval_setting(memory.sources)
+            await self.verify_retrieval_setting(memory.sources, memory.semantic_workspaces)
             await self.journal.require_current(lease, result._file_versions, route, memory.sources)
             result._directory_hints = await self.journal.targets.prepare_hints(
                 plan, sources[-1].text
@@ -269,12 +287,38 @@ class CoordinatorWorker:
                 result._dependency_rules = dependencies.rule_versions
                 result._dependency_members = dependencies.member_versions
                 result._dependency_revision = dependencies.manifest_revision
+            goal_source = data.goal.sources[0]
+            query_inputs = [
+                UserInputReference(
+                    identity.objective_id,
+                    goal_source.resource_id,
+                    goal_source.version,
+                    content_digest(data.goal.text),
+                )
+            ]
+            if question := request.question_reference:
+                query_inputs.append(
+                    UserInputReference(
+                        identity.objective_id,
+                        question.resource_id,
+                        question.version,
+                        question.digest,
+                    )
+                )
             memory = await recall_preferences(
                 self.preferences,
-                request.materials.goal.text + "\n" + (request.question or ""),
+                "\n".join(
+                    dict.fromkeys(part for part in (data.goal.text, request.question) if part)
+                ),
                 tuple(CoordinationRoute(k, v) for k, v in frozen.routes.items()),
                 self.memory_settings,
+                CoordinationIndexQuery(
+                    self.semantic, lease, tuple(query_inputs), frozen.index_route
+                )
+                if frozen.index_route
+                else None,
             )
+            result.memory_retrieval = memory.retrieval
             result._memory_sources = memory.sources
             basis = [*review_sources(context, refs, request.question_reference), *memory.sources]
             if options and offered:
@@ -306,7 +350,7 @@ class CoordinatorWorker:
                         "The analysis route is outside its accepted binding.",
                         403,
                     )
-                await self.verify_retrieval_setting(memory.sources)
+                await self.verify_retrieval_setting(memory.sources, memory.semantic_workspaces)
                 await self.reviews.authorize(
                     lease,
                     refs,

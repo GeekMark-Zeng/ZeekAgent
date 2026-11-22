@@ -4,10 +4,13 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.hyper_context import HyperContextSource
+from zeekagent.domain.hyper_context import HyperContextSource, HyperMemoryRetrieval
 from zeekagent.domain.models import MemorySettings
 from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
+from zeekagent.modules.memory.internal.application.coordination_semantic import (
+    CoordinationIndexQuery as CoordinationIndexQuery,
+)
 from zeekagent.modules.storage.api.coordination_memories import CoordinationMemoryJournal
 
 
@@ -16,6 +19,8 @@ class RecalledPreferences:
     fragments: list[str]
     sources: tuple[HyperContextSource, ...]
     experiences: list[str] = field(default_factory=list)
+    retrieval: HyperMemoryRetrieval | None = None
+    semantic_workspaces: set[str] = field(default_factory=set)
 
 
 async def recall_preferences(
@@ -23,6 +28,7 @@ async def recall_preferences(
     query: str,
     routes: tuple[CoordinationRoute, ...],
     settings: Callable[[], Awaitable[MemorySettings]],
+    semantic: CoordinationIndexQuery | None = None,
 ) -> RecalledPreferences:
     if not await journal.has_preferences():
         return RecalledPreferences([], ())
@@ -34,7 +40,19 @@ async def recall_preferences(
     except ServiceError as error:
         if error.code != ErrorCode.DEPENDENCY_UNAVAILABLE:
             raise
-        return RecalledPreferences([], ())
+        rows = []
+    keyword_ids = {row.id for row in rows}
+    retrieval = None
+    if (
+        semantic
+        and preferences.embedding_provider_ref
+        and query.strip()
+        and len(rows) < preferences.top_k
+    ):
+        extra, retrieval = await semantic.search(
+            journal, query, routes, keyword_ids, preferences.top_k - len(rows)
+        )
+        rows.extend(extra)
     fragments: list[str] = []
     experiences: list[str] = []
     sources = []
@@ -57,6 +75,12 @@ async def recall_preferences(
                 input_id=row.basis.input_id,
                 input_revision=row.basis.input_revision,
                 input_digest=row.basis.input_digest,
+                retrieval_method="keyword" if row.id in keyword_ids else "semantic",
             )
         )
-    return RecalledPreferences(fragments, tuple(sources), experiences)
+    workspaces = {
+        row.basis.report.workspace_id
+        for row in rows
+        if row.id not in keyword_ids and row.basis.report
+    }
+    return RecalledPreferences(fragments, tuple(sources), experiences, retrieval, workspaces)

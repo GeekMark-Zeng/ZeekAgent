@@ -356,6 +356,10 @@ HyperDependencyChange:
   type: object
 HyperReviewJobResult:
   properties:
+    memory_retrieval:
+      anyOf:
+      - {$ref: '../openapi.yaml#/components/schemas/HyperMemoryRetrieval'}
+      - {type: 'null'}
     kind:
       type: string
       const: hyper_review

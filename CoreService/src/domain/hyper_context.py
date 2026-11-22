@@ -7,6 +7,17 @@ from pydantic import Field
 
 from zeekagent.domain.hyper_inquiries import HyperReportReference
 from zeekagent.domain.models import PositiveInt, StrictModel
+from zeekagent.domain.runs import Usage
+
+
+class HyperMemoryRetrieval(StrictModel):
+    provider_id: str
+    model: str
+    status: Literal["searched", "unavailable", "source_changed"]
+    indexed_items: int = Field(default=0, ge=0)
+    semantic_hits: int = Field(default=0, ge=0)
+    elapsed_ms: int = Field(default=0, ge=0)
+    usage: Usage = Field(default_factory=Usage)
 
 
 class HyperContextSource(StrictModel):
@@ -33,6 +44,9 @@ class HyperContextSource(StrictModel):
     start_offset: int | None = Field(default=None, ge=0, exclude_if=lambda v: v is None)
     end_offset: PositiveInt | None = Field(default=None, exclude_if=lambda v: v is None)
     report: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
+    retrieval_method: Literal["keyword", "semantic"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
 
 class HyperContextDecision(StrictModel):

@@ -10,14 +10,19 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
+from zeekagent.modules.contracts.api.coordinator_models import CoordinationIndexRoute
 from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (
     eligible_reports,
     report_routes,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    permits_report_index,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     objectives,
     transitions,
+    work_items,
     workspace_reports,
 )
 from zeekagent.modules.storage.internal.persistence.memory_tables import (
@@ -50,6 +55,7 @@ def memory_origins(*, include_superseded: bool = False) -> Select[Any]:
     return (
         select(
             m.id,
+            m.scope_id,
             m.version,
             u.id.label("input_id"),
             u.input_revision,
@@ -102,20 +108,37 @@ async def unavailable_experiences(
     routes: Sequence[CoordinationRoute],
     *,
     workspace_names: dict[str, str] | None = None,
+    for_index: bool = False,
+    check_workspace_settings: bool = True,
 ) -> set[str]:
     proposed = [row for row in origins if row.policy.get("report")]
     if not proposed:
         return set()
     p = workspace_reports.c
+    query = eligible_reports().add_columns(
+        p.id, p.version, p.content_digest, p.allowed_model_routes
+    )
+    if for_index and check_workspace_settings:
+        settings = settings_views.c
+        disabled = (
+            select(settings.id)
+            .where(
+                settings.scope_id == work_items.c.workspace_id,
+                settings.snapshot_json[("overrides", "memory", "retrieval_enabled")]
+                .as_boolean()
+                .is_(False),
+            )
+            .exists()
+        )
+        query = query.where(~disabled)
     reports = {
         row.id: row
         for row in await conn.execute(
-            eligible_reports()
-            .add_columns(p.id, p.version, p.content_digest, p.allowed_model_routes)
-            .where(p.id.in_({origin.policy["report"]["id"] for origin in proposed}))
+            query.where(p.id.in_({origin.policy["report"]["id"] for origin in proposed}))
         )
     }
     live_by_run: dict[str, dict[str, str]] = {}
+    index_permissions: dict[tuple[str, str], bool] = {}
     unavailable = set()
     for origin in proposed:
         ref = origin.policy["report"]
@@ -135,6 +158,16 @@ async def unavailable_experiences(
             continue
         if source.run_id not in live_by_run:
             live_by_run[source.run_id] = await report_routes(conn, source.session_id, source.run_id)
+        if for_index:
+            grant = CoordinationIndexRoute.model_validate(origin.policy["index_route"])
+            key = (source.run_id, grant.endpoint_ref)
+            if key not in index_permissions:
+                index_permissions[key] = await permits_report_index(
+                    conn, origin.objective_id, origin.input_revision, source.task_id, grant
+                )
+            if not index_permissions[key]:
+                unavailable.add(origin.id)
+                continue
         permitted = (
             origin.policy["routes"].items()
             & source.allowed_model_routes.items()
@@ -175,7 +208,20 @@ async def available_memories(
             .exists()
         )
     rows = (await conn.execute(query)).all()
-    denied = await unavailable_experiences(conn, rows, [route])
+    semantic = {
+        key
+        for key, source in expected.items()
+        if for_retrieval and source.retrieval_method == "semantic"
+    }
+    denied = await unavailable_experiences(
+        conn, [row for row in rows if row.id not in semantic], [route]
+    )
+    if semantic:
+        denied.update(
+            await unavailable_experiences(
+                conn, [row for row in rows if row.id in semantic], [route], for_index=True
+            )
+        )
     live = set()
     for row in rows:
         source = expected[row.id]
@@ -185,6 +231,7 @@ async def available_memories(
             and row.input_revision == source.input_revision
             and row.content_digest == source.input_digest
             and (row.policy or {}).get("config_revision") == source.policy_revision
+            and (row.policy.get("memory_digest") or source.digest) == source.digest
             and (row.policy or {}).get("routes", {}).get(route.provider_id) == route.endpoint_ref
             and row.id not in denied
         ):

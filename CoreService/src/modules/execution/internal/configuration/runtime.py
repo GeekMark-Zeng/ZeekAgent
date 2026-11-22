@@ -20,6 +20,7 @@ from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.resources import Session
 from zeekagent.domain.runs import RunConfiguration, TurnCreate
 from zeekagent.domain.sandbox import SandboxSettings
+from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.tool_permissions import AgentToolLimit
 from zeekagent.domain.web_tools import WebSettings
 from zeekagent.domain.working_copies import WorkingCopySettings
@@ -29,6 +30,9 @@ from zeekagent.modules.execution.internal.application.credentials import Credent
 from zeekagent.modules.execution.internal.configuration.agent_catalog import AgentCatalog
 from zeekagent.modules.execution.internal.configuration.agent_mentions import requested_templates
 from zeekagent.modules.execution.internal.configuration.agent_selection import select_main
+from zeekagent.modules.execution.internal.configuration.coordinator_models import (
+    selected_index_route,
+)
 from zeekagent.modules.execution.internal.configuration.mcp_bindings import freeze_tools
 from zeekagent.modules.execution.internal.configuration.mcp_catalog import McpCatalog
 from zeekagent.modules.execution.internal.configuration.model_selection import ModelResolver
@@ -341,6 +345,7 @@ class RunConfigurationResolver:
                 )
         # Standalone workflows retain their declared node/agent permission intersection;
         # coordinated build ownership belongs only to conversation task orchestration.
+        index_route = selected_index_route(user, memory)
         return RunConfiguration(
             manual_summary_ids=manual_summaries,
             development_id=None,
@@ -374,5 +379,13 @@ class RunConfigurationResolver:
             )
             if conversation and "run_workflow" in agent.definition.tools
             else [],
-            source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
+            source_digests={
+                "user": document_digest(user),
+                "workspace": document_digest(workspace),
+                **(
+                    {"coordination_index": content_digest(index_route.model_dump(mode="json"))}
+                    if index_route
+                    else {}
+                ),
+            },
         )

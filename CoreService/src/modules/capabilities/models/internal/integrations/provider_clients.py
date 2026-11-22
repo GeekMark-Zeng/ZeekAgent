@@ -104,6 +104,7 @@ async def provider_clients(
     max_response_bytes: int | None = None,
     discovery: bool = False,
     embedding: bool = False,
+    before_send: Callable[[], Awaitable[None]] | None = None,
     model_name: str | None = None,
     data_dir: Path | None = None,
 ) -> AsyncIterator[SDKClients]:
@@ -406,6 +407,8 @@ async def provider_clients(
                 "Watsonx IAM requires an API key credential reference.",
                 503,
             )
+        if before_send is not None:
+            await before_send()
 
     sync_http: httpx2.Client | None = None
     async_http: httpx2.AsyncClient | None = None

@@ -200,7 +200,10 @@ def create_app(
             app.state.artifacts = ArtifactService(connections.business, settings)
             app.state.change_documents = ChangeDocuments()
             assert connections.store is not None
-            app.state.memories = MemoryService(connections.business, connections.store)
+            user_models = UserCoordinatorModels(ModelResolver(connections.business, settings))
+            app.state.memories = MemoryService(
+                connections.business, connections.store, coordination_models=user_models.load
+            )
             await app.state.memories.initialize()
             app.state.credentials = CredentialService(connections.business)
             app.state.agents = AgentService(connections.business, settings)
@@ -218,7 +221,7 @@ def create_app(
             planning = PlanningJournal(
                 connections.business,
                 app.state.jobs,
-                UserCoordinatorModels(ModelResolver(connections.business, settings)).load,
+                user_models.load,
                 targets,
             )
             app.state.hyperagent = HyperAgent(
@@ -332,6 +335,7 @@ def create_app(
                 read_model_documents=partial(
                     ModelResolver(connections.business, settings).documents, None
                 ),
+                read_workspace_settings=app.state.settings_service.get,
             )
             app.state.runs = RunService(
                 connections.business,
@@ -493,6 +497,7 @@ def create_app(
                     model_transport,
                     app.state.memories.coordination,
                     app.state.settings_service.coordination_memory_settings,
+                    app.state.memories.semantic,
                 )
                 job_dispatcher = JobDispatcher(
                     app.state.jobs,

@@ -13,7 +13,40 @@ from zeekagent.modules.memory.internal.application.semantic_memory import index_
 from zeekagent.modules.storage.internal.application.semantic_cleanup import prune_projections
 
 
-@pytest.mark.parametrize("change", ["delete", "edit", "supersede", "provider"])
+async def test_cleanup_waiting_for_a_slow_index_does_not_hold_up_forgetting(semantic, monkeypatch):
+    app, client, _, _, _, gate = semantic
+    memory = (await remember(client, content="Prefer cats")).json()
+    assert (await search(client, "feline")).status_code == 200
+    gate["paused"] = True
+    running = asyncio.create_task(search(client, "feline"))
+    await asyncio.wait_for(gate["entered"].wait(), 5)
+    waiting = asyncio.Event()
+    service = app.state.memories
+    acquire = service.semantic.lock.acquire
+
+    async def observe_wait():
+        waiting.set()
+        return await acquire()
+
+    monkeypatch.setattr(service.semantic.lock, "acquire", observe_wait)
+    cleanup = asyncio.create_task(service.prune_semantic_projections())
+    try:
+        await asyncio.wait_for(waiting.wait(), 5)
+        async with asyncio.timeout(2):
+            deleted = await client.delete(
+                f"/api/v1/memories/{memory['id']}", headers={"If-Match": '"1"'}
+            )
+            assert deleted.status_code == 204
+    finally:
+        gate["release"].set()
+        response, removed = await asyncio.gather(running, cleanup)
+    assert response.status_code == 200 and response.json()["items"] == []
+    assert removed == 1
+
+
+@pytest.mark.parametrize(
+    "change", ["delete", "edit", "supersede", "provider", "disabled", "missing"]
+)
 async def test_cleanup_removes_obsolete_projections_without_model_requests(semantic, change):
     app, client, calls, path, document, _ = semantic
     memory = (await remember(client, content="Prefer cats")).json()
@@ -26,6 +59,12 @@ async def test_cleanup_removes_obsolete_projections_without_model_requests(seman
         ).status_code == 204
     elif change == "provider":
         document["providers"]["test"]["definition"]["embedding_profile"]["model"] = "replacement"
+        path.write_text(json.dumps(document), encoding="utf-8")
+    elif change in {"disabled", "missing"}:
+        if change == "disabled":
+            document["providers"]["test"]["enabled"] = False
+        else:
+            document["providers"].pop("test")
         path.write_text(json.dumps(document), encoding="utf-8")
     else:
         patch = {"content": "Prefer birds"} if change == "edit" else {"status": "superseded"}

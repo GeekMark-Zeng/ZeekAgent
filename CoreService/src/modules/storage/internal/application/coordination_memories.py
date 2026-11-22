@@ -5,7 +5,7 @@ import json
 from collections.abc import Sequence
 
 from pydantic import JsonValue
-from sqlalchemy import Float, String, func, insert, select, text, update
+from sqlalchemy import Float, String, insert, select, text, update
 from sqlalchemy.exc import OperationalError
 
 from zeekagent.domain.coordination_memories import (
@@ -20,7 +20,11 @@ from zeekagent.domain.jobs import HyperExperienceJobResult
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import canonical_json, content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
-from zeekagent.modules.contracts.api.coordinator_models import FrozenCoordinationModel
+from zeekagent.modules.contracts.api.coordinator_models import (
+    FrozenCoordinationModel,
+    LoadUserModels,
+    ModelLookup,
+)
 from zeekagent.modules.storage.internal.application.jobs import JobLease
 from zeekagent.modules.storage.internal.application.memory_facts import MemoryFactRepository
 from zeekagent.modules.storage.internal.application.memory_journal import MemoryJournal, fingerprint
@@ -34,10 +38,13 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.experience_source
     source_policy,
     unavailable,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.index_sources import routed_origins
 from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources import (
     memory_origins,
     unavailable_experiences,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.planning import frozen_model
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import transitions
 from zeekagent.modules.storage.internal.persistence.memory_tables import (
     memory_catalog,
@@ -73,9 +80,15 @@ def receipt(memory: CoordinationMemory) -> MutationResult:
 
 class CoordinationMemoryJournal:
     def __init__(
-        self, db: Database, journal: MemoryJournal, facts: MemoryFactRepository, lock: asyncio.Lock
+        self,
+        db: Database,
+        journal: MemoryJournal,
+        facts: MemoryFactRepository,
+        lock: asyncio.Lock,
+        load_models: LoadUserModels | None = None,
     ):
         self.db, self.journal, self.facts, self.lock = db, journal, facts, lock
+        self.load_models = load_models
 
     async def has_preferences(self) -> bool:
         async with self.db.engine.connect() as conn:
@@ -164,7 +177,9 @@ class CoordinationMemoryJournal:
             tx,
             memory,
             epoch,
-            model.model_dump(mode="json", include={"config_revision", "routes"}) if model else {},
+            model.model_dump(mode="json", include={"config_revision", "routes", "index_route"})
+            if model
+            else {},
         )
         await self.journal.prepare(
             tx,
@@ -198,7 +213,10 @@ class CoordinationMemoryJournal:
                 database_epoch=epoch,
                 action="remember_preference",
                 status="proposed" if proposed else "active",
-                coordinator_binding_snapshot=policy,
+                coordinator_binding_snapshot={
+                    **policy,
+                    "memory_digest": content_digest(memory.content),
+                },
                 created_at=now,
                 updated_at=now,
             )
@@ -423,10 +441,13 @@ class CoordinationMemoryJournal:
         async with self.lock:
             await self._recover()
             current: CoordinationMemory
+            lookup: ModelLookup | None = None
 
             async def load() -> None:
-                nonlocal current
+                nonlocal current, lookup
                 current = await self._get(identity)
+                if (content is not None or confirm) and self.load_models is not None:
+                    lookup = await self.load_models()
 
             async def change(tx: Transaction) -> MutationResult:
                 t = transitions.c
@@ -465,6 +486,7 @@ class CoordinationMemoryJournal:
                     raise ServiceError(
                         ErrorCode.VERSION_CONFLICT, "The coordination memory changed.", 412
                     )
+                policy = dict(origin.coordinator_binding_snapshot or {})
                 if content is not None or confirm:
                     source = (
                         await tx.connection.execute(
@@ -484,6 +506,27 @@ class CoordinationMemoryJournal:
                             409,
                             details={"reason": "coordination_memory_source_unavailable"},
                         )
+                    binding = None
+                    if lookup is not None:
+                        config, revision = await selection(tx.connection)
+                        try:
+                            binding = frozen_model(config, revision, lookup)
+                        except ServiceError:
+                            # A local correction remains available when its model is offline.
+                            pass
+                    previous = policy.get("routes", {})
+                    policy["routes"] = {
+                        k: v
+                        for k, v in (binding.routes if binding else {}).items()
+                        if previous.get(k) == v
+                    }
+                    index = binding.index_route if binding else None
+                    if (
+                        not policy["routes"]
+                        or index is None
+                        or index.model_dump(mode="json") != policy.get("index_route")
+                    ):
+                        policy.pop("index_route", None)
                 now = utc_now()
                 if confirm:
                     confirmed = current.model_copy(
@@ -498,7 +541,12 @@ class CoordinationMemoryJournal:
                     await tx.connection.execute(
                         update(transitions)
                         .where(t.scope_kind == "coordination_memory", t.scope_id == identity)
-                        .values(status="active", version=t.version + 1, updated_at=now.isoformat())
+                        .values(
+                            status="active",
+                            coordinator_binding_snapshot=policy,
+                            version=t.version + 1,
+                            updated_at=now.isoformat(),
+                        )
                     )
                     result = receipt(confirmed)
                     await self.journal.prepare(
@@ -551,9 +599,7 @@ class CoordinationMemoryJournal:
                             ),
                         }
                     )
-                    await self._origin(
-                        tx, revised, epoch, origin.coordinator_binding_snapshot or {}
-                    )
+                    await self._origin(tx, revised, epoch, policy)
                     result = receipt(revised)
                     await self.journal.prepare(
                         tx, revised, {}, result, method="POST", path=path, superseded=old
@@ -587,17 +633,7 @@ class CoordinationMemoryJournal:
             return []
         expression = " OR ".join('"' + term.replace('"', '""') + '"' for term in terms)
         async with self.lock:
-            candidates = memory_origins().subquery()
-            grants = func.json_each(candidates.c.policy, "$.routes").table_valued("key", "value")
-            # Opaque model wrappers can send one payload to any of their declared constituents.
-            allowed = [
-                select(1)
-                .select_from(grants)
-                .where(grants.c.key == route.provider_id, grants.c.value == route.endpoint_ref)
-                .correlate(candidates)
-                .exists()
-                for route in routes
-            ]
+            candidates = routed_origins(routes).subquery()
             ranked = (
                 text(
                     "SELECT memory_id, bm25(zeek_memory_search) AS rank "
@@ -609,7 +645,6 @@ class CoordinationMemoryJournal:
             statement = (
                 select(candidates, ranked.c.rank)
                 .join_from(candidates, ranked, ranked.c.memory_id == candidates.c.id)
-                .where(*allowed)
                 .order_by(ranked.c.rank, candidates.c.id)
             )
             result: list[CoordinationMemory] = []

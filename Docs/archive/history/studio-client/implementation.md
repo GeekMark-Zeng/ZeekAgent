@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 在决策依据中查看记忆匹配方式
+
+目标的「决策依据」显示每条协调记忆的修订号和实际匹配方式。用户可以在展开正文前辨认语义命中和关键词命中。旧回执继续显示已有的来源信息。生产 Electron 构建连接隔离的真实服务，在 1200 像素窗口的侧栏和 640 像素窗口的抽屉中打开了同一条已确认经验。两处都显示「语义匹配」和原文，来源列表均无横向溢出。[协调记忆使用说明](../../../implementation/core-service/hyperagent.md#用户的长期协调偏好)
+
 ## 2026-11-22 在用户设置确认汇报经验
 
 用户设置的「协调记忆」区分待确认的经验、已确认的经验和用户明确表达的偏好。展开候选时可以回看原报告，高亮的位置使用服务返回的 Unicode 字符偏移。用户确认后，客户端按回执刷新条目。中文 Electron 客户端连接隔离的真实服务，在 1200 和 780 像素宽度展开依据，并通过桌面操作将候选改为已确认。模型响应使用本地测试传输。[当前行为与验收](../../../implementation/core-service/hyperagent.md#从工作区汇报确认协调经验)

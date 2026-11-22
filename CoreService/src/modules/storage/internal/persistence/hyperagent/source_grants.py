@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, FromClause
 
 from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
+from zeekagent.modules.contracts.api.coordinator_models import CoordinationIndexRoute
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     mandates,
@@ -106,3 +107,41 @@ async def source_model_routes(
         if not common:
             return {}
     return common or {}
+
+
+async def permits_report_index(
+    conn: AsyncConnection, goal: str, revision: int, task: str, grant: CoordinationIndexRoute
+) -> bool:
+    """Every contributing instruction must allow indexing, including material delivered later."""
+    t, u = transitions.c, inputs.c
+    snapshot = t.coordinator_binding_snapshot
+    original = (
+        select(snapshot)
+        .select_from(
+            inputs.outerjoin(
+                transitions,
+                and_(
+                    t.cause_ref == u.id,
+                    t.objective_id == u.objective_id,
+                    t.action == "coordinate_input",
+                    t.input_revision == u.input_revision,
+                ),
+            )
+        )
+        .where(
+            u.objective_id == goal,
+            u.input_revision <= revision,
+            u.issuer_kind == "user",
+            u.delivery_state.not_in(("addressed", *NON_PLANNING_STATES)),
+        )
+    )
+    received = select(snapshot).where(
+        t.objective_id == goal,
+        t.scope_kind == "work_item",
+        t.scope_id == task,
+        t.action == "deliver_input",
+        t.status == "delivered",
+    )
+    expected = grant.model_dump(mode="json")
+    rows = (await conn.scalars(union_all(original, received))).all()
+    return bool(rows) and all((value or {}).get("index_route") == expected for value in rows)

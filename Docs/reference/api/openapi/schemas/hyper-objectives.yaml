@@ -760,6 +760,10 @@ HyperPlanningReceipt:
   title: HyperPlanningReceipt
 HyperCoordinationJobResult:
   properties:
+    memory_retrieval:
+      anyOf:
+      - {$ref: '../openapi.yaml#/components/schemas/HyperMemoryRetrieval'}
+      - {type: 'null'}
     kind:
       type: string
       const: hyper_coordination

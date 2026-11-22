@@ -227,6 +227,7 @@ async def queue_delivery(
     scope_refs: list[dict[str, Any]],
     request_key: str,
     routes: dict[str, str],
+    index_route: dict[str, str] | None = None,
     parent_hold: str | None = None,
 ) -> None:
     command = new_id("hinput")
@@ -279,6 +280,7 @@ async def queue_delivery(
             input_revision=plan_revision,
             database_epoch=epoch,
             action=DELIVER,
+            coordinator_binding_snapshot={"index_route": index_route} if index_route else None,
             status=state,
             reason=reason,
             created_at=now,
@@ -301,6 +303,7 @@ async def queue_recipients(
     parent_hold: str | None,
     now: str,
     routes: dict[str, str],
+    index_route: dict[str, str] | None,
     resolved: dict[str, ExecutionOwner],
     selected: HyperReportReference | None,
 ) -> None:
@@ -327,6 +330,7 @@ async def queue_recipients(
             now=now,
             instruction=instruction,
             routes=routes,
+            index_route=index_route,
             parent_hold=parent_hold,
             request_key="deliver:" + source + ":" + target.item,
             scope_refs=[s.model_dump(mode="json") for s in scopes],

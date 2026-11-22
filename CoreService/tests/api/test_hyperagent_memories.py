@@ -32,6 +32,31 @@ async def disable_retrieval(client):
     assert saved.status_code == 200, saved.text
 
 
+async def test_correction_cannot_send_new_text_to_a_coordinator_outside_its_current_binding(
+    tmp_path,
+):
+    async with planner(tmp_path) as (_, client, calls, _, release):
+        state = (await client.get(ROOT)).json()
+        epoch = state["database_epoch"]
+        _, memory = await remember(client, epoch, "List the manifest owner.", "original")
+        assert (await choose(client, state, "second/test-model", "second")).status_code == 200
+        update = "Add the private manifest signatory DOCK_215."
+        revised = await client.post(
+            f"{ROOT}/memories/{memory['id']}/revise",
+            json={"database_epoch": epoch, "content": update},
+            headers={**key("correct"), "If-Match": '"1"'},
+        )
+        assert revised.status_code == 200, revised.text
+        latest = (await client.get(ROOT)).json()
+        assert (await choose(client, latest, "first/test-model", "first")).status_code == 200
+        release.set()
+        goal = await accepted(client, epoch, "Review the manifest.", "lookup")
+        await wait_plan(client, goal, "proposed")
+        assert calls and "DOCK_215" not in str(calls[-1][1]["messages"])
+        local = await client.get(f"{ROOT}/memories/{revised.json()['id']}")
+        assert local.json()["content"] == update
+
+
 async def test_correcting_an_explicit_preference_fences_the_actual_inflight_plan(tmp_path):
     async with planner(tmp_path) as (_, client, calls, entered, release):
         state = (await client.get(ROOT)).json()

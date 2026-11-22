@@ -680,6 +680,7 @@ class ObjectiveJournal:
                         "Review the objective and enable dispatch before addressing a work item.",
                         409,
                     )
+                model = frozen_model(config, config_revision, lookup)
                 await queue_recipients(
                     connection,
                     routed,
@@ -692,7 +693,10 @@ class ObjectiveJournal:
                     epoch=body.database_epoch,
                     parent_hold=hold_reason,
                     now=now,
-                    routes=frozen_model(config, config_revision, lookup).routes,
+                    routes=model.routes,
+                    index_route=model.index_route.model_dump(mode="json")
+                    if model.index_route
+                    else None,
                     resolved=resolved,
                     selected=chosen,
                 )
