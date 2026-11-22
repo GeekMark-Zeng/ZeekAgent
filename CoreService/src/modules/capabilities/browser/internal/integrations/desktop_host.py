@@ -27,6 +27,7 @@ class HostExecution:
     root: Path
     scenario: dict[str, Any]
     owner: dict[str, Any]
+    host_capability: dict[str, Any]
     reports: asyncio.Queue[Any] = field(default_factory=lambda: asyncio.Queue(2))
     replies: dict[int, tuple[str, asyncio.Future[Any]]] = field(default_factory=dict)
     claimed: bool = False
@@ -106,7 +107,13 @@ class DesktopBrowserHost:
     ) -> HostExecution:
         self.available()
         job = HostExecution(
-            secrets.token_hex(24), self.epoch, root, scenario, owner, application=application
+            secrets.token_hex(24),
+            self.epoch,
+            root,
+            scenario,
+            owner,
+            host_capability=dict(self.capability),
+            application=application,
         )
         if self.events.full():
             raise OSError("Browser host dispatch is full; no page was started.")

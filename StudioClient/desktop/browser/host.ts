@@ -4,11 +4,12 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join, basename } from "node:path";
 import type { StudioWindow } from "../main/window";
-import { CoreClient } from "../transport/http";
+import type { CoreClient } from "../transport/http";
 import { SseDecoder } from "../transport/sse";
 import { denyNetwork } from "./network";
 import { snapshotSite } from "./snapshot-site";
 import { onBrowserLayoutInvalidated, returnBrowserFocus } from "./window-lifecycle";
+import { browserExecutionChannel, pairBrowser, type BrowserPairing } from "./execution-channel";
 import { BrowserPreparationError, prepareVerificationSurface, type VerificationSurface } from "./verification-surface";
 import type { DiagnosticLog } from "../main/diagnostics";
 
@@ -38,9 +39,7 @@ interface Execution extends VerificationSurface {
 class ManualInspectionEnded extends Error {}
 
 export class BrowserHost {
-  private client?: CoreClient;
-  private key = "";
-  private epoch = "";
+  private pairing?: BrowserPairing;
   private stop = new AbortController();
   private executions = new Map<string, Execution>();
   private tasks = new Map<string, { controller: AbortController; done: Promise<void> }>();
@@ -76,7 +75,7 @@ export class BrowserHost {
   }
   state() {
     return {
-      available: !!this.epoch,
+      available: !!this.pairing,
       error: this.error,
       screenshots: [...this.screenshots.values()],
       executions: [...this.executions.values()]
@@ -97,8 +96,6 @@ export class BrowserHost {
   async attach(client: CoreClient, key: string | null) {
     await this.shutdown();
     this.stop = new AbortController();
-    this.client = client;
-    this.key = key || "";
     this.error = "";
     if (!key) {
       this.notify();
@@ -109,7 +106,7 @@ export class BrowserHost {
     for (const name of assets)
       digest.update(name + "\0").update(await readFile(join(this.root, name)));
     const loaded = createRequire(join(this.root, "package.json"));
-    const registered = await this.post("/browser-hosts/register", {
+    this.pairing = await pairBrowser(client, key, {
       protocol: 1,
       electron: process.versions.electron,
       chromium: process.versions.chrome,
@@ -118,14 +115,13 @@ export class BrowserHost {
       host: createHash("sha256")
         .update(await readFile(__filename))
         .digest("hex"),
-    });
-    this.epoch = registered.epoch;
+    }, this.stop.signal);
     this.notify();
     const scope = this.stop;
-    void this.listen(scope.signal).catch((error) => {
+    void this.listen(this.pairing, scope.signal).catch((error) => {
       if (scope !== this.stop || scope.signal.aborted) return;
       this.error = String(error.message);
-      this.epoch = "";
+      this.pairing = undefined;
       scope.abort();
       this.cancelExecutions();
       this.notify();
@@ -139,59 +135,19 @@ export class BrowserHost {
         : "Browser host initialization failed.";
     this.notify();
   }
-  private async bytes(path: string, body?: unknown): Promise<Buffer> {
-    if (!this.client) throw new Error("Browser host is disconnected.");
-    const response = await this.client.open(
-      new URL("/api/v1" + path, this.client.endpoint),
-      {
-        method: body === undefined ? "GET" : "POST",
-        signal: this.stop.signal,
-        headers: {
-          "x-zeek-browser-key": this.key,
-          "x-zeek-browser-epoch": this.epoch,
-          ...(body === undefined ? {} : { "content-type": "application/json" }),
-        },
-        ...(body === undefined
-          ? {}
-          : { body: Buffer.from(JSON.stringify(body)) }),
-      },
-    );
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of response) {
-      size += chunk.length;
-      if (size > 24 * 1024 * 1024) {
-        response.destroy();
-        throw new Error("Browser response exceeds its byte boundary.");
-      }
-      chunks.push(Buffer.from(chunk));
-    }
-    const result = Buffer.concat(chunks);
-    if ((response.statusCode || 500) >= 300)
-      throw Object.assign(
-        new Error(
-          "Browser control rejected: " + result.toString().slice(0, 800),
-        ),
-        { status: response.statusCode },
-      );
-    return result;
-  }
-  private async post(path: string, body: unknown): Promise<any> {
-    return JSON.parse((await this.bytes(path, body)).toString());
-  }
-  private async listen(signal: AbortSignal) {
-    const response = await this.client!.open(
+  private async listen(pair: BrowserPairing, signal: AbortSignal) {
+    const response = await pair.client.open(
       new URL(
-        `/api/v1/browser-hosts/${this.epoch}/events`,
-        this.client!.endpoint,
+        `/api/v1/browser-hosts/${pair.epoch}/events`,
+        pair.client.endpoint,
       ),
       {
         signal,
         readTimeout: 15000,
         lane: "stream",
         headers: {
-          "x-zeek-browser-key": this.key,
-          "x-zeek-browser-epoch": this.epoch,
+          "x-zeek-browser-key": pair.key,
+          "x-zeek-browser-epoch": pair.epoch,
         },
       },
     );
@@ -207,7 +163,9 @@ export class BrowserHost {
           this.cancelExecution(id);
         } else if (event.kind === "available" && !this.tasks.has(id)) {
           const controller = new AbortController();
-          const done = this.execute(id, controller.signal).catch(() => {
+          const executionSignal = AbortSignal.any([signal, controller.signal]);
+          const channel = browserExecutionChannel(pair, id, executionSignal);
+          const done = this.execute(id, channel, executionSignal).catch(() => {
             if (!controller.signal.aborted) this.diagnostics?.record("browser_execution_unavailable");
           });
           this.tasks.set(id, { controller, done });
@@ -216,50 +174,10 @@ export class BrowserHost {
       }
     if (!signal.aborted) throw new Error("Browser host control connection ended.");
   }
-  private async execute(id: string, signal: AbortSignal) {
-    const claimed = await this.post(`/browser-hosts/${this.epoch}/claims`, {
-      execution_id: id,
-    });
-    const readResource = (path: string) =>
-      this.bytes(
-        `/browser-executions/${id}/resources?path=${encodeURIComponent(path)}`,
-      );
+  private async execute(id: string, channel: ReturnType<typeof browserExecutionChannel>, signal: AbortSignal) {
+    const claimed = await channel.claim();
     if (signal.aborted) return;
-    let sequence = 0;
-    const report = async (kind: string, payload: unknown) => {
-      const envelope = {
-        sequence: ++sequence,
-        kind,
-        payload,
-      };
-      // Only re-send the identical result identity. Never retry a page action or claim.
-      for (let attempt = 0; ; attempt++) {
-        signal.throwIfAborted();
-        try {
-          const result = await this.post(
-            `/browser-executions/${id}/reports`,
-            envelope,
-          );
-          if (!result.continue)
-            throw Object.assign(
-              new Error("Browser execution permission was withdrawn."),
-              { status: 409 },
-            );
-          return result;
-        } catch (error) {
-          const status = (error as { status?: number }).status || 0;
-          if (
-            attempt >= 2 ||
-            signal.aborted ||
-            (status >= 400 && status < 500)
-          )
-            throw error;
-          await new Promise((resolve) =>
-            setTimeout(resolve, 150 * (attempt + 1)),
-          );
-        }
-      }
-    };
+    const { report } = channel;
     const fail = async (error: unknown) => {
       if (signal.aborted || error instanceof ManualInspectionEnded) return;
       try {
@@ -343,12 +261,12 @@ export class BrowserHost {
         claimed.scenario.entry_mode || "preview",
         output,
         claimed.scenario.entry_path,
-        (url, method) => preview.resource(url, method, readResource),
+        (url, method) => preview.resource(url, method, channel.resource),
         claimed.scenario.service
           ? {
               mount: claimed.scenario.service.mount,
               exchange: async (request) => {
-                const response = await this.post(`/browser-executions/${id}/application`, {
+                const response = await channel.application({
                   id: request.id,
                   method: request.method,
                   path: request.path,
@@ -595,7 +513,7 @@ export class BrowserHost {
   }
   async shutdown() {
     this.stop.abort();
-    this.epoch = "";
+    this.pairing = undefined;
     this.cancelExecutions();
     await Promise.allSettled(Array.from(this.tasks.values(), task => task.done));
     this.executions.clear();

@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { CoreClient } from "../desktop/transport/http";
+import { browserExecutionChannel, pairBrowser } from "../desktop/browser/execution-channel";
 import {
   prepareRequest,
   validateEndpoint,
@@ -22,7 +23,7 @@ const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
   for (const dispose of cleanup.splice(0).reverse()) await dispose();
 });
-async function server(
+async function coreServer(
   handler: (req: IncomingMessage, res: ServerResponse) => void,
 ) {
   const service = createServer(handler);
@@ -34,13 +35,12 @@ async function server(
         service.close(() => resolve());
       }),
   );
-  const transport = createDirectTransport(
-    new CoreClient(
-      `http://127.0.0.1:${(service.address() as { port: number }).port}`,
-    ),
-  );
-  cleanup.push(async () => transport.close());
-  return transport;
+  const client = new CoreClient(`http://127.0.0.1:${(service.address() as { port: number }).port}`);
+  cleanup.push(async () => client.close());
+  return client;
+}
+async function server(handler: (req: IncomingMessage, res: ServerResponse) => void) {
+  return createDirectTransport(await coreServer(handler));
 }
 const request = (
   operation: ServiceRequest["operation"] = "getHealth",
@@ -55,6 +55,24 @@ const json = (res: ServerResponse, value: unknown, status = 200) => {
   res.writeHead(status, { "content-type": "application/json" });
   res.end(JSON.stringify(value));
 };
+
+it("keeps a browser host unavailable when the service omits the pairing epoch", async () => {
+  const client = await coreServer((_req, res) => json(res, { host_id: "unconfirmed" }));
+  await expect(pairBrowser(client, "test-pair", {}, new AbortController().signal)).rejects.toThrow(/epoch/i);
+});
+
+it("requires an explicit boolean acknowledgement before another browser action", async () => {
+  const client = await coreServer((req, res) => {
+    if (req.url === "/api/v1/browser-hosts/register") {
+      const epoch = "a".repeat(48);
+      json(res, { epoch, host_id: epoch });
+    } else json(res, { continue: "false" });
+  });
+  const signal = new AbortController().signal;
+  const pair = await pairBrowser(client, "test-pair", {}, signal);
+  const channel = browserExecutionChannel(pair, "b".repeat(48), signal);
+  await expect(channel.report("intent", { index: 0 })).rejects.toMatchObject({ status: 409 });
+});
 const signal = () => new AbortController().signal;
 
 it("rejects remote targets, credentials and non-origin URLs", () => {

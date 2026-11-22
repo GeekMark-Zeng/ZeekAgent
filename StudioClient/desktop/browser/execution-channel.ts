@@ -1,0 +1,101 @@
+import { setTimeout as delay } from "node:timers/promises";
+import type { CoreClient } from "../transport/http";
+
+export interface BrowserPairing {
+  readonly client: CoreClient;
+  readonly key: string;
+  readonly epoch: string;
+}
+
+interface ClaimedVerification {
+  owner: { session_id: string; run_id: string };
+  scenario: {
+    entry_path: string;
+    entry_mode?: "preview" | "file" | "http";
+    service?: { mount: string };
+  };
+}
+
+interface ReportReply {
+  continue: boolean;
+  assertion_error?: unknown;
+  artifact?: { artifact_id?: string };
+}
+
+interface ApplicationReply {
+  status: number;
+  content_type: string;
+  location?: string;
+  body: string;
+}
+
+async function browserBytes(pair: BrowserPairing, path: string, signal: AbortSignal, body?: unknown): Promise<Buffer> {
+  signal.throwIfAborted();
+  const response = await pair.client.open(new URL("/api/v1" + path, pair.client.endpoint), {
+    method: body === undefined ? "GET" : "POST",
+    signal,
+    headers: {
+      "x-zeek-browser-key": pair.key,
+      "x-zeek-browser-epoch": pair.epoch,
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: Buffer.from(JSON.stringify(body)) }),
+  });
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of response) {
+    size += chunk.length;
+    if (size > 24 * 1024 * 1024) {
+      response.destroy();
+      throw new Error("Browser response exceeds its byte boundary.");
+    }
+    chunks.push(Buffer.from(chunk));
+  }
+  signal.throwIfAborted();
+  const result = Buffer.concat(chunks, size);
+  if ((response.statusCode || 500) >= 300)
+    throw Object.assign(new Error("Browser control rejected: " + result.toString().slice(0, 800)), {
+      status: response.statusCode,
+    });
+  return result;
+}
+
+export async function pairBrowser(
+  client: CoreClient, key: string, capability: unknown, signal: AbortSignal,
+): Promise<BrowserPairing> {
+  const body = await browserBytes({ client, key, epoch: "" }, "/browser-hosts/register", signal, capability);
+  const epoch: unknown = JSON.parse(body.toString())?.epoch;
+  if (typeof epoch !== "string" || !/^[a-f0-9]{48}$/.test(epoch))
+    throw new Error("Browser host registration did not return a valid epoch.");
+  return { client, key, epoch };
+}
+
+// All execution requests are bound to the original pairing, execution and cancellation signal.
+export function browserExecutionChannel(pair: BrowserPairing, id: string, signal: AbortSignal) {
+  const base = `/browser-executions/${id}`;
+  let sequence = 0;
+  async function post<T>(path: string, body: unknown): Promise<T> {
+    return JSON.parse((await browserBytes(pair, path, signal, body)).toString()) as T;
+  }
+  return {
+    claim: () => post<ClaimedVerification>(`/browser-hosts/${pair.epoch}/claims`, { execution_id: id }),
+    resource: (path: string) => browserBytes(pair, base + "/resources?path=" + encodeURIComponent(path), signal),
+    application: (request: unknown) => post<ApplicationReply>(base + "/application", request),
+    async report(kind: string, payload: unknown): Promise<ReportReply> {
+      const envelope = { sequence: ++sequence, kind, payload };
+      // Only resend the same receipt identity. A claim or a page action is never retried here.
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const result = await post<ReportReply>(base + "/reports", envelope);
+          if (result?.continue !== true)
+            throw Object.assign(new Error("Browser execution permission was withdrawn."), { status: 409 });
+          return result;
+        } catch (error) {
+          const status = (error as { status?: number }).status || 0;
+          if (attempt >= 2 || signal.aborted || (status >= 400 && status < 500)) throw error;
+          await delay(150 * (attempt + 1), undefined, { signal });
+        }
+      }
+    },
+  };
+}

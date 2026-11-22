@@ -280,6 +280,66 @@ def test_wrong_pairing_secret_is_rejected():
         DesktopBrowserHost("private").authenticate("different")
 
 
+async def test_browser_evidence_keeps_its_original_host_across_pairing_during_cleanup(tmp_path):
+    host, epoch = paired()
+    original = dict(host.capability)
+    closing, release = asyncio.Event(), asyncio.Event()
+
+    async def close_source():
+        closing.set()
+        await release.wait()
+
+    application = Mock(
+        open=AsyncMock(),
+        close=close_source,
+        observe_step=Mock(return_value=None),
+        in_flight=0,
+        receipt=lambda: {},
+        exchanges=[],
+    )
+    scenario = {
+        "entry_mode": "http",
+        "entry_path": "index.html",
+        "input_paths": ["index.html", "service.py"],
+        "service": {"entry_path": "service.py", "mount": "/api", "handoff_id": "delivery"},
+    }
+    running = asyncio.create_task(
+        DesktopBrowserExecutor(tmp_path, host, lambda: {}, None, application).run(
+            [json.dumps(scenario)],
+            tmp_path,
+            AsyncMock(),
+            timeout_seconds=3,
+            max_output_bytes=100000,
+        )
+    )
+    identifier = (await host.events.get())["execution_id"]
+    host.claim(identifier, epoch)
+    security = dict(renderer_sandbox=True, node_integration_disabled=True, isolated_session=True)
+    reports = [
+        ("ready", {"security": security}),
+        ("intent", {"index": 0, "tool": "browser_navigate"}),
+        (
+            "step",
+            {"index": 0, "step": {"tool": "browser_navigate", "status": "success", "files": []}},
+        ),
+        ("done", {}),
+    ]
+    try:
+        for sequence, (kind, payload) in enumerate(reports, 1):
+            await host.report(
+                identifier, epoch, dict(sequence=sequence, kind=kind, payload=payload)
+            )
+        await asyncio.wait_for(closing.wait(), 2)
+        replacement = host.register({**original, "chromium": "replacement", "host": "b" * 64})
+        assert replacement != epoch
+    finally:
+        release.set()
+    result = await running
+    report = json.loads(result.stdout)
+    assert result.exit_code == 0 and report["completed_calls"] == 1
+    assert report["host"] == original and report["version"] == original["chromium"]
+
+
 def test_claim_cannot_replay_an_execution(tmp_path):
     host, epoch = paired()
     job = host.submit(tmp_path, {}, {"operation_id": "owned"})

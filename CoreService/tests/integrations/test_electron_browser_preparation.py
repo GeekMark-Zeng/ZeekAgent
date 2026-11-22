@@ -6,7 +6,7 @@ import os
 import secrets
 import sys
 from contextlib import asynccontextmanager
-from time import monotonic
+from time import monotonic, perf_counter
 
 import pytest
 
@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(
 
 
 @asynccontextmanager
-async def browser_workspace(tmp_path, *, held_claim=None):
+async def browser_workspace(tmp_path, *, held_claim=None, configure=None):
     site = tmp_path / "snapshot"
     site.mkdir()
     (site / "index.html").write_text("<h1>Packing verified</h1>", encoding="utf-8")
@@ -40,6 +40,8 @@ async def browser_workspace(tmp_path, *, held_claim=None):
             browser_host_secret=secret,
             start_executor=False,
         )
+        if configure:
+            configure(app)
         if held_claim:
             claimed, release = held_claim
 
@@ -165,3 +167,52 @@ async def test_close_before_claim_reply_prevents_late_chromium_page_creation(tmp
     assert snapshot["openedPages"] == 4, snapshot
     assert snapshot["extraPages"] == 0 and not snapshot["error"]
     assert snapshot["retainedOwners"] == 0, snapshot
+
+
+async def test_cancelling_one_verification_releases_only_its_pending_resource_request(tmp_path):
+    started = [asyncio.Event(), asyncio.Event()]
+    release = [asyncio.Event(), asyncio.Event()]
+    disconnected = [asyncio.Event(), asyncio.Event()]
+    identifiers = []
+
+    def delay_reads(app):
+        @app.middleware("http")
+        async def hold(request, call_next):
+            path = request.url.path
+            if path.endswith("/resources") and request.query_params.get("path") == "index.html":
+                identifier = path.split("/")[-2]
+                if identifier not in identifiers:
+                    index = len(identifiers)
+                    identifiers.append(identifier)
+                    started[index].set()
+                    while not release[index].is_set():
+                        if await request.is_disconnected():
+                            disconnected[index].set()
+                            break
+                        await asyncio.sleep(0.01)
+            return await call_next(request)
+
+    stop = asyncio.Event()
+    async with browser_workspace(tmp_path, configure=delay_reads) as (_, verify, _, _):
+        first = asyncio.create_task(verify("catalog", stop))
+        second = None
+        try:
+            await asyncio.wait_for(started[0].wait(), 5)
+            second = asyncio.create_task(verify("packing"))
+            await asyncio.wait_for(started[1].wait(), 5)
+            cancelled_at = perf_counter()
+            stop.set()
+            with pytest.raises(OSError, match="cancelled"):
+                await first
+            await asyncio.wait_for(disconnected[0].wait(), 2)
+            elapsed_ms = (perf_counter() - cancelled_at) * 1000
+            print(f"Owned HTTP request disconnected in {elapsed_ms:.1f} ms")
+            assert not disconnected[1].is_set() and not second.done()
+            release[1].set()
+            result = await second
+            assert result.exit_code == 0 and json.loads(result.stdout)["assertions"] == 1
+        finally:
+            stop.set()
+            for event in release:
+                event.set()
+            await asyncio.gather(first, *([second] if second else []), return_exceptions=True)

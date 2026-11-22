@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 按工作区浏览器执行释放 HTTP 请求
+
+将桌面宿主的浏览器请求绑定到领取时的配对代次及具体执行。取消其中一项后，该项的挂起资源读取会主动断开，并行验证的第二项仍能完成页面检查。无效的配对回执和类型错误的继续标志会被拒绝。[连接释放与正式验收](../../../verification/concurrency.md#浏览器等待回执期间的停止与断线)
+
 ## 2026-11-22 手动验证页面切换与主窗口恢复
 
 实际接管 Chromium 页面后，旧构建在隐藏面板时留下了键盘焦点，重新加载 Studio 时旧页面仍在最上层。两类浏览器现在使用相同的窗口生命周期，旧几何失效后重新定位。真实窗口验证了隐藏、回焦、重载和重新展示。原工作区的页面身份和手动状态得以保留，正式验收仍需独立的自动验证。[浏览器面板交互](../../../implementation/studio-client/browser-tabs.md#状态和生命周期)

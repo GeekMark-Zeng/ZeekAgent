@@ -54,7 +54,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-11-07 | e197774caaf8 |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-22 | 26872e8f6754 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-11-07 | d9f972070651 |
-| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-11-22 | c722b363d1db |
+| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-11-22 | 62d8cbc992c0 |
 | [检查点存储与无损压实](implementation/core-service/checkpoint-storage.md) | current | 2026-11-07 | 087efdb93034 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-11-18 | c2dcdecb23be |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-11-07 | 25acc73145fc |
@@ -84,7 +84,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-22 | 6e7fff4d3ca1 |
+| [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-22 | 7b14c7ccb657 |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-11-21 | a9b31355fdb0 |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-13 | e2295c566c84 |
@@ -131,7 +131,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-22 | d5538f8f3979 |
+| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-22 | 900a8cf671fd |
 | [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-08 | 1b00c72b312c |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-11-07 | 3b326c936636 |
 | [当前验证方法与验收要求](verification/README.md) | current | 2026-11-20 | 0628c3b6db83 |

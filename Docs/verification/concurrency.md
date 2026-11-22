@@ -109,6 +109,14 @@ reviewed: 2026-11-22
 
 这组测试确认应用可以释放验证页面对象；宿主进程总内存尚未显示下降，每个新建的独立分区仍约增加九个句柄，与前面的原生空白页基准一致。服务的私有内存也应单独观察。逐批汇总保存在本机 `.dev/core-service/reports/hyperagent-page-retention-20261122/`，用于查找引用的临时堆快照已清除。[Electron 45 分区生命周期](https://github.com/electron/electron/blob/v45.0.0/shell/browser/electron_browser_context.cc#L897-L922)
 
+### 独立验证进程的原生预览实验
+
+为验证独立分区能否随验证进程退出而回收，在 Windows、96 DPI 和 Electron 45.0.0 上运行两个测试进程。Studio 侧只持有自己的窗口，另一个进程持有沙箱内的原 Chromium 页面。测试只操作这两个进程创建的窗口，先核对窗口所属进程和 DPI 感知模式。页面在父窗口内的位置与预期的 360 × 220 像素区域吻合，区域内外的原生命中结果各自正确。向源页面的按钮发送测试输入后，隐藏再显示仍读到同一个结果。验证进程退出后 Studio 进程仍能继续运行。
+
+接着让验证进程的界面线程繁忙约 850 ms，在此期间收起预览并检查原位置能否命中页面。在同一轮对照中，直接隐藏验证子窗口需要 782 ms。增加由 Studio 持有的裁切窗口后，Studio 的隐藏调用耗时 1 ms，从调用至独立进程确认原位置已不可见、无法命中共 63 ms。这是两种结构各一次的几何与可用性实验。Windows 跨进程父子窗口会关联输入队列，焦点、遮挡和不同 DPI 下的表现都应实际验证。[Windows 父子窗口与输入队列](https://devblogs.microsoft.com/oldnewthing/20130412-00/?p=4683) · [SetParent 与 DPI 条件](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setparent)
+
+桌面解锁后，Computer Use 在源页面上点击按钮，结果从 `Ready` 变为 `Checked`。随后点击输入框，页面报告焦点在 `INPUT`，但输入 `Harbor 42` 后字段仍为空，Windows 报告键盘焦点在 Studio 一侧。用同一工具在同进程的原生预览中重复操作，原输入框收到了完整文字。首次跨进程手动测试还测得 7 像素的横向偏移。正式客户端继续使用同进程的原生预览。原生输入、定位和发布构建长期内存需要分别验收。两种预览的实测结果保存在本机 `.dev/studio-client/reports/hyperagent-native-viewport-20261122/`。
+
 ### 浏览器等待回执期间的停止与断线
 
 将工作区的浏览器就绪报告与停止、断线安排在同一次队列唤醒中。旧构建仍会启动已挂载的应用。另将断线安排在记录动作意图的持久写入期间，旧宿主仍收到一次继续许可。现在服务在取到报告后及完成写入后核对当前执行，已落账的意图可以恢复核对，失效的就绪报告不能启动应用。同样，在快照读取期间结束验证或断开宿主，旧请求无法取得迟到的字节，入口摘要也不会被改写。[服务端回归](../../CoreService/tests/integrations/test_desktop_browser_host.py)
@@ -121,6 +129,8 @@ reviewed: 2026-11-22
 | 按停止事件唤醒 | 0 | 0.30 ms | 0.48 ms | 0.50 ms |
 
 场景截止时间和并发数相同。另以真实 Electron 验证准备失败和后续工作区恢复，并运行四种工作区应用与页面联合验收。逐组汇总保存在本机 `.dev/core-service/reports/hyperagent-browser-stop-20261122/`。[原生页面准备回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py) · [联合验收](../../CoreService/tests/api/test_hyperagent_browser_delivery.py)
+
+两项真实 Chromium 验证同时等各自的首页读取，服务端分别暂缓返回响应。在旧构建中取消第一项后，两秒观察窗口内该请求仍连接。改为按执行绑定 HTTP 取消信号后，一次同条件复测中，服务端在 5.6 ms 观测到第一条请求断开。第二条请求持续有效，放行后该工作区取得一条正式页面断言。另在挂载应用的清理期间配对不同版本的宿主，原验证的报告保留原 Chromium 版本和宿主指纹。[双工作区验证](../../CoreService/tests/integrations/test_electron_browser_preparation.py) · [构建归属与回执](../../CoreService/tests/integrations/test_desktop_browser_host.py)
 
 ### 浏览器准备失败与迟到的领取回执
 

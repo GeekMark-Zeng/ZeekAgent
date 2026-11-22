@@ -313,8 +313,8 @@ class DesktopBrowserExecutor:
             "backend": "playwright_sdk",
             "engine": "chromium",
             "runtime": "electron",
-            "host": dict(self.host.capability),
-            "version": self.host.capability.get("chromium"),
+            "host": job.host_capability,
+            "version": job.host_capability["chromium"],
             "error": error,
             "assertions": sum(
                 s["tool"] in ASSERTION_TOOLS and s["status"] == "success" for s in steps
