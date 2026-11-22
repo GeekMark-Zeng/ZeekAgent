@@ -194,7 +194,14 @@ function Items({ goal, state, total, filter }: {
                 />
               </span>
               <span className="hyper-task-copy">
-                <strong data-no-i18n>{text(row.outcome)}</strong>
+                <span className="hyper-task-name">
+                  <strong data-no-i18n>{text(row.outcome)}</strong>
+                  {row.priority === "urgent" && ["ready", "waiting_capacity", "waiting_dependency"].includes(state) && (
+                    <span className="hyper-priority-mark" role="img" aria-label={t("Prioritized")} title={t("Prioritized")}>
+                      <Glyph name="priority" weight="fill" size={13} />
+                    </span>
+                  )}
+                </span>
                 <small>
                   <span data-no-i18n>{text(row.workspace_name)}</span>
                   {" · "}

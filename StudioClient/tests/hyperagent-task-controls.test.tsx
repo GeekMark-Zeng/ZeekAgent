@@ -14,6 +14,7 @@ import {
 import { TaskDetail } from "../src/features/hyperagent/WorkItemQueue";
 import { ReceivedInstructions } from "../src/features/hyperagent/ReceivedInstructions";
 import { PreferencesProvider } from "../src/preferences";
+import { useQuery } from "../src/state/queries";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));
@@ -67,6 +68,50 @@ const run = {
     permission_level: "workspace_readonly",
   },
 };
+
+it("shows when an item became ready and changes its queue priority without starting it", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const queued = {
+    ...task, session_id: null, run_id: null, state: "ready", activity: "waiting_capacity",
+    permission_ceiling: "workspace_readonly", ready_since: "2026-11-22T06:45:00Z",
+  };
+  let priority = "normal";
+  let version = queued.version;
+  function ObjectiveVersion() {
+    const objective = useQuery("getHyperObjective", { path: { objective_id: task.objective_id } });
+    return <output aria-label="Observed objective version">{String(objective.row.version ?? "")}</output>;
+  }
+  bridge.request.mockImplementation(async (operation, options) => {
+    let data: Record<string, unknown> = { items: [] };
+    if (operation === "getHyperAgent") data = { database_epoch: "database" };
+    if (operation === "getHyperTask") data = { ...queued, priority, version };
+    if (operation === "getHyperObjective") data = { id: task.objective_id, version };
+    if (operation === "setHyperTaskPriority") {
+      expect(options.path).toEqual({ task_id: "item" });
+      expect(options.headers["If-Match"]).toBe(`"${version}"`);
+      expect(options.headers["Idempotency-Key"]).toBeTruthy();
+      expect(options.body).toEqual({
+        objective_id: "objective", database_epoch: "database",
+        priority: priority === "normal" ? "urgent" : "normal",
+      });
+      priority = options.body.priority;
+      data = { objective_id: "objective", task_id: "item", priority, version: ++version };
+    }
+    return { status: 200, headers: {}, data };
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext({})}>
+    <ObjectiveVersion />
+    <TaskDetail row={queued} goal="objective" />
+  </ClientTestContext></PreferencesProvider>);
+  const toggle = await screen.findByRole("button", { name: "Prioritize", pressed: false });
+  expect(screen.getByText("Ready since").parentElement?.querySelector("time")?.dateTime).toBe(queued.ready_since);
+  fireEvent.click(toggle);
+  fireEvent.click(await screen.findByRole("button", { name: "Prioritize", pressed: true }));
+  await screen.findByRole("button", { name: "Prioritize", pressed: false });
+  await waitFor(() => expect(screen.getByLabelText("Observed objective version").textContent).toBe("6"));
+  expect(bridge.request.mock.calls.filter(([op]) => op === "setHyperTaskPriority")).toHaveLength(2);
+  expect(screen.queryByText("Open workspace conversation")).toBeNull();
+});
 
 it("asks for a fresh stop confirmation when the bound execution changes", async () => {
   localStorage.setItem(

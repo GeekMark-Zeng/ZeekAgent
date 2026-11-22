@@ -400,6 +400,12 @@ export class CoreApi {
       this.refresh("listHyperTasks", { objective_id });
       this.refresh("getHyperTask", { objective_id });
       this.refresh("listHyperTaskDependencies", { objective_id });
+    } else if (operation === "setHyperTaskPriority") {
+      const objective_id = text(record(response.data).objective_id);
+      this.refresh("getHyperObjective", { objective_id });
+      this.refresh("listHyperObjectives");
+      this.refresh("listHyperTasks", { objective_id });
+      this.refresh("getHyperTask", { task_id: options.path?.task_id });
     } else if (
       [
         "pauseHyperTask",

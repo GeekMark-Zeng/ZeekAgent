@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.141
+  version: 1.0.0-rc.142
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -142,6 +142,8 @@ paths:
     $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1tasks~1{task_id}~1detach
   /api/v1/hyperagent/tasks/{task_id}/execution-settings:
     $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1tasks~1{task_id}~1execution-settings
+  /api/v1/hyperagent/tasks/{task_id}/priority:
+    $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1tasks~1{task_id}~1priority
   /api/v1/hyperagent/tasks/{task_id}/dependencies:
     $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1tasks~1{task_id}~1dependencies
   /api/v1/hyperagent/workspaces/{workspace_id}/activity:
@@ -558,6 +560,10 @@ components:
       $ref: ./schemas/hyper-tasks.yaml#/HyperTaskControlRequest
     HyperTaskControlReceipt:
       $ref: ./schemas/hyper-tasks.yaml#/HyperTaskControlReceipt
+    HyperTaskPriorityPatch:
+      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskPriorityPatch
+    HyperTaskPriorityReceipt:
+      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskPriorityReceipt
     HyperTaskSettingsPatch:
       $ref: ./schemas/hyper-tasks.yaml#/HyperTaskSettingsPatch
     HyperTaskSettingsReceipt:

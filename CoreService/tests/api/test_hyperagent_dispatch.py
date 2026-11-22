@@ -26,11 +26,30 @@ from zeekagent.modules.storage.api.conversation_tables import sessions
 from zeekagent.modules.storage.api.run_tables import runs
 from zeekagent.modules.storage.api.working_copy_tables import working_copies
 from zeekagent.modules.storage.internal.persistence.development_tables import developments
+from zeekagent.modules.storage.internal.persistence.hyperagent import dispatch
+from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidates import (
+    ready_candidate,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     inputs,
     mandates,
+    work_items,
 )
+
+
+def restrict_original_dispatch(monkeypatch, condition):
+    """Control which native effects occur in the source database of a restore fixture."""
+
+    async def select_item(connection, *, recovering):
+        return await connection.scalar(
+            select(work_items.c.id)
+            .where(condition, ready_candidate(recovering=recovering))
+            .order_by(work_items.c.ready_since, work_items.c.id)
+            .limit(1)
+        )
+
+    monkeypatch.setattr(dispatch, "next_dispatch", select_item)
 
 
 @asynccontextmanager
@@ -249,6 +268,14 @@ async def test_stop_during_workspace_preparation_leaves_no_project_resources(tmp
             assert ready.status_code == 200 and ready.json()["items"] == []
             (preparing,) = await task_rows(client, goal)
             assert preparing["activity"] == "preparing_workspace" and preparing["state"] == "ready"
+            priority = await client.patch(
+                f"{ROOT}/tasks/{preparing['id']}/priority",
+                headers={**key("leased"), "If-Match": f'"{preparing["version"]}"'},
+                json={"objective_id": goal, "database_epoch": epoch, "priority": "urgent"},
+            )
+            assert priority.status_code == 409 and (
+                priority.json()["error"]["details"]["reason"] == "work_item_not_queued"
+            )
             await control(client, goal, epoch, "stop")
         finally:
             proceed.set()

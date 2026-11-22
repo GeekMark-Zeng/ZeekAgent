@@ -20,6 +20,7 @@ from zeekagent.domain.hyper_tasks import (
     HyperTaskControlRequest,
     HyperTaskDetail,
     HyperTaskPage,
+    HyperTaskPriorityPatch,
     HyperTaskState,
     HyperTaskSummary,
     TaskControl,
@@ -182,6 +183,7 @@ def task_rows(
         workspaces.c.display_name.label("workspace_name"),
         requirements.c.expected_outcome.label("outcome"),
         work_items.c.input_revision,
+        case((work_items.c.priority > 0, "urgent"), else_="normal").label("priority"),
         state.label("state"),
         (
             literal("ready") if unbound_ready else activity(state, full=full, candidate=candidate)
@@ -332,6 +334,15 @@ class WorkItemQueue:
             recovering=bool(progress and progress.remaining),
             unbound_ready=unbound_ready,
         )
+
+    async def set_priority(
+        self, task_id: str, body: HyperTaskPriorityPatch, key: str, version: int
+    ) -> MutationResult:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.task_controls import (
+            set_task_priority,
+        )
+
+        return await set_task_priority(self.database, task_id, body, key, version)
 
     async def control(
         self,

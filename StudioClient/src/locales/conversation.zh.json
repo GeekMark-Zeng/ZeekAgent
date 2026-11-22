@@ -1,4 +1,10 @@
 {
+  "Ready since": "\u5c31\u7eea\u65f6\u95f4",
+  "Queue priority": "\u6392\u961f\u4f18\u5148\u7ea7",
+  "Prioritize": "\u4f18\u5148\u5904\u7406",
+  "Prioritized": "\u5df2\u8bbe\u4e3a\u4f18\u5148",
+  "Prioritize within this workspace": "\u5728\u6b64\u5de5\u4f5c\u533a\u5185\u4f18\u5148\u5904\u7406",
+  "Set Hyper Task Priority": "\u8bbe\u7f6e\u5de5\u5355\u6392\u961f\u4f18\u5148\u7ea7",
   "Counted at {time}": "\u7edf\u8ba1\u4e8e {time}",
   "Refresh counts": "\u5237\u65b0\u7edf\u8ba1",
   "Count all work items": "\u7edf\u8ba1\u6574\u4e2a\u76ee\u6807",

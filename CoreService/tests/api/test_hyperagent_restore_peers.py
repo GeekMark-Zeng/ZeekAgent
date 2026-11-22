@@ -6,7 +6,12 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import insert
 
-from tests.api.test_hyperagent_dispatch import dispatch_service, wait_status, wait_task
+from tests.api.test_hyperagent_dispatch import (
+    dispatch_service,
+    restrict_original_dispatch,
+    wait_status,
+    wait_task,
+)
 from tests.api.test_hyperagent_objectives import ROOT, key, open_local
 from tests.api.test_hyperagent_planning import accepted
 from tests.api.test_hyperagent_restore_review import decision, queued_backup, restore
@@ -17,7 +22,7 @@ from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.service.bootstrap import create_app
 from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
-from zeekagent.modules.storage.internal.persistence.hyperagent import dispatch
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import work_items
 from zeekagent.modules.storage.internal.persistence.process_tables import processes
 
 
@@ -25,7 +30,7 @@ from zeekagent.modules.storage.internal.persistence.process_tables import proces
 async def test_restore_checks_other_managed_runs_in_the_same_workspace(tmp_path, monkeypatch, peer):
     project = tmp_path / "project"
     maintenance, backup, goal, idle, epoch = await queued_backup(tmp_path, project, monkeypatch)
-    monkeypatch.setattr(dispatch, "_next", dispatch._next.where(dispatch.work_items.c.id != idle))
+    restrict_original_dispatch(monkeypatch, work_items.c.id != idle)
     proposal = {"outcome": "Inspect the local files", "workspace_reference": str(project)}
     async with dispatch_service(tmp_path, [proposal], hold_execution=True) as (
         app,

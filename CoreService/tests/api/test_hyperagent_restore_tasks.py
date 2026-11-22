@@ -11,6 +11,7 @@ from tests.api.test_hyperagent_dispatch import (
     allow_dispatch,
     dispatch_service,
     register,
+    restrict_original_dispatch,
     wait_status,
 )
 from tests.api.test_hyperagent_objectives import ROOT, key, open_local
@@ -23,7 +24,7 @@ from zeekagent.config import AppSettings
 from zeekagent.modules.service.bootstrap import create_app
 from zeekagent.modules.service.internal.application.database_maintenance import DatabaseMaintenance
 from zeekagent.modules.storage.api.run_tables import runs
-from zeekagent.modules.storage.internal.persistence.hyperagent import dispatch
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import work_items
 
 
 async def bound(client, task):
@@ -86,12 +87,12 @@ async def mixed_backup(tmp_path, monkeypatch):
 
     # Let one worker finish before replacing the database. The restored scheduler is unmodified.
     with monkeypatch.context() as original_worker:
-        original_worker.setattr(
-            dispatch, "_next", dispatch._next.where(dispatch.work_items.c.id == ids["Posted"])
-        )
-        async with dispatch_service(tmp_path, [], main_reply=post) as (_, client, *_):
+        restrict_original_dispatch(original_worker, work_items.c.id == ids["Posted"])
+        async with dispatch_service(tmp_path, [], main_reply=post) as (app, client, *_):
             run = await bound(client, ids["Posted"])
-            await wait_status(client, run["run_id"], "succeeded")
+            await wait_status(
+                client, run["run_id"], "succeeded", database=app.state.connections.business
+            )
     assert (paths[0] / "receipt.txt").read_text() == "posted once"
     await restore(maintenance, backup)
     return maintenance, f"{ROOT}/objectives/{goal}", ids
@@ -147,6 +148,19 @@ async def test_independent_restored_tasks_keep_separate_instructions_grants_and_
         assert not rows[ids["Posted"]].get("permission_ceiling")
         assert rows[ids["Dependent"]]["reason"] == "dependency_review_required"
         assert not rows[ids["Dependent"]].get("permission_ceiling")
+        task_path = f"{ROOT}/tasks/{ids['Audit']}"
+        restored = await client.get(task_path)
+        priority = await client.patch(
+            task_path + "/priority",
+            headers={**key("held-priority"), "If-Match": restored.headers["etag"]},
+            json={
+                "database_epoch": review["database_epoch"],
+                "objective_id": restored.json()["objective_id"],
+                "priority": "urgent",
+            },
+        )
+        assert priority.status_code == 409
+        assert (await client.get(task_path)).json() == restored.json()
         held = await client.post(
             path + "/inputs",
             json={

@@ -41,6 +41,7 @@ from zeekagent.domain.hyper_tasks import (
     HyperTaskControlRequest,
     HyperTaskDetail,
     HyperTaskPage,
+    HyperTaskPriorityPatch,
     HyperTaskState,
     TaskControl,
 )
@@ -89,6 +90,9 @@ class NotificationPort(Protocol):
 
 
 class WorkItemQueuePort(Protocol):
+    async def set_priority(
+        self, task_id: str, body: HyperTaskPriorityPatch, key: str, version: int
+    ) -> MutationResult: ...
     async def reports(
         self,
         task_id: str,

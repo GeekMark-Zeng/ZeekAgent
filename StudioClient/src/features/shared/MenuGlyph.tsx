@@ -180,6 +180,7 @@ export const resourceGlyphs = {
 } as const;
 
 export const actionGlyphs = {
+  prioritize: FlagPennant,
   count: ChartBar,
   read: Eye,
   list: ListBullets,

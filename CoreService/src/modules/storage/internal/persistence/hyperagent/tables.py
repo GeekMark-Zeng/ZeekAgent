@@ -13,6 +13,8 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    and_,
+    literal_column,
 )
 
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
@@ -74,6 +76,28 @@ Index(
     work_items.c.priority,
     work_items.c.ready_since,
     work_items.c.id,
+)
+ready_for_dispatch = and_(
+    work_items.c.dispatch_state == "ready",
+    work_items.c.session_id.is_(None),
+    work_items.c.intent == "active",
+    work_items.c.management_state == "managed",
+    work_items.c.closure == "open",
+)
+# A bounded head start lets a later urgent request overtake nearby work while an older
+# ordinary request still has a finite place. Actual readiness and authorization stay separate.
+dispatch_rank_sql = (
+    "coalesce(cast(round((julianday(ready_since) - 2440587.5) * 86400000) as integer), 0) "
+    "- case when priority > 0 then 60000 else 0 end"
+)
+dispatch_group_index = Index(
+    "ix_hyper_dispatch_group_rank",
+    work_items.c.objective_id,
+    work_items.c.workspace_id,
+    literal_column(dispatch_rank_sql),
+    work_items.c.ready_since,
+    work_items.c.id,
+    sqlite_where=ready_for_dispatch,
 )
 execution_scope_index = Index(
     "ix_hyper_items_execution_scope",
@@ -239,6 +263,13 @@ dependencies = Table(
     CheckConstraint("upstream_id != downstream_id"),
 )
 Index("ix_hyper_dependency_consumer", dependencies.c.downstream_id, dependencies.c.status)
+pending_producers_index = Index(
+    "ix_hyper_dependency_producers",
+    dependencies.c.objective_id,
+    dependencies.c.status,
+    dependencies.c.upstream_id,
+    dependencies.c.downstream_id,
+)
 
 handoffs = Table(
     "zeek_hyper_handoffs",
@@ -295,6 +326,24 @@ transitions = Table(
     UniqueConstraint("scope_kind", "scope_id", "cause_ref", "action", "input_revision"),
 )
 Index("ix_hyper_transition_ready", transitions.c.status, transitions.c.created_at, transitions.c.id)
+accepted_dispatch = and_(transitions.c.action == "dispatch", transitions.c.status == "accepted")
+dispatch_turn_indexes = (
+    Index(
+        "ix_hyper_last_dispatch",
+        transitions.c.updated_at.desc(),
+        transitions.c.id.desc(),
+        transitions.c.objective_id,
+        sqlite_where=accepted_dispatch,
+    ),
+    Index(
+        "ix_hyper_last_objective_dispatch",
+        transitions.c.objective_id,
+        transitions.c.updated_at.desc(),
+        transitions.c.id.desc(),
+        transitions.c.scope_id,
+        sqlite_where=accepted_dispatch,
+    ),
+)
 source_work = Index(
     "ix_hyper_transition_action",
     transitions.c.action,

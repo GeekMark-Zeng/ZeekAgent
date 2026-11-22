@@ -492,4 +492,6 @@ export interface Schemas {
   HyperExecutionCapacity: import("./models/HyperExecutionCapacity").HyperExecutionCapacity;
   HyperDispatchEventPayload: import("./models/HyperDispatchEventPayload").HyperDispatchEventPayload;
   HyperDispatchEvent: import("./models/HyperDispatchEvent").HyperDispatchEvent;
+  HyperTaskPriorityPatch: import("./models/HyperTaskPriorityPatch").HyperTaskPriorityPatch;
+  HyperTaskPriorityReceipt: import("./models/HyperTaskPriorityReceipt").HyperTaskPriorityReceipt;
 }

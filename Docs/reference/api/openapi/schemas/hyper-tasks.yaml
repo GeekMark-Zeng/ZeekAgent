@@ -93,6 +93,7 @@ HyperPrerequisitePage:
   title: HyperPrerequisitePage
 HyperTaskDetail:
   properties:
+    priority: {type: string, enum: [normal, urgent], default: normal}
     dependency_revision:
       anyOf:
       - minimum: 1
@@ -336,6 +337,7 @@ HyperTaskPage:
   title: HyperTaskPage
 HyperTaskSummary:
   properties:
+    priority: {type: string, enum: [normal, urgent], default: normal}
     id:
       type: string
       title: Id
@@ -693,6 +695,23 @@ HyperTaskEvent:
   - type
   - payload
   additionalProperties: true
+HyperTaskPriorityPatch:
+  type: object
+  additionalProperties: false
+  required: [database_epoch, objective_id, priority]
+  properties:
+    database_epoch: {type: string, minLength: 1, maxLength: 256}
+    objective_id: {type: string, minLength: 1}
+    priority: {type: string, enum: [normal, urgent]}
+HyperTaskPriorityReceipt:
+  type: object
+  additionalProperties: false
+  required: [objective_id, task_id, priority, version]
+  properties:
+    objective_id: {type: string}
+    task_id: {type: string}
+    priority: {type: string, enum: [normal, urgent]}
+    version: {type: integer, minimum: 1}
 HyperTaskControlRequest:
   properties:
     database_epoch:

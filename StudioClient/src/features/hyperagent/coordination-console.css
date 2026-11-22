@@ -187,6 +187,33 @@
 }
 .hyper-count-time .icon-button { width: 24px; height: 24px; }
 .hyper-row-chevron { justify-self: end; }
+.hyper-task-controls > .hyper-queue-priority {
+  justify-content: space-between;
+  padding: 3px 0 9px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.hyper-queue-since, .hyper-priority-mark, .hyper-priority-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.hyper-queue-since { flex-wrap: wrap; font-size: .88em; }
+.hyper-queue-since time { color: var(--text); font-variant-numeric: tabular-nums; }
+.hyper-priority-button {
+  min-height: 28px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.hyper-priority-button:hover { background: var(--hover); color: var(--text); }
+.hyper-priority-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.hyper-priority-button[aria-pressed="true"] { color: var(--amber); background: color-mix(in srgb, var(--amber) 10%, transparent); }
+.hyper-task-name { display: flex; align-items: baseline; gap: 6px; }
+.hyper-priority-mark { color: var(--amber); flex: 0 0 auto; align-self: center; }
 .hyper-spinning { animation: hyper-rotation 1.3s linear infinite; }
 @keyframes hyper-rotation { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {

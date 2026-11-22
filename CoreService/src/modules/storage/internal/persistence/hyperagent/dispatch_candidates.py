@@ -1,7 +1,7 @@
 """Shared eligibility for selecting and explaining new workspace dispatches."""
 
 from sqlalchemy import and_, func, or_, select
-from sqlalchemy.sql import ColumnElement
+from sqlalchemy.sql import ColumnElement, FromClause
 
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     workspace_binding_revision,
@@ -19,6 +19,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     objectives,
     plan_edges,
     plan_outcomes,
+    ready_for_dispatch,
     target_resolutions,
     transitions,
     work_items,
@@ -76,12 +77,8 @@ eligible = (
         .join(mandates, mandates.c.id == "mandate:" + inputs.c.id)
     )
     .where(
-        work_items.c.dispatch_state == "ready",
+        ready_for_dispatch,
         ~unmet_prerequisite(plan_outcomes.alias(), plan_edges, work_items),
-        work_items.c.session_id.is_(None),
-        work_items.c.intent == "active",
-        work_items.c.management_state == "managed",
-        work_items.c.closure == "open",
         objectives.c.intent == "active",
         current_task_plan(),
         workspaces.c.deleted_at.is_(None),
@@ -116,10 +113,10 @@ reserved = (
 new_dispatch = eligible.where(~reserved, target_resolutions.c.basis.is_distinct_from("native_run"))
 
 
-def ready_candidate(*, recovering: bool) -> ColumnElement[bool]:
+def ready_candidate(*, recovering: bool, owner: FromClause = work_items) -> ColumnElement[bool]:
     # Pin the inner statement to its own tables and probe by the visible outer item's primary key.
     candidates = new_dispatch.with_only_columns(work_items.c.id).correlate(None)
     if recovering:
         candidates = candidates.where(workspace_reconciled(work_items.c.workspace_id))
     ids = candidates.subquery("capacity_candidate")
-    return select(ids.c.id).where(ids.c.id == work_items.c.id).correlate(work_items).exists()
+    return select(ids.c.id).where(ids.c.id == owner.c.id).correlate(owner).exists()

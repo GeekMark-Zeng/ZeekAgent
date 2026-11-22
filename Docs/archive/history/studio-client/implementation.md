@@ -5,6 +5,12 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 在协调台调整排队工单的优先级
+
+工单检查器显示就绪时间。当天的记录只占用一处时分，悬停或使用屏幕阅读器可以查看完整日期。用户可在工单详情中切换「优先处理」，队列在该项标题旁显示金色小旗。取消后小旗消失。运行中、已经取得名额或等待还原核对的工单由服务核验其状态。
+
+使用正式 Electron 构建和隔离的本地服务，在 1280 × 859 的深色窗口用空格键标记一项等待工单。另开 640 × 799 浅色窗口，状态抽屉读回已保存的小旗，点击后恢复普通顺序。服务返回的工单版本依次为 3、4，两次操作期间一直为一项运行、三项排队。两个窗口均无横向溢出。实机原图为本机的 `.dev/studio-client/screenshots/hrefill-20261122/dark.png` 和 `light.png`。[协调台交互](../../../design/studio-client/hyperagent-ui.md) · [调度与负载结果](../../../verification/concurrency.md#共享名额释放至下一项工单领取)
+
 ## 2026-11-22 万项工单的首屏与原始分工建议
 
 原生目标对话先显示计划摘要。建议标题栏提供「原始分工建议」，可以查看当时的成果、工作区原文和连续行号，收起即可返回当前分配。取回 10,000 项建议后，桌面每次只渲染当前 20 项。1280 × 860 的深色窗口和 660 × 800 的浅色窗口都通过实机检查。浅色窄屏上，正文宽 559 像素，长路径折行，第二页从第 21 项开始。原图保存在本机 `.dev/studio-client/screenshots/hscale-20261122/`，以 `final-` 开头。

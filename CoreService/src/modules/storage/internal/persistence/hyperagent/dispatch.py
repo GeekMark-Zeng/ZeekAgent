@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from sqlalchemy import and_, func, insert, null, or_, select, update
+from sqlalchemy import and_, insert, null, or_, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -31,10 +31,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidat
     eligible as _eligible,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidates import (
-    new_dispatch,
-)
-from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidates import (
     reserved as _reserved,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_order import (
+    has_ready_work,
+    next_dispatch,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import dispatch_files
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
@@ -82,33 +83,6 @@ def stale() -> ServiceError:
         retryable=True,
     )
 
-
-_last = work_items.alias("previous")
-_served = assignments.join(_last, _last.c.id == assignments.c.work_item_id)
-_by_goal = (
-    select(_last.c.objective_id, func.max(assignments.c.created_at).label("last_served"))
-    .select_from(_served)
-    .group_by(_last.c.objective_id)
-    .subquery()
-)
-_by_workspace = (
-    select(_last.c.workspace_id, func.max(assignments.c.created_at).label("last_served"))
-    .select_from(_served)
-    .group_by(_last.c.workspace_id)
-    .subquery()
-)
-_next = (
-    new_dispatch.outerjoin(_by_goal, _by_goal.c.objective_id == objectives.c.id)
-    .outerjoin(_by_workspace, _by_workspace.c.workspace_id == work_items.c.workspace_id)
-    .order_by(
-        work_items.c.priority.desc(),
-        _by_goal.c.last_served,
-        _by_workspace.c.last_served,
-        work_items.c.ready_since,
-        work_items.c.id,
-    )
-    .limit(1)
-)
 
 _stopped = (
     select(runs)
@@ -253,25 +227,23 @@ class DispatchJournal:
 
         progress = self.database.startup_recovery
         eligible = _eligible
-        candidates = _next
-        if progress and progress.remaining:
-            check = workspace_reconciled(work_items.c.workspace_id)
-            eligible, candidates = _eligible.where(check), _next.where(check)
+        recovering = bool(progress and progress.remaining)
+        if recovering:
+            eligible = eligible.where(workspace_reconciled(work_items.c.workspace_id))
 
         async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             config, _ = await selection(connection)
             if not config.dispatch_enabled:
                 return None
             # A settled coordinator usually wakes to an empty ready queue. Probe its
             # covering index before aggregating reservations or historical assignments.
-            if not await connection.scalar(
-                select(work_items.c.id).where(work_items.c.dispatch_state == "ready").limit(1)
-            ):
+            if not await connection.scalar(has_ready_work):
                 return None
             occupied, foreground = await seats(connection)
             if occupied >= config.max_active_work_items or occupied + foreground >= shared_limit:
                 return None
-            candidate = await connection.scalar(candidates.with_only_columns(work_items.c.id))
+            candidate = await next_dispatch(connection, recovering=recovering)
             if candidate is None:
                 return None
         async with self.database.transaction() as tx:

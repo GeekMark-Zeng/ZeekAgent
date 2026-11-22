@@ -222,5 +222,6 @@ export interface Operations {
   getHyperRestoreReview: { path: { "objective_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperRestoreReview"] };
   listHyperRestoreFiles: { path: { "objective_id": string; "task_id": string }; query: { "limit"?: number; "cursor"?: (string | null); "file_id"?: (string | null) }; body: never; response: Schemas["HyperRestoreFilePage"] };
   getHyperObjectiveProgress: { path: { "objective_id": string }; query: {  }; body: never; response: Schemas["HyperProgressSnapshot"] };
+  setHyperTaskPriority: { path: { "task_id": string }; query: {  }; body: Schemas["HyperTaskPriorityPatch"]; response: Schemas["HyperTaskPriorityReceipt"] };
 }
 export type OperationId = keyof Operations;

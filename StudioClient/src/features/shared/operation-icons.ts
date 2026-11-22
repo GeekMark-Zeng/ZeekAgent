@@ -36,6 +36,7 @@ export const operationIconPlans = {
   listHyperTasks: ["coordinationTasks", "list"],
   getHyperTask: ["coordinationTasks", "read"],
   pauseHyperTask: ["coordinationTasks", "pause"],
+  setHyperTaskPriority: ["coordinationTasks", "prioritize"],
   resumeHyperTask: ["coordinationTasks", "resume"],
   stopHyperTask: ["coordinationTasks", "stop"],
   detachHyperTask: ["coordinationTasks", "revoke"],

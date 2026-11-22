@@ -9,6 +9,8 @@ from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_tasks import (
     HyperTaskControlReceipt,
     HyperTaskControlRequest,
+    HyperTaskPriorityPatch,
+    HyperTaskPriorityReceipt,
     TaskControl,
     TaskManagement,
 )
@@ -239,6 +241,110 @@ async def pending_controls(
         )
 
 
+async def controlled_item(
+    tx: Transaction, identity: str, objective_id: str | None, version: int
+) -> RowMapping:
+    w, g = work_items.c, objectives.c
+    query = (
+        select(
+            work_items,
+            g.intent.label("parent_intent"),
+            task_plan_revision().label("revision"),
+            task_requires_review().label("review_required"),
+            workspaces.c.archived_at.label("archived"),
+            workspaces.c.deleted_at.label("deleted"),
+        )
+        .select_from(
+            work_items.join(objectives, g.id == w.objective_id).join(
+                workspaces, workspaces.c.id == w.workspace_id
+            )
+        )
+        .where(w.id == identity)
+    )
+    if objective_id:
+        query = query.where(g.id == objective_id)
+    item = (await tx.connection.execute(query)).mappings().one_or_none()
+    if not item:
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination work item not found.", 404)
+    if version != item.version:
+        raise ServiceError(
+            ErrorCode.VERSION_CONFLICT,
+            "The work item changed.",
+            412,
+            details={"expected_version": version, "current_version": item.version},
+        )
+    return item
+
+
+async def set_task_priority(
+    database: Database, identity: str, body: HyperTaskPriorityPatch, key: str, version: int
+) -> MutationResult:
+    async def change(tx: Transaction) -> MutationResult:
+        item = await controlled_item(tx, identity, body.objective_id, version)
+        t = transitions.c
+        if (
+            item.management_state != "managed"
+            or item.intent != "active"
+            or item.closure != "open"
+            or item.session_id is not None
+            or item.dispatch_state not in ("ready", "waiting_dependency")
+            or await tx.connection.scalar(
+                select(t.id)
+                .where(
+                    t.scope_id == identity,
+                    t.scope_kind == "work_item",
+                    t.input_revision == item.input_revision,
+                    t.action == "dispatch",
+                    t.status == "leased",
+                )
+                .limit(1)
+            )
+        ):
+            raise conflict("work_item_not_queued", "Only a pending work item can change priority.")
+        await validate_resume(tx, item, None)
+        urgent = body.priority == "urgent"
+        new_version = version
+        if (item.priority > 0) != urgent:
+            now = utc_now().isoformat()
+            new_version = await tx.update_versioned(
+                work_items, identity, version, {"priority": int(urgent), "updated_at": now}
+            )
+            goal_version = await tx.connection.scalar(
+                update(objectives)
+                .where(objectives.c.id == body.objective_id)
+                .values(version=objectives.c.version + 1, updated_at=now)
+                .returning(objectives.c.version)
+            )
+            await tx.append_event(
+                EventDraft(
+                    type="hyper.objective.changed",
+                    payload={"objective_id": body.objective_id, "version": goal_version},
+                )
+            )
+            tx.may_unblock_runs = True
+        receipt = HyperTaskPriorityReceipt(
+            objective_id=body.objective_id,
+            task_id=identity,
+            priority=body.priority,
+            version=new_version,
+        )
+        return MutationResult(
+            status_code=200,
+            body=receipt.model_dump(mode="json"),
+            headers={"ETag": f'"{new_version}"'},
+        )
+
+    return await database.mutate(
+        "PATCH",
+        f"/api/v1/hyperagent/tasks/{identity}/priority",
+        key,
+        body.model_dump(mode="json"),
+        change,
+        semantic_headers={"If-Match": f'"{version}"'},
+        expected_database_epoch=body.database_epoch,
+    )
+
+
 async def control_task(
     database: Database,
     identity: str,
@@ -250,36 +356,7 @@ async def control_task(
     async def change(tx: Transaction) -> MutationResult:
         conn = tx.connection
         w, g, a = work_items.c, objectives.c, assignments.c
-        query = (
-            select(
-                work_items,
-                g.intent.label("parent_intent"),
-                task_plan_revision().label("revision"),
-                task_requires_review().label("review_required"),
-                workspaces.c.archived_at.label("archived"),
-                workspaces.c.deleted_at.label("deleted"),
-            )
-            .select_from(
-                work_items.join(objectives, g.id == w.objective_id).join(
-                    workspaces, workspaces.c.id == w.workspace_id
-                )
-            )
-            .where(w.id == identity)
-        )
-        if body.objective_id:
-            query = query.where(g.id == body.objective_id)
-        item = (await conn.execute(query)).mappings().one_or_none()
-        if not item:
-            raise ServiceError(
-                ErrorCode.RESOURCE_NOT_FOUND, "Coordination work item not found.", 404
-            )
-        if version != item.version:
-            raise ServiceError(
-                ErrorCode.VERSION_CONFLICT,
-                "The work item changed.",
-                412,
-                details={"expected_version": version, "current_version": item.version},
-            )
+        item = await controlled_item(tx, identity, body.objective_id, version)
         bound = None
         if item.session_id:
             bound = (

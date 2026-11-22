@@ -19,6 +19,7 @@ from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 TaskControl = Literal["pause", "resume", "stop", "detach"]
 TaskManagement = Literal["managed", "detached", "source_retired"]
+TaskPriority = Literal["normal", "urgent"]
 
 
 class HyperTaskControlRequest(HyperEpochRequest):
@@ -39,6 +40,18 @@ class HyperTaskControlReceipt(StrictModel):
     management_state: TaskManagement
     intent: HyperIntent
     control_epoch: PositiveInt
+    version: PositiveInt
+
+
+class HyperTaskPriorityPatch(HyperEpochRequest):
+    objective_id: NonemptyString
+    priority: TaskPriority
+
+
+class HyperTaskPriorityReceipt(StrictModel):
+    objective_id: str
+    task_id: str
+    priority: TaskPriority
     version: PositiveInt
 
 
@@ -122,6 +135,7 @@ class HyperTaskSummary(StrictModel):
     input_revision: PositiveInt
     state: HyperTaskState
     activity: HyperTaskActivity
+    priority: TaskPriority = Field(default="normal", exclude_if=lambda value: value == "normal")
     ready_since: datetime | None
     dependency_count: int = Field(ge=0)
     version: PositiveInt

@@ -71,6 +71,8 @@ from zeekagent.domain.hyper_tasks import (
     HyperTaskControlRequest,
     HyperTaskDetail,
     HyperTaskPage,
+    HyperTaskPriorityPatch,
+    HyperTaskPriorityReceipt,
     HyperTaskState,
 )
 from zeekagent.domain.hyperagent import (
@@ -402,6 +404,23 @@ async def get_task(
         request.app.state.dispatcher.recovery.prioritize(detail.run_id)
     response.headers["ETag"] = f'"{detail.version}"'
     return detail
+
+
+@router.patch(
+    "/tasks/{task_id}/priority",
+    operation_id="setHyperTaskPriority",
+    summary="Set the queue priority of a pending work item",
+    response_model=HyperTaskPriorityReceipt,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def set_task_priority(
+    task_id: str,
+    body: HyperTaskPriorityPatch,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(await coordinator.tasks.set_priority(task_id, body, key, version))
 
 
 @router.patch(
